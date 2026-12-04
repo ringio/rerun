@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import { QUICK_ASK_SHORTCUT } from '@rerun/contracts'
-import type { DesktopDownloadEvent, DesktopOAuthReturn, DesktopSettings, DesktopShellApi, DesktopSignInResult, DesktopUpdateState, DesktopWindowState, QuickAskShortcutKind, QuickAskShortcutResult } from '@rerun/contracts'
-import { IPC, IPC_EVENTS, type FindRequest, type FindResult, type ServerConnectResult, type ServerInfo, type ShellBootstrap } from '../shared/ipc-channels'
+import type { CoworkerDockView, DesktopBrowserState, DesktopDownloadEvent, DesktopOAuthReturn, DesktopRemoteComputerState, DesktopRemoteLinkInput, DesktopSettings, DesktopShellApi, DesktopSignInResult, DesktopUpdateState, DesktopWindowState, QuickAskShortcutKind, QuickAskShortcutResult } from '@rerun/contracts'
+import { IPC, IPC_EVENTS, type FindRequest, type FindResult, type ScreenOverlayMessage, type ServerConnectResult, type ServerInfo, type ShellBootstrap } from '../shared/ipc-channels'
 
 // Runs before any script of the page, in an isolated world, in the main frame only. It asks the
 // main process who the page is: the configured server gets `window.rerunShell`, the shell's own
@@ -61,7 +61,7 @@ if (bootstrap?.audience === 'app') {
         },
         settings: {
             get: () => ipcRenderer.invoke(IPC.settingsGet) as Promise<DesktopSettings>,
-            set: (patch) => ipcRenderer.invoke(IPC.settingsSet, { openAtLogin: patch.openAtLogin, closeToTray: patch.closeToTray, quickAsk: patch.quickAsk }) as Promise<DesktopSettings>,
+            set: (patch) => ipcRenderer.invoke(IPC.settingsSet, { openAtLogin: patch.openAtLogin, closeToTray: patch.closeToTray, quickAsk: patch.quickAsk, coworkerDock: patch.coworkerDock, linkTarget: patch.linkTarget }) as Promise<DesktopSettings>,
         },
         locale: {
             set: (locale) => void ipcRenderer.invoke(IPC.localeSet, String(locale)),
@@ -87,6 +87,74 @@ if (bootstrap?.audience === 'app') {
             },
             onHidden: (callback) => subscribe<void>(IPC_EVENTS.quickAskHidden, () => callback()),
         },
+        coworkerDock: {
+            publish: (state) =>
+                void ipcRenderer.invoke(
+                    IPC.coworkerDockPublish,
+                    state
+                        ? {
+                              coworkers: state.coworkers.map((coworker) => ({ id: String(coworker.id), name: String(coworker.name), mood: String(coworker.mood), pending: Number(coworker.pending) || 0, ...(coworker.look ? { look: { ...coworker.look } } : {}) })),
+                              createBlockedReason: typeof state.createBlockedReason === 'string' ? state.createBlockedReason : null,
+                              workspaceKey: typeof state.workspaceKey === 'string' ? state.workspaceKey : undefined,
+                              notes: Array.isArray(state.notes) ? state.notes.map((note) => ({ ...note })) : undefined,
+                          }
+                        : null,
+                ),
+            onOpen: (callback) => subscribe<string>(IPC_EVENTS.coworkerDockOpen, callback),
+            onCreate: (callback) => subscribe<void>(IPC_EVENTS.coworkerDockCreate, () => callback()),
+            get: () => ipcRenderer.invoke(IPC.coworkerDockGet) as Promise<CoworkerDockView>,
+            onChange: (callback) => subscribe<CoworkerDockView>(IPC_EVENTS.coworkerDockView, callback),
+            open: (agentId) => void ipcRenderer.invoke(IPC.coworkerDockOpen, String(agentId)),
+            create: () => void ipcRenderer.invoke(IPC.coworkerDockCreate),
+            drop: (point) => void ipcRenderer.invoke(IPC.coworkerDockDrop, { x: Number(point.x), y: Number(point.y), railY: point.railY === undefined ? undefined : Number(point.railY) }),
+            resize: (placement) => void ipcRenderer.invoke(IPC.coworkerDockResize, { y: Number(placement.y), maxHeight: placement.maxHeight === null ? null : Number(placement.maxHeight) }),
+            setCollapsed: (collapsed) => void ipcRenderer.invoke(IPC.coworkerDockSetCollapsed, collapsed === true),
+            showMenu: (agentId) => void ipcRenderer.invoke(IPC.coworkerDockShowMenu, typeof agentId === 'string' ? agentId : undefined),
+            reorder: (agentIds) => void ipcRenderer.invoke(IPC.coworkerDockReorder, Array.isArray(agentIds) ? agentIds.map(String) : []),
+            setInteractive: (interactive, rect) =>
+                void ipcRenderer.invoke(IPC.coworkerDockSetInteractive, interactive === true, rect ? { x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height) } : undefined),
+            onOpenNote: (callback) => subscribe<string>(IPC_EVENTS.coworkerDockOpenNote, callback),
+            onMarkRead: (callback) => subscribe<string>(IPC_EVENTS.coworkerDockMarkRead, callback),
+            openNote: (noteId) => void ipcRenderer.invoke(IPC.coworkerDockOpenNote, String(noteId)),
+            markRead: (noteId) => void ipcRenderer.invoke(IPC.coworkerDockMarkRead, String(noteId)),
+            setInteractiveRegions: (interactive, rects) =>
+                void ipcRenderer.invoke(
+                    IPC.coworkerDockSetRegions,
+                    interactive === true,
+                    Array.isArray(rects) ? rects.map((rect) => ({ x: Number(rect.x), y: Number(rect.y), width: Number(rect.width), height: Number(rect.height) })) : [],
+                ),
+            setFocusable: (focusable) => void ipcRenderer.invoke(IPC.coworkerDockSetFocusable, focusable === true),
+            onOpenChat: (callback) => subscribe<{ agentId: string; sessionId: string }>(IPC_EVENTS.coworkerDockOpenChat, ({ agentId, sessionId }) => callback(agentId, sessionId)),
+            openChat: (agentId, sessionId) => void ipcRenderer.invoke(IPC.coworkerDockOpenChat, String(agentId), String(sessionId)),
+        },
+        browser: {
+            attach: () => void ipcRenderer.invoke(IPC.browserAttach),
+            onOpen: (callback) => subscribe<string>(IPC_EVENTS.browserOpen, callback),
+            onState: (callback) => subscribe<DesktopBrowserState>(IPC_EVENTS.browserState, callback),
+            setBounds: (bounds) =>
+                void ipcRenderer.invoke(IPC.browserSetBounds, bounds ? { x: Number(bounds.x), y: Number(bounds.y), width: Number(bounds.width), height: Number(bounds.height) } : null),
+            back: () => void ipcRenderer.invoke(IPC.browserBack),
+            forward: () => void ipcRenderer.invoke(IPC.browserForward),
+            reload: () => void ipcRenderer.invoke(IPC.browserReload),
+            openInSystem: () => void ipcRenderer.invoke(IPC.browserOpenInSystem),
+            close: () => void ipcRenderer.invoke(IPC.browserClose),
+        },
+        remoteComputer: {
+            getState: () => ipcRenderer.invoke(IPC.remoteComputerGetState) as Promise<DesktopRemoteComputerState>,
+            onState: (callback) => subscribe<DesktopRemoteComputerState>(IPC_EVENTS.remoteComputerState, callback),
+            link: (input: DesktopRemoteLinkInput) =>
+                ipcRenderer.invoke(IPC.remoteComputerLink, {
+                    token: String(input.token),
+                    computer: { id: String(input.computer.id), name: String(input.computer.name), handle: String(input.computer.handle) },
+                    workspaceId: Number(input.workspaceId),
+                    workspaceName: String(input.workspaceName),
+                }) as Promise<DesktopRemoteComputerState>,
+            unlink: (computerId) => ipcRenderer.invoke(IPC.remoteComputerUnlink, String(computerId)) as Promise<DesktopRemoteComputerState>,
+            setPaused: (paused) => ipcRenderer.invoke(IPC.remoteComputerSetPaused, paused === true) as Promise<DesktopRemoteComputerState>,
+            chooseWorkDir: () => ipcRenderer.invoke(IPC.remoteComputerChooseWorkDir) as Promise<DesktopRemoteComputerState>,
+            setScreen: (enabled) => ipcRenderer.invoke(IPC.remoteComputerSetScreen, enabled === true) as Promise<DesktopRemoteComputerState>,
+            openScreenPermission: (permission) => ipcRenderer.invoke(IPC.remoteComputerOpenScreenPermission, permission === 'accessibility' ? 'accessibility' : 'screenRecording') as Promise<void>,
+        },
     }
     contextBridge.exposeInMainWorld('rerunShell', api)
 }
@@ -107,5 +175,7 @@ if (bootstrap?.audience === 'local') {
         closeFind: () => void ipcRenderer.invoke(IPC.localFindClose),
         onFindResult: (callback: (result: FindResult) => void) => subscribe(IPC_EVENTS.findResult, callback),
         onFindFocus: (callback: () => void) => subscribe(IPC_EVENTS.findFocus, callback),
+        onScreenOverlay: (callback: (view: ScreenOverlayMessage) => void) => subscribe(IPC_EVENTS.screenOverlay, callback),
+        stopScreen: () => void ipcRenderer.invoke(IPC.localScreenStop),
     })
 }

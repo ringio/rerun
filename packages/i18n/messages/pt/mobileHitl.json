@@ -4,6 +4,7 @@
         "explain": "Explicar",
         "skip": "Pular",
         "connect": "Conectar",
+        "connectNew": "Nova conta",
         "connecting": "Conectando…",
         "continue": "Continuar",
         "loading": "Carregando…",
@@ -24,7 +25,10 @@
         "service": "{count, plural, =0 {App para conectar} one {App para conectar} other {# apps para conectar}}",
         "takeover": "Sua vez na tela",
         "jumpTo": "{label}, ir até lá",
-        "spend": "Gasto para aprovar"
+        "spend": "Gasto para aprovar",
+        "computer": "Comando para aprovar em #{computer}",
+        "computerLink": "Vincule seu computador",
+        "feature": "Solicitação para enviar ao time do Rerun"
     },
     "alert": {
         "label": "Notificação",
@@ -43,6 +47,7 @@
     },
     "fallback": {
         "replyBelow": "Responda abaixo ou",
+        "typeOnWeb": "Digite-a no Rerun na web, nunca neste chat.",
         "needsYou": "{name} precisa de você"
     },
     "steps": {
@@ -92,7 +97,10 @@
         "connectFailed": "Não foi possível conectar o app",
         "connected": "{name} conectado",
         "notFound": "Não encontrado no catálogo, pulado.",
-        "skipped": "Pulado."
+        "skipped": "Pulado.",
+        "orFree": "Ou de graça",
+        "useComputer": "Usar {site} no computador",
+        "onComputer": "No computador, em {site}. Eu abro e passo o login para você."
     },
     "receipts": {
         "cancelled": {
@@ -100,7 +108,9 @@
             "service": "Você fechou a configuração do app",
             "secret": "Você recusou compartilhar as chaves",
             "mcp": "Você pulou o login",
-            "takeover": "Você deixou o navegador para o seu coworker"
+            "takeover": "Você deixou o navegador para o seu coworker",
+            "feature": "Solicitação não enviada",
+            "computerLink": "Não vinculado por enquanto"
         },
         "answer": "Resposta",
         "answers": "Respostas",
@@ -115,6 +125,8 @@
         "connected": "Conectado",
         "notReconnected": "Não reconectado",
         "notFound": "Não encontrado",
+        "onComputer": "No computador",
+        "inSite": "{name}, em {site}",
         "apps": "Apps",
         "appsConnected": "{connected} de {total} conectados",
         "instead": "{name} (em vez de {replaced})",
@@ -127,7 +139,9 @@
         "handedBack": "Você devolveu o navegador",
         "spend": "Dados pagos",
         "approvedOnce": "Aprovado desta vez",
-        "alwaysAllowed": "Sempre permitido"
+        "alwaysAllowed": "Sempre permitido",
+        "featureSent": "Enviado ao time do Rerun: {title}",
+        "computerLinked": "#{handle} vinculado"
     },
     "spend": {
         "estimatedTotal": "Total estimado",
@@ -137,5 +151,31 @@
         "approveOnce": "Aprovar desta vez",
         "addCredits": "Adicionar créditos",
         "alwaysAllowFailed": "Não foi possível ativar \"Gastar sem perguntar\". Esta aprovação continua valendo, até a estimativa."
+    },
+    "computer": {
+        "runOn": "Executar em #{computer}",
+        "filesOn": "Usar arquivos em #{computer}",
+        "deny": "Recusar",
+        "allow": "Permitir",
+        "alwaysProgram": "Sempre permitir {program}",
+        "alwaysFolder": "Sempre permitir esta pasta",
+        "interpreterWarning": "Sempre permitir {program} permite qualquer código que ele execute",
+        "alwaysFailed": "Não foi possível salvar a regra no computador: permitido só desta vez.",
+        "inFolder": "Em {folder}",
+        "folderNote": "\"Sempre\" permite todos os arquivos de {folder}"
+    },
+    "feature": {
+        "kinds": {
+            "feature": "Recurso",
+            "bug": "Bug",
+            "improvement": "Melhoria"
+        },
+        "today": "<strong>Hoje:</strong> {workaround}",
+        "edit": "Editar",
+        "done": "Pronto",
+        "send": "Enviar ao time",
+        "titleLabel": "Título",
+        "descriptionLabel": "Descrição",
+        "sendFailed": "Não foi possível enviar a solicitação. Tente de novo."
     }
 }

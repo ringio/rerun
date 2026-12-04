@@ -5,24 +5,29 @@ import {
     claudeKeysFromCode,
     codexKeysWhenApproved,
     createAiConnection,
+    grokKeysWhenApproved,
     deleteAiConnection,
     getAiConnectionUsage,
-    isCustomOfferedTo,
-    isOpencodeOfferedTo,
-    listAiConnections,
+    listAiConnectionsWithOffers,
     probeCustomEndpoint,
+    setWorkspaceBackupModels,
     setWorkspaceDefaultModel,
     startClaudeSignIn,
     startCodexSignIn,
+    startGrokSignIn,
+    storeGrokSignIn,
     updateAiConnection,
     updateAiConnectionKeys,
+    type AiConnectionsList,
 } from '@/app/api/_services/ai-connection.service'
 import { NoPlanError } from '@/app/api/_services/capacity.service'
 import type { ClaudeOAuthStart } from '@/lib/engine/claude-oauth'
 import type { CodexDeviceAuthStart } from '@/lib/engine/codex-oauth'
-import type { BoxConnection, BoxConnectionsList, BoxConnectionUsage, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
-import { customProbeInputSchema, type CustomProbeInput, type CustomProbeResult } from '@rerun/contracts'
-import { refusal, refusalOf, type ActionRefusal, type ErrorCode } from '@/lib/i18n/action-error'
+import { mintGrokSignIn, openGrokSignIn } from '@/lib/engine/sign-in-ticket'
+import type { BoxBackupModels, BoxConnection, BoxConnectionUsage, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
+import { NO_BOX_BACKUPS, customProbeInputSchema, grokSignInPollInputSchema, type CustomProbeInput, type CustomProbeResult, type GrokSignInPoll, type GrokSignInPollInput, type GrokSignInStart } from '@rerun/contracts'
+import { failureOf, refusal, refusalOf, type ActionFailure, type ActionRefusal, type ErrorCode } from '@/lib/i18n/action-error'
+import { requireFeatureContext } from '@/lib/workspace/features.server'
 
 // The AI providers of the workspace, for the web dialog. The workspace of the session is the whole
 // scope, so these actions take no id at all; the logic is shared with the app in ai-connection.service.
@@ -42,29 +47,22 @@ function refused(err: unknown, fallback: ErrorCode): Refusal {
     return { success: false, ...refusalOf(err, fallback) }
 }
 
-function refusedNoPlan(code: ErrorCode): Refusal & { reason: 'no_plan' } {
-    return { success: false, ...refusal(code), reason: 'no_plan' }
+// A workspace an organization runs is told it is paused: it has no trial to start.
+function refusedNoPlan(err: NoPlanError, offer: ErrorCode): Refusal & { reason: 'no_plan' } {
+    return { success: false, ...refusal(err.code === 'managedWorkspacePaused' ? err.code : offer), reason: 'no_plan' }
 }
 
 // `no_plan` lets the caller offer the trial instead of a dead end: without a plan there is no machine
 // to hold a credential, whatever the user pastes.
 type CreateResult = { success: true; connection: BoxConnection } | (Refusal & { reason?: 'no_plan' })
 
-// `opencodeOffered`: whether this workspace may add OpenCode, behind its flag and on an engine that
-// runs it. `customOffered`: whether its engine runs custom endpoints.
-type AiConnectionsList = BoxConnectionsList & { opencodeOffered: boolean; customOffered: boolean }
-
-async function readAiConnections(): Promise<AiConnectionsList> {
-    const workspaceId = await requireWorkspaceId()
-    const [list, opencodeOffered, customOffered] = await Promise.all([listAiConnections(workspaceId), isOpencodeOfferedTo(workspaceId).catch(() => false), isCustomOfferedTo(workspaceId).catch(() => false)])
-    return { ...list, opencodeOffered, customOffered }
-}
-
+// Never the fresh read: an action holds every later action of the tab while it waits, and the plan
+// usage reads can take seconds. The AI providers panel asks GET /api/ai-connections for it instead.
 export async function listAiConnectionsAction(): Promise<AiConnectionsList> {
     try {
-        return await readAiConnections()
+        return await listAiConnectionsWithOffers(await requireWorkspaceId())
     } catch {
-        return { connections: [], default: null, opencodeOffered: false, customOffered: false }
+        return { connections: [], default: null, backups: NO_BOX_BACKUPS, opencodeOffered: false, customOffered: false, grokOffered: false }
     }
 }
 
@@ -72,7 +70,7 @@ export async function listAiConnectionsAction(): Promise<AiConnectionsList> {
 // so the caller keeps what it has instead of taking the empty list for the workspace's.
 export async function refreshAiConnectionsAction(): Promise<AiConnectionsList | null> {
     try {
-        return await readAiConnections()
+        return await listAiConnectionsWithOffers(await requireWorkspaceId())
     } catch {
         return null
     }
@@ -80,15 +78,17 @@ export async function refreshAiConnectionsAction(): Promise<AiConnectionsList | 
 
 export async function probeCustomEndpointAction(input: CustomProbeInput): Promise<{ success: true; result: CustomProbeResult } | (Refusal & { reason?: 'no_plan' })> {
     try {
+        await requireFeatureContext('aiProviders')
         return { success: true, result: await probeCustomEndpoint(await requireWorkspaceId(), customProbeInputSchema.parse(input)) }
     } catch (err) {
-        if (err instanceof NoPlanError) return refusedNoPlan('trialToConnectModel')
+        if (err instanceof NoPlanError) return refusedNoPlan(err, 'trialToConnectModel')
         return refused(err, 'endpointUnreachable')
     }
 }
 
 export async function setDefaultModelAction(pick: BoxDefault | null): Promise<Result> {
     try {
+        await requireFeatureContext('modelPicker')
         await setWorkspaceDefaultModel(await requireProvidersAdminWorkspaceId(), pick)
         return { success: true }
     } catch (err) {
@@ -96,17 +96,29 @@ export async function setDefaultModelAction(pick: BoxDefault | null): Promise<Re
     }
 }
 
+export async function setBackupModelsAction(next: BoxBackupModels): Promise<Result> {
+    try {
+        await requireFeatureContext('aiProviders')
+        await setWorkspaceBackupModels(await requireProvidersAdminWorkspaceId(), next)
+        return { success: true }
+    } catch (err) {
+        return refused(err, 'setBackupModelsFailed')
+    }
+}
+
 export async function createAiConnectionAction(params: CreateBoxConnectionInput): Promise<CreateResult> {
     try {
+        await requireFeatureContext('aiProviders')
         return { success: true, connection: await createAiConnection(await requireProvidersAdminWorkspaceId(), params) }
     } catch (err) {
-        if (err instanceof NoPlanError) return refusedNoPlan('trialToConnectClaude')
+        if (err instanceof NoPlanError) return refusedNoPlan(err, 'trialToConnectClaude')
         return refused(err, 'createConnectionFailed')
     }
 }
 
 export async function updateAiConnectionAction(id: string, patch: UpdateBoxConnectionInput): Promise<{ success: true; connection: BoxConnection } | Refusal> {
     try {
+        await requireFeatureContext('aiProviders')
         return { success: true, connection: await updateAiConnection(await requireProvidersAdminWorkspaceId(), id, patch) }
     } catch (err) {
         return refused(err, 'updateConnectionFailed')
@@ -115,6 +127,7 @@ export async function updateAiConnectionAction(id: string, patch: UpdateBoxConne
 
 export async function updateAiConnectionKeysAction(id: string, body: { set?: Record<string, string>; remove?: string[] }): Promise<Result> {
     try {
+        await requireFeatureContext('aiProviders')
         await updateAiConnectionKeys(await requireProvidersAdminWorkspaceId(), id, body)
         return { success: true }
     } catch (err) {
@@ -124,6 +137,7 @@ export async function updateAiConnectionKeysAction(id: string, body: { set?: Rec
 
 export async function getAiConnectionUsageAction(id: string): Promise<BoxConnectionUsage> {
     try {
+        await requireFeatureContext('aiProviders')
         return await getAiConnectionUsage(await requireWorkspaceId(), id)
     } catch {
         return { agents: [], automations: [], isBoxDefault: false }
@@ -132,6 +146,7 @@ export async function getAiConnectionUsageAction(id: string): Promise<BoxConnect
 
 export async function deleteAiConnectionAction(id: string): Promise<{ success: true; released: BoxConnectionUsage } | Refusal> {
     try {
+        await requireFeatureContext('aiProviders')
         return { success: true, released: await deleteAiConnection(await requireProvidersAdminWorkspaceId(), id) }
     } catch (err) {
         return refused(err, 'deleteConnectionFailed')
@@ -142,26 +157,62 @@ export async function deleteAiConnectionAction(id: string): Promise<{ success: t
 // connection with them or patches an existing one, and only it knows which.
 
 export async function startClaudeOAuthAction(): Promise<ClaudeOAuthStart> {
+    await requireFeatureContext('aiProviders')
     return startClaudeSignIn()
 }
 
 export async function exchangeClaudeSubscriptionAction(code: string, verifier: string, state: string): Promise<{ success: true; keys: Record<string, string> } | Refusal> {
     try {
+        await requireFeatureContext('aiProviders')
         return { success: true, keys: await claudeKeysFromCode(code, verifier, state) }
     } catch (err) {
         return refused(err, 'tokenExchangeFailed')
     }
 }
 
-export async function startCodexDeviceAuthAction(): Promise<CodexDeviceAuthStart> {
-    return startCodexSignIn()
+export async function startCodexDeviceAuthAction(): Promise<({ ok: true } & CodexDeviceAuthStart) | ActionFailure> {
+    try {
+        await requireFeatureContext('aiProviders')
+        return { ok: true, ...(await startCodexSignIn()) }
+    } catch (err) {
+        return failureOf(err, 'couldNotStartConnection')
+    }
 }
 
 export async function pollCodexDeviceAuthAction(deviceAuthId: string, userCode: string): Promise<{ status: 'pending' } | { status: 'ok'; keys: Record<string, string> } | ({ status: 'error' } & ActionRefusal)> {
     try {
+        await requireFeatureContext('aiProviders')
         const keys = await codexKeysWhenApproved(deviceAuthId, userCode)
         return keys ? { status: 'ok', keys } : { status: 'pending' }
     } catch (err) {
+        return { status: 'error', ...refusalOf(err, 'deviceAuthFailed') }
+    }
+}
+
+// The Grok sign-in runs on the same sealed ticket as the app's, and the hub stores the connection the
+// moment it is approved: unlike the two above, no key ever comes back to the browser. Admins only, as
+// every other change to the workspace's AI providers.
+export async function startGrokSignInAction(): Promise<({ ok: true } & GrokSignInStart) | ({ ok: false } & ActionRefusal & { reason?: 'no_plan' })> {
+    try {
+        await requireFeatureContext('aiProviders')
+        const { workspace, userId } = await requireAdminContext('adminOnlyAiProviders')
+        const start = await startGrokSignIn(workspace.id)
+        return { ok: true, ticket: mintGrokSignIn(userId, workspace.id, start), userCode: start.userCode, verificationUrl: start.verificationUrl, pollIntervalMs: start.pollIntervalMs, expiresAt: start.expiresAt }
+    } catch (err) {
+        return { ok: false, ...refusalOf(err, 'couldNotStartConnection') }
+    }
+}
+
+export async function pollGrokSignInAction(input: GrokSignInPollInput): Promise<GrokSignInPoll | ({ status: 'error' } & ActionRefusal & { reason?: 'no_plan' })> {
+    try {
+        await requireFeatureContext('aiProviders')
+        const { workspace, userId } = await requireAdminContext('adminOnlyAiProviders')
+        const { ticket, connectionId, name } = grokSignInPollInputSchema.parse(input)
+        const answer = await grokKeysWhenApproved(openGrokSignIn(ticket, userId, workspace.id).deviceCode)
+        if (!('keys' in answer)) return answer
+        return { status: 'connected', connectionId: await storeGrokSignIn(workspace.id, answer.keys, { connectionId, name }) }
+    } catch (err) {
+        if (err instanceof NoPlanError) return { status: 'error', ...refusal(err.code === 'managedWorkspacePaused' ? err.code : 'trialToConnectModel'), reason: 'no_plan' }
         return { status: 'error', ...refusalOf(err, 'deviceAuthFailed') }
     }
 }

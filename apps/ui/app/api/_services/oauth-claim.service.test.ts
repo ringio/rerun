@@ -2,6 +2,7 @@ import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { putMcpToken } from '@/lib/engine/client'
 import type { ParkedSignIn } from '@/lib/oauth/pending-grant'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markComposioAuthorized } from '@/app/api/_services/services.service'
 import { finishParkedSignIn } from './oauth-claim.service'
 
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn() }))
@@ -28,6 +29,11 @@ describe('finishParkedSignIn', () => {
         vi.stubEnv('RERUN_GITHUB_MCP_CLIENT_SECRET', 'gh-secret')
     })
 
+    it('names a Composio account after the email its sign-in reported', async () => {
+        await finishParkedSignIn('agent-1', ACTOR, { kind: 'composio', key: 'google-tasks@y7rn8r', connectedAccountId: 'ca_1', accountLabel: 'mgandhi@example.com' })
+        expect(markComposioAuthorized).toHaveBeenCalledWith('agent-1', 'google-tasks@y7rn8r', 'ca_1', 'mgandhi@example.com', ACTOR)
+    })
+
     afterEach(() => {
         vi.unstubAllEnvs()
     })
@@ -35,7 +41,7 @@ describe('finishParkedSignIn', () => {
     it('reads the Asana secret from the environment at the claim, the parked bundle never held it', async () => {
         await finishParkedSignIn('agent-1', ACTOR, parkedMcp())
 
-        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', ACTOR, 'manage')
+        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', 'manage', ACTOR)
         expect(putMcpToken).toHaveBeenCalledWith(CONN, 'engine-agent', 'asana', { ...TOKEN, clientId: 'asana-id', clientSecret: 'asana-secret' })
     })
 

@@ -7,13 +7,14 @@ import { ArrowLeft, Building2, Star, UserRoundIcon, type LucideIcon } from '../i
 
 import { BorderBeam } from '../BorderBeam'
 import { cn } from '../cn'
-import { Form, FormControl, FormField, FormItem, FormMessage, Input, MultiSelect, Select } from '../forms'
+import { Form, FormControl, FormField, FormItem, FormMessage, Input, MultiSelect, SelectField } from '../forms'
 import { Button, Icon, ScrollFade } from '../primitives'
 import { RichTextEditor } from '../rich-text-editor'
 import { Field } from '../forms'
 import { StepTransition, useStepper } from '../steps'
 import { ExpertImageFields } from './ExpertImageFields'
 import { ExpertProfilePreview } from './ExpertProfilePreview'
+import { useExpertLabels } from './useExpertLabels'
 import { availabilityDot, badgeFromType, BUDGET_OPTIONS, LANGUAGE_OPTIONS, SKILL_OPTIONS } from './options'
 import { EXPERT_AVAILABILITIES, EXPERT_TYPES, buildEditExpertSchema, type EditExpertValues } from './schema'
 import { initialsFromName, type Expert, type ExpertUpload, type OwnerExpert } from './types'
@@ -100,6 +101,7 @@ export function toExpertPreview(expert: Expert, values: EditExpertValues): Exper
 
 export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploadBanner, onSubmit, submitLabel, submittingLabel, previewAction, renderHeader }: ExpertProfileWizardProps) {
     const t = useKitTranslations()
+    const labels = useExpertLabels()
     const [error, setError] = React.useState<string | null>(null)
     const schema = React.useMemo(() => buildEditExpertSchema(key => t(`experts.validation.${key}`)), [t])
 
@@ -278,7 +280,7 @@ export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploa
                                         name="budget"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <Select label={t('experts.wizard.budget')} optional options={BUDGET_OPTIONS} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.budgetPlaceholder')} />
+                                                <SelectField label={t('experts.wizard.budget')} optional options={BUDGET_OPTIONS} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.budgetPlaceholder')} />
                                             </FormItem>
                                         )}
                                     />
@@ -292,7 +294,7 @@ export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploa
                                         name="skills"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <MultiSelect label={t('experts.wizard.skills')} optional options={SKILL_OPTIONS} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.skillsPlaceholder')} />
+                                                <MultiSelect label={t('experts.wizard.skills')} optional options={SKILL_OPTIONS} optionLabel={labels.skill} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.skillsPlaceholder')} />
                                             </FormItem>
                                         )}
                                     />
@@ -302,7 +304,7 @@ export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploa
                                         name="languages"
                                         render={({ field }) => (
                                             <FormItem>
-                                                <MultiSelect label={t('experts.wizard.languages')} optional options={LANGUAGE_OPTIONS} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.languagesPlaceholder')} />
+                                                <MultiSelect label={t('experts.wizard.languages')} optional options={LANGUAGE_OPTIONS} optionLabel={labels.language} value={field.value} onChange={field.onChange} placeholder={t('experts.wizard.languagesPlaceholder')} />
                                             </FormItem>
                                         )}
                                     />
@@ -382,7 +384,7 @@ export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploa
                 </form>
             </Form>
 
-            <div className="hidden min-h-0 border-l bg-muted/30 sm:block">
+            <div className="hidden min-h-0 border-s bg-muted/30 sm:block">
                 <ExpertProfilePreview expert={preview} action={previewAction} />
             </div>
         </div>
@@ -391,7 +393,7 @@ export function ExpertProfileWizard({ expert, bannerOptions, uploadAvatar, uploa
 
 function AvailabilityOptionCard({ value, title, desc, selected, onClick }: { value: (typeof EXPERT_AVAILABILITIES)[number]; title: string; desc: string; selected: boolean; onClick: () => void }) {
     return (
-        <button type="button" onClick={onClick} className={cn('relative flex w-full items-center gap-2.5 rounded-lg border p-3 text-left transition-colors', selected ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/50')}>
+        <button type="button" onClick={onClick} className={cn('relative flex w-full items-center gap-2.5 rounded-lg border p-3 text-start transition-colors', selected ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/50')}>
             {selected && <BorderBeam animated pattern="arcs" tone="white" glow />}
             <span className={cn('size-2 shrink-0 rounded-full', availabilityDot(value))} />
             <span className="min-w-0">
@@ -404,7 +406,7 @@ function AvailabilityOptionCard({ value, title, desc, selected, onClick }: { val
 
 function TypeOptionCard({ icon, title, desc, selected, onClick }: { icon: LucideIcon; title: string; desc: string; selected: boolean; onClick: () => void }) {
     return (
-        <button type="button" onClick={onClick} className={cn('relative flex w-full items-start gap-2.5 rounded-lg border p-3 text-left transition-colors', selected ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/50')}>
+        <button type="button" onClick={onClick} className={cn('relative flex w-full items-start gap-2.5 rounded-lg border p-3 text-start transition-colors', selected ? 'border-primary/40 bg-primary/5' : 'border-border hover:bg-muted/50')}>
             {selected && <BorderBeam animated pattern="arcs" tone="white" glow />}
             <Icon icon={icon} size="sm" />
             <span className="min-w-0">

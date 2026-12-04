@@ -1,0 +1,1323 @@
+{
+    "credits": "{count, plural, one {# kredi} other {# kredi}}",
+    "plan": {
+        "billed": {
+            "monthly": "{price}/ay",
+            "yearly": "{price}/yıl"
+        },
+        "yourRenewal": "yenileme",
+        "status": {
+            "ends": "Bitiş: {date}"
+        },
+        "success": {
+            "done": "Bitti",
+            "backOnTitle": "Pro yeniden açık",
+            "backOnBody": "Planınız {date} tarihinde yenilenir."
+        },
+        "acceptTerms": "Önce koşulları kabul edin",
+        "pleaseWait": "Lütfen bekleyin",
+        "nextInvoice": "Sonraki fatura",
+        "overview": {
+            "title": "Faturalandırma",
+            "invoices": "Faturalar",
+            "viewAll": "Tümünü gör",
+            "creditUsage": "Kredi kullanımı",
+            "creditsLeft": "{credits} kaldı"
+        },
+        "change": {
+            "changeScheduledTitle": "Değişiklik planlandı",
+            "changeToSlots": "{count, plural, one {<n></n> {provider} yerine geç} other {<n></n> {provider} yerine geç}}",
+            "changeAppSlots": "Uygulama yerlerinizi değiştirin",
+            "dueTodayTaxIncluded": "Bugün ödenecek, vergi dahil",
+            "from": "Başlangıç: {date}",
+            "until": "Bitiş: {date}",
+            "keepMyPlan": "Planımı koru",
+            "confirmAndPay": "Onayla ve öde",
+            "scheduleFor": "{date} tarihine planla",
+            "nothingToday": "Bugün hiçbir ücret alınmaz."
+        },
+        "cancelPending": {
+            "endOfPeriod": "dönem sonu",
+            "resumeFailed": "Planınız sürdürülemedi"
+        },
+        "card": {
+            "notSaved": "Kartınız kaydedilemedi"
+        },
+        "pastDue": {
+            "declinedOn": "{date} tarihli {amount} tutarındaki ödemeniz reddedildi.",
+            "lastDeclined": "Son ödemeniz reddedildi.",
+            "paused": "Çalışma alanınız duraklatıldı, ödeme geçer geçmez geri gelir.",
+            "keepRunning": "Çalışma alanınızın çalışmaya devam etmesi için şimdi ödeyin.",
+            "cta": "Kartı güncelle ve öde"
+        },
+        "invoices": {
+            "loadFailed": "Faturalarınız yüklenemedi",
+            "title": "Faturalar",
+            "empty": "Henüz fatura yok.",
+            "status": {
+                "draft": "Taslak",
+                "open": "Açık",
+                "uncollectible": "Tahsil edilemez",
+                "void": "Geçersiz"
+            }
+        },
+        "credit": {
+            "addedTitle": "Kredi eklendi",
+            "addedBody": "{count, plural, one {# kredi çalışma alanınızda.} other {# kredi çalışma alanınızda.}} Süreleri asla dolmaz ve coworker'larınız kaldıkları yerden devam eder.",
+            "title": "{brand} kredisi satın alın",
+            "eachPack": "Her paket, tek seferlik {price} karşılığında {count, plural, one {# kredi} other {# kredi}} ekler. Süreleri asla dolmaz.",
+            "packs": "{count, plural, one {# paket} other {# paket}}",
+            "packCredits": "{count, plural, one {# kredi} other {# kredi}}, süresi dolmaz",
+            "lessAria": "Bir paket eksik",
+            "moreAria": "Bir paket fazla",
+            "dueBeforeTax": "Bugün ödenecek, vergi hariç",
+            "buy": "Kredi satın al",
+            "payOnStripe": "Stripe'ta öde",
+            "chargedOnce": "Bu karttan bir kez tahsil edilir.",
+            "checkoutFootnote": "Güvenli bir Stripe sayfasında ödeyip buraya geri dönersiniz."
+        },
+        "referrals": {
+            "title": "Arkadaşını davet et",
+            "pitch": "Bir arkadaşınız bağlantınızla abone olduğunda ikiniz de bir ay ücretsiz kazanırsınız.",
+            "linkLabel": "Davet bağlantınız",
+            "copy": "Kopyala",
+            "copied": "Kopyalandı",
+            "capped": "{cap} ayın tamamı kazanıldı. Bağlantınız arkadaşlarınıza hâlâ bir ay kazandırıyor.",
+            "freeMonths": "Ücretsiz aylar",
+            "monthsOf": "{earned} / {cap}",
+            "progressLabel": "Kazanılan ücretsiz ay: {earned} / {cap}",
+            "firstPayment": "İlk ödemenizde uygulanır",
+            "friends": "Arkadaşlar",
+            "empty": "Bağlantınızla kaydolan arkadaşlarınız burada görünür.",
+            "more": "+{count} kişi daha",
+            "loadFailed": "Davetleriniz yüklenemedi.",
+            "status": {
+                "subscribed": "+1 ay",
+                "trial": "Deneme",
+                "signed_up": "Kaydoldu",
+                "canceled": "İptal edildi"
+            }
+        }
+    },
+    "lifetime": {
+        "badge": "Ömür boyu",
+        "title": "Rerun ömür boyu",
+        "subtitle": "Sınırsız coworker · bir kez ödenir, sonsuza dek sizin",
+        "appsDescription": "Coworker'larınız için ek süper güçler, ömür boyu anlaşmanızdan ayrı olarak aylık faturalandırılır.",
+        "overview": {
+            "deal": "Ömür boyu anlaşma",
+            "paidOnce": "Bir kez ödendi",
+            "apps": "Uygulamalar",
+            "aiProviders": "Yapay zeka sağlayıcıları",
+            "machine": "Makine"
+        },
+        "slots": {
+            "oneOnCheckout": "İlk ödemede bir yer, hemen ardından daha fazlasını ekleyin",
+            "oneDuringTrial": "Ücretsiz deneme boyunca uygulama başına bir yer",
+            "slotLine": "{count, plural, one {# {provider} yeri} other {# {provider} yeri}}",
+            "freeThen": "{days} gün ücretsiz, ardından {price}",
+            "monthlyBill": "Uygulamalar, aylık",
+            "billedToday": "Ayın kalanı için bugün faturalandırılır, ardından diğer yerlerinizle birlikte aylık.",
+            "freeDuringTrial": "Denemeniz bitene kadar ücretsiz, ardından aylık faturalandırılır.",
+            "continueToPayment": "Ödemeye devam et",
+            "confirm": "Onayla",
+            "addedTitle": "Yerler eklendi",
+            "addedBody": "Onları çalıştırmak için uygulamada bir hesap bağlayın.",
+            "scheduledBody": "Bıraktığınız yerler {date} tarihine kadar kullanılabilir, ardından faturanızdan çıkar."
+        }
+    },
+    "apps": {
+        "title": "Uygulamalar",
+        "description": "Coworker'larınız için ek süper güçler, planınızla aynı faturada.",
+        "unit": {
+            "monthly": "/ay",
+            "yearly": "/yıl"
+        },
+        "lessReason": {
+            "freeUntil": "{date} tarihine kadar ücretsiz",
+            "loading": "Hesaplarınız yükleniyor",
+            "disconnectFirst": "Önce {app} uygulamasında bir hesabın bağlantısını kesin"
+        },
+        "free": "Ücretsiz",
+        "slots": {
+            "none": "Henüz yer yok",
+            "used": "{total, plural, one {<used></used> / <n></n> yer kullanılıyor} other {<used></used> / <n></n> yer kullanılıyor}}",
+            "count": "{total, plural, one {<n></n> yer} other {<n></n> yer}}",
+            "lineMonthly": "<slots></slots>, her biri {price}/ay",
+            "lineYearly": "<slots></slots>, her biri {price}/yıl"
+        },
+        "trial": {
+            "free": "<b>{date} tarihine kadar 1 yer ücretsiz</b>, ardından {price}",
+            "withPaid": "{count, plural, one {<trial></trial>, artı <n></n> ücretli yer} other {<trial></trial>, artı <n></n> ücretli yer}}",
+            "withPaidInUse": "{count, plural, one {<trial></trial>, artı <n></n> ücretli yer (<inUse></inUse> kullanımda)} other {<trial></trial>, artı <n></n> ücretli yer (<inUse></inUse> kullanımda)}}"
+        },
+        "lessAria": "Bir {provider} yeri eksik",
+        "moreAria": "Bir {provider} yeri fazla",
+        "leaving": "{count, plural, one {{date} tarihinde # yer ayrılıyor} other {{date} tarihinde # yer ayrılıyor}}"
+    },
+    "business": {
+        "noAddress": "Önce bir kart ekleyin",
+        "title": "Şirket bilgileri",
+        "add": "Ekle",
+        "saved": "Şirket bilgileri kaydedildi",
+        "removeFailed": "Numara kaldırılamadı",
+        "removed": "Numara kaldırıldı",
+        "noTaxId": "Stripe şu ülke için vergi numarası almıyor: {country}.",
+        "nameLabel": "Şirket adı",
+        "typeLabel": "Tür",
+        "euVat": "AB KDV",
+        "field": {
+            "vat": "KDV numarası",
+            "taxId": "Vergi numarası"
+        },
+        "confirm": {
+            "title": "Bu numara kaldırılsın mı?",
+            "description": "Sonraki faturalarınızda görünmez.",
+            "confirm": "Kaldır"
+        },
+        "removeNumber": "Numarayı kaldır",
+        "save": "Kaydet",
+        "footnote": "Sonraki faturalarınızda gösterilir.",
+        "status": {
+            "verified": "Doğrulandı",
+            "pending": "Kontrol ediliyor",
+            "unverified": "Doğrulanmadı"
+        }
+    },
+    "dialog": {
+        "title": "Faturalandırma",
+        "adminOnly": {
+            "title": "Faturalandırmayı bir yönetici yönetir",
+            "description": "Planı değiştirmek veya kredi eklemek için bu çalışma alanının bir yöneticisine başvurun.",
+            "gotIt": "Anladım"
+        },
+        "error": {
+            "title": "Planınız yüklenemedi",
+            "description": "Stripe yanıt vermedi. Aboneliğiniz değişmedi, birazdan tekrar deneyin.",
+            "retry": "Tekrar dene"
+        }
+    },
+    "postPayment": {
+        "title": "Her şey hazır",
+        "ready": {
+            "place": "Planınız aktif. \"{title}\" şablonunu panonuza yerleştirin.",
+            "setUp": "Planınız aktif. \"{title}\" kurulumuna hazır mısınız?",
+            "first": "Planınız aktif. İlk coworker'ınıza hayat vermeye hazır mısınız?"
+        },
+        "finalizing": "Aboneliğiniz tamamlanıyor, bu yalnızca bir dakika sürer.",
+        "button": {
+            "placeOne": "Coworker'ınızı yerleştirin",
+            "placeMany": "{count} coworker'ınızı yerleştirin",
+            "placingOne": "Coworker'ınız yerleştiriliyor",
+            "placingMany": "{count} coworker'ınız yerleştiriliyor",
+            "startOne": "Coworker'ınızı başlatın",
+            "startMany": "{count} coworker'ınızı başlatın",
+            "startingOne": "Coworker'ınız başlatılıyor",
+            "startingMany": "{count} coworker'ınız başlatılıyor",
+            "finalizing": "Abonelik tamamlanıyor"
+        }
+    },
+    "templatePurchase": {
+        "title": "Satın aldığınız için teşekkürler",
+        "waiting": "Satın alma işleminiz tamamlanıyor, bu yalnızca bir dakika sürer.",
+        "timeout": "Ödemeniz geçti. Görünmesi her zamankinden uzun sürüyor, birazdan sayfayı yenileyin.",
+        "fallbackTitle": "şablonunuz",
+        "readyOne": "\"{title}\" artık sizin. Coworker'ını yerleştirmeye hazır mısınız?",
+        "readyMany": "\"{title}\" artık sizin. {count} coworker'ını yerleştirmeye hazır mısınız?",
+        "needsPlan": "\"{title}\" artık sizin. Kurmak için aktif bir {brand} planı gerekir.",
+        "finalizing": "Satın alma tamamlanıyor",
+        "close": "Kapat",
+        "placeOne": "Coworker'ını yerleştir",
+        "placeMany": "{count} coworker'ı yerleştir",
+        "subscribe": "Abone ol"
+    },
+    "checkout": {
+        "trialEndFallback": "deneme bitiş",
+        "badge": {
+            "freeTrial": "Ücretsiz deneme",
+            "freeTrialEndsToday": "Ücretsiz deneme · bugün bitiyor",
+            "freeTrialDaysLeft": "Ücretsiz deneme · {count, plural, one {# gün kaldı} other {# gün kaldı}}",
+            "trialDays": "{days} günlük ücretsiz deneme",
+            "complimentary": "Ücretsiz erişim",
+            "paused": "Duraklatıldı",
+            "pausedUntil": "Duraklatıldı · saklama: {date}",
+            "yourCoworker": "Coworker'ınız",
+            "parkedMany": "{title} · {count} coworker"
+        },
+        "timeline": {
+            "today": "Bugün",
+            "anytime": "İstediğiniz zaman",
+            "cancelTitle": "Tek tıkla iptal",
+            "noNotice": "İhbar süresi yok",
+            "reminderDayBefore": "Bir gün önce hatırlatma",
+            "proStarts": "Pro başlar",
+            "unlimitedCoworkers": "Sınırsız coworker",
+            "nextInvoice": "Sonraki fatura",
+            "billedExclVat": "<billed></billed>, KDV hariç",
+            "trialEndsProStarts": "Deneme biter, Pro başlar",
+            "chargedToday": "Bugün <billed></billed> tahsil edilir, sınırsız coworker",
+            "trialRunning": "Deneme sürüyor",
+            "zeroToday": "Bugün $0",
+            "trialEnds": "Deneme biter",
+            "nothingCharged": "Ücret alınmaz",
+            "reminder": "E-postayla hatırlatma",
+            "reminderDetail": "Sakin karar vermeniz için bir gün önce",
+            "firstCharge": "{charge}, önce iptal ederseniz ücretsiz",
+            "trialStarts": "Deneme başlar",
+            "trialStartsDetail": "Bugün $0, {agents} coworker ve {credits, plural, one {# kredi} other {# kredi}} yapay zeka kullanımı",
+            "proStartsDetail": "{charge} tahsil edilir, sınırsız coworker ve ayda {credits, plural, one {# kredi} other {# kredi}}",
+            "restoreStarts": "Geri yükleme başlar",
+            "restoreDetail": "Coworker'lar bir dakikada geri gelir",
+            "installs": "Kurulum yapılır",
+            "placedCount": "{count, plural, one {# coworker yerleştirildi} other {# coworker yerleştirildi}}",
+            "placedOnBoard": "Panonuza yerleştirildi"
+        },
+        "variants": {
+            "startTrial": {
+                "title": "Ücretsiz denemenizi başlatın",
+                "subtitle": "Kart gerekli, bugün $0. Öncesinde iptal etmezseniz {date} tarihinde {price} tahsil edilir.",
+                "cta": "Ücretsiz denemeyi başlat",
+                "footnote": "Bugün $0. {date} tarihinden önce iptal ederseniz ücret alınmaz."
+            },
+            "trialCardless": {
+                "title": "Pro'ya geçin",
+                "subtitle": "Deneme sırasında oluşturduğunuz her şey kalır ve çalışmaya devam eder.",
+                "cta": "Denemeyi bitir ve abone ol"
+            },
+            "trialCard": {
+                "title": "Ücretsiz denemeniz",
+                "subtitle": "Bugün ödenecek bir şey yok. Pro {date} tarihinde kendiliğinden başlar.",
+                "subtitleWithReminder": "Bugün ödenecek bir şey yok. Pro {date} tarihinde kendiliğinden başlar, bir gün önce size e-posta göndeririz.",
+                "subtitleCancelled": "Denemenizi iptal ettiniz. Coworker'larınız {date} tarihine kadar çalışmaya devam eder ve ücret alınmaz.",
+                "cta": "Şimdi Pro'ya geç"
+            },
+            "trialCardPayNow": {
+                "title": "Pro'ya geçin",
+                "subtitle": "Deneme {agents} coworker çalıştırır. Sınırsız coworker için Pro'yu şimdi başlatın ya da deneme {date} tarihinde Pro'ya geçsin.",
+                "cta": "Denemeyi bitir ve Pro'yu başlat",
+                "footnote": "Bu, ücretsiz denemenizi bugün bitirir. Bugün hiçbir şey ödememek için denemenizi koruyun: Pro {date} tarihinde kendiliğinden başlar."
+            },
+            "creditLocked": {
+                "title": "{brand} kredisi Pro ile gelir",
+                "titleCoworker": "Pro ile devam edin",
+                "subtitle": "{trialCredits, number} deneme krediniz tükendi. Pro her ay {credits, plural, one {# kredi} other {# kredi}} içerir ve istediğiniz zaman daha fazlasını ekleyebilirsiniz.",
+                "subtitleCoworker": "{coworker} kaldığı yerden devam eder.",
+                "cta": "Denemeyi bitir ve abone ol",
+                "ctaCoworker": "Öde ve sürdür",
+                "payCta": "{amount} öde ve sürdür",
+                "footnote": "Bunu kapatırsanız ücret alınmaz. Denemeniz olduğu gibi kalır."
+            },
+            "noPlan": {
+                "title": "Pro'ya abone olun",
+                "subtitle": "Sınırsız coworker, tek fiyat. İstediğiniz zaman iptal edin.",
+                "cta": "Abone ol"
+            },
+            "complimentary": {
+                "title": "Pro'ya abone olun",
+                "subtitle": "Çalışma alanınızın ücretsiz erişimi var. Bunun üzerine kredi eklemek için abone olun.",
+                "cta": "Abone ol"
+            },
+            "paused": {
+                "title": "Pro'yu yeniden başlatın",
+                "subtitle": "Coworker'larınız, anılarınız ve dosyalarınız arşivlendi. Bıraktığınız gibi geri gelirler.",
+                "cta": "Pro'yu yeniden başlat"
+            },
+            "template": {
+                "title": "Kurmak için Pro'ya geçin",
+                "subtitle": "Hazır. Abone olduğunuz anda panonuza gelir.",
+                "cta": "Abone ol"
+            }
+        },
+        "refusal": {
+            "unchanged": "{message} Denemeniz değişmedi.",
+            "nothingCharged": "{message} Ücret alınmadı ve denemeniz değişmedi."
+        },
+        "usageBack": {
+            "trial": "Deneme",
+            "back": "Geri"
+        },
+        "pastInvoices": "Önceki faturalar",
+        "success": {
+            "plan": "Plan",
+            "planValue": "Pro · Sınırsız coworker",
+            "nextInvoice": "Sonraki fatura",
+            "backToBoard": "Panoma dön",
+            "lastDayFallback": "deneme bitiş",
+            "placeCoworkers": "{count} coworker'ı yerleştir",
+            "placeOnBoard": "Panoma yerleştir",
+            "startCoworker": "Coworker'ımı başlat",
+            "paid": {
+                "title": "Artık Pro'dasınız",
+                "body": "Makbuzunuz e-postayla gönderiliyor."
+            },
+            "cardSaved": {
+                "title": "Kart kaydedildi",
+                "body": "Denemeniz devam ediyor. Pro {date} tarihinde başlar ve bu karttan {charge} tahsil edilir."
+            },
+            "trialStarted": {
+                "title": "Denemeniz başladı",
+                "body": "Bugün ücret alınmadı. Öncesinde iptal etmezseniz {date} tarihinde {charge} tahsil edilir.",
+                "cta": "Coworker'larımı oluştur"
+            },
+            "restoring": {
+                "title": "Tekrar hoş geldiniz",
+                "body": "Çalışma alanınız geri yükleniyor. Coworker'larınız yaklaşık bir dakika içinde uyanır."
+            },
+            "creditUnlocked": {
+                "body": "{coworker} göreve geri dönmeye hazır. Makbuzunuz e-postayla gönderiliyor.",
+                "bodyNoCoworker": "Coworker'ınız göreve geri dönmeye hazır. Makbuzunuz e-postayla gönderiliyor.",
+                "credits": "Kredi",
+                "creditsValue": "Ayda {credits, plural, one {# kredi} other {# kredi}}",
+                "coworkers": "Coworker'lar",
+                "coworkersValue": "Sınırsız",
+                "resume": "Göreve devam et"
+            }
+        },
+        "pay": {
+            "tryAgain": "Tekrar dene",
+            "trialRefused": "Bu kart zaten ücretsiz denemede kullanıldı",
+            "trialRefusedDescription": "Yine de abone olabilirsiniz, bugün faturalandırılır.",
+            "genericError": "Bir şeyler ters gitti",
+            "acceptTerms": "Önce koşulları kabul edin",
+            "updateFailed": "Planınız güncellenemedi",
+            "stillUpdating": "Planınız hâlâ güncelleniyor",
+            "pleaseWait": "Lütfen bekleyin",
+            "freeFor": "{brand} Pro, {days} gün ücretsiz",
+            "subscribe": "{brand} Pro'ya abone olun",
+            "dueToday": "bugün ödenecek",
+            "perYear": "yıllık",
+            "perMonth": "aylık",
+            "thenPerMonth": "Ardından ayda <amount></amount>, KDV hariç.",
+            "authorize": "Abone olarak, iptal edene kadar Rerun'ın sizden ücret almasına izin verirsiniz."
+        },
+        "card": {
+            "exclVat": "KDV hariç, adresinize göre hesaplanır.",
+            "payLaterFootnote": "Şimdi ödemek ücretsiz denemenizi bugün bitirir ve iptal edene kadar Rerun'ın sizden ücret almasına izin verirsiniz. Denemenizi sonuna kadar kullanmak mı istersiniz? <later></later>",
+            "saving": "Kaydediliyor…",
+            "payOn": "{date} tarihinde öde",
+            "payOnLastDay": "Son gün öde"
+        },
+        "cardOnFile": {
+            "back": "Denemeniz",
+            "title": "Pro'yu bugün başlatın",
+            "header": "Denemeyi bitir, {brand} Pro'yu başlat",
+            "tax": "Vergi",
+            "taxFromAddress": "Vergi, adresinize göre",
+            "dueToday": "Bugün ödenecek",
+            "change": "Değiştir"
+        },
+        "cancelTrial": "Denemeyi iptal et",
+        "trial": {
+            "title": "Ücretsiz denemeniz",
+            "included": "Dahil",
+            "includedValue": "{agents} coworker ve {credits, plural, one {# kredi} other {# kredi}}",
+            "slots": "{count, plural, one {{provider} yeri × #} other {{provider} yeri × #}}",
+            "slotPriceMonthly": "Şimdi $0, {date} itibarıyla {amount}/ay",
+            "slotPriceYearly": "Şimdi $0, {date} itibarıyla {amount}/yıl",
+            "ends": "Deneme biter",
+            "reminder": "E-postayla hatırlatma",
+            "firstCharge": "İlk tahsilat",
+            "firstChargeValue": "{date} tarihinde <charge></charge>",
+            "cancelBefore": "{date} tarihinden önce iptal ederseniz ücret alınmaz. Coworker'larınız o zamana kadar çalışmaya devam eder.",
+            "continue": "Denememe devam et"
+        },
+        "trialCancelled": {
+            "resumeFailed": "Denemeniz sürdürülemedi",
+            "title": "Deneme bitişi",
+            "unit": "ücret alınmaz",
+            "body": "Denemenizi iptal ettiniz. Coworker'larınız o zamana kadar çalışmaya devam eder ve ücret alınmaz.",
+            "resume": "Denememi sürdür"
+        },
+        "paneError": "Ödeme formu açılamadı",
+        "referral": {
+            "trial": "Deneme",
+            "trialValue": "{days, plural, one {# gün ücretsiz} other {# gün ücretsiz}}",
+            "invitedBy": "Davet eden: {name}",
+            "invitedByFriend": "Bir arkadaşınız davet etti",
+            "secondMonthFree": "2. ay ücretsiz"
+        }
+    },
+    "parts": {
+        "interval": {
+            "monthly": "Aylık",
+            "yearly": "Yıllık",
+            "perYear": "<amount></amount>/yıl",
+            "perMonth": "<amount></amount>/ay"
+        },
+        "features": {
+            "runs": "<b>Sınırsız çalıştırma</b>, 7/24",
+            "models": "<b>Akıllı modeller</b> dahil",
+            "autopilot": "İşiniz için <b>otomatik pilot</b>",
+            "trial": {
+                "agents": "Deneme boyunca <b>{count} coworker</b>, Pro'da sınırsız",
+                "teammates": "İlk günden <b>ekibinizi</b> davet edin",
+                "credit": "<b>{credits, plural, one {# kredi} other {# kredi}} yapay zeka kullanımı</b>, ardından ayda {monthly, number}"
+            },
+            "pro": {
+                "agents": "<b>Sınırsız coworker</b> iş başında",
+                "teammates": "<b>Tüm ekip arkadaşlarınızı</b> davet edin",
+                "credit": "Ayda <b>{credits, plural, one {# kredi} other {# kredi}} yapay zeka kullanımı</b>"
+            },
+            "lifetime": {
+                "ownAi": "<b>Kendi yapay zekanızla</b> çalışır",
+                "credit": "İhtiyaç duyduğunuzda <b>{brand} kredisi</b>"
+            }
+        },
+        "plan": {
+            "title": "Pro planı",
+            "freeTrialLine": "Ücretsiz deneme, ardından sınırsız coworker",
+            "freeTrialShort": "Ücretsiz deneme",
+            "unlimited": "Sınırsız coworker",
+            "billedYearly": "yıllık <amount></amount> faturalandırılır",
+            "billedMonthly": "aylık faturalandırılır",
+            "forDays": "{days} gün boyunca",
+            "perMonth": "aylık"
+        },
+        "showTestimonial": "{company} yorumunu göster",
+        "quoted": "“{quote}”",
+        "cardOnFile": "Kayıtlı kart",
+        "promo": {
+            "add": "Promosyon kodu ekle",
+            "label": "Promosyon kodu",
+            "apply": "Uygula",
+            "remove": "Promosyon kodunu kaldır"
+        },
+        "backToPlan": "Plan",
+        "terms": "<terms>Koşulları</terms> kabul ediyorum ve Rerun'dan hemen başlamasını istiyorum. Tüketiciysem, hizmet başladığında cayma hakkım sona erer.",
+        "lifetime": {
+            "title": "Ömür boyu anlaşma",
+            "line": "Sınırsız coworker · bir kez ödenir",
+            "paidOnce": "Bir kez ödenir",
+            "forGood": "sonsuza dek sizin"
+        },
+        "included": "Neler dahil ({count})"
+    },
+    "stripe": {
+        "orPayWithCard": "veya kartla ödeyin",
+        "percentOff": "%{percent} indirim",
+        "amountOff": "{amount} indirim"
+    },
+    "perks": {
+        "feature": "Özellik",
+        "trial": "Deneme",
+        "pro": "Pro",
+        "rows": {
+            "credits": {
+                "title": "Yapay zeka kullanımı",
+                "trial": "{credits, plural, one {# kredi} other {# kredi}}, bir kez",
+                "pro": "Her ay {credits, plural, one {# kredi} other {# kredi}}"
+            },
+            "coworkers": {
+                "title": "Coworker'lar",
+                "trial": "{count} aktif",
+                "pro": "Sınırsız"
+            },
+            "team": {
+                "title": "Ekip arkadaşları",
+                "trial": "Yalnızca siz",
+                "pro": "Tüm ekibinizi davet edin"
+            }
+        },
+        "headlines": {
+            "credits": "{credits, plural, one {# kredi/ay} other {# kredi/ay}}",
+            "coworkers": "Sınırsız coworker",
+            "team": "Ekibinizi davet edin"
+        }
+    },
+    "cancel": {
+        "toasts": {
+            "openFailed": "İptal ekranı açılamadı",
+            "remindFailed": "Hatırlatma ayarlanamadı",
+            "claimFailed": "Teklif uygulanamadı",
+            "cancelFailed": "Aboneliğiniz iptal edilemedi",
+            "resumeFailed": "Aboneliğiniz sürdürülemedi",
+            "trialResumed": "Denemeniz yeniden açık",
+            "subscriptionResumed": "Aboneliğiniz yeniden açık"
+        },
+        "header": {
+            "goodbyeTitle": "Emin değil misiniz? {date} tarihinde karar verin",
+            "goodbyeTrialDescription": "Denemeniz devam etsin. İlk tahsilattan bir gün önce size e-posta göndeririz.",
+            "goodbyePaidDescription": "Coworker'larınız çalışmaya devam etsin. Ücret alınmadan bir hafta önce size e-posta göndeririz, o zaman da iptal edebilirsiniz.",
+            "sunkTrialTitle": "Coworker'larınız zaten kuruldu",
+            "sunkTrialDescription": "Zor kısım bitti. Şimdi ayrılırsanız onlar da çalışmayı bırakır.",
+            "sunkPaidTitle": "Bunun ücretini zaten ödediniz",
+            "sunkPaidDescription": "Her durumda {date} tarihine kadar sizin. Kullanmadığınız krediler de onunla gider.",
+            "reasonTitle": "Neden ayrılıyorsunuz?",
+            "reasonDescription": "Kendi sözlerinizle. Önce neyi düzeltmemiz gerektiğini bize söyler.",
+            "offerDescription": "Planınız ve coworker'larınız olduğu gibi kalır.",
+            "farewellTitle": "Coworker'larınız {date} tarihinde susacak",
+            "farewellDescription": "Zamanlamalar çalışmayı bırakır ve çalışma alanınız duraklatılır.",
+            "claimedTitle": "Kaldığınız için teşekkürler",
+            "claimedDescription": "Coworker'larınız hiç durmadı.",
+            "remindedTitle": "{date} tarihinde size hatırlatacağız",
+            "remindedDescription": "O zamana kadar hiçbir şey değişmez. Coworker'larınız çalışmaya devam eder.",
+            "cancelledTitle": "İptal onaylandı",
+            "cancelledDescription": "Bir daha faturalandırılmayacaksınız. Coworker'larınız {date} tarihine kadar çalışır."
+        },
+        "offerTitle": {
+            "too_expensive": "Sizi kaybetmektense fiyatı düşürmeyi tercih ederiz",
+            "unused": "Bir ay daha şans verin",
+            "too_complex": "Kurmak için bir ay daha alın",
+            "low_quality": "Sizi üzdüğümüz için özür dileriz",
+            "missing_features": "Her hafta yenilik yayınlıyoruz",
+            "switched_service": "Geçiş yapmadan önce",
+            "other": "Gitmeden önce"
+        },
+        "comeback": {
+            "coming_back": "Geri döneceğim!",
+            "maybe": "Belki geri dönerim.",
+            "not_coming_back": "Muhtemelen hayır."
+        },
+        "reason": {
+            "field": "Ayrılmaya neden karar verdiniz?",
+            "placeholder": "Bir cümle yeterli",
+            "comebackField": "{brand}'ı yeniden kullanacak mısınız?",
+            "missingComment": "Neden ayrıldığınızı birkaç kelimeyle anlatın",
+            "missingComeback": "Geri dönüp dönmeyeceğinizi söyleyin",
+            "required": "Neden ayrıldığınızı birkaç kelimeyle anlatın.",
+            "tooLong": "{max, number} karakterin altında tutun.",
+            "notAReason": "Bu bir neden gibi görünmüyor. Ayrılmaya neden karar verdiniz?"
+        },
+        "milestones": {
+            "youStay": "Kalırsınız",
+            "email": "E-posta",
+            "reminder": "Hatırlatma",
+            "firstCharge": "İlk tahsilat",
+            "renewal": "Yenileme"
+        },
+        "daysLeft": {
+            "trial": "Denemenizin bitmesine <days>{count, plural, one {# gün} other {# gün}}</days> var",
+            "paid": "Planınızda <days>{count, plural, one {# gün} other {# gün}}</days> daha var",
+            "runsSoFar": "{count, plural, one {Şimdiye kadar <figure>#</figure> çalıştırma} other {Şimdiye kadar <figure>#</figure> çalıştırma}}",
+            "runsThisWeek": "{count, plural, one {Bu hafta <figure>#</figure> çalıştırma} other {Bu hafta <figure>#</figure> çalıştırma}}"
+        },
+        "offerCard": {
+            "billedOn": "{date} tarihinde"
+        },
+        "offer": {
+            "trialHalf": {
+                "headline": "İlk ayınıza %50 indirim",
+                "terms": "Ardından {fullFrom} tarihinden itibaren {full}/ay. {endsOn} tarihinden önce size e-posta göndeririz, o zamana kadar ücretsiz iptal edebilirsiniz.",
+                "claim": "%50 indirimi al",
+                "claimed": "İlk faturanız {endsOn} tarihinde {price}, ardından {full}/ay."
+            },
+            "nextMonth": {
+                "headline": "Gelecek ay $1",
+                "terms": "Ardından {fullFrom} tarihinden itibaren {full}/ay.",
+                "termsWithAddons": "Eklentileriniz {addons}/ay olarak kalır. Ardından {fullFrom} tarihinden itibaren {full}/ay.",
+                "claim": "Gelecek ayı $1'a al",
+                "claimed": "Sonraki faturanız {price}. Faturalandırma {fullFrom} tarihinde {full}/ay tutarına döner."
+            }
+        },
+        "sunk": {
+            "paidCaption": "bu ayın tutarı, zaten ödendi",
+            "creditsLeft": "Kalan kredi",
+            "runsThisMonth": "Bu ayki çalıştırmalar",
+            "agents": "{count, plural, one {# ajan} other {# ajan}}",
+            "agentsCaption": "kuruldu, bağlandı ve çalışıyor",
+            "creditsCaption": "kalan {brand} kredisi",
+            "runsSoFar": "Toplam çalıştırma",
+            "schedules": "Zamanlamalar"
+        },
+        "remindMe": "{date} tarihinde hatırlat",
+        "keepRunning": "Coworker'larım çalışmaya devam etsin",
+        "keepCoworkers": "Coworker'larımı koru",
+        "saved": {
+            "title": "{date} tarihine kadar saklanır",
+            "description": "Anılar, dosyalar ve skill'ler saklanır. O tarihten önce yeniden abone olursanız her şey geri gelir."
+        },
+        "done": {
+            "emailTitle": "{date} tarihinde e-posta",
+            "emailTrialDescription": "İlk tahsilattan bir gün önce. İsterseniz o e-postadan iptal edin.",
+            "emailPaidDescription": "Planınız {date} tarihinde yenilenmeden bir hafta önce.",
+            "activeTitle": "{date} tarihine kadar aktif",
+            "activeTrialDescription": "Denemeniz sonuna kadar sürer. Ücret alınmaz.",
+            "activePaidDescription": "O zamana kadar her şey çalışmaya devam eder.",
+            "changedMindTitle": "Fikrinizi mi değiştirdiniz?",
+            "changedMindDescription": "{endsOn} tarihinden önce sürdürürseniz hiçbir şey durmaz. Sonrasında çalışma alanınız {keptUntil} tarihine kadar saklanır."
+        },
+        "buttons": {
+            "resumeTrial": "Denemeyi sürdür",
+            "resumeSubscription": "Aboneliği sürdür",
+            "done": "Bitti",
+            "goBack": "Geri dön",
+            "continueToCancel": "İptale devam et",
+            "continue": "Devam et",
+            "noThanks": "Hayır, teşekkürler",
+            "cancelTrial": "Denemeyi iptal et",
+            "cancelSubscription": "Aboneliği iptal et"
+        }
+    },
+    "usage": {
+        "card": {
+            "title": "{brand} kredisi",
+            "subtitle": "Coworker'larınızın {brand} modellerine ve ücretli verilere harcadığı",
+            "addCredits": "Kredi ekle",
+            "startProNow": "Pro'yu şimdi başlat",
+            "usedTrial": "Kullanılan · deneme kredisi",
+            "used": "Kullanılan",
+            "usedResets": "Kullanılan · sıfırlama: {date}",
+            "usedOf": "{used} / {whole} kredi",
+            "seeUsage": "Kullanımı gör"
+        },
+        "outOfCredits": {
+            "trialTitle": "Deneme krediniz tükendi",
+            "title": "Krediniz tükendi",
+            "trialDescription": "Coworker'larınız {brand} modellerini veya ücretli verileri kullanamaz. Pro her ay {count, plural, one {# kredi} other {# kredi}} ile gelir.",
+            "description": "Coworker'larınız {brand} modellerini veya ücretli verileri kullanamaz.",
+            "descriptionUntil": "Coworker'larınız {date} tarihine kadar {brand} modellerini veya ücretli verileri kullanamaz."
+        },
+        "switch": {
+            "label": "Harcamaya izin ver",
+            "on": "Coworker'lar {brand} modellerini ve ücretli verileri kullanabilir.",
+            "off": "Duraklatıldı. Coworker'lar {brand} modellerini veya ücretli verileri kullanamaz."
+        },
+        "kind": {
+            "ai": "Yapay zeka modelleri",
+            "data": "Ücretli veri"
+        },
+        "tier": {
+            "fast": "Hızlı model",
+            "balanced": "Dengeli model",
+            "smart": "Akıllı model"
+        },
+        "bar": {
+            "aiSpent": "Yapay zeka modelleri · {figure} kredi",
+            "dataSpent": "Ücretli veri · {figure} kredi",
+            "leftThisMonth": "Bu ay kalan · {figure} kredi",
+            "left": "Kalan · {figure} kredi",
+            "topup": "Ek kredi, süresi dolmaz · {figure} kredi"
+        },
+        "legendLeft": "Kalan",
+        "calls": "{count, plural, one {# çağrı} other {# çağrı}}",
+        "otherCoworker": "Diğer",
+        "pace": {
+            "onTopup": "Bu ayın kredisi harcandı. Coworker'lar artık ek kredinizi kullanıyor, {figure} kaldı.",
+            "runsOutBeforeTrialEnds": "Bu hızla krediniz {date} civarında, denemeniz bitmeden {days, plural, one {# gün} other {# gün}} önce tükenir.",
+            "runsOutBeforeReset": "Bu hızla krediniz {date} civarında, sıfırlamadan {days, plural, one {# gün} other {# gün}} önce tükenir."
+        },
+        "pane": {
+            "title": "Kredi kullanımı",
+            "loadFailed": "Kredi kullanımınız yüklenemedi. Birazdan tekrar deneyin.",
+            "creditsUsed": "{figure} <muted>kredi kullanıldı</muted>",
+            "periodLeft": "{start} - {end} · {left} kaldı",
+            "perDay": "Günlük",
+            "pace": "Hız",
+            "nothingSpentTrial": "Bu denemede henüz harcama yok.",
+            "nothingSpentPeriod": "Bu dönemde henüz harcama yok.",
+            "bySource": "Kaynağa göre",
+            "byCoworker": "Coworker'a göre",
+            "latestCharges": "Son harcamalar"
+        },
+        "chart": {
+            "spentSoFar": "Şimdiye kadar <value>{figure}</value> harcandı",
+            "ai": "Yapay zeka <value>{figure}</value>",
+            "data": "Veri <value>{figure}</value>",
+            "perDay": "Günlük kredi",
+            "paceCaption": "Şimdiye kadar harcanan ve bu hızın varacağı nokta",
+            "monthly": "Aylık {figure}",
+            "trialCredits": "Deneme kredisi {figure}",
+            "topup": "+ ek kredi {figure}",
+            "credits": "Kredi {figure}",
+            "today": "Bugün",
+            "trialEnds": "Deneme bitişi: {date}",
+            "resets": "Sıfırlama: {date}"
+        },
+        "paidData": {
+            "people": {
+                "search": "Profiller",
+                "email": {
+                    "find": "İş e-postaları",
+                    "verify": "E-posta doğrulamaları"
+                },
+                "phone": {
+                    "find": "Telefon numaraları"
+                },
+                "enrich": "Kişi profilleri",
+                "identity": {
+                    "resolve": "LinkedIn sorguları"
+                }
+            },
+            "companies": {
+                "search": "Şirketler",
+                "enrich": "Şirket profilleri",
+                "similar": "Benzer şirket aramaları",
+                "jobs": {
+                    "search": "İş ilanı aramaları"
+                },
+                "news": "Şirket haberi aramaları"
+            },
+            "google": {
+                "serp": {
+                    "organic": "Google sıralamaları",
+                    "maps": "Google Maps aramaları",
+                    "local": "Yerel sıralamalar",
+                    "news": "Google News aramaları"
+                },
+                "keywords": {
+                    "volume": "Anahtar kelime hacmi kontrolleri",
+                    "ideas": "Anahtar kelime fikri listeleri",
+                    "trends": "Trend grafikleri"
+                }
+            },
+            "web": {
+                "backlinks": {
+                    "summary": "Backlink raporları",
+                    "list": "Backlink listeleri"
+                },
+                "anchors": {
+                    "list": "Bağlantı metni listeleri"
+                },
+                "url": {
+                    "metrics": "Otorite kontrolleri"
+                }
+            },
+            "linkedin": {
+                "user": {
+                    "profile": "LinkedIn profilleri",
+                    "posts": "LinkedIn gönderi listeleri"
+                },
+                "company": {
+                    "profile": "LinkedIn şirket sayfaları"
+                },
+                "post": {
+                    "detail": "LinkedIn gönderileri",
+                    "comments": "LinkedIn yorum listeleri",
+                    "reactions": "LinkedIn tepki listeleri"
+                }
+            },
+            "tiktok": {
+                "user": {
+                    "profile": "TikTok profilleri",
+                    "videos": "TikTok video listeleri"
+                },
+                "search": {
+                    "users": "TikTok hesap aramaları",
+                    "videos": "TikTok video aramaları"
+                },
+                "video": {
+                    "detail": "TikTok videoları",
+                    "comments": "TikTok yorum listeleri"
+                },
+                "comment": {
+                    "replies": "TikTok yanıt listeleri"
+                }
+            },
+            "instagram": {
+                "user": {
+                    "profile": "Instagram profilleri",
+                    "posts": "Instagram gönderi listeleri",
+                    "reels": "Instagram reels listeleri"
+                },
+                "search": {
+                    "users": "Instagram hesap aramaları",
+                    "reels": "Instagram reels aramaları"
+                },
+                "hashtag": {
+                    "posts": "Instagram hashtag aramaları"
+                },
+                "post": {
+                    "detail": "Instagram gönderileri",
+                    "comments": "Instagram yorum listeleri"
+                }
+            },
+            "x": {
+                "user": {
+                    "profile": "X profilleri",
+                    "posts": "X gönderi listeleri"
+                },
+                "search": {
+                    "posts": "X aramaları"
+                },
+                "post": {
+                    "comments": "X yanıt listeleri"
+                }
+            },
+            "youtube": {
+                "channel": {
+                    "profile": "YouTube kanalları",
+                    "videos": "YouTube video listeleri"
+                },
+                "search": {
+                    "videos": "YouTube aramaları"
+                },
+                "video": {
+                    "detail": "YouTube videoları",
+                    "comments": "YouTube yorum listeleri"
+                }
+            },
+            "facebook": {
+                "user": {
+                    "profile": "Facebook sayfaları",
+                    "posts": "Facebook gönderi listeleri"
+                },
+                "post": {
+                    "comments": "Facebook yorum listeleri"
+                }
+            },
+            "reddit": {
+                "subreddit": {
+                    "posts": "Subreddit akışları"
+                },
+                "post": {
+                    "detail": "Reddit gönderileri"
+                }
+            },
+            "video": {
+                "generate": "Video saniyesi",
+                "sound": {
+                    "generate": "Sesli video saniyesi"
+                }
+            },
+            "music": {
+                "generate": "Müzik parçaları"
+            },
+            "image": {
+                "generate": "Görseller"
+            }
+        }
+    },
+    "layout": {
+        "pill": {
+            "updatePayment": "Ödemeyi güncelle",
+            "freeTrial": "Ücretsiz deneme",
+            "upgrade": "Yükselt",
+            "daysLeft": "{count}g kaldı",
+            "underADayLeft": "'<'1g kaldı"
+        },
+        "meter": {
+            "trialCredits": "Deneme kredisi",
+            "credits": "Kredi",
+            "noTrialCreditsLeft": "Deneme kredisi kalmadı",
+            "outOfCredits": "Kredi tükendi",
+            "left": "{figure} kaldı",
+            "ariaUsed": "Kullanılan {brand} kredisi"
+        }
+    },
+    "creditsBar": {
+        "used": "Kullanılan kredi",
+        "resetsOn": "Sıfırlama: {date}"
+    },
+    "trialOffer": {
+        "limitsDuringTrial": "Deneme boyunca {agents} coworker ve {credits, plural, one {# kredi} other {# kredi}}.",
+        "chargeLine": "Kart gerekli, bugün $0. Öncesinde iptal etmezseniz {date} tarihinde {price} tahsil edilir.",
+        "cardlessLine": "Kart gerekmez, bugün $0. Ayda {price} ile devam etmek için {date} tarihinden önce bir kart ekleyin.",
+        "startTrial": "{days} günlük ücretsiz denemenizi başlatın",
+        "subscribe": "Abone ol: {price}/ay",
+        "billedToday": "Bugün faturalandırılır. İstediğiniz zaman iptal edin.",
+        "trialUsed": "Ücretsiz denemenizi kullandınız. Bugün faturalandırılır, istediğiniz zaman iptal edin."
+    },
+    "startPlan": {
+        "trialFailed": "Denemeniz başlatılamadı",
+        "trialStarted": "Deneme başladı"
+    },
+    "tiles": {
+        "pages": {
+            "billing": "Faturalandırma",
+            "home": {
+                "title": "Faturalandırma",
+                "renews": "{brand} Pro · {date} tarihinde yenilenir",
+                "ends": "{brand} Pro · {date} tarihinde biter",
+                "declined": "{brand} Pro · ödeme reddedildi",
+                "trial": "Ücretsiz deneme · {count, plural, one {# gün kaldı} other {# gün kaldı}}"
+            },
+            "plan": {
+                "title": "Planı yönet",
+                "description": "Nasıl faturalandırıldığınız ve Pro'nun neleri içerdiği.",
+                "trialTitle": "{brand} Pro'yu başlat",
+                "trialDescription": "Denemeyi bugün bitirin ve kurduğunuz her şeyi koruyun."
+            },
+            "credits": {
+                "title": "{brand} kredisi",
+                "description": "{brand} modellerinin ve ücretli verilerin bedelini karşılar.",
+                "trialDescription": "Deneme kredileri Pro başladığında aktarılır."
+            },
+            "usage": {
+                "title": "Kredi kullanımı",
+                "description": "Coworker'larınızın neye ne kadar harcadığı."
+            },
+            "machine": {
+                "title": "Makine",
+                "description": "Çalışma alanı için, tüm coworker'ların paylaştığı tek bir makine."
+            },
+            "apps": {
+                "title": "Ücretli uygulamalar",
+                "description": "Coworker'larınızın kullandığı her hesap için bir yer."
+            },
+            "payment": {
+                "title": "Ödeme",
+                "description": "Ücret aldığımız kart ve faturalarınızda yer alan bilgiler."
+            },
+            "card": {
+                "replaceTitle": "Kartı değiştir",
+                "addTitle": "Kart ekle",
+                "payTitle": "Kartı güncelle ve öde",
+                "description": "Stripe ile güvende. {brand} kartınızı asla görmez."
+            },
+            "business": {
+                "title": "Şirket bilgileri",
+                "description": "Bundan sonra her faturada yer alır."
+            },
+            "invoices": {
+                "title": "Faturalar",
+                "description": "Her ödeme, indirmeye hazır."
+            },
+            "referral": {
+                "title": "Arkadaşını davet et",
+                "description": "Bir arkadaşınız Pro için ödeme yaptığında ikiniz de bir ay ücretsiz kazanırsınız."
+            },
+            "cancel": {
+                "title": "{brand} Pro'yu iptal et",
+                "trialTitle": "Denemeyi iptal et",
+                "description": "Bundan sonra olacaklar."
+            }
+        },
+        "card": {
+            "number": "{network} •••• {last4}",
+            "expires": "Son kullanma: {date}",
+            "none": "Kayıtlı kart yok"
+        },
+        "home": {
+            "notice": {
+                "lowTitle": "Yalnızca {count, plural, one {# kredi} other {# kredi}} kaldı.",
+                "lowBody": "{brand} modellerini kullanan coworker'lar sıfırda durur.",
+                "addCredits": "Kredi ekle",
+                "endsTitle": "Planınız {date} tarihinde bitiyor.",
+                "trialEndsTitle": "Denemeniz {date} tarihinde bitiyor.",
+                "endsBody": "Ardından çalışma alanı duraklatılır ve {days} gün saklanır.",
+                "resumePro": "Pro'yu sürdür",
+                "resumeTrial": "Denemeyi sürdür",
+                "trialResumedTitle": "Deneme sürdürüldü",
+                "trialResumedBody": "Pro {date} tarihinde kendiliğinden başlar.",
+                "trialTitle": "{date} tarihinde {amount}, öncesinde hiçbir şey.",
+                "trialBody": "Bir gün önce size e-posta göndeririz."
+            },
+            "plan": {
+                "name": "{brand} Pro",
+                "manage": "Planı yönet",
+                "startPro": "Pro'yu şimdi başlat",
+                "badge": {
+                    "monthly": "Aylık",
+                    "yearly": "Yıllık",
+                    "trial": "Deneme",
+                    "declined": "Ödeme reddedildi",
+                    "ends": "Bitiş: {date}",
+                    "monthlyFrom": "{date} tarihinden itibaren aylık"
+                },
+                "monthlyRenews": "Ayda {amount} · {date} tarihinde yenilenir",
+                "monthlyEnds": "Ayda {amount} · {date} tarihinde biter",
+                "yearlyRenews": "Yılda {amount} · {date} tarihinde yenilenir",
+                "yearlyEnds": "Yılda {amount} · {date} tarihinde biter",
+                "trialLine": "{date} tarihine kadar ücretsiz, ardından ayda {amount}"
+            },
+            "credits": {
+                "title": "{brand} kredisi",
+                "add": "Kredi ekle",
+                "seeUsage": "Kullanımı gör",
+                "details": "Ayrıntılar",
+                "leftLabel": "Kalan kredi",
+                "month": "Bu ay {month} / {total}",
+                "monthAndPacks": "Bu ay {month} / {total} · paketlerden {packs}",
+                "trialLine": "Deneme kredileri, Pro başladığında aktarılır",
+                "locked": {
+                    "pastDue": "Önce reddedilen faturayı ödeyin.",
+                    "canceling": "Kredi eklemek için Pro'yu sürdürün."
+                }
+            },
+            "machine": {
+                "title": "Makine",
+                "change": "Boyutu değiştir",
+                "startPro": "Pro'yu şimdi başlat",
+                "trialReason": "Makine boyutları Pro ile gelir. Birini seçmek için Pro'yu şimdi başlatın.",
+                "locked": {
+                    "pastDue": "Önce reddedilen faturayı ödeyin.",
+                    "canceling": "Makineyi değiştirmek için Pro'yu sürdürün."
+                },
+                "from": "{date} tarihinden itibaren {size}",
+                "usage": {
+                    "disk": "Disk",
+                    "memory": "Bellek",
+                    "cpu": "CPU",
+                    "used": "{used} / {total} GB",
+                    "total": "{total} GB",
+                    "vcpus": "{count} vCPU"
+                }
+            },
+            "apps": {
+                "title": "Ücretli uygulamalar",
+                "manage": "Yerleri yönet",
+                "off": "Kapalı",
+                "slots": "{count} · {amount}"
+            },
+            "payment": {
+                "title": "Ödeme",
+                "update": "Güncelle",
+                "add": "Kart ekle",
+                "noCard": "Henüz kart yok"
+            },
+            "history": "Geçmiş",
+            "allInvoices": "Tüm faturalar",
+            "noInvoice": "Henüz fatura yok.",
+            "noInvoiceTrial": "Henüz fatura yok. İlki Pro başladığında gelir.",
+            "refer": "Arkadaşını davet et",
+            "referEarned": "Arkadaşını davet et · {count, plural, one {# ay kazanıldı} other {# ay kazanıldı}}",
+            "cancelPlan": "Planı iptal et",
+            "cancelTrial": "Denemeyi iptal et"
+        },
+        "plan": {
+            "name": "{brand} Pro",
+            "billedMonthly": "Her ay faturalandırılır",
+            "billedYearly": "Yılda <amount></amount> faturalandırılır",
+            "perMonth": "<amount></amount><unit> / ay</unit>",
+            "included": {
+                "coworkers": "Sınırsız coworker ve kullanıcı",
+                "machine": "Size özel bir makine",
+                "credits": "Her ay {credits} {brand} kredisi",
+                "apps": "Kitaplıktaki her uygulama, kendi yapay zekanızla veya bizimkiyle",
+                "api": "{brand} API, sınırsız çalıştırma"
+            },
+            "yearlySaves": "Yıllık faturalandırma, planda yılda {amount} tasarruf sağlar. Uygulama yerlerinin fiyatı değişmez.",
+            "proMonthly": "{brand} Pro, aylık",
+            "proYearly": "{brand} Pro, yıllık",
+            "appLine": "{app} × {count}",
+            "unusedMonth": "Bu dönemin kullanılmayan kısmı",
+            "dueToday": "Bugün ödenecek, vergi dahil",
+            "startPro": "Denemeyi bitir ve Pro'yu şimdi başlat",
+            "switchYearly": "Yıllığa geç",
+            "keepTrial": "Ya da denemeye devam edin: Pro {date} tarihinde kendiliğinden başlar.",
+            "yearStartsToday": "Yılınız bugün başlıyor. Bu dönemin kullanılmayan kısmı düşülür.",
+            "acceptTerms": "Önce koşulları kabul edin",
+            "until": "{date} tarihine kadar",
+            "from": "{date} tarihinden itibaren",
+            "yearlyAt": "Yıllık · {amount}",
+            "monthlyAt": "Ayda {amount}",
+            "switchOn": "{date} tarihinde geç",
+            "nothingToday": "Bugün ödenecek bir şey yok. Ödenmiş yılınız sonuna kadar sürer.",
+            "pendingSwitch": "Faturalandırmanız {date} tarihinde aylığa geçer.",
+            "keepYearly": "Yıllık faturalandırmayı koru",
+            "yourRenewal": "yenileme",
+            "locked": {
+                "pastDue": "Faturalandırmanızı değiştirmeden önce reddedilen faturayı ödeyin.",
+                "canceling": "Faturalandırmanızı değiştirmeden önce Pro'yu sürdürün."
+            },
+            "success": {
+                "proTitle": "Pro'ya hoş geldiniz",
+                "proBody": "Denemeniz bitti ve Pro bugün başlıyor. Kapatılan coworker'lar yeniden açılır.",
+                "yearlyTitle": "Artık yıllık faturalandırmadasınız",
+                "yearlyBody": "Yılınız bugün başlıyor ve {date} tarihinde yenilenir.",
+                "monthlyTitle": "{date} tarihinden itibaren aylık",
+                "monthlyBody": "Yıllık planınız sonuna kadar sürer, ardından faturalandırma aylığa geçer.",
+                "keptYearlyTitle": "Yıllık faturalandırmada kalıyorsunuz",
+                "keptYearlyBody": "Planınız {date} tarihinde yıllık olarak yenilenir."
+            }
+        },
+        "credits": {
+            "leftLabel": "Kalan kredi",
+            "ownAi": "Kendi yapay zekanızı kullanan coworker'lar hiç harcamaz.",
+            "thisMonth": "Bu ay",
+            "thisMonthResets": "Bu ay, sıfırlama: {date}",
+            "monthOf": "{left} / {total}",
+            "fromPacks": "Paketlerden, süresi dolmaz",
+            "packs": "Kredi paketleri",
+            "packLine": "{price} karşılığında {count, plural, one {# kredi} other {# kredi}}, tek seferlik ödeme",
+            "lessAria": "Bir paket eksik",
+            "moreAria": "Bir paket fazla",
+            "addsCredits": "+<n></n> {count, plural, one {kredi} other {kredi}}",
+            "seeUsage": "Kullanımı gör",
+            "pay": "<amount></amount> öde",
+            "payOnStripe": "Stripe'ta öde",
+            "chargedOnce": "Tek seferlik ücret. Krediler hemen yüklenir.",
+            "checkoutFootnote": "Güvenli bir Stripe sayfasında ödeme yapar, ardından buraya dönersiniz.",
+            "acceptTerms": "Önce koşulları kabul edin",
+            "trialLeft": "Kalan deneme kredisi, toplam {trial}. Pro her ay {monthly} daha ekler.",
+            "packsAfterTrial": "Kredi paketleri Pro başladığında açılır.",
+            "startPro": "Pro'yu şimdi başlat",
+            "locked": {
+                "pastDue": "Önce reddedilen faturayı ödeyin.",
+                "canceling": "Kredi eklemek için Pro'yu sürdürün."
+            },
+            "success": {
+                "title": "{count, plural, one {# kredi eklendi} other {# kredi eklendi}}",
+                "body": "Artık {count, plural, one {# krediniz} other {# krediniz}} var.",
+                "chargedTo": "Ücretin alındığı kart: {card}"
+            }
+        },
+        "usage": {
+            "lastDays": "{count, plural, one {Son gün} other {Son # gün}} · {credits} kredi",
+            "byCoworker": "Coworker'a göre",
+            "empty": "Bu dönemde henüz harcama yok."
+        },
+        "apps": {
+            "inUse": "{used} / {count, plural, one {# yer} other {# yer}} kullanımda",
+            "noSlotMonthly": "Yer yok · ayda {price}",
+            "noSlotYearly": "Yer yok · yılda {price}",
+            "freeUntil": "{date} tarihine kadar bir yer ücretsiz",
+            "lessAria": "Bir {app} yeri eksik",
+            "moreAria": "Bir {app} yeri fazla",
+            "loading": "Kullanılan hesaplar kontrol ediliyor…",
+            "disconnectFirst": "Önce bir {app} hesabının bağlantısını kesin.",
+            "trialOneSlot": "Deneme tek bir yerle çalışır. Daha fazlası için Pro'yu başlatın.",
+            "trialKeepsSlot": "Deneme yeri, Pro başlayana kadar kalır.",
+            "connectHint": "Hesapları doğrudan uygulamadan bağlayın: her biri bir yer doldurur.",
+            "cantRemoveUsed": "İçinde hesap olan bir yer kaldırılamaz: önce hesabın bağlantısını kesin.",
+            "addedLine": "{app}, +{count, plural, one {# yer} other {# yer}}",
+            "removedLine": "{app}, -{count, plural, one {# yer} other {# yer}}",
+            "newTotal": "Yeni toplam",
+            "dueToday": "Bugün ödenecek, dönemin geri kalanı için",
+            "dueTodayTrial": "Bugün ödenecek, deneme süresince",
+            "removedNote": "Kaldırılan bir yer {date} tarihine kadar planınızda kalır.",
+            "addAndPay": "{count, plural, one {# yer ekle} other {# yer ekle}} · <amount></amount> öde",
+            "save": "Kaydet",
+            "acceptTerms": "Önce koşulları kabul edin",
+            "yourRenewal": "yenileme",
+            "locked": {
+                "pastDue": "Yerlerinizi değiştirmeden önce reddedilen faturayı ödeyin.",
+                "canceling": "Yerlerinizi değiştirmeden önce Pro'yu sürdürün."
+            },
+            "success": {
+                "title": "Yerler güncellendi",
+                "addedBody": "Yeri kullanmaya başlamak için yeni hesabı uygulamadan bağlayın.",
+                "removedBody": "Yer, {date} tarihinde planınızdan çıkar."
+            }
+        },
+        "payment": {
+            "card": "Kart",
+            "replace": "Değiştir",
+            "add": "Ekle",
+            "everyCharge": "Her ödeme bu karttan alınır.",
+            "onInvoices": "Faturalarınızda",
+            "edit": "Düzenle",
+            "company": "Şirket",
+            "country": "Ülke",
+            "taxId": "KDV veya vergi numarası",
+            "saveCard": "Kartı kaydet",
+            "saveAndPay": "Kartı kaydet ve {amount} öde",
+            "cardFootnote": "Sonraki faturalarınız bu karttan tahsil edilir.",
+            "invoiceOf": "Fatura · {date}",
+            "success": {
+                "cardTitle": "Kart kaydedildi",
+                "cardBody": "Sonraki ödemeleriniz bu karttan alınır.",
+                "paidTitle": "Ödeme alındı",
+                "paidBody": "Çalışma alanınız normale döndü.",
+                "detailsTitle": "Bilgiler kaydedildi",
+                "numberRemovedTitle": "Numara kaldırıldı",
+                "detailsBody": "Sonraki faturalarınızda yer alır."
+            }
+        },
+        "invoice": {
+            "plan": "{brand} Pro",
+            "machine": "Makine: {size}",
+            "storage": "{count, plural, one {Depolama paketi} other {Depolama paketi × #}}",
+            "appSlots": "{count, plural, one {{app}} other {{app} × #}}",
+            "creditPacks": "{count, plural, one {Kredi paketi} other {Kredi paketi × #}}",
+            "prorated": "{items} (orantılı)",
+            "other": "Fatura",
+            "paid": "Ödendi",
+            "unpaid": "Ödenmedi",
+            "download": "Faturayı indir"
+        },
+        "invoices": {
+            "empty": "Henüz fatura yok.",
+            "emptyTrial": "Henüz fatura yok. İlki Pro başladığında gelir."
+        },
+        "referral": {
+            "monthsEarned": "Kazanılan ücretsiz aylar",
+            "takenOff": "Sonraki Pro faturanızdan düşülür."
+        },
+        "cancel": {
+            "periodEnd": "dönem sonu",
+            "trial": {
+                "nothingCharged": "Hiçbir ücret alınmaz.",
+                "keepRunning": "Coworker'larınız deneme bitene kadar, {count, plural, one {# gün} other {# gün}} daha çalışmaya devam eder.",
+                "saved": "Ardından çalışma alanı duraklatılır ve {days} gün saklanır."
+            },
+            "paid": {
+                "keepRunning": "Coworker'larınız {date} tarihine kadar çalışmaya devam eder.",
+                "pauses": "Ardından zamanlamalar durur ve çalışma alanı duraklatılır.",
+                "saved": "Coworker'lar, anılar, skill'ler ve dosyalar {days} gün saklanır.",
+                "restart": "Kaldığınız yerden devam etmek için Pro'yu istediğiniz zaman yeniden başlatın."
+            },
+            "keep": "Planımı koru",
+            "cancelPlan": "Planı iptal et",
+            "cancelTrial": "Denemeyi iptal et"
+        }
+    },
+    "onboardingTrial": {
+        "addCardFree": "Kart ekleyin, bugün {amount}",
+        "addCard": "Kart ekleyin"
+    },
+    "machine": {
+        "sizes": {
+            "small": "Küçük",
+            "medium": "Orta",
+            "large": "Büyük"
+        },
+        "current": "Mevcut",
+        "included": "Dahil",
+        "extraMonthly": "+{amount} / ay",
+        "extraYearly": "+{amount} / ay, yıllık faturalandırılır",
+        "specs": {
+            "disk": "{gb} GB depolama",
+            "memory": "{gb} GB bellek",
+            "vcpus": "{count} vCPU",
+            "backups": "{days, plural, =0 {Yedek yok} one {# günlük yedek} other {# günlük yedek}}"
+        },
+        "storage": {
+            "title": "Ek depolama",
+            "line": "Her biri ayda {amount} karşılığında +{gb} GB",
+            "less": "Bir depolama paketi eksilt",
+            "more": "Bir depolama paketi ekle",
+            "max": "En fazla {count} paket."
+        },
+        "trialReason": "Makine boyutları Pro ile gelir. Birini seçmek için Pro'yu şimdi başlatın.",
+        "lifetimeTrialReason": "Uygulama denemeniz hâlâ sürüyor. Bittiğinde bir makine boyutu seçin.",
+        "startPro": "Pro'yu şimdi başlat",
+        "locked": {
+            "pastDue": "Önce reddedilen faturayı ödeyin.",
+            "canceling": "Makineyi değiştirmek için Pro'yu sürdürün."
+        },
+        "yourRenewal": "yenileme",
+        "tooFull": "Makinenizde {used} GB veri var, {size} GB için fazla.",
+        "acceptTerms": "Önce koşulları kabul edin",
+        "nothingToday": "Bugün ödenecek bir şey yok.",
+        "rows": {
+            "storage": "Depolama",
+            "memory": "Bellek",
+            "processor": "İşlemci",
+            "change": "{from} → {to} {unit}",
+            "dueToday": "Bugün ödenecek",
+            "until": "{date} tarihine kadar",
+            "from": "{date} tarihinden itibaren",
+            "machine": "{size}, {disk} GB",
+            "monthly": "Her ay",
+            "perMonth": "Ayda {amount}"
+        },
+        "notes": {
+            "restart": "Hiçbir coworker çalışmadığı anda makineniz bir kez, bir dakikadan kısa sürede yeniden başlar. Dosyalar, coworker'lar ve sohbetler olduğu gibi kalır.",
+            "diskLive": "Disk yerinde büyür. Hiçbir şey yeniden başlamaz.",
+            "partLater": "Bıraktığınız kısım {date} tarihine kadar sizde kalır.",
+            "move": "{date} tarihinde çalışma alanınız bu boyutta yeni bir makineye taşınır: birkaç dakika çevrimdışı kalır ve her şey onunla birlikte gelir.",
+            "pending": "Makineniz {date} tarihinde {disk} GB ile {size} boyutuna geçer. Korumak için bugünkü boyutu seçin.",
+            "resizing": "Makinenizin boyutu değiştiriliyor. Birkaç dakika içinde hazır olur.",
+            "diskUsed": "Disk: {used} / {total} GB kullanılıyor. Daha büyük bir makine, dosyalar için daha fazla yer ve aynı anda daha fazla coworker sağlar.",
+            "lifetimeCheckout": "Bugünden itibaren uygulama yerlerinizle birlikte her ay faturalandırılır.",
+            "lifetimeProrated": "Bugün ayın geri kalanı için, ardından uygulama yerlerinizle birlikte her ay faturalandırılır."
+        },
+        "cta": {
+            "upgrade": "Yükselt · <amount></amount> öde",
+            "upgradePlain": "Yükselt",
+            "keep": "{size} boyutunu koru",
+            "switchOn": "{date} tarihinde geç",
+            "subscribe": "Abone ol · ayda {amount}"
+        },
+        "success": {
+            "upTitle": "{size} makine yolda",
+            "upBody": "Makineniz önümüzdeki birkaç dakika içinde büyür.",
+            "keptTitle": "{size} makine korundu",
+            "keptBody": "Faturanızda hiçbir şey değişmez.",
+            "downTitle": "{date} tarihinden itibaren {size} makine",
+            "downBody": "O zamana kadar daha büyük makine sizde kalır."
+        },
+        "lifetimeTitle": "Makine"
+    }
+}

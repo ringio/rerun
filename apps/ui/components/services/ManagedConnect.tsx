@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { redirectPendingSignInPopup } from '@/components/services/sign-in-popup'
+import { RefusalError, useErrorText, useThrownText, type Refusal } from '@/hooks/useErrorText'
 import { useOAuthPopupResult } from '@/hooks/useOAuthPopupResult'
 import { usePopupClosePoll } from '@/hooks/usePopupClosePoll'
 import { CheckCircle2Icon, ExternalLinkIcon, Loader2Icon, XCircleIcon } from '@/lib/icons'
@@ -22,6 +23,9 @@ type ManagedConnectProps = {
     // Starts the sign-in at mount, in the window the caller opened inside its click handler.
     autoStart?: boolean
     pendingPopup?: Window | null
+    // Signs in a Vault entry rather than a coworker's own account: `instanceKey` is then its id too,
+    // and `agentId` is ignored.
+    vaultItemId?: string
 }
 
 type ConnectState = 'idle' | 'authorizing' | 'authorized' | 'error'
@@ -29,20 +33,22 @@ type ConnectState = 'idle' | 'authorizing' | 'authorized' | 'error'
 // Connect a managed service: Rerun brokers the OAuth (one app) in a popup, then runs the
 // provider's API calls itself. The token lands on the engine; here we only drive the popup and
 // react to its result over a same-origin BroadcastChannel (survives COOP-severed openers).
-export function ManagedConnect({ agentId, instanceKey, provider, serverName, name, onAuthorized, autoStart, pendingPopup }: ManagedConnectProps) {
+export function ManagedConnect({ agentId, instanceKey, provider, serverName, name, onAuthorized, autoStart, pendingPopup, vaultItemId }: ManagedConnectProps) {
     const t = useTranslations('services.connect')
+    const errorText = useErrorText()
+    const thrownText = useThrownText()
     const [state, setState] = useState<ConnectState>('idle')
     const [email, setEmail] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const popupRef = useRef<Window | null>(null)
 
-    const armResult = useOAuthPopupResult<{ type: string; key?: string; email?: string; error?: string }>('managed-oauth', RESULT_TYPES, data => {
+    const armResult = useOAuthPopupResult<{ type: string; key?: string; email?: string } & Refusal>('managed-oauth', RESULT_TYPES, data => {
         if (data.type === 'managed-oauth-success') {
             setEmail(data.email ?? null)
             setState('authorized')
             onAuthorized(data.email)
         } else {
-            setError(data.error || t('authorizationFailed'))
+            setError(errorText(data, t('authorizationFailed')))
             setState('error')
         }
         popupRef.current?.close()
@@ -54,12 +60,12 @@ export function ManagedConnect({ agentId, instanceKey, provider, serverName, nam
         setState('authorizing')
         setError(null)
         if (desktopServiceSignInAvailable()) {
-            const result = await signInThroughBrowser({ agentId, key: instanceKey }, t('authorizationFailed'))
+            const result = await signInThroughBrowser(vaultItemId ? { vaultItemId } : { agentId, key: instanceKey }, t('authorizationFailed'))
             if (result.ok) {
                 setState('authorized')
                 onAuthorized()
             } else {
-                setError(result.error)
+                setError(errorText(result))
                 setState('error')
             }
             return
@@ -69,10 +75,10 @@ export function ManagedConnect({ agentId, instanceKey, provider, serverName, nam
             const res = await fetch(`/api/oauth/managed/${provider}/start`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ agentId, key: instanceKey, serverName }),
+                body: JSON.stringify(vaultItemId ? { vaultItemId } : { agentId, key: instanceKey, serverName }),
             })
             const data = await res.json()
-            if (!res.ok) throw new Error(data.error || t('startOAuthFailed'))
+            if (!res.ok) throw new RefusalError(data)
 
             const w = 500
             const h = 640
@@ -82,7 +88,7 @@ export function ManagedConnect({ agentId, instanceKey, provider, serverName, nam
             watchPopup(popupRef.current)
         } catch (err) {
             pendingPopup?.close()
-            setError(err instanceof Error ? err.message : t('startOAuthFailed'))
+            setError(thrownText(err, t('startOAuthFailed')))
             setState('error')
         }
     }
@@ -97,7 +103,7 @@ export function ManagedConnect({ agentId, instanceKey, provider, serverName, nam
 
     if (state === 'authorized') {
         return (
-            <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400 py-1">
+            <div className="flex items-center gap-2 text-sm text-success py-1">
                 <CheckCircle2Icon className="size-3.5" />
                 <span>{email ? t('connectedAs', { account: email }) : t('connected')}</span>
             </div>
@@ -120,7 +126,7 @@ export function ManagedConnect({ agentId, instanceKey, provider, serverName, nam
 
     return (
         <Button variant="outline" size="sm" onClick={startAuth} disabled={state === 'authorizing'} className="w-full">
-            {state === 'authorizing' ? <Loader2Icon className="size-3.5 animate-spin mr-1.5" /> : <ExternalLinkIcon className="size-3.5 mr-1.5" />}
+            {state === 'authorizing' ? <Loader2Icon className="size-3.5 animate-spin me-1.5" /> : <ExternalLinkIcon className="size-3.5 me-1.5" />}
             {state === 'authorizing' ? t('waiting') : t('connect')}
         </Button>
     )

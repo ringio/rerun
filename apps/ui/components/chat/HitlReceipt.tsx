@@ -1,26 +1,30 @@
 'use client'
 
-import { readSpendQuote } from '@rerun/contracts'
-import { Badge, PANEL_CARD, type BadgeTone } from '@rerun/ui/primitives'
+import { readSpendQuote, type ComputerAccessRequest } from '@rerun/contracts'
+import { Badge, GlassCheck, PANEL_CARD, type BadgeTone } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { Children, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 
 import { getServiceAlternativesAction } from '@/app/api/_actions/services.actions'
 import type { ReadChatFile } from '@/components/chat/AttachmentLightbox'
 import { MessageAttachments } from '@/components/chat/MessageAttachments'
+import { Button } from '@/components/ui/button'
+import { ComputerLinkReceipt } from '@/components/chat/computer/ComputerLinkCard'
+import { FeatureRequestSentRow, FeatureRequestSkippedRow } from '@/components/chat/feature-request/FeatureRequestReceipt'
 import { SpendReceipt } from '@/components/chat/spend/SpendReceipt'
 import { Icon } from '@/components/ui/icon'
 import { useCatalogServices } from '@/hooks/useCatalogServices'
 import { useConnectorServices } from '@/hooks/useConnectorServices'
-import { pendingApprovals, pendingQuestions, pendingSecrets, pendingServices, type HitlReply, type QuestionAnswer, type ServiceSetupEntry, type ServiceSetupOutcome } from '@/lib/chat-hitl'
+import { pendingApprovals, pendingComputerAccess, pendingQuestions, pendingSecrets, pendingSecretVault, pendingServices, type HitlReply, type QuestionAnswer, type ServiceSetupEntry, type ServiceSetupOutcome } from '@/lib/chat-hitl'
 import { humanizeToolSegment } from '@/lib/chat/connector-tools'
-import { hitlCallInput, type HitlCallPart } from '@/lib/chat/hitl-receipts'
+import { hitlCallInput, type HitlCallPart, type ScreenSessionState } from '@/lib/chat/hitl-receipts'
 import type { RawUrlFor } from '@/lib/files/raw-url'
-import { CheckIcon, KeyIcon, LinkIcon, MessageCircleQuestionIcon, MonitorIcon, PlugIcon, ShieldCheckIcon, XIcon } from '@/lib/icons'
+import { CheckIcon, FileIcon, KeyIcon, LinkIcon, MessageCircleQuestionIcon, MonitorIcon, MousePointer2Icon, PlugIcon, ShieldCheckIcon, SquareIcon, TerminalIcon, XIcon } from '@/lib/icons'
+import { ComputerHandle } from '@/components/computers/ComputerBits'
 import { serviceIconProps } from '@/lib/services/icons'
 import { cn } from '@/lib/utils'
 
-const USER_SIDE = 'ml-auto w-full max-w-[85%]'
+const USER_SIDE = 'ms-auto w-full max-w-[85%]'
 
 type HitlReceiptProps = {
     reply: HitlReply
@@ -29,13 +33,19 @@ type HitlReceiptProps = {
     call?: HitlCallPart
     spentMicros?: number
     spendRunning?: boolean
+    // A yes to a window of a linked computer: where its session stands, and the Stop it keeps while it runs.
+    screenSession?: ScreenSessionState
+    onStopScreen?: () => Promise<boolean>
+    coworkerName?: string
     agentId?: string
     rawUrlFor?: RawUrlFor
     readFile?: ReadChatFile
+    // What a receipt that offers to go back on the choice sends (a skipped request reviewed).
+    onSendMessage?: (opts: { text: string }) => unknown
 }
 
 // What the user decided in a setup block, drawn in place of the reply written for the agent.
-export function HitlReceipt({ reply, call, spentMicros = 0, spendRunning = false, agentId, rawUrlFor, readFile }: HitlReceiptProps) {
+export function HitlReceipt({ reply, call, spentMicros = 0, spendRunning = false, screenSession, onStopScreen, coworkerName, agentId, rawUrlFor, readFile, onSendMessage }: HitlReceiptProps) {
     const input = hitlCallInput(call)
     switch (reply.kind) {
         case 'service':
@@ -43,7 +53,7 @@ export function HitlReceipt({ reply, call, spentMicros = 0, spendRunning = false
         case 'question':
             return <AnswersReceipt answers={reply.answers} input={call ? input : null} agentId={agentId} rawUrlFor={rawUrlFor} readFile={readFile} />
         case 'secret':
-            return <SecretsReceipt entries={reply.entries} labels={new Map(pendingSecrets(input).map(secret => [secret.key, secret.label]))} />
+            return <SecretsReceipt entries={reply.entries} labels={new Map(pendingSecrets(input).map(secret => [secret.key, secret.label]))} inVault={!!pendingSecretVault(input)} />
         case 'approval':
             return <ApprovalsReceipt decisions={reply.decisions} details={call ? new Map(pendingApprovals(input).map(item => [item.action, item.detail])) : new Map()} />
         case 'mcp':
@@ -52,25 +62,114 @@ export function HitlReceipt({ reply, call, spentMicros = 0, spendRunning = false
             return <TakeoverReceipt url={reply.url} />
         case 'spend':
             return <SpendReceipt decision={reply} totalMicros={readSpendQuote(call?.output)?.totalMicros ?? null} progress={{ spentMicros, running: spendRunning }} />
+        case 'computer':
+            if (screenSession) return <ScreenSessionReceipt reply={reply} session={screenSession} coworker={coworkerName ?? ''} onStop={onStopScreen} />
+            return <ComputerAccessReceipt reply={reply} request={call ? pendingComputerAccess(input) : null} />
+        case 'computerLink':
+            return <ComputerLinkReceipt outcome={{ step: 'linked', handle: reply.handle }} coworkerName={coworkerName} className="ms-auto" />
+        case 'feature':
+            return <FeatureRequestSentRow request={reply.request} />
         case 'cancelled':
-            return <DismissedLine of={reply.of} />
+            if (reply.of === 'computerLink') return <ComputerLinkReceipt outcome={{ step: 'skipped' }} className="ms-auto" />
+            return reply.of === 'feature' ? <FeatureRequestSkippedRow call={call} onSendMessage={onSendMessage} /> : <DismissedLine of={reply.of} />
     }
 }
 
-function ReceiptCard({ icon: Glyph, title, meta, children }: { icon: ComponentType<{ className?: string }>; title: string; meta?: string; children: ReactNode }) {
+const COMPUTER_STATUS_TONE = { allowed: 'green', always: 'green', denied: 'red' } as const satisfies Record<string, BadgeTone>
+
+// The start of a line the kept rule covers (the program `ffmpeg`, the folder `~/Documents/Factures`),
+// so "always" shows what it allows from now on. `ff` does not cover `ffmpeg`: the rule ends at a separator.
+function RuleHighlight({ line, rule, separator }: { line: string; rule?: string; separator: string }) {
+    const covered = rule && line.startsWith(rule) && (line.length === rule.length || line[rule.length] === separator || rule.endsWith(separator))
+    if (!covered) return <>{line}</>
     return (
-        <div className={cn(PANEL_CARD, USER_SIDE, 'overflow-hidden')}>
-            <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs">
-                <Glyph className="size-3.5 text-muted-foreground" />
-                <span className="font-medium text-foreground">{title}</span>
-                {meta && <span className="ml-auto text-muted-foreground">{meta}</span>}
+        <>
+            <mark className="bg-transparent text-success underline decoration-success/40 decoration-dotted underline-offset-2">{rule}</mark>
+            {line.slice(rule.length)}
+        </>
+    )
+}
+
+function ComputerAccessReceipt({ reply, request }: { reply: Extract<HitlReply, { kind: 'computer' }>; request: ComputerAccessRequest | null }) {
+    const t = useTranslations('chat.receipt.computer')
+    const approved = reply.decision === 'approved'
+    const status = !approved ? 'denied' : reply.always ? 'always' : 'allowed'
+    const commands = request?.commands ?? []
+    const paths = commands.length > 0 ? [] : (request?.paths ?? [])
+    const screen = request?.screen === true && commands.length === 0 && paths.length === 0
+    const lines = commands.length > 0 ? commands : paths
+
+    return (
+        <ReceiptCard
+            icon={paths.length > 0 ? FileIcon : screen ? MousePointer2Icon : TerminalIcon}
+            title={<ComputerHandle handle={reply.computer} className="block truncate" />}
+            meta={
+                <Badge size="xs" tone={COMPUTER_STATUS_TONE[status]} glow={false}>
+                    {t(`status.${status}`)}
+                </Badge>
+            }
+        >
+            {screen ? <p className="px-3 py-2 text-sm text-foreground">{t('screen')}</p> : null}
+            {lines.map(line => (
+                <code key={line} className={cn('block px-3 py-1.5 font-mono text-xs whitespace-pre-wrap [overflow-wrap:anywhere]', approved ? 'text-foreground' : 'text-muted-foreground line-through decoration-muted-foreground/40')}>
+                    {approved ? <RuleHighlight line={line} rule={reply.always} separator={paths.length > 0 ? '/' : ' '} /> : line}
+                </code>
+            ))}
+        </ReceiptCard>
+    )
+}
+
+// A yes or a no to a window of a linked computer, as one line of the thread: who drives which window
+// while the run goes, with Stop, then how it ended.
+function ScreenSessionReceipt({ reply, session, coworker, onStop }: { reply: Extract<HitlReply, { kind: 'computer' }>; session: ScreenSessionState; coworker: string; onStop?: () => Promise<boolean> }) {
+    const t = useTranslations('chat.receipt.screen')
+    const [stopped, setStopped] = useState(false)
+    if (reply.decision !== 'approved') {
+        return (
+            <div className="flex items-center gap-2 px-1.5 text-xs text-muted-foreground">
+                <MonitorIcon className="size-3.5 shrink-0" />
+                <span className="min-w-0">{t.rich('denied', { computer: () => <ComputerHandle handle={reply.computer} /> })}</span>
             </div>
-            <div className="divide-y divide-border">{children}</div>
+        )
+    }
+    const running = session.running && !stopped
+    const ended = stopped ? 'stopped' : session.ended
+    const stop = () => {
+        setStopped(true)
+        void onStop?.().then(done => {
+            if (!done) setStopped(false)
+        })
+    }
+    return (
+        <div className="flex flex-wrap items-center gap-2 px-1.5 text-xs text-muted-foreground">
+            <GlassCheck />
+            <span className="min-w-0 flex-1">{running ? t('using', { coworker, window: session.window }) : t('used', { coworker, window: session.window, end: ended ?? 'done' })}</span>
+            {running && onStop && (
+                <Button size="xs" variant="outline" onClick={stop}>
+                    <SquareIcon className="size-3" />
+                    {t('stop')}
+                </Button>
+            )}
         </div>
     )
 }
 
-const SERVICE_STATUS: Record<ServiceSetupOutcome, { labelKey: 'connected' | 'skipped' | 'notReconnected' | 'notFound'; tone: BadgeTone }> = {
+function ReceiptCard({ icon: Glyph, title, meta, children }: { icon: ComponentType<{ className?: string }>; title: ReactNode; meta?: ReactNode; children?: ReactNode }) {
+    const hasBody = Children.toArray(children).length > 0
+    return (
+        <div className={cn(PANEL_CARD, USER_SIDE, 'overflow-hidden')}>
+            <div className={cn('flex items-center gap-2 px-3 py-2 text-xs', hasBody && 'border-b border-border')}>
+                <Glyph className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 font-medium text-foreground">{title}</span>
+                {meta && <span className="ms-auto shrink-0 text-muted-foreground">{meta}</span>}
+            </div>
+            {hasBody && <div className="divide-y divide-border">{children}</div>}
+        </div>
+    )
+}
+
+// An app left to the coworker's computer carries no badge: the line under its name says where it went.
+const SERVICE_STATUS: Record<Exclude<ServiceSetupOutcome, 'computer'>, { labelKey: 'connected' | 'skipped' | 'notReconnected' | 'notFound'; tone: BadgeTone }> = {
     connected: { labelKey: 'connected', tone: 'green' },
     skipped: { labelKey: 'skipped', tone: 'neutral' },
     reset: { labelKey: 'notReconnected', tone: 'orange' },
@@ -99,16 +198,19 @@ function useAlternativeIcons(slugs: string[]): Map<string, string> {
 
 function ServicesReceipt({ entries, askedSlugs }: { entries: ServiceSetupEntry[]; askedSlugs: string[] }) {
     const t = useTranslations('chat.receipt')
+    const tComputer = useTranslations('services.suggestion.computer')
     const { resolved, loading } = useCatalogServices(askedSlugs)
     const alternativeIcons = useAlternativeIcons(entries.some(entry => entry.replaces) ? askedSlugs : [])
     const iconByName = new Map([...resolved.values()].flatMap(service => (service.icon ? [[service.name, service.icon] as const] : [])))
     const connected = entries.filter(entry => entry.outcome === 'connected').length
+    // An app left to the coworker's computer was never meant to be connected: it is not counted.
+    const toConnect = entries.filter(entry => entry.outcome !== 'computer').length
 
     return (
-        <ReceiptCard icon={LinkIcon} title={t('apps.title')} meta={t('apps.meta', { connected, total: entries.length })}>
+        <ReceiptCard icon={LinkIcon} title={t('apps.title')} meta={toConnect > 0 ? t('apps.meta', { connected, total: toConnect }) : undefined}>
             {entries.map(entry => {
-                const status = SERVICE_STATUS[entry.outcome]
-                const dimmed = entry.outcome !== 'connected'
+                const status = entry.outcome === 'computer' ? null : SERVICE_STATUS[entry.outcome]
+                const dimmed = entry.outcome !== 'connected' && entry.outcome !== 'computer'
                 const icon = entry.replaces ? alternativeIcons.get(entry.name) : iconByName.get(entry.name)
                 return (
                     <div key={entry.name} className="flex items-center gap-3 px-3 py-2.5">
@@ -116,10 +218,13 @@ function ServicesReceipt({ entries, askedSlugs }: { entries: ServiceSetupEntry[]
                         <div className="min-w-0 flex-1">
                             <p className={cn('truncate text-sm', dimmed ? 'text-muted-foreground' : 'text-foreground')}>{entry.name}</p>
                             {entry.replaces && <p className="truncate text-xs text-muted-foreground">{t('apps.insteadOf', { name: entry.replaces })}</p>}
+                            {entry.site && <p className="text-xs break-words text-muted-foreground">{tComputer('chosenTitle', { site: entry.site })}</p>}
                         </div>
-                        <Badge size="xs" tone={status.tone} glow={false}>
-                            {t(`status.${status.labelKey}`)}
-                        </Badge>
+                        {status && (
+                            <Badge size="xs" tone={status.tone} glow={false}>
+                                {t(`status.${status.labelKey}`)}
+                            </Badge>
+                        )}
                     </div>
                 )
             })}
@@ -170,7 +275,7 @@ function AnswersReceipt({ answers, input, agentId, rawUrlFor, readFile }: Answer
     )
 }
 
-function SecretsReceipt({ entries, labels }: { entries: { key: string; provided: boolean }[]; labels: Map<string, string> }) {
+function SecretsReceipt({ entries, labels, inVault }: { entries: { key: string; provided: boolean }[]; labels: Map<string, string>; inVault: boolean }) {
     const t = useTranslations('chat.receipt')
     const stored = entries.filter(entry => entry.provided).length
     return (
@@ -189,7 +294,7 @@ function SecretsReceipt({ entries, labels }: { entries: { key: string; provided:
                     </div>
                 )
             })}
-            <p className="px-3 py-2 text-[11px] text-muted-foreground">{t('keys.note')}</p>
+            <p className="px-3 py-2 text-[11px] text-muted-foreground">{inVault ? t('keys.vaultNote') : t('keys.note')}</p>
         </ReceiptCard>
     )
 }
@@ -242,17 +347,17 @@ function McpSignInReceipt({ agentId, name }: { agentId?: string; name: string })
 function TakeoverReceipt({ url }: { url: string | null }) {
     const t = useTranslations('chat.receipt')
     return (
-        <p className="ml-auto flex max-w-[85%] items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="ms-auto flex max-w-[85%] items-center gap-1.5 text-xs text-muted-foreground">
             <MonitorIcon className="size-3 shrink-0" />
             <span className="truncate">{url ? t('takeover.handedBackOn', { url }) : t('takeover.handedBack')}</span>
         </p>
     )
 }
 
-function DismissedLine({ of }: { of: Extract<HitlReply, { kind: 'cancelled' }>['of'] }) {
+function DismissedLine({ of }: { of: Exclude<Extract<HitlReply, { kind: 'cancelled' }>['of'], 'computerLink'> }) {
     const t = useTranslations('chat.receipt.dismissed')
     return (
-        <p className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="ms-auto flex items-center gap-1.5 text-xs text-muted-foreground">
             <XIcon className="size-3" />
             {t(of)}
         </p>

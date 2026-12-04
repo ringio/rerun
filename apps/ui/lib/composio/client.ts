@@ -13,7 +13,8 @@
 // A Vault entry connected in the Vault gets `<namespace>_vault_<workspaces.id>_<itemId>`: the box
 // names its entries, so the workspace the hub authenticated is what keeps two of them apart.
 
-import { SERVICE_INSTANCE_ID_RE } from '@rerun/contracts'
+import { createHash } from 'node:crypto'
+import { isRecord, SERVICE_INSTANCE_ID_RE } from '@rerun/contracts'
 
 const COMPOSIO_API_BASE = 'https://backend.composio.dev/api/v3.1'
 
@@ -89,11 +90,33 @@ export type ComposioConnectedAccount = {
     authConfigId: string
     status: string
     toolkit: string
+    // What the provider granted, which can be less than the auth config asked for: Google lets the
+    // person untick each permission on its consent screen. Absent when Composio does not say.
+    grantedScopes?: string[]
+}
+
+function scopeList(value: unknown): string[] | undefined {
+    if (Array.isArray(value)) return value.filter((scope): scope is string => typeof scope === 'string')
+    if (typeof value === 'string') return value.split(/[\s,]+/).filter(Boolean)
+    return undefined
 }
 
 export async function getConnectedAccount(id: string): Promise<ComposioConnectedAccount> {
-    const data = await composioFetch<{ id: string; user_id: string; status: string; auth_config?: { id?: string }; toolkit?: { slug?: string } }>(`/connected_accounts/${encodeURIComponent(id)}`)
-    return { id: data.id, userId: data.user_id, authConfigId: data.auth_config?.id ?? '', status: data.status, toolkit: data.toolkit?.slug ?? '' }
+    const data = await composioFetch<{ id: string; user_id: string; status: string; auth_config?: { id?: string }; toolkit?: { slug?: string }; state?: { val?: { scope?: unknown } } }>(`/connected_accounts/${encodeURIComponent(id)}`)
+    const grantedScopes = scopeList(data.state?.val?.scope)
+    return { id: data.id, userId: data.user_id, authConfigId: data.auth_config?.id ?? '', status: data.status, toolkit: data.toolkit?.slug ?? '', ...(grantedScopes ? { grantedScopes } : {}) }
+}
+
+const AUTH_CONFIG_CACHE_TTL_MS = 10 * 60 * 1000
+const authConfigScopesCache = new Map<string, { scopes: string[]; fetchedAt: number }>()
+
+export async function getAuthConfigScopes(authConfigId: string): Promise<string[]> {
+    const cached = authConfigScopesCache.get(authConfigId)
+    if (cached && Date.now() - cached.fetchedAt < AUTH_CONFIG_CACHE_TTL_MS) return cached.scopes
+    const data = await composioFetch<{ credentials?: { scopes?: unknown; scope?: unknown } }>(`/auth_configs/${encodeURIComponent(authConfigId)}`)
+    const scopes = scopeList(data.credentials?.scopes ?? data.credentials?.scope) ?? []
+    authConfigScopesCache.set(authConfigId, { scopes, fetchedAt: Date.now() })
+    return scopes
 }
 
 export async function deleteConnectedAccount(id: string): Promise<void> {
@@ -142,6 +165,21 @@ export async function listToolkitTools(toolkit: string): Promise<ComposioTool[]>
     }
 }
 
+export type ComposioFileUpload = { name: string; mimetype: string; bytes: Uint8Array<ArrayBuffer> }
+
+// A tool that takes a file reads it from Composio's own storage, by the key this returns. The
+// presigned URL is the storage's, so the PUT carries no Composio key.
+export async function uploadComposioFile(toolSlug: string, toolkit: string, file: ComposioFileUpload): Promise<string> {
+    const { key, new_presigned_url: url } = await composioFetch<{ key?: string; new_presigned_url?: string }>('/files/upload/request', {
+        method: 'POST',
+        body: JSON.stringify({ filename: file.name, mimetype: file.mimetype, md5: createHash('md5').update(file.bytes).digest('hex'), tool_slug: toolSlug, toolkit_slug: toolkit }),
+    })
+    if (!key || !url) throw new ComposioApiError(502, 'Composio upload response is missing the key or the upload URL')
+    const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.mimetype }, body: file.bytes })
+    if (!res.ok) throw new ComposioApiError(res.status, `Composio file upload of ${file.name} failed (${res.status})`)
+    return key
+}
+
 export type ComposioExecuteResult = { successful: boolean; data: unknown; error: string | null }
 
 export async function executeTool(toolSlug: string, userId: string, args: Record<string, unknown>): Promise<ComposioExecuteResult> {
@@ -150,4 +188,17 @@ export async function executeTool(toolSlug: string, userId: string, args: Record
         body: JSON.stringify({ user_id: userId, arguments: args }),
     })
     return { successful: Boolean(data.successful), data: data.data ?? null, error: data.error ?? null }
+}
+
+const GOOGLE_TOKENINFO_URL = 'https://www.googleapis.com/oauth2/v1/tokeninfo'
+
+// Composio never hands out an account's token, so Google is asked through its proxy, which signs the
+// request with it. Google only names the account when the connection was granted its email.
+export async function googleAccountEmail(connectedAccountId: string): Promise<string | undefined> {
+    const res = await composioFetch<{ data?: unknown }>('/tools/execute/proxy', {
+        method: 'POST',
+        body: JSON.stringify({ connected_account_id: connectedAccountId, endpoint: GOOGLE_TOKENINFO_URL, method: 'GET' }),
+    })
+    const email = isRecord(res.data) ? res.data.email : undefined
+    return typeof email === 'string' && email.includes('@') ? email : undefined
 }

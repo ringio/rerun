@@ -1,14 +1,14 @@
+import { isUuid, mcpPlaceholderNames, renameMcpPlaceholders } from '@rerun/contracts'
+
 // Credential values never belong in an agent's config.json: they go to the engine key store and
 // the config keeps only a ${VAR} reference, which the engine substitutes at connect time (see the
 // engine's mcp-resolve.ts, which resolves command, args, url, env and headers alike).
-
-const PLACEHOLDER = /\$\{[A-Za-z_][A-Za-z0-9_]*\}/
 
 // A value already carrying a ref points at a stored secret, so it is left whole — including the
 // `Bearer ${VAR}` shape the connector compiler emits. Externalizing that would store the ref
 // itself as a literal, and the engine resolver only substitutes once.
 export function hasRef(value: string): boolean {
-    return PLACEHOLDER.test(value)
+    return mcpPlaceholderNames(value).length > 0
 }
 
 // A stored key name has to be something hasRef matches: a name it cannot match would be
@@ -22,7 +22,6 @@ export function sanitize(value: string): string {
 
 const KNOWN_TOKEN_PREFIX = /^(sk-|sk_live_|sk_test_|pk_live_|rk_live_|ghp_|gho_|ghu_|ghs_|github_pat_|xox[abprs]-|xapp-|glpat-|dop_v1_|shpat_|shpss_|SG\.|AKIA|ASIA|AIza|ya29\.|hf_|nvapi-|pplx-|gsk_|eyJ)/
 const NEVER_SECRET_PREFIX = /^(-|\/|\.{1,2}\/|~\/|@[^/\s]+\/|github:|gitlab:|npm:|npx:|pypi:|file:|git\+|uvx?$|bunx?$)/i
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const HEX = /^[A-Fa-f0-9]{24,}$/
 const TOKEN_CHARSET = /^[A-Za-z0-9_\-.+/=]+$/
 // Lowercase words joined by - _ . read as a package or a slug, never as a token. This is the one
@@ -58,7 +57,7 @@ export function isSecretLike(value: string): boolean {
     if (NEVER_SECRET_PREFIX.test(candidate)) return false
     if (KNOWN_TOKEN_PREFIX.test(candidate)) return true
     if (candidate.length < 16) return false
-    if (UUID.test(candidate)) return true
+    if (isUuid(candidate)) return true
     if (HEX.test(candidate)) return true
     if (candidate.length < 24) return false
     if (!TOKEN_CHARSET.test(candidate)) return false
@@ -197,6 +196,29 @@ export function externalizeArgs(args: string[], serverName: string): Externalize
         return take(arg, hint)
     })
     return { value, keys }
+}
+
+type ServerRefs = { name: string; args: string[]; url?: string; env: Record<string, string>; headers: Record<string, string> }
+
+// Two servers saved together may each carry their own value under one variable: the second one gets
+// a key of its own, otherwise both would run with the last value stored.
+export function separateKeys<T extends ServerRefs>(server: T, keys: Record<string, string>, taken: Record<string, string>): { server: T; keys: Record<string, string> } {
+    const free = (name: string, value: string) => !(name in taken) || taken[name] === value
+    const renamed: Record<string, string> = {}
+    const separated: Record<string, string> = {}
+    for (const [name, value] of Object.entries(keys)) {
+        const base = `MCP_${sanitize(server.name)}_${name}`
+        let next = name
+        for (let suffix = 1; !free(next, value) || (next !== name && next in keys) || next in separated; suffix++) next = suffix === 1 ? base : `${base}_${suffix}`
+        if (next !== name) renamed[name] = next
+        separated[next] = value
+    }
+    const swap = (text: string) => renameMcpPlaceholders(text, name => renamed[name])
+    const swapAll = (pairs: Record<string, string>) => Object.fromEntries(Object.entries(pairs).map(([key, value]) => [key, swap(value)]))
+    return {
+        server: { ...server, args: server.args.map(swap), ...(server.url ? { url: swap(server.url) } : {}), env: swapAll(server.env), headers: swapAll(server.headers) },
+        keys: separated,
+    }
 }
 
 // Both warnings run the real externalizer, so what the field announces is exactly what the save does.

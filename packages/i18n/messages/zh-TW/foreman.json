@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "移動",
+        "moveChat": "移動對話視窗",
+        "position": {
+            "dockLeft": "停靠左側",
+            "dockRight": "停靠右側",
+            "float": "浮動"
+        },
+        "newConversation": "新對話",
+        "conversations": "對話"
+    },
+    "threads": {
+        "general": "一般",
+        "back": "返回「一般」",
+        "untitled": "新對話"
+    },
+    "history": {
+        "title": "對話",
+        "close": "關閉",
+        "empty": "尚無討論串。",
+        "moreForGeneral": "一般的更多操作",
+        "clear": "清空對話",
+        "clearEmpty": "目前沒有可清空的內容",
+        "clearBusy": "請等待回覆完成",
+        "clearOutdated": "請更新這個工作區的機器，才能清空一般。",
+        "cleared": "一般已清空",
+        "clearConfirm": {
+            "title": "清空一般？",
+            "description": "一般中的所有訊息將被永久刪除，您和 {named, select, yes {{name}} other {Chief of Staff}} 都將看不到。您的討論串會保留。",
+            "confirm": "清空"
+        }
+    },
+    "resize": "調整對話視窗大小",
+    "dock": {
+        "tooltip": "{named, select, yes {搜尋或詢問 {name}} other {搜尋或詢問您的 Chief of Staff}} <key>{shortcut}</key>",
+        "failedReply": "這次出了點問題。"
+    },
+    "nudge": {
+        "approval": "需要您的核准",
+        "question": "需要您的回答",
+        "more": "還有 {count} 則",
+        "review": "查看",
+        "answer": "回答",
+        "later": "稍後"
+    },
+    "reply": {
+        "open": "開啟對話",
+        "dismiss": "關閉"
+    },
+    "voice": {
+        "listening": "聆聽中 · 放開 Space 鍵即可傳送",
+        "transcribing": "轉錄中...",
+        "nothingHeard": "這段錄音中沒有聽到任何聲音。",
+        "sendFailed": "無法傳送您的語音訊息。"
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "昨晚執行了什麼？",
+            "failedRun": "那次執行為什麼失敗？",
+            "newCoworker": "幫我建立一位新同事"
+        },
+        "ask": "{named, select, yes {詢問 {name}} other {詢問您的 Chief of Staff}}",
+        "send": "傳送"
+    },
+    "routines": {
+        "resumeFailed": "無法恢復 {name}",
+        "pauseFailed": "無法暫停 {name}",
+        "renameFailed": "無法重新命名 {name}",
+        "runFailed": "無法執行 {name}",
+        "started": "{name} 已開始",
+        "emptyTitle": "尚無例行工作",
+        "emptyDescription": "請同事按排程做某件事（例如每日報告、每週摘要），它就會顯示在這裡。",
+        "unknownCoworker": "未知的同事",
+        "options": "{name} 選項",
+        "rename": "重新命名",
+        "edit": "編輯",
+        "runNow": "立即執行"
+    },
+    "gettingStarted": {
+        "title": "開始使用",
+        "hide": "隱藏",
+        "pillLabel": "開始使用：已完成 {done} / {total}",
+        "steps": {
+            "phone": {
+                "title": "驗證您的手機號碼",
+                "description": "保護您的帳號，並透過 WhatsApp 或簡訊接收同事的消息。"
+            },
+            "first_agent": {
+                "title": "建立您的第一位同事",
+                "description": "在您不在時也持續工作的隊友。"
+            },
+            "ai_provider": {
+                "title": "接上您的 AI 訂閱方案",
+                "description": "Claude、ChatGPT、SuperGrok 或您自己的 API 金鑰。"
+            },
+            "invite": {
+                "title": "邀請隊友",
+                "description": "與您的工作夥伴分享您的同事。"
+            },
+            "schedule": {
+                "title": "排程週期性任務",
+                "description": "讓您的一位同事自動執行。"
+            },
+            "payment_method": {
+                "title": "新增付款方式",
+                "description": "讓您的同事在試用結束後繼續工作。今天不會收取任何費用。"
+            }
+        },
+        "reward": {
+            "grantedTitle": "已為您的試用延長 {days} 天",
+            "grantedDescription": "您的工作區已全部設定完成。好好享受額外的時間吧。",
+            "claimingTitle": "正在為您的試用延長 {days} 天",
+            "claimingDescription": "請稍候。",
+            "doneTitle": "您的工作區已全部設定完成",
+            "doneDescription": "您的同事現在可以自行執行了。",
+            "lockedTitle": "再獲得 {days} 天免費試用",
+            "lockedDescription": "完成上方 {total} 個步驟，還剩 {remaining} 個。"
+        },
+        "prompts": {
+            "first_agent": "幫我建立我的第一位同事",
+            "ai_provider": "幫我連結我的 Claude、ChatGPT 或 SuperGrok 訂閱方案，或 API 金鑰",
+            "invite": "幫我邀請隊友加入我的工作區",
+            "schedule": "為我的一位同事排程週期性任務"
+        }
+    },
+    "agentTabs": {
+        "chat": "對話",
+        "actions": "待處理",
+        "services": "應用程式",
+        "mcp": "MCP",
+        "skills": "技能",
+        "data": "資料庫",
+        "memories": "知識",
+        "files": "檔案",
+        "published": "已發布",
+        "scheduled": "例行工作",
+        "triggers": "觸發條件",
+        "tools": "能力",
+        "monitoring": "監控",
+        "logs": "紀錄",
+        "setup": "安裝",
+        "settings": "設定"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, other {# 位同事}}",
+        "working": "{count} 位正在工作"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {嗨，我是 {name}} other {嗨，我是您的 Chief of Staff}}",
+        "greetingNamed": "{named, select, yes {嗨 {firstName}，我是 {name}} other {嗨 {firstName}，我是您的 Chief of Staff}}",
+        "greetingWithTeam": "{greeting}。這是您的團隊。",
+        "emptySubtitle": "您還沒有任何同事。告訴我您想交辦的工作，我會建立第一位。",
+        "buildPrompt": "幫我建立一位同事，負責 ",
+        "buildFirst": {
+            "title": "建立我的第一位同事",
+            "description": "用一句話描述這份工作"
+        },
+        "template": {
+            "title": "從範本開始",
+            "description": "適合您產業的現成同事",
+            "send": "顯示適合我業務的範本"
+        },
+        "guide": {
+            "title": "這是如何運作的？",
+            "description": "同事、Boxes、例行工作，兩分鐘了解",
+            "send": "{brand} 是如何運作的？"
+        },
+        "checkWorking": {
+            "title": "{name} 正在做什麼？",
+            "description": "正在工作",
+            "send": "{mention} 現在正在做什麼？"
+        },
+        "checkIdle": {
+            "title": "{name} 今天做了什麼？",
+            "description": "查看它最近的執行紀錄",
+            "send": "{mention} 今天做了什麼？"
+        },
+        "handOff": {
+            "title": "交辦任務給 {name}",
+            "description": "我會向它說明並全程跟進",
+            "prefill": "請 {mention} "
+        },
+        "build": {
+            "title": "建立新同事",
+            "description": "處理團隊中還沒有人做的工作"
+        }
+    },
+    "subscriptionCard": {
+        "title": "讓您的同事使用您自己的方案",
+        "creditLeft": "剩餘 {left} / {total} 點數",
+        "ownPlan": "使用您的方案，一次執行不消耗點數",
+        "connect": "連結",
+        "apiKey": "使用 API 金鑰",
+        "notNow": "暫時不要",
+        "connected": "{name} 已連結",
+        "connectedDetail": "您的同事現在使用它執行。",
+        "declined": "暫時繼續使用 {brand} 點數",
+        "connectLater": "連結方案"
+    }
+}

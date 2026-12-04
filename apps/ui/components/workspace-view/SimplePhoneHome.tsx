@@ -6,6 +6,7 @@ import { AgentBuddy, buddyMoodOfStatus } from '@rerun/ui/iso-grid'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { DeleteAgentDialog } from '@/components/dialogs/DeleteAgentDialog'
 import { BoardCornerActions } from '@/components/layout/BoardCornerActions'
 import { HelpButton } from '@/components/layout/HelpButton'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Segmented } from '@/components/ui/segmented'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { CoworkerTile, type CoworkerTileActions } from '@/components/workspace-view/CoworkerTile'
 import { ForemanTile } from '@/components/workspace-view/ForemanTile'
 import { useBoxViewer } from '@/hooks/useBoxAccess'
@@ -21,6 +23,7 @@ import type { IsoAgent } from '@/lib/board/types'
 import { ChevronDownIcon, CirclePlusIcon, GridIcon, PlusIcon, SearchIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { loadGrouping, loadPins, saveGrouping, savePins, togglePin, type ListGrouping } from '@/lib/workspace-view'
+import { useBoardCoverStore } from '@/stores/board-cover.store'
 import { useBoardStore } from '@/stores/board.store'
 import { useBuilderDialogsStore } from '@/stores/builder-dialogs.store'
 import { useControlCenterStore } from '@/stores/control-center.store'
@@ -47,11 +50,14 @@ export function SimplePhoneHome() {
     const previews = useCoworkerPreviewsStore(s => s.byAgent)
     const unseenRuns = useUnseenRunsStore(s => s.runs)
     const openControlCenter = useControlCenterStore(s => s.openControlCenter)
+    const covered = useBoardCoverStore(s => s.covers > 0)
     const viewer = useBoxViewer()
     const { needsMachineReason } = useWorkspaceAccess()
+    const createCoworkers = useWorkspaceFeature('createCoworkers')
     const [pins, setPins] = useState<string[]>([])
     const [grouping, setGrouping] = useState<ListGrouping>('recent')
     const [collapsed, setCollapsed] = useState<string[]>([])
+    const [deleteAgentId, setDeleteAgentId] = useState<string | null>(null)
 
     useEffect(() => {
         if (!workspaceId) return
@@ -84,6 +90,7 @@ export function SimplePhoneHome() {
             if (agent) useBoardStore.getState().requestCreation({ kind: 'duplicate', agentId, agentName: agent.name, spaceId: agent.spaceId }, viewer)
         },
         onMoveToBox: spaceId => useBoardStore.getState().moveAgentToBox(agentId, spaceId, viewer),
+        onDelete: () => setDeleteAgentId(agentId),
         pin: { pinned: pins.includes(agentId), onToggle: () => changePins(togglePin(pins, agentId)) },
     })
 
@@ -94,31 +101,33 @@ export function SimplePhoneHome() {
     )
 
     return (
-        <div className="absolute inset-0 flex flex-col bg-background">
-            <header className="flex shrink-0 items-center gap-2 px-4 pt-3 pb-2">
+        <div data-iso-paused={covered ? '' : undefined} className="absolute inset-0 flex flex-col bg-background">
+            <header className="flex shrink-0 items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
                 <WorkspaceSwitcher placement="column" />
                 <span className="flex-1" />
                 <HelpButton />
                 <UpgradePill />
-                <DropdownMenu>
-                    <TooltipDisabledReason reason={needsMachineReason ?? undefined} className="rounded-full">
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" aria-label={tBuilder('create')} disabled={!!needsMachineReason} className="size-11 rounded-full">
-                                <PlusIcon className="size-5" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                    </TooltipDisabledReason>
-                    <DropdownMenuContent align="end" className="w-auto">
-                        <DropdownMenuItem onSelect={() => useBuilderDialogsStore.getState().openNewAgent()} className="gap-2 whitespace-nowrap">
-                            <CirclePlusIcon className="size-4" />
-                            {tBuilder('newCoworker')}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => useBuilderDialogsStore.getState().openLibrary()} className="gap-2 whitespace-nowrap">
-                            <GridIcon className="size-4" />
-                            {tBuilder('template')}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                {createCoworkers && (
+                    <DropdownMenu>
+                        <TooltipDisabledReason reason={needsMachineReason ?? undefined} className="rounded-full">
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" aria-label={tBuilder('create')} disabled={!!needsMachineReason} className="size-11 rounded-full">
+                                    <PlusIcon className="size-5" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                        </TooltipDisabledReason>
+                        <DropdownMenuContent align="end" className="w-auto">
+                            <DropdownMenuItem onSelect={() => useBuilderDialogsStore.getState().openNewAgent()} className="gap-2 whitespace-nowrap">
+                                <CirclePlusIcon className="size-4" />
+                                {tBuilder('newCoworker')}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => useBuilderDialogsStore.getState().openLibrary()} className="gap-2 whitespace-nowrap">
+                                <GridIcon className="size-4" />
+                                {tBuilder('template')}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto pb-28">
@@ -133,7 +142,7 @@ export function SimplePhoneHome() {
                 )}
 
                 <div className="px-2">
-                    <ForemanTile />
+                    <ForemanTile paused={covered} />
                 </div>
 
                 <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-1">
@@ -164,7 +173,7 @@ export function SimplePhoneHome() {
                                     className="flex items-center gap-2 px-5 pt-[18px] pb-2 text-[15px] text-muted-foreground active:opacity-60"
                                 >
                                     {section.label}
-                                    <ChevronDownIcon className={cn('size-3.5 transition-transform', isCollapsed && '-rotate-90')} />
+                                    <ChevronDownIcon className={cn('size-3.5 transition-transform', isCollapsed && '-rotate-90 rtl:rotate-90')} />
                                 </button>
                                 {!isCollapsed && <ul>{section.members.map(tile)}</ul>}
                             </section>
@@ -175,9 +184,19 @@ export function SimplePhoneHome() {
 
             <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/80 to-transparent" />
             <BoardCornerActions />
-            <Button variant="outline" size="icon" aria-label={t('list.search')} onClick={openControlCenter} className="absolute right-4 bottom-[calc(1rem+var(--consent-inset))] z-40 size-11 rounded-full bg-background/80 backdrop-blur-xl">
+            <Button variant="outline" size="icon" aria-label={t('list.search')} onClick={openControlCenter} className="absolute end-4 bottom-[calc(1rem+var(--chrome-bottom-inset))] z-40 size-11 rounded-full bg-background/80 backdrop-blur-xl">
                 <SearchIcon className="size-5" />
             </Button>
+            {deleteAgentId && (
+                <DeleteAgentDialog
+                    agentId={deleteAgentId}
+                    agentName={agents.find(a => a.id === deleteAgentId)?.name}
+                    open
+                    onOpenChange={open => {
+                        if (!open) setDeleteAgentId(null)
+                    }}
+                />
+            )}
         </div>
     )
 }
@@ -187,8 +206,8 @@ function PinnedDisc({ agent, unseen, onOpen }: { agent: IsoAgent; unseen: boolea
     return (
         <button type="button" onClick={onOpen} className="flex w-full flex-col items-center gap-1.5 py-2 active:opacity-60">
             <span className="relative flex size-20 items-center justify-center rounded-full bg-muted">
-                <AgentBuddy agentId={agent.id} mood={buddyMoodOfStatus(agent.status, !!agent.disabledAt)} size={56} />
-                {unseen && <span className="absolute top-1.5 left-1.5 size-3.5 rounded-full border-2 border-background bg-brand" />}
+                <AgentBuddy agentId={agent.id} mood={buddyMoodOfStatus(agent.status, !!agent.disabledAt)} size={56} closesEyesAtRest />
+                {unseen && <span className="absolute top-1.5 start-1.5 size-3.5 rounded-full border-2 border-background bg-brand" />}
             </span>
             <span className={cn('max-w-full truncate text-[13px]', unseen ? 'font-medium text-foreground' : 'text-muted-foreground')}>{agent.name}</span>
         </button>

@@ -90,6 +90,11 @@ export type HeroCta =
     | 'video'
     | 'composer'
 
+export type AppDownloadPlatform = 'mac' | 'windows' | 'linux' | 'ios' | 'android'
+// Where the link sits: the top bar, a hero, a section's own button, the tiles of the download section
+// or of the /download page, the devices named under the workspace picture.
+export type AppDownloadPlacement = 'nav' | 'hero' | 'section' | 'tiles' | 'devices' | 'download_page'
+
 // A paying customer, or a trial whose end charges a card.
 export type CancelFlowPhase = 'paid' | 'trial'
 
@@ -214,8 +219,9 @@ export interface AnalyticsEventMap {
     onboarding_step_viewed: { step: string }
     // `via` is only on the plan step, which closes four ways: the plan card confirmed, a template
     // picked on its own card, coworkers hired off the starter pack, or the one coworker they
-    // described instead of picking. `skipped` on the welcome page's site and team steps.
-    onboarding_step_completed: { step: string; via?: 'plan_card' | 'template' | 'starter_pack' | 'custom'; skipped?: boolean }
+    // described instead of picking. `skipped` on the welcome page's site and team steps, `view` on its
+    // step that picks the board or the classic view.
+    onboarding_step_completed: { step: string; via?: 'plan_card' | 'template' | 'starter_pack' | 'custom'; skipped?: boolean; view?: 'board' | 'simple' }
     // The welcome page handed over to the Chief of Staff. `engine` is false when they went in while
     // their machine had not answered yet.
     onboarding_completed: { engine: boolean }
@@ -283,7 +289,7 @@ export interface AnalyticsEventMap {
     // rather than against the Resend dashboard.
     lifecycle_email_sent: { sequence: string; category: string }
 
-    api_key_created: Record<string, never>
+    api_key_created: { type: 'read_only' | 'full' | 'custom' }
     agent_import_prepared: { source: string }
 
     // L'exposition au test, premier pas de tout funnel découpé par bras.
@@ -292,6 +298,9 @@ export interface AnalyticsEventMap {
     // des agents que les gens veulent, pas pour sa longueur exacte. Le reste est ce que le composer a
     // lu dans ce prompt, ou la suggestion dont il est parti.
     hero_cta_clicked: { cta: HeroCta; prompt?: string; prompt_length?: number; agent_name?: string; apps_count?: number; scheduled?: boolean; suggestion?: string }
+    // A link of the landing that downloads the desktop app or opens the mobile app's store. `arch` is the
+    // desktop build's; a phone has none.
+    app_download_clicked: { platform: AppDownloadPlatform; arch?: 'arm64' | 'x64'; placement: AppDownloadPlacement }
     // Émis une fois par visite. Sans lui on ne sait pas distinguer « le champ n'attire personne » de
     // « le champ attire mais ne convertit pas », deux verdicts opposés sur la même variante.
     hero_composer_engaged: { via: 'typing' | 'suggestion' }
@@ -324,16 +333,29 @@ export interface AnalyticsEventMap {
 
     // Paid apps, LinkedIn Pro first. `allowance` says how the account got its slot: a paid one, the
     // workspace trial's, the subscriber's free week. `app_trial_converted` reads the end of that week.
-    app_connected: { app: string; allowance: string; reconnect: boolean }
+    // `restored_coworkers` and `restore_failures`: a number or profile connected again after a
+    // disconnect, given back to the coworkers that held it (RER-734).
+    app_connected: { app: string; allowance: string; reconnect: boolean; restored_coworkers?: number; restore_failures?: number }
     app_slot_added: { app: string; trial_slot: boolean }
     // A lifetime workspace sent to Checkout for its first slot.
     app_slot_checkout: { app: string; trial: boolean }
     app_trial_started: { app: string }
+    // Slack Pro: the configuration token of the workspace's Slack saved, and a coworker's app created
+    // there (`allowance` as for app_connected, before anyone allowed it).
+    app_slack_token_saved: { replaced: boolean }
+    app_slack_coworker_added: { allowance: string }
     app_trial_converted: { app: string; outcome: 'charged' | 'declined' | 'nothing_to_charge' }
-    // A coworker stopped by a daily limit: how often the caps bite, and on what.
+    // An account that just went past its recommended pace for an action: how often, and on what.
     app_quota_hit: { app: string; action: string }
     // One provider event and the coworkers it woke, zero included.
     app_event_fired: { app: string; event: string; woken: number }
+    // The screening read a text a coworker read from outside as an order planted for it: its passages
+    // were withheld from the model (`tool`) or the run it would have started was held (`trigger`).
+    security_content_withheld: { kind: 'tool' | 'trigger'; source: string; confidence: number }
+    // The mobile app read a hub answer only once it had left out what it could not read: the call, and
+    // how many items or fields went, once per call for as long as the app runs. A hub change a shipped
+    // build does not know shows here first.
+    api_answer_salvaged: { call: string; dropped: number }
 }
 
 export type EventName = keyof AnalyticsEventMap

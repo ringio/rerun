@@ -1,28 +1,33 @@
-import type { AgentModels, AgentView, Conversation } from '@rerun/contracts'
+import type { AgentView, Conversation } from '@rerun/contracts'
 import { router, useFocusEffect } from 'expo-router'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 
 import { fetchAgentView } from '@/api/chat'
 import { markInboxRead } from '@/api/inbox'
-import { fetchAgentModels } from '@/api/models'
 import { useAuth } from '@/auth/AuthProvider'
 import { coworkerEndpoints } from '@/chat/endpoints'
 import { useChatBack } from '@/components/layout/useChatBack'
 import { environment } from '@/config/environment'
-import { readCoworkerScreen, saveCoworkerScreen } from '@/data/local-cache'
+import { useHub } from '@/data/hub-store'
+import { coworkerScreenPart } from '@/data/local-cache'
+import { useAgentModels } from '@/data/useAgentModels'
 import * as Haptics from '@/lib/haptics'
 import { useTheme } from '@/theme/theme'
 
 import { ChatHeader, type ChatTab } from './ChatHeader'
+import { ConversationPagePlaceholder } from './ConversationSkeleton'
 import { stateOf } from './conversation-sections'
 import { activePageIndex, conversationPages, GENERAL_DRAFT_KEY, GENERAL_PAGE_ID, type ConversationPage } from './conversation-pages'
 import { ConversationPager } from './ConversationPager'
 import { ConversationPane, type ChatCoworker } from './ConversationPane'
-import { generalThreadsOf } from './threads/general-threads'
+import { useGeneralThreads } from './threads/useGeneralThreads'
 import type { StartedBy } from './origins/StartedByBanner'
+import { useConversationArchive } from './useConversationArchive'
+import { useConversationRename } from './useConversationRename'
 import { useCoworkerConversations } from './useCoworkerConversations'
+import { ResumeChatPill } from './ResumeChatPill'
 import { useOpenChats } from './useOpenChats'
 
 function coworkerOf(agentId: string, view: AgentView | null): ChatCoworker {
@@ -38,42 +43,41 @@ function startedByOf(conversation: Conversation | undefined): StartedBy | null {
     return conversation?.originAgentName ? { agentId: conversation.originAgentId ?? null, name: conversation.originAgentName } : null
 }
 
-export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionId: string | null }) {
+// `knownGeneralId`: the coworker's General as the opener knew it, before the list of conversations says it.
+export function CoworkerChat({ agentId, sessionId, knownGeneralId = null, focusMessageId }: { agentId: string; sessionId: string | null; knownGeneralId?: string | null; focusMessageId?: string }) {
     const theme = useTheme()
     const back = useChatBack()
     const { session, me } = useAuth()
-    // The header opens on what the last visit read: name, tabs and model are there before the hub answers.
-    const [kept] = useState(() => (me ? readCoworkerScreen(me.workspace.id, agentId) : null))
-    const [view, setView] = useState<AgentView | null>(kept?.view ?? null)
-    const [models, setModels] = useState<AgentModels | null>(kept?.models ?? null)
-    const { conversations, loaded: conversationsLoaded, reload: loadConversations } = useCoworkerConversations(agentId)
+    const accessToken = session?.access_token
+    const workspaceId = me?.workspace.id
+    const caller = accessToken && workspaceId !== undefined ? { accessToken, workspaceId } : null
+    // The header opens on what the last visit read: name and tabs are there before the hub answers.
+    const persistedView = useMemo(() => (workspaceId === undefined ? undefined : coworkerScreenPart(workspaceId, agentId, 'view')), [workspaceId, agentId])
+    const viewRead = useHub(caller ? `view:${caller.workspaceId}:${agentId}` : null, () => fetchAgentView(caller!, agentId), { persisted: persistedView })
+    const { models } = useAgentModels(agentId)
+    const view = viewRead.value
+    const { conversations: listed, loaded: conversationsLoaded, fresh: conversationsFresh, reload: loadConversations } = useCoworkerConversations(agentId)
+    const { titled, rename } = useConversationRename(loadConversations)
+    const conversations = useMemo(() => listed.map(titled), [listed, titled])
     const [draftKey, setDraftKey] = useState(() => `new-${Date.now()}`)
     const [bornKeys, setBornKeys] = useState<Record<string, string>>({})
     const [activeId, setActiveId] = useState(sessionId)
-    const [openIds, openChat] = useOpenChats(agentId, sessionId === GENERAL_PAGE_ID ? null : sessionId)
     const coworker = coworkerOf(agentId, view)
-    const generalId = conversations.find(conversation => conversation.kind === 'general')?.id ?? null
-    const generalThreads = useMemo(() => generalThreadsOf(conversations), [conversations])
-    const accessToken = session?.access_token
-    const workspaceId = me?.workspace.id
-
-    // Read again when the model sheet closes on a new pick, or the details come back on a new name.
+    const generalId = conversations.find(conversation => conversation.kind === 'general')?.id ?? knownGeneralId
+    const { openIds, resume, select: pickChat, close: closeChat, dismiss: dismissResume, settle: settleResume } = useOpenChats(agentId, { openedOn: sessionId === GENERAL_PAGE_ID || sessionId === knownGeneralId ? null : sessionId, activeId: activeId === GENERAL_PAGE_ID || (activeId && activeId === generalId) ? null : (activeId ?? undefined) })
+    const generalThreads = useGeneralThreads(caller, agentId, conversations)
+    // Read again when the details come back on a new name. The first focus is the opening, which the
+    // read above already covers.
+    const focusedBefore = useRef(false)
+    const reloadView = viewRead.reload
     useFocusEffect(
         useCallback(() => {
-            if (!accessToken || !workspaceId) return
-            fetchAgentView({ accessToken, workspaceId }, agentId)
-                .then(fetched => {
-                    setView(fetched)
-                    saveCoworkerScreen(workspaceId, agentId, { view: fetched })
-                })
-                .catch(() => {})
-            fetchAgentModels({ accessToken, workspaceId }, agentId)
-                .then(fetched => {
-                    setModels(fetched)
-                    saveCoworkerScreen(workspaceId, agentId, { models: fetched })
-                })
-                .catch(() => {})
-        }, [accessToken, workspaceId, agentId])
+            if (!focusedBefore.current) {
+                focusedBefore.current = true
+                return
+            }
+            reloadView()
+        }, [reloadView])
     )
 
     // On screen is read: a finished run leaves Unread once its conversation is the open one. Only an
@@ -88,12 +92,13 @@ export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionI
     }, [activeUnseen, readId, accessToken, workspaceId, loadConversations])
 
     const open = (id: string) => {
-        if (id !== GENERAL_PAGE_ID && id !== generalId) openChat(id)
+        pickChat(id === GENERAL_PAGE_ID || id === generalId ? null : id)
         setActiveId(id)
         router.setParams({ id })
     }
 
     const showDraft = () => {
+        settleResume()
         setActiveId(null)
         router.setParams({ id: 'new' })
     }
@@ -103,6 +108,13 @@ export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionI
         Haptics.selectionAsync()
         open(id)
     }
+
+    const closeActive = (id: string) => {
+        Haptics.selectionAsync()
+        open(closeChat(id) ?? generalId ?? GENERAL_PAGE_ID)
+    }
+
+    const threadArchive = useConversationArchive({ onGone: id => open(closeChat(id) ?? generalId ?? GENERAL_PAGE_ID), reload: loadConversations })
 
     const startNew = () => {
         Haptics.selectionAsync()
@@ -114,12 +126,12 @@ export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionI
         (id: string) => {
             setBornKeys(known => ({ ...known, [id]: draftKey }))
             setDraftKey(`new-${Date.now()}`)
-            openChat(id)
+            pickChat(id)
             setActiveId(id)
             router.setParams({ id })
             loadConversations()
         },
-        [draftKey, openChat, loadConversations]
+        [draftKey, pickChat, loadConversations]
     )
 
     // General born on its own page: it keeps that page, and stays the active one under its own id
@@ -137,6 +149,9 @@ export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionI
     const activeIndex = activePageIndex(pages, activeId)
     const shownId = activeId === GENERAL_PAGE_ID && generalId ? generalId : activeId
 
+    const activePage = pages[activeIndex]
+    const closableId = activePage && !activePage.general ? activePage.sessionId : null
+    const resumePill = resume && <ResumeChatPill resume={resume} onContinue={select} onDismiss={dismissResume} />
     const progress = useSharedValue(activeIndex)
 
     const settleOn = (index: number) => {
@@ -159,8 +174,8 @@ export function CoworkerChat({ agentId, sessionId }: { agentId: string; sessionI
 
     return (
         <View style={{ flex: 1, backgroundColor: theme.background }}>
-            <ConversationPager pages={pages} activeIndex={activeIndex} progress={progress} onSettle={settleOn} renderPage={(page: ConversationPage, onScreen) => <ConversationPane coworker={coworker} makeEndpoints={() => coworkerEndpoints(agentId, { general: page.general })} initialSessionId={page.sessionId} onSessionCreated={page.general ? onGeneralCreated : onSessionCreated} models={models} status={(page.sessionId && byId.get(page.sessionId)?.status) || null} onStatusChange={loadConversations} webUrl={`${environment.apiUrl}/?agent=${encodeURIComponent(agentId)}`} onScreen={onScreen} startedBy={startedByOf(page.sessionId ? byId.get(page.sessionId) : undefined)} threads={page.general ? generalThreads : undefined} onOpenThread={select} />} />
-            <ChatHeader coworker={coworker} tabs={tabs} activeId={shownId ?? undefined} progress={progress} allSessions={allTabs} onBack={back} onSelect={select} onNewSession={startNew} onOpenDetails={() => router.push({ pathname: '/coworker/[id]', params: { id: agentId, name: coworker.name } })} />
+            <ConversationPager pages={pages} activeIndex={activeIndex} progress={progress} onSettle={settleOn} renderPage={(page: ConversationPage, onScreen) => (page.general && !page.sessionId && !conversationsLoaded ? <ConversationPagePlaceholder /> : <ConversationPane coworker={coworker} makeEndpoints={() => coworkerEndpoints(agentId, { general: page.general })} initialSessionId={page.sessionId} onSessionCreated={page.general ? onGeneralCreated : onSessionCreated} models={models} status={(page.sessionId && byId.get(page.sessionId)?.status) || null} updatedAt={conversationsFresh && page.sessionId ? (byId.get(page.sessionId)?.updatedAt ?? null) : null} onStatusChange={loadConversations} webUrl={`${environment.apiUrl}/?agent=${encodeURIComponent(agentId)}`} onScreen={onScreen} startedBy={startedByOf(page.sessionId ? byId.get(page.sessionId) : undefined)} threadFeed={page.general ? generalThreads : undefined} onOpenThread={select} aboveComposer={onScreen ? resumePill : undefined} focusMessageId={page.sessionId && page.sessionId === sessionId ? focusMessageId : undefined} />)} />
+            <ChatHeader coworker={coworker} tabs={tabs} activeId={shownId ?? undefined} progress={progress} allSessions={allTabs} onBack={back} onSelect={select} onNewSession={startNew} onCloseSession={closableId ? () => closeActive(closableId) : undefined} onArchiveSession={closableId ? () => threadArchive.archive(closableId) : undefined} onDeleteSession={closableId ? () => threadArchive.remove(closableId) : undefined} onRenameSession={closableId ? () => rename(closableId, byId.get(closableId)?.title ?? null) : undefined} onOpenDetails={() => router.push({ pathname: '/coworker/[id]', params: { id: agentId, name: coworker.name } })} />
         </View>
     )
 }

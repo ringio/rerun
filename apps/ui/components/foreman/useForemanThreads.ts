@@ -1,6 +1,6 @@
 'use client'
 
-import type { Conversation } from '@rerun/contracts'
+import type { Conversation, SessionStatus } from '@rerun/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { listForemanConversationsAction } from '@/app/api/_actions/foreman-conversation.actions'
@@ -34,16 +34,20 @@ function threadRowOf(conversation: Thread): ThreadRow {
 
 // The same row as a coworker's list of conversations draws.
 function historyEntryOf(conversation: Thread): SessionHistoryEntry {
-    return { ...threadRowOf(conversation), agentId: conversation.agentId, engineSessionId: conversation.engineSessionId, originAgentName: null, kind: 'thread' }
+    return { ...threadRowOf(conversation), agentId: conversation.agentId, engineSessionId: conversation.engineSessionId, originAgentName: null, kind: 'thread', archivedAt: conversation.archivedAt ?? null }
 }
+
+// `general`: this person's General once they spoke in it, null before.
+export type ForemanThreads = { threads: ThreadRow[]; entries: SessionHistoryEntry[]; archived: SessionHistoryEntry[]; sessionIds: ReadonlySet<string>; general: { id: string; status: SessionStatus } | null; refresh: () => void }
 
 /**
  * General's threads, the newest first: as branches of General (`threads`) and as rows of the list of
- * every conversation (`entries`). Read when the column needs them, then again, debounced, on
- * every change of this person's conversations: a thread that opens, starts working, waits on an
- * answer or gets its title. Only the engine's foreman has threads.
+ * every conversation (`entries`, the archived ones apart in `archived`), with the ids of all its
+ * conversations, General included (`sessionIds`). Read when the column needs them, then again,
+ * debounced, on every change of this person's conversations: a thread that opens, starts working,
+ * waits on an answer, gets its title or goes. Only the engine's foreman has threads.
  */
-export function useForemanThreads(enabled: boolean): { threads: ThreadRow[]; entries: SessionHistoryEntry[] } {
+export function useForemanThreads(enabled: boolean): ForemanThreads {
     const { user } = useSession()
     const [conversations, setConversations] = useState<Conversation[]>([])
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -72,17 +76,27 @@ export function useForemanThreads(enabled: boolean): { threads: ThreadRow[]; ent
         }
     }, [enabled])
 
-    useRealtimeSubscription('foreman_conversations', {
+    useRealtimeSubscription('sessions', {
         channelId: `foreman-conversations-${user?.id ?? 'none'}`,
         enabled: enabled && !!user?.id,
-        filter: { column: 'user_id', value: user?.id ?? '' },
+        filter: { column: 'owner_user_id', value: user?.id ?? '' },
         onInsert: refresh,
         onUpdate: refresh,
+        onDelete: refresh,
         onResync: refresh,
     })
 
     return useMemo(() => {
-        const threads = conversations.filter(isThread)
-        return { threads: threads.map(threadRowOf), entries: threads.map(historyEntryOf) }
-    }, [conversations])
+        const all = conversations.filter(isThread)
+        const threads = all.filter(thread => !thread.archivedAt)
+        const general = conversations.find(conversation => conversation.kind === 'general' && conversation.id)
+        return {
+            threads: threads.map(threadRowOf),
+            entries: threads.map(historyEntryOf),
+            archived: all.filter(thread => thread.archivedAt).map(historyEntryOf),
+            sessionIds: new Set(conversations.flatMap(conversation => conversation.id ?? [])),
+            general: general?.id ? { id: general.id, status: general.status } : null,
+            refresh,
+        }
+    }, [conversations, refresh])
 }

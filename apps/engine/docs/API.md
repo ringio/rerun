@@ -15,7 +15,8 @@ Authorization: Bearer <RERUN_API_KEY>
 ```
 
 A wrong or missing key answers `401 { "error": "Unauthorized" }`. If `RERUN_API_KEY` is unset, the
-API is open (dev mode). A server paired from the app's Servers page makes up its own key at first
+API is open (dev mode), and the engine refuses to start on any `RERUN_HOST` but `127.0.0.1`,
+`localhost` or `::1`. A server paired from the app's Servers page makes up its own key at first
 start. The desktop WebSocket is the one exception: it takes a signed ticket (see
 [Desktop](#desktop)).
 
@@ -31,13 +32,20 @@ start. The desktop WebSocket is the one exception: it takes a signed ticket (see
 
 ### The Chief of Staff
 
-`foreman` is the agent id of the Chief of Staff, the built-in agent the engine rewrites from code at
-every boot. It is not in `GET /agents`. Under `/agents/foreman` only these routes are open: `GET`
-itself, `POST /chat`, `GET /sessions` and `/sessions/:sid/messages`, `GET /runs`, `/runs/:rid`,
-`/runs/:rid/stream`, `/runs/:rid/steps`, `POST /runs/:rid/cancel` and
-`/runs/:rid/tasks/:taskId/cancel`, `GET /files/read`, `GET|PUT|POST /files/raw`, `DELETE /files`,
-and a `PATCH` that only carries `connectionId`, `provider` and `model`. Anything else answers
-`403 { "error": "The foreman is managed by the engine and cannot be changed" }`.
+`foreman` is the agent id of the Chief of Staff, the built-in agent whose configuration the engine
+rewrites from code at every boot. It is not in `GET /agents`. Under `/agents/foreman` it answers
+every route a coworker answers, plus `GET /checkins` (its check-ins and their settings) and
+`POST /checkins/run` (a check-in now, see [Check-ins](#check-ins)), except what its kind does not do
+(`AGENT_KIND_POLICY.foreman` in `@rerun/contracts`):
+
+- `DELETE` itself, `POST /duplicate`, `GET /archive` and `/archive/plan`, `POST /automations/activate`;
+- a `PATCH` that carries a field the engine owns (`name`, `kind`, `ephemeral`, `enabled`,
+  `displayName`, `description`, `selfImprovement`, `setup`), a `soul` or an `install`, or that
+  switches off one of the tools its kind locks (`hub`, `cards`, `askUser`, `requestApproval`,
+  `requestSecret`, `suggestService`, `team`, `callAgent`, `notify`, `quickReplies`).
+
+Those answer `403 { "error": "The foreman is managed by the engine and cannot be changed" }`. A box
+that answers this way announces `foreman.agent` in `GET /health`.
 
 ---
 
@@ -55,26 +63,88 @@ version the folder is at against the one this build takes it to.
   "activeRuns": 1,
   "claimedSessions": 1,
   "desktopViewers": 0,
-  "capabilities": ["files.stream", "foreman.files", "schedules.rename", "update.artifact", "connections.opencode", "connections.custom", "vault", "desktop"],
+  "capabilities": ["files.stream", "foreman.files", "foreman.coworker", "schedules.rename", "schedules.script", "schedules.weeks", "update.artifact", "connections.opencode", "connections.custom", "connections.grok", "vault", "vault.rename", "vault.instance", "foreman.vault", "foreman.agent", "messages.edit", "mcp.file-secrets", "memories.update", "brain.search", "chat.side-question", "members.instructions", "sessions.archive", "agents.deep-effort", "automations.effort", "desktop"],
   "commit": "e70322d",
   "startedAt": "2026-11-16T09:12:03.512Z",
   "layout": "release",
   "lastUpdate": { "status": "success", "commit": "e70322d", "at": "2026-11-16T09:11:40.020Z" },
   "dataVersion": 6,
-  "dataVersionTarget": 6
+  "dataVersionTarget": 6,
+  "resources": {
+    "sampledAt": "2026-11-16T09:12:30.000Z",
+    "isolated": true,
+    "memory": { "state": "ok", "usedMb": 2310, "limitMb": 6912, "availableMb": 4980, "pressure": 0.4, "oomKills": 0 },
+    "cpu": { "state": "tight", "pressure": 67.4 },
+    "disk": { "state": "ok", "freeMb": 12100, "totalMb": 19217 }
+  },
+  "secrets": { "state": "ready", "sealedFiles": 14, "callerMatches": true, "reason": null }
 }
 ```
 
+- `secrets` says whether the credentials of the box are sealed on disk and whether the engine holds
+  their key (never the key itself). `state` is `plain` (no key, nothing sealed), `ready` (the key is
+  in memory) or `locked` (something is sealed and no key opens it). `sealedFiles` counts the sealed
+  credential files, `callerMatches` is what the app last said of the address the engine called from
+  (`null` until it answered), and `reason` says why the engine holds no key: `no-hub`, `no-key`,
+  `unlinked`, `refused`, `unreachable` or `unknown-key` (the app hands a key that opens none of the
+  sealed files). `/health` stays `200` while `locked`: every route that needs a credential answers
+  `503` with `{ "error": "...", "code": "secrets_locked" }` until the app hands the key.
+
+- `resources` is the last sample of the machine, taken every 5 s (absent until the first one, or on a
+  machine whose `/proc` the engine cannot read). Each of `memory`, `cpu` and `disk` is `ok`, `tight`
+  or `full`. Memory counts what the coworkers' processes hold against `limitMb`: the memory ceiling
+  of their cgroup when `isolated` (the machine's RAM minus 1.25 GiB), the whole machine otherwise.
+  The page cache of the files they read and wrote is left out of `usedMb`, the kernel gives it back;
+  `tight` from 85%, `full` from 95%, back 5 points under. CPU reads the processor pressure (`some
+  avg10` of `/proc/pressure/cpu`): `tight` from 60, `full` from 90, back 15 under. Disk reads the free
+  space of the data-dir: `tight` under 2 GiB, `full` under 500 MiB; `cleanedMb`, once present, is what
+  the engine freed of the regenerable caches since it started. `oomKills` counts the commands the
+  kernel killed for memory in the coworkers' cgroup. Who holds the memory is not said here, where no
+  key is asked: see [`GET /resources`](#get-resources).
+- A route whose write fails for want of space, on a disk that is `tight` or `full`, answers `507` with `{ "error": "...", "code": "disk_full" }`.
 - `activeAgents` are the agents loaded in memory, `activeRuns` the runs in flight, `claimedSessions`
-  the conversations holding a run (the two should move together), `desktopViewers` the open screen
-  connections.
-- `capabilities`: `files.stream` (`PUT .../files/raw`), `foreman.files` (the Chief of Staff's file
-  routes), `schedules.rename` (a schedule `PATCH` takes `name`), `update.artifact` (`POST /update`
-  takes a prebuilt artifact), `connections.opencode`, `connections.custom`, `vault`, and `desktop`
+  the conversations holding a run (the two should move together, apart from the script of a routine,
+  which is a run in flight with no conversation), `desktopViewers` the open screen connections.
+- `capabilities`: `files.stream` (`PUT .../files/raw`), `files.zip` (`GET .../files/zip`), `foreman.files` (the Chief of Staff's file
+  routes), `foreman.coworker` (its memories, skills, routines and connectors, and the routes for them), `foreman.checkins` (its check-ins and their settings, see [Check-ins](#check-ins)), `schedules.rename` (a schedule `PATCH` takes `name`), `schedules.script` (a schedule can be a script, `kind: "script"`, see [Script tasks](#script-tasks)), `schedules.weeks` (a cron can run one week out of N, see [Every N weeks](#every-n-weeks)), `update.artifact` (`POST /update`
+  takes a prebuilt artifact), `connections.opencode`, `connections.custom`, `connections.grok`, `vault`, `vault.rename` (a
+  Vault item takes `customLabel`), `vault.instance` (`POST /vault/:id/instance`), `foreman.vault`, `foreman.agent` (the Chief of
+  Staff answers every coworker route but what its kind does not do, see above), `messages.edit`
+  (`replaceFrom` on a chat message and `DELETE .../sessions/:sid/messages/:mid`), `messages.page`
+  (`GET .../sessions/:sid/messages` reads a page: `?turns`, `?before`, `?from`), `mcp.file-secrets`
+  (an MCP server may read a variable as `${file:VAR}`, the path of a file holding it), `memories.update`
+  (`PATCH /agents/:id/memories/:memoryId`), `brain.search` (`GET /brain/search`), `chat.side-question`
+  (`POST /agents/:id/side-question`), `sessions.archive` (`PATCH` and `DELETE /agents/:id/sessions/:sid`), `members.instructions` (`GET`/`PUT /members/:id/instructions`
+  and the Chief of Staff's `save_instructions`, see [Member instructions](#member-instructions)),
+  `agents.deep-effort` (an agent's `effort` and a chat turn's take `xhigh`, `max` and `ultra`),
+  `automations.effort` (a schedule and a trigger keep an `effort` of their own, see
+  [`POST /agents/:id/schedules`](#post-agentsidschedules)), `brain.skills.audience` (a skill of the Brain has an
+  audience), `hitl.service.target` (the Chief of Staff's `suggest_service` takes the `agentId` of the coworker
+  its card connects the apps to), and `desktop`
   only when the desktop packages are installed.
 - `commit` is the short commit of the build, `null` when unknown. `layout` is `release`,
   `monorepo` or `image`. `lastUpdate` is what the last `rerun update` did (`status` `running`,
   `restarting`, `success` or `error`, with `error` then), `null` before the first one.
+
+### `GET /resources`
+
+The same sample as `resources` of `/health`, behind the API key, with `top`: up to 5 coworkers whose
+processes hold the most memory, heaviest first, from the `RERUN_AGENT_ID` the engine puts in their
+environment. `resources` is `null` until the first sample, or on a machine whose `/proc` the engine
+cannot read.
+
+```json
+{
+  "resources": {
+    "sampledAt": "2026-11-16T09:12:30.000Z",
+    "isolated": true,
+    "memory": { "state": "ok", "usedMb": 2310, "limitMb": 6912, "availableMb": 4980, "pressure": 0.4, "oomKills": 0 },
+    "cpu": { "state": "tight", "pressure": 67.4 },
+    "disk": { "state": "ok", "freeMb": 12100, "totalMb": 19217 },
+    "top": [{ "agentId": "ada", "memoryMb": 1220, "processes": 9, "browserProcesses": 7 }]
+  }
+}
+```
 
 ### `GET /doctor`
 
@@ -116,8 +186,8 @@ Both fields are optional. `artifact.url` must be `https`, `sha256` 64 hex charac
 hash; otherwise `400`. Answers:
 
 - `202 { "started": true, "commit": "<current>", "lastUpdate": { ... } }`
-- `200 { "started": false, "reason": "busy", "activeRuns": 1 }` while a run, a screen viewer or a
-  browser takeover is live, unless `force` is true
+- `200 { "started": false, "reason": "busy", "activeRuns": 1 }` while a run (the script of a routine
+  included), a screen viewer or a browser takeover is live, unless `force` is true
 - `200 { "started": false, "reason": "already-updating" }`
 
 ---
@@ -134,7 +204,18 @@ app runs as the engine's user.
 The display is an Xvfb at 1920x1080 on the first free number (`-displayfd`), shared by the agent's
 Chromium and its desktop, and stopped a minute after nothing holds it. Display `:N` is served by
 x11vnc on `127.0.0.1:5900+N`. An engine started with `DISPLAY` set starts no Xvfb: every agent then
-shares that display. `shell_exec` does not get the agent's display, so a program with a window
+shares that display.
+
+An agent whose `config.pinnedDisplay` is set (`":0"`, `":N"`) always uses that display, whatever
+`DISPLAY` says, while the other agents keep theirs. When an X server already serves it (a socket in
+`/tmp/.X11-unix`, like the machine's own screen on `:0`), the agent draws there and the engine never
+stops it; otherwise the engine starts an Xvfb on that very number, shared by every agent pinned to
+it and stopped like any other. A number Xvfb already gave another agent's own display is never
+shared: the pinned agent gets no display until it is free. The desktop of a display the engine did
+not start (the engine's `DISPLAY`, a pinned session) only runs x11vnc on it: no wallpaper, window
+manager nor dock. Set it with `PATCH /agents/:id` or `rerun agent display <id> <:N>`;
+a display already held keeps going until it is released. A duplicate, an export and an import all
+drop it. `shell_exec` does not get the agent's display, so a program with a window
 started from it shows on no screen; the terminal of the desktop does.
 
 Every agent's processes run as that one user in one process namespace, so a command that stops
@@ -142,7 +223,9 @@ programs by name (`pkill -f`, `killall`) stops them for every agent of the engin
 
 Where `tint2` and `hsetroot` are installed too, the screen is a small computer: a wallpaper, a top
 bar with the agent's name and the time, and a dock that opens the browser, the files and the
-terminal. A screen reports it as `dock: true`; without it the caller draws its own launcher.
+terminal. A screen reports it as `dock: true`; without it the caller draws its own launcher. Under
+an organization's brand, the wallpaper carries its icon and its name, and its color lights the
+wallpaper and the tiles of the dock.
 
 Every route under `/agents/:id/desktop` answers `404` for an unknown agent.
 
@@ -204,6 +287,100 @@ one agent never shows another. A `drive` connection keeps the agent's own `compu
 screen until it closes or sends no mouse or key event for two minutes; a `watch` connection does
 not. A ticket without a mode drives. A bad ticket answers `401`, any other upgrade path `404`.
 
+## Linked computers
+
+A person links a computer to the workspace from the desktop app; the coworkers then run commands,
+jobs and file operations on it. The computer is never an engine: it opens one WebSocket to this one
+and answers what it is asked. These routes answer `404` on an engine started with
+`RERUN_REMOTE_COMPUTERS=off`.
+
+### `GET /remote/computers`
+
+Every computer the hub registered, online or not, read from the live socket:
+
+```json
+{ "computers": [{ "id": "c1", "handle": "studio-pc", "name": "Studio PC", "online": true, "paused": false,
+  "connectedAt": "…", "lastSeenAt": "…", "appVersion": "0.2.0", "protocol": 1,
+  "capabilities": ["shell", "files", "jobs"], "facts": { "os": "mac", "shell": "zsh", "workDir": "/Users/claire/Rerun", "…": "…" },
+  "settings": { "mode": "remember", "unattended": true, "allowedPrograms": ["ffmpeg"], "allowedFolders": [], "screenAlways": false },
+  "runningJobs": 0 }] }
+```
+
+### `PUT /remote/computers/:id`
+
+Registers a computer the hub linked, or renames it: `{ "handle": "studio-pc", "name": "Studio PC", "settings"?: {…} }`.
+Only the settings sent change. Answers the computer as listed above.
+
+### `POST /remote/computers/:id/rules`
+
+An "always allow" answered on a card: `{ "kind": "program", "program": "ffmpeg" }`,
+`{ "kind": "folder", "folder": "/Volumes/Rushes" }` or `{ "kind": "screen" }`. `404` for a computer it does not know.
+
+### `DELETE /remote/computers/:id`
+
+Unlinks the computer: its socket closes with code `4005`, which tells the app not to reconnect.
+
+### `GET /remote/ws?ticket=…` (WebSocket)
+
+The socket of one computer. The ticket is signed like the screen's, with
+`{ "aud": "remote", "exp": <ms epoch>, "jti": "<single use>", "computer": { "id", "handle", "name" } }`:
+the computer is who the hub says, and a ticket opens one handshake only. The protocol is in
+`packages/contracts/src/remote-computer.ts`: the computer sends `hello` (protocol range, app version,
+capabilities, facts), the engine answers `welcome` with the highest version both speak, then sends
+`req` frames the computer answers with `res`, while the computer sends `event` frames (`job.finished`,
+acknowledged with `ack`, and `status` when the person pauses it). Both ends ping every 25 s; two
+missed pings close the socket. Close codes: `4001` no hello, `4002` bad hello, `4003` no common
+protocol, `4004` replaced by a newer connection of the same computer, `4005` unlinked, `4006` unresponsive.
+
+### The coworker's tools
+
+A coworker gets the `remoteComputers` family (on by default, a switch per coworker) once a computer
+is linked: `remote_computers` lists them with what they said about themselves, `remote_exec` runs one
+command on one of them (`{ computer: "#studio-pc", command, cwd?, timeoutSeconds? }`, up to 600 s), and
+`request_computer_access` is the card that asks the person's yes. It shows no card when every command
+and path it names already goes through by the rules below (`commandVerdict`, `fileDecision`): it throws
+`Not asked: …` and the coworker runs them directly. A command runs without a card when the
+computer's settings let it through (`full`, or `remember` and every program it starts is always
+allowed and it hides nothing it runs: no substitution, no shell or relay like `bash -c`, `xargs`,
+`env`, no variable set in front of the program, no program named by its path, read by
+`analyzeCommand` of `@rerun/contracts` in the computer's own shell), and otherwise
+only once a yes in the conversation covers it, exactly as written and in the folder the card named
+(`cwd` of `request_computer_access`, the working folder without one): the yes of the latest card, for the run it starts and
+the cards that run raises, until the person's next free message. Privilege raising (`sudo`, `runas`,
+UAC) and the commands that wipe a disk or stop the machine never run, approved or not. The reply the
+card sends is `Computer access: **APPROVED** — #studio-pc` (or `DECLINED`), read by
+`parseComputerAccessDecision` of `@rerun/contracts`. The card's own result carries
+`card: { computerId, always }`, the program "Always allow" would keep. A computer whose `unattended`
+setting is off refuses runs nobody is in the chat for (schedules, triggers, calls between
+coworkers, a run woken by the end of a job). `remote_exec` with `background: true` starts a job (`job.start`, four at most per computer) that
+outlives the run; `remote_job` lists, reads, and stops them. The engine keeps them in the coworker's
+`system.db` (`remote_jobs`, step 5) and hands the computer an opaque context naming the conversation,
+signed with the box key for that computer (unsigned on a box without a key): an end whose context
+does not check out is acknowledged and wakes no one.
+The computer tells the end (`job.finished`) until it is acknowledged; the engine records it, wakes
+the conversation once (`woke_at`) with a headless run whose trigger is `{ source: 'job' }`, after any
+run in flight and any card waiting for the person, and only then acknowledges it: an engine that
+restarts while it waits hears the end again at the computer's next connection. The job of a script
+routine names its run as well (`remote_jobs.run_id`, step 9): its end settles that run and wakes no
+one (see [Script tasks](#script-tasks)). `GET /remote/computers/:id/jobs`,
+`GET /remote/computers/:id/jobs/:jobId` (the last 4 KB of output) and `POST …/:jobId/stop` read and
+stop them from the hub; they answer `409` while the computer is offline. File tools: `remote_file_list`, `remote_file_read` (text up to 100 KB, a binary
+file is described), `remote_file_write` (text), and `remote_transfer` (one file of up to 100 MB between the
+computer and the coworker's workspace, in 1 MB pieces checked with a sha256, refused when the box's disk
+would be left with less than 200 MB). A path inside the computer's working folder or an allowed folder
+goes through; elsewhere it needs a yes (`request_computer_access` with `paths`), except on a computer in
+`full`. Where secrets live it always needs one, on every computer, by a yes to a path that is itself one of those: a yes to the home folder does not open the keys in it. The engine sends the computer the folders it may reach (`roots`) and whether the person said
+yes to a secret (`sensitiveOk`); the computer checks them on the real path, links followed. The prompt
+lists the linked computers in a `linked_computers` section.
+
+While no computer is linked (and the box takes them, `RERUN_REMOTE_COMPUTERS` not `off`, under the Rerun
+brand rather than a white label one), a coworker with the family on gets `request_computer_link` instead,
+in runs someone is in the chat for (never a delegate): a card
+(`{ reason }`) that asks the person to link their own computer from the desktop app. The reply is
+`Computer link: **LINKED** — #studio-pc`, read by `parseComputerLinked` of `@rerun/contracts`, or
+`[User chose not to link a computer for now]`; the hub syncs the new computer to the box before it sends
+the reply, so the run it starts already has the `remote_*` tools.
+
 ---
 
 ## Tools
@@ -227,8 +404,9 @@ once makes it available to every agent, and each agent points at one through `co
 Several connections can share a provider, which is the point: one Claude subscription per person.
 
 `provider` is one of `rerun`, `anthropic`, `claude`, `codex`, `openai`, `google`, `openrouter`,
-`opencode`, `custom` (`providerSchema` in `packages/contracts/src/agent.ts`). `claude` and `codex`
-are the Claude and ChatGPT subscriptions, run through the Claude Code and Codex CLIs.
+`opencode`, `custom`, `grok` (`providerSchema` in `packages/contracts/src/agent.ts`). `claude` and
+`codex` are the Claude and ChatGPT subscriptions, run through the Claude Code and Codex CLIs; `grok`
+is the Grok subscription, run in the engine's own loop (see Grok connections below).
 
 Credentials live in `connections/<id>/.env` (chmod 600) and are **never returned** by any
 endpoint. A Codex connection also owns `connections/<id>/.codex/`, so the agents sharing a
@@ -242,12 +420,32 @@ app. It cannot be renamed or deleted, only re-curated.
 ```json
 {
   "connections": [ { "id": "abc...", "name": "Claude Clement", "provider": "claude", "models": ["opus", "sonnet"], "extraModels": [], "connected": true, "createdAt": "2026-08-22T..." } ],
-  "default": { "connectionId": "abc...", "model": "opus" }
+  "default": { "connectionId": "abc...", "model": "opus" },
+  "backups": { "backups": [ { "connectionId": "def...", "model": "gpt-6-sol" } ], "rerunCreditLastResort": false }
 }
 ```
 
 `connected` says whether the credential is present, without disclosing it. `default` is the engine
-default model (see below), `null` when nobody set one.
+default model (see below), `null` when nobody set one. `backups` is the backup list (see
+`PUT /connections/backups`), empty with the credit off when nobody set one.
+
+`planLimits` is the last reading of a subscription's usage windows (`session` for the five-hour
+one, `weekly`, `monthly`, `model` for a per-model bucket), with `capturedAt`, or `null` before any.
+Readings are kept in memory and taken:
+
+- `claude`: in the CLI's Stop hook when a run ends well, from `https://api.anthropic.com/api/oauth/usage`
+  after a run that ended without one, and from the same endpoint on this list, on `ai_status` and at
+  boot when the last reading or attempt is more than 5 minutes old, so usage spent outside Rerun
+  (Claude Desktop, Claude Code) shows without a run. Only a connection made through the sign-in
+  is read: a token pasted from `claude setup-token` lacks the scope and has no reading.
+- `codex`: from a short app-server session at the end of every run, and on this list, on
+  `ai_status` and at boot when the last attempt is more than 5 minutes old.
+- `opencode`: see OpenCode connections below.
+- `grok`: see Grok connections below.
+
+The list answers with the reading it holds, after waiting at most 5 seconds for one already under way.
+With `?fresh=1` it starts the reads that are due first, then waits for them (5 seconds at most), so
+the answer carries them: the AI providers panel asks for it when it opens, a model picker never does.
 
 ### `PUT /connections/default`
 
@@ -261,6 +459,28 @@ engine, stored in `connections/default.json`.
 `404` when the connection is unknown, `400` when it does not offer that model. `DELETE
 /connections/default` clears it (`{ "default": null }`), and resolution falls back to the keyless
 `rerun` connection until a connection adopts the default again (see `POST /connections`).
+
+### `PUT /connections/backups`
+
+Where a run goes when the subscription it runs on hits its usage limit (`provider_usage_limit`), in
+order. One record for the whole engine, stored in `connections/backups.json`; the whole list is
+written at once, so a reorder is a `PUT` of the new order.
+
+```json
+{ "backups": [ { "connectionId": "def...", "model": "gpt-6-sol" } ], "rerunCreditLastResort": false }
+```
+
+Up to 5 backups. `400` for the `rerun` connection (the credit is the `rerunCreditLastResort` switch,
+tried only once every listed backup is out), a duplicate pair or a model the connection does not
+offer; `404` for an unknown connection. Deleting a connection drops its backups.
+
+When a run fails on a usage limit and a backup is free (not the subscription that ran out, not
+itself at its limit, usable), the same run carries on there: same run id, same stream, the user
+message stored once. The stream gets a `data-provider-switch` part before the backup's answer, and
+the marker is stored in the `toolCallsJson` of the first message the backup writes. While a
+subscription's limit lasts, new runs on it start on the first free backup, and a scheduled run fires
+there instead of being skipped. Once the limit resets, the next run is back on the subscription and
+says so with a `back` marker.
 
 ### `POST /connections`
 
@@ -292,6 +512,15 @@ while every run fails.
 wire format, different host); empty falls back to `https://openrouter.ai/api/v1`. `extraModels`
 lists model ids beyond the UI's curated catalog, served through that same connection.
 
+On a `custom` connection, a new `baseUrl` is probed first (`POST /connections/probe`), with the key
+the connection holds and, for a server that does not list its models, its first model. The address
+that answered is the one saved. When none does, nothing is written and the answer is `422` with what
+the probe found:
+
+```json
+{ "error": "custom endpoint did not answer", "probe": { "baseUrl": "https://ollama.example.com/api", "models": [], "problem": "model_refused", "detail": "404 404 page not found" }, "model": "qwen3:4b", "keyGiven": false }
+```
+
 ```json
 { "name": "Team plan", "models": ["sonnet"], "baseUrl": "https://router.example.com/v1", "extraModels": ["acme/router-large"] }
 ```
@@ -320,6 +549,40 @@ served on (Anthropic messages, OpenAI responses, OpenAI chat, Google). Every req
 - On a model without vision, the `vision_analyze` tool asks another model of the connection that
   sees, and the computer tools are not offered.
 
+### Grok connections
+
+`provider: "grok"` is a Grok subscription signed in through xAI's device code by the app, which
+hands the tokens over once (`GROK_OAUTH_TOKEN`, `GROK_OAUTH_REFRESH_TOKEN`, `GROK_OAUTH_ID_TOKEN`,
+`GROK_OAUTH_ACCOUNT_ID`, `GROK_OAUTH_EXPIRES_AT` in ms). From then on the engine alone refreshes
+them against `https://auth.x.ai/oauth2/token`: two minutes before the access token lapses, under the
+connection's lock, from the lineage on disk, one refresh at a time per connection (xAI rotates the
+refresh token on every use). A refused grant marks the connection `credentialRejected`; a network
+failure, a 429 or a 5xx keeps the token in hand while it lasts. `DELETE /connections/:id` reads the
+tokens under the same lock as a refresh, removes the connection, then revokes both at
+`https://auth.x.ai/oauth2/revoke`, best effort and without holding its answer for it.
+
+There is no CLI: the engine runs Grok in its own loop, on the OpenAI SDK's Responses model, against
+Grok Build's proxy `https://cli-chat-proxy.grok.com/v1`, with `store: false` and the encrypted
+reasoning carried back. Every request carries the token of the moment and Grok Build's headers
+(`x-grok-client-version`, `x-grok-conv-id` = the conversation id), goes nowhere but the proxy and
+follows no redirect. A `401` forces one refresh and one more try; a `426` takes up the client version
+the proxy asks for.
+
+- `cliModels` lists what `GET /v1/models` of the proxy serves the account: on create (before the
+  default is adopted), at boot and on `GET /connections` once a day. A model outside it is locked; a
+  run refused on a model locks it for 6 hours.
+- `planLimits` reads `GET /v1/billing?format=credits`: one `weekly` window, `0` while nothing of the
+  week is spent, no reading when the answer has another shape.
+- The context window is the 256k the subscription serves.
+- A refusal is rewritten into a sentence the chat knows, never with xAI's body (it names the
+  account's team): the week spent → "Grok weekly limit reached · resets …", an account xAI says has
+  no Grok Build (`hasGrokCodeAccess: false` of `GET /v1/user`) → "No Grok subscription on this xAI account" (both
+  send the run to the backups, neither locks a model), a refusal of the allowance neither explains →
+  "Grok usage limit reached", a model not served → "Grok plan does not include" and its id, a `401`
+  after the refresh → "Grok sign-in refused (401)".
+- Grok 4.5 does not see images: `vision_analyze` asks the first model of the connection that does,
+  and the computer tools are not offered on it.
+
 ### Custom connections
 
 `provider: "custom"` is any server that speaks the OpenAI chat format: Ollama, LM Studio, vLLM,
@@ -333,11 +596,14 @@ as `Authorization: Bearer`. The connection counts as connected as soon as it has
   create and when `baseUrl` changes. `discoveredModels` on the summary lists what it answered, with
   the window when the server states one (`context_length`, `max_model_len`). A failed read keeps the
   previous one.
-- Compaction budgets against the listed window, then the connection's `contextWindow`, then 128k.
+- Compaction, before a turn and in the middle of a long run, budgets against the listed window, then
+  the connection's `contextWindow`, then 128k.
 - `vision` (default `false`) says whether the models see images: without it no screenshot is sent
   and the computer tools are not offered.
 - A run that cannot reach the server fails with "Could not reach the custom endpoint at
   host:port (ECONNREFUSED)".
+- A run the server answers with a 402 fails with "Custom endpoint refused the request: " followed by
+  the server's own sentence (cut at 500 characters), or by "Payment Required" when it sent none.
 
 ```json
 { "name": "Ollama", "provider": "custom", "baseUrl": "http://localhost:11434/v1", "models": ["qwen3:4b"], "contextWindow": 32768, "vision": false, "keys": {} }
@@ -353,8 +619,11 @@ install the server sits on the owner's machine or network, which only the engine
 ```
 
 Without `model` it reads `GET /models`; with one it also asks that model for one token, for a
-server that does not list its models. A loopback address that does not answer is tried again as
-`host.docker.internal`, and `baseUrl` in the answer is the address that answered.
+server that does not list its models. Redirects are never followed. When the address as typed does
+not answer for real, its near forms on the same host are tried: `host.docker.internal` for a
+loopback address, `https` for a public `http` address (a tunnel that redirects to `https`), and
+`/v1` added when the path lacks it. `baseUrl` in the answer is the address that answered; when none
+did, the answer is what the address as typed said.
 
 ```json
 { "baseUrl": "http://host.docker.internal:11434/v1", "models": [{ "id": "qwen3:4b", "contextWindow": null }], "problem": null, "detail": null }
@@ -450,7 +719,7 @@ The `resolved*` fields are what the engine would actually run this agent on once
 
 ### `PATCH /agents/:id`
 
-Partially update `config.json` and hot-reload the agent. Body = any subset of `config` fields, plus `soul` and `install`. The nested `tools`, `selfImprovement` and `setup` objects are deep-merged, so you can toggle a single flag without resetting the others. `mcpServers` is refused here (`400`): use `PATCH /agents/:id/mcp-servers`.
+Partially update `config.json` and hot-reload the agent. Body = any subset of `config` fields, plus `soul` and `install`. The nested `tools`, `selfImprovement` and `setup` objects are deep-merged, so you can toggle a single flag without resetting the others. `mcpServers` is refused here (`400`): use `PATCH /agents/:id/mcp-servers`. A `timezone` Intl cannot read is refused (`400`). A `pinnedDisplay` that is not `:N` (or null) is refused (`400`).
 
 ```json
 { "model": "claude-opus-4-8", "tools": { "shell": false } }
@@ -473,9 +742,18 @@ A new `name` is rewritten wherever the other agents mention the old one; a new `
 { "connectionId": null, "provider": null, "model": null }
 ```
 
+`effort` is how long the pinned model thinks before it answers, from the lightest level to the deepest: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, or `null` for the provider's own default. Each model takes its own slice of these (`reasoningEffortsOf` in `@rerun/contracts`): a level it does not take runs at the deepest one below it that it does, so `xhigh` runs Sonnet 4.6 at `high`, and `ultra` runs a Claude model at `max`. It belongs to the model it was set with: a `PATCH` that changes `model` or `connectionId` without naming an `effort` puts it back to `null`. A model that takes no effort (the `rerun` tiers, OpenCode, custom endpoints, Haiku 4.5) runs without one whatever the config says.
+
+```json
+{ "connectionId": "abc...", "provider": "anthropic", "model": "claude-opus-5-5", "effort": "high" }
+```
+
 ### `DELETE /agents/:id`
 
-Closes its screen and takeover, unloads it, detaches it from every Vault item, removes the index row and deletes `agents/<id>/` recursively.
+First stops the agent's live runs and every run its `call_agent` calls started on other agents, dispatched
+ones included, and waits up to 15 s for them to close; meanwhile the agent answers 404 and a call to it is
+refused. Then closes its screen and takeover, unloads it, detaches it from every Vault item, removes the
+index row and deletes `agents/<id>/` recursively.
 
 ```json
 { "deleted": "abc..." }
@@ -534,10 +812,12 @@ Store the OAuth token of one of the agent's own MCP servers, in `mcp/<name>.json
 Both answer `{ "ok": true }`.
 
 ```json
-{ "accessToken": "...", "refreshToken": "...", "expiresAt": 1763290000000, "scope": "read", "tokenEndpoint": "https://.../token", "clientId": "...", "clientSecret": "..." }
+{ "accessToken": "...", "refreshToken": "...", "expiresAt": 1763290000000, "scope": "read", "tokenEndpoint": "https://.../token", "clientId": "...", "clientSecret": "...", "resource": "https://.../mcp" }
 ```
 
-Only `accessToken` is required; `obtainedAt` defaults to now.
+Only `accessToken` is required; `obtainedAt` defaults to now. `resource` is the RFC 8707 resource
+indicator the sign-in sent: the engine sends it again on every refresh, and a server that matches it
+(BrowserAct) refuses a refresh without it with `invalid_target`.
 
 ### `POST /agents/:id/automations/activate`
 
@@ -641,11 +921,14 @@ the assistant and tool messages, and runs the curator when `selfImprovement.enab
   "connectionId": "abc...",
   "provider": "claude",
   "model": "opus",
+  "effort": "high",
   "source": "dashboard",
-  "author": { "id": "user-uuid", "name": "Ana" },
+  "author": { "id": "user-uuid", "name": "Ana", "timezone": "Europe/Paris" },
   "callableAgentIds": ["abc...", "def..."],
   "install": false,
-  "userLanguage": "fr"
+  "userLanguage": "fr",
+  "teamRequests": true,
+  "replaceFrom": "message-id"
 }
 ```
 
@@ -654,15 +937,33 @@ Only `message` is required.
 - `connectionId`, `provider` and `model` override the agent's own for this turn only; omit them to
   run on what `config.json` carries. A connection that cannot serve the model is not silently
   substituted here: that repair only happens for automations.
+- `effort` is the level for this turn: `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, or `null` for
+  the provider's default. Omitted, the turn runs at the agent's own `effort` when it runs on the agent's
+  own model, and at the provider's default otherwise. A level the model does not take runs at the
+  deepest one below it that it does, and a model that takes no effort runs without one.
 - `source` names where the conversation comes from: `dashboard` (default), `builder`, `schedule`,
   `agent`, `delegate`, `api`, `trigger`.
-- `author` is the person who typed, kept on the message (the engine has no users of its own).
-- `callableAgentIds` narrows the coworkers `call_agent` offers to the ones the author reaches; absent,
-  every coworker can be called.
+- `author` is the person who typed, kept on the message (the engine has no users of its own). Every
+  message to any coworker also records them in the foreman's `members` table: their name, the IANA
+  `timezone` of their device (one Intl does not know is dropped, and a message without one keeps the
+  zone already on file), and when they first and last wrote. `author.via: "foreman"` says the Chief
+  of Staff sent the message in that person's name, answering a card of the coworker: it is kept on the
+  message (`authorVia`) and the coworker reads it in a `<relayed>` block of its turn.
+- `callableAgentIds` narrows the coworkers `call_agent` offers to the ones the author reaches, the
+  Chief of Staff (`foreman`) among them when it is listed; absent, every coworker can be called.
 - `install: true` on a new conversation starts the agent's guided setup there, and `userLanguage`
   tells it the language the user reads the app in.
+- `teamRequests: true` says the app has a team at the other end (Rerun Cloud): for this turn the agent
+  gets `request_feature`, the card that drafts a feature request, an improvement or a bug report for
+  that team, which the person sends, edits or skips. Absent (a self-hosted app), the tool and its
+  prompt section are not there, nor for a coworker another one called.
 - `foreman` is read only on `/agents/foreman/chat`: the instructions and the tools the app hands the
   Chief of Staff for this turn.
+- `replaceFrom` names a message of the conversation (`sessionId` required): that message and every
+  message after it are removed, with their search index rows and the compaction summaries that
+  covered them, before `message` is appended and the run starts. It edits a message of the user, or
+  asks a reply again from the message before it. `404 { "code": "message_not_found" }` when the
+  message is not in the conversation.
 
 Returns an **SSE stream** (AI SDK UI message stream protocol). The session id is in the
 `x-session-id` response header and the run id in `x-run-id`. Event lines look like:
@@ -681,8 +982,28 @@ Errors, before the stream opens:
   while another run holds the session: one run per conversation at a time.
 - `409 { "error": "...", "code": "install_in_flight", "sessionId" }` for an `install` while the
   setup already runs in another conversation.
+- `409 { "error": "this conversation is archived", "code": "session_archived", "sessionId" }` for a
+  session archived with `PATCH /agents/:id/sessions/:sid`, until it is restored.
 
 A client that lost the stream picks it up with `GET /agents/:id/runs/:rid/stream`.
+
+### `POST /agents/:id/side-question`
+
+A quick question beside a conversation (the `/btw` of the chat). One call to the model, with no tool:
+it takes no claim on the session, so a run in flight goes on, and writes no message, so neither the
+question nor the answer enters the history.
+
+```json
+{ "sessionId": "sess_…", "question": "how many deals are left?", "connectionId": "conn_…", "model": "claude-sonnet-4-5" }
+```
+
+- `question`: 1 to 4,000 characters. `sessionId` is optional: without it the coworker answers from
+  nothing. `connectionId` and `model` name the model the conversation is set to; absent, the agent's own.
+- The model reads the summary of the compacted turns, the messages after it and what the run in
+  flight has done so far in its turn, the newest first up to 120,000 characters.
+- `200 { "answer": "…" }`. A refusal carries a `code`: `404 session_not_found`,
+  `402 rerun_budget_exhausted`, `429 provider_usage_limit`, `502 side_question_failed` (the model
+  failed or took more than 3 minutes).
 
 ---
 
@@ -707,13 +1028,86 @@ One session, same shape. `404 { "error": "session not found" }` when it belongs 
 
 Full transcript of a session (ordered). `404` if the session does not belong to the agent.
 
+With a query, a page of it instead (capability `messages.page`):
+
+- `?turns=N` (1 to 200): the last N turns. A turn starts on a message of the user, so a tool call and its result
+  are always on the same page, and a turn longer than a page comes whole.
+- `?turns=N&before=<message id>`: the N turns before that message, to read further back.
+- `?from=<message id>`: that message and everything after it, to read again what a run added.
+
+A page also carries `olderCursor`: the id of its first message when older ones exist, `null` once the
+conversation starts on the page. `404 { "code": "message_not_found" }` when `before` or `from` is not a message of
+the session, `400` on an invalid query. An engine without `messages.page` ignores the query and answers the
+full transcript.
+
 ```json
-{ "messages": [ { "id": "...", "sessionId": "...", "role": "user", "contentJson": "\"hi\"", "toolCallsJson": null, "authorId": "user-uuid", "authorName": "Ana", "createdAt": "..." } ] }
+{ "messages": [ { "id": "...", "sessionId": "...", "role": "user", "contentJson": "\"hi\"", "toolCallsJson": null, "authorId": "user-uuid", "authorName": "Ana", "authorVia": null, "createdAt": "..." } ] }
 ```
 
-`role` is `user` | `assistant` | `tool`. `contentJson` is the JSON-encoded AI SDK message content (string for user text; arrays of parts for assistant/tool).
+`role` is `user` | `assistant` | `tool`. `authorVia` is `foreman` on a message the Chief of Staff sent for its author, null otherwise. `contentJson` is the JSON-encoded AI SDK message content (string for user text; arrays of parts for assistant/tool).
+
+### `DELETE /agents/:id/sessions/:sid/messages/:mid`
+
+Deletes a message. A `user` message goes alone. An `assistant` or `tool` message takes its whole reply
+with it: every row between the user message before it and the next one, so a tool call never outlives
+its result. The search index rows and the compaction summaries that covered them go too.
+
+```json
+{ "deletedIds": ["...", "..."] }
+```
+
+`404` when the session or the message is not there, `409 { "code": "run_in_flight" }` while a run
+holds the conversation.
+
+### `PATCH /agents/:id/sessions/:sid`
+
+Archives or restores a session: `{ "archived": true }` or `{ "archived": false }`. Archiving stops the
+run in flight first. An archived session has `"status": "archived"` (`"open"` once restored) and
+refuses every run until it is restored: `POST /agents/:id/chat` answers
+`409 { "error": "this conversation is archived", "code": "session_archived", "sessionId" }`, and the
+end of a job on a linked computer no longer wakes it. Answers the session, `404` when it belongs to
+another agent.
+
+### `DELETE /agents/:id/sessions/:sid`
+
+Deletes a session for good, stopping its run in flight first: its messages and their search index
+rows, its tool calls, its compaction summaries, its skill proposals and its jobs on linked computers.
+Its runs and their steps stay, for the usage they count. `204`, `404` when it belongs to another agent.
 
 ---
+
+## Member instructions
+
+What each member of the workspace asked the Chief of Staff to keep in every one of their
+conversations: how to address them, how to write to them, how to work with them. They are kept in the
+`members` table of the foreman's `system.db`, under the id the hub signs that member's messages with
+(`author.id` of a chat message). Advertised by `members.instructions` on `GET /health`.
+
+On every turn a member writes to the Chief of Staff themselves, the engine reads theirs into a
+`<member_instructions>` block of that turn, which says they win over anything else it was told about
+them, their first name and the greeting included. With none saved, the block tells it to save a
+standing request with `save_instructions`, a tool it holds only on such a turn and that always writes
+for that member. A message the Chief of Staff relayed for someone, a coworker that calls it, and
+anything signed by the team of an organization (`author.id` `organization`, one author for all of
+them) read none and get no such tool.
+
+A check-in reads every member's instructions in a `<member_instructions>` section of its own prompt,
+for what it writes to each of them, and never in the message it opens on: that message stays in the
+session, which becomes the thread of the member it reports to. Coworkers do not read them.
+
+### `GET /members/:id/instructions`
+
+`200 { "instructions": "Never call me by my first name." }`, or `{ "instructions": null }` when that
+member saved none. `400` for an id over 64 characters.
+
+### `PUT /members/:id/instructions`
+
+Body `{ "instructions": "…" }`. The text replaces what was there, tidied (trimmed, `\r\n` turned
+into `\n`); an empty text or `null` clears it. At most 2,000 characters (`MEMBER_INSTRUCTIONS_MAX` in
+`@rerun/contracts`), `400` beyond, or when `instructions` is not a text. A member who saves
+instructions before writing any message is not counted among the people who wrote: a check-in does
+not list them, the pulse does not take it for activity, and they date from their first message.
+Answers `200 { "instructions": … }` with what was kept.
 
 ## Memories
 
@@ -741,7 +1135,7 @@ Returns `{ "id": "..." }` `201`. `kind` defaults to `note`.
 
 ### `POST /agents/:id/memories/recall`
 
-Hybrid recall: vector KNN (if embeddings are available) + FTS5 keyword, merged. `limit` defaults to
+Hybrid recall: exact cosine similarity against every memory's embedding (if embeddings are available) + FTS5 keyword, merged. `limit` defaults to
 5 (max 20); dormant memories are left out unless `includeDormant` is true. A recall through this
 route does not reinforce what it finds.
 
@@ -751,6 +1145,15 @@ route does not reinforce what it finds.
 
 ```json
 { "memories": [ { "id": "...", "content": "The user prefers concise answers.", "kind": "preference", "tags": ["style"], "createdAt": "...", "strength": 0.97, "status": "active" } ] }
+```
+
+### `PATCH /agents/:id/memories/:memoryId`
+
+Rewrite the content of one memory in place: its id, `kind`, `tags` and `createdAt` stay, it is
+embedded and indexed again. Answers `{ "id": "..." }`, `404` when the memory does not exist.
+
+```json
+{ "content": "The user prefers concise answers, in French." }
 ```
 
 ### `DELETE /agents/:id/memories/:memoryId` · `DELETE /agents/:id/memories`
@@ -779,7 +1182,7 @@ These routes write any skill, including one a connector installed. That is delib
 { "skills": [ { "slug": "web-research", "name": "Web Research", "description": "...", "body": "1. ...", "files": ["references/sources.md"] } ] }
 ```
 
-`?summary=1` leaves out each body and file list, for a listing that only shows names.
+`?summary=1` leaves out each body and file list, for a listing that only shows names. It is what the coworker can call on: its own skills, then the [skills of the Brain](#skills-of-the-brain) it has none of its own under. Without it, the list is the coworker's own folder only.
 
 ### `POST /agents/:id/skills`
 
@@ -851,6 +1254,14 @@ A proposal already past `proposed` or `failed` is returned as it is, `200`. The 
 adds nothing to the conversation; the proposal ends `applied` (with `appliedSlug`) or `failed`
 (with `error`, and can be accepted again).
 
+Optional body: `{ "connectionId": "...", "model": "..." }`, the model the conversation is set to when
+the row is clicked. The skill is written on the pair the proposing conversation ran on. When that
+subscription is out of its usage window, it is written on the first of these that is usable and not out:
+the pair of the body, the agent's own pair (never the keyless Rerun connection it only follows as the
+box default), the first free backup (`PUT /connections/backups`). The body's pair may be the Rerun
+connection unless its budget is spent. A job that is the first to hit the limit latches the
+subscription and moves on once, in the same order.
+
 ### `POST /agents/:id/skill-proposals/:pid/dismiss`
 
 `{ "proposal": { ... "status": "dismissed" } }`. Both routes answer `404` for an unknown proposal.
@@ -888,6 +1299,16 @@ Read a text (UTF-8) file in pages of 100,000 characters. `offset` defaults to `0
 ### `GET <base>/raw?path=<file>`
 
 Download raw bytes. `Content-Type` is guessed from the extension (fallback `application/octet-stream`), with `Content-Disposition: inline`. A `Range: bytes=…` header answers `206` with that slice (`416` when it is outside the file). Use this for images, PDFs, video and other binary files.
+
+### `GET <base>/zip?path=<dir>`
+
+Download a folder as one ZIP, built while it is sent: the engine reads one file at a time, so a folder far larger than its memory goes out whole. `Content-Type: application/zip`, `Content-Disposition: attachment` named after the folder (`export.zip`), no `Content-Length`. Symlinks, `node_modules` and `.git` are left out, and so are empty folders and a file removed while the archive is being sent. Each entry keeps its Unix permissions. Already compressed files (images, video, audio, archives, Office documents) are stored as they are, the rest is deflated.
+
+The archive has no ZIP64 records, so a folder of more than 65,535 files or 4 GB answers `413` with a message, before the first byte. A file answers `400`, a missing folder `404`. Announced by the `files.zip` capability.
+
+```bash
+curl -o export.zip "$BASE/agents/$ID/files/zip?path=export"
+```
 
 ### `PUT <base>`
 
@@ -962,6 +1383,9 @@ the database's message.
 { "tables": [ { "name": "leads", "columns": [ { "name": "id", "type": "INTEGER", "pk": true, "notnull": false } ] } ] }
 ```
 
+`?counts=1` adds `"rows"`, the number of rows, to each table. It counts every table, so only ask
+for it when it is shown.
+
 ### `POST <base>/query`
 
 A read-only statement (anything that writes is refused). `limit` defaults to 100, max 1000.
@@ -976,8 +1400,8 @@ A read-only statement (anything that writes is refused). `limit` defaults to 100
 
 ### `POST <base>/execute`
 
-One statement (`sql` + `params`), or several in one batch (`statements: [{ sql, params }]`).
-`ATTACH` is refused.
+One statement (`sql` + `params`), or several in one batch (`statements: [{ sql, params }]`), never
+both: a request with both runs nothing and answers 400. `ATTACH` is refused.
 
 ```json
 { "statements": 1, "rowsAffected": 3, "lastInsertRowid": "42" }
@@ -992,10 +1416,18 @@ A page of rows: `limit` (default 50, max 500), `offset`, `sort` + `dir`, `q` (te
 { "columns": ["id", "name"], "rows": [{ "id": 1, "name": "Ana" }], "total": 120 }
 ```
 
+An unknown table or column answers `400` with its name.
+
 ### `GET <base>/tables/:name/groups?groupBy=<column>`
 
 Row counts per value of a column (`groupBy` required), at most 50 groups, with an optional `sum`
 column, and the same `where` and `q`: `{ "groups": [{ "value": "Paris", "total": 12, "sum": 3400 }] }`.
+
+### `POST <base>/tables/:name/rows`
+
+Adds one row: `{ "values": { "name": "Tom", "email": "tom@globex.io" } }`. Answers `201` with
+`{ "row": { "__rowid": 2, ... } }`, the row as saved. An unknown column, an empty row or a broken
+constraint answers `400`. A table `WITHOUT ROWID` is refused.
 
 ### `PATCH <base>/tables/:name/rows/:rowid`
 
@@ -1015,11 +1447,15 @@ Drops the table and its saved views. `204`.
 The whole table as a download (`csv` by default), with the same `sort`, `dir`, `q`, `where` and
 `columns` as the rows route.
 
-### `GET <base>/tables/:name/views` · `POST` · `PUT /views/:id` · `DELETE /views/:id`
+### `GET <base>/tables/:name/views` · `POST` · `PUT /views/:id` · `PATCH /views/:id/widths` · `DELETE /views/:id`
 
 Saved views of a table: a name (max 60 characters) and a layout (`table`, `list`, `gallery`,
 `board`) with what it shows. The list answers `{ "views": [...] }`, a save `{ "view": { ... } }`
 (`POST` creates, `400` when the name is taken; `PUT` updates by id), a delete `204`.
+
+`PATCH /views/:id/widths` sets the width of one column and leaves the rest of the view as stored.
+Body `{ "column": "id", "width": 64 }`, in pixels, kept between 56 and 800; `"width": null` gives the
+column back its own width. Answers `{ "view": { ... } }`, `400` on a column the table does not have.
 
 ### `POST <base>/sources`
 
@@ -1041,15 +1477,35 @@ slug is lowercase kebab-case, at most 64 characters (`400` otherwise). `type` is
 `offering`, `market`, `team`, `voice`, `stack`, `priorities` (the identity card, one page each) or
 `customer`, `competitor`, `person`, `product`, `decision`, `note`.
 
+Every page and every file of the shared folder can be filed: free `tags` (lowercase, `#` and spaces
+dropped, at most 20), the `spaceId` of the Box it belongs to (`null` for the whole workspace) and
+`createdBy`, who first put it in the Brain, which later edits never change. A page a coworker
+creates is filed under that coworker's Box, as the app last sent it (`PUT /brain/agent-boxes`).
+
 ### `GET /brain/pages`
 
-`{ "pages": [ { "slug", "title", "type", "hash", "updatedAt", "updatedBy" } ] }`
+`{ "pages": [ { "slug", "title", "type", "hash", "updatedAt", "updatedBy", "tags", "createdBy", "spaceId" } ] }`
+
+### `GET /brain/search`
+
+The search a coworker runs with `brain_search`, by meaning (when the app's `/api/embed` is
+reachable) and by keyword: `?q=<words>`, `limit` 5 by default (1 to 10), `tags` comma-separated
+(a page carrying any of them), `spaceId` for the pages filed under one Box. Each page found brings
+its two best passages, and `related` lists the pages linked to them. A page created but not written
+yet is found by its title: it comes with a single passage whose `content` is empty.
+
+```json
+{
+  "hits": [ { "slug": "refunds", "title": "Refunds", "type": "decision", "passages": [ { "heading": "Policy", "content": "Refunds are granted within 30 days…" } ], "score": 0.03, "tags": ["billing"], "spaceId": null } ],
+  "related": [ { "slug": "support-desk", "title": "Support desk" } ]
+}
+```
 
 ### `GET /brain/pages/:slug`
 
 ```json
 {
-  "page": { "slug": "pricing", "title": "Pricing", "type": "offering", "hash": "...", "updatedAt": "...", "updatedBy": "user:...", "content": "...", "sources": [], "unconfirmed": [], "links": ["acme"], "backlinks": [{ "slug": "company", "title": "Company" }] },
+  "page": { "slug": "pricing", "title": "Pricing", "type": "offering", "hash": "...", "updatedAt": "...", "updatedBy": "user:...", "tags": ["pricing"], "createdBy": "agent:scout", "spaceId": null, "content": "...", "sources": [], "unconfirmed": [], "links": ["acme"], "backlinks": [{ "slug": "company", "title": "Company" }] },
   "revisions": [ { "id": "...", "slug": "pricing", "title": "Pricing", "hash": "...", "author": "user:...", "proposalId": null, "createdAt": "..." } ]
 }
 ```
@@ -1067,6 +1523,33 @@ otherwise: `409` when the page moved since, or no longer exists.
 ```
 
 Answers the page, as `GET`. `content` is at most 60,000 characters.
+
+### `PATCH /brain/pages/:slug/meta`
+
+`{ "tags": ["acme"], "spaceId": "<box id>" }` files the page: what is sent replaces what it had, what
+is left out stays. Moves neither the hash nor the history. Answers the page, `404` for an unknown page.
+
+### `GET /brain/files/meta` · `PUT /brain/files/meta`
+
+How the files and folders of the shared folder are filed, by path:
+`{ "files": [ { "path": "brand-kit/logo.svg", "kind": "file", "tags": ["brand"], "createdBy": "user:...", "spaceId": "...", "createdAt": "..." } ] }`,
+`kind` being `file` or `dir`. A path whose file is not there is left out, and forgotten after a day.
+A path outside the shared folder is ignored.
+
+`PUT` files up to 1,000 paths at once, the batch of an import, and answers the same list:
+
+```json
+{ "paths": ["brand-kit", "brand-kit/logo.svg"], "tags": ["brand"], "spaceId": "<box id>", "author": "user:..." }
+```
+
+`tags` and `spaceId` replace what a path had when they are sent; `author` becomes the creator of the
+paths not filed yet. Moving or deleting a file through `/shared/files` carries its filing along, and
+a file a coworker writes with `shared_write` is filed under its Box with the coworker as creator.
+
+### `PUT /brain/agent-boxes`
+
+`{ "boxes": { "<agent id>": "<box id>" } }`: the Box each coworker sits in, sent whole by the app.
+A coworker left out sits in no Box. `{ "ok": true }`.
 
 ### `DELETE /brain/pages/:slug`
 
@@ -1092,7 +1575,7 @@ The changes coworkers proposed with `brain_propose`, optionally `?status=propose
 and the count of open ones (`{ "count": 2 }`).
 
 ```json
-{ "proposals": [ { "id": "...", "agentId": "...", "agentName": "scout", "sessionId": "...", "slug": "acme", "mode": "edit", "title": "Acme", "headline": "Acme moved to Lyon", "highlights": [{ "label": "City", "before": "Paris", "after": "Lyon" }], "type": "customer", "content": "...", "reason": "...", "sources": [], "baseHash": "...", "status": "proposed", "outdated": false, "currentContent": "...", "createdAt": "...", "decidedAt": null, "decidedBy": null } ] }
+{ "proposals": [ { "id": "...", "agentId": "...", "agentName": "scout", "sessionId": "...", "slug": "acme", "mode": "edit", "title": "Acme", "headline": "Acme moved to Lyon", "highlights": [{ "label": "City", "before": "Paris", "after": "Lyon" }], "type": "customer", "content": "...", "reason": "...", "sources": [], "baseHash": "...", "tags": ["acme"], "status": "proposed", "outdated": false, "currentContent": "...", "createdAt": "...", "decidedAt": null, "decidedBy": null } ] }
 ```
 
 `outdated` is true when the page moved since the coworker read it.
@@ -1108,16 +1591,86 @@ retouched. Both answer `{ "proposal": { ... } }`, `404` for an unknown proposal.
 each page the seed still owns and leaves the ones a person or a coworker wrote since.
 `{ "written": ["company"], "skipped": ["pricing"] }`.
 
+### Skills of the Brain
+
+Skills shared between coworkers, kept once in `brain-skills/<slug>/` like a coworker's own skill
+folder. A coworker reads the ones its `audience` reaches with `skill_list`, `skill_read` and
+`skill_read_file` and never writes them; a skill of its own under the same slug wins. `author` follows the
+pages (`user:<email>`, `agent:<handle>`), `addedAt` is when it entered the Brain, `updatedAt` its last change.
+
+`audience` is `null` for the whole workspace (every skill put there before it existed reads so), or
+`{ "boxes": [<space id>], "coworkers": [<agent id>] }`: a coworker uses the skill when it is named, or
+when its Box (`PUT /brain/agent-boxes`) is listed. An engine that has it lists `brain.skills.audience`
+in the `capabilities` of `/health`.
+
+### `GET /brain/skills` · `GET /brain/skills/:slug`
+
+```json
+{ "skills": [ { "slug": "brand-voice", "name": "Brand voice", "description": "...", "body": "...", "files": [], "author": "user:ada@acme.com", "addedAt": "...", "updatedAt": "...", "audience": null } ] }
+```
+
+One skill answers the object alone, `404` for an unknown slug.
+
+### `POST /brain/skills`
+
+`{ "name", "description"?, "body", "author" }`: the slug comes from the name, the audience is the whole
+workspace. `201` with the skill, `409` when the Brain already holds that slug.
+
+### `PATCH /brain/skills/:slug` · `DELETE /brain/skills/:slug`
+
+`{ "description"?, "body"? }`, the name and the author kept. `DELETE` answers `204` and takes the skill
+away from every coworker that used it.
+
+### `PUT /brain/skills/:slug/audience`
+
+`{ "audience": null | { "boxes": [...], "coworkers": [...] } }`: who uses the skill from now on, ids
+deduplicated. `200` with the skill, `404` for an unknown slug.
+
+### `POST /brain/skills/share`
+
+`{ "agentId", "slug", "author", "audience"? }`: moves the coworker's own skill, with its files, into the
+Brain. It leaves the coworker's folder. Without `audience` the whole workspace uses it; a list always
+keeps `agentId`, which goes on using it. `201` with the skill; `404` for an unknown coworker or skill; `409` when
+the Brain already holds that slug or when an app installed the skill.
+
 ---
+
+## Search
+
+### `GET /search?q=<word>&agents=<id>,<id>`
+
+Every mention of a word on the machine, for the global search of the app. The match is literal and
+ignores case; `q` takes 2 to 200 characters (`400` otherwise). What the workspace shares is always
+searched: the shared folder, the shared database, the Brain pages and the Brain skills. A
+coworker's soul, skills, files (`workspace/`) and database are searched only when its id is in
+`agents`: the app lists there the coworkers the person may reach.
+
+```json
+{
+  "hits": [
+    { "kind": "coworker", "agentId": "ada", "field": "soul", "line": 2, "snippet": "Every Monday, boost the best post." },
+    { "kind": "skill", "agentId": null, "slug": "weekly-report", "name": "weekly-report", "snippet": "List every boost still running." },
+    { "kind": "file", "agentId": null, "path": "marketing/q4-plan.md", "line": 42, "snippet": "Boost budget: $400 a month." },
+    { "kind": "brain", "slug": "ad-budget", "title": "Ad budget rules", "snippet": "Any boost over $50 needs an OK." },
+    { "kind": "table", "agentId": "ada", "table": "leads", "rowId": 14, "title": "Lena Hart", "snippet": "notes: came from the boost" }
+  ],
+  "truncated": false
+}
+```
+
+`agentId` is `null` for what the workspace shares. A file hit keeps the first matching line of the
+file (`line` is `null` when only its name matches); files over 1 MB, binary files, hidden files
+and folders, and `node_modules` are skipped. A table hit's `rowId` is `null` for a `WITHOUT ROWID`
+table. Each source stops at 20 hits, and the whole search at about 1.5 s, with `truncated: true`.
 
 ## Schedules
 
-Scheduled tasks are markdown files (`agents/<id>/schedules/<slug>.md`) scanned from disk by the in-process scheduler every 30 seconds. A task is either **recurring** (`cron`) or **one-shot** (`runAt`). When due, the engine starts a fresh session and runs the task `body` as the agent's instruction, no user message needed. Each fire is recorded in the `runs` table like any other run, and its completion is pushed to the app (see [Notifications](#notifications)).
+Scheduled tasks are markdown files (`agents/<id>/schedules/<slug>.md`) scanned from disk by the in-process scheduler every 30 seconds. A task is either **recurring** (`cron`) or **one-shot** (`runAt`). When due, the engine starts a fresh session and runs the task `body` as the agent's instruction, no user message needed. A **script** (`kind: "script"`) runs its `body` as a shell command instead, with no model and no session (see [Script tasks](#script-tasks)). Each fire is recorded in the `runs` table like any other run, and its completion is pushed to the app (see [Notifications](#notifications)).
 
 ### `GET /agents/:id/schedules`
 
 ```json
-{ "schedules": [ { "slug": "daily-digest", "name": "Daily digest", "description": "...", "enabled": true, "cron": "0 8 * * *", "runAt": null, "timezone": "Europe/Paris", "lastRunAt": null, "connectionId": "abc...", "provider": "openrouter", "model": "...", "body": "Summarize yesterday's notes.", "createdAt": "..." } ] }
+{ "schedules": [ { "slug": "daily-digest", "name": "Daily digest", "description": "...", "enabled": true, "cron": "0 8 * * *", "runAt": null, "timezone": "Europe/Paris", "everyWeeks": null, "weeksFrom": null, "lastRunAt": null, "connectionId": "abc...", "provider": "openrouter", "model": "...", "effort": null, "body": "Summarize yesterday's notes.", "createdAt": "..." } ] }
 ```
 
 ### `POST /agents/:id/schedules`
@@ -1134,7 +1687,42 @@ One-shot:
 { "name": "Reminder", "body": "Ping me about the meeting.", "runAt": "2026-06-03T15:00:00Z" }
 ```
 
-Returns the created schedule `201`. `400` for an invalid cron, `runAt` or time zone.
+`effort` (`low` … `ultra`, or `null`) is how long the model thinks on this schedule's runs. A run brings it down to the deepest level the model it lands on takes, after a fallback or on a backup too. Without one (`null`, the default) the run takes the agent's own `effort` when it runs the agent's model, and the provider's default otherwise. A `PATCH` that leaves it out keeps it, a model change included; it is written in the file only when set. A script takes none (`400`).
+
+Without `timezone`, a new schedule takes the agent's `config.timezone` (the workspace's time zone), or none (UTC) when it has none; a schedule written again under the same name keeps its own. Returns the created schedule `201`. `400` for an invalid cron, `runAt`, time zone, `everyWeeks` or `weeksFrom`.
+
+#### Every N weeks
+
+A cron can't skip weeks, so a schedule takes `everyWeeks` (a whole number from 2 to 52): the cron runs as written, but only one week out of `everyWeeks`. Weeks run Monday to Sunday on the calendar of the schedule's `timezone`, so a change of clock never moves a run to another week.
+
+```json
+{ "name": "Fortnightly report", "body": "Write the report.", "cron": "0 9 * * 1", "timezone": "Europe/Paris", "everyWeeks": 2 }
+```
+
+`weeksFrom` (`YYYY-MM-DD`, a day of the first week it runs) is the week it starts; left out, it is the week of the cron's next run, and it stays the same when the cron or the time zone changes. A new `everyWeeks` without `weeksFrom` starts again from the next run. `everyWeeks: 1` or `null` goes back to every week, and a one-shot takes neither (`400`). Both are written into the schedule file only when set.
+
+A one-shot is disabled when it fires and deleted once its run ends `done`; after a failed or cancelled run, or one that ended on a human-in-the-loop card, it stays, disabled. Its runs stay in the `runs` table either way.
+
+### Script tasks
+
+A schedule with `"kind": "script"` runs its `body` as a shell command, as it is: no model, no session, no credit. `connectionId`, `provider` and `model` are refused on create (`400 A script runs no model`) and dropped on read. Its settings are in `script`:
+
+```json
+{ "name": "Sync prices", "kind": "script", "body": "python3 scripts/sync_prices.py", "cron": "0 */6 * * *", "script": { "runsOn": null, "folder": "shared/scripts", "timeoutSec": 900, "notify": "failures" } }
+```
+
+- `runsOn`: `null` for the workspace machine (default), or a linked computer by its id, its `#handle` or its name; the routine keeps the id, and an unknown computer answers `400`. There it runs as a job, only when the computer is online, takes work without anyone in the chat, and its approval mode lets the program through; otherwise the run fails with the reason.
+- `folder`: where the command starts. On the workspace machine `shared/` (default) or a folder under it, or `workspace/` and a folder under it for the coworker's own files; anything else is `400`. On a computer, a folder of that computer, its working folder when empty.
+- `timeoutSec`: `60`, `300` (default), `900` or `3600`. Past it, the command is stopped with what it started (`SIGTERM`, then `SIGKILL` for whatever is left) and the run fails with exit code `124`. A computer that does not tell the end of its job 60 s after that fails the run too, and its job is stopped again when it reconnects.
+- `notify`: `failures` (default) tells nobody of a run that exits `0`; `always` tells every run.
+
+A script's run is in `runs` with an empty `sessionId`, `triggerSource: "schedule"`, its `exitCode`, and the last 64,000 characters it printed as the `output` of `GET /agents/:id/runs/:rid`. A coworker's `schedule_*` tools set up and change a script too (`schedule_create` with `script`): on the workspace machine only with its `shell` tool on, on a linked computer only with its `remoteComputers` tools on, a command the policy blocks refused, and a computer that will not take it without anyone in the chat named in the answer. A `script` next to `provider`, `model` or `checkIn` is ignored: the task is created as an instruction and the answer says so, unless that `script` names a linked computer, which is refused with nothing written.
+
+While it runs, a script is a run in flight: `GET /health` counts it in `activeRuns`, `POST /update` answers `busy`, and `POST /agents/:id/runs/:rid/cancel` stops it, the command and everything it started on the workspace machine, the job on a linked computer. Its run ends `cancelled`, with the code and the output it had, and nobody is told of a failure. A computer that is offline when its job is cancelled has it stopped when it reconnects.
+
+A restart of the engine cuts a script on the workspace machine, whose run is closed `error` like any other. A job on a linked computer runs on: its run stays `running`, the engine takes it up again at boot with what is left of its limit, counted from when the run started, and its end settles the run.
+
+A schedule without `kind` is an instruction (`"kind": "instruction"`, `"script": null`).
 
 ### `GET /agents/:id/schedules/:slug`
 
@@ -1142,7 +1730,7 @@ Return one schedule. `404` if unknown.
 
 ### `PATCH /agents/:id/schedules/:slug`
 
-Update a schedule. Body: any subset of `{ "name"?, "description"?, "body"?, "cron"?, "runAt"?, "timezone"?, "enabled"?, "connectionId"?, "provider"?, "model"? }`. Set `"enabled": false` to pause it without deleting. A new `name` (max 120 characters) is written into the file; the slug does not change.
+Update a schedule. Body: any subset of `{ "name"?, "description"?, "body"?, "cron"?, "runAt"?, "timezone"?, "everyWeeks"?, "weeksFrom"?, "enabled"?, "connectionId"?, "provider"?, "model"?, "effort"?, "kind"?, "script"? }`. Set `"enabled": false` to pause it without deleting. A new `name` (max 120 characters) is written into the file; the slug does not change.
 
 `model: null` means "whatever the agent runs", which is itself the engine default when the agent picked nothing: the routine follows instead of freezing today's pair. It is what a schedule created without a model gets.
 
@@ -1150,7 +1738,7 @@ An automation that does pin a pair keeps it. When that pair stops being runnable
 
 ### `POST /agents/:id/schedules/:slug/run`
 
-Fires the schedule now, in a fresh session, without touching `lastRunAt`: `202 { "runId", "sessionId" }`.
+Fires the schedule now, in a fresh session, without touching `lastRunAt`: `202 { "runId", "sessionId" }`. A script opens no session: its `sessionId` is `""`.
 A manual run is a deliberate probe: it may clear a paused credit or subscription limit, or show
 the failure again. `409` while the agent's guided setup is pending and the schedule is still off.
 
@@ -1161,6 +1749,13 @@ the failure again. `409` while the agent's guided setup is pending and the sched
 ```
 
 Agents can also manage their own schedules at runtime with the `schedule_*` tools (gated by `config.tools.schedule`).
+
+A schedule of the foreman can carry `checkIn: true` in its front matter, which its own `schedule_create`
+sets when it promises to come back to something. Such a schedule fires as a check-in for that
+promise (`reason: "promise"`, see [Check-ins](#check-ins)) rather than as a scheduled run, at most
+three times a day across all of them (an occurrence over the cap is spent without a run; one due
+while another check-in runs, or while the credit or the subscription it runs on is out, stays due); `run`
+fires it whatever the cap says. On any other agent the field means nothing.
 
 ---
 
@@ -1175,7 +1770,7 @@ An agent archive carries its triggers with an empty token, and the engine that i
 ### `GET /agents/:id/triggers`
 
 ```json
-{ "triggers": [ { "slug": "github-push", "name": "GitHub push", "description": "...", "enabled": true, "token": "...", "methods": ["POST"], "lastFiredAt": null, "fireCount": 0, "connectionId": "abc...", "provider": "openrouter", "model": "...", "body": "Review the incoming commit.", "createdAt": "..." } ] }
+{ "triggers": [ { "slug": "github-push", "name": "GitHub push", "description": "...", "enabled": true, "token": "...", "methods": ["POST"], "lastFiredAt": null, "fireCount": 0, "connectionId": "abc...", "provider": "openrouter", "model": "...", "effort": null, "body": "Review the incoming commit.", "createdAt": "..." } ] }
 ```
 
 ### `POST /agents/:id/triggers`
@@ -1190,7 +1785,7 @@ Returns the created trigger `201`, token included.
 
 ### `GET /agents/:id/triggers/:slug` · `PATCH` · `DELETE`
 
-Same shape as schedules, including the connection fallback. `PATCH` takes any subset of `{ "description"?, "body"?, "methods"?, "enabled"?, "connectionId"?, "provider"?, "model"? }`, never the name.
+Same shape as schedules, including the connection fallback. `PATCH` takes any subset of `{ "description"?, "body"?, "methods"?, "enabled"?, "connectionId"?, "provider"?, "model"?, "effort"? }`, never the name. `effort` works as on a schedule.
 
 ### `POST /agents/:id/triggers/:slug/rotate`
 
@@ -1218,12 +1813,16 @@ Every execution (chat, scheduled fire, trigger, a call from another coworker) is
 agent's `runs` table, with each model step in `run_steps` and each tool call in `tool_calls`.
 
 `status` is `running`, `done`, `error` or `cancelled`. A run cut by a restart is closed `error`
-(`interrupted: engine restarted`) at the next boot.
+(`interrupted: engine restarted`) at the next boot, except the script of a routine whose job still runs
+on a linked computer (see [Script tasks](#script-tasks)).
 
 ### `GET /agents/:id/runs`
 
 List runs for an agent, newest first. `?limit=` (default `50`, max `200`), `?session=<sid>`,
-`?status=<status>`.
+`?status=<status>`, `?triggerSlug=<slug>` (the runs of one schedule or trigger). A script's run also
+carries its `exitCode`; the list never carries what it printed. The runs of the sub-agents its
+`delegate_tasks` started are kept under the agent, with `triggerSource: "delegate"`, but this list leaves
+them out: it only holds the agent's own turns.
 
 ```json
 { "runs": [ { "id": "...", "agentId": "abc...", "sessionId": "...", "status": "done", "stepCount": 4, "usageJson": "{\"inputTokens\":1200,\"outputTokens\":340}", "provider": "anthropic", "model": "claude-sonnet-4-6", "triggerSource": "schedule", "triggerSlug": "daily-digest", "costMicros": 1830, "inputTokens": 1200, "outputTokens": 340, "cachedInputTokens": 0, "reasoningTokens": 0, "totalTokens": 1540, "startedAt": "...", "finishedAt": "...", "error": null } ] }
@@ -1232,7 +1831,7 @@ List runs for an agent, newest first. `?limit=` (default `50`, max `200`), `?ses
 ### `GET /agents/:id/runs/:rid`
 
 One run plus its final assistant `output` (the text produced during the run, from the session
-transcript). `404` if the run is unknown or belongs to another agent.
+transcript). For a script's run, `output` is the end of what the command printed. `404` if the run is unknown or belongs to another agent.
 
 To see the full transcript (tool calls included), use the run's `sessionId` with
 `GET /agents/:id/sessions/:sid/messages`.
@@ -1240,12 +1839,20 @@ To see the full transcript (tool calls included), use the run's `sessionId` with
 ### `GET /agents/:id/runs/:rid/stream`
 
 Joins the live stream of a run in flight, in the same format as `POST /chat`, with a keepalive
-comment line while it waits. `204` when the run is over or unknown.
+comment line while it waits. What the run already streamed comes first, its deltas merged: consecutive
+text, reasoning and tool input deltas of one part travel as one, and the input deltas of a tool call
+whose whole input is already there are left out, so the message they assemble is the same in far fewer
+events. What comes after is streamed as it comes. A run that ended can still be read this way for
+three minutes; `204` after that, or when the run is unknown.
 
 ### `GET /agents/:id/runs/:rid/steps`
 
 `{ "steps": [...] }`, one per model step in order: `stepNumber`, `provider`, `model`,
 `finishReason`, the token counts, `costMicros`, `toolCallCount`, `textLength`, `durationMs`.
+
+A compaction adds a row of its own for its summary call, with `finishReason` `"compaction"` and no
+tool call. It carries the `stepNumber` of the step it follows, `0` when it ran before the turn, so
+it shares that number with a model step.
 
 ### `GET /agents/:id/runs/:rid/tools`
 
@@ -1254,14 +1861,82 @@ comment line while it waits. `204` when the run is over or unknown.
 
 ### `POST /agents/:id/runs/:rid/cancel`
 
-Stops the run. `{ "ok": true, "aborted": true }`, `aborted` false when no live loop held it (a row
-left over from a restart): the row is closed `cancelled` anyway and the app is told, so the
-conversation does not stay "working".
+Stops the run. `{ "ok": true, "aborted": true }`, answered once the stopped turn is stored: the
+conversation keeps what the run had said and done, without the card it had put up. `aborted` is false
+when no live loop held it (a row left over from a restart): the row is closed `cancelled` anyway and
+the app is told, so the conversation does not stay "working". The run of a script routine is stopped
+the same way: answered once its command, or its job on a linked computer, has ended.
 
 ### `POST /agents/:id/runs/:rid/tasks/:taskId/cancel`
 
 Stops one sub-agent of a `delegate_tasks` call, by the task id the stream announced; the run
 carries on. `{ "ok": true, "aborted": true }`.
+
+### Check-ins
+
+A check-in is a run of the Chief of Staff that nobody started: it wakes on its own, reads the
+workspace and only suggests. Its run has `triggerSource: "checkin"` and a `checkinJson` that says
+why it woke (`reason`: `pulse`, `promise` or `manual`) and what it concluded (`note`). Its session
+has the `schedule` source and is announced to nobody. Its opening message names the people who
+write in the workspace and the last five things its check-ins told someone: a check-in writes no
+memory, so that list is how it knows what it already raised.
+
+It runs on the brief the app returns to `POST {RERUN_HUB_BASE_URL}/api/foreman/checkin-brief`
+(`{ "reason": "pulse" }`, with the engine key): instructions, the hub tools that read, and a token
+the hub only accepts for those, for an hour. When the app has no such route or does not answer, it
+runs on a charter written in the engine, with no hub tool.
+
+Its tools only read, with one exception, `report_to_member`: `fs_`, `shared_` and `agent_files_` `read`, `list` and `search`, `web_search`
+and `web_fetch`, `memory_recall`, `skill_list`, `skill_read` and `skill_read_file`, `brain_search`,
+`brain_read` and `brain_proposals`, `schedule_list` and `schedule_get`, `shared_db_query` and
+`shared_db_schema`, `tool_result_read` for a result cut at 40,000 characters, plus the hub tools of its brief. No shell, no sub-agent, no call to a coworker,
+no browser or computer, no card that asks someone, no write and no MCP server. On Claude and Codex
+the CLI starts none of its own servers, and Codex runs its shell in its `read-only` sandbox. A check-in
+proposes no skill and runs no curator.
+
+Its settings are `proactive` in the foreman's configuration, kept across boots:
+`{ "enabled": true, "connectionId": null, "model": null }`. `enabled: false` stops every check-in;
+`connectionId` and `model` pin what they run on, `null` runs them on the foreman's own model. A
+`PATCH` merges `proactive` with what is stored: `{ "proactive": { "enabled": false } }` keeps the pin.
+`RERUN_FOREMAN_CHECKINS=off` stops them on the whole engine, whatever the setting says.
+
+A check-in that has something to say calls `report_to_member({ member?, about?, title })`: `member`
+is the id of the person it is for (the owner when left out), `about` the app's ids of the coworkers
+it is about, `title` the title of the thread. Its final message is what that person reads; the app
+hands the thread to the owner instead when the member named does not see every Box. Once the
+run is over the engine sends, in this order, `agent.session.created` (`title`, `message` the first
+200 characters of the message, `source: "schedule"`, `metadata: { checkin: { reason }, memberId,
+aboutAgentIds }`) then `agent.schedule.completed`. When the first is not delivered, both are sent
+again on the next ticks of the scheduler, for two days, never the second alone. A check-in that does
+not call it tells the app nothing.
+
+Besides the ones asked for (`manual`) and its own promises, the engine takes a daily pulse
+(`src/checkins/pulse.ts`): on a scheduler tick in the daytime of the first person who ever wrote on
+the box (from 09:00 plus a delay of up to two hours of its own, until 18:00, once per local day, never
+without a known time zone), it reads a digest of the box (`buildDigest`: numbers and short labels,
+`checkinDigestSchema` in the contracts) and decides by its rules (`decide`): no check-in when nobody
+wrote for 30 days or a pulse ran in the last 20 hours (a check-in someone asked for, or a promise,
+does not count); one every day of the first 14 days of the
+foreman, one when 3 runs failed in a day, a question waits on someone or a Vault account needs a
+sign-in, one when a week passed without; otherwise, on something minor, it asks the app
+(`POST {RERUN_HUB_BASE_URL}/api/foreman/triage`, `{ "digest": … }`, answered
+`{ "checkin": true, "probability": 0.74 }`), and any failure there reads as no. A pulse that finds the
+foreman busy tries again on the next tick.
+
+#### `GET /agents/foreman/checkins`
+
+What the card of the Chief of Staff reads: `{ "proactive", "available", "checkins", "nextAt" }`.
+`proactive` is its settings, `available` is `false` when `RERUN_FOREMAN_CHECKINS=off`, `checkins` its
+last 20 check-ins, newest first (`{ runId, sessionId, status, startedAt, reason, note?, title?,
+reportedTo?, announcedAt? }`: `status` is the run's, `running` while it is under way, `title` and
+`reportedTo` only when it decided to speak, `announcedAt` once the app was told), and `nextAt` the
+earliest of its next pulse and its own promises, `null` while its check-ins are off. Any other agent
+answers `404`.
+
+#### `POST /agents/foreman/checkins/run`
+
+Starts a check-in now. `202 { "runId", "sessionId" }`, the one already running when there is one.
+`403` (`checkins_disabled`) when they are switched off. Any other agent answers `404`.
 
 ---
 
@@ -1269,10 +1944,59 @@ carries on. `{ "ok": true, "aborted": true }`.
 
 ### `GET /agents/:id/usage?range=24h|7d|30d|all`
 
-Token and cost totals of the agent's `done` runs, per day and model (`range` defaults to `7d`).
+Token and cost totals of the agent's `done` runs, per day and model (`range` defaults to `7d`),
+the runs of the sub-agents its `delegate_tasks` started included.
 
 ```json
 { "buckets": [ { "day": "2026-11-15", "model": "claude-sonnet-4-6", "inputTokens": 12000, "outputTokens": 3400, "cachedInputTokens": 0, "reasoningTokens": 0, "totalTokens": 15400, "costMicros": 18300, "runCount": 7 } ] }
+```
+
+### `GET /usage/runs?from=&to=&since=&agents=`
+
+Every run of every agent of the machine for the usage dashboard, newest first. An engine from
+before it answers `404`. `from` and `to` (ISO datetimes, required) keep the runs that started between them;
+the runs still `running` come back whenever they started. `since` keeps only the runs that started
+after it, the ones still running and the ones that ended after it, so a dashboard can refresh
+without reading the whole window again. `agents` (engine ids, comma-separated) keeps only those
+agents. At most 20,000 runs: `truncated` says when more matched. A window that ends before it
+starts, or a date that is not one, answers `400 { "error": "invalid usage query" }`.
+
+`costMicros` is `null` when the provider reported no price (a subscription, the customer's own key,
+a custom endpoint), never `0`. `starterKind` says who started the run (`person`, `coworker`,
+`schedule`, `webhook`, `checkin`, `job`, `api`), from the `starter_kind` and `starter_id` columns of
+`runs` (system.db v9). On an older run it is read from the run's trigger or its session, or `null`
+when nothing says it; `starterName` is the member's name for a `person`. A sub-agent of
+`delegate_tasks` is deleted once its task is done, its runs are not: they come back under the agent that
+delegated, with `starterKind: "coworker"` and that agent's id as `starterId`. Their conversation went
+with the sub-agent.
+
+```json
+{ "runs": [ { "id": "r1", "agentId": "nova", "status": "done", "startedAt": "2026-11-25T10:00:00.000Z", "finishedAt": "2026-11-25T10:01:00.000Z", "provider": "rerun", "model": "anthropic/claude-sonnet-4.5", "inputTokens": 1200, "outputTokens": 80, "costMicros": 30000, "starterKind": "person", "starterId": "user-1", "starterName": "Noa Levi" } ], "truncated": false }
+```
+
+### `POST /audit/events`
+
+Adds one line to the audit log of the workspace: who changed a role, invited or removed a member,
+changed the Boxes a member reaches, approved or denied a coworker's action, published or unpublished
+a page, added, removed or shared a Vault app, or edited a soul. The hub writes it where the action
+happens; a coworker that rewrites its own soul (`soul_update`) writes it from the engine. The log
+lives in the `audit_events` table of the Chief of Staff's `system.db` (system.db v14); a line is
+never edited nor deleted.
+
+Body: `action` (one of `AUDIT_ACTIONS` in `@rerun/contracts`), `actor` (`{ kind: "member", id, name,
+email }`, `{ kind: "coworker", id, name }` or `{ kind: "rerun" }`), `target`, optional `before`,
+`after` and `box`, and `source` (`app`, `api`, `mobile`, `run`). Names are copied as they are at the
+time, so a member who left still reads as they were. Answers `201 { "event": … }`, or
+`400 { "error": "invalid audit event" }`.
+
+### `GET /audit/events?from=&to=`
+
+The lines of the audit log between `from` and `to` (ISO datetimes, required), newest first. At most
+20,000 (`AUDIT_EVENTS_LIMIT`): `truncated` says when more matched. A window that ends before it
+starts answers `400`, an engine from before the log `404`.
+
+```json
+{ "events": [ { "id": "Vb3…", "at": "2026-12-03T16:00:00.000Z", "action": "roleChanged", "actor": { "kind": "member", "id": "user-1", "name": "Noa Levi", "email": "noa@acme.com" }, "target": "Ben Ade", "before": "Member", "after": "Admin", "box": null, "source": "app" } ], "truncated": false }
 ```
 
 ### `GET /agents/:id/stats`
@@ -1308,7 +2032,7 @@ Events (`src/runtime/notify.ts`):
 - `agent.session.created`: a session was opened by a schedule, a trigger or another coworker.
 - `agent.notification`: the agent needs the user: it called `notify_user`, a human-in-the-loop tool paused the run, or it proposed a skill.
 - `agent.schedule.created` · `agent.trigger.created`: an automation now exists, whoever made it.
-- `box.connection.connected`: a connection got its credential.
+- `box.connection.connected`: a connection got its credential. `message` is its provider (`claude`, `openai`…): the app takes the conversations a refusal of that provider stopped out of **To handle**.
 - `box.vault.signed_out`: a Vault item lost its sign-in: its token was refused or expired with nothing to refresh it.
 
 Payload (`content-type: application/json`):
@@ -1357,7 +2081,7 @@ An agent can notify its user out-of-band by calling the `notify_user` tool (the 
 conversation as needing an acknowledgement, and it stays flagged after the run completes until the
 user marks it as read or sends the next message. The human-in-the-loop tools send `question`
 (`ask_user`), `connector` (`suggest_service`, `request_secret`, `request_mcp_sign_in`) or `approval`
-(`request_approval`, `request_takeover`, `request_spend`, and a skill proposal), with the tool's
+(`request_approval`, `request_takeover`, `request_spend`, `request_computer_access`, `request_computer_link`, `request_feature`, and a skill proposal), with the tool's
 `toolCallId`, `toolName` and `input` in `metadata`. When the tool is called with nothing configured,
 it tells the agent the notification was not delivered.
 
@@ -1381,6 +2105,12 @@ are the variables an item holds, `tokens` the servers holding an OAuth token.
 
 Kinds: `service` (a catalog app, `slug` set), `mcp` (a custom MCP server), `secret` (variables only).
 Statuses: `active`, `needs_auth`, `needs_config`.
+
+`label` tells an account from the other ones of its app: the ordinal given to an extra account
+(`Gmail 2`), or what its sign-in reported (an email, a workspace name), which every sign-in writes
+again. `customLabel` (1 to 60 characters) is the name a person gave the account: only a `PATCH`
+writes it, no sign-in touches it, and where both are set it is the one shown and the one the model
+reads (`account Acme org`).
 
 ### `GET /vault`
 
@@ -1429,7 +2159,8 @@ One item, as in the list. `404` when it does not exist.
 
 ### `PATCH /vault/:id`
 
-Change anything but the kind, the attachments and the secrets: `slug`, `name`, `label`, `status`,
+Change anything but the kind, the attachments and the secrets: `slug`, `name`, `label`,
+`customLabel`, `status`,
 `authMethodId`, `config`, `mcpServers`, `skills`, `oauth`, `managed`, `composio`, `app`,
 `sharedWithAll`. `null` removes an optional field. Answers the item.
 
@@ -1437,6 +2168,32 @@ Change anything but the kind, the attachments and the secrets: `slug`, `name`, `
 
 `{ "set": { "KEY": "value" }, "remove": ["OTHER"] }`. Answers the names the item now holds:
 `{ "keys": ["KEY"] }`.
+
+### `POST /vault/:id/instance`
+
+Only when `GET /health` lists `vault.instance`. Gives the account of an app (`kind: "service"`) an
+instance of its own, so it can sit on a coworker beside another account of the same app:
+
+```json
+{
+  "instanceId": "ab12cd",
+  "label": "GetXAPI 2",
+  "servers": { "getxapi": "getxapi-ab12cd" },
+  "env": { "RERUN_SVC_GETXAPI_GETXAPI_KEY": "RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY" }
+}
+```
+
+`instanceId` is six lowercase letters or digits; `label`, `servers` and `env` are optional. The
+engine renames the item's servers (old name to new name), its variables and every `${VAR}` of its
+servers that reads them, the `serverName` of its `oauth`, `managed`, `composio` or `app`, and its
+tokens, then records `instanceId` (and `label` when given). Values and tokens never leave the box.
+A name the item does not hold is ignored. Answers the item.
+
+`400` for an item that already has another instance or is not the account of an app, `409`
+`vault_conflict` when the new names clash on a coworker, the item then left as it was. A call
+stopped half way leaves an item that works: one stopped before the item took its instance is made
+again, one stopped after is finished by the same call with the same `instanceId`, which is
+otherwise a no-op.
 
 ### `PUT /vault/:id/agents/:agentId` · `DELETE /vault/:id/agents/:agentId`
 
@@ -1447,6 +2204,13 @@ Attach the item to a coworker, or detach it. Both answer the item and are idempo
 Store the OAuth token of one of the item's servers (same body as `PUT /agents/:id/mcp/:name/token`),
 or forget it. A token the server refuses to refresh puts the item back to `needs_auth` and sends
 `box.vault.signed_out` to the app.
+
+### `GET /vault/:id/mcp-servers/status`
+
+Dials the item's remote servers with its own variables, whether a coworker holds it or not: the hub
+calls it right after a key is stored, to refuse one the server turns away. `?name=<server>` narrows it,
+as for an agent. A server the engine would have to start is left out. Same answer as
+`GET /agents/:id/mcp-servers/status`; `404` for an unknown item.
 
 ### `GET /vault/:id/usage`
 

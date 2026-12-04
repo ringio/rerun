@@ -94,7 +94,9 @@
             "apiKeys": "Seul un admin peut gérer les clés API",
             "settings": "Seul un admin peut modifier les paramètres du workspace",
             "servers": "Seul un admin peut gérer les serveurs",
-            "billing": "Seul un admin peut gérer la facturation"
+            "billing": "Seul un admin peut gérer la facturation",
+            "auditLog": "Seul un admin peut lire le journal d'audit",
+            "webhooks": "Seul un admin peut gérer les webhooks"
         },
         "needsPlan": "Disponible dès le début de votre essai gratuit",
         "apiKeys": "Clés API et MCP",
@@ -105,6 +107,9 @@
         "aiProviders": "Fournisseurs d'IA",
         "vault": "Vault",
         "vaultSignedOut": "Une app du Vault est déconnectée",
+        "computers": "Ordinateurs",
+        "usage": "Consommation",
+        "auditLog": "Journal d'audit",
         "servers": "Serveurs",
         "billing": "Facturation",
         "newWorkspace": "Nouveau workspace",
@@ -119,24 +124,27 @@
         "adminPanel": "Panneau d'admin",
         "notifications": "Notifications",
         "account": "Compte",
-        "signOut": "Se déconnecter"
+        "signOut": "Se déconnecter",
+        "inviteFriends": "Inviter des amis",
+        "freeMonth": "Mois offert",
+        "webhooks": "Webhooks"
     },
     "update": {
         "reload": "Recharger",
         "available": {
             "title": "Nouvelle version disponible",
-            "description": "Rechargez pour obtenir la dernière version de Rerun."
+            "description": "Rechargez pour obtenir la dernière version de {brand}."
         },
         "required": {
-            "title": "Rerun a été mis à jour",
+            "title": "{brand} a été mis à jour",
             "description": "Une nouvelle version est en ligne. Rechargez pour continuer."
         }
     },
     "controlCenter": {
         "title": "Centre de contrôle",
-        "description": "Accédez à un agent, un paramètre ou une conversation, ou demandez à votre Chief of Staff.",
+        "description": "{named, select, yes {Accédez à un agent, un paramètre ou une conversation, ou demandez à {name}.} other {Accédez à un agent, un paramètre ou une conversation, ou demandez à votre Chief of Staff.}}",
         "back": "Retour",
-        "askRerun": "Demander à votre Chief of Staff",
+        "askRerun": "{named, select, yes {Demander à {name}} other {Demander à votre Chief of Staff}}",
         "quotedQuery": "« {query} »",
         "unnamedBox": "Box sans nom",
         "pro": "Pro",
@@ -157,9 +165,10 @@
             "boxes": "Boxes",
             "conversations": "Conversations",
             "recentConversations": "Conversations récentes",
-            "assistant": "Chief of Staff",
+            "assistant": "{named, select, yes {{name}} other {Chief of Staff}}",
             "open": "Ouvrir",
-            "moveTo": "Déplacer vers"
+            "moveTo": "Déplacer vers",
+            "bestMatches": "Meilleurs résultats"
         },
         "agent": {
             "desktop": "Bureau",
@@ -169,8 +178,8 @@
             "notificationsDetail": "Quand cet agent vous contacte"
         },
         "placeholder": {
-            "rootAssistant": "Rechercher ou demander à votre Chief of Staff…",
-            "root": "Rechercher agents, paramètres, conversations…",
+            "rootAssistant": "{named, select, yes {Rechercher ou demander à {name}…} other {Rechercher ou demander à votre Chief of Staff…}}",
+            "root": "Rechercher dans tout le workspace…",
             "agent": "Rechercher dans {name}…",
             "agentUnknown": "Rechercher dans cet agent…",
             "box": "Rechercher des agents dans cette Box…",
@@ -178,18 +187,24 @@
         },
         "empty": {
             "box": "Aucun agent dans cette Box pour l'instant.",
-            "noMatch": "Aucun résultat."
+            "noMatch": "Aucun résultat.",
+            "nothingMentions": "Rien dans ce workspace ne mentionne « {query} »."
+        },
+        "notice": {
+            "unavailable": "Les âmes, les skills, les fichiers, le Brain et les tables n'ont pas pu être consultés.",
+            "partial": "La recherche s'est arrêtée avant la fin, il peut manquer des résultats."
         },
         "hints": {
             "open": "Ouvrir",
             "more": "Plus",
-            "searchPage": "<keys></keys> à nouveau pour chercher dans la page"
+            "searchPage": "<keys></keys> à nouveau pour chercher dans la page",
+            "nextSource": "Source suivante"
         },
         "commands": {
             "new_agent": "Nouvel agent",
             "browse_templates": "Parcourir les templates",
             "new_box": "Nouvelle Box",
-            "ask_assistant": "Demander à votre Chief of Staff",
+            "ask_assistant": "{named, select, yes {Demander à {name}} other {Demander à votre Chief of Staff}}",
             "contact_support": "Contacter le support",
             "recenter_board": "Recentrer le board",
             "toggle_theme_light": "Passer au thème clair",
@@ -204,12 +219,68 @@
             "account": "Compte",
             "notifications": "Notifications",
             "shortcuts": "Raccourcis clavier",
-            "whats_new": "Nouveautés"
+            "whats_new": "Nouveautés",
+            "webhooks": "Webhooks"
+        },
+        "sources": {
+            "all": "Tout",
+            "coworker": "Coworkers",
+            "skill": "Skills",
+            "file": "Fichiers",
+            "brain": "Brain",
+            "table": "Tables",
+            "conversation": "Conversations"
+        },
+        "hit": {
+            "sourceWhere": "{source} · {where}",
+            "shared": "Partagé",
+            "soul": "{box} · Âme",
+            "skill": "{owner} · SKILL.md",
+            "brainSkill": "Brain · SKILL.md",
+            "file": "{owner}{hasFolder, select, yes { · {folder}} other {}}{hasLine, select, yes { · ligne {line}} other {}}",
+            "table": "{hasOwner, select, yes {{owner} · } other {}}{table}{hasRow, select, yes { · ligne {row}} other {}}",
+            "conversation": "{agent} · {when}"
         }
     },
     "boxNameSuggestions": "Ou choisissez un nom",
     "dashboard": {
         "metaTitle": "Tableau de bord",
-        "metaDescription": "Vos Boxes et vos coworkers sur Rerun."
+        "metaDescription": "Vos Boxes et vos coworkers sur {brand}."
+    },
+    "site": {
+        "title": "{brand} | Vos tâches faites par l'IA, même pendant votre sommeil",
+        "description": "Choisissez un agent IA prêt à l'emploi dans la bibliothèque ou créez le vôtre, connectez vos outils, et il tourne 24h/24, 7j/7 sur votre propre machine privée dans le cloud. Essai gratuit de {trialDays} jours."
+    },
+    "machineDisk": {
+        "warn": {
+            "title": "Le disque de votre machine est plein à {percent}",
+            "canAdd": "{used} Go utilisés sur {total}. Ajoutez du stockage avant qu’il soit plein : le disque grandit tout de suite, rien ne redémarre.",
+            "cannotAdd": "{used} Go utilisés sur {total}. Supprimez les fichiers dont vos coworkers n’ont plus besoin avant qu’il soit plein."
+        },
+        "full": {
+            "title": "Le disque de votre machine est presque plein",
+            "canAdd": "{used} Go utilisés sur {total}. Une fois plein, vos coworkers ne pourront plus enregistrer leur travail. Ajoutez du stockage : le disque grandit tout de suite, rien ne redémarre.",
+            "cannotAdd": "{used} Go utilisés sur {total}. Une fois plein, vos coworkers ne pourront plus enregistrer leur travail. Supprimez les fichiers dont ils n’ont plus besoin."
+        },
+        "addStorage": "Ajouter {gb} Go · {price}/mois",
+        "dismiss": "Masquer l’alerte disque",
+        "cleaned": "La machine a déjà vidé {size} Go de caches toute seule."
+    },
+    "machineHealth": {
+        "saturated": {
+            "title": "Votre machine est saturée",
+            "description": "Elle est trop occupée pour répondre : trop de choses y tournent à la fois. Elle se rattrape seule dès que la charge baisse ; les personnes qui écrivent restent prioritaires."
+        },
+        "memory": {
+            "title": "La mémoire de votre machine est pleine",
+            "description": "Les commandes sont arrêtées quand les {limit} Go que partagent les coworkers sont épuisés. Fermez les navigateurs dont ils n’ont plus besoin, ou donnez-leur des étapes plus petites.",
+            "top": "{name} en occupe le plus : {size} Go."
+        },
+        "cpu": {
+            "title": "Votre machine tourne à pleine capacité",
+            "description": "Tous les processeurs sont occupés : les coworkers vont plus lentement, et les personnes qui écrivent gardent la priorité sur les routines."
+        },
+        "upgrade": "Machine plus grande",
+        "noUpgrade": "Demandez une machine plus grande à un admin du workspace."
     }
 }

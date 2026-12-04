@@ -1,6 +1,8 @@
 'use client'
 
-import { getGeneralSessionAction, renameSessionAction } from '@/app/api/_actions/session.actions'
+import { renameSessionAction } from '@/app/api/_actions/session.actions'
+import { fetchGeneralSession } from '@/lib/chat/session-snapshot'
+import { useOpenChatsSync } from '@/hooks/useOpenChatsSync'
 import { useAgentSetup } from '@/hooks/useAgentSetup'
 import { useAgentThreads } from '@/hooks/useAgentThreads'
 import { invalidateAgentSkillSummaries } from '@/hooks/useAgentSkillSummaries'
@@ -15,11 +17,11 @@ import { AgentSheetChat } from '@/components/agent/AgentSheetChat'
 import { AgentChatsList, type ChatsFilter } from '@/components/agent/sheet/AgentChatsList'
 import { FloatingSurface } from '@/components/agent/sheet/floating'
 import { OpenChatsTabs } from '@/components/agent/sheet/OpenChatsTabs'
+import { ResumeChatPill } from '@/components/agent/sheet/ResumeChatPill'
 import { useSessionRename } from '@/components/agent/sheet/SessionRename'
 import { CloseRunningTabDialog } from '@/components/dialogs/CloseRunningTabDialog'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { TooltipLabeled } from '@/components/ui/tooltip'
 import { ArrowRightIcon, MessageCircle, WrenchIcon } from '@/lib/icons'
 import { isTypingTarget } from '@/lib/typing-target'
 import { cn } from '@/lib/utils'
@@ -54,19 +56,21 @@ type AgentPanelChatProps = {
     onOpenChats?: () => void
     chatsAttention?: number
     // `floating`: the panel over the board, its tabs under the pills that float above the thread.
-    // `docked`: a column of its own, its tabs a header in the flow, with `headerEnd` at their right.
+    // `docked`: a column of its own, its tabs a header in the flow, with `headerStart` at their left and the conversations button at their right.
     presentation?: 'floating' | 'docked'
-    headerEnd?: ReactNode
+    headerStart?: ReactNode
     // Asked from outside the chat (a menu of the Simple view's list): a new conversation, once.
     newThreadRequest?: boolean
     onNewThreadConsumed?: () => void
 }
 
-export function AgentPanelChat({ agentId, agentName, selected, openSessionRequest, onOpenSessionConsumed, chats, onCloseChats, onOpenChats, chatsAttention = 0, presentation = 'floating', headerEnd, newThreadRequest = false, onNewThreadConsumed }: AgentPanelChatProps) {
+export function AgentPanelChat({ agentId, agentName, selected, openSessionRequest, onOpenSessionConsumed, chats, onCloseChats, onOpenChats, chatsAttention = 0, presentation = 'floating', headerStart, newThreadRequest = false, onNewThreadConsumed }: AgentPanelChatProps) {
     const t = useTranslations('agent.agentPanelChat')
     const tView = useTranslations('workspaceView.chat')
-    const { tabs, activeIndex, createNew, selectTab, closeTab, openTab, updateTabByUid, updateTabTitle, setGeneralSessionId } = useSessionTabs(agentId)
-    const { threads, refresh: refreshThreads } = useAgentThreads(agentId)
+    const sessionTabs = useSessionTabs(agentId)
+    const { tabs, activeIndex, createNew, selectTab, closeTab, openTab, updateTabByUid, updateTabTitle, setGeneralSessionId } = sessionTabs
+    const { resume, dismiss: dismissResume, stay } = useOpenChatsSync({ agentId, storageKey: agentId, tabs: sessionTabs, onScreen: selected })
+    const { feed: threadFeed, refresh: refreshThreads, patch: patchThread } = useAgentThreads(agentId)
 
     // General's row exists once someone has spoken in it; until then its tab opens on nothing, and
     // the first message sent there creates it. A General opened after this read, by another tab or
@@ -74,7 +78,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
     const [generalLookedUp, setGeneralLookedUp] = useState(false)
     useEffect(() => {
         let alive = true
-        getGeneralSessionAction(agentId)
+        fetchGeneralSession(agentId)
             .then(general => alive && general && setGeneralSessionId(general.id))
             .catch(() => {})
             .finally(() => alive && setGeneralLookedUp(true))
@@ -129,11 +133,21 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
     // even when its tab was already open and scrolled up. Counted per conversation so a tab's count
     // never moves unless it is the one being opened.
     const [arrivals, setArrivals] = useState<Record<string, number>>({})
-    const arriveAt = useCallback((sessionId: string) => setArrivals(prev => ({ ...prev, [sessionId]: (prev[sessionId] ?? 0) + 1 })), [])
+    // The message a link to it named, per conversation: selected once it opens.
+    const [focusMessages, setFocusMessages] = useState<Record<string, string>>({})
+    const arriveAt = useCallback(
+        (sessionId: string) => {
+            stay()
+            setArrivals(prev => ({ ...prev, [sessionId]: (prev[sessionId] ?? 0) + 1 }))
+        },
+        [stay]
+    )
 
     useEffect(() => {
         if (!pendingOpenSession || pendingOpenSession.agentId !== agentId) return
         setKickoffRun({ sessionId: pendingOpenSession.sessionId, runId: pendingOpenSession.runId })
+        const { sessionId: opened, messageId } = pendingOpenSession
+        if (messageId) setFocusMessages(prev => ({ ...prev, [opened]: messageId }))
         arriveAt(pendingOpenSession.sessionId)
         openTab(pendingOpenSession.sessionId, pendingOpenSession.title ?? NEW_THREAD_TITLE)
         clearPendingOpenSession()
@@ -194,9 +208,10 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
 
     useEffect(() => {
         if (!newThreadRequest) return
+        stay()
         createNew()
         onNewThreadConsumed?.()
-    }, [newThreadRequest, createNew, onNewThreadConsumed])
+    }, [newThreadRequest, createNew, onNewThreadConsumed, stay])
 
     // Cmd/Ctrl+K : nouvelle conversation. Cmd/Ctrl+Backspace : fermer l'onglet actif, hors d'un champ
     // où le raccourci efface le mot précédent.
@@ -232,6 +247,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
             if (updated.title) {
                 updateTabTitle(updated.id, updated.title)
             }
+            patchThread(updated)
             refreshThreads()
         },
         onResync: refreshThreads,
@@ -255,6 +271,10 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                 onCloseChats()
             }}
             onRename={renameSession}
+            onThreadGone={sessionId => {
+                const index = tabs.findIndex(tab => tab.id === sessionId)
+                if (index >= 0) closeTab(index)
+            }}
             onCreateNew={() => {
                 createNew()
                 onCloseChats()
@@ -267,20 +287,20 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
         <div className={cn('flex flex-col h-full', docked && '[--chat-column:48rem]')}>
             {docked ? (
                 <div className="flex min-h-12 shrink-0 items-center gap-1 border-b border-border px-2">
+                    {headerStart}
+                    <div className="min-w-0 flex-1">{openChatsTabs}</div>
                     <Popover open={chats !== null} onOpenChange={open => (open ? onOpenChats?.() : onCloseChats())}>
-                        <TooltipLabeled label={tView('allConversations')}>
-                            <PopoverTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" aria-label={tView('allConversations')} className={cn(chats && 'bg-accent')}>
-                                    <span className="relative flex">
-                                        <MessageCircle className="size-4" />
-                                        {chatsAttention > 0 && <span className="absolute -top-1 -right-1 size-2 rounded-full bg-red-500 ring-2 ring-background" />}
-                                    </span>
-                                </Button>
-                            </PopoverTrigger>
-                        </TooltipLabeled>
+                        <PopoverTrigger asChild>
+                            <Button variant="ghost" size="icon-sm" aria-label={tView('allConversations')} className={cn(chats && 'bg-accent')}>
+                                <span className="relative flex">
+                                    <MessageCircle className="size-4" />
+                                    {chatsAttention > 0 && <span className="absolute -top-1 -end-1 size-2 rounded-full bg-destructive ring-2 ring-background" />}
+                                </span>
+                            </Button>
+                        </PopoverTrigger>
                         {/* A menu item or a dialog that opens the list hands the focus back to where it came from: only a click outside or Escape closes it. A field keeps its own Escape. */}
                         <PopoverContent
-                            align="start"
+                            align="end"
                             onFocusOutside={event => event.preventDefault()}
                             onEscapeKeyDown={event => isTypingTarget(event.target) && event.preventDefault()}
                             className="max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(340px,calc(100vw-1.5rem))] gap-0 overflow-hidden p-0"
@@ -288,8 +308,6 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                             {chatsList}
                         </PopoverContent>
                     </Popover>
-                    <div className="min-w-0 flex-1">{openChatsTabs}</div>
-                    {headerEnd}
                 </div>
             ) : (
                 <>
@@ -300,7 +318,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
             )}
             {/* Skipping hides the gate, not the fact that the agent still has nothing connected. */}
             {setup.pending && setup.skipped && (
-                <div className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/40 py-1 pr-1.5 pl-3 text-xs text-muted-foreground">
+                <div className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/40 py-1 pe-1.5 ps-3 text-xs text-muted-foreground">
                     <WrenchIcon className="size-3.5 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{t('notSetUp')}</span>
                     <Button
@@ -332,6 +350,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                             onSessionCreated={(id) => handleSessionCreated(tab.uid, id)}
                             initialRunId={tab.id && tab.id === kickoffRun?.sessionId ? kickoffRun.runId : null}
                             arrival={tab.id ? arrivals[tab.id] : undefined}
+                            focusMessageId={tab.id ? focusMessages[tab.id] : undefined}
                             setup={isGeneralTab(tab) ? undefined : setup}
                             onSetupSkipped={setup.skip}
                             onOpenInstall={openInstall}
@@ -339,15 +358,16 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                             onNewConversation={createNew}
                             kind={tab.kind}
                             title={tab.title}
-                            threads={isGeneralTab(tab) ? threads : undefined}
+                            threadFeed={isGeneralTab(tab) ? threadFeed : undefined}
                             onOpenThread={openTab}
+                            aboveComposer={active && <ResumeChatPill resume={resume} onContinue={openTab} onDismiss={dismissResume} />}
                         />
                     </div>
                 )
             })}
             <AnimatePresence>
                 {!docked && chats && (
-                    <FloatingSurface key="chats" className="top-16 left-3 w-[min(340px,calc(100%-1.5rem))]">
+                    <FloatingSurface key="chats" className="top-16 start-3 w-[min(340px,calc(100%-1.5rem))]">
                         {chatsList}
                     </FloatingSurface>
                 )}

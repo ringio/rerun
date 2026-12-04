@@ -1,8 +1,8 @@
 {
     "switch": {
         "label": "Vue",
-        "board": "3D",
-        "simple": "Simple"
+        "board": "Board",
+        "simple": "Classique"
     },
     "list": {
         "label": "Coworkers",
@@ -36,9 +36,10 @@
         "you": "Vous : {message}"
     },
     "foreman": {
-        "name": "Chief of Staff",
+        "name": "{named, select, yes {{name}} other {Chief of Staff}}",
         "line": "Demandez ce que vous voulez",
-        "card": "Fiche du Chief of Staff"
+        "card": "{named, select, yes {Fiche de {name}} other {Fiche du Chief of Staff}}",
+        "rename": "Nommer votre Chief of Staff"
     },
     "details": {
         "label": "Fiche de {name}"
@@ -48,5 +49,26 @@
         "recent": "Récents",
         "byBox": "Par Box",
         "section": "{label}, {count}"
+    },
+    "checkins": {
+        "title": "Check-ins",
+        "toggle": "Faire des check-ins de lui-même",
+        "next": "Prochain passage {when}",
+        "waiting": "Attend que quelqu'un écrive d'abord",
+        "off": "Désactivés",
+        "unavailable": "Désactivés sur ce serveur",
+        "switchedOff": "Activez d'abord les check-ins",
+        "recent": "Récents",
+        "runNow": "Faire un check-in maintenant",
+        "started": "Check-in en cours. Il ne vous écrit que s'il a quelque chose à dire.",
+        "empty": "Aucun check-in pour l'instant",
+        "reasons": {
+            "pulse": "Passage quotidien, rien à signaler",
+            "promise": "Revenu comme promis, rien de nouveau",
+            "manual": "Check-in fait, rien à signaler"
+        },
+        "failed": "Check-in non terminé",
+        "running": "Check-in en cours",
+        "stopped": "Check-in arrêté"
     }
 }

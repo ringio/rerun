@@ -1,5 +1,6 @@
 {
     "contextMenu": {
+        "newCoworker": "Nuevo coworker",
         "openChat": "Abrir chat",
         "rename": "Renombrar",
         "settings": "Ajustes",
@@ -15,8 +16,8 @@
         "thisCoworker": "este coworker"
     },
     "toolbar": {
-        "placementPrompt": "Toca una casilla para colocar a {name}",
-        "placementPromptDefault": "Toca una casilla para colocar a tu coworker",
+        "placementPrompt": "Coloca a {name} en una Box",
+        "placementPromptDefault": "Coloca a tu coworker en una Box",
         "placementProgress": "Coworker {current} de {total}",
         "newCoworker": "Nuevo coworker",
         "template": "Template",
@@ -33,7 +34,12 @@
         "settingUpTemplate": "Instalando {title}…",
         "settingUpCoworker": "Instalando a tu coworker…",
         "installTemplate": "Haz clic para instalar {title}",
-        "addBoxOnSide": "Añadir una Box en este lado"
+        "addBoxOnSide": "Añadir una Box en este lado",
+        "numberedBox": "{number} · {name}",
+        "keys": {
+            "wholeBoard": "Todo el board",
+            "noBox": "No hay Box {number}"
+        }
     },
     "discoveries": {
         "statusDigging": "Conociendo a {name}",
@@ -117,6 +123,7 @@
         "createdInactive": "\"{name}\" se creó, pero está inactivo",
         "createdInactiveHint": "Tu plan no tiene ningún hueco libre para coworkers. Actívalo desde el panel del coworker.",
         "addFailed": "No se pudo añadir este coworker",
+        "lookFailed": "No se pudo cambiar la apariencia de este coworker",
         "duplicateFailed": "No se pudo duplicar este coworker",
         "importFailed": "No se pudo importar esta plantilla",
         "importInterrupted": "La importación se interrumpió",
@@ -127,6 +134,9 @@
         "checkConnection": "Revisa tu conexión e inténtalo de nuevo.",
         "shareLinkGone": "Este enlace para compartir ya no está disponible",
         "prepareBoxFailed": "No se pudo preparar tu Box",
-        "startCoworkerFailed": "No se pudo iniciar tu coworker"
+        "startCoworkerFailed": "No se pudo iniciar tu coworker",
+        "placeOutsideBox": "Toca una casilla libre dentro de una Box",
+        "placeOnTakenSpot": "Esta casilla está ocupada. Toca una libre.",
+        "placeInBox": "Toca una casilla libre en {box}"
     }
 }

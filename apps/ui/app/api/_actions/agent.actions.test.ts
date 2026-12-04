@@ -4,7 +4,7 @@ import type { Actor } from '@/app/api/_auth/access'
 import { fakeSupabase } from '@/test/supabase-fake'
 
 const mocks = vi.hoisted(() => ({
-    getAgentChatTarget: vi.fn(),
+    resolveAgentTarget: vi.fn(),
     resolveRunTarget: vi.fn(),
     assertAgentInWorkspace: vi.fn(),
     assertSessionInWorkspace: vi.fn(),
@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
     renameAgent: vi.fn(),
     deleteAgent: vi.fn(),
     getWorkspaceConnection: vi.fn(),
+    requireWorkspaceContext: vi.fn(),
+    engineSessionOf: vi.fn(),
+    saveSecretsToVault: vi.fn(),
 }))
 
 const { AppError } = await vi.importActual<typeof import('@/lib/i18n/action-error')>('@/lib/i18n/action-error')
@@ -22,14 +25,17 @@ class AccessDeniedError extends AppError {}
 
 vi.mock('@/app/api/_auth/access', () => ({
     AccessDeniedError,
+    actorFromContext: (ctx: { userId: string; role: string; workspace: { id: number } }) => ({ kind: 'user', userId: ctx.userId, workspaceId: ctx.workspace.id, role: ctx.role, boxScope: 'all' }),
     assertAgentInWorkspace: mocks.assertAgentInWorkspace,
     assertSessionInWorkspace: mocks.assertSessionInWorkspace,
     requireLightSessionActor: mocks.requireLightSessionActor,
     visibleAgentIds: mocks.visibleAgentIds,
     keepVisible: <T,>(rows: T[], visible: 'all' | Set<string>, idOf: (row: T) => string) => (visible === 'all' ? rows : rows.filter(row => visible.has(idOf(row)))),
 }))
-vi.mock('@/app/api/_auth/ownership', () => ({ requireWorkspaceId: vi.fn() }))
-vi.mock('@/app/api/_services/chat.service', () => ({ getAgentChatTarget: mocks.getAgentChatTarget, resolveRunTarget: mocks.resolveRunTarget, sessionRowOf: vi.fn() }))
+vi.mock('@/app/api/_auth/ownership', () => ({ requireWorkspaceId: vi.fn(), requireWorkspaceContext: mocks.requireWorkspaceContext }))
+vi.mock('@/lib/foreman/conversation', () => ({ engineSessionOf: mocks.engineSessionOf }))
+vi.mock('@/app/api/_services/vault-install.service', () => ({ saveSecretsToVault: mocks.saveSecretsToVault }))
+vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: mocks.resolveAgentTarget, resolveRunTarget: mocks.resolveRunTarget, sessionRowOf: vi.fn() }))
 vi.mock('@/app/api/_services/agent.service', () => ({ moveAgentToBox: mocks.moveAgentToBox, duplicateAgent: mocks.duplicateAgent, renameAgent: mocks.renameAgent, deleteAgent: mocks.deleteAgent }))
 vi.mock('@/app/api/_services/agent-activation.service', () => ({ activateAgent: vi.fn() }))
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ getWorkspaceConnection: mocks.getWorkspaceConnection }))
@@ -40,6 +46,7 @@ vi.mock('@/lib/ai/parse-schedule', () => ({ parseSchedule: vi.fn() }))
 vi.mock('@/lib/services/registry', () => ({ connectorMcpServerNames: () => new Set(), connectorSkillOwners: () => new Map(), connectorSkillSlugs: vi.fn(), readRegistry: vi.fn() }))
 vi.mock('@/lib/chat/engine-history', () => ({ transformEngineMessages: (messages: unknown[]) => messages }))
 vi.mock('@/lib/engine/client', () => ({
+    supportsForemanCoworker: vi.fn(async () => false),
     createSkill: vi.fn(async () => ({ slug: 'skill' })),
     deleteSchedule: vi.fn(),
     listSkills: vi.fn(async () => []),
@@ -49,11 +56,16 @@ vi.mock('@/lib/engine/client', () => ({
     getSessionMessages: vi.fn(),
     listSchedules: vi.fn(async () => [{ slug: 'daily', name: 'Daily', cron: '0 9 * * *', runAt: null, timezone: 'UTC', enabled: true, lastRunAt: null }]),
     listRuns: vi.fn(async () => []),
+    getRun: vi.fn(),
     getAgent: vi.fn(async () => null),
     getSkill: vi.fn(async () => ({ slug: 'outreach', name: 'Outreach', description: 'd', body: 'Real procedure', files: [] })),
     updateSkill: vi.fn(async () => ({ slug: 'outreach' })),
     fetchSkillArchive: vi.fn(async () => new Uint8Array([1, 2, 3]).buffer),
     supportsScheduleRename: vi.fn(async () => true),
+    supportsScriptRoutines: vi.fn(async () => true),
+    supportsScheduleWeeks: vi.fn(async () => true),
+    createSchedule: vi.fn(async () => ({ slug: 'sync', kind: 'script' })),
+    updateSchedule: vi.fn(async () => ({ slug: 'sync', name: 'Sync', kind: 'script' })),
 }))
 
 const { createServiceRoleClient } = await import('@/supabase/serviceRole')
@@ -66,7 +78,7 @@ const AGENT = 'agent-1'
 
 beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getAgentChatTarget.mockResolvedValue({ conn, engineAgentId: 'engine-1' })
+    mocks.resolveAgentTarget.mockResolvedValue({ conn, engineAgentId: 'engine-1' })
     mocks.resolveRunTarget.mockResolvedValue({ conn, engineAgentId: 'engine-1' })
     mocks.requireLightSessionActor.mockResolvedValue(MEMBER)
 })
@@ -77,10 +89,12 @@ describe('the level each action asks of the Box', () => {
         await actions.deleteScheduleAction(AGENT, 'daily')
         await actions.updateAgentKeysAction(AGENT, { set: { API_KEY: 'x' } })
         await actions.updateAgentConfigAction(AGENT, { verbosity: 'brief' } as never)
+        await actions.updateAgentConfigAction(AGENT, { model: 'm-1' } as never)
         await actions.renameAgentAction(AGENT, 'Scout')
         await actions.deleteAgentAction(AGENT)
 
-        expect(mocks.getAgentChatTarget.mock.calls).toEqual([
+        expect(mocks.resolveAgentTarget.mock.calls).toEqual([
+            [AGENT, 'manage'],
             [AGENT, 'manage'],
             [AGENT, 'manage'],
             [AGENT, 'manage'],
@@ -97,7 +111,7 @@ describe('the level each action asks of the Box', () => {
         await actions.deleteAgentTableRowsAction(AGENT, 'leads', [1])
         await actions.activateAgentAutomationsAction(AGENT)
 
-        expect(mocks.getAgentChatTarget.mock.calls).toEqual([
+        expect(mocks.resolveAgentTarget.mock.calls).toEqual([
             [AGENT, 'manage'],
             [AGENT, 'manage'],
             [AGENT, 'manage'],
@@ -109,18 +123,18 @@ describe('the level each action asks of the Box', () => {
         await actions.listAgentRoutinesAction(AGENT)
         await actions.testScheduleAction(AGENT, 'daily')
 
-        expect(mocks.getAgentChatTarget.mock.calls).toEqual([[AGENT], [AGENT], [AGENT]])
+        expect(mocks.resolveAgentTarget.mock.calls).toEqual([[AGENT], [AGENT], [AGENT]])
     })
 
     it('reports a member who only uses the Box, without reaching the engine', async () => {
-        mocks.getAgentChatTarget.mockRejectedValue(new AccessDeniedError('boxManagerOnly'))
+        mocks.resolveAgentTarget.mockRejectedValue(new AccessDeniedError('boxManagerOnly'))
 
         await expect(actions.createSkillAction(AGENT, { name: 'Brief', description: 'd', body: 'b' })).resolves.toEqual({ success: false, error: 'Only an admin or a manager of this Box can do this', code: 'boxManagerOnly' })
         expect(engine.createSkill).not.toHaveBeenCalled()
     })
 
     it('says a coworker\'s routines could not be read, rather than that it has none', async () => {
-        mocks.getAgentChatTarget.mockRejectedValue(new Error('engine unreachable'))
+        mocks.resolveAgentTarget.mockRejectedValue(new Error('engine unreachable'))
 
         await expect(actions.listAgentRoutinesAction(AGENT)).resolves.toBeNull()
     })
@@ -182,17 +196,48 @@ describe('listWorkspaceRoutinesAction', () => {
     })
 })
 
+describe("listWorkspaceRoutinesAction with the Chief of Staff's own routines", () => {
+    const coworker = [{ id: 'agent-seen', engine_agent_id: 'engine-seen', disabled_at: null }]
+
+    beforeEach(() => {
+        mocks.visibleAgentIds.mockResolvedValue('all')
+        mocks.getWorkspaceConnection.mockResolvedValue(conn)
+        vi.mocked(engine.listSchedules).mockClear()
+    })
+
+    it('reads them beside the coworkers on a box that keeps them', async () => {
+        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'agents' ? { data: coworker } : undefined)).client)
+        vi.mocked(engine.supportsForemanCoworker).mockResolvedValueOnce(true)
+        await actions.listWorkspaceRoutinesAction()
+        expect(vi.mocked(engine.listSchedules).mock.calls.map(call => call[1])).toEqual(['engine-seen', 'foreman'])
+    })
+
+    it('reads them on a workspace that has no coworker yet', async () => {
+        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'agents' ? { data: [] } : undefined)).client)
+        vi.mocked(engine.supportsForemanCoworker).mockResolvedValueOnce(true)
+        await actions.listWorkspaceRoutinesAction()
+        expect(vi.mocked(engine.listSchedules).mock.calls.map(call => call[1])).toEqual(['foreman'])
+    })
+
+    it('lists nothing, and fails on nothing, with no coworker and no machine', async () => {
+        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'agents' ? { data: [] } : undefined)).client)
+        mocks.getWorkspaceConnection.mockRejectedValue(new Error('no machine'))
+        await expect(actions.listWorkspaceRoutinesAction()).resolves.toEqual({ routines: [], canRename: false })
+        expect(engine.listSchedules).not.toHaveBeenCalled()
+    })
+})
+
 describe('answerSecretRequestAction', () => {
     const pendingRequest = [{ id: 'm1', role: 'assistant', parts: [{ type: 'tool-request_secret', toolCallId: 'call-1', input: { secrets: [{ key: 'API_KEY', label: 'API key' }] } }] }]
 
     beforeEach(() => {
-        mocks.assertSessionInWorkspace.mockResolvedValue({ id: 'session-1', agent_id: AGENT, engine_session_id: 'es-1', engine_agent_id: 'engine-1' })
+        mocks.assertSessionInWorkspace.mockResolvedValue({ id: 'session-1', agent_id: AGENT, engine_session_id: 'es-1', engine_agent_id: 'engine-1', updated_at: '2026-11-19T08:00:00Z' })
         vi.mocked(engine.getSessionMessages).mockResolvedValue(pendingRequest as never)
     })
 
     it('stores the key the coworker asked for with use alone', async () => {
         await expect(actions.answerSecretRequestAction('session-1', { API_KEY: 'secret' })).resolves.toEqual({ success: true })
-        expect(mocks.getAgentChatTarget).toHaveBeenCalledWith(AGENT)
+        expect(mocks.resolveAgentTarget).toHaveBeenCalledWith(AGENT)
         expect(engine.updateAgentKeys).toHaveBeenCalledWith(conn, 'engine-1', { set: { API_KEY: 'secret' } })
     })
 
@@ -213,5 +258,103 @@ describe('answerSecretRequestAction', () => {
 
         await expect(actions.answerSecretRequestAction('session-1', { API_KEY: 'secret' })).resolves.toEqual({ success: false, error: 'Session not found' })
         expect(engine.updateAgentKeys).not.toHaveBeenCalled()
+    })
+})
+
+describe('answerForemanSecretRequestAction', () => {
+    const request = (input: Record<string, unknown>) => [{ id: 'm1', role: 'assistant', parts: [{ type: 'tool-request_secret', toolCallId: 'call-1', input: { secrets: [{ key: 'OPENAI_API_KEY', label: 'OpenAI key' }], ...input } }] }]
+
+    beforeEach(() => {
+        mocks.requireWorkspaceContext.mockResolvedValue({ userId: 'user-2', role: 'member', workspace: { id: 7 } })
+        mocks.engineSessionOf.mockResolvedValue({ engineSessionId: 'es-foreman' })
+        mocks.resolveAgentTarget.mockResolvedValue({ conn, engineAgentId: 'foreman' })
+        mocks.saveSecretsToVault.mockResolvedValue({ id: 'item-openai', name: 'OpenAI key' })
+    })
+
+    // Where the key goes is read off the request on the engine, and written with the rights of the
+    // person who typed it.
+    it('sends the key to the Vault when its form asked for it, and names the entry', async () => {
+        vi.mocked(engine.getSessionMessages).mockResolvedValue(request({ vault: { name: 'OpenAI key', agentIds: ['agent-lea'] } }) as never)
+
+        await expect(actions.answerForemanSecretRequestAction('conv-1', { OPENAI_API_KEY: 'sk-test' })).resolves.toEqual({ success: true, vaultEntry: { id: 'item-openai', name: 'OpenAI key' } })
+        expect(mocks.saveSecretsToVault).toHaveBeenCalledWith({ name: 'OpenAI key', agentIds: ['agent-lea'] }, { OPENAI_API_KEY: 'sk-test' }, expect.objectContaining({ userId: 'user-2', workspaceId: 7, role: 'member' }))
+        expect(engine.updateAgentKeys).not.toHaveBeenCalled()
+    })
+
+    it('keeps a key its form did not send to the Vault in its own variables', async () => {
+        vi.mocked(engine.getSessionMessages).mockResolvedValue(request({}) as never)
+
+        await expect(actions.answerForemanSecretRequestAction('conv-1', { OPENAI_API_KEY: 'sk-test' })).resolves.toEqual({ success: true })
+        expect(engine.updateAgentKeys).toHaveBeenCalledWith(conn, 'foreman', { set: { OPENAI_API_KEY: 'sk-test' } })
+        expect(mocks.saveSecretsToVault).not.toHaveBeenCalled()
+    })
+
+    it('refuses a key the request does not name, before anything reaches the Vault', async () => {
+        vi.mocked(engine.getSessionMessages).mockResolvedValue(request({ vault: { name: 'OpenAI key' } }) as never)
+
+        await expect(actions.answerForemanSecretRequestAction('conv-1', { OTHER_KEY: 'x' })).resolves.toMatchObject({ success: false, code: 'secretNotRequested' })
+        expect(mocks.saveSecretsToVault).not.toHaveBeenCalled()
+    })
+
+    it('never lets a coworker form choose the Vault', async () => {
+        mocks.assertSessionInWorkspace.mockResolvedValue({ id: 'session-1', agent_id: AGENT, engine_session_id: 'es-1' })
+        mocks.resolveAgentTarget.mockResolvedValue({ conn, engineAgentId: 'engine-1' })
+        vi.mocked(engine.getSessionMessages).mockResolvedValue(request({ vault: { name: 'OpenAI key', sharedWithAll: true } }) as never)
+
+        await expect(actions.answerSecretRequestAction('session-1', { OPENAI_API_KEY: 'sk-test' })).resolves.toMatchObject({ success: false, code: 'secretNotRequested' })
+        expect(mocks.saveSecretsToVault).not.toHaveBeenCalled()
+        expect(engine.updateAgentKeys).not.toHaveBeenCalled()
+    })
+})
+
+describe('the runs of a script routine', () => {
+    it("keeps the routine's own runs, those without a conversation, from an engine that may not filter", async () => {
+        vi.mocked(engine.listRuns).mockResolvedValue([
+            { id: 'r1', sessionId: '', triggerSource: 'schedule', triggerSlug: 'sync' },
+            { id: 'r2', sessionId: 's2', triggerSource: 'schedule', triggerSlug: 'sync' },
+            { id: 'r3', sessionId: '', triggerSource: 'schedule', triggerSlug: 'other' },
+        ] as never)
+
+        await expect(actions.listScriptRunsAction(AGENT, 'sync')).resolves.toEqual([expect.objectContaining({ id: 'r1' })])
+        expect(engine.listRuns).toHaveBeenCalledWith(conn, 'engine-1', { triggerSlug: 'sync', limit: 50 })
+    })
+
+    it('reads what a script printed, and nothing of a run that has a conversation', async () => {
+        vi.mocked(engine.getRun).mockResolvedValueOnce({ id: 'r1', sessionId: '', output: 'Traceback' } as never)
+        await expect(actions.getScriptRunOutputAction(AGENT, 'r1')).resolves.toBe('Traceback')
+        vi.mocked(engine.getRun).mockResolvedValueOnce({ id: 'r2', sessionId: 's2', output: 'An answer' } as never)
+        await expect(actions.getScriptRunOutputAction(AGENT, 'r2')).resolves.toBeNull()
+    })
+})
+
+describe('a routine every N weeks on an engine that predates them', () => {
+    it('is refused before the engine is asked, so it never lands as a routine of every week', async () => {
+        vi.mocked(engine.supportsScheduleWeeks).mockResolvedValue(false)
+        await expect(actions.createScheduleAction(AGENT, { name: 'Fortnight', body: 'Report.', cron: '0 9 * * 1', everyWeeks: 2 })).resolves.toMatchObject({ success: false, code: 'everyWeeksRoutineNeedsUpdate' })
+        await expect(actions.updateScheduleAction(AGENT, 'fortnight', { cron: '0 9 * * 1', everyWeeks: 2 })).resolves.toMatchObject({ success: false, code: 'everyWeeksRoutineNeedsUpdate' })
+        expect(engine.createSchedule).not.toHaveBeenCalled()
+        expect(engine.updateSchedule).not.toHaveBeenCalled()
+    })
+
+    it('still saves a routine of every week', async () => {
+        vi.mocked(engine.supportsScheduleWeeks).mockResolvedValue(false)
+        await expect(actions.updateScheduleAction(AGENT, 'fortnight', { cron: '0 9 * * 1', everyWeeks: 1 })).resolves.toMatchObject({ success: true })
+    })
+})
+
+describe('a script routine on an engine that predates them', () => {
+    const script = { runsOn: null, folder: 'shared/', timeoutSec: 300, notify: 'failures' } as const
+
+    it('is refused before the engine is asked, so it never lands as an instruction for the model', async () => {
+        vi.mocked(engine.supportsScriptRoutines).mockResolvedValue(false)
+        await expect(actions.createScheduleAction(AGENT, { name: 'Sync', body: 'python3 sync.py', cron: '0 * * * *', kind: 'script', script })).resolves.toMatchObject({ success: false, code: 'scriptRoutineNeedsUpdate' })
+        await expect(actions.updateScheduleAction(AGENT, 'sync', { kind: 'script', script, body: 'python3 sync.py' })).resolves.toMatchObject({ success: false, code: 'scriptRoutineNeedsUpdate' })
+        expect(engine.createSchedule).not.toHaveBeenCalled()
+        expect(engine.updateSchedule).not.toHaveBeenCalled()
+    })
+
+    it('still lets an instruction through', async () => {
+        vi.mocked(engine.supportsScriptRoutines).mockResolvedValue(false)
+        await expect(actions.updateScheduleAction(AGENT, 'sync', { enabled: false })).resolves.toMatchObject({ success: true })
     })
 })

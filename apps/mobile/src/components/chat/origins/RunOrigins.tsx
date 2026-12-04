@@ -1,4 +1,4 @@
-import type { ScheduledRun, TriggerPayload } from '@rerun/contracts'
+import type { JobEnd, ScheduledRun, TriggerPayload } from '@rerun/contracts'
 import { fullDateTime } from '@rerun/i18n/format'
 import * as Clipboard from 'expo-clipboard'
 import { useState, type ReactNode } from 'react'
@@ -171,12 +171,13 @@ export function ScheduledRunDivider({ run, owner }: { run: Pick<ScheduledRun, 'n
 // The coworker installs itself from a guide: the divider flows while it works through it.
 export function InstallDivider({ agentName, guide, installing, owner }: { agentName: string; guide: string; installing: boolean; owner: FileOwner | null }) {
     const t = useTranslations('mobileChat.origins')
+    const theme = useTheme()
     const [open, setOpen] = useState(false)
     return (
         <>
             <ThreadDivider
                 symbol={installing ? 'package' : 'circle-check'}
-                symbolTint={installing ? undefined : '#10b981'}
+                symbolTint={installing ? undefined : theme.success}
                 flowing={installing}
                 pieces={[
                     { kind: 'text', text: installing ? t('installStarted') : t('installComplete') },
@@ -185,6 +186,27 @@ export function InstallDivider({ agentName, guide, installing, owner }: { agentN
             />
             <OriginSheet open={open} onClose={() => setOpen(false)} symbol="package" title={t('installGuideOf', { name: agentName })}>
                 <Markdown text={guide} owner={owner} />
+            </OriginSheet>
+        </>
+    )
+}
+
+// The end of a job woke the coworker: a divider marks it, what the computer reported a tap away.
+export function JobEndDivider({ end, owner }: { end: JobEnd; owner: FileOwner | null }) {
+    const t = useTranslations('mobileChat.origins')
+    const [open, setOpen] = useState(false)
+    return (
+        <>
+            <ThreadDivider
+                symbol="terminal"
+                pieces={[
+                    { kind: 'text', text: t('jobEnded', { computer: end.computer }) },
+                    ...(end.label ? [{ kind: 'name' as const, text: end.label }] : []),
+                    { kind: 'link', text: t('viewReport'), onPress: () => setOpen(true) },
+                ]}
+            />
+            <OriginSheet open={open} onClose={() => setOpen(false)} symbol="terminal" title={t('reportOf', { computer: end.computer })}>
+                <Markdown text={end.report} owner={owner} />
             </OriginSheet>
         </>
     )

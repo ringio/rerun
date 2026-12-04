@@ -1,5 +1,6 @@
 {
     "contextMenu": {
+        "newCoworker": "Novo coworker",
         "openChat": "Abrir chat",
         "rename": "Renomear",
         "settings": "Configurações",
@@ -15,8 +16,8 @@
         "thisCoworker": "este coworker"
     },
     "toolbar": {
-        "placementPrompt": "Toque em um bloco para posicionar {name}",
-        "placementPromptDefault": "Toque em um bloco para posicionar seu coworker",
+        "placementPrompt": "Posicione {name} em uma Box",
+        "placementPromptDefault": "Posicione seu coworker em uma Box",
         "placementProgress": "Coworker {current} de {total}",
         "newCoworker": "Novo coworker",
         "template": "Template",
@@ -33,7 +34,12 @@
         "settingUpTemplate": "Configurando {title}…",
         "settingUpCoworker": "Configurando seu coworker…",
         "installTemplate": "Clique para instalar {title}",
-        "addBoxOnSide": "Adicionar uma Box deste lado"
+        "addBoxOnSide": "Adicionar uma Box deste lado",
+        "numberedBox": "{number} · {name}",
+        "keys": {
+            "wholeBoard": "Quadro inteiro",
+            "noBox": "Nenhuma Box {number}"
+        }
     },
     "discoveries": {
         "statusDigging": "Conhecendo {name}",
@@ -117,6 +123,7 @@
         "createdInactive": "\"{name}\" foi criado, mas está inativo",
         "createdInactiveHint": "Seu plano não tem vaga livre de coworker. Ative-o pelo painel do coworker.",
         "addFailed": "Não foi possível adicionar este coworker",
+        "lookFailed": "Não foi possível mudar a aparência deste coworker",
         "duplicateFailed": "Não foi possível duplicar este coworker",
         "importFailed": "Não foi possível importar este template",
         "importInterrupted": "A importação foi interrompida",
@@ -127,6 +134,9 @@
         "checkConnection": "Verifique sua conexão e tente de novo.",
         "shareLinkGone": "Este link de compartilhamento não está mais disponível",
         "prepareBoxFailed": "Não foi possível preparar sua Box",
-        "startCoworkerFailed": "Não foi possível iniciar seu coworker"
+        "startCoworkerFailed": "Não foi possível iniciar seu coworker",
+        "placeOutsideBox": "Toque em um espaço livre dentro de uma Box",
+        "placeOnTakenSpot": "Este espaço está ocupado. Toque em um livre.",
+        "placeInBox": "Toque em um espaço livre em {box}"
     }
 }

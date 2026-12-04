@@ -88,6 +88,8 @@
     "baseUrl": {
         "label": "URL base personalizada",
         "help": "Envía las solicitudes a tu propio router compatible con OpenRouter",
+        "customLabel": "URL base",
+        "customHelp": "La dirección de tu servidor compatible con OpenAI",
         "save": "Guardar"
     },
     "customModels": {
@@ -95,11 +97,14 @@
         "remove": "Quitar",
         "addLabel": "Añadir un modelo",
         "addHelp": "Cualquier id de modelo de OpenRouter, por ejemplo x-ai/grok-4.",
+        "addHelpCustom": "Cualquier ID de modelo que sirva tu servidor, por ejemplo llama3.3:70b.",
         "add": "Añadir"
     },
     "apiKey": {
         "name": "Nombre",
         "keyLabel": "Clave de API",
+        "keyOptional": "Clave de API (opcional)",
+        "modelLabel": "Id del modelo",
         "keyPlaceholder": "Pega tu clave",
         "connect": "Conectar"
     },
@@ -108,7 +113,17 @@
         "title": "Seleccionar modelo",
         "notAnswering": "La máquina de este workspace no responde. Inténtalo de nuevo en un momento.",
         "workspaceDefault": "Predeterminado del workspace",
-        "addProvider": "Añadir un proveedor"
+        "addProvider": "Añadir un proveedor",
+        "reasoning": "Razonamiento",
+        "reasoningOf": "Razonamiento de {model}",
+        "effortDefault": "Predeterminado",
+        "effortLow": "Bajo",
+        "effortMedium": "Medio",
+        "effortHigh": "Alto",
+        "effortXhigh": "Muy alto",
+        "effortMax": "Max",
+        "effortUltra": "Ultra",
+        "withEffort": "{description} · {effort}"
     },
     "ending": {
         "coworkersStart": "Tus coworkers vuelven a empezar",
@@ -164,5 +179,17 @@
         "unfinished": "El inicio de sesión no terminó. Inténtalo de nuevo.",
         "authorizationFailed": "La autorización falló",
         "startFailed": "No se pudo iniciar el inicio de sesión"
+    },
+    "grok": {
+        "codeStep": "Obtén un código de xAI",
+        "approveStep": "Apruébalo en xAI",
+        "getCode": "Obtener código",
+        "gettingCode": "Obteniendo código…",
+        "getNewCode": "Obtener un código nuevo",
+        "copyCode": "Copiar código",
+        "openXai": "Abrir xAI",
+        "enterHint": "Pega el código en la página de xAI y apruébalo. Esta pantalla lo detecta sola.",
+        "plans": "Funciona con un plan de Grok que incluya Grok Build, como SuperGrok.",
+        "expired": "Ese código caducó. Obtén uno nuevo."
     }
 }

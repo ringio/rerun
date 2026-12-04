@@ -1,6 +1,8 @@
 {
     "untitledBox": "Untitled Box",
     "_context": {
+        "mcpOAuthAuthorize.useBrowserPrompt": "Sent in the chat as the person's own message to a coworker (an AI agent): informal, addressed to the coworker. {app} is the app's name, {brand} the product name. MCP is a protocol name, kept as is.",
+        "mcpOAuthAuthorize.askNamed": "Button that sends that message to {name}, a coworker or the Chief of Staff.",
         "shareCta.planAdd": "Button adding a coworker shared through a link. {price} is the monthly plan price like \"$49\".",
         "accessSummary.viaBox": "A Box is a group of coworkers; {box} is its name.",
         "agentCard.destinations.memories": "Card button opening what the coworker knows (its memories).",
@@ -26,9 +28,21 @@
         "agentPanelMemories.recalled": "{query} is what the user searched for.",
         "agentPanelMonitoring.ranges.24h.short": "Short label of a time-range button (24 hours).",
         "agentPanelScheduled.editor.testRun": "Button: run the scheduled task once now, to test it.",
-        "agentPanelServices.account": "Button on an installed paid app: opens the picker of the account the app is bound to.",
-        "agentPanelServices.uninstallLabeled": "{label} is the name the user gave to this account of the app (e.g. Work).",
+        "agentPanelServices.account": "Menu item of an installed paid app: opens the picker of the account the app is bound to.",
+        "agentPanelServices.uninstallLabeledConfirm": "{label} is the name the user gave to this account of the app (e.g. Work).",
         "agentPanelSettings.soul.label": "The soul is the coworker's system prompt, its core instructions.",
+        "agentPanelSettings.appearance": "Section title: how the coworker's character looks (its colour, eyes and mouth).",
+        "coworkerLook.shuffle": "Button that dresses the coworker's character in a random look.",
+        "coworkerLook.reset": "Button that gives the coworker's character back the look it was born with.",
+        "coworkerLook.eyesOptions": "Accessible names of the eye shapes a coworker's character can wear, read by a screen reader and shown on hover.",
+        "coworkerLook.sticker": "Tab and section title: a small icon, emoji or picture printed on top of the coworker's character on the board, to tell coworkers apart.",
+        "coworkerLook.stickerPicker.searchIcons": "Placeholder of the search field while it searches icons; {count} is how many there are.",
+        "coworkerLook.stickerPicker.sources": "Three small toggle buttons inside the search field choosing where the sticker comes from.",
+        "coworkerLook.stickerPicker.allIcons": "Section title above every icon of the pack; {count} is how many.",
+        "coworkerLook.stickerPicker.typedEmoji": "Section title above the single emoji the user typed or pasted in the search field.",
+        "coworkerLook.stickerPicker.dropHint": "Under the area where a picture is dropped; {size} is a number of pixels, like 64.",
+        "coworkerLook.stickerPicker.counts": "Footer of the sticker picker: how many icons and emoji it offers.",
+        "coworkerLook.stickerPicker.remove": "Button that takes the sticker off the coworker's character.",
         "agentPanelSetup.intro": "Shown to the author of a coworker template, above the install instructions.",
         "agentPanelSkills.appBadge": "Badge on a skill provided by a connected app.",
         "agentPanelSkills.newSkill": "Button that creates a new skill.",
@@ -57,8 +71,13 @@
         "modelSelector.defaultLabel": "Model picker pill when the coworker follows the workspace default model. {model} is a model name.",
         "modelSelector.loading": "Model picker pill while the models load.",
         "modelSelector.refused": "Shown in the chat composer when the AI subscription refuses the picked model. {model} is a model name, {reason} an English reason from the provider.",
+        "modelSelector.refusedLocked": "Shown in the chat composer when the AI subscription refuses the coworker's model and the person may not change it. {model} is a model name, {reason} an English reason from the provider. A Box is a group of coworkers.",
         "modelsShared.boxManageReason": "Tooltip on a disabled control: the person lacks the rights on the Box (group of coworkers) holding this coworker.",
+        "modelsShared.creditNotIncluded": "Tooltip on a disabled Rerun model in the model picker: the workspace plan comes with no Rerun credits, so its models cannot run.",
         "openChatsTabs.general": "Tab of the coworker's main conversation, always open.",
+        "resumeChat.continue": "Button opening the conversation {title} picked last on another device. <verb> wraps the action, <name> the title.",
+        "resumeChat.dismiss": "Accessible name of the cross that hides the offer to open the conversation left on another device.",
+        "resumeChat.untitled": "Stands in for the title of a conversation that has none yet.",
         "planLimitHint.credit.usedUpOn": "Monthly Rerun credits are exhausted. {date} is a short date like \"Nov 12\".",
         "planLimitHint.paused": "Badge: the Rerun credits are paused.",
         "planLimitHint.windowResets": "{name} is a usage window (Session, Weekly...), {percent} like 42%, {when} a relative time like \"in 5m\" or a short date.",
@@ -80,7 +99,18 @@
         "schedule.everyMinutes": "{count} is a number of minutes, such as 15.",
         "schedule.everyWeekday": "{day} is a weekday name such as Monday; {time} a clock time such as 9:00 AM.",
         "schedule.monthly": "{day} is a day of the month, a number such as 1 or 15; {time} a clock time.",
-        "agentPanelServices.vaultBadge": "Marks an app this coworker gets from the workspace Vault. Keep \"Vault\" as is."
+        "agentPanelServices.vault": "Title of the section listing the workspace Vault entries this coworker does not have yet. Keep \"Vault\" as is.",
+        "agentPanelMcp.count": "Above the list of MCP servers of a coworker.",
+        "agentPanelTriggers.count": "Above the list of triggers of a coworker.",
+        "agentPanelScheduled.count": "Above the list of scheduled tasks of a coworker.",
+        "agentPanelSkills.count": "Above the list of skills of a coworker.",
+        "agentPanelSkills.ownGroup": "Heading of the skills only this coworker has. {name} is the coworker's name.",
+        "agentPanelSkills.brainGroup": "Heading of the skills shared by every coworker, kept in the Brain (the workspace's shared knowledge, a product name).",
+        "agentPanelSkills.toBrain": "Short button: moves this skill into the Brain so every coworker can use it.",
+        "memberInstructions.label": "Field in the Chief of Staff's settings where a person writes their own standing instructions to it (an AI assistant).",
+        "memberInstructions.helper": "Under that field. \"it\" is the Chief of Staff. {max} is a number of characters.",
+        "memberInstructions.placeholder": "Example instructions, written by the person to the Chief of Staff, in the first person.",
+        "modelSelector.defaultFor": "Shown for a few seconds in the model pill of the chat composer, with a check, once the picked model is saved as the coworker's own model for every conversation. {name} is the coworker's name."
     },
     "agentCard": {
         "destinations": {
@@ -97,7 +127,12 @@
         "share": "Share",
         "close": "Close the card",
         "nameField": "Coworker name",
-        "rename": "Rename {name}"
+        "rename": "Rename {name}",
+        "customize": "Customize",
+        "customizeMe": "Customize me!",
+        "customizeName": "Customize {name}",
+        "lookTitle": "{name}’s look",
+        "lookDescription": "Its color, material and face"
     },
     "agentChatsList": {
         "title": "Threads",
@@ -119,7 +154,27 @@
         "emptyAutomations": "No automated run yet.",
         "running": "Running",
         "startedBy": "Started by {name}",
-        "moreFor": "More for {title}"
+        "moreFor": "More for {title}",
+        "loadOlderFailed": "Couldn't load older threads. Try again",
+        "fromSlack": "Started in Slack",
+        "archive": "Archive",
+        "stopAndArchive": "Stop and archive",
+        "archiveFor": "Archive {title}",
+        "restore": "Restore",
+        "delete": "Delete",
+        "archived": "Archived",
+        "toast": {
+            "archived": "Thread archived",
+            "restored": "Thread restored",
+            "deleted": "Thread deleted",
+            "undo": "Undo",
+            "dismiss": "Dismiss"
+        },
+        "deleteConfirm": {
+            "title": "Delete this thread?",
+            "description": "Its messages are gone for good. Archive it instead to keep them.",
+            "confirm": "Delete"
+        }
     },
     "agentComputerThumbnail": {
         "working": "Working on its computer",
@@ -162,6 +217,11 @@
         "newThread": "New thread",
         "general": "General"
     },
+    "resumeChat": {
+        "continue": "<verb>Continue</verb> <name>{title}</name>",
+        "dismiss": "Dismiss",
+        "untitled": "New conversation"
+    },
     "sessionRename": {
         "rename": "Rename",
         "label": "Conversation name",
@@ -188,28 +248,29 @@
         "alternativeLoadFailed": "{name} could not be loaded.",
         "signInHint": "Sign in to {host} so the coworker can use its tools.",
         "searchPlaceholder": "Search apps…",
-        "allCategories": "All",
         "installed": "Installed",
         "library": "Library",
+        "libraryHint": "Connect a new app.",
+        "vault": "Vault",
+        "noMatch": "No app matches “{query}”",
         "needsAuthHint": "This app needs you to sign in before the coworker can use it. Click Connect.",
         "needsConfigHint": "This app needs credentials before the coworker can use it. Click Configure to set it up.",
+        "errorHint": "This app stopped working. Open it to set it up again.",
         "configure": "Configure",
         "connect": "Connect",
         "account": "Account",
         "reconnect": "Reconnect",
-        "uninstall": "Uninstall {name}",
-        "uninstallLabeled": "Uninstall {name} ({label})",
+        "edit": "Edit",
+        "accounts": "{count, plural, one {# account} other {# accounts}}",
         "uninstallConfirm": "Uninstall {name}?",
         "uninstallLabeledConfirm": "Uninstall {name} ({label})?",
         "uninstallDescription": "The coworker loses this service and its tools. Its connection is revoked, so reinstalling means connecting again.",
         "uninstallAction": "Uninstall",
         "requestHint": "Still looking? We can add the app you need.",
         "requestApp": "Request an app",
-        "vaultBadge": "Vault",
-        "fromVault": "From the Vault",
         "vaultAdd": "Add",
         "vaultShared": "Every coworker gets it from the Vault. Change it there.",
-        "vaultRemove": "Remove {name} from this coworker",
+        "vaultReady": "Available to this coworker",
         "vaultRemoveConfirm": "Remove {name} from this coworker?",
         "vaultRemoveDescription": "It stays in the Vault, for the other coworkers and for later.",
         "vaultRemoveAction": "Remove",
@@ -221,7 +282,8 @@
         "new": "New",
         "emptyTitle": "No MCP servers yet",
         "emptyDescription": "MCP servers give your coworker extra tools beyond built-in apps. Add one to extend what it can do.",
-        "appBadge": "App"
+        "appBadge": "App",
+        "count": "{count, plural, one {# MCP server} other {# MCP servers}}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "Discovery failed",
@@ -231,7 +293,10 @@
         "connected": "Connected",
         "retry": "Retry",
         "waiting": "Waiting for authorization…",
-        "connect": "Connect"
+        "connect": "Connect",
+        "askCoworker": "Ask the coworker",
+        "askNamed": "Ask {name}",
+        "useBrowserPrompt": "{app} doesn't let {brand} connect to its MCP server. Open {app} in your browser instead, and ask me when you need me to sign in."
     },
     "mcpServerEditor": {
         "invalidName": "Name must be 1-64 characters: letters, digits, underscores, or hyphens.",
@@ -264,7 +329,12 @@
         "deleteConfirmUnnamed": "Delete this server?",
         "deleteDescription": "The coworker loses every tool this server exposes. Its stored variables go with it.",
         "saveChanges": "Save changes",
-        "createServer": "Create server"
+        "createServer": "Create server",
+        "nameProposed": "{source, select, address {Proposed from the address, rename it if you like} other {Proposed from the package, rename it if you like}}",
+        "transportGuessed": "Guessed from the address",
+        "incomplete": "Give each server a name and a command or an address",
+        "duplicateName": "Two servers are named \"{name}\"",
+        "addServers": "Add {count} servers"
     },
     "mcpVariableToken": {
         "editVariable": "Edit variable {name}",
@@ -285,6 +355,7 @@
     "agentPanelTools": {
         "unreachable": "Could not reach the engine for this coworker.",
         "updateFailed": "Failed to update",
+        "lockedByKind": "The Chief of Staff always keeps this one.",
         "unavailableTitle": "Capabilities unavailable",
         "intro": "Choose what this coworker can do. Changes apply on the next run.",
         "about": "About {capability}",
@@ -372,7 +443,7 @@
             "aiProviders": {
                 "label": "See its AI providers",
                 "blurb": "Model in use, credit and quotas",
-                "help": "Lets the coworker check which AI provider and model it runs on, the other providers connected to the workspace, and what is left on each: the Rerun credit and the limits of a Claude, Codex or OpenCode subscription. It cannot change anything."
+                "help": "Lets the coworker check which AI provider and model it runs on, the other providers connected to the workspace, and what is left on each: the {brand} credit and the limits of a Claude, Codex or OpenCode subscription. It cannot change anything."
             },
             "askUser": {
                 "label": "Ask you questions",
@@ -399,10 +470,15 @@
                 "blurb": "See and drive its own screen",
                 "help": "Lets the coworker look at its own desktop and click, type and scroll in its browser, its files and its terminal, for work that has to be done by hand in an app or a site. You can watch it live, and it pauses while you drive the screen yourself."
             },
+            "remoteComputers": {
+                "label": "Use linked computers",
+                "blurb": "Work on the PCs people linked",
+                "help": "Lets the coworker run commands, read and write files and start long jobs on the computers people linked to the workspace from the {brand} desktop app, named with #. Every command and every folder outside the allowed ones waits for the yes of the person in the chat, unless the computer's owner said otherwise."
+            },
             "paidData": {
-                "label": "Leads, SEO & social data",
-                "blurb": "Paid from your Rerun credits",
-                "help": "Lets the coworker find prospects, their work emails and phone numbers and company data, check search volumes, keyword ideas and backlinks, read Google results and local businesses, and read public profiles and posts on LinkedIn, TikTok, Instagram, X, YouTube, Facebook and Reddit, without an Apollo, Semrush or scraping subscription. Each call is paid from your Rerun credits, and the coworker asks you to approve an estimated cost first."
+                "label": "Leads, data & media",
+                "blurb": "Paid from your {brand} credits",
+                "help": "Lets the coworker find prospects, their work emails and phone numbers and company data, check search volumes, keyword ideas and backlinks, read Google results and local businesses, and read public profiles and posts on LinkedIn, TikTok, Instagram, X, YouTube, Facebook and Reddit, without an Apollo, Semrush or scraping subscription. It also makes videos, music tracks and images on request, without a Pika or fal.ai account. Each call is paid from your {brand} credits, and the coworker asks you to approve an estimated cost first."
             },
             "requestSecret": {
                 "label": "Ask for a credential",
@@ -421,7 +497,8 @@
         "emptyDescription": "A trigger gives your coworker a public URL. Whenever another service calls it, the coworker runs with the payload it received.",
         "summary": "{methods} · {count, plural, one {# call} other {# calls}}",
         "paused": "paused",
-        "neverCalled": "Never called yet"
+        "neverCalled": "Never called yet",
+        "count": "{count, plural, one {# trigger} other {# triggers}}"
     },
     "triggerEditor": {
         "saveFailed": "Failed to save",
@@ -507,6 +584,35 @@
             "testRun": "Test Run",
             "saveChanges": "Save changes",
             "create": "Create task"
+        },
+        "count": "{count, plural, one {# scheduled task} other {# scheduled tasks}}",
+        "script": {
+            "runInstead": "Run a command instead, without a model",
+            "instructionInstead": "Write an instruction instead",
+            "runsOn": "Runs on",
+            "workspaceMachine": "Workspace machine",
+            "linkedComputer": "{name} (linked computer)",
+            "unlinkedComputer": "A computer no longer linked",
+            "onlineOnly": "Runs only while this computer is online.",
+            "command": "Command",
+            "folder": "Folder",
+            "stopAfter": "Stop after",
+            "timeoutMinutes": "{minutes} min",
+            "timeoutHours": "{hours, plural, one {# hour} other {# hours}}",
+            "notifyFailures": "Notify only when it fails",
+            "notifyHelper": "Each run keeps its output and exit code.",
+            "runNow": "Run now",
+            "neverRan": "Never ran",
+            "rowSucceeded": "Exit 0 in {duration} · {time}",
+            "rowFailed": "Failed, exit {code} · {time}",
+            "rowFailedNoCode": "Failed · {time}",
+            "cardSucceeded": "Succeeded",
+            "cardFailed": "Failed, exit code {code}",
+            "cardFailedNoCode": "Failed",
+            "running": "Running",
+            "exitCode": "exit {code}",
+            "noExitCode": "no exit code",
+            "noOutput": "It printed nothing."
         }
     },
     "taskNotifyField": {
@@ -521,7 +627,8 @@
     },
     "modelsShared": {
         "boxManageReason": "Only an admin or a manager of this Box can change this",
-        "creditPaused": "Rerun credits are paused"
+        "creditPaused": "{brand} credits are paused",
+        "creditNotIncluded": "Your plan includes no {brand} credits"
     },
     "modelSelector": {
         "setUp": "Set up a model",
@@ -531,9 +638,26 @@
         "empty": "No models available",
         "workspaceDefault": "Workspace default",
         "coworkerDefault": "Coworker default",
-        "setCoworkerDefault": "Set as coworker default",
-        "makeDefault": "Make {model} this coworker's default",
-        "refused": "{model} · {reason}. Pick another model below."
+        "refused": "{model} · {reason}. Pick another model below.",
+        "refusedLocked": "{model} · {reason}. Only an admin or a manager of this Box can pick another model.",
+        "pillWithEffort": "{model} · {effort}",
+        "reasoning": "Reasoning",
+        "reasoningOf": "Reasoning of {model}",
+        "effortDefault": "Default",
+        "effortLow": "Low",
+        "effortMedium": "Medium",
+        "effortHigh": "High",
+        "effortXhigh": "Extra high",
+        "effortMax": "Max",
+        "effortUltra": "Ultra",
+        "effortDefaultHint": "Provider's choice",
+        "effortLowHint": "Quick answers",
+        "effortMediumHint": "Balanced",
+        "effortHighHint": "Thinks longer",
+        "defaultFor": "Default for {name}",
+        "effortXhighHint": "Thinks much longer",
+        "effortMaxHint": "Deepest thinking",
+        "effortUltraHint": "Longest, costliest runs"
     },
     "modelPickerProviders": {
         "pitch": {
@@ -546,6 +670,11 @@
                 "plan": "ChatGPT Plus or Pro",
                 "hint": "Sign in with your ChatGPT account",
                 "nudge": "Have ChatGPT Plus or Pro?"
+            },
+            "grok": {
+                "plan": "SuperGrok",
+                "hint": "Sign in with your xAI account",
+                "nudge": "Have SuperGrok?"
             }
         },
         "hints": {
@@ -554,7 +683,8 @@
             "anthropic": "Claude models",
             "openai": "GPT models",
             "google": "Gemini models",
-            "openrouter": "Every model"
+            "openrouter": "Every model",
+            "grok": "SuperGrok"
         },
         "pitchHeading": "Run on the plan you already pay for",
         "connect": "Connect",
@@ -585,6 +715,7 @@
         "windowUsed": "{name}: {percent} used",
         "windowResets": "{name}: {percent} used, resets {when}",
         "paused": "Paused",
+        "notIncluded": "Not included",
         "credit": {
             "usedUpOn": "Monthly credits used up, back on {date}",
             "usedUpNextMonth": "Monthly credits used up, back next month",
@@ -655,7 +786,23 @@
         "newSkill": "New",
         "emptyTitle": "No skills yet",
         "emptyDescription": "Skills are reusable step-by-step instructions your coworker learns, so it performs recurring tasks the same way every time.",
-        "appBadge": "App"
+        "appBadge": "App",
+        "count": "{count, plural, one {# skill} other {# skills}}",
+        "ownGroup": "Only {name}",
+        "brainGroup": "From the Brain",
+        "toBrain": "To the Brain",
+        "toBrainHint": "Move it to the Brain and choose who else uses it",
+        "fromBrain": "From the Brain",
+        "fromBrainSearch": "Search the Brain's skills",
+        "fromBrainHeading": "Not used by {name} yet",
+        "fromBrainEmpty": "{name} already uses every skill of the Brain.",
+        "usedBySummary": "Used by {summary}",
+        "reasonWorkspace": "Workspace",
+        "remove": "Remove",
+        "removeFromBox": "Comes with the Box {box}. Change it in the Brain.",
+        "removeFromWorkspace": "Shared with the whole workspace. Change it in the Brain.",
+        "addedFromBrain": "{name} now uses {skill}",
+        "removedFromBrain": "{name} no longer uses {skill}"
     },
     "shareAgentDialog": {
         "titleLink": "Your share link",
@@ -896,7 +1043,6 @@
     },
     "agentSheetChat": {
         "anotherCoworker": "another coworker",
-        "messagePlaceholder": "Message {name}...",
         "replyPlaceholder": "Reply in {title}...",
         "startedBy": "This session was started by <b>{name}</b>"
     },
@@ -937,6 +1083,112 @@
         "delete": "Delete coworker",
         "saved": "Saved",
         "save": "Save changes"
+    },
+    "coworkerLook": {
+        "color": "Color",
+        "material": "Material",
+        "eyes": "Eyes",
+        "mouth": "Mouth",
+        "face": "Face",
+        "sticker": "Sticker",
+        "shuffle": "Shuffle",
+        "reset": "Default",
+        "customColor": "Custom color",
+        "materialOptions": {
+            "classic": "Classic",
+            "fluffy": "Fluffy",
+            "plush": "Plush",
+            "felt": "Felt",
+            "knit": "Knit",
+            "clay": "Clay",
+            "rubber": "Rubber",
+            "glass": "Glass",
+            "chrome": "Chrome"
+        },
+        "colors": {
+            "sky": "Sky",
+            "blue": "Blue",
+            "indigo": "Indigo",
+            "violet": "Violet",
+            "purple": "Purple",
+            "pink": "Pink",
+            "rose": "Rose",
+            "orange": "Orange",
+            "brown": "Brown",
+            "lime": "Lime",
+            "green": "Green",
+            "teal": "Teal",
+            "graphite": "Graphite"
+        },
+        "eyesOptions": {
+            "pill": "Pill eyes",
+            "round": "Round eyes",
+            "happy": "Happy eyes",
+            "googly": "Googly eyes",
+            "visor": "Visor",
+            "sleepy": "Sleepy eyes",
+            "wink": "Wink",
+            "pixel": "Pixel eyes",
+            "star": "Star eyes",
+            "heart": "Heart eyes",
+            "dot": "Dot eyes",
+            "brows": "Eyes with brows",
+            "cyclops": "One eye",
+            "shades": "Sunglasses",
+            "glasses": "Glasses",
+            "sparkle": "Sparkling eyes",
+            "line": "Closed eyes"
+        },
+        "mouthOptions": {
+            "none": "No mouth",
+            "smile": "Smile",
+            "open": "Open mouth",
+            "cat": "Cat mouth",
+            "flat": "Flat mouth"
+        },
+        "tooClose": {
+            "working": "Close to the color of a coworker at work. It will still bounce and shine while it works.",
+            "error": "Close to the color of a coworker that broke down: it will be harder to tell when it does.",
+            "waiting": "Close to the color of a coworker waiting for you: it will be harder to tell when it waits."
+        },
+        "stickerPicker": {
+            "search": "Search stickers",
+            "searchIcons": "Search {count, number} icons",
+            "searchEmoji": "Search {count, number} emoji",
+            "picturePlaceholder": "Your own picture",
+            "sources": {
+                "icons": "Icons",
+                "emoji": "Emoji",
+                "picture": "Picture"
+            },
+            "popularIcons": "Popular icons",
+            "allIcons": "All icons · {count, number}",
+            "icons": "Icons",
+            "emoji": "Emoji",
+            "typedEmoji": "Your emoji",
+            "categories": {
+                "people": "Smileys & people",
+                "nature": "Animals & nature",
+                "food": "Food & drink",
+                "activities": "Activities",
+                "travel": "Travel & places",
+                "objects": "Objects & work",
+                "symbols": "Symbols",
+                "flags": "Flags"
+            },
+            "yourPicture": "Your picture",
+            "nothing": "Nothing matches “{query}”",
+            "dropTitle": "Drop a picture or browse",
+            "replaceTitle": "Replace the picture",
+            "dropHint": "A PNG with a clear background prints best. Shrunk to {size}×{size}.",
+            "dropOverlay": "Drop the picture",
+            "counts": "{icons, number} icons · {emoji, number} emoji",
+            "remove": "Remove",
+            "errors": {
+                "unreadable": "This file can't be read as a picture.",
+                "tooLarge": "This picture is too detailed to print. Try a simpler one."
+            }
+        }
     },
     "agentPanelLogs": {
         "empty": {
@@ -1042,6 +1294,43 @@
         "everyDay": "Every day at {time}",
         "weekdays": "Weekdays at {time}",
         "everyWeekday": "Every {day} at {time}",
-        "monthly": "Monthly on day {day} at {time}"
+        "monthly": "Monthly on day {day} at {time}",
+        "everyWeeksWeekday": "{count, plural, =2 {Every other {day} at {time}} other {Every # weeks on {day} at {time}}}",
+        "everyWeeks": "{count, plural, =2 {Every other week} other {Every # weeks}}: {schedule}"
+    },
+    "mcpJsonPaste": {
+        "link": "Paste a JSON config",
+        "linkVault": "or paste a JSON config",
+        "linkAgain": "Paste another JSON",
+        "boxLabel": "MCP server JSON config",
+        "placeholder": "Paste the JSON from the server’s README\n{example}",
+        "close": "Close",
+        "unnamed": "unnamed",
+        "keysStored": "{count, plural, one {# value will be stored as a key, not in the config} other {# values will be stored as keys, not in the config}}",
+        "errors": {
+            "invalidJson": "Not valid JSON: {detail}",
+            "notAnObject": "Paste a JSON object: {example}",
+            "containerNotObject": "\"mcpServers\" must be an object of servers",
+            "noServer": "No server found: expected \"mcpServers\", a named server or a server with a \"command\" or a \"url\"",
+            "emptyContainer": "\"mcpServers\" is empty",
+            "serverNotObject": "{scope, select, named {\"{server}\" must be an object} other {A server must be an object}}",
+            "invalidName": "\"{server}\": a name takes letters, digits, - and _ only",
+            "unknownField": "{scope, select, named {\"{server}\": unknown field {fields}} other {Unknown field {fields}}}",
+            "notText": "{scope, select, named {\"{server}\": {field} must be text} other {{field} must be text}}",
+            "commandAndUrl": "{scope, select, named {\"{server}\" has both a command and a url} other {The server has both a command and a url}}",
+            "argsNotList": "{scope, select, named {\"{server}\": args must be a list of text} other {args must be a list of text}}",
+            "unknownTransport": "{scope, select, named {\"{server}\": unknown transport \"{transport}\"} other {Unknown transport \"{transport}\"}}",
+            "needsCommand": "{scope, select, named {\"{server}\": a stdio server needs a command} other {A stdio server needs a command}}",
+            "needsUrl": "{scope, select, named {\"{server}\": an {transport} server needs a url} other {An {transport} server needs a url}}",
+            "notMap": "{scope, select, named {\"{server}\": {field} must be an object of text values} other {{field} must be an object of text values}}",
+            "unresolvedRef": "{scope, select, named {\"{server}\": {field} uses {ref}, put the real value in its place} other {{field} uses {ref}, put the real value in its place}}",
+            "multiline": "{scope, select, named {\"{server}\": {field} must fit on one line} other {{field} must fit on one line}}"
+        }
+    },
+    "memberInstructions": {
+        "label": "Your instructions",
+        "helper": "How the Chief of Staff should address you and work with you. Only you see them, and it follows them in every one of your conversations. Up to {max, number} characters.",
+        "dialogTitle": "Your instructions to the Chief of Staff",
+        "placeholder": "Never call me by my first name. Keep answers short."
     }
 }

@@ -2,6 +2,7 @@
 
 import { useErrorText, type Refusal } from '@/hooks/useErrorText'
 import { pollCodexDeviceAuthAction, startCodexDeviceAuthAction } from '@/app/api/_actions/workspace-connection.actions'
+import { openSignInPage } from '@/lib/desktop-shell/service-sign-in'
 import { trackAiConnectionFailed } from '@/lib/engine/ai-connection-analytics'
 import type { AiConnectionSurface } from '@rerun/analytics'
 import { useTranslations } from 'next-intl'
@@ -64,10 +65,15 @@ export function useCodexDeviceAuth(onKeys: KeysHandler, surface: AiConnectionSur
         setBusy(true)
         try {
             const next = await startCodexDeviceAuthAction()
+            if (!next.ok) {
+                setError(errorText(next, t('startFailed')))
+                trackAiConnectionFailed('codex', 'oauth', surface, 'start_failed', next.error)
+                return
+            }
             setPending(next)
             setStartedAt(Date.now())
             setNow(Date.now())
-            window.open(next.verificationUrl, '_blank', 'noopener,noreferrer')
+            openSignInPage(next.verificationUrl)
         } catch (err) {
             setError(err instanceof Error ? err.message : t('startFailed'))
             trackAiConnectionFailed('codex', 'oauth', surface, 'start_failed', err instanceof Error ? err.message : 'Could not start the connection')
@@ -77,7 +83,7 @@ export function useCodexDeviceAuth(onKeys: KeysHandler, surface: AiConnectionSur
             openingRef.current = false
             setOpening(false)
         }
-    }, [surface, t])
+    }, [surface, t, errorText])
 
     const copy = useCallback(() => {
         if (!pending) return

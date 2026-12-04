@@ -1,15 +1,18 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { Logo } from '@/components/layout/Logo'
+import { BrandLogo } from '@/components/brand/BrandLogo'
 import { GateCodeField } from '@/components/published/GateCodeField'
-import { GateMessage, GateScreen, RerunTile, type GateBrand } from '@/components/published/GateScreen'
+import { GateMessage, GateScreen, BrandTile, type GateBrand } from '@/components/published/GateScreen'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { GateInput } from '@/components/published/GateInput'
-import { APP_URL } from '@/lib/app-url'
+import { workspaceAppUrl } from '@/lib/brand/workspace'
+import { getBrand } from '@/lib/brand/server'
+import { workspaceBrand } from '@/lib/brand/workspace'
 import { GATE_EMAIL_PARAM, GATE_ERROR_PARAM, loadPublished, loadWorkspaceBrand, safeNextPath, type GateError, type PublishedEntry } from '@/lib/published/gate'
 import { extractPublishedSlug, publishedSiteOrigin } from '@/lib/published/host'
+import { requestHost } from '@/lib/request-host'
 import { openPublishedHref } from '@/lib/published/links'
 import { KeyIcon, LogInIcon, MailIcon } from '@/lib/icons'
 import { getTranslations } from 'next-intl/server'
@@ -19,20 +22,18 @@ export const dynamic = 'force-dynamic'
 type Params = { slug: string }
 type Search = Record<string, string | string[] | undefined>
 
-const RERUN_BRAND: GateBrand = { name: 'Rerun', iconUrl: null }
-
 function param(search: Search, key: string): string | undefined {
     const value = search[key]
     return Array.isArray(value) ? value[0] : value
 }
 
 async function onOwnHost(slug: string): Promise<boolean> {
-    return extractPublishedSlug((await headers()).get('host')) === slug
+    return extractPublishedSlug(requestHost(await headers())) === slug
 }
 
 async function gateContext(slug: string): Promise<{ entry: PublishedEntry | null; brand: GateBrand }> {
     const entry = await loadPublished(slug)
-    return { entry, brand: entry ? await loadWorkspaceBrand(entry.workspace_id) : RERUN_BRAND }
+    return { entry, brand: entry ? await loadWorkspaceBrand(entry.workspace_id) : await getBrand() }
 }
 
 // A crawler unfurling the link is no one in particular: whatever it reads, anyone the link is
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     const { slug } = await params
     const origin = publishedSiteOrigin(slug)
     const { entry, brand } = await gateContext(slug)
+    const product = entry ? await workspaceBrand(entry.workspace_id) : await getBrand()
     const t = await getTranslations('publicPages')
     const title = entry ? t('publishedView.protectedTitle') : t('linkOff.title')
     const description = entry ? t('publishedView.protectedDescription', { workspace: brand.name }) : t('linkOff.subtitle')
@@ -50,7 +52,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
         description,
         robots: { index: false, follow: false },
         ...(origin ? { metadataBase: new URL(origin) } : {}),
-        openGraph: { title, description, images, siteName: 'Rerun' },
+        openGraph: { title, description, images, siteName: product.name },
         twitter: { card: 'summary_large_image', title, description, images },
     }
 }
@@ -90,7 +92,7 @@ export default async function PublishedGatePage({ params, searchParams }: { para
     const t = await getTranslations('publicPages.gate')
 
     if (!entry || param(search, 'gate') === 'gone') {
-        return <GateScreen brand={brand} lock={null} mark={<RerunTile />} title={tPages('linkOff.title')} subtitle={tPages('linkOff.subtitle')} />
+        return <GateScreen brand={brand} lock={null} mark={<BrandTile />} title={tPages('linkOff.title')} subtitle={tPages('linkOff.subtitle')} />
     }
 
     const title = entry.title ?? tPages('publishedView.protectedTitle')
@@ -148,9 +150,9 @@ export default async function PublishedGatePage({ params, searchParams }: { para
     }
 
     return (
-        <GateScreen brand={brand} lock={<Logo size="lg" />} title={title} subtitle={t('members.subtitle', { workspace: brand.name })}>
+        <GateScreen brand={brand} lock={<BrandLogo size="lg" />} title={title} subtitle={t('members.subtitle', { workspace: brand.name })}>
             <Button size="lg" asChild>
-                <a href={`${APP_URL}${openPublishedHref(slug, next)}`}>
+                <a href={`${await workspaceAppUrl(entry.workspace_id)}${openPublishedHref(slug, next)}`}>
                     <LogInIcon />
                     {t('members.continue')}
                 </a>

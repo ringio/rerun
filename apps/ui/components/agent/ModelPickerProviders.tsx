@@ -3,6 +3,7 @@
 import { Command, CommandGroup, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
+import type { SubscriptionProvider } from '@/lib/engine/subscription-providers'
 import { BrainCircuitIcon, ChevronRightIcon, Settings2Icon } from '@/lib/icons'
 import type { Provider } from '@rerun/contracts'
 import { Badge } from '@rerun/ui/primitives'
@@ -10,9 +11,7 @@ import { useTranslations } from 'next-intl'
 import { useRef, useState } from 'react'
 
 export type AddableProvider = Exclude<Provider, 'rerun'>
-export type SubscriptionProvider = Extract<AddableProvider, 'claude' | 'codex'>
-
-export const SUBSCRIPTION_PROVIDERS: SubscriptionProvider[] = ['claude', 'codex']
+export { SUBSCRIPTION_PROVIDERS, type SubscriptionProvider } from '@/lib/engine/subscription-providers'
 
 // Long enough for the pointer to cross the gap between the row and the submenu, short enough that
 // moving down to another row does not leave the submenu hanging over the list.
@@ -20,9 +19,10 @@ const SUBMENU_CLOSE_DELAY_MS = 120
 
 // The section heading already says plan or API key, so a subscription's hint names the eligible
 // plans and an API key's hint names the models it unlocks.
-const ADDABLE: { provider: Extract<AddableProvider, 'claude' | 'codex' | 'anthropic' | 'openai' | 'google' | 'openrouter'>; label: string; section: 'subscription' | 'api' }[] = [
+const ADDABLE: { provider: Extract<AddableProvider, 'claude' | 'codex' | 'grok' | 'anthropic' | 'openai' | 'google' | 'openrouter'>; label: string; section: 'subscription' | 'api' }[] = [
     { provider: 'claude', label: 'Claude', section: 'subscription' },
     { provider: 'codex', label: 'ChatGPT', section: 'subscription' },
+    { provider: 'grok', label: 'Grok', section: 'subscription' },
     { provider: 'anthropic', label: 'Anthropic', section: 'api' },
     { provider: 'openai', label: 'OpenAI', section: 'api' },
     { provider: 'google', label: 'Google', section: 'api' },
@@ -70,13 +70,15 @@ export function SubscriptionNudge({ providers, onConnect }: SubscriptionCallProp
 type AddProviderItemProps = {
     connectedProviders: Set<Provider>
     claudePlanOffered: boolean
+    // Only on a machine whose engine runs it.
+    grokOffered: boolean
     onConnect: (provider: AddableProvider) => void
     onManage: () => void
 }
 
 // A submenu opened by hovering, like a native menu's: the row and the submenu count as one surface,
 // so closing waits a beat after the pointer leaves either. Enter on the row opens it for keyboards.
-export function AddProviderItem({ connectedProviders, claudePlanOffered, onConnect, onManage }: AddProviderItemProps) {
+export function AddProviderItem({ connectedProviders, claudePlanOffered, grokOffered, onConnect, onManage }: AddProviderItemProps) {
     const t = useTranslations('agent.modelPickerProviders')
     const [open, setOpen] = useState(false)
     const closeTimer = useRef<number | undefined>(undefined)
@@ -120,7 +122,7 @@ export function AddProviderItem({ connectedProviders, claudePlanOffered, onConne
                     <CommandList className="max-h-[min(32rem,70vh)]">
                         {(['subscription', 'api'] as const).map(section => (
                             <CommandGroup key={section} heading={t(`sections.${section}`)}>
-                                {ADDABLE.filter(p => p.section === section && (claudePlanOffered || p.provider !== 'claude')).map(p => (
+                                {ADDABLE.filter(p => p.section === section && (claudePlanOffered || p.provider !== 'claude') && (grokOffered || p.provider !== 'grok')).map(p => (
                                     <CommandItem key={p.provider} value={`${p.label} ${t(`hints.${p.provider}`)}`} onSelect={() => onConnect(p.provider)} className="gap-2.5 [&>svg:last-child]:hidden">
                                         <ProviderIcon provider={p.provider} className="size-4" />
                                         <span className="flex min-w-0 flex-1 flex-col">

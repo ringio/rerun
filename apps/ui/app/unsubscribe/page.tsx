@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { EmailPreferencesForm } from '@/components/settings/EmailPreferencesForm'
+import { StopAlertEmails } from '@/components/settings/StopAlertEmails'
 import { SignInPillButton } from '@/components/layout/SignInPill'
 import { verifyUnsubscribeToken } from '@/lib/email/unsubscribeToken'
 import { normalizeEmailPrefs } from '@/lib/notifications/prefs'
@@ -30,18 +31,20 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
 
     return (
         <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col gap-8 px-4 py-16">
-            <div className="absolute top-4 right-4 z-40">
+            <div className="absolute top-4 end-4 z-40">
                 <SignInPillButton />
             </div>
 
             <header className="flex flex-col gap-1 px-3">
                 <h1 className="text-xl font-semibold text-foreground">{t('title')}</h1>
                 <p className="text-sm text-muted-foreground">
-                    {loaded?.scope === 'runs' ? t('subtitleRuns') : t('subtitle')}
+                    {loaded?.scope === 'runs' ? t('subtitleRuns') : loaded?.scope === 'alerts' ? t('subtitleAlerts') : t('subtitle')}
                 </p>
             </header>
 
-            {loaded && token ? (
+            {loaded && token && loaded.scope === 'alerts' ? (
+                <StopAlertEmails token={token} />
+            ) : loaded && token ? (
                 <EmailPreferencesForm initialPrefs={loaded.prefs} token={token} />
             ) : (
                 <div className="rounded-lg border border-border bg-card/50 p-6 text-sm text-muted-foreground">

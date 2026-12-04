@@ -75,7 +75,7 @@ function user(id: string, workspaceId: number, overrides: Row = {}): Row {
 }
 
 function member(workspaceId: number, userId: string, createdAt: string): Row {
-    return { workspace_id: workspaceId, user_id: userId, created_at: createdAt }
+    return { workspace_id: workspaceId, user_id: userId, created_at: createdAt, organization_staff: false }
 }
 
 describe('loadLifecycleContext', () => {
@@ -102,6 +102,30 @@ describe('loadLifecycleContext', () => {
 
         expect(snapshots).toHaveLength(1)
         expect(snapshots[0]).toMatchObject({ userId: 'founder', isFounder: true, memberCount: 2 })
+    })
+
+    it('writes to nobody of a workspace an organization runs, whatever it would have been about', async () => {
+        const tables = (organization_id: string | null) => ({
+            workspaces: [
+                workspace(1, { trial_ends_at: at(12 * HOUR), subscription_status: 'trialing', first_paid_at: null, organization_id }),
+                workspace(2, { trial_ends_at: at(-12 * HOUR), subscription_status: 'canceled', first_paid_at: null, organization_id }),
+                workspace(3, { subscription_cancel_at: at(3 * DAY), organization_id }),
+                workspace(4, { onboarded_at: at(-2 * DAY), organization_id }),
+                workspace(5, { subscription_status: 'canceled', boxes_archived_at: at(-86 * DAY), organization_id }),
+                workspace(6, { renewal_reminder_at: at(-HOUR), renewal_reminder_user_id: 'user-6', organization_id }),
+                workspace(7, { onboarded_at: null, organization_id }),
+            ],
+            workspace_archives: [{ workspace_id: 5, archived_at: at(-86 * DAY), expires_at: at(4 * DAY) }],
+            workspace_members: [1, 2, 3, 4, 5, 6, 7].map(id => member(id, `user-${id}`, '2026-02-01T00:00:00.000Z')),
+            users: [1, 2, 3, 4, 5, 6, 7].map(id => user(`user-${id}`, id, id === 7 ? { signed_up_at: at(-30 * HOUR) } : {})),
+        })
+
+        const own = await loadLifecycleContext(database(tables(null)).client, NOW)
+        expect(own.snapshots.map(snapshot => snapshot.workspaceId).sort()).toEqual([1, 2, 3, 4, 5, 6, 7])
+
+        const managed = await loadLifecycleContext(database(tables('org-nordlys')).client, NOW)
+        expect(managed.snapshots).toEqual([])
+        expect(managed.users.size).toBe(0)
     })
 
     it('counts one member when the membership rows are missing', async () => {
@@ -193,8 +217,9 @@ describe('loadLifecycleContext', () => {
     it('lists as idle only the young agents that never completed a run', async () => {
         const db = database({
             agents: [
-                { id: 'idle', workspace_id: 1, name: 'Idle', created_at: at(-30 * HOUR), disabled_at: null },
-                { id: 'busy', workspace_id: 1, name: 'Busy', created_at: at(-30 * HOUR), disabled_at: null },
+                { id: 'idle', workspace_id: 1, kind: 'coworker', name: 'Idle', created_at: at(-30 * HOUR), disabled_at: null },
+                { id: 'cos', workspace_id: 1, kind: 'foreman', name: 'Chief of Staff', created_at: at(-30 * HOUR), disabled_at: null },
+                { id: 'busy', workspace_id: 1, kind: 'coworker', name: 'Busy', created_at: at(-30 * HOUR), disabled_at: null },
             ],
             notifications: [{ agent_id: 'busy', workspace_id: 1, event: 'agent.schedule.completed', kind: 'done', source: 'schedule', created_at: at(-HOUR) }],
             workspace_members: [member(1, 'owner', '2026-02-01T00:00:00.000Z')],
@@ -249,8 +274,8 @@ describe('loadLifecycleContext', () => {
         const run = (id: string, agentId: string) => ({ id, agent_id: agentId, workspace_id: 1, event: 'agent.message.completed', kind: 'done', source: null, created_at: at(-2 * DAY) })
         const db = database({
             agents: [
-                { id: 'busy', workspace_id: 1, name: 'Busy', created_at: at(-30 * HOUR), disabled_at: null },
-                { id: 'late', workspace_id: 1, name: 'Late', created_at: at(-30 * HOUR), disabled_at: null },
+                { id: 'busy', workspace_id: 1, kind: 'coworker', name: 'Busy', created_at: at(-30 * HOUR), disabled_at: null },
+                { id: 'late', workspace_id: 1, kind: 'coworker', name: 'Late', created_at: at(-30 * HOUR), disabled_at: null },
             ],
             notifications: [...Array.from({ length: 1200 }, (_, i) => run(`n-${String(i).padStart(4, '0')}`, 'busy')), run('n-9999', 'late')],
             workspace_members: [member(1, 'owner', '2026-02-01T00:00:00.000Z')],
@@ -266,7 +291,7 @@ describe('loadLifecycleContext', () => {
     it('counts every agent and member of a workspace past the first thousand rows', async () => {
         const db = database({
             workspaces: [workspace(1, { trial_ends_at: at(12 * HOUR), subscription_status: 'trialing', first_paid_at: null })],
-            agents: Array.from({ length: 1500 }, (_, i) => ({ id: `agent-${String(i).padStart(4, '0')}`, workspace_id: 1, name: `Agent ${i}`, created_at: '2026-02-01T00:00:00.000Z', disabled_at: null })),
+            agents: Array.from({ length: 1500 }, (_, i) => ({ id: `agent-${String(i).padStart(4, '0')}`, workspace_id: 1, kind: 'coworker', name: `Agent ${i}`, created_at: '2026-02-01T00:00:00.000Z', disabled_at: null })),
             workspace_members: [member(1, 'founder', '2026-02-01T00:00:00.000Z'), ...Array.from({ length: 1100 }, (_, i) => member(1, `member-${i}`, `2026-03-01T00:00:00.${String(i).padStart(3, '0')}Z`))],
             users: [user('founder', 1)],
         })

@@ -7,7 +7,20 @@
         "profile.photo": "Field label: the profile photo.",
         "delete.consequences.signIn.title": "Heading of what happens to sign-in once the account is deleted.",
         "delete.submit": "Button that opens the final confirmation.",
-        "signIn.linkError.failed": "Toast after linking a sign-in provider to the account failed. {provider} is Google or Apple."
+        "signIn.linkError.failed": "Toast after linking a sign-in provider to the account failed. {provider} is Google or Apple.",
+        "security.hint": "Help line of the Security tab when no second step is set up.",
+        "security.passkeys.used": "Under a passkey's name. {added} is a short date (\"Nov 12\"), {used} a time in words (\"3 days ago\", \"yesterday\").",
+        "security.sessions.device.browserOn": "A signed-in session. {browser} is a browser brand (Chrome, Safari), {os} a system (macOS, Windows).",
+        "security.sessions.device.desktopOn": "{brand} is the product name, {os} a system (macOS, Windows).",
+        "security.passkeyNames": "Default names given to a new passkey, from the device it was made on. Touch ID, Face ID and Windows Hello are Apple and Microsoft feature names.",
+        "security.setup.codes.fileHeading": "First line of the downloaded text file. {account} is the person's email address.",
+        "tabs.display.label": "Tab of the account dialog holding how the app looks on this device: theme, chat text size, reduce motion.",
+        "display.chatTextSize": "Field label: how big the text of the chat messages is, for this person on this device only.",
+        "display.small": "One of three options of the chat text size: smaller text than usual. Keep it one short word.",
+        "display.default": "One of three options of the chat text size: the usual text size. Keep it one short word.",
+        "display.large": "One of three options of the chat text size: bigger text than usual. Keep it one short word.",
+        "display.theme": "Row label of the light/dark/system theme switch.",
+        "display.reduceMotion": "Label of a switch in the Display tab of the account dialog that stops the animations of the app, for this person on this device only."
     },
     "title": "Account",
     "tabs": {
@@ -19,9 +32,17 @@
             "label": "Sign-in",
             "description": "The ways you can sign into this account."
         },
+        "security": {
+            "label": "Security",
+            "description": "Two-step verification, passkeys and where you are signed in."
+        },
         "language": {
             "label": "Language",
-            "description": "The language Rerun uses with you."
+            "description": "The language {brand} uses with you."
+        },
+        "display": {
+            "label": "Display",
+            "description": "How {brand} looks on this device."
         },
         "desktop": {
             "label": "Desktop app",
@@ -29,7 +50,7 @@
         },
         "delete": {
             "label": "Delete account",
-            "description": "Close your Rerun account for good."
+            "description": "Close your {brand} account for good."
         }
     },
     "language": {
@@ -37,6 +58,17 @@
         "automatic": "Automatic",
         "automaticHint": "Follows your browser: {language}.",
         "failed": "Could not change the language. Try again."
+    },
+    "display": {
+        "theme": "Theme",
+        "chatTextSize": "Chat text size",
+        "chatTextSizeHint": "Only the messages of the chat change size.",
+        "small": "Small",
+        "default": "Default",
+        "large": "Large",
+        "reduceMotion": "Reduce motion",
+        "reduceMotionHint": "Only on this device",
+        "reduceMotionSystem": "Your system already reduces motion"
     },
     "profile": {
         "photo": "Photo",
@@ -60,7 +92,7 @@
         "phone": {
             "title": "Phone",
             "empty": "Not connected. Add a number to sign in with a code by WhatsApp or SMS.",
-            "otherAccount": "This number signs into another Rerun account. Change it to sign in here by phone."
+            "otherAccount": "This number signs into another {brand} account. Change it to sign in here by phone."
         },
         "change": "Change",
         "add": "Add",
@@ -72,7 +104,7 @@
         "disconnectTitle": "Disconnect {provider}?",
         "disconnectDescription": "You will no longer be able to sign into this account with {provider}. Your other sign-in methods keep working.",
         "linkError": {
-            "identityTaken": "This {provider} account already signs into another Rerun account.",
+            "identityTaken": "This {provider} account already signs into another {brand} account.",
             "denied": "{provider} was not connected.",
             "failed": "Could not connect {provider}. Try again."
         }
@@ -99,5 +131,98 @@
         },
         "submit": "Delete account",
         "failed": "Could not delete your account."
+    },
+    "security": {
+        "twoStep": "Two-step verification",
+        "hint": "One more step after you sign in.",
+        "on": "On",
+        "remove": "Remove",
+        "app": {
+            "title": "Authenticator app",
+            "description": "A 6-digit code from your app.",
+            "added": "Added {date}",
+            "setUp": "Set up",
+            "removeTitle": "Remove the authenticator app?",
+            "removeDescription": "Signing in will no longer ask for its code."
+        },
+        "passkeys": {
+            "title": "Passkeys",
+            "description": "Touch ID, Face ID or a security key.",
+            "add": "Add",
+            "addInBrowser": "Add a passkey from your browser: this app cannot reach Touch ID or Windows Hello.",
+            "notHere": "Passkeys are not available on this address.",
+            "rename": "Rename",
+            "used": "Added {added} · used {used}",
+            "neverUsed": "Added {added} · never used",
+            "removeTitle": "Remove {name}?",
+            "removeDescription": "This passkey will no longer open your account.",
+            "failed": "The passkey was not added. Try again."
+        },
+        "lastMethod": "This is your last method: two-step verification turns off, and your backup codes stop working.",
+        "backup": {
+            "title": "Backup codes",
+            "description": "{left, number} of {total, number} left.",
+            "newCodes": "New codes",
+            "newTitle": "Make new backup codes?",
+            "newDescription": "The codes you saved stop working."
+        },
+        "sessions": {
+            "title": "Where you're signed in",
+            "thisDevice": "This device",
+            "signOut": "Sign out",
+            "signOutOthers": "Sign out everywhere else",
+            "signOutOthersTitle": "Sign out everywhere else?",
+            "signOutOthersDescription": "Every other browser and app signed in to this account will have to sign in again.",
+            "signedOut": "Signed out",
+            "activeNow": "Active now",
+            "device": {
+                "browserOn": "{browser} on {os}",
+                "browser": "{browser}",
+                "browserOnOs": "Browser on {os}",
+                "desktopOn": "{brand} desktop on {os}",
+                "desktop": "{brand} desktop",
+                "ios": "{brand} for iPhone",
+                "android": "{brand} for Android",
+                "unknown": "Unknown device"
+            }
+        },
+        "setup": {
+            "app": {
+                "title": "Set up an authenticator app",
+                "scan": "Scan it with your app, or type the key.",
+                "copyKey": "Copy the key",
+                "keyCopied": "Key copied",
+                "codeLabel": "The 6-digit code your app shows",
+                "confirm": "Confirm",
+                "wrong": "This code does not match. Check the time on your phone and try the next one.",
+                "qrAlt": "QR code to scan with your authenticator app"
+            },
+            "codes": {
+                "title": "Save your backup codes",
+                "intro": "If you lose your phone and your passkeys, each code opens your account once. They will not be shown again.",
+                "copy": "Copy",
+                "download": "Download",
+                "saved": "I saved them",
+                "copied": "Codes copied",
+                "fileHeading": "{brand} backup codes for {account}. Each code opens your account once."
+            },
+            "passkey": {
+                "title": "Name this passkey",
+                "renameTitle": "Rename this passkey",
+                "added": "Passkey added",
+                "hint": "Give it a name you will recognise in the list.",
+                "save": "Save"
+            }
+        },
+        "passkeyNames": {
+            "mac": "Mac (Touch ID)",
+            "iphone": "iPhone (Face ID)",
+            "ipad": "iPad",
+            "windows": "Windows Hello",
+            "android": "Android",
+            "chromebook": "Chromebook",
+            "securityKey": "Security key",
+            "passkey": "Passkey"
+        }
     }
 }

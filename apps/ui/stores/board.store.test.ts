@@ -7,10 +7,11 @@ const actions = vi.hoisted(() => ({
     installTemplateAction: vi.fn(),
     installSharedAgentAction: vi.fn(),
     duplicateAgentAction: vi.fn(),
+    deleteAgentAction: vi.fn(),
     startKickoffAction: vi.fn(),
 }))
 
-vi.mock('@/app/api/_actions/agent.actions', () => ({ deleteAgentAction: vi.fn(), duplicateAgentAction: actions.duplicateAgentAction, moveAgentAction: vi.fn(), renameAgentAction: vi.fn() }))
+vi.mock('@/app/api/_actions/agent.actions', () => ({ deleteAgentAction: actions.deleteAgentAction, duplicateAgentAction: actions.duplicateAgentAction, moveAgentAction: vi.fn(), renameAgentAction: vi.fn() }))
 vi.mock('@/app/api/_actions/chat.actions', () => ({ startKickoffAction: actions.startKickoffAction }))
 vi.mock('@/app/api/_actions/services.actions', () => ({ createAgentWithSetupAction: actions.createAgentWithSetupAction }))
 vi.mock('@/app/api/_actions/session.actions', () => ({ fetchSessionActiveRun: vi.fn() }))
@@ -23,16 +24,20 @@ vi.mock('@rerun/analytics/client', () => ({ track: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }))
 // The store builds its client once, at import: the fake lives here so a test can read its writes
 // and make a table refuse them.
-const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase, refusing: new Set<string>() }))
+const db = vi.hoisted(() => ({ fake: undefined as unknown as FakeSupabase, refusing: new Set<string>(), rows: {} as Record<string, unknown[]>, onRead: null as ((table: string) => void) | null }))
 vi.mock('@/supabase/client', async () => {
     const { fakeSupabase } = await import('@/test/supabase-fake')
-    db.fake = fakeSupabase(table => (db.refusing.has(table) ? { error: { message: 'refused' } } : undefined))
+    db.fake = fakeSupabase(table => {
+        if (db.refusing.has(table)) return { error: { message: 'refused' } }
+        db.onRead?.(table)
+        return db.rows[table] ? { data: db.rows[table] } : undefined
+    })
     return { createClient: () => db.fake.client }
 })
 
 import { UNPLACED_COL } from '@/lib/board/iso'
 import type { BoxViewer } from '@/lib/board/box-access'
-import type { IsoAgent, SpacePublic } from '@/lib/board/types'
+import { agentFromRow, type IsoAgent, type SpacePublic } from '@/lib/board/types'
 import { toast } from 'sonner'
 import { type PlacementQueue, placementLabel, useBoardStore } from './board.store'
 
@@ -49,6 +54,8 @@ beforeEach(() => {
     vi.clearAllMocks()
     useBoardStore.setState(INITIAL, true)
     db.refusing.clear()
+    db.rows = {}
+    db.onRead = null
     db.fake.calls.length = 0
     db.fake.chains.length = 0
 })
@@ -146,6 +153,35 @@ describe('confirmPlacement', () => {
         await vi.waitFor(() => expect(useBoardStore.getState().placement).toBeNull())
         expect(actions.createAgentWithSetupAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'Reply Sorter', serviceSlugs: ['lemlist', 'slack'], spaceId: 's1', col: 2, row: 1 }))
         expect(useBoardStore.getState().selectedAgentId).toBe('a1')
+    })
+
+    it('creates a described agent on the model picked beside Create', async () => {
+        actions.createAgentWithSetupAction.mockResolvedValue({ ok: true, agentId: 'a1', active: true, checklist: [] })
+        useBoardStore.setState({ spaces: [space('s1', 0, 9)] })
+        const model = { connectionId: 'claude', model: 'claude-opus-5-5', effort: 'high' } as const
+        useBoardStore.getState().beginAgentPlacement({ name: 'Call Booker', serviceSlugs: [], kickoff: 'Book a call', model })
+        useBoardStore.getState().confirmPlacement({ col: 2, row: 1 }, ADMIN)
+        await vi.waitFor(() => expect(useBoardStore.getState().placement).toBeNull())
+        expect(actions.createAgentWithSetupAction).toHaveBeenCalledWith(expect.objectContaining({ name: 'Call Booker', spaceId: 's1', model }))
+    })
+
+    it('says why when the creation of a described agent is refused', async () => {
+        actions.createAgentWithSetupAction.mockResolvedValue({ ok: false, error: 'Box not found' })
+        useBoardStore.setState({ spaces: [space('s1', 0, 9)] })
+        useBoardStore.getState().beginAgentPlacement({ name: 'Tool Developer', serviceSlugs: [], kickoff: 'Build calculators' })
+        useBoardStore.getState().confirmPlacement({ col: 2, row: 1 }, ADMIN)
+        await vi.waitFor(() => expect(useBoardStore.getState().placement).toBeNull())
+        expect(toast.error).toHaveBeenCalledWith(expect.objectContaining({ props: { id: 'builder.boardToasts.addFailed' } }), { description: expect.objectContaining({ props: { refusal: { ok: false, error: 'Box not found' } } }) })
+        expect(useBoardStore.getState().selectedAgentId).toBeNull()
+    })
+
+    it('says it when the creation of a described agent throws', async () => {
+        actions.createAgentWithSetupAction.mockRejectedValue(new Error('engine down'))
+        useBoardStore.setState({ spaces: [space('s1', 0, 9)] })
+        useBoardStore.getState().beginAgentPlacement({ name: 'Tool Developer', serviceSlugs: [], kickoff: 'Build calculators' })
+        useBoardStore.getState().confirmPlacement({ col: 2, row: 1 }, ADMIN)
+        await vi.waitFor(() => expect(useBoardStore.getState().placement).toBeNull())
+        expect(toast.error).toHaveBeenCalledWith(expect.objectContaining({ props: { id: 'builder.boardToasts.addFailed' } }), { description: expect.objectContaining({ props: { id: 'builder.boardToasts.checkConnection' } }) })
     })
 
     it('clears the queue even when the install throws', async () => {
@@ -323,6 +359,134 @@ describe('a Box the board never loaded', () => {
         useBoardStore.getState()._realtimeUpdateSpace({ ...space('s1', 0, 7), name: 'Renamed' })
         expect(hydrate).not.toHaveBeenCalled()
         expect(useBoardStore.getState().spaces[0]).toMatchObject({ name: 'Renamed' })
+    })
+})
+
+describe('reconcileBoard', () => {
+    const agentRow = (id: string, spaceId: string, col: number, overrides: Record<string, unknown> = {}) => ({
+        id,
+        name: id,
+        handle: id,
+        description: null,
+        template_id: null,
+        status: 'idle' as const,
+        col,
+        row: 1,
+        workspace_id: 7,
+        space_id: spaceId,
+        created_at: '',
+        disabled_at: null,
+        disabled_reason: null,
+        sidebar_order: null,
+        look: null,
+        ...overrides,
+    })
+    const spaceRow = (id: string, colStart: number, colEnd: number) => ({ ...space(id, colStart, colEnd), visibility: 'workspace', sidebar_order: null })
+    const loaded = (agents: ReturnType<typeof agentRow>[], spaces: ReturnType<typeof spaceRow>[]) =>
+        useBoardStore.setState({ agents: agents.map(agentFromRow), spaces, hydrated: true })
+
+    it('adds a coworker created while Realtime was down', async () => {
+        loaded([agentRow('scout', 's1', 1)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1), agentRow('missed', 's1', 3)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['scout', 'missed'])
+    })
+
+    it('updates a coworker renamed elsewhere and drops one deleted elsewhere', async () => {
+        loaded([agentRow('scout', 's1', 1), agentRow('gone', 's1', 3)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1, { name: 'Scout II' })], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => [a.id, a.name])).toEqual([['scout', 'Scout II']])
+    })
+
+    it('keeps a coworker Realtime brought while the board was being read', async () => {
+        loaded([agentRow('scout', 's1', 1)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        db.onRead = table => {
+            if (table === 'agents') useBoardStore.getState()._onAgentInsert(agentFromRow(agentRow('fresh', 's1', 3)))
+        }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['scout', 'fresh'])
+    })
+
+    it('does not bring back a coworker deleted while the board was being read', async () => {
+        loaded([agentRow('scout', 's1', 1), agentRow('gone', 's1', 3)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1), agentRow('gone', 's1', 3)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        db.onRead = table => {
+            if (table === 'agents') useBoardStore.getState()._onAgentDelete('gone')
+        }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['scout'])
+    })
+
+    it('does not bring back a Box deleted while the board was being read', async () => {
+        loaded([], [spaceRow('s1', 0, 7), spaceRow('gone', 9, 16)])
+        db.rows = { agents: [], spaces: [spaceRow('s1', 0, 7), spaceRow('gone', 9, 16)], space_members: [] }
+        db.onRead = table => {
+            if (table === 'spaces') useBoardStore.getState()._realtimeDeleteSpace('gone')
+        }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().spaces.map(s => s.id)).toEqual(['s1'])
+    })
+
+    it('keeps a rename that arrived while the board was being read', async () => {
+        loaded([agentRow('scout', 's1', 1)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        db.onRead = table => {
+            if (table === 'agents') useBoardStore.getState()._onAgentUpdate(agentFromRow(agentRow('scout', 's1', 1, { name: 'Scout II' })))
+        }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.name)).toEqual(['Scout II'])
+    })
+
+    it('turns off the first coworker loader when it catches up the first Box', async () => {
+        loaded([], [])
+        useBoardStore.setState({ startingFirstAgent: true })
+        db.rows = { agents: [], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().startingFirstAgent).toBe(false)
+    })
+
+    it('adds a Box created while Realtime was down and drops one deleted, without reframing', async () => {
+        loaded([], [spaceRow('s1', 0, 7), spaceRow('gone', 9, 16)])
+        useBoardStore.setState({ recenterSignal: 3 })
+        db.rows = { agents: [], spaces: [spaceRow('s1', 0, 7), spaceRow('missed', 18, 25)], space_members: [{ space_id: 'missed', user_id: 'member', access: 'manage' }] }
+        await useBoardStore.getState().reconcileBoard(7)
+        const state = useBoardStore.getState()
+        expect(state.spaces.map(s => s.id)).toEqual(['s1', 'missed'])
+        expect(state.spaceGrants).toEqual([{ space_id: 'missed', user_id: 'member', access: 'manage' }])
+        expect(state.recenterSignal).toBe(3)
+    })
+
+    it('changes nothing when the database says what the board already shows', async () => {
+        loaded([agentRow('scout', 's1', 1)], [spaceRow('s1', 0, 7)])
+        db.rows = { agents: [agentRow('scout', 's1', 1)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        const { agents, spaces } = useBoardStore.getState()
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents).toBe(agents)
+        expect(useBoardStore.getState().spaces).toBe(spaces)
+    })
+
+    it('reads once for two resyncs at the same time', async () => {
+        loaded([], [])
+        db.rows = { agents: [], spaces: [], space_members: [] }
+        await Promise.all([useBoardStore.getState().reconcileBoard(7), useBoardStore.getState().reconcileBoard(7)])
+        expect(db.fake.chainsOn('agents')).toHaveLength(1)
+    })
+
+    it('leaves a board that switched to another workspace during the read alone', async () => {
+        loaded([agentRow('elsewhere', 's8', 1, { workspace_id: 8 })], [])
+        db.rows = { agents: [agentRow('missed', 's1', 3)], spaces: [spaceRow('s1', 0, 7)], space_members: [] }
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['elsewhere'])
+        expect(useBoardStore.getState().spaces).toEqual([])
+    })
+
+    it('keeps the board as it is when the read fails', async () => {
+        loaded([agentRow('scout', 's1', 1)], [spaceRow('s1', 0, 7)])
+        db.refusing.add('agents')
+        await useBoardStore.getState().reconcileBoard(7)
+        expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['scout'])
     })
 })
 
@@ -523,10 +687,75 @@ describe('requestCreation', () => {
             expect(actions.installSharedAgentAction).toHaveBeenCalledTimes(1)
         })
 
+        it('draws the first Box on the grid when the workspace has none yet', () => {
+            useBoardStore.setState({ spaces: [] })
+            useBoardStore.getState().requestCreation(scratch, ADMIN)
+            expect(useBoardStore.getState().placement).toMatchObject({ source: { kind: 'scratch' }, labels: ['Scout'] })
+            expect(actions.createAgentWithSetupAction).not.toHaveBeenCalled()
+        })
+
         it('refuses a Box the caller only uses, even when asked for it', () => {
             useBoardStore.setState({ spaces: [space('used', 0, 7)] })
             useBoardStore.getState().requestCreation({ ...scratch, spaceId: 'used' }, MEMBER)
             expect(actions.createAgentWithSetupAction).not.toHaveBeenCalled()
         })
+    })
+})
+
+describe('markSessionsHandled', () => {
+    const sessions = [
+        { id: 'error', agentId: 'a1', status: 'error' },
+        { id: 'approval', agentId: 'a1', status: 'awaiting_approval' },
+        { id: 'working', agentId: 'a1', status: 'working' },
+    ] as ReturnType<typeof useBoardStore.getState>['sessions']
+    const statusOf = (id: string) => useBoardStore.getState().sessions.find(s => s.id === id)?.status
+
+    beforeEach(() => useBoardStore.setState({ sessions }))
+
+    it('puts aside every session that waits, never one back at work', () => {
+        useBoardStore.getState().markSessionsHandled(['error', 'approval', 'working'])
+        expect([statusOf('error'), statusOf('approval'), statusOf('working')]).toEqual(['idle', 'idle', 'working'])
+    })
+
+    it('leaves a session whose status is not among the ones asked', () => {
+        useBoardStore.getState().markSessionsHandled(['error', 'approval'], new Set(['error', 'awaiting_ack']))
+        expect([statusOf('error'), statusOf('approval')]).toEqual(['idle', 'awaiting_approval'])
+        expect(JSON.stringify(db.fake.chains)).toContain('awaiting_ack')
+        expect(JSON.stringify(db.fake.chains)).not.toContain('awaiting_approval')
+    })
+
+    it('puts aside a conversation of the Chief of Staff, which is not on the board, under the same guard', () => {
+        useBoardStore.getState().markSessionsHandled(['approval', 'chief'], new Set(['error', 'awaiting_ack']))
+        const write = JSON.stringify(db.fake.chains)
+        expect(write).toContain('chief')
+        expect(write).toContain('awaiting_ack')
+        expect(write).not.toContain('"approval"')
+        expect(statusOf('approval')).toBe('awaiting_approval')
+    })
+})
+
+describe('removeAgent', () => {
+    const session = (id: string, agentId: string) => ({ id, agentId, status: 'working' }) as never
+
+    it('drops the coworker and its conversations from the board before the deletion answers', () => {
+        actions.deleteAgentAction.mockReturnValue(new Promise(() => {}))
+        useBoardStore.setState({ agents: [agent('gone', 's1', 1, 1), agent('kept', 's1', 2, 1)], sessions: [session('a', 'gone'), session('b', 'kept')], selectedAgentId: 'gone' })
+
+        useBoardStore.getState().removeAgent('gone')
+
+        const state = useBoardStore.getState()
+        expect(actions.deleteAgentAction).toHaveBeenCalledWith('gone')
+        expect(state.agents.map(a => a.id)).toEqual(['kept'])
+        expect(state.sessions.map(s => s.id)).toEqual(['b'])
+        expect(state.selectedAgentId).toBeNull()
+    })
+
+    it('puts the coworker back when the deletion fails', async () => {
+        actions.deleteAgentAction.mockRejectedValue(new Error('refused'))
+        useBoardStore.setState({ agents: [agent('gone', 's1', 1, 1)], sessions: [session('a', 'gone')] })
+
+        useBoardStore.getState().removeAgent('gone')
+        await vi.waitFor(() => expect(useBoardStore.getState().agents.map(a => a.id)).toEqual(['gone']))
+        expect(useBoardStore.getState().sessions.map(s => s.id)).toEqual(['a'])
     })
 })

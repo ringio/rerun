@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { vi } from 'vitest'
@@ -7,10 +7,10 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-delegate-'))
 process.env.RERUN_API_KEY = ''
 
 type Child = { id: string; config: any; soul: string; env: Record<string, string> }
-type Script = { text?: string; error?: string; throws?: string; gate?: Promise<void> }
+type Script = { text?: string; error?: string; throws?: string; gate?: Promise<void>; reads?: string; writes?: string; spends?: number; recordsRun?: boolean }
 
 const runs = vi.hoisted(() => ({
-    started: [] as Array<{ child: Child; sessionId: string; prompt: string }>,
+    started: [] as Array<{ child: Child; sessionId: string; prompt: string; cwd: string; read?: string; runId?: string }>,
     script: (_prompt: string): Script => ({ text: 'done' }),
     active: 0,
     maxActive: 0,
@@ -18,8 +18,19 @@ const runs = vi.hoisted(() => ({
 
 vi.mock('../../runtime/loop.js', () => ({
     runAgent: async (child: Child, sessionId: string, prompt: string) => {
-        runs.started.push({ child, sessionId, prompt })
+        const { agentProcessEnv } = await import('../../agents/process-env.js')
+        const { filesystemTools } = await import('./filesystem.js')
         const script = runs.script(prompt)
+        const fs = filesystemTools({ agent: child } as any) as any
+        const read = script.reads ? String(await fs.fs_read.execute({ path: script.reads }, { toolCallId: 'r', messages: [] })) : undefined
+        if (script.writes) await fs.fs_write.execute({ path: script.writes, content: `written by ${child.id}` }, { toolCallId: 'w', messages: [] })
+        let runId: string | undefined
+        if (script.recordsRun || script.spends !== undefined) {
+            const { startRun, finishRun } = await import('../../db/repos/runs.js')
+            runId = (await startRun(child.id, sessionId)).id
+            if (script.spends !== undefined) await finishRun(child.id, runId, { inputTokens: 100, outputTokens: 20 }, 1, script.spends)
+        }
+        runs.started.push({ child, sessionId, prompt, cwd: agentProcessEnv(child as any).cwd, read, runId })
         if (script.throws) throw new Error(script.throws)
         runs.active += 1
         runs.maxActive = Math.max(runs.maxActive, runs.active)
@@ -41,8 +52,17 @@ const { beforeAll, beforeEach, describe, expect, it } = await import('vitest')
 const { migrate } = await import('../../db/migrate.js')
 const { listAgentIndex } = await import('../../db/repos/agents.js')
 const { agentConfigSchema } = await import('../../agents/types.js')
-const { agentDir } = await import('../../config/paths.js')
+const { agentDir, workspaceDir } = await import('../../config/paths.js')
 const { delegateTools } = await import('./delegate.js')
+const { listUsageRuns } = await import('../../db/repos/usage-runs.js')
+const { getRun, listRunsByAgent } = await import('../../db/repos/runs.js')
+
+const WHOLE_DAY = { from: '2000-01-01T00:00:00.000Z', to: '2999-01-01T00:00:00.000Z', limit: 1000 }
+
+async function bossRuns(runIds: Array<string | undefined>) {
+    const { runs: listed } = await listUsageRuns(['boss'], WHOLE_DAY)
+    return listed.filter(run => runIds.includes(run.id))
+}
 
 type Written = { type: string; id: string; data: { tasks: Array<{ status: string; title: string }> } }
 
@@ -98,6 +118,57 @@ describe('delegate_tasks', () => {
         expect(ctx.agent.config.selfImprovement.enabled).toBe(true)
     })
 
+    it('runs the child in the workspace of its caller, so a path its task names is the caller\'s file', async () => {
+        const { ctx } = ctxWith()
+        mkdirSync(resolve(workspaceDir('boss'), 'docs/contracts'), { recursive: true })
+        writeFileSync(resolve(workspaceDir('boss'), 'docs/contracts/BUILD-V2.md'), '# contracts')
+        runs.script = () => ({ text: 'done', reads: 'docs/contracts/BUILD-V2.md' })
+        await delegate(ctx, [{ task: 'Read docs/contracts/BUILD-V2.md first, then implement packages/brain' }])
+        expect(runs.started[0].cwd).toBe(workspaceDir('boss'))
+        expect(runs.started[0].read).toContain('# contracts')
+    })
+
+    it('leaves what the child wrote with its caller, and deletes only the child', async () => {
+        const { ctx } = ctxWith()
+        mkdirSync(workspaceDir('boss'), { recursive: true })
+        writeFileSync(resolve(workspaceDir('boss'), 'notes.md'), 'kept')
+        runs.script = () => ({ text: 'done', writes: 'packages/brain/index.ts' })
+        await delegate(ctx, [{ task: 'Implement packages/brain' }])
+        const { child } = runs.started[0]
+        expect(readFileSync(resolve(workspaceDir('boss'), 'packages/brain/index.ts'), 'utf8')).toBe(`written by ${child.id}`)
+        expect(readFileSync(resolve(workspaceDir('boss'), 'notes.md'), 'utf8')).toBe('kept')
+        expect(existsSync(agentDir(child.id))).toBe(false)
+        expect(workspaceDir(child.id)).toBe(resolve(agentDir(child.id), 'workspace'))
+    })
+
+    it('gives the caller its workspace back when the child fails to start', async () => {
+        const { ctx } = ctxWith()
+        mkdirSync(workspaceDir('boss'), { recursive: true })
+        writeFileSync(resolve(workspaceDir('boss'), 'notes.md'), 'kept')
+        runs.script = () => ({ throws: 'no model' })
+        await delegate(ctx, [{ task: 't' }])
+        const { child, cwd } = runs.started[0]
+        expect(cwd).toBe(workspaceDir('boss'))
+        expect(workspaceDir(child.id)).toBe(resolve(agentDir(child.id), 'workspace'))
+        expect(await listAgentIndex()).toEqual([])
+        expect(readFileSync(resolve(workspaceDir('boss'), 'notes.md'), 'utf8')).toBe('kept')
+    })
+
+    it('puts every parallel child in that same workspace', async () => {
+        const { ctx } = ctxWith()
+        runs.script = prompt => ({ text: 'done', writes: `${prompt}/out.md` })
+        await delegate(ctx, [{ task: 'a' }, { task: 'b' }, { task: 'c' }])
+        expect(new Set(runs.started.map(run => run.cwd))).toEqual(new Set([workspaceDir('boss')]))
+        for (const name of ['a', 'b', 'c']) expect(existsSync(resolve(workspaceDir('boss'), name, 'out.md'))).toBe(true)
+    })
+
+    it('tells the caller its sub-coworkers work on its own files', () => {
+        const { ctx } = ctxWith()
+        const { description } = delegateTools(ctx).delegate_tasks as { description: string }
+        expect(description).toContain('works in your workspace on the same files as you')
+        expect(description).not.toContain('shared space')
+    })
+
     it('makes the hub know the child as the coworker that delegated', async () => {
         const { ctx } = ctxWith()
         await delegate(ctx, [{ task: 't' }])
@@ -113,19 +184,24 @@ describe('delegate_tasks', () => {
         expect(runs.started[0].child.config.tools.paidData).toBe(true)
     })
 
-    it('hands the child the shared tools even when the parent has them off', async () => {
-        const { ctx } = ctxWith()
-        ctx.agent.config.tools.shared = false
-        await delegate(ctx, [{ task: 't' }])
-        expect(runs.started[0].child.config.tools.shared).toBe(true)
-        expect(ctx.agent.config.tools.shared).toBe(false)
-    })
-
     it('pins no connection when the parent resolved none', async () => {
         const { ctx } = ctxWith()
         ctx.agent.resolved = {}
         await delegate(ctx, [{ task: 't' }])
         expect(runs.started[0].child.config.connectionId).toBeNull()
+    })
+
+    it('runs the child at the effort of the turn that started it', async () => {
+        const { ctx } = ctxWith({ effort: 'high' })
+        await delegate(ctx, [{ task: 't' }])
+        expect(runs.started[0].child.config.effort).toBe('high')
+    })
+
+    it('leaves out the parent\'s saved effort when the turn runs without one', async () => {
+        const { ctx } = ctxWith()
+        ctx.agent.config.effort = 'high'
+        await delegate(ctx, [{ task: 't' }])
+        expect(runs.started[0].child.config.effort).toBeNull()
     })
 
     it('puts the context above the task behind a separator', async () => {
@@ -177,11 +253,37 @@ describe('delegate_tasks', () => {
     it('starts nothing when the calling run is already stopped', async () => {
         const parent = new AbortController()
         parent.abort()
-        const { ctx } = ctxWith({ abortSignal: parent.signal })
+        const { ctx, writes } = ctxWith({ abortSignal: parent.signal })
         expect(await delegate(ctx, [{ task: 'a' }, { task: 'b' }])).toBe(
             '## Task 1 — a\n(not started: the calling run was stopped)\n\n## Task 2 — b\n(not started: the calling run was stopped)',
         )
         expect(runs.started).toHaveLength(0)
+        expect(writes.at(-1)?.data.tasks.map(t => t.status)).toEqual(['stopped', 'stopped'])
+    })
+
+    it('shows every task as stopped when the calling run is stopped, started or not', async () => {
+        const gate = new Promise<void>(() => {})
+        runs.script = () => ({ text: 'ok', gate })
+        const parent = new AbortController()
+        const { ctx, writes } = ctxWith({ abortSignal: parent.signal })
+        const pending = delegate(ctx, Array.from({ length: 15 }, (_, i) => ({ task: `task ${i}` })))
+        await vi.waitFor(() => expect(runs.started).toHaveLength(4))
+        parent.abort()
+        await pending
+        expect(runs.started).toHaveLength(4)
+        expect(writes.at(-1)?.data.tasks.map(t => t.status)).toEqual(new Array(15).fill('stopped'))
+    })
+
+    it('keeps a task that failed on its own as an error when the calling run is stopped', async () => {
+        const gate = new Promise<void>(() => {})
+        runs.script = prompt => (prompt === 'bad' ? { throws: 'model exploded' } : { text: 'ok', gate })
+        const parent = new AbortController()
+        const { ctx, writes } = ctxWith({ abortSignal: parent.signal })
+        const pending = delegate(ctx, [{ task: 'bad' }, { task: 'long' }])
+        await vi.waitFor(() => expect(writes.at(-1)?.data.tasks.map(t => t.status)).toEqual(['error', 'running']))
+        parent.abort()
+        await pending
+        expect(writes.at(-1)?.data.tasks.map(t => t.status)).toEqual(['error', 'stopped'])
     })
 
     it('falls back on the tool call signal when the run has none', async () => {
@@ -218,6 +320,34 @@ describe('delegate_tasks', () => {
         expect(writes.every(w => w.type === 'data-delegate' && w.id === 'call-1')).toBe(true)
         expect(writes[0].data.tasks).toEqual([expect.objectContaining({ status: 'queued', title: 'a'.repeat(60) })])
         expect(writes.at(-1)?.data.tasks[0].status).toBe('done')
+    })
+
+    it('keeps the spend of every child in Usage under the coworker that delegated', async () => {
+        runs.script = prompt => ({ text: 'ok', spends: prompt === 'a' ? 1_250_000 : 400_000 })
+        const { ctx } = ctxWith()
+        await delegate(ctx, [{ task: 'a' }, { task: 'b' }])
+        const runIds = runs.started.map(run => run.runId)
+        for (const { child } of runs.started) expect(existsSync(agentDir(child.id))).toBe(false)
+        const kept = await bossRuns(runIds)
+        expect(kept).toHaveLength(2)
+        for (const run of kept) expect(run).toMatchObject({ agentId: 'boss', status: 'done', inputTokens: 100, outputTokens: 20, starterKind: 'coworker', starterId: 'boss' })
+        expect(kept.map(run => run.costMicros ?? 0).sort((a, b) => a - b)).toEqual([400_000, 1_250_000])
+        for (const id of runIds) expect((await getRun('boss', id!))?.triggerSource).toBe('delegate')
+        const ownRuns = await listRunsByAgent('boss', { limit: 200 })
+        expect(ownRuns.filter(run => runIds.includes(run.id))).toEqual([])
+    })
+
+    it('ends the run of a child stopped with its caller, instead of leaving it running under the caller', async () => {
+        runs.script = () => ({ text: 'ok', gate: new Promise<void>(() => {}), recordsRun: true })
+        const parent = new AbortController()
+        const { ctx } = ctxWith({ abortSignal: parent.signal })
+        const pending = delegate(ctx, [{ task: 'long' }])
+        await vi.waitFor(() => expect(runs.started).toHaveLength(1))
+        parent.abort()
+        await pending
+        const [kept] = await bossRuns([runs.started[0].runId])
+        expect(kept.status).toBe('cancelled')
+        expect(kept.finishedAt).not.toBeNull()
     })
 
     it('says so when a child returns no text', async () => {

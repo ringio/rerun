@@ -1,12 +1,23 @@
+import { visibleSpaceIds } from '@/app/api/_auth/access'
+import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { requireWorkspaceConnection } from '@/app/api/_auth/workspace-target'
-import { NoEngineError } from '@/app/api/_services/workspace-engine.service'
+import { syncCoworkerBoxes } from '@/app/api/_services/coworker-box.service'
+import { getWorkspaceConnection, NoEngineError } from '@/app/api/_services/workspace-engine.service'
 import * as engine from '@/lib/engine/client'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { listBrainProposalsAction, loadBrainAction } from './brain.actions'
+import { createBrainSkillAction, listBrainProposalsAction, listBrainSkillsAction, loadBrainAction, saveBrainPageAction, setBrainFilesMetaAction, setBrainSkillAudienceAction, setCoworkerUsesBrainSkillAction, shareSkillToBrainAction } from './brain.actions'
+import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { listWorkspaceTablesAction } from './workspace-db.actions'
 import { listWorkspaceFilesAction } from './workspace-file.actions'
 
 vi.mock('@/app/api/_auth/ownership', () => ({ requireWorkspaceContext: vi.fn() }))
+vi.mock('@/lib/brand/workspace', () => ({ workspaceBrand: async () => ({ name: 'Nordlys' }) }))
+vi.mock('@/app/api/_auth/access', () => ({ actorFromContext: (ctx: unknown) => ctx, visibleSpaceIds: vi.fn(), manageableSpaceIds: vi.fn() }))
+vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn() }))
+vi.mock('@/app/api/_services/coworker-box.service', () => ({ syncCoworkerBoxes: vi.fn() }))
+const rows = vi.hoisted(() => ({ spaces: [] as unknown[], agents: [] as unknown[] }))
+vi.mock('@/supabase/supabase-helpers', () => ({ selectMany: async (_client: unknown, table: string) => ({ data: table === 'spaces' ? rows.spaces : rows.agents }) }))
+vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => ({}) }))
 vi.mock('@/app/api/_auth/workspace-target', () => ({ requireWorkspaceConnection: vi.fn() }))
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ NoEngineError: class NoEngineError extends Error {}, getWorkspaceConnection: vi.fn() }))
 vi.mock('@/app/api/_services/file.service', () => ({ saveTextFile: vi.fn() }))
@@ -20,8 +31,19 @@ vi.mock('@/lib/engine/client', () => ({
         }
     },
     SPACE_DATA_BASE: '/shared/db',
+    SHARED_FILES_BASE: '/shared/files',
     countBrainProposals: vi.fn(),
     listBrainPages: vi.fn(),
+    listBrainFileMeta: vi.fn(),
+    listBrainSkills: vi.fn(async () => []),
+    readBrainSkill: vi.fn(),
+    createBrainSkill: vi.fn(),
+    setBrainSkillAudience: vi.fn(),
+    shareSkillToBrain: vi.fn(),
+    supportsBrainSkillAudience: vi.fn(async () => true),
+    setBrainFileMeta: vi.fn(),
+    writeBrainPage: vi.fn(),
+    setBrainPageMeta: vi.fn(),
     listBrainProposals: vi.fn(),
     listDbTables: vi.fn(),
     listFiles: vi.fn(),
@@ -86,5 +108,170 @@ describe('a workspace with a machine', () => {
         await expect(loadBrainAction()).rejects.toThrow('fetch failed')
         await expect(listWorkspaceTablesAction()).resolves.toEqual({ success: false, error: 'Could not reach the machine of this workspace.', code: 'workspaceMachineUnreachable' })
         await expect(listWorkspaceFilesAction()).rejects.toThrow('fetch failed')
+    })
+})
+
+describe('the Boxes the Brain files under', () => {
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(requireWorkspaceConnection).mockResolvedValue(conn)
+        vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: 7 }, userId: 'u1', userEmail: 'theo@example.com', supabase: {} } as never)
+        vi.mocked(engine.listBrainPages).mockResolvedValue([])
+        vi.mocked(engine.countBrainProposals).mockResolvedValue(0)
+        rows.spaces = [
+            { id: 'b2', name: 'Support', sidebar_order: 2, created_at: '2026-01-02' },
+            { id: 'b1', name: ' ', sidebar_order: 1, created_at: '2026-01-01' },
+            { id: 'hidden', name: 'Board', sidebar_order: 0, created_at: '2026-01-01' },
+        ]
+        rows.agents = [
+            { id: 'a1', name: 'Lead Finder', handle: 'lead-finder', space_id: 'b1', engine_agent_id: 'e1' },
+            { id: 'a2', name: 'CFO', handle: 'cfo', space_id: 'hidden', engine_agent_id: 'e2' },
+        ]
+    })
+
+    it('lists only the Boxes the person can open, in the sidebar order, and sends the engine the coworkers\' Boxes', async () => {
+        vi.mocked(visibleSpaceIds).mockResolvedValue(new Set(['b1', 'b2']))
+        vi.mocked(engine.listBrainFileMeta).mockResolvedValue([{ path: 'deck.pdf', kind: 'file', tags: ['acme'], createdBy: 'user:theo', spaceId: 'b1', createdAt: '2026-01-01' }])
+        await expect(loadBrainAction()).resolves.toEqual({
+            available: true,
+            pages: [],
+            openProposals: 0,
+            boxes: [
+                { id: 'b1', name: null },
+                { id: 'b2', name: 'Support' },
+            ],
+            coworkers: [{ id: 'a1', name: 'Lead Finder', handle: 'lead-finder', spaceId: 'b1' }],
+            files: [{ path: 'deck.pdf', kind: 'file', tags: ['acme'], createdBy: 'user:theo', spaceId: 'b1', createdAt: '2026-01-01' }],
+            skills: [],
+            skillsAvailable: true,
+            audienceAvailable: true,
+        })
+        expect(syncCoworkerBoxes).toHaveBeenCalledWith(7)
+    })
+
+    it('reads the skills of an engine from before them as none, and not to be written', async () => {
+        vi.mocked(visibleSpaceIds).mockResolvedValue('all')
+        vi.mocked(engine.listBrainSkills).mockRejectedValueOnce(new engine.EngineRequestError('rerun-engine GET /brain/skills failed: 404', 404))
+        expect(await loadBrainAction()).toMatchObject({ available: true, skills: [], skillsAvailable: false })
+        vi.mocked(engine.listBrainSkills).mockRejectedValueOnce(new engine.EngineRequestError('rerun-engine GET /brain/skills failed: 404', 404))
+        expect(await listBrainSkillsAction()).toMatchObject({ available: false, skills: [] })
+    })
+
+    it('names the skill already in the Brain when a new one takes its name', async () => {
+        vi.mocked(getWorkspaceConnection).mockResolvedValueOnce(conn)
+        vi.mocked(engine.createBrainSkill).mockRejectedValue(new engine.EngineRequestError('rerun-engine POST /brain/skills failed: 409', 409))
+        await expect(createBrainSkillAction({ name: 'Weekly report', description: '', body: 'Steps.' })).resolves.toMatchObject({ ok: false, code: 'brainSkillExists', params: { name: 'Weekly report' } })
+        expect(engine.createBrainSkill).toHaveBeenCalledWith(conn, { name: 'Weekly report', description: '', body: 'Steps.', author: 'user:theo@example.com' })
+    })
+
+    it('signs what the team of the organization writes with its brand', async () => {
+        vi.mocked(requireWorkspaceContext).mockResolvedValueOnce({ userId: 'staff', userEmail: 'solveig@nordlys.test', organizationStaff: true, workspace: { id: 7 } } as never)
+        vi.mocked(getWorkspaceConnection).mockResolvedValueOnce(conn)
+        vi.mocked(engine.createBrainSkill).mockResolvedValue({} as never)
+        await createBrainSkillAction({ name: 'Weekly report', description: '', body: 'Steps.' })
+        expect(vi.mocked(engine.createBrainSkill).mock.lastCall?.[1]).toMatchObject({ author: 'user:Nordlys' })
+    })
+
+    it('reads the files of an engine from before filing as unfiled', async () => {
+        vi.mocked(visibleSpaceIds).mockResolvedValue('all')
+        vi.mocked(engine.listBrainFileMeta).mockRejectedValue(new engine.EngineRequestError('failed: 404', 404))
+        const overview = await loadBrainAction()
+        expect(overview).toMatchObject({ available: true, files: [] })
+        expect(overview.available && overview.boxes.map(box => box.id)).toEqual(['hidden', 'b1', 'b2'])
+    })
+
+    it('files an import as the person who made it', async () => {
+        vi.mocked(engine.setBrainFileMeta).mockResolvedValue([])
+        await expect(setBrainFilesMetaAction({ paths: ['brand-kit', 'brand-kit/logo.svg'], tags: ['brand'], spaceId: 'b2' })).resolves.toEqual({ ok: true, value: [] })
+        expect(engine.setBrainFileMeta).toHaveBeenCalledWith(undefined, { paths: ['brand-kit', 'brand-kit/logo.svg'], tags: ['brand'], spaceId: 'b2', author: 'user:theo@example.com' })
+    })
+})
+
+describe('a page written from the Brain', () => {
+    const input = { title: 'Launch post ideas', type: 'note' as const, content: '', sources: [], baseHash: null }
+    const written = { page: { slug: 'launch-post-ideas', spaceId: null }, revisions: [] } as never
+    const filed = { page: { slug: 'launch-post-ideas', spaceId: 'b2' }, revisions: [] } as never
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: 7 }, userId: 'u1', userEmail: 'theo@example.com', supabase: {} } as never)
+        vi.mocked(getWorkspaceConnection).mockResolvedValue(conn)
+        vi.mocked(engine.writeBrainPage).mockResolvedValue(written)
+        vi.mocked(engine.setBrainPageMeta).mockResolvedValue(filed)
+    })
+
+    it('is filed under the Box it was started in', async () => {
+        await expect(saveBrainPageAction('launch-post-ideas', input, { spaceId: 'b2' })).resolves.toEqual({ ok: true, detail: filed })
+        expect(engine.writeBrainPage).toHaveBeenCalledWith(conn, 'launch-post-ideas', { ...input, author: 'user:theo@example.com' })
+        expect(engine.setBrainPageMeta).toHaveBeenCalledWith(conn, 'launch-post-ideas', { spaceId: 'b2' })
+    })
+
+    it('files nothing when it was started for everyone', async () => {
+        await expect(saveBrainPageAction('launch-post-ideas', input)).resolves.toEqual({ ok: true, detail: written })
+        expect(engine.setBrainPageMeta).not.toHaveBeenCalled()
+    })
+
+    it('stays written, under Everyone, when its filing fails', async () => {
+        vi.mocked(engine.setBrainPageMeta).mockRejectedValue(new engine.EngineRequestError('rerun-engine PATCH failed: 500', 500))
+        await expect(saveBrainPageAction('launch-post-ideas', input, { spaceId: 'b2' })).resolves.toEqual({ ok: true, detail: written })
+    })
+})
+
+describe('who uses a skill of the Brain', () => {
+    const skill = (audience: unknown) => ({ slug: 'planning-qc', name: 'Planning QC', description: '', body: 'Steps.', files: [], author: null, addedAt: '2026-01-01', updatedAt: '2026-01-01', audience }) as never
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        vi.mocked(requireWorkspaceConnection).mockResolvedValue(conn)
+        vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: 7 }, userId: 'u1', userEmail: 'theo@example.com', supabase: {} } as never)
+        vi.mocked(visibleSpaceIds).mockResolvedValue(new Set(['b1', 'b2']))
+        vi.mocked(engine.supportsBrainSkillAudience).mockResolvedValue(true)
+        rows.spaces = [
+            { id: 'b1', name: 'Site', sidebar_order: 1, created_at: '2026-01-01' },
+            { id: 'b2', name: 'Office', sidebar_order: 2, created_at: '2026-01-01' },
+            { id: 'hidden', name: 'Board', sidebar_order: 0, created_at: '2026-01-01' },
+        ]
+        rows.agents = [
+            { id: 'a1', name: 'Beck', handle: 'beck', space_id: 'b1', engine_agent_id: 'e1' },
+            { id: 'a2', name: 'CFO', handle: 'cfo', space_id: 'hidden', engine_agent_id: 'e2' },
+            { id: 'a3', name: 'Assistant', handle: 'assistant', space_id: 'b2', engine_agent_id: 'e3' },
+        ]
+    })
+
+    it('hands the screen the audience in the hub ids', async () => {
+        vi.mocked(engine.listBrainSkills).mockResolvedValueOnce([skill({ boxes: ['b1'], coworkers: ['e3', 'e-gone'] })])
+        expect((await listBrainSkillsAction())?.skills[0].audience).toEqual({ boxes: ['b1'], coworkers: ['a3'] })
+    })
+
+    it('keeps the Boxes and coworkers the person cannot see when they save it', async () => {
+        vi.mocked(engine.readBrainSkill).mockResolvedValue(skill({ boxes: ['hidden'], coworkers: ['e2', 'e1'] }))
+        vi.mocked(engine.setBrainSkillAudience).mockImplementation(async (_conn, _slug, audience) => skill(audience))
+        const result = await setBrainSkillAudienceAction('planning-qc', { boxes: ['b2'], coworkers: [] })
+        expect(engine.setBrainSkillAudience).toHaveBeenCalledWith(conn, 'planning-qc', { boxes: ['b2', 'hidden'], coworkers: ['e2'] })
+        expect(result).toMatchObject({ ok: true, skill: { audience: { boxes: ['b2', 'hidden'], coworkers: ['a2'] } } })
+    })
+
+    it('refuses on a machine from before the audience', async () => {
+        vi.mocked(engine.supportsBrainSkillAudience).mockResolvedValue(false)
+        expect(await setBrainSkillAudienceAction('planning-qc', null)).toMatchObject({ ok: false, code: 'brainSkillAudienceOutdated' })
+        expect(engine.setBrainSkillAudience).not.toHaveBeenCalled()
+    })
+
+    it('adds a coworker by name from its Skills tab, and refuses to remove one its Box gives it to', async () => {
+        vi.mocked(resolveAgentTarget).mockResolvedValue({ conn, engineAgentId: 'e3' } as never)
+        vi.mocked(engine.listBrainSkills).mockResolvedValue([skill({ boxes: ['b1'], coworkers: [] })])
+        vi.mocked(engine.readBrainSkill).mockResolvedValue(skill({ boxes: ['b1'], coworkers: [] }))
+        vi.mocked(engine.setBrainSkillAudience).mockImplementation(async (_conn, _slug, audience) => skill(audience))
+        expect(await setCoworkerUsesBrainSkillAction('a3', 'planning-qc', true)).toMatchObject({ ok: true, skill: { audience: { boxes: ['b1'], coworkers: ['a3'] } } })
+        expect(resolveAgentTarget).toHaveBeenCalledWith('a3', 'manage')
+        expect(await setCoworkerUsesBrainSkillAction('a1', 'planning-qc', false)).toMatchObject({ ok: false, code: 'brainSkillComesWithBox' })
+    })
+
+    it('shares a coworker skill with the audience chosen, in the engine ids', async () => {
+        vi.mocked(resolveAgentTarget).mockResolvedValue({ conn, engineAgentId: 'e1' } as never)
+        vi.mocked(engine.shareSkillToBrain).mockImplementation(async (_conn, _agent, _slug, _author, audience) => skill(audience))
+        const result = await shareSkillToBrainAction('a1', 'planning-qc', { boxes: [], coworkers: ['a1', 'a3'] })
+        expect(engine.shareSkillToBrain).toHaveBeenCalledWith(conn, 'e1', 'planning-qc', 'agent:beck', { boxes: [], coworkers: ['e1', 'e3'] })
+        expect(result).toMatchObject({ ok: true, skill: { audience: { boxes: [], coworkers: ['a1', 'a3'] } } })
     })
 })

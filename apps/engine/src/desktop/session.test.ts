@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
     spawns: [] as Array<{ command: string; args: string[]; env: Record<string, string> }>,
     children: [] as unknown[],
     displays: {} as Record<string, string | null>,
+    foreignDisplays: new Set<string>(),
     displayHolds: 0,
     binaries: true,
     panels: false,
@@ -14,6 +15,9 @@ const state = vi.hoisted(() => ({
     vncUp: true,
     portTaken: false,
     vncLingerMs: 0,
+    brand: { name: 'Rerun', whiteLabel: false, supportEmail: null, color: null as string | null, iconUrl: null },
+    brandListeners: [] as Array<(brand: unknown) => void>,
+    drawFails: false,
 }))
 
 function fakeChild(): FakeChild {
@@ -59,8 +63,10 @@ vi.mock('node:net', () => ({
 vi.mock('../tools/virtual-display.js', () => ({
     holdDisplay: async (agentId: string) => {
         state.displayHolds++
+        const display = agentId in state.displays ? state.displays[agentId] : ':42'
         return {
-            display: agentId in state.displays ? state.displays[agentId] : ':42',
+            display,
+            startedByEngine: display !== null && !state.foreignDisplays.has(display),
             release: () => {
                 state.displayHolds--
             },
@@ -68,6 +74,20 @@ vi.mock('../tools/virtual-display.js', () => ({
     },
 }))
 vi.mock('../lib/logger.js', () => ({ logger: { info() {}, warn() {} } }))
+vi.mock('../brand/brand.js', () => ({
+    boxBrand: () => state.brand,
+    refreshBrand: async () => {},
+    onBrandChange: (listener: (brand: unknown) => void) => state.brandListeners.push(listener),
+}))
+vi.mock('./look.js', () => ({
+    DESKTOP_ASSETS_DIR: '/opt/rerun/apps/engine/assets/desktop',
+    GROUND: '#0a0a0a',
+    desktopLook: async (brand: typeof state.brand) => {
+        if (!brand.whiteLabel) return { wallpaper: '/opt/rerun/apps/engine/assets/desktop/wallpaper.png', iconsDir: '/opt/rerun/apps/engine/assets/desktop/icons', accent: '#4d34f7' }
+        if (state.drawFails) return { wallpaper: null, iconsDir: '/opt/rerun/apps/engine/assets/desktop/icons', accent: brand.color ?? '#3a3a3a' }
+        return { wallpaper: `/tmp/rerun-desktop/look-${brand.name}/wallpaper.png`, iconsDir: `/tmp/rerun-desktop/look-${brand.name}/icons`, accent: brand.color ?? '#3a3a3a' }
+    },
+}))
 
 const { afterEach, beforeEach, describe, expect, it } = await import('vitest')
 
@@ -82,6 +102,7 @@ beforeEach(() => {
     state.spawns.length = 0
     state.children.length = 0
     state.displays = { a1: ':42', a2: ':43' }
+    state.foreignDisplays = new Set()
     state.displayHolds = 0
     state.binaries = true
     state.panels = false
@@ -89,6 +110,9 @@ beforeEach(() => {
     state.vncUp = true
     state.portTaken = false
     state.vncLingerMs = 0
+    state.brand = { name: 'Rerun', whiteLabel: false, supportEmail: null, color: null, iconUrl: null }
+    state.brandListeners = []
+    state.drawFails = false
     vi.stubEnv('PATH', '/usr/bin')
     vi.stubEnv('RERUN_DESKTOP', 'on')
     vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
@@ -110,6 +134,13 @@ describe('desktop session', () => {
         expect(state.spawns[1]!.args).toEqual(expect.arrayContaining(['-display', ':42', '-localhost', '-rfbport', '5942']))
         expect(state.spawns[0]!.env.DISPLAY).toBe(':42')
         expect(session.runningDesktops()).toEqual([{ agentId: 'a1', viewers: 0, dock: false }])
+    })
+
+    // A double-click on the screen would otherwise replace what the person copied on their own computer (RER-486).
+    it('sends the viewer what is copied on the screen, not what is only selected there', async () => {
+        const session = await freshModule()
+        await session.ensureDesktop('a1')
+        expect(state.spawns.find(s => s.command === 'x11vnc')!.args).toContain('-noprimary')
     })
 
     it('starts the screen processes without the engine configuration', async () => {
@@ -278,6 +309,43 @@ describe('desktop session', () => {
         expect(session.runningDesktops()).toEqual([{ agentId: 'a1', viewers: 0, dock: true }])
     })
 
+    it('wears the brand of an organization, and never Rerun when its picture could not be drawn', async () => {
+        state.panels = true
+        state.brand = { name: 'Northwind', whiteLabel: true, supportEmail: null, color: '#0ea5e9', iconUrl: null }
+        const session = await freshModule()
+        await session.ensureDesktop('a1')
+        expect(state.spawns[0]).toMatchObject({ command: 'hsetroot', args: ['-cover', '/tmp/rerun-desktop/look-Northwind/wallpaper.png'] })
+
+        state.drawFails = true
+        state.brand = { ...state.brand, name: 'Aurora' }
+        await session.ensureDesktop('a2')
+        expect(state.spawns.filter(s => s.command === 'hsetroot').at(-1)!.args).toEqual(['-solid', '#0a0a0a'])
+    })
+
+    it('takes a new brand on while the screen is open, without starting it again', async () => {
+        state.panels = true
+        const session = await freshModule()
+        await session.ensureDesktop('a1')
+        await session.ensureDesktop('a2')
+        const before = state.spawns.length
+        const children = state.children as FakeChild[]
+
+        state.brand = { name: 'Northwind', whiteLabel: true, supportEmail: null, color: '#0ea5e9', iconUrl: null }
+        for (const listener of state.brandListeners) listener(state.brand)
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(state.brandListeners).toHaveLength(1)
+        expect(state.spawns.slice(before).map(s => [s.command, s.env.DISPLAY, ...s.args])).toEqual([
+            ['hsetroot', ':42', '-cover', '/tmp/rerun-desktop/look-Northwind/wallpaper.png'],
+            ['hsetroot', ':43', '-cover', '/tmp/rerun-desktop/look-Northwind/wallpaper.png'],
+        ])
+        expect(children.slice(0, 10).map(child => child.signals)).toEqual([[], [], [], ['SIGUSR1'], [], [], [], [], ['SIGUSR1'], []])
+        expect(session.runningDesktops()).toEqual([
+            { agentId: 'a1', viewers: 0, dock: true },
+            { agentId: 'a2', viewers: 0, dock: true },
+        ])
+    })
+
     it('stays up when the wallpaper is painted or the dock dies, and then says it has no dock', async () => {
         state.panels = true
         const session = await freshModule()
@@ -289,6 +357,21 @@ describe('desktop session', () => {
         expect(killed()).toEqual([false, false, false, false, false])
         await session.stopDesktop('a1')
         expect(killed()).toEqual([false, true, true, true, true])
+    })
+
+    // A desktop session on :0 runs its own window manager: a second one exits at once and the screen went with it.
+    it('only serves a screen it did not start, leaving its wallpaper, window manager and panels alone', async () => {
+        state.panels = true
+        state.displays = { a1: ':0' }
+        state.foreignDisplays = new Set([':0'])
+        const session = await freshModule()
+        expect(await session.ensureDesktop('a1')).toEqual({ display: ':0', vncPort: 5900 })
+        expect(state.spawns.map(s => s.command)).toEqual(['x11vnc'])
+        expect(session.runningDesktops()).toEqual([{ agentId: 'a1', viewers: 0, dock: false }])
+
+        for (const listener of state.brandListeners) listener({ ...state.brand, name: 'Northwind', whiteLabel: true })
+        await vi.advanceTimersByTimeAsync(0)
+        expect(state.spawns.map(s => s.command)).toEqual(['x11vnc'])
     })
 
     it('counts the viewers of one screen', async () => {

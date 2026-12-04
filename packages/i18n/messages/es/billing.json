@@ -7,98 +7,47 @@
         },
         "yourRenewal": "tu renovación",
         "status": {
-            "paymentFailed": "Pago fallido",
-            "ends": "Termina el {date}",
-            "ending": "Por terminar",
-            "monthlyFrom": "Mensual desde el {date}",
-            "active": "Activo"
-        },
-        "summary": {
-            "monthlyRenews": "Coworkers ilimitados · facturación mensual · se renueva el {renewal}",
-            "monthlyEnds": "Coworkers ilimitados · facturación mensual · termina el {renewal}",
-            "yearlyRenews": "Coworkers ilimitados · facturación anual · se renueva el {renewal}",
-            "yearlyEnds": "Coworkers ilimitados · facturación anual · termina el {renewal}"
+            "ends": "Termina el {date}"
         },
         "success": {
             "done": "Listo",
-            "paymentReceivedTitle": "Pago recibido",
-            "paymentReceivedBody": "Tu tarjeta está actualizada y Pro vuelve a estar activo.",
             "backOnTitle": "Pro vuelve a estar activo",
             "backOnBody": "Tu plan se renueva el {date}."
         },
-        "cardUpdated": "Tarjeta actualizada",
         "acceptTerms": "Primero acepta las condiciones",
         "pleaseWait": "Espera un momento",
         "nextInvoice": "Próxima factura",
         "overview": {
-            "keepYearlyFailed": "No se pudo mantener tu plan anual",
-            "billed": "Facturación",
-            "billedYearly": "Anual, impuestos incluidos",
-            "billedMonthly": "Mensual, impuestos incluidos",
-            "from": "Desde el {date}",
-            "monthlyPrice": "Mensual · {price}",
             "title": "Facturación",
-            "update": "Cambiar",
             "invoices": "Facturas",
             "viewAll": "Ver todas",
             "creditUsage": "Uso de créditos",
-            "creditsLeft": "Quedan {credits}",
-            "keepYearly": "Mantener mi plan anual",
-            "switchHint": "Cambia la facturación para ver el nuevo precio.",
-            "cancelPlan": "Cancelar plan"
+            "creditsLeft": "Quedan {credits}"
         },
         "change": {
-            "planLabel": "Coworkers ilimitados{slots}",
-            "switchScheduledTitle": "Cambio programado",
-            "switchScheduledBody": "Tu plan anual sigue hasta su fin. La facturación mensual empieza el {date}.",
             "changeScheduledTitle": "Cambio programado",
-            "changeScheduledBody": "Mantienes {current} hasta el {renewal} y luego {next} por {price}.",
-            "planUpdatedTitle": "Plan actualizado",
-            "planUpdatedBodyMonthly": "{plan}, facturación mensual. Tu recibo llegará por email.",
-            "planUpdatedBodyYearly": "{plan}, facturación anual. Tu recibo llegará por email.",
-            "switchToMonthly": "Pasar a mensual",
             "changeToSlots": "Cambiar a {count, plural, one {<n></n> plaza de {provider}} other {<n></n> plazas de {provider}}}",
             "changeAppSlots": "Cambiar tus plazas de apps",
-            "switchToYearly": "Pasar a anual",
-            "proLineMonthly": "Pro · {plan}, mensual",
-            "proLineYearly": "Pro · {plan}, anual",
-            "unusedTimeMonthly": "Tiempo sin usar de tu plan mensual",
-            "unusedTimeYearly": "Tiempo sin usar de tu plan anual",
             "dueTodayTaxIncluded": "A pagar hoy, impuestos incluidos",
             "from": "Desde el {date}",
             "until": "Hasta el {date}",
-            "monthlyFrom": "Mensual · <price></price>",
             "keepMyPlan": "Mantener mi plan",
             "confirmAndPay": "Confirmar y pagar",
-            "switchOn": "Cambiar el {date}",
             "scheduleFor": "Programar para el {date}",
-            "billedNowSlots": "Las nuevas plazas se cobran ahora. La facturación mensual empieza el {date}.",
-            "slotsReady": "Las nuevas plazas están listas en cuanto se procese el pago.",
-            "yearlyStarts": "Tu plan anual empieza en cuanto se procese el pago.",
             "nothingToday": "Hoy no se cobra nada."
         },
         "cancelPending": {
             "endOfPeriod": "el fin de tu periodo",
-            "resumeFailed": "No se pudo reanudar tu plan",
-            "title": "Pro termina el {date}",
-            "body": "Tus coworkers siguen funcionando hasta entonces. Después, el workspace se pausa y sus datos se guardan 90 días.",
-            "none": "Ninguna",
-            "resume": "Reanudar Pro",
-            "footnote": "Al reanudar mantienes tu plan y se cobran {price} el {date}."
+            "resumeFailed": "No se pudo reanudar tu plan"
         },
         "card": {
-            "notSaved": "No se pudo guardar tu tarjeta",
-            "title": "Actualiza tu tarjeta",
-            "save": "Guardar tarjeta",
-            "footnote": "Tus próximas facturas se cobran en esta tarjeta."
+            "notSaved": "No se pudo guardar tu tarjeta"
         },
         "pastDue": {
             "declinedOn": "Tu pago de {amount} del {date} fue rechazado.",
-            "declined": "Tu pago de {amount} fue rechazado.",
             "lastDeclined": "Tu último pago fue rechazado.",
             "paused": "Tu workspace está en pausa y vuelve en cuanto se procese el pago.",
             "keepRunning": "Págalo ahora para que tu workspace siga funcionando.",
-            "ctaAmount": "Actualizar tarjeta y pagar {amount}",
             "cta": "Actualizar tarjeta y pagar"
         },
         "invoices": {
@@ -115,7 +64,7 @@
         "credit": {
             "addedTitle": "Créditos añadidos",
             "addedBody": "{count, plural, one {# crédito está} other {# créditos están}} en tu workspace. No caducan nunca, y tus coworkers retoman donde se quedaron.",
-            "title": "Comprar créditos de Rerun",
+            "title": "Comprar créditos de {brand}",
             "eachPack": "Cada pack añade {count, plural, one {# crédito} other {# créditos}} por {price}, en un solo pago. No caducan nunca.",
             "packs": "{count, plural, one {# pack} other {# packs}}",
             "packCredits": "{count, plural, one {# crédito} other {# créditos}}, sin caducidad",
@@ -126,12 +75,60 @@
             "payOnStripe": "Pagar en Stripe",
             "chargedOnce": "Se cobra una sola vez a esta tarjeta.",
             "checkoutFootnote": "Pagas en una página segura de Stripe y luego vuelves aquí."
+        },
+        "referrals": {
+            "title": "Invita a un amigo",
+            "pitch": "Cuando un amigo se suscribe con tu enlace, los dos tienen un mes gratis.",
+            "linkLabel": "Tu enlace de invitación",
+            "copy": "Copiar",
+            "copied": "Copiado",
+            "capped": "Ganaste los {cap} meses. Tu enlace sigue regalando un mes a tus amigos.",
+            "freeMonths": "Meses gratis",
+            "monthsOf": "{earned} de {cap}",
+            "progressLabel": "{earned} de {cap} meses gratis ganados",
+            "firstPayment": "Se aplica en tu primer pago",
+            "friends": "Amigos",
+            "empty": "Aquí aparecen los amigos que se registran con tu enlace.",
+            "more": "+{count} más",
+            "loadFailed": "No se pudieron cargar tus invitaciones.",
+            "status": {
+                "subscribed": "+1 mes",
+                "trial": "Prueba",
+                "signed_up": "Registrado",
+                "canceled": "Cancelado"
+            }
+        }
+    },
+    "lifetime": {
+        "badge": "De por vida",
+        "title": "Rerun de por vida",
+        "subtitle": "Coworkers ilimitados · pagado una vez, tuyo para siempre",
+        "appsDescription": "Superpoderes extra para tus coworkers, facturados cada mes aparte de tu plan de por vida.",
+        "overview": {
+            "deal": "Plan de por vida",
+            "paidOnce": "Pagado una vez",
+            "apps": "Apps",
+            "aiProviders": "Proveedores de IA",
+            "machine": "Máquina"
+        },
+        "slots": {
+            "oneOnCheckout": "Un slot en el primer pago, añade más justo después",
+            "oneDuringTrial": "Un slot por app durante la prueba gratuita",
+            "slotLine": "{count, plural, one {# slot de {provider}} other {# slots de {provider}}}",
+            "freeThen": "Gratis durante {days} días, luego {price}",
+            "monthlyBill": "Apps, al mes",
+            "billedToday": "Se factura hoy lo que queda del mes, luego cada mes con tus otros slots.",
+            "freeDuringTrial": "Gratis hasta que termine tu prueba, luego se factura cada mes.",
+            "continueToPayment": "Continuar al pago",
+            "confirm": "Confirmar",
+            "addedTitle": "Slots añadidos",
+            "addedBody": "Conecta una cuenta en la app para ponerlos a trabajar.",
+            "scheduledBody": "Los slots que devolviste siguen disponibles hasta el {date} y luego salen de tu factura."
         }
     },
     "apps": {
         "title": "Apps",
         "description": "Superpoderes extra para tus coworkers, en la misma factura que tu plan.",
-        "slotsSuffix": "{count, plural, one { + # plaza de {provider}} other { + # plazas de {provider}}}",
         "unit": {
             "monthly": "/mes",
             "yearly": "/año"
@@ -198,11 +195,6 @@
             "title": "No se pudo cargar tu plan",
             "description": "Stripe no respondió. Tu suscripción sigue intacta, vuelve a intentarlo en un momento.",
             "retry": "Reintentar"
-        },
-        "lifetime": {
-            "title": "Plan de por vida",
-            "description": "Pagado una vez, tuyo para siempre. Coworkers y asientos ilimitados, con tu propia IA.",
-            "connectAi": "Conectar tu IA"
         }
     },
     "postPayment": {
@@ -232,7 +224,7 @@
         "fallbackTitle": "tu plantilla",
         "readyOne": "\"{title}\" es tuyo. ¿Listo para colocar su coworker?",
         "readyMany": "\"{title}\" es tuyo. ¿Listo para colocar sus {count} coworkers?",
-        "needsPlan": "\"{title}\" es tuyo. Necesitas un plan de Rerun activo para instalarlo.",
+        "needsPlan": "\"{title}\" es tuyo. Necesitas un plan de {brand} activo para instalarlo.",
         "finalizing": "Finalizando compra",
         "close": "Cerrar",
         "placeOne": "Colocar su coworker",
@@ -306,7 +298,7 @@
                 "footnote": "Esto termina tu prueba gratis hoy. Para no pagar nada hoy, sigue con tu prueba: Pro empieza solo el {date}."
             },
             "creditLocked": {
-                "title": "Los créditos de Rerun vienen con Pro",
+                "title": "Los créditos de {brand} vienen con Pro",
                 "titleCoworker": "Sigue con Pro",
                 "subtitle": "Se agotaron tus {trialCredits, number} créditos de prueba. Pro incluye {credits, plural, one {# crédito} other {# créditos}} cada mes, y puedes añadir más cuando quieras.",
                 "subtitleCoworker": "{coworker} sigue donde se quedó.",
@@ -344,6 +336,7 @@
             "trial": "Prueba",
             "back": "Volver"
         },
+        "pastInvoices": "Facturas anteriores",
         "success": {
             "plan": "Plan",
             "planValue": "Pro · Coworkers ilimitados",
@@ -389,8 +382,8 @@
             "updateFailed": "No se pudo actualizar tu plan",
             "stillUpdating": "Tu plan aún se está actualizando",
             "pleaseWait": "Espera un momento",
-            "freeFor": "Rerun Pro, gratis durante {days} días",
-            "subscribe": "Suscribirme a Rerun Pro",
+            "freeFor": "{brand} Pro, gratis durante {days} días",
+            "subscribe": "Suscribirme a {brand} Pro",
             "dueToday": "a pagar hoy",
             "perYear": "al año",
             "perMonth": "al mes",
@@ -407,7 +400,7 @@
         "cardOnFile": {
             "back": "Tu prueba",
             "title": "Empieza Pro hoy",
-            "header": "Terminar prueba, empezar Rerun Pro",
+            "header": "Terminar prueba, empezar {brand} Pro",
             "tax": "Impuestos",
             "taxFromAddress": "Impuestos, según tu dirección",
             "dueToday": "A pagar hoy",
@@ -435,7 +428,14 @@
             "body": "Cancelaste tu prueba. Tus coworkers siguen funcionando hasta entonces, y no se cobra nada.",
             "resume": "Reanudar mi prueba"
         },
-        "paneError": "No se pudo abrir el formulario de pago"
+        "paneError": "No se pudo abrir el formulario de pago",
+        "referral": {
+            "trial": "Prueba",
+            "trialValue": "{days, plural, one {# día gratis} other {# días gratis}}",
+            "invitedBy": "Invitado por {name}",
+            "invitedByFriend": "Invitado por un amigo",
+            "secondMonthFree": "2.º mes gratis"
+        }
     },
     "parts": {
         "interval": {
@@ -457,11 +457,16 @@
                 "agents": "<b>Coworkers ilimitados</b> trabajando",
                 "teammates": "Invita a <b>todo tu equipo</b>",
                 "credit": "<b>{credits, plural, one {# crédito} other {# créditos}} de uso de IA</b> al mes"
+            },
+            "lifetime": {
+                "ownAi": "Funciona con <b>tu propia IA</b>",
+                "credit": "<b>Créditos de {brand}</b> cuando los necesites"
             }
         },
         "plan": {
             "title": "Plan Pro",
             "freeTrialLine": "Prueba gratis, luego coworkers ilimitados",
+            "freeTrialShort": "Prueba gratis",
             "unlimited": "Coworkers ilimitados",
             "billedYearly": "facturado <amount></amount> al año",
             "billedMonthly": "facturado cada mes",
@@ -478,7 +483,14 @@
             "remove": "Quitar código promocional"
         },
         "backToPlan": "Plan",
-        "terms": "Acepto las <terms>Condiciones</terms> y pido a Rerun que empiece ya. Si soy consumidor, mi derecho de desistimiento termina una vez empezado el servicio."
+        "terms": "Acepto las <terms>Condiciones</terms> y pido a Rerun que empiece ya. Si soy consumidor, mi derecho de desistimiento termina una vez empezado el servicio.",
+        "lifetime": {
+            "title": "Plan de por vida",
+            "line": "Coworkers ilimitados · pagado una vez",
+            "paidOnce": "Pagado una vez",
+            "forGood": "tuyo para siempre"
+        },
+        "included": "Qué incluye ({count})"
     },
     "stripe": {
         "orPayWithCard": "o paga con tarjeta",
@@ -559,7 +571,7 @@
         "reason": {
             "field": "¿Qué te hizo decidir irte?",
             "placeholder": "Basta con una frase",
-            "comebackField": "¿Volverás a usar Rerun?",
+            "comebackField": "¿Volverás a usar {brand}?",
             "missingComment": "Cuéntanos en pocas palabras por qué te vas",
             "missingComeback": "Dinos si volverás",
             "required": "Cuéntanos en pocas palabras por qué te vas.",
@@ -603,7 +615,7 @@
             "runsThisMonth": "Ejecuciones este mes",
             "agents": "{count, plural, one {# agente} other {# agentes}}",
             "agentsCaption": "configurados, conectados y trabajando",
-            "creditsCaption": "créditos de Rerun restantes",
+            "creditsCaption": "créditos de {brand} restantes",
             "runsSoFar": "Ejecuciones hasta ahora",
             "schedules": "Programaciones"
         },
@@ -638,8 +650,8 @@
     },
     "usage": {
         "card": {
-            "title": "Créditos de Rerun",
-            "subtitle": "Gastados por tus coworkers en modelos de Rerun y datos de pago",
+            "title": "Créditos de {brand}",
+            "subtitle": "Gastados por tus coworkers en modelos de {brand} y datos de pago",
             "addCredits": "Añadir créditos",
             "startProNow": "Empezar Pro ahora",
             "usedTrial": "Usados · créditos de prueba",
@@ -651,14 +663,14 @@
         "outOfCredits": {
             "trialTitle": "Te quedaste sin créditos de prueba",
             "title": "Te quedaste sin créditos",
-            "trialDescription": "Tus coworkers no pueden usar modelos de Rerun ni datos de pago. Pro incluye {count, plural, one {# crédito} other {# créditos}} cada mes.",
-            "description": "Tus coworkers no pueden usar modelos de Rerun ni datos de pago.",
-            "descriptionUntil": "Tus coworkers no pueden usar modelos de Rerun ni datos de pago hasta el {date}."
+            "trialDescription": "Tus coworkers no pueden usar modelos de {brand} ni datos de pago. Pro incluye {count, plural, one {# crédito} other {# créditos}} cada mes.",
+            "description": "Tus coworkers no pueden usar modelos de {brand} ni datos de pago.",
+            "descriptionUntil": "Tus coworkers no pueden usar modelos de {brand} ni datos de pago hasta el {date}."
         },
         "switch": {
             "label": "Permitir gastos",
-            "on": "Los coworkers pueden usar modelos de Rerun y datos de pago.",
-            "off": "En pausa. Los coworkers no pueden usar modelos de Rerun ni datos de pago."
+            "on": "Los coworkers pueden usar modelos de {brand} y datos de pago.",
+            "off": "En pausa. Los coworkers no pueden usar modelos de {brand} ni datos de pago."
         },
         "kind": {
             "ai": "Modelos de IA",
@@ -746,11 +758,6 @@
                     "volume": "Volúmenes de palabras clave",
                     "ideas": "Listas de ideas de palabras clave",
                     "trends": "Gráficos de tendencias"
-                }
-            },
-            "ai-search": {
-                "perplexity": {
-                    "answer": "Respuestas de Perplexity"
                 }
             },
             "web": {
@@ -855,6 +862,18 @@
                 "post": {
                     "detail": "Publicaciones de Reddit"
                 }
+            },
+            "video": {
+                "generate": "Segundos de video",
+                "sound": {
+                    "generate": "Segundos de video con sonido"
+                }
+            },
+            "music": {
+                "generate": "Pistas de música"
+            },
+            "image": {
+                "generate": "Imágenes"
             }
         }
     },
@@ -872,7 +891,7 @@
             "noTrialCreditsLeft": "Sin créditos de prueba",
             "outOfCredits": "Sin créditos",
             "left": "Quedan {figure}",
-            "ariaUsed": "Créditos de Rerun usados"
+            "ariaUsed": "Créditos de {brand} usados"
         }
     },
     "creditsBar": {
@@ -891,5 +910,414 @@
     "startPlan": {
         "trialFailed": "No se pudo iniciar tu prueba",
         "trialStarted": "Prueba iniciada"
+    },
+    "tiles": {
+        "pages": {
+            "billing": "Facturación",
+            "home": {
+                "title": "Facturación",
+                "renews": "{brand} Pro · se renueva el {date}",
+                "ends": "{brand} Pro · termina el {date}",
+                "declined": "{brand} Pro · pago rechazado",
+                "trial": "Prueba gratis · {count, plural, one {# día restante} other {# días restantes}}"
+            },
+            "plan": {
+                "title": "Gestionar plan",
+                "description": "Cómo se te factura y qué incluye Pro.",
+                "trialTitle": "Empieza {brand} Pro",
+                "trialDescription": "Termina la prueba hoy y conserva todo lo que configuraste."
+            },
+            "credits": {
+                "title": "Créditos de {brand}",
+                "description": "Pagan los modelos de {brand} y los datos de pago.",
+                "trialDescription": "Los créditos de prueba se conservan cuando empieza Pro."
+            },
+            "usage": {
+                "title": "Uso de créditos",
+                "description": "Lo que gastaron tus coworkers, y en qué."
+            },
+            "machine": {
+                "title": "Máquina",
+                "description": "Una sola máquina para el workspace, compartida por todos los coworkers."
+            },
+            "apps": {
+                "title": "Apps de pago",
+                "description": "Una plaza por cada cuenta que usan tus coworkers."
+            },
+            "payment": {
+                "title": "Pago",
+                "description": "La tarjeta a la que cobramos y lo que aparece en tus facturas."
+            },
+            "card": {
+                "replaceTitle": "Cambiar tarjeta",
+                "addTitle": "Añadir una tarjeta",
+                "payTitle": "Actualizar tarjeta y pagar",
+                "description": "Protegido por Stripe. {brand} nunca ve tu tarjeta."
+            },
+            "business": {
+                "title": "Datos de la empresa",
+                "description": "Aparecen en cada factura a partir de ahora."
+            },
+            "invoices": {
+                "title": "Facturas",
+                "description": "Cada cobro, listo para descargar."
+            },
+            "referral": {
+                "title": "Invita a un amigo",
+                "description": "Un amigo paga Pro y los dos tienen un mes gratis."
+            },
+            "cancel": {
+                "title": "Cancelar {brand} Pro",
+                "trialTitle": "Cancelar prueba",
+                "description": "Esto es lo que pasa ahora."
+            }
+        },
+        "card": {
+            "number": "{network} •••• {last4}",
+            "expires": "Vence {date}",
+            "none": "No hay tarjeta guardada"
+        },
+        "home": {
+            "notice": {
+                "lowTitle": "{count, plural, one {Solo queda # crédito} other {Solo quedan # créditos}}.",
+                "lowBody": "Los coworkers con modelos de {brand} se detienen en cero.",
+                "addCredits": "Añadir créditos",
+                "endsTitle": "Tu plan termina el {date}.",
+                "trialEndsTitle": "Tu prueba termina el {date}.",
+                "endsBody": "Luego el workspace se pausa y se guarda {days} días.",
+                "resumePro": "Reanudar Pro",
+                "resumeTrial": "Reanudar prueba",
+                "trialResumedTitle": "Prueba reanudada",
+                "trialResumedBody": "Pro empieza solo el {date}.",
+                "trialTitle": "{amount} el {date}, nada antes.",
+                "trialBody": "Te escribimos el día antes."
+            },
+            "plan": {
+                "name": "{brand} Pro",
+                "manage": "Gestionar plan",
+                "startPro": "Empezar Pro ahora",
+                "badge": {
+                    "monthly": "Mensual",
+                    "yearly": "Anual",
+                    "trial": "Prueba",
+                    "declined": "Pago rechazado",
+                    "ends": "Termina el {date}",
+                    "monthlyFrom": "Mensual desde el {date}"
+                },
+                "monthlyRenews": "{amount} al mes · se renueva el {date}",
+                "monthlyEnds": "{amount} al mes · termina el {date}",
+                "yearlyRenews": "{amount} al año · se renueva el {date}",
+                "yearlyEnds": "{amount} al año · termina el {date}",
+                "trialLine": "Gratis hasta el {date}, luego {amount} al mes"
+            },
+            "credits": {
+                "title": "Créditos de {brand}",
+                "add": "Añadir créditos",
+                "seeUsage": "Ver uso",
+                "details": "Detalles",
+                "leftLabel": "Créditos restantes",
+                "month": "{month} de {total} este mes",
+                "monthAndPacks": "{month} de {total} este mes · {packs} de packs",
+                "trialLine": "Créditos de prueba, se conservan cuando empieza Pro",
+                "locked": {
+                    "pastDue": "Primero paga la factura rechazada.",
+                    "canceling": "Reanuda Pro para añadir créditos."
+                }
+            },
+            "machine": {
+                "title": "Máquina",
+                "change": "Cambiar tamaño",
+                "startPro": "Empezar Pro ahora",
+                "trialReason": "Los tamaños de máquina vienen con Pro. Empieza Pro ahora para elegir uno.",
+                "locked": {
+                    "pastDue": "Primero paga la factura rechazada.",
+                    "canceling": "Reanuda Pro para cambiar la máquina."
+                },
+                "from": "{size} desde el {date}",
+                "usage": {
+                    "disk": "Disco",
+                    "memory": "Memoria",
+                    "cpu": "CPU",
+                    "used": "{used} de {total} GB",
+                    "total": "{total} GB",
+                    "vcpus": "{count} vCPU"
+                }
+            },
+            "apps": {
+                "title": "Apps de pago",
+                "manage": "Gestionar plazas",
+                "off": "Desactivado",
+                "slots": "{count} · {amount}"
+            },
+            "payment": {
+                "title": "Pago",
+                "update": "Actualizar",
+                "add": "Añadir tarjeta",
+                "noCard": "Aún no hay tarjeta"
+            },
+            "history": "Historial",
+            "allInvoices": "Todas las facturas",
+            "noInvoice": "Aún no hay facturas.",
+            "noInvoiceTrial": "Aún no hay facturas. La primera llega cuando empieza Pro.",
+            "refer": "Invita a un amigo",
+            "referEarned": "Invita a un amigo · {count, plural, one {# mes ganado} other {# meses ganados}}",
+            "cancelPlan": "Cancelar plan",
+            "cancelTrial": "Cancelar prueba"
+        },
+        "plan": {
+            "name": "{brand} Pro",
+            "billedMonthly": "Facturado cada mes",
+            "billedYearly": "Facturado <amount></amount> al año",
+            "perMonth": "<amount></amount><unit> / mes</unit>",
+            "included": {
+                "coworkers": "Coworkers y puestos ilimitados",
+                "machine": "Tu propia máquina privada",
+                "credits": "{credits} créditos de {brand} cada mes",
+                "apps": "Todas las apps de la biblioteca, con tu propia IA o la nuestra",
+                "api": "La API de {brand}, ejecuciones ilimitadas"
+            },
+            "yearlySaves": "La facturación anual ahorra {amount} al año en el plan. Las plazas de apps mantienen su precio.",
+            "proMonthly": "{brand} Pro, mensual",
+            "proYearly": "{brand} Pro, anual",
+            "appLine": "{app} × {count}",
+            "unusedMonth": "Parte no usada de este periodo",
+            "dueToday": "A pagar hoy, impuestos incluidos",
+            "startPro": "Terminar la prueba y empezar Pro",
+            "switchYearly": "Cambiar a anual",
+            "keepTrial": "O sigue con la prueba: Pro empieza solo el {date}.",
+            "yearStartsToday": "Tu año empieza hoy. Se descuenta la parte no usada de este periodo.",
+            "acceptTerms": "Primero acepta las condiciones",
+            "until": "Hasta el {date}",
+            "from": "Desde el {date}",
+            "yearlyAt": "Anual · {amount}",
+            "monthlyAt": "{amount} al mes",
+            "switchOn": "Cambiar el {date}",
+            "nothingToday": "Nada que pagar hoy. Tu año pagado sigue hasta el final.",
+            "pendingSwitch": "Tu facturación pasa a mensual el {date}.",
+            "keepYearly": "Mantener la facturación anual",
+            "yourRenewal": "tu renovación",
+            "locked": {
+                "pastDue": "Paga la factura rechazada antes de cambiar tu facturación.",
+                "canceling": "Reanuda Pro antes de cambiar tu facturación."
+            },
+            "success": {
+                "proTitle": "Te damos la bienvenida a Pro",
+                "proBody": "Tu prueba terminó y Pro empieza hoy. Los coworkers desactivados vuelven a funcionar.",
+                "yearlyTitle": "Tienes facturación anual",
+                "yearlyBody": "Tu año empieza hoy y se renueva el {date}.",
+                "monthlyTitle": "Mensual desde el {date}",
+                "monthlyBody": "Tu plan anual sigue hasta el final y luego la facturación pasa a mensual.",
+                "keptYearlyTitle": "Sigues con facturación anual",
+                "keptYearlyBody": "Tu plan se renueva el {date}, cada año."
+            }
+        },
+        "credits": {
+            "leftLabel": "Créditos restantes",
+            "ownAi": "Los coworkers con tu propia IA no gastan ninguno.",
+            "thisMonth": "Este mes",
+            "thisMonthResets": "Este mes, se reinicia el {date}",
+            "monthOf": "{left} de {total}",
+            "fromPacks": "De packs, nunca caducan",
+            "packs": "Packs de créditos",
+            "packLine": "{count, plural, one {# crédito} other {# créditos}} por {price}, pago único",
+            "lessAria": "Un pack menos",
+            "moreAria": "Un pack más",
+            "addsCredits": "+<n></n> {count, plural, one {crédito} other {créditos}}",
+            "seeUsage": "Ver uso",
+            "pay": "Pagar <amount></amount>",
+            "payOnStripe": "Pagar en Stripe",
+            "chargedOnce": "Se cobra una vez. Los créditos llegan al instante.",
+            "checkoutFootnote": "Pagas en una página segura de Stripe y luego vuelves aquí.",
+            "acceptTerms": "Primero acepta las condiciones",
+            "trialLeft": "Créditos de prueba restantes, de {trial}. Pro añade {monthly} más cada mes.",
+            "packsAfterTrial": "Los packs de créditos se abren cuando empieza Pro.",
+            "startPro": "Empezar Pro ahora",
+            "locked": {
+                "pastDue": "Primero paga la factura rechazada.",
+                "canceling": "Reanuda Pro para añadir créditos."
+            },
+            "success": {
+                "title": "{count, plural, one {# crédito añadido} other {# créditos añadidos}}",
+                "body": "Ahora tienes {count, plural, one {# crédito} other {# créditos}}.",
+                "chargedTo": "Cobrado en {card}"
+            }
+        },
+        "usage": {
+            "lastDays": "{count, plural, one {Último día} other {Últimos # días}} · {credits} créditos",
+            "byCoworker": "Por coworker",
+            "empty": "Aún no has gastado nada en este periodo."
+        },
+        "apps": {
+            "inUse": "{used} de {count, plural, one {# plaza en uso} other {# plazas en uso}}",
+            "noSlotMonthly": "Sin plaza · {price} al mes",
+            "noSlotYearly": "Sin plaza · {price} al año",
+            "freeUntil": "Una plaza gratis hasta el {date}",
+            "lessAria": "Una plaza de {app} menos",
+            "moreAria": "Una plaza de {app} más",
+            "loading": "Comprobando las cuentas en uso…",
+            "disconnectFirst": "Primero desconecta una cuenta de {app}.",
+            "trialOneSlot": "La prueba incluye una plaza. Empieza Pro para tener más.",
+            "trialKeepsSlot": "La plaza de la prueba se queda hasta que empiece Pro.",
+            "connectHint": "Conecta las cuentas desde la propia app: cada una ocupa una plaza.",
+            "cantRemoveUsed": "No se puede quitar una plaza con una cuenta: primero desconecta la cuenta.",
+            "addedLine": "{app}, +{count, plural, one {# plaza} other {# plazas}}",
+            "removedLine": "{app}, -{count, plural, one {# plaza} other {# plazas}}",
+            "newTotal": "Nuevo total",
+            "dueToday": "A pagar hoy, por el resto del periodo",
+            "dueTodayTrial": "A pagar hoy, durante la prueba",
+            "removedNote": "Una plaza quitada sigue en tu plan hasta el {date}.",
+            "addAndPay": "Añadir {count, plural, one {# plaza} other {# plazas}} · pagar <amount></amount>",
+            "save": "Guardar",
+            "acceptTerms": "Primero acepta las condiciones",
+            "yourRenewal": "tu renovación",
+            "locked": {
+                "pastDue": "Paga la factura rechazada antes de cambiar tus plazas.",
+                "canceling": "Reanuda Pro antes de cambiar tus plazas."
+            },
+            "success": {
+                "title": "Plazas actualizadas",
+                "addedBody": "Conecta la nueva cuenta desde la app para empezar a usar la plaza.",
+                "removedBody": "La plaza sale de tu plan el {date}."
+            }
+        },
+        "payment": {
+            "card": "Tarjeta",
+            "replace": "Cambiar",
+            "add": "Añadir",
+            "everyCharge": "Todos los cobros van a esta tarjeta.",
+            "onInvoices": "En tus facturas",
+            "edit": "Editar",
+            "company": "Empresa",
+            "country": "País",
+            "taxId": "Número de IVA o número fiscal",
+            "saveCard": "Guardar tarjeta",
+            "saveAndPay": "Guardar tarjeta y pagar {amount}",
+            "cardFootnote": "Tus próximas facturas se cobran en esta tarjeta.",
+            "invoiceOf": "Factura del {date}",
+            "success": {
+                "cardTitle": "Tarjeta guardada",
+                "cardBody": "Tus próximos cobros van a esta tarjeta.",
+                "paidTitle": "Pago recibido",
+                "paidBody": "Tu workspace vuelve a la normalidad.",
+                "detailsTitle": "Datos guardados",
+                "numberRemovedTitle": "Número quitado",
+                "detailsBody": "Tus próximas facturas los mostrarán."
+            }
+        },
+        "invoice": {
+            "plan": "{brand} Pro",
+            "machine": "Máquina {size}",
+            "storage": "{count, plural, one {Pack de almacenamiento} other {Packs de almacenamiento × #}}",
+            "appSlots": "{count, plural, one {{app}} other {{app} × #}}",
+            "creditPacks": "{count, plural, one {Pack de créditos} other {Packs de créditos × #}}",
+            "prorated": "{items} (prorrateado)",
+            "other": "Factura",
+            "paid": "Pagada",
+            "unpaid": "Sin pagar",
+            "download": "Descargar factura"
+        },
+        "invoices": {
+            "empty": "Aún no hay facturas.",
+            "emptyTrial": "Aún no hay facturas. La primera llega cuando empieza Pro."
+        },
+        "referral": {
+            "monthsEarned": "Meses gratis ganados",
+            "takenOff": "Se descuentan de tu próxima factura de Pro."
+        },
+        "cancel": {
+            "periodEnd": "el final de tu periodo",
+            "trial": {
+                "nothingCharged": "No se cobra nada.",
+                "keepRunning": "Tus coworkers siguen funcionando hasta que termine la prueba, en {count, plural, one {# día} other {# días}}.",
+                "saved": "Luego el workspace se pausa y se guarda {days} días."
+            },
+            "paid": {
+                "keepRunning": "Tus coworkers siguen funcionando hasta el {date}.",
+                "pauses": "Luego las tareas programadas se detienen y el workspace se pausa.",
+                "saved": "Los coworkers, memorias, skills y archivos se guardan {days} días.",
+                "restart": "Vuelve a Pro cuando quieras y sigue donde lo dejaste."
+            },
+            "keep": "Mantener mi plan",
+            "cancelPlan": "Cancelar plan",
+            "cancelTrial": "Cancelar prueba"
+        }
+    },
+    "onboardingTrial": {
+        "addCardFree": "Añadir una tarjeta, {amount} hoy",
+        "addCard": "Añadir una tarjeta"
+    },
+    "machine": {
+        "sizes": {
+            "small": "Pequeña",
+            "medium": "Mediana",
+            "large": "Grande"
+        },
+        "current": "Actual",
+        "included": "Incluida",
+        "extraMonthly": "+{amount} / mes",
+        "extraYearly": "+{amount} / mes, facturado al año",
+        "specs": {
+            "disk": "{gb} GB de almacenamiento",
+            "memory": "{gb} GB de memoria",
+            "vcpus": "{count} vCPU",
+            "backups": "{days, plural, =0 {Sin copias de seguridad} one {# día de copias de seguridad} other {# días de copias de seguridad}}"
+        },
+        "storage": {
+            "title": "Almacenamiento extra",
+            "line": "+{gb} GB por {amount} al mes cada uno",
+            "less": "Un pack de almacenamiento menos",
+            "more": "Un pack de almacenamiento más",
+            "max": "{count} packs como máximo."
+        },
+        "trialReason": "Los tamaños de máquina vienen con Pro. Empieza Pro ahora para elegir uno.",
+        "lifetimeTrialReason": "Tu prueba de apps sigue en curso. Elige un tamaño de máquina cuando termine.",
+        "startPro": "Empezar Pro ahora",
+        "locked": {
+            "pastDue": "Primero paga la factura rechazada.",
+            "canceling": "Reanuda Pro para cambiar la máquina."
+        },
+        "yourRenewal": "tu renovación",
+        "tooFull": "Tu máquina contiene {used} GB, demasiado para {size} GB.",
+        "acceptTerms": "Primero acepta las condiciones",
+        "nothingToday": "Nada que pagar hoy.",
+        "rows": {
+            "storage": "Almacenamiento",
+            "memory": "Memoria",
+            "processor": "Procesador",
+            "change": "{from} → {to} {unit}",
+            "dueToday": "A pagar hoy",
+            "until": "Hasta el {date}",
+            "from": "Desde el {date}",
+            "machine": "{size}, {disk} GB",
+            "monthly": "Cada mes",
+            "perMonth": "{amount} al mes"
+        },
+        "notes": {
+            "restart": "Tu máquina se reinicia una vez, en menos de un minuto, en cuanto ningún coworker esté en marcha. Los archivos, los coworkers y los chats se quedan como están.",
+            "diskLive": "El disco crece sin moverse. No se reinicia nada.",
+            "partLater": "Lo que devuelves sigue disponible hasta el {date}.",
+            "move": "El {date} tu workspace pasa a una máquina nueva de ese tamaño: unos minutos sin conexión, y todo se va con él.",
+            "pending": "Tu máquina pasa al tamaño {size} con {disk} GB el {date}. Elige el tamaño que tienes hoy para mantenerlo.",
+            "resizing": "Tu máquina se está redimensionando. Estará lista en unos minutos.",
+            "diskUsed": "Disco: {used} de {total} GB usados. Una máquina más grande da más espacio para archivos y más coworkers a la vez.",
+            "lifetimeCheckout": "Se factura cada mes con tus plazas de apps, desde hoy.",
+            "lifetimeProrated": "Se factura hoy por el resto del mes y luego cada mes con tus plazas de apps."
+        },
+        "cta": {
+            "upgrade": "Ampliar · pagar <amount></amount>",
+            "upgradePlain": "Ampliar",
+            "keep": "Mantener la máquina {size}",
+            "switchOn": "Cambiar el {date}",
+            "subscribe": "Suscribirme · {amount} al mes"
+        },
+        "success": {
+            "upTitle": "Máquina {size} en camino",
+            "upBody": "Tu máquina crece en los próximos minutos.",
+            "keptTitle": "Máquina {size} conservada",
+            "keptBody": "Nada cambia en tu factura.",
+            "downTitle": "Máquina {size} desde el {date}",
+            "downBody": "Conservas la máquina más grande hasta entonces."
+        },
+        "lifetimeTitle": "Máquina"
     }
 }

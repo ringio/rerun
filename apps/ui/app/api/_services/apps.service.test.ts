@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Actor } from '@/app/api/_auth/access'
-import { assertAgentAccess } from '@/app/api/_auth/access'
+import { assertAgentAccess, assertAgentInWorkspace } from '@/app/api/_auth/access'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { fakeSupabase, writeMethodOf, type FakeSupabase } from '@/test/supabase-fake'
+import { fakeSupabase, tableResolver, writeMethodOf, type FakeSupabase } from '@/test/supabase-fake'
 import { stripe } from '@/ee/lib/billing/stripe'
 import { createLifetimeAddonsCheckout, removeLifetimeAddonSlot, resumeLifetimeAddons } from '@/ee/services/lifetime-addons.service'
+import { deleteAccount, submitCheckpoint } from '@/lib/apps/linkup/client'
+import { dropWakeTrigger, syncAppConnector, unbindAccount } from '@/lib/apps/bindings'
+import { createTrigger } from '@/lib/engine/client'
 import { addPaidSlot } from '@/lib/apps/stripe-slots'
-import { addAppSlot, attachAgentToConnection, getAppsOverview, removeAppSlot } from './apps.service'
+import { addAppSlot, attachAgentToConnection, detachAgentFromConnection, getAgentAppAccounts, getAppsOverview, removeAppSlot, setAgentWakeEvents, submitAppCheckpoint } from './apps.service'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
@@ -18,6 +21,8 @@ vi.mock('@/app/api/_auth/ownership', () => ({
     requireWorkspaceContext: vi.fn(),
 }))
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ getWorkspaceConnection: vi.fn() }))
+vi.mock('@/lib/apps/bindings', () => ({ syncAppConnector: vi.fn(async () => 1), dropWakeTrigger: vi.fn(), unbindAccount: vi.fn(), unbindConnection: vi.fn() }))
+vi.mock('@/lib/engine/client', () => ({ createTrigger: vi.fn() }))
 vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({
     ...(await importOriginal<typeof import('@/ee/lib/billing/stripe')>()),
     stripe: (await import('@/ee/test/stripe-fake')).fakeStripe(),
@@ -31,6 +36,7 @@ vi.mock('@/ee/services/lifetime-addons.service', () => ({
 }))
 vi.mock('@/lib/apps/stripe-slots', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apps/stripe-slots')>()), addPaidSlot: vi.fn(), addTrialSlot: vi.fn() }))
 vi.mock('@/lib/apps/analytics', () => ({ reportWorkspaceEvent: vi.fn() }))
+vi.mock('@/lib/apps/linkup/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apps/linkup/client')>()), submitCheckpoint: vi.fn(), deleteAccount: vi.fn() }))
 
 // An API key carries no browser session: the member it acts for arrives as the actor.
 const KEY_ACTOR: Actor = { kind: 'user', userId: 'u-1', workspaceId: 7, role: 'member', boxScope: 'all' }
@@ -48,7 +54,7 @@ function workspaceHoldsTheAccount(holds: boolean) {
 
 beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(assertAgentAccess).mockResolvedValue({ actor: KEY_ACTOR } as never)
+    vi.mocked(assertAgentAccess).mockImplementation(async agentId => ({ actor: KEY_ACTOR, agent: { id: agentId } }) as never)
     vi.mocked(requireWorkspaceContext).mockRejectedValue(new Error('no browser session'))
 })
 
@@ -61,7 +67,8 @@ describe('attachAgentToConnection', () => {
         expect(assertAgentAccess).toHaveBeenCalledWith('agent-1', 'manage', KEY_ACTOR)
         expect(requireWorkspaceContext).not.toHaveBeenCalled()
         expect(supabase.chainsOn('app_connections')[0]).toContainEqual({ table: 'app_connections', method: 'eq', args: ['workspace_id', 7] })
-        expect(supabase.writes('app_connection_agents')).toEqual([expect.objectContaining({ method: 'insert', payload: { agent_id: 'agent-1', app_slug: 'linkedin', connection_id: 'conn-a' } })])
+        expect(supabase.writes('app_connection_agents')).toEqual([expect.objectContaining({ method: 'upsert', payload: { agent_id: 'agent-1', app_slug: 'linkedin', connection_id: 'conn-a' } })])
+        expect(syncAppConnector).toHaveBeenCalledWith(supabase.client, 'agent-1', 'linkedin')
     })
 
     it('refuses an account the actor workspace does not hold', async () => {
@@ -69,6 +76,65 @@ describe('attachAgentToConnection', () => {
 
         await expect(attachAgentToConnection('linkedin', 'agent-1', 'conn-elsewhere', KEY_ACTOR)).rejects.toThrow('accountNotFound')
         expect(supabase.writes('app_connection_agents')).toEqual([])
+    })
+})
+
+describe('the accounts of a coworker', () => {
+    const BINDINGS = [
+        { agent_id: 'agent-1', app_slug: 'linkedin', connection_id: 'conn-a', wake_on_events: ['message_received'], trigger_slug: 'linkedin-events', created_at: '2026-11-01' },
+        { agent_id: 'agent-1', app_slug: 'linkedin', connection_id: 'conn-b', wake_on_events: [], trigger_slug: null, created_at: '2026-11-02' },
+    ]
+    const CONNECTIONS = [
+        { id: 'conn-a', workspace_id: 7, app_slug: 'linkedin', label: 'Ada', status: 'connected', provider_member_id: 'ada' },
+        { id: 'conn-b', workspace_id: 7, app_slug: 'linkedin', label: 'Bea', status: 'connected', provider_member_id: 'bea-martin' },
+    ]
+
+    function coworker(bindings: object[] = BINDINGS) {
+        supabase = fakeSupabase(tableResolver({ app_connection_agents: bindings, app_connections: CONNECTIONS }))
+        vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: 7 }, userId: 'u-1', supabase: supabase.client } as never)
+        vi.mocked(createServiceRoleClient).mockReturnValue(supabase.client)
+        vi.mocked(assertAgentInWorkspace).mockImplementation(async agentId => ({ id: agentId, engine_agent_id: 'engine-1' }) as never)
+        vi.mocked(createTrigger).mockImplementation(async (_conn, _agent, { name }) => ({ slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, ''), token: 'tok' }) as never)
+    }
+
+    it('are listed in the order it got them, each with its own wake-ups', async () => {
+        coworker()
+        expect(await getAgentAppAccounts('linkedin', 'agent-1')).toEqual([
+            { connectionId: 'conn-a', label: 'Ada', status: 'connected', wakeOnEvents: ['message_received'] },
+            { connectionId: 'conn-b', label: 'Bea', status: 'connected', wakeOnEvents: [] },
+        ])
+    })
+
+    it('wake it through a trigger each, the first under the name it always had', async () => {
+        coworker()
+        await setAgentWakeEvents('linkedin', 'agent-1', 'conn-b', ['accepted_invitation'])
+        expect(vi.mocked(createTrigger).mock.calls[0][2].name).toBe('LinkedIn events (bea-martin)')
+        expect(supabase.writes('app_connection_agents')).toEqual([expect.objectContaining({ payload: expect.objectContaining({ wake_on_events: ['accepted_invitation'], trigger_slug: 'linkedin-events-bea-martin', trigger_token: 'tok' }) })])
+        expect(supabase.chainsOn('app_connection_agents').at(-1)).toContainEqual({ table: 'app_connection_agents', method: 'eq', args: ['connection_id', 'conn-b'] })
+
+        vi.mocked(createTrigger).mockClear()
+        coworker([BINDINGS[1]])
+        await setAgentWakeEvents('linkedin', 'agent-1', 'conn-b', ['accepted_invitation'])
+        expect(vi.mocked(createTrigger).mock.calls[0][2].name).toBe('LinkedIn events')
+    })
+
+    it('change their events without a new trigger, and lose only their own when they are switched off', async () => {
+        coworker()
+        await setAgentWakeEvents('linkedin', 'agent-1', 'conn-a', ['message_received', 'invitation_received', 'not_an_event'])
+        expect(createTrigger).not.toHaveBeenCalled()
+        expect(supabase.writes('app_connection_agents')[0].payload).toMatchObject({ wake_on_events: ['message_received', 'invitation_received'], trigger_slug: 'linkedin-events' })
+
+        await setAgentWakeEvents('linkedin', 'agent-1', 'conn-a', [])
+        expect(dropWakeTrigger).toHaveBeenCalledExactlyOnceWith(supabase.client, 7, 'agent-1', 'conn-a', 'linkedin')
+        await expect(setAgentWakeEvents('linkedin', 'agent-1', 'conn-c', ['message_received'])).rejects.toMatchObject({ code: 'appPickAccountFirst' })
+    })
+
+    it('are taken off one at a time', async () => {
+        coworker()
+        await detachAgentFromConnection('linkedin', 'agent-1', 'conn-a', KEY_ACTOR)
+        expect(assertAgentAccess).toHaveBeenCalledWith('agent-1', 'manage', KEY_ACTOR)
+        expect(unbindAccount).toHaveBeenCalledExactlyOnceWith(supabase.client, 7, 'agent-1', 'conn-a', 'linkedin')
+        expect(syncAppConnector).toHaveBeenCalledWith(supabase.client, 'agent-1', 'linkedin')
     })
 })
 
@@ -145,6 +211,17 @@ describe('slots of a lifetime workspace', () => {
         expect(addPaidSlot).not.toHaveBeenCalled()
     })
 
+    it('runs on a subscription set to end with nothing but a size given back, once it carries the new slot', async () => {
+        useWorkspace({ ...LIFETIME, stripe_addons_subscription_id: 'sub_addons' })
+        const ending = slotsSubscription('active', 0, { cancel_at_period_end: true })
+        vi.mocked(stripe.subscriptions.retrieve).mockResolvedValue(ending as never)
+        vi.mocked(resumeLifetimeAddons).mockResolvedValue(ending as never)
+
+        await expect(addAppSlot('linkedin', 'req-1')).resolves.toEqual({ trialSlot: false, checkoutUrl: null })
+        expect(addPaidSlot).toHaveBeenCalledWith(ending, 'linkedin_slot', 'slot-req-1')
+        expect(resumeLifetimeAddons).toHaveBeenCalledTimes(2)
+    })
+
     it('gives back a slot no account holds', async () => {
         useWorkspace({ ...LIFETIME, stripe_addons_subscription_id: 'sub_addons' }, [{ id: 'c1', status: 'connected', pause_reason: null }])
         const subscription = slotsSubscription('active', 2)
@@ -160,5 +237,37 @@ describe('slots of a lifetime workspace', () => {
 
         await expect(removeAppSlot('linkedin')).rejects.toMatchObject({ code: 'appSlotInUse' })
         expect(removeLifetimeAddonSlot).not.toHaveBeenCalled()
+    })
+})
+
+// Linkup keeps one account per WhatsApp number or LinkedIn profile and hands it back to a second
+// sign-in, which the unique index on provider_account_id then refuses (RER-171).
+describe('an account Linkup already holds', () => {
+    const CONNECTING = { id: 'conn-new', workspace_id: 7, app_slug: 'whatsapp', status: 'connecting', provider_account_id: 'acc-pending', provider_webhook_id: null, label: null }
+
+    function linkupHandsBack(accountId: string, otherRows: object[]) {
+        const rows = tableResolver({ app_connections: [CONNECTING, ...otherRows] })
+        supabase = fakeSupabase((table, calls) => {
+            const update = calls.find(call => call.method === 'update')
+            if (update && 'provider_account_id' in (update.args[0] as object)) return { error: { code: '23505', message: 'duplicate key value violates unique constraint "app_connections_provider_account_idx"' } }
+            return rows(table, calls)
+        })
+        vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: 7 }, userId: 'u-1', supabase: supabase.client } as never)
+        vi.mocked(submitCheckpoint).mockResolvedValue({ status: 'connected', accountId })
+    }
+
+    it('says the account is connected to another workspace when this one does not hold it', async () => {
+        linkupHandsBack('acc-taken', [{ id: 'conn-elsewhere', workspace_id: 8, app_slug: 'whatsapp', status: 'connected', provider_account_id: 'acc-taken', label: '+33 6 00 00 00 00' }])
+
+        await expect(submitAppCheckpoint('whatsapp', 'conn-new')).rejects.toMatchObject({ reason: 'duplicate', code: 'appAccountInOtherWorkspace', params: { provider: 'WhatsApp' } })
+        expect(supabase.writes('app_connections')).toContainEqual(expect.objectContaining({ payload: expect.objectContaining({ status: 'deleted' }) }))
+        expect(deleteAccount).not.toHaveBeenCalled()
+    })
+
+    it('says the account is already in this workspace when one of its connections holds it', async () => {
+        linkupHandsBack('acc-taken', [{ id: 'conn-old', workspace_id: 7, app_slug: 'whatsapp', status: 'connected', provider_account_id: 'acc-taken', label: '+33 6 00 00 00 00' }])
+
+        await expect(submitAppCheckpoint('whatsapp', 'conn-new')).rejects.toMatchObject({ reason: 'duplicate', code: 'appAccountAlreadyConnected', params: { provider: 'WhatsApp' } })
+        expect(deleteAccount).not.toHaveBeenCalled()
     })
 })

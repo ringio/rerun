@@ -1,11 +1,12 @@
 'use client'
 
-import { useReducedMotion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { type CSSProperties, useEffect, type ReactNode } from 'react'
 
 import { ForemanColumn } from '@/components/foreman/ForemanColumn'
 import { ForemanDropPreview } from '@/components/foreman/ForemanDropPreview'
 import { AppBootCover } from '@/components/layout/AppBootCover'
+import { MachineHealthBanner } from '@/components/layout/MachineHealthBanner'
 import { ProviderStatusBanner } from '@/components/layout/ProviderStatusBanner'
 import { useForemanInCenter } from '@/components/workspace-view/useForemanInCenter'
 import { useWorkspaceView } from '@/components/workspace-view/WorkspaceViewProvider'
@@ -45,7 +46,7 @@ export function BoardChatSplit({ initialOpen, initialPlacement, children }: { in
     const placement: ForemanPlacement = simple ? { ...chosenPlacement, mode: 'dock', side: 'right' } : chosenPlacement
     const dragging = useForemanStore(state => state.dropTarget !== null)
     const docked = dockedForemanSide({ open, placement, dragging })
-    const reduceMotion = useReducedMotion()
+    const reduceMotion = usePrefersReducedMotion()
     const accountSwitches = useForemanStore(state => state.accountSwitches)
     const onboarded = useForemanStore(state => state.funnel === 'companion')
 
@@ -87,12 +88,13 @@ export function BoardChatSplit({ initialOpen, initialPlacement, children }: { in
             style={{ '--foreman-dock-w': `${placement.dockWidth}px` } as CSSProperties}
             className={cn(
                 'relative h-dvh w-full overflow-hidden p-0 md:p-2 bg-frame flex flex-col [--board-inset:0px] md:[--board-inset:9px]',
-                // In the Simple view the list keeps its width (its sidebar's 288px, see SimpleWorkspace, and the
-                // card's border) and the column takes the rest of the frame, its padding taken off.
-                simple ? '[--simple-list-track:290px] [--foreman-dock-track:calc(100vw-1rem-var(--simple-list-track))]' : '[--foreman-dock-track:min(var(--foreman-dock-w),60vw)]'
+                // In the Simple view the list keeps the width dragged in SimpleWorkspace (--simple-list-w, written
+                // here, plus the card's border) and the column takes the rest of the frame, its padding taken off.
+                simple ? '[--simple-list-track:calc(var(--simple-list-w,288px)+2px)] [--foreman-dock-track:calc(100vw-1rem-var(--simple-list-track))]' : '[--foreman-dock-track:min(var(--foreman-dock-w),60vw)]'
             )}
         >
             {onboarded && <ProviderStatusBanner />}
+            {onboarded && <MachineHealthBanner />}
             <div
                 data-foreman-grid
                 className={cn(
@@ -100,6 +102,8 @@ export function BoardChatSplit({ initialOpen, initialPlacement, children }: { in
                     // Lu depuis le hook plutôt qu'écrit `motion-reduce:md:transition-none`, dont les deux
                     // variants ne se départagent que par l'ordre source.
                     visible && (reduceMotion ? 'md:transition-none' : 'md:transition-[grid-template-columns]'),
+                    // While the list is dragged its track follows the pointer, not an animation.
+                    'in-data-resizing:md:transition-none',
                     // Des pistes, jamais une custom property : sans `@property` une variable CSS n'est
                     // pas interpolée et la colonne sauterait au lieu de s'ouvrir. Toujours trois, une de
                     // chaque côté du board, pour que passer d'un dock à l'autre reste une interpolation.
@@ -115,7 +119,7 @@ export function BoardChatSplit({ initialOpen, initialPlacement, children }: { in
                 )}
             >
                 {/* In the Simple view the Chief of Staff in the middle is the rest of this card: its right side is theirs. */}
-                <div className={cn('min-w-0 bg-background md:rounded-3xl md:border md:border-border md:shadow overflow-hidden md:overflow-auto h-full', visible && 'md:col-start-2 md:row-start-1', simple && open && 'md:rounded-r-none')}>{children}</div>
+                <div className={cn('min-w-0 bg-background md:rounded-3xl md:border md:border-border md:shadow overflow-hidden md:overflow-auto h-full', visible && 'md:col-start-2 md:row-start-1', simple && open && 'md:rounded-e-none')}>{children}</div>
                 {/* Se connecter à un autre compte sans recharger repart d'une colonne neuve, qui relit
                     la phase et la conversation de ce compte-là. */}
                 <div className={visible ? 'contents' : 'hidden'}>

@@ -130,7 +130,7 @@ function ThreadTab({ tab, active, state, onSelect, onClose, onRename, renamable 
         <div
             data-active={active}
             className={cn(
-                'group relative flex h-7 shrink-0 items-center gap-1 rounded-md pl-2.5 pr-1 text-xs transition-colors',
+                'group relative flex h-7 shrink-0 items-center gap-1 rounded-md ps-2.5 pe-1 text-xs transition-colors',
                 active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
             )}
         >
@@ -196,8 +196,8 @@ export function StateDot({ state, className }: { state: TabState; className?: st
     if (state === 'quiet') return null
     return (
         <span className={cn('relative flex size-1.5 shrink-0', className)}>
-            {state === 'live' && <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70" />}
-            <span className={cn('relative size-1.5 rounded-full', state === 'live' ? 'bg-emerald-400' : 'bg-amber-400')} />
+            {state === 'live' && <span className="absolute inset-0 animate-ping rounded-full bg-success/70" />}
+            <span className={cn('relative size-1.5 rounded-full', state === 'live' ? 'bg-success' : 'bg-warning')} />
         </span>
     )
 }

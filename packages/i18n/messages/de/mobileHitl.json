@@ -4,6 +4,7 @@
         "explain": "Erklären",
         "skip": "Überspringen",
         "connect": "Verbinden",
+        "connectNew": "Neues Konto",
         "connecting": "Wird verbunden…",
         "continue": "Weiter",
         "loading": "Wird geladen…",
@@ -24,7 +25,10 @@
         "service": "{count, plural, =0 {App zu verbinden} one {App zu verbinden} other {# Apps zu verbinden}}",
         "takeover": "Du bist am Bildschirm dran",
         "jumpTo": "{label}, hingehen",
-        "spend": "Ausgabe freizugeben"
+        "spend": "Ausgabe freizugeben",
+        "computer": "Befehl auf #{computer} freigeben",
+        "computerLink": "Deinen Computer verknüpfen",
+        "feature": "Anfrage an das Rerun-Team zu senden"
     },
     "alert": {
         "label": "Benachrichtigung",
@@ -43,6 +47,7 @@
     },
     "fallback": {
         "replyBelow": "Antworte unten oder",
+        "typeOnWeb": "Gib ihn in Rerun im Web ein, niemals in diesem Chat.",
         "needsYou": "{name} braucht dich"
     },
     "steps": {
@@ -92,7 +97,10 @@
         "connectFailed": "Die App konnte nicht verbunden werden",
         "connected": "{name} verbunden",
         "notFound": "Nicht im Katalog gefunden, übersprungen.",
-        "skipped": "Übersprungen."
+        "skipped": "Übersprungen.",
+        "orFree": "Oder kostenlos",
+        "useComputer": "{site} am Computer verwenden",
+        "onComputer": "Am Computer, in {site}. Ich öffne es und übergebe dir die Anmeldung."
     },
     "receipts": {
         "cancelled": {
@@ -100,7 +108,9 @@
             "service": "Du hast die App-Einrichtung geschlossen",
             "secret": "Du hast die Schlüssel nicht geteilt",
             "mcp": "Du hast die Anmeldung übersprungen",
-            "takeover": "Du hast den Browser deinem Coworker überlassen"
+            "takeover": "Du hast den Browser deinem Coworker überlassen",
+            "feature": "Anfrage nicht gesendet",
+            "computerLink": "Vorerst nicht verknüpft"
         },
         "answer": "Antwort",
         "answers": "Antworten",
@@ -115,6 +125,8 @@
         "connected": "Verbunden",
         "notReconnected": "Nicht neu verbunden",
         "notFound": "Nicht gefunden",
+        "onComputer": "Am Computer",
+        "inSite": "{name}, in {site}",
         "apps": "Apps",
         "appsConnected": "{connected} von {total} verbunden",
         "instead": "{name} (statt {replaced})",
@@ -127,7 +139,9 @@
         "handedBack": "Du hast den Browser zurückgegeben",
         "spend": "Kostenpflichtige Daten",
         "approvedOnce": "Einmal freigegeben",
-        "alwaysAllowed": "Immer erlaubt"
+        "alwaysAllowed": "Immer erlaubt",
+        "featureSent": "An das Rerun-Team gesendet: {title}",
+        "computerLinked": "#{handle} verknüpft"
     },
     "spend": {
         "estimatedTotal": "Geschätzte Summe",
@@ -137,5 +151,31 @@
         "approveOnce": "Einmal freigeben",
         "addCredits": "Credits hinzufügen",
         "alwaysAllowFailed": "„Ohne Nachfrage ausgeben“ konnte nicht aktiviert werden. Diese Freigabe gilt weiter, bis zu ihrer Schätzung."
+    },
+    "computer": {
+        "runOn": "Auf #{computer} ausführen",
+        "filesOn": "Dateien auf #{computer} nutzen",
+        "deny": "Ablehnen",
+        "allow": "Erlauben",
+        "alwaysProgram": "{program} immer erlauben",
+        "alwaysFolder": "Diesen Ordner immer erlauben",
+        "interpreterWarning": "{program} immer zu erlauben erlaubt jeden Code, den es ausführt",
+        "alwaysFailed": "Die Regel konnte nicht auf dem Computer gespeichert werden: nur dieses Mal erlaubt.",
+        "inFolder": "In {folder}",
+        "folderNote": "„Immer“ erlaubt alle Dateien in {folder}"
+    },
+    "feature": {
+        "kinds": {
+            "feature": "Funktion",
+            "bug": "Bug",
+            "improvement": "Verbesserung"
+        },
+        "today": "<strong>Heute:</strong> {workaround}",
+        "edit": "Bearbeiten",
+        "done": "Fertig",
+        "send": "An das Team senden",
+        "titleLabel": "Titel",
+        "descriptionLabel": "Beschreibung",
+        "sendFailed": "Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal."
     }
 }

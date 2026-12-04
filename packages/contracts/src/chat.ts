@@ -1,13 +1,34 @@
 import { z } from 'zod'
 import { providerSchema } from './agent.js'
+import { reasoningEffortSchema } from './reasoning-effort.js'
 import { sessionSourceSchema } from './session.js'
 import { foremanBriefSchema } from './foreman.js'
 
 // The engine has no notion of users: the hub names who typed a message and the engine keeps it as is.
+// `timezone` is the IANA zone of the device they wrote from, what the Chief of Staff reads the hour
+// of their day in. An engine that predates it drops it.
 export const messageAuthorSchema = z.object({
     id: z.string().min(1).max(64),
     name: z.string().min(1).max(80).optional(),
+    timezone: z.string().min(1).max(64).optional(),
+    // Set when the Chief of Staff sent the message in this person's name, answering a card they were
+    // owed. An engine that predates it drops it, and the message reads as theirs.
+    via: z.enum(['foreman']).optional(),
 })
+
+// How an app with no cookie (the mobile app) tells the hub the time zone of the device.
+export const TIME_ZONE_HEADER = 'x-rerun-time-zone'
+
+// An IANA zone as the browser or the app sent it, or nothing: a zone Intl cannot read is dropped.
+export function validTimeZone(value: string | null | undefined): string | undefined {
+    if (!value) return undefined
+    try {
+        new Intl.DateTimeFormat('en', { timeZone: value })
+        return value
+    } catch {
+        return undefined
+    }
+}
 export type MessageAuthor = z.infer<typeof messageAuthorSchema>
 
 export const chatRequestSchema = z.object({
@@ -16,6 +37,9 @@ export const chatRequestSchema = z.object({
     connectionId: z.string().optional(),
     provider: providerSchema.optional(),
     model: z.string().optional(),
+    // The effort picked for this conversation. Absent, the run takes the agent's own when it runs
+    // the agent's model; null asks for the provider's default.
+    effort: reasoningEffortSchema.nullable().optional(),
     source: sessionSourceSchema.optional(),
     // Read only when the target is the foreman; any other agent ignores it.
     foreman: foremanBriefSchema.optional(),
@@ -30,6 +54,18 @@ export const chatRequestSchema = z.object({
     // The language the user reads the app in, sent with an install: its guide is the publisher's
     // words, so the coworker has nothing the user wrote to tell it from.
     userLanguage: z.string().optional(),
+    // Set by a hub with a team at the other end (Rerun Cloud): only then may the coworker draft a
+    // feature request or a bug report for it. An engine that predates it drops it; a hub that predates
+    // it never offers the card.
+    teamRequests: z.boolean().optional(),
+    // The people of this workspace may use its coworkers but not open them (an organization's "use
+    // only" workspace): the coworker keeps its instructions, skills and memory to itself. An engine
+    // that predates it drops it.
+    privateSetup: z.boolean().optional(),
+    // The id of a message of this conversation: it and everything after it are removed before the
+    // run, so `message` takes its place (an edited message, a reply asked again). An engine without
+    // ENGINE_CAPABILITY_MESSAGE_EDIT drops it and only appends.
+    replaceFrom: z.string().min(1).max(64).optional(),
 })
 
 export const contextOccupancySchema = z.object({

@@ -1,9 +1,9 @@
 ---
 title: "Coworkers"
-description: "List Boxes, see what every coworker is doing, read a coworker in full, create, update and delete coworkers."
+description: "Create and arrange Boxes, see what every coworker is doing, read a coworker in full, create, update and delete coworkers."
 ---
 
-A coworker lives inside a Box. Start from `list_spaces` when you need a `spaceId`, and from `list_agents` when you need an `agentId`: every other tool on this page takes one of those two.
+A coworker lives inside a Box. Start from `list_spaces` when you need a `spaceId`, and from `list_agents` when you need an `agentId`: every other tool on this page takes one of those two. Create, rename and delete the Boxes themselves with `create_boxes`, `rename_box` and `delete_box`.
 
 ## list_spaces
 
@@ -19,6 +19,38 @@ Takes no arguments.
 }
 ```
 
+## create_boxes
+
+Creates one Box per name, in order. A Box is a rectangle on the board that groups the coworkers of a team, a client or a project. It is free and instant, and it holds no machine and no data of its own: every coworker of the workspace keeps running on the same machine.
+
+<ParamField body="names" type="string[]" required>
+  One name per Box, in the order they should read on the board. The first one lands at the centre, the next ones against its sides.
+</ParamField>
+
+The first Box of a workspace also claims its machine, which takes a few seconds. You become a manager of the Boxes you create. A Box that could not be created is listed in `failed`, next to the ones that landed.
+
+```json Response
+{
+  "boxes": [{ "spaceId": "…", "name": "Marketing" }]
+}
+```
+
+Pass the `spaceId` to `create_agent`, or to `update_agent` to move a coworker into the new Box.
+
+## rename_box
+
+Renames a Box. Needs **Can manage** on it.
+
+<ParamField body="spaceId" type="string" required />
+<ParamField body="name" type="string" required />
+
+## delete_box
+
+Deletes a Box. It has to be empty first: move its coworkers to another Box with `update_agent` and `spaceId`, or delete them. Needs **Can manage** on it and `confirm: true`.
+
+<ParamField body="spaceId" type="string" required />
+<ParamField body="confirm" type="boolean" required />
+
 ## list_agents
 
 Lists the coworkers of the Boxes the key reaches, newest first.
@@ -27,7 +59,9 @@ Lists the coworkers of the Boxes the key reaches, newest first.
   Restrict the list to one Box.
 </ParamField>
 
-Each coworker carries `id`, `name` (the display name), `handle` (the mention and call key), `description`, `status`, `space_id` and `created_at`. The `id` is what every other tool takes as `agentId`.
+Each coworker carries `id`, `name` (the display name), `handle` (the mention and call key), `description`, `status`, `space_id`, `created_at` and `look` (see [`update_agent`](#update_agent), `null` when nobody chose one). A picture worn as a sticker shows as `{ "kind": "image" }`, without its `src`. The `id` is what every other tool takes as `agentId`. The id the coworker has on its machine, the name of its folder under `agents/`, is taken too.
+
+The answer also carries `chiefOfStaff`, with `agentId: "foreman"`: the [Chief of Staff](/chief-of-staff) belongs to no Box, and you talk to it with [`send_message`](/api/tools/runs#send_message). A key from before keys recorded who created them acts for the workspace rather than for a member, and gets no `chiefOfStaff`.
 
 ## get_team_status
 
@@ -83,7 +117,7 @@ The full picture of one coworker in a single call. Read this before changing any
 
 <ParamField body="agentId" type="string" required />
 
-Returns the coworker identity (`id`, `handle`, `name`, `description`), its `soul` (the system prompt), its model settings (`provider`, `model`, `verbosity`, and `runsOn`: the connection it resolves to and whether it follows the workspace default), its enabled `tools` families, its `selfImprovement` flags, its `setup` answer with the install instructions behind it, its custom `mcpServers`, and summaries of its `skills`, `schedules`, `triggers` and `connectors` (the apps it declares).
+Returns the coworker identity (`id`, `handle`, `name`, `description`), its `soul` (the system prompt), its model settings (`provider`, `model`, `verbosity`, and `runsOn`: the connection it resolves to, the reasoning `effort` its conversations run at when they pick none (`null` for the provider's default), and whether it follows the workspace default), its enabled `tools` families, its `selfImprovement` flags, its `setup` answer with the install instructions behind it, its custom `mcpServers`, and summaries of its `skills`, `schedules`, `triggers` and `connectors` (the apps it declares).
 
 Skills and scheduled tasks are summarised here. Use [`get_skill`](/api/tools/skills) and [`list_schedules`](/api/tools/schedules) for their full text.
 
@@ -129,25 +163,29 @@ Creates a coworker and places it on the board. It is visible in the app immediat
   A model the connection serves. Omit it and the coworker runs the workspace default model, following it whenever that default changes.
 </ParamField>
 
+<ParamField body="effort" type="string | null">
+  How long the model thinks before it answers: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, set with `model`. Each model takes its own levels (see [Reasoning effort](/agents/configure#reasoning-effort)); one it does not take is refused with the ones it does. `null`, or leaving it out, keeps the provider's default.
+</ParamField>
+
 <ParamField body="verbosity" type="string">
   How long its answers to the user are: `minimal`, `concise`, `normal` (the default) or `detailed`. It shapes the prose only, never how much work the coworker does.
 </ParamField>
 
 <ParamField body="tools" type="object">
-  Capability families, all on by default, for example `{"shell": false, "browser": false}`. See [Configure a coworker](/agents/configure) for the list.
+  Capability families, all on by default. Leave it out unless the user explicitly asks to switch a family off, even when the coworker seems not to need one: they said "no browser", pass `{"browser": false}`. See [Configure a coworker](/agents/configure) for the list.
 </ParamField>
 
 <ParamField body="selfImprovement" type="object">
-  Defaults to everything on. `{"allowSoulEdit": false, "allowToolInstall": false}` pins the coworker to the prompt and the tools you gave it.
+  All on by default: the coworker improves its own prompt and installs the tools its work needs. Leave it out unless the user explicitly asks to switch `allowSoulEdit` or `allowToolInstall` off. See [Self-improvement](/agents/configure#self-improvement).
 </ParamField>
 
 <ParamField body="setup" type="object">
   The guided setup this coworker runs on the account of whoever installs it from a template. `required` is a boolean and is mandatory inside the object. `prompt` is required when `required` is `true`, and is addressed to the coworker, not to the user.
 </ParamField>
 
-<Warning>
-  A coworker created with defaults may rewrite its own prompt and install its own tools. Pass `selfImprovement` explicitly when that is not what you want.
-</Warning>
+<Note>
+  A coworker created without `tools` and `selfImprovement` gets every capability, which is what a user expects. Switch one off only when the user asked for it, in `tools` or `selfImprovement` rather than with a rule in the soul: a coworker missing its shell or its browser cannot do part of its work, and does not say why.
+</Note>
 
 ```json Response
 {
@@ -175,7 +213,7 @@ Updates a coworker. Every field is optional and only what you pass changes.
 </ParamField>
 
 <ParamField body="handle" type="string">
-  The mention and call key, when it should differ from the one derived from the name. Existing `@handle` references are rewritten.
+  The mention and call key, when it should differ from the one derived from the name. Existing `@handle` references are rewritten. `foreman` is refused: it is the Chief of Staff's.
 </ParamField>
 
 <ParamField body="spaceId" type="string">
@@ -185,7 +223,7 @@ Updates a coworker. Every field is optional and only what you pass changes.
 </ParamField>
 
 <ParamField body="soul" type="string">
-  Full replacement of the system prompt, in markdown.
+  Full replacement of the system prompt, in markdown. An empty soul, or one made only of spaces, is refused with an error and the current one stays: leave `soul` out to keep it.
 </ParamField>
 
 <ParamField body="description" type="string" />
@@ -201,21 +239,39 @@ Updates a coworker. Every field is optional and only what you pass changes.
   A model the connection serves. Pass `null` to put the coworker back on the workspace default, which also drops its pinned connection.
 </ParamField>
 
+<ParamField body="effort" type="string | null">
+  How long the model thinks before it answers: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, or `null` for the provider's default. It goes with a model of the coworker's own: on a coworker that follows the workspace default, pass `model` with it. A level the model does not take is refused with the ones it does. Changing `model` without `effort` keeps the level already saved, brought down to the deepest one the new model takes.
+</ParamField>
+
 <ParamField body="verbosity" type="string">
   How long its answers to the user are: `minimal`, `concise`, `normal` (the default) or `detailed`. It shapes the prose only, never how much work the coworker does.
 </ParamField>
 
 <ParamField body="tools" type="object">
-  Capability families to toggle, for example `{"shell": false, "browser": true}`.
+  Capability families to switch, only when the user explicitly asks: they said "take its shell away", pass `{"shell": false}`.
 </ParamField>
-<ParamField body="selfImprovement" type="object" />
+<ParamField body="selfImprovement" type="object">
+  Only when the user explicitly asks to switch `allowSoulEdit` or `allowToolInstall`.
+</ParamField>
 <ParamField body="setup" type="object" />
+
+<ParamField body="look" type="object | null">
+  How the coworker's character looks on the board and everywhere else it appears: `{ "eyes", "mouth", "color", "material", "sticker" }`, `material` and `sticker` optional and the other three required. Pass `null` to give it back the look drawn from its id.
+
+  - `eyes`: `pill`, `round`, `happy`, `googly`, `visor`, `sleepy`, `wink`, `pixel`, `star`, `heart`, `dot`, `brows`, `cyclops`, `shades`, `glasses`, `sparkle` or `line`
+  - `mouth`: `none`, `smile`, `open`, `cat` or `flat`
+  - `color`: any `#rrggbb`. The palette of the app offers `#0f52ff`, `#4fb800`, `#f0127f`, `#7a2cf5`, `#e935c1`, `#3b32e8`, `#00b862`, `#a81fe0`, `#ff6a13`, `#2b9bf4`, `#0e9f8e`, `#8d5a3b` and `#5d6778`
+  - `material`: `classic` (the default, the plain block), `fluffy`, `plush`, `felt`, `knit`, `clay`, `rubber`, `glass` or `chrome`
+  - `sticker`: printed on the top of the character wherever it is drawn, one of `{ "kind": "icon", "icon": "Rocket" }` (an icon of the install's pack, by name; a name it does not know prints nothing), `{ "kind": "emoji", "emoji": "🦊" }` (a single emoji) or `{ "kind": "image", "src": "data:image/png;base64,…" }` (a 64×64 PNG, 24,000 characters at most). Leave it out to keep the sticker the coworker wears, and pass `null` to take it off. The `{ "kind": "image" }` that `list_agents` shows for a picture keeps it too.
+
+  Avoid amber, red and cyan: on the board the whole character takes them while it works, is in error or waits for you. An invalid look is refused before anything else in the call is written.
+</ParamField>
 
 Renaming moves the handle. It is re-derived from the new `name`, and every `@oldhandle` written into the other coworkers (prompts, skills, scheduled tasks, webhook triggers, memories) is rewritten, so their calls keep resolving. Pass `handle` only to set a call key that differs from the name.
 
 The response lists the fields that were actually written in `updated`. A rename also returns the new `name` and `handle`, and a move returns the `spaceId` and the `position` the coworker landed on.
 
-When the call changed what the coworker runs on, the response also carries `runsOn`: the connection, provider and model it now resolves to, and whether it follows the workspace default. Report that rather than what you asked for.
+When the call changed what the coworker runs on or its effort, the response also carries `runsOn`: the connection, provider, model and `effort` it now resolves to, and whether it follows the workspace default. Report that rather than what you asked for.
 
 ## list_ai_connections
 

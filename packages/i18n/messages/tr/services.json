@@ -1,0 +1,230 @@
+{
+    "appAccount": {
+        "addAccount": "Hesap ekle",
+        "connectTitle": "{provider} hesabı bağlayın",
+        "connectHint": "Çalışma alanı için bir kez bağlanır, sonra her coworker bu hesapla işlem yapabilir.",
+        "connect": "{provider} bağla",
+        "actsAs": "Kullanılan hesap",
+        "accountName": "{provider} hesabı",
+        "selected": "Bu coworker bu hesapla işlem yapar",
+        "lastAccount": "Bu coworker'ın son hesabını kaldırmak için {app} uygulamasını kaldırın",
+        "appAccount": "{app} hesabı",
+        "needsAttention": "{app} tarafında ilgilenilmesi gerekiyor",
+        "wakeWhen": "Bu coworker'ı şu durumda uyandır",
+        "wakeWhenAccount": "{account} için bu coworker'ı şu durumda uyandır",
+        "done": "Bitti",
+        "timing": {
+            "rightAway": "Hemen",
+            "everyFewHours": "Birkaç saatte bir kontrol edilir"
+        },
+        "unavailable": "{app} bu çalışma alanında henüz kullanılamıyor.",
+        "wakeEvents": {
+            "message_received": "Bir mesaj geldiğinde",
+            "accepted_invitation": "Bir davet kabul edildiğinde",
+            "invitation_received": "Bir davet alındığında"
+        },
+        "slackOwnApp": "Slack'te coworker, kendi adıyla ayrı bir uygulamadır. Onu Slack Pro'dan ekleyin.",
+        "slackOpen": "Slack Pro'yu aç"
+    },
+    "authMethod": {
+        "label": {
+            "oauth": "Oturum aç",
+            "key": "API anahtarı",
+            "stdio": "Yerel",
+            "app": "Çalışma alanı hesabı",
+            "other": "Bağla"
+        },
+        "description": {
+            "oauth": "Güvenli bir açılır pencereyle oturum açın.",
+            "key": "Servisten aldığınız API anahtarını yapıştırın.",
+            "stdio": "Engine'inizde yerel olarak çalışır.",
+            "app": "Çalışma alanına bağlı bir hesap seçin.",
+            "other": "Kimlik bilgisi gerekmez."
+        }
+    },
+    "connect": {
+        "authorizationFailed": "Yetkilendirme başarısız oldu",
+        "startFailed": "Bağlantı başlatılamadı",
+        "startOAuthFailed": "OAuth başlatılamadı",
+        "connectedAs": "Bağlı hesap: {account}",
+        "connected": "Bağlı",
+        "retry": "Tekrar dene",
+        "secureTitle": "Güvenli bağlantı",
+        "secureBody": "Bu bağlantı güvenilir iş ortaklarımızdan biri tarafından yönetilir.",
+        "waiting": "Yetkilendirme bekleniyor…",
+        "connect": "Bağla"
+    },
+    "credentialGuide": {
+        "title": "{label} nasıl alınır"
+    },
+    "customMcp": {
+        "custom": "Özel",
+        "connect": "Bağla",
+        "edit": "Düzenle: {name}",
+        "remove": "Kaldır: {name}",
+        "removeTitle": "{name} kaldırılsın mı?",
+        "removeDescription": "Coworker bu sunucunun sunduğu tüm araçları kaybeder ve oturumu silinir.",
+        "removeConfirm": "Kaldır",
+        "status": {
+            "connected": "Bağlı · {count, plural, one {# araç} other {# araç}}",
+            "needsAuth": "Oturum açılmalı",
+            "unreachable": "Erişilemiyor",
+            "noAnswer": "Sunucu yanıt vermedi."
+        }
+    },
+    "requestApp": {
+        "required": "Lütfen ihtiyacınız olan uygulamayı açıklayın",
+        "sent": "İstek gönderildi. Teşekkürler, inceleyeceğiz.",
+        "title": "Uygulama iste",
+        "description": "Hangi uygulamaya ihtiyacınız olduğunu ve nasıl kullanacağınızı anlatın. Gerisini biz hallederiz.",
+        "placeholder": "İhtiyacınız olan uygulamayı açıklayın…",
+        "cancel": "İptal",
+        "send": "İstek gönder"
+    },
+    "alternatives": {
+        "label": "Şunlarla da çalışır"
+    },
+    "configForm": {
+        "configured": "{name} yapılandırıldı",
+        "connectTitle": "{name} bağla",
+        "signInOAuth": "Ajanınızın kullanabilmesi için oturum açın: {name}.",
+        "signInManaged": "Ajanınızın kullanabilmesi için {name} ile oturum açın. Bağlantıyı {brand} sizin için yönetir.",
+        "setUp": "{name} kurulumu",
+        "authentication": "Kimlik doğrulama",
+        "backToMethods": "Yöntemlere dön",
+        "connecting": "Bağlanıyor…",
+        "connect": "Bağla",
+        "installing": "Kuruluyor…",
+        "chooseAccount": "Bir hesap seçin",
+        "install": "Kur",
+        "noTarget": "Bu servis oturum açmayı gerektiriyor ama bağlantı hedefi döndürmedi.",
+        "missingFields": "Bazı zorunlu alanlar hâlâ eksik."
+    },
+    "connectionTest": {
+        "title": {
+            "testing": "Test ediliyor",
+            "success": "Başarılı",
+            "danger": "Başarısız",
+            "warning": "Yanıt yok"
+        },
+        "step": {
+            "key": "Anahtar",
+            "server": "Sunucu",
+            "tools": "Araçlar"
+        },
+        "running": {
+            "key": "Anahtar kontrol ediliyor…",
+            "server": "Sunucuya bağlanılıyor…",
+            "tools": "Araçlar listeleniyor…"
+        },
+        "value": {
+            "key": "Tam anahtar"
+        },
+        "problem": {
+            "masked": {
+                "title": "Bu anahtar maskelenmiş görünüyor.",
+                "detail": "Tam anahtarı {name} üzerinden kopyalayın."
+            },
+            "rejected": {
+                "title": "{name} bu anahtarı reddetti.",
+                "detail": "Doğru anahtarı kopyaladığınızı kontrol edin."
+            },
+            "forbidden": {
+                "title": "Eksik izin.",
+                "detail": "Bu anahtar {name} hesabınızı okuyamıyor."
+            },
+            "unreachable": {
+                "title": "Sunucuya erişilemiyor.",
+                "detail": "{host} adresinden yanıt gelmiyor."
+            },
+            "outage": {
+                "title": "{name} yanıt vermiyor.",
+                "detail": "Anahtar saklandı. Bir dakika sonra tekrar deneyin."
+            },
+            "failed": {
+                "title": "{name} testi geçemedi.",
+                "detail": "{reason}"
+            }
+        },
+        "passed": "Bağlantı testi başarılı.",
+        "connected": "{name} bağlandı",
+        "tools": "{count, plural, one {# araç} other {# araç}}",
+        "badge": {
+            "testing": "Test ediliyor",
+            "connected": "Bağlı",
+            "notTested": "Test edilmedi",
+            "notConnected": "Bağlı değil"
+        },
+        "close": "Kapat",
+        "tryAgain": "Tekrar dene"
+    },
+    "fields": {
+        "selectPlaceholder": "Seçin…",
+        "chooseFile": "veya dosyayı seçin",
+        "dropFile": "Bu alanı doldurmak için dosyayı bırakın",
+        "fileTooLarge": "Bu dosya bir kimlik bilgisi olamayacak kadar büyük."
+    },
+    "installed": {
+        "title": "{name} kuruldu",
+        "nextTurn": "Sonraki turda kullanılabilir: {tools}"
+    },
+    "list": {
+        "addAccount": "Hesap ekle",
+        "needsSignIn": "Oturum açılmalı",
+        "needsSetup": "Kurulum gerekli",
+        "add": "Ekle"
+    },
+    "suggestion": {
+        "loading": "Önerilen uygulamalar yükleniyor…",
+        "loadFailed": "{name} yüklenemedi.",
+        "notFoundSkipped": "Katalogda bulunamadı, atlandı.",
+        "notNow": "Şimdi değil",
+        "unreachable": "Bu sohbetten bu coworker'a ulaşılamıyor.",
+        "connect": "Bağla",
+        "cancel": "İptal",
+        "connected": "{name} bağlandı",
+        "reconnect": "Yeniden bağla",
+        "notFound": "Katalogda bulunamadı.",
+        "skipped": "Atlandı.",
+        "skip": "Atla",
+        "finish": "Bitir",
+        "nextApp": "Sonraki uygulama",
+        "fromVault": "Zaten Vault'ta",
+        "useAccount": "Kullan: {label}",
+        "connectNew": "Yeni hesap",
+        "otherAccountHint": "Başka bir hesap seçmek için önce bu tarayıcıda şu uygulamadan çıkış yapın: {name}",
+        "computer": {
+            "divider": "Veya ücretsiz",
+            "or": "Veya",
+            "use": "Bilgisayarda kullan: {site}",
+            "chosenTitle": "Bilgisayarda: {site}",
+            "chosenHint": "Siteyi ben açarım, girişi size bırakırım."
+        }
+    },
+    "signInPopup": {
+        "connecting": "Bağlanılıyor: {name}…",
+        "connected": "Bağlandı. Bu pencereyi kapatabilirsiniz.",
+        "connectedAs": "Bağlanan hesap: {account}. Bu pencereyi kapatabilirsiniz."
+    },
+    "categories": {
+        "payments": "Ödemeler",
+        "ecommerce": "E-ticaret",
+        "crm": "CRM",
+        "marketing": "Pazarlama",
+        "seo": "SEO",
+        "analytics": "Analitik",
+        "dev": "Geliştirici",
+        "productivity": "Verimlilik",
+        "other": "Diğer"
+    },
+    "thirdParty": {
+        "filter": "Filtrele",
+        "direct": "Doğrudan",
+        "premium": "Premium",
+        "through": "{name} üzerinden geçer",
+        "directHint": "Aracı yok",
+        "premiumHint": "LinkedIn Pro gibi ücretli uygulamalar",
+        "hiddenByFilter": "{count, plural, one {Filtre # uygulamayı gizliyor} other {Filtre # uygulamayı gizliyor}}",
+        "clearFilters": "Filtreleri temizle"
+    }
+}

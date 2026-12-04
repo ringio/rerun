@@ -1,4 +1,4 @@
-import { app, clipboard, Menu, nativeImage, Notification, shell, Tray, type MenuItemConstructorOptions, type WebContents } from 'electron'
+import { app, clipboard, Menu, nativeImage, Notification, Tray, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -8,8 +8,10 @@ import trayColor from '../../resources/tray/tray.png?asset'
 import trayTemplate from '../../resources/tray/trayTemplate.png?asset'
 import trayTemplate2x from '../../resources/tray/trayTemplate@2x.png?asset'
 import { IPC_EVENTS } from '../shared/ipc-channels'
+import { setCoworkerDockEnabled } from './coworker-dock'
+import { storedDockPlacement } from './coworker-dock-placement'
 import { PRODUCT_NAME, shellPlatform } from './identity'
-import { getMainWindow, showMainWindow } from './main-window'
+import { getMainWindow, openLink, showMainWindow } from './main-window'
 import { t } from './messages'
 import { readSettings, updateSettings } from './settings'
 import { quickAskShortcut, setQuickAskShortcut, toggleQuickAsk, voiceQuickAsk } from './quick-ask'
@@ -93,6 +95,8 @@ export function desktopSettings(): DesktopSettings {
         quickAsk: shortcut !== null,
         quickAskShortcut: shortcut,
         quickAskVoiceShortcut: storedQuickAskVoiceShortcut(settings),
+        coworkerDock: storedDockPlacement(settings.coworkerDock).enabled,
+        linkTarget: settings.linkTarget === 'app' ? 'app' : 'browser',
     }
 }
 
@@ -103,7 +107,12 @@ export function changeDesktopSettings(patch: Partial<DesktopSettings>): DesktopS
         applyOpenAtLogin(next.openAtLogin)
     }
     if (typeof patch.closeToTray === 'boolean') next.closeToTray = patch.closeToTray
-    updateSettings({ openAtLogin: next.openAtLogin, closeToTray: next.closeToTray })
+    if (patch.linkTarget === 'app' || patch.linkTarget === 'browser') next.linkTarget = patch.linkTarget
+    if (typeof patch.coworkerDock === 'boolean' && patch.coworkerDock !== next.coworkerDock) {
+        next.coworkerDock = patch.coworkerDock
+        setCoworkerDockEnabled(patch.coworkerDock)
+    }
+    updateSettings({ openAtLogin: next.openAtLogin, closeToTray: next.closeToTray, linkTarget: next.linkTarget })
     // The switch of the web apps that predate the recorder: off clears the shortcut, on restores the default.
     if (typeof patch.quickAsk === 'boolean' && patch.quickAsk !== next.quickAsk) return changeQuickAskShortcut('text', patch.quickAsk ? defaultQuickAskAccelerator(shellPlatform()) : null).settings
     refreshTray()
@@ -122,7 +131,7 @@ export function changeQuickAskShortcut(kind: QuickAskShortcutKind, accelerator: 
 // --- tray ---------------------------------------------------------------------------------------------
 
 let tray: Tray | null = null
-let trayActions: { checkForUpdates: () => void; quit: () => void } | null = null
+let trayActions: { checkForUpdates: () => void; quit: () => void; extraItems?: () => MenuItemConstructorOptions[] } | null = null
 
 function trayImage(): Electron.NativeImage {
     if (process.platform !== 'darwin') return nativeImage.createFromPath(trayColor)
@@ -140,6 +149,7 @@ function trayMenu(): Menu {
         { label: t('tray.quickAskVoice'), accelerator: quickAskShortcut('voice') ?? undefined, enabled: quickAskShortcut('voice') !== null, click: () => voiceQuickAsk() },
         ...(waiting > 0 ? [{ label: t('tray.waiting', { count: waiting }), enabled: false }] : []),
         { type: 'separator' },
+        ...(trayActions?.extraItems?.() ?? []),
         {
             label: t('tray.openAtLogin'),
             type: 'checkbox',
@@ -161,7 +171,7 @@ export function refreshTray(): void {
     if (process.platform === 'darwin') tray.setTitle(waiting > 0 ? String(waiting > 99 ? '99+' : waiting) : '')
 }
 
-export function createTray(actions: { checkForUpdates: () => void; quit: () => void }): void {
+export function createTray(actions: { checkForUpdates: () => void; quit: () => void; extraItems?: () => MenuItemConstructorOptions[] }): void {
     trayActions = actions
     if (tray) return refreshTray()
     tray = new Tray(trayImage())
@@ -200,7 +210,7 @@ export function attachContextMenu(contents: WebContents): void {
             items.push({ type: 'separator' })
         }
         if (params.linkURL && isExternalUrl(params.linkURL)) {
-            items.push({ label: t('context.openLink'), click: () => void shell.openExternal(params.linkURL) })
+            items.push({ label: t('context.openLink'), click: () => void openLink(params.linkURL, contents) })
             items.push({ label: t('context.copyLink'), click: () => clipboard.writeText(params.linkURL) })
             items.push({ type: 'separator' })
         }

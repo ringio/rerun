@@ -30,7 +30,7 @@ export function formatCell(value: unknown, format: string | undefined, context: 
         case 'progress':
             return <Progress value={Number(value)} />
         case 'boolean':
-            return isTruthyCell(value) ? <CheckIcon className="size-3.5 text-green-500" /> : <MinusIcon className="size-3.5 text-muted-foreground/50" />
+            return isTruthyCell(value) ? <CheckIcon className="size-3.5 text-success" /> : <MinusIcon className="size-3.5 text-muted-foreground/50" />
         case 'tag':
             return (
                 <Badge size="xs" tone={toneOf(cellText(value), context.tones)} glow={false}>
@@ -68,7 +68,7 @@ export function Progress({ value, className }: { value: number; className?: stri
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <span className="block h-full rounded-full bg-brand" style={{ width: `${percent}%` }} />
             </span>
-            <span className="w-8 text-right text-[11px] tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
+            <span className="w-8 text-end text-[11px] tabular-nums text-muted-foreground">{Math.round(percent)}%</span>
         </span>
     )
 }

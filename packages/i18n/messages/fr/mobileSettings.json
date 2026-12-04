@@ -12,6 +12,9 @@
         "coworkers": "Coworkers",
         "groupRecent": "Récents",
         "groupByBox": "Par Box",
+        "openLinksIn": "Ouvrir les liens dans",
+        "linksBrowser": "Navigateur",
+        "linksRerun": "Rerun",
         "language": "Langue",
         "notifications": "Notifications",
         "pushOff": "Push désactivé",
@@ -46,6 +49,10 @@
             "silent": {
                 "name": "Tâches terminées",
                 "description": "Quand un coworker termine une tâche, sans son."
+            },
+            "crew": {
+                "name": "Équipe au travail",
+                "description": "Qui travaille et qui vous attend, gardé en haut tant que ça dure."
             }
         },
         "scopeTitle": "Me notifier pour",
@@ -70,7 +77,7 @@
         },
         "email": {
             "label": "E-mail",
-            "footnote": "Quand on a besoin de vous pendant votre absence. Un e-mail par incident, jamais un par exécution."
+            "footnote": "Quand on a besoin de vous pendant votre absence. Un e-mail par incident, jamais plus de 3 par jour."
         },
         "perCoworker": {
             "title": "Par coworker",
@@ -114,6 +121,23 @@
             "tasksFailed": "Impossible de charger ses tâches. Réessayez dans un instant.",
             "taskSwitch": "Me notifier pour {name}",
             "muted": "{name} est en sourdine."
+        },
+        "actions": {
+            "approve": "Approuver",
+            "deny": "Refuser",
+            "answer": "Répondre",
+            "reply": "Répondre",
+            "open": "Ouvrir",
+            "replyPlaceholder": "Votre réponse",
+            "send": "Envoyer"
+        },
+        "receipts": {
+            "approve": "Approuvé. {agent} s’en occupe.",
+            "deny": "Refusé. {agent} ne le fera pas.",
+            "reply": "Envoyé. {agent} s’en occupe.",
+            "failed": "Non envoyé : {reason}",
+            "signedOut": "Ouvrez Rerun pour vous reconnecter.",
+            "fallbackAgent": "Votre coworker"
         }
     }
 }

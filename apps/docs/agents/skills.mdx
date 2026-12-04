@@ -3,6 +3,8 @@ title: "Skills"
 description: "Teach a coworker a procedure it loads only when it needs it."
 ---
 
+import { Shot } from '/snippets/media.jsx'
+
 A skill is a written procedure. The coworker reads it when the task at hand matches its description, and ignores it the rest of the time.
 
 Skills are how you make a coworker good at something specific without turning its system prompt into a manual.
@@ -62,11 +64,15 @@ That is why a skill can carry a long reference corpus without costing anything o
   </Tab>
 </Tabs>
 
-To run a skill on purpose, type `/` in the message box and pick it.
+To run a skill on purpose, type `/` in the message box and pick it. **@** at the bottom of the message box lists the three symbols with what each does: choose **Use a skill** there for the same list. A coworker with no skill yet says so in that list.
+
+<Shot src="/images/agents/skills/skills-tab" alt="The Skills tab of Lead Scout, with its qualify-a-lead skill and the Upload and New buttons" />
+
+<Shot src="/images/agents/skills/skill-editor" alt="A skill open in its editor: its name, its description, the numbered steps of its procedure and its bundled files" />
 
 ## Skill proposals
 
-When you give a coworker a standing rule, or you finish building a flow together, it can offer to keep it as a skill. A row appears under its message with the name of the skill and one line saying what it will do differently: click **Remember** and the coworker writes the skill, or edits the one that already covers that ground, or click **No**. **Show details** lists the rules it would keep. Nothing is written until you accept. The proposal also lands in the workspace inbox, where you can decide it without opening the conversation.
+When you give a coworker a standing rule, or you finish building a flow together, it can offer to keep it as a skill. A row appears under its message with the name of the skill and one line saying what it will do differently: click **Remember** and the coworker writes the skill, or edits the one that already covers that ground, or click **No**. **Show details** lists the rules it would keep. Nothing is written until you accept. The skill is written with the model the conversation ran on. When that plan has hit its usage limit, it is written with the model you picked in the chat since, then the coworker's own model, then your [backups](/agents/configure#backups); if none is free, the row says why and **Retry** tries again. The proposal also lands in the workspace inbox, where you can decide it without opening the conversation.
 
 A coworker proposes the same thing once, and adds to the proposal already waiting in the conversation rather than raising a second one: the name and the line then cover every rule. Proposals need **Use skills** and **Improve itself** on.
 
@@ -75,6 +81,19 @@ A coworker proposes the same thing once, and adds to the proposal already waitin
 Installing an [app](/agents/apps) puts a skill on the coworker explaining how to use that service's tools. That skill belongs to the app, so it carries an **App** badge and is read only everywhere: the editor opens it without a save button, the coworker's own skill tools refuse to touch it, and the API refuses too.
 
 Rewriting it would be lost at the next install, and deleting it would leave the app pointing at nothing. To change what the coworker does with a service, either reconfigure the app or write a skill of your own next to it. Uninstalling the app removes its skill with it.
+
+## Share a skill through the Brain
+
+A skill a coworker has is its own. To give it to other coworkers without copying it, click **To the Brain** on it in the **Skills** tab. The dialog asks who uses it under **Used by**: it starts with that coworker alone, and you tick the Boxes and the coworkers to add, or **Whole workspace**. Click **Share**: the skill moves to the [Skills of the Brain](/brain#skills) with its files. There is one copy, so a change made in the Brain reaches every coworker that uses it. You need to manage the coworker's Box to do it, and a skill an app installed cannot move.
+
+The **Skills** tab lists the coworker's own skills under **Only** and its name, then the skills it uses from the Brain under **From the Brain**. A badge says where a skill comes from: the name of its Box, or **Workspace** when the whole workspace uses it; a skill shared with the coworker by name has no badge. Click one to open it in the Brain, where it is edited for everyone.
+
+- **From the Brain**, next to **Upload**, lists the skills of the Brain the coworker does not use yet. Pick one to add the coworker to the people who use it.
+- **Remove** takes the coworker out of a skill it was given by name. It is greyed out on a skill the coworker gets from its Box or from the whole workspace: change that in the Brain.
+
+A coworker reads a skill of the Brain like one of its own, and cannot change it: its skill tools refuse, and so does a skill proposal that would edit it, so it never rewrites a procedure other coworkers follow. When it has a skill of its own under the same name, its own wins.
+
+A coworker can do the same on its own. It lists the skills of the Brain it does not use yet and adds itself to one when it needs it, and it can move one of its own skills to the Brain, for itself, coworkers it names, its Box or the whole workspace. Once in the Brain, only a person or the [Chief of Staff](/chief-of-staff) changes who uses it.
 
 ## When to write a skill instead of something else
 

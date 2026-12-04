@@ -19,11 +19,56 @@ function cardinal(locale: Locale, value: number): PluralCategory {
         if (absolute === 1) return 'one'
         return largeRound ? 'many' : 'other'
     }
+    if (locale === 'zh' || locale === 'zh-TW' || locale === 'ko') return 'other'
+    if (locale === 'ar') {
+        if (!integer) return 'other'
+        const hundreds = absolute % 100
+        if (absolute === 0) return 'zero'
+        if (absolute === 1) return 'one'
+        if (absolute === 2) return 'two'
+        if (hundreds >= 3 && hundreds <= 10) return 'few'
+        if (hundreds >= 11) return 'many'
+        return 'other'
+    }
+    if (locale === 'ro') {
+        if (!integer) return 'few'
+        if (absolute === 1) return 'one'
+        const hundreds = absolute % 100
+        return absolute === 0 || (hundreds >= 1 && hundreds <= 19) ? 'few' : 'other'
+    }
+    if (locale === 'uk') {
+        if (!integer) return 'other'
+        const units = absolute % 10
+        const hundreds = absolute % 100
+        if (units === 1 && hundreds !== 11) return 'one'
+        if (units >= 2 && units <= 4 && (hundreds < 12 || hundreds > 14)) return 'few'
+        return 'many'
+    }
+    if (locale === 'he') {
+        if (absolute === 1 && integer) return 'one'
+        if (Math.floor(absolute) === 0 && !integer) return 'one'
+        return absolute === 2 && integer ? 'two' : 'other'
+    }
     return absolute === 1 && integer ? 'one' : 'other'
 }
 
+const CARDINAL_CATEGORIES: Partial<Record<Locale, PluralCategory[]>> = {
+    fr: ['one', 'many', 'other'],
+    pt: ['one', 'many', 'other'],
+    es: ['one', 'many', 'other'],
+    ar: ['zero', 'one', 'two', 'few', 'many', 'other'],
+    he: ['one', 'two', 'other'],
+    zh: ['other'],
+    'zh-TW': ['other'],
+    ko: ['other'],
+    ro: ['one', 'few', 'other'],
+    uk: ['one', 'few', 'many', 'other'],
+}
+
+const ORDINAL_CATEGORIES: Partial<Record<Locale, PluralCategory[]>> = { en: ['one', 'two', 'few', 'other'], fr: ['one', 'other'], ro: ['one', 'other'] }
+
 function ordinal(locale: Locale, value: number): PluralCategory {
-    if (locale === 'fr') return value === 1 ? 'one' : 'other'
+    if (locale === 'fr' || locale === 'ro') return value === 1 ? 'one' : 'other'
     if (locale !== 'en') return 'other'
     const tens = value % 100
     if (value % 10 === 1 && tens !== 11) return 'one'
@@ -59,7 +104,8 @@ class PackPluralRules {
     }
 
     resolvedOptions() {
-        return { locale: this.locale, type: this.type, pluralCategories: ['one', 'many', 'other'] as PluralCategory[], minimumIntegerDigits: 1, minimumFractionDigits: 0, maximumFractionDigits: 3 }
+        const categories = this.type === 'ordinal' ? ORDINAL_CATEGORIES : CARDINAL_CATEGORIES
+        return { locale: this.locale, type: this.type, pluralCategories: categories[this.locale] ?? (['one', 'other'] as PluralCategory[]), minimumIntegerDigits: 1, minimumFractionDigits: 0, maximumFractionDigits: 3 }
     }
 }
 

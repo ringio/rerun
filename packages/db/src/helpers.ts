@@ -1,8 +1,16 @@
 import { Database } from './database.types'
 import { SupabaseClient } from '@supabase/supabase-js'
 
-export type TableName = keyof Database['public']['Tables']
-export type TableRow<T extends TableName> = Database['public']['Tables'][T]['Row']
+// A view reads like a table.
+type Relations = Database['public']['Tables'] & Database['public']['Views']
+export type TableName = keyof Relations
+export type TableRow<T extends TableName> = Relations[T]['Row']
+
+// supabase-js types `from` with one overload for tables and one for views, which a name that may be
+// either cannot pick. The helpers type their own results, so the query is built on the table one.
+function from(supabase: SupabaseClient<Database>, table: TableName) {
+    return supabase.from(table as keyof Database['public']['Tables'])
+}
 
 // A bare null is not a valid filter: PostgREST needs `is.null`, so use `{ isNull: true }`.
 export type FilterValue<T> =
@@ -19,6 +27,9 @@ export type FilterValue<T> =
     | { ilike: string }
     | { notNull: true }
     | { isNull: true }
+    // A jsonb (or array) column holding at least this value: PostgREST `cs`. supabase-js writes an
+    // array as a Postgres array (`{a,b}`), so a jsonb array is passed as its JSON string.
+    | { contains: NonNullable<T> }
 
 // Columns listed inside `or` are combined with OR (the rest of the filters stay ANDed), e.g.
 // `{ enabled: true, or: { name: { ilike }, slug: { ilike } } }` → enabled AND (name OR slug).
@@ -72,6 +83,7 @@ function orCondition(column: string, value: unknown): string {
         if ('ilike' in value) return `${column}.ilike.${quoteOrValue(value.ilike)}`
         if ('notNull' in value) return `${column}.not.is.null`
         if ('isNull' in value) return `${column}.is.null`
+        if ('contains' in value) return `${column}.cs.${quoteOrValue(JSON.stringify(value.contains))}`
     }
     return `${column}.eq.${quoteOrValue(value)}`
 }
@@ -113,6 +125,8 @@ function applyFilters<T extends TableName>(query: any, filters: Filters<T>) {
                 query = query.not(key, 'is', null)
             } else if ('isNull' in value) {
                 query = query.is(key, null)
+            } else if ('contains' in value) {
+                query = query.contains(key, value.contains)
             }
         } else {
             // Simple equality
@@ -157,6 +171,8 @@ function applyJoinFilters<J extends Record<string, JoinConfig<any, any>>>(joinSe
                     filterParts.push(`${key}.like.${value.like}`)
                 } else if ('ilike' in value) {
                     filterParts.push(`${key}.ilike.${value.ilike}`)
+                } else if ('contains' in value) {
+                    filterParts.push(`${key}.cs.${JSON.stringify(value.contains)}`)
                 }
             } else {
                 filterParts.push(`${key}.eq.${value}`)
@@ -176,7 +192,7 @@ function applyJoinFilters<J extends Record<string, JoinConfig<any, any>>>(joinSe
 }
 
 export async function selectSingle<T extends TableName, K extends keyof TableRow<T>, S extends readonly K[]>(supabase: SupabaseClient<Database>, table: T, selection: S, filters: Filters<T>, orderBy?: { column: keyof TableRow<T>; ascending?: boolean }) {
-    let query = supabase.from(table).select(selection.join(','))
+    let query = from(supabase, table).select(selection.join(','))
     query = applyFilters(query, filters)
 
     if (orderBy) {
@@ -188,7 +204,7 @@ export async function selectSingle<T extends TableName, K extends keyof TableRow
 }
 
 export async function selectMaybeSingle<T extends TableName, K extends keyof TableRow<T>, S extends readonly K[]>(supabase: SupabaseClient<Database>, table: T, selection: S, filters: Filters<T>, orderBy?: { column: keyof TableRow<T>; ascending?: boolean }) {
-    let query = supabase.from(table).select(selection.join(','))
+    let query = from(supabase, table).select(selection.join(','))
     query = applyFilters(query, filters)
 
     if (orderBy) {
@@ -200,7 +216,7 @@ export async function selectMaybeSingle<T extends TableName, K extends keyof Tab
 }
 
 export async function selectMany<T extends TableName, K extends keyof TableRow<T>, S extends readonly K[]>(supabase: SupabaseClient<Database>, table: T, selection: S, filters: Filters<T>, orderBy?: { column: keyof TableRow<T>; ascending?: boolean }, limit?: number, offset?: number) {
-    let query = supabase.from(table).select(selection.join(','))
+    let query = from(supabase, table).select(selection.join(','))
     query = applyFilters(query, filters)
 
     if (orderBy) {
@@ -240,10 +256,16 @@ export async function selectAll<T extends TableName, K extends keyof TableRow<T>
     return { data: allData, error: null }
 }
 
+// Every id of an `in` filter goes in the URL of its request: hundreds of them are more than a gateway
+// lets through in one.
+export const IDS_PER_REQUEST = 100
+
+export const inBatches = <T>(items: T[], size: number = IDS_PER_REQUEST): T[][] => Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size))
+
 // `*` by default: a head count selects nothing, and a table without an `id` column (workspace_members,
 // services, ...) answers an error on `id` that every caller would read as a count of zero.
 export async function selectCount<T extends TableName>(supabase: SupabaseClient<Database>, table: T, filters: Filters<T>, column: string = '*') {
-    let query = supabase.from(table).select(column, { count: 'exact', head: true })
+    let query = from(supabase, table).select(column, { count: 'exact', head: true })
     query = applyFilters(query, filters)
 
     const { error, count } = await query
@@ -261,7 +283,7 @@ export async function selectSingleWithJoins<T extends TableName, K extends keyof
 
     const fullSelection = [...selection, ...joinSelections].join(',')
 
-    let query = supabase.from(table).select(fullSelection)
+    let query = from(supabase, table).select(fullSelection)
     query = applyFilters(query, filters)
 
     if (orderBy) {
@@ -281,7 +303,7 @@ export async function selectMaybeSingleWithJoins<T extends TableName, K extends 
 
     const fullSelection = [...selection, ...joinSelections].join(',')
 
-    let query = supabase.from(table).select(fullSelection)
+    let query = from(supabase, table).select(fullSelection)
     query = applyFilters(query, filters)
 
     if (orderBy) {
@@ -301,7 +323,7 @@ export async function selectManyWithJoins<T extends TableName, K extends keyof T
 
     const fullSelection = [...selection, ...joinSelections].join(',')
 
-    let query = supabase.from(table).select(fullSelection)
+    let query = from(supabase, table).select(fullSelection)
     query = applyFilters(query, filters)
 
     // Appliquer les filtres de jointures directement sur la requête
@@ -328,6 +350,8 @@ export async function selectManyWithJoins<T extends TableName, K extends keyof T
                         query = query.lte(filterKey, value.lte as any)
                     } else if ('like' in value) {
                         query = query.like(filterKey, value.like as string)
+                    } else if ('contains' in value) {
+                        query = query.contains(filterKey, value.contains as any)
                     } else if ('ilike' in value) {
                         query = query.ilike(filterKey, value.ilike as string)
                     }

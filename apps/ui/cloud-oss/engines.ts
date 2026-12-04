@@ -1,5 +1,6 @@
 import 'server-only'
 
+import type { MachinePressure, MachineReading } from '@rerun/contracts'
 import type { Database } from '@/app/api/database.types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
@@ -55,5 +56,23 @@ export async function restartManagedEngine(_instanceId: string): Promise<void> {
 
 // No pool to run out of: a workspace without an engine is asked to pair one, never put on a list.
 export async function poolHasRoom(): Promise<boolean> {
+    return true
+}
+
+// A self-hosted server is the size of the machine it runs on: nothing here is sold in sizes.
+export async function readMachine(_workspaceId: number): Promise<MachineReading | null> {
+    return null
+}
+
+export async function applyMachineSize(_workspaceId: number): Promise<void> {}
+
+// No host samples a self-hosted server from the outside.
+export async function readMachinePressure(_workspaceId: number): Promise<MachinePressure | null> {
+    return null
+}
+
+// A self-hosted hub has no record of the address its engines call from: every caller with the key of
+// an engine is that engine.
+export async function dataKeyCallerMatches(_workspaceId: number, _callerIp: string): Promise<boolean> {
     return true
 }

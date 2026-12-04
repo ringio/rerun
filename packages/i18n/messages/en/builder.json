@@ -6,13 +6,20 @@
         "contextMenu.moveToBox": "Submenu of a coworker on the board: move it into another Box (a group of coworkers on the board).",
         "contextMenu.duplicate": "Menu item (verb): make a copy of this coworker.",
         "contextMenu.share": "Menu item (verb): share this coworker through a link.",
+        "contextMenu.newCoworker": "Menu item on a Box of the board (a group of coworkers): create a new coworker inside this Box.",
         "toolbar.placementPrompt": "Shown while the person places a coworker on the board grid. {name} is the coworker's name.",
+        "boardToasts.placeOutsideBox": "Toast after a tap on the board, while placing a coworker, that landed outside every Box (a group of coworkers drawn on the board): nothing was placed.",
+        "boardToasts.placeOnTakenSpot": "Toast after a tap on the board, while placing a coworker, that landed on a spot another coworker already occupies: nothing was placed.",
+        "boardToasts.placeInBox": "Toast after a tap on the board, while placing a coworker that has to go into one given Box (a group of coworkers drawn on the board), that landed in another Box: nothing was placed. {box} is the name of the Box it has to go into.",
         "toolbar.placementProgress": "A template installs several coworkers one after another: which one is being placed.",
         "toolbar.template": "Button opening the template library (ready-made coworkers).",
         "toolbar.unplaced": "Count of coworkers not yet placed on the board.",
         "isoBoard.settingUpTemplate": "{title} is the name of a template being installed.",
         "isoBoard.installTemplate": "{title} is the name of a template the person came to install.",
         "isoBoard.addBoxOnSide": "Button on the side of a Box on the board: adds a new Box next to it.",
+        "isoBoard.numberedBox": "Name of a Box drawn on the board, after its number. Pressing that digit on the keyboard frames the Box. {number} is 1 to 9, {name} the Box's name. Keep the number first.",
+        "isoBoard.keys.wholeBoard": "Short note shown after pressing 0 on the board: the view now frames the whole board.",
+        "isoBoard.keys.noBox": "Short note shown after pressing a digit on the board that matches no Box. {number} is the digit pressed (1 to 9).",
         "discoveries.statusDigging": "Onboarding: Rerun is researching the person's company. {name} is the company name.",
         "discoveries.statusDone": "Title once the research on the company is done. {name} is the company name.",
         "discoveries.found": "Badge: how many facts were found about the company.",
@@ -21,6 +28,7 @@
         "discoveries.cards.person.title": "{firstName} is the first name of the person found on LinkedIn."
     },
     "contextMenu": {
+        "newCoworker": "New coworker",
         "openChat": "Open chat",
         "rename": "Rename",
         "settings": "Settings",
@@ -36,8 +44,8 @@
         "thisCoworker": "this coworker"
     },
     "toolbar": {
-        "placementPrompt": "Tap a tile to place {name}",
-        "placementPromptDefault": "Tap a tile to place your coworker",
+        "placementPrompt": "Place {name} in a Box",
+        "placementPromptDefault": "Place your coworker in a Box",
         "placementProgress": "Coworker {current} of {total}",
         "newCoworker": "New coworker",
         "template": "Template",
@@ -54,7 +62,12 @@
         "settingUpTemplate": "Setting up {title}…",
         "settingUpCoworker": "Setting up your coworker…",
         "installTemplate": "Click to install {title}",
-        "addBoxOnSide": "Add a Box on this side"
+        "addBoxOnSide": "Add a Box on this side",
+        "numberedBox": "{number} · {name}",
+        "keys": {
+            "wholeBoard": "Whole board",
+            "noBox": "No Box {number}"
+        }
     },
     "discoveries": {
         "statusDigging": "Getting to know {name}",
@@ -120,6 +133,7 @@
         "createdInactive": "\"{name}\" was created but is inactive",
         "createdInactiveHint": "Your plan has no free coworker slot. Activate it from the coworker panel.",
         "addFailed": "Could not add this coworker",
+        "lookFailed": "Could not change how this coworker looks",
         "duplicateFailed": "Could not duplicate this coworker",
         "importFailed": "Could not import this template",
         "importInterrupted": "The import was interrupted",
@@ -130,6 +144,9 @@
         "checkConnection": "Check your connection and try again.",
         "shareLinkGone": "This share link is no longer available",
         "prepareBoxFailed": "Could not prepare your Box",
-        "startCoworkerFailed": "Could not start your coworker"
+        "startCoworkerFailed": "Could not start your coworker",
+        "placeOutsideBox": "Tap a free spot inside a Box",
+        "placeOnTakenSpot": "This spot is taken. Tap a free one.",
+        "placeInBox": "Tap a free spot in {box}"
     }
 }

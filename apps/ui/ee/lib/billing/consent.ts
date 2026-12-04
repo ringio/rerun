@@ -31,6 +31,14 @@ export const CREDIT_PURCHASE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 
     custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_CREDIT_NOTICE } },
 }
 
+const IMMEDIATE_ORGANIZATION_CREDIT_NOTICE =
+    'The Rerun credit is added to your organization’s reserve as soon as the payment succeeds, and never expires. By continuing you ask for that immediate delivery and, if you are a consumer, you accept that your right of withdrawal ends with it.'
+
+export const ORGANIZATION_CREDIT_PURCHASE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
+    consent_collection: { terms_of_service: 'required' },
+    custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_ORGANIZATION_CREDIT_NOTICE } },
+}
+
 const IMMEDIATE_LIFETIME_NOTICE =
     'Your lifetime code is shown as soon as the payment succeeds. By continuing you ask for that immediate delivery and, if you are a consumer, you accept that your right of withdrawal ends with it.'
 
@@ -45,6 +53,32 @@ const IMMEDIATE_SLOT_NOTICE =
 export const LIFETIME_ADDONS_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
     consent_collection: { terms_of_service: 'required' },
     custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_SLOT_NOTICE } },
+}
+
+const IMMEDIATE_MACHINE_NOTICE =
+    'Your machine is resized as soon as you subscribe, and renews every month until you go back to the included size from Billing. By continuing you ask for that immediate start and, if you are a consumer, you accept that your right of withdrawal ends with it.'
+
+export const LIFETIME_MACHINE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
+    consent_collection: { terms_of_service: 'required' },
+    custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_MACHINE_NOTICE } },
+}
+
+// An agency reselling Rerun under its own brand acts professionally: no withdrawal right to waive, but
+// the White Label Partner Terms bind it on top of the Terms (its clients, the content they host, what
+// happens to their workspaces when it stops paying). Stripe records the acceptance on the session; the
+// date is the version, bumped when /white-label-terms changes materially, and copied onto the
+// organization so the version each one accepted is read without Stripe.
+export const WHITE_LABEL_TERMS_VERSION = '2026-12-01'
+
+export function whiteLabelSubscriptionConsent(partnerTermsUrl: string): Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> {
+    return {
+        consent_collection: { terms_of_service: 'required' },
+        custom_text: {
+            terms_of_service_acceptance: {
+                message: `I accept the Terms of Service and the [White Label Partner Terms](${partnerTermsUrl}) on behalf of my business. The subscription starts now, renews every month until it is cancelled, and is billed for the number of client workspaces chosen.`,
+            },
+        },
+    }
 }
 
 // Selling carries obligations a buyer never signs up to (clawback on a refund, the cost of a

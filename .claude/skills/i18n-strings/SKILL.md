@@ -1,6 +1,6 @@
 ---
 name: i18n-strings
-description: Put every user-facing string of Rerun through the language packs (next-intl, ICU, packages/i18n) and keep the translated packs (French, Spanish, Portuguese, German) in step. Use whenever you add or change visible text in apps/ui or packages/ui (a label, a button, a toast, an error, an empty state, a zod message), format a date or a number for the screen, extract an existing screen into a namespace, or add a language. Triggers: "translate", "i18n", "add a string", "language pack", « traduis », « ajoute une langue ».
+description: Put every user-facing string of Rerun through the language packs (next-intl, ICU, packages/i18n) and keep the translated packs (French, Spanish, Portuguese, German, Turkish, Arabic, Simplified Chinese, Traditional Chinese (Taiwan), Hebrew, Korean, Romanian, Ukrainian, Dutch) in step, with a layout that also reads right to left. Use whenever you add or change visible text in apps/ui or packages/ui (a label, a button, a toast, an error, an empty state, a zod message), format a date or a number for the screen, extract an existing screen into a namespace, or add a language. Triggers: "translate", "i18n", "add a string", "language pack", « traduis », « ajoute une langue ».
 ---
 
 # Strings through the language packs
@@ -68,5 +68,8 @@ Read the generated `fr/*.json` and `es/*.json` in the diff. Fix a wrong word by 
 by a third and accents it: an English string left in the code shows up unaccented). Look at every
 width: French and Spanish run longer than English.
 
-The language picker (Account → Language) only shows while the `i18n` flag is open for you
-(`I18N_RELEASED` in `apps/ui/lib/features.ts`, admins and early access before that).
+## Naming the product
+
+Write `{brand}`, never "Rerun": the pack fills it when it loads (`fillBrand`), so it is never passed to
+`t()`. `pnpm i18n:check` refuses a literal "Rerun" outside the list of `scripts/i18n/brand.mjs`. Outside a
+request, `translatorFor(locale, namespace, brandName)` and `emailTranslator(locale, brandName)` take the name.

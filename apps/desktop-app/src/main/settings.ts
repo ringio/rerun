@@ -21,7 +21,17 @@ export type ShellSettings = {
     quickAskVoiceShortcut?: string | null
     // The balloon that says so was shown once.
     explainedTray?: boolean
+    // This computer, as the coworkers of the linked workspaces use it.
+    // `screen`: coworkers may ask for a window of this screen (macOS), switched on here only.
+    remoteComputer?: { paused?: boolean; workDir?: string; screen?: boolean }
+    // The coworker dock: on unless turned off, and where the person put it.
+    coworkerDock?: StoredCoworkerDock
+    // Where a link to another site opens; unset, the system's browser.
+    linkTarget?: 'app' | 'browser'
 }
+
+// `arrangements`: the order and the hidden coworkers of each server and workspace (coworker-dock-arrangement).
+export type StoredCoworkerDock = { enabled?: boolean; edge?: 'left' | 'right'; y?: number; maxHeight?: number | null; displayId?: number; collapsed?: boolean; arrangements?: unknown }
 
 const FILE_NAME = 'settings.json'
 

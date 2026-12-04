@@ -67,7 +67,7 @@
         "title": "Suche",
         "back": "Zurück",
         "placeholder": "Coworker und Unterhaltungen suchen",
-        "askRerun": "Deinen Chief of Staff fragen",
+        "askRerun": "{named, select, yes {{name} fragen} other {Deinen Chief of Staff fragen}}",
         "quotedAsk": "„{query}“",
         "coworkers": "Coworker",
         "conversations": "Unterhaltungen",
@@ -80,9 +80,13 @@
         "bellLabel": "Benachrichtigungen, {count}",
         "close": "Schließen",
         "settings": "Benachrichtigungseinstellungen",
-        "markAllRead": "Alle als gelesen markieren",
-        "markAllTitle": "Alles als gelesen markieren?",
-        "markAllMessage": "{count, plural, one {# Eintrag verschwindet} other {# Einträge verschwinden}} aus dieser Liste. Anfragen, die noch auf eine Antwort warten, werden ebenfalls entfernt, ohne beantwortet zu werden.",
+        "markLabel": "Benachrichtigungen als gelesen markieren",
+        "markRead": "{count, plural, one {# Benachrichtigung als gelesen markieren} other {# Benachrichtigungen als gelesen markieren}}",
+        "nothingToMark": "Keine Benachrichtigung zu markieren",
+        "clearAll": "{count, plural, one {Alle entfernen, auch # Anfrage} other {Alle entfernen, auch # Anfragen}}",
+        "clearAllTitle": "Alle Benachrichtigungen entfernen?",
+        "clearAllMessage": "{count, plural, one {# wartende Anfrage verlässt den Posteingang ohne Antwort, und dein Coworker wartet weiter darauf.} other {# wartende Anfragen verlassen den Posteingang ohne Antwort, und deine Coworker warten weiter darauf.}}",
+        "clearAllConfirm": "Alle entfernen",
         "cancel": "Abbrechen",
         "running": "{count, plural, one {# Aufgabe läuft} other {# Aufgaben laufen}}",
         "loadFailed": "Wir konnten deine Benachrichtigungen nicht laden.",
@@ -118,6 +122,53 @@
             "muted": "{name} ist stummgeschaltet.",
             "settings": "Benachrichtigungseinstellungen",
             "cancel": "Abbrechen"
+        },
+        "mention": {
+            "title": "{name} hat dich erwähnt",
+            "detail": "In {agent}: {message}"
+        }
+    },
+    "widgets": {
+        "headline": {
+            "both": "{waiting, plural, one {# braucht dich} other {# brauchen dich}} · {working} bei der Arbeit",
+            "waiting": "{waiting, plural, one {# braucht dich} other {# brauchen dich}}",
+            "working": "{working} bei der Arbeit",
+            "none": "Alles erledigt",
+            "stopped": "{done, plural, =0 {} other {# erledigt · }}{stopped} gestoppt"
+        },
+        "crew": "Team",
+        "needsYou": "Braucht dich",
+        "atWork": "bei der Arbeit",
+        "allDone": "alles erledigt",
+        "you": "Du",
+        "stopped": "Gestoppt",
+        "done": "Erledigt",
+        "review": "Ansehen",
+        "minutes": "{count} Min.",
+        "asks": "{name} fragt",
+        "othersAtWork": "+{count} bei der Arbeit"
+    },
+    "machine": {
+        "saturated": {
+            "title": "Deine Maschine ist überlastet",
+            "body": "Sie ist zu ausgelastet, um zu antworten: Zu viel läuft gleichzeitig. Sie fängt sich von selbst, sobald die Last sinkt."
+        },
+        "memory": {
+            "title": "Der Arbeitsspeicher deiner Maschine ist voll",
+            "body": "Befehle werden gestoppt, wenn die {limit} GB, die sich die Coworker teilen, aufgebraucht sind. Schließe Browser, die sie nicht mehr brauchen, oder gib ihnen kleinere Schritte."
+        },
+        "cpu": {
+            "title": "Deine Maschine läuft am Anschlag",
+            "body": "Alle Prozessoren sind belegt: Die Coworker arbeiten langsamer, und wer schreibt, behält Vorrang."
+        },
+        "diskFull": {
+            "title": "Die Festplatte deiner Maschine ist fast voll"
+        },
+        "diskFilling": {
+            "title": "Die Festplatte deiner Maschine ist zu {percent} voll"
+        },
+        "disk": {
+            "body": "{used} von {total} GB belegt. Lösche die Dateien, die die Coworker nicht mehr brauchen."
         }
     }
 }

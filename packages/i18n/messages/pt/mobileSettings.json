@@ -12,6 +12,9 @@
         "coworkers": "Coworkers",
         "groupRecent": "Recentes",
         "groupByBox": "Por Box",
+        "openLinksIn": "Abrir links em",
+        "linksBrowser": "Navegador",
+        "linksRerun": "Rerun",
         "language": "Idioma",
         "notifications": "Notificações",
         "pushOff": "Push desativado",
@@ -46,6 +49,10 @@
             "silent": {
                 "name": "Tarefas concluídas",
                 "description": "Quando um coworker conclui uma tarefa, sem som."
+            },
+            "crew": {
+                "name": "Equipe trabalhando",
+                "description": "Quem está trabalhando e quem precisa de você, no topo enquanto durar."
             }
         },
         "scopeTitle": "Me avisar sobre",
@@ -70,7 +77,7 @@
         },
         "email": {
             "label": "E-mail",
-            "footnote": "Quando precisam de você enquanto está fora. Um e-mail por incidente, nunca um por execução."
+            "footnote": "Quando precisarem de você enquanto estiver fora. Um e-mail por incidente, nunca mais de 3 por dia."
         },
         "perCoworker": {
             "title": "Por coworker",
@@ -114,6 +121,23 @@
             "tasksFailed": "Não foi possível carregar as tarefas. Tente de novo em instantes.",
             "taskSwitch": "Me avisar sobre {name}",
             "muted": "{name} está silenciado."
+        },
+        "actions": {
+            "approve": "Aprovar",
+            "deny": "Recusar",
+            "answer": "Responder",
+            "reply": "Responder",
+            "open": "Abrir",
+            "replyPlaceholder": "Sua resposta",
+            "send": "Enviar"
+        },
+        "receipts": {
+            "approve": "Aprovado. {agent} está cuidando disso.",
+            "deny": "Recusado. {agent} não vai fazer isso.",
+            "reply": "Enviado. {agent} está cuidando disso.",
+            "failed": "Não enviado: {reason}",
+            "signedOut": "Abra o Rerun para entrar novamente.",
+            "fallbackAgent": "Seu coworker"
         }
     }
 }

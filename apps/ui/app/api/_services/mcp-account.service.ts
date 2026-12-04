@@ -1,8 +1,8 @@
-import { connectorSkillReadOnlyError, isSetupAnswered, MAX_TEXT_WRITE_CHARS, providerSchema, sleep, triggerMethodSchema, verbositySchema } from '@rerun/contracts'
-import { AccessDeniedError, assertAgentInWorkspace, callableEngineAgentIds, isAdminActor, keepVisible, manageableSpaceIds, spaceAccessMap, visibleAgentIds, visibleSpaceIds, type Actor } from '@/app/api/_auth/access'
-import type { Database } from '@/app/api/database.types'
+import { agentKindPolicy, agentScriptInputSchema, connectorSkillReadOnlyError, scriptOfInput, scriptRunsOnRef, type AgentScriptInput, type ScheduleScript, COWORKER_PALETTE, COWORKER_STICKER_MAX_CHARS, COWORKER_STICKER_SIZE, coworkerLookSchema, type CoworkerLook, FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, effortFor, isRecord, isSetupAnswered, MAX_TEXT_WRITE_CHARS, parseCoworkerLook, providerSchema, type ReasoningEffort, sleep, triggerMethodSchema, verbositySchema } from '@rerun/contracts'
+import { assertToolAllowed, turnRulesFor } from '@/lib/workspace/features.server'
+import { AccessDeniedError, agentRowIdOfAnyId, assertAgentInWorkspace, assertRunInReach, callableEngineAgentIds, runSessionsInReach, isAdminActor, keepVisible, manageableSpaceIds, spaceAccessMap, visibleAgentIds, visibleSpaceIds, type Actor } from '@/app/api/_auth/access'
+import type { Database, Json } from '@/app/api/database.types'
 import {
-    chat as engineChat,
     createSchedule as engineCreateSchedule,
     createTrigger as engineCreateTrigger,
     deleteSchedule as engineDeleteSchedule,
@@ -17,10 +17,11 @@ import {
     getAgent as engineGetAgent,
     getRun as engineGetRun,
     getRunTools as engineGetRunTools,
+    getSchedule as engineGetSchedule,
     getSkill as engineGetSkill,
     getTrigger as engineGetTrigger,
     importSkill as engineImportSkill,
-    listConnections as engineListConnections,
+    listConnections,
     listDbTables as engineListDbTables,
     listRuns as engineListRuns,
     listSchedules as engineListSchedules,
@@ -31,30 +32,44 @@ import {
     rotateTriggerToken as engineRotateTriggerToken,
     runScheduleNow as engineRunScheduleNow,
     setBoxDefault as engineSetBoxDefault,
+    supportsAutomationEffort,
+    supportsScriptRoutines,
+    supportsScheduleWeeks,
     updateSchedule as engineUpdateSchedule,
     updateTrigger as engineUpdateTrigger,
     uploadFile as engineUploadFile,
     writeFileText as engineWriteFileText,
 } from '@/lib/engine/client'
+import { connectionBrand } from '@/lib/brand/connection'
+import { refusedAsArchived, startChat } from '@/lib/chat/start-chat'
+import { brandText } from '@/lib/brand/text'
+import { workspaceBrand } from '@/lib/brand/workspace'
+import { brandConnections } from '@/lib/engine/ai-sources'
 import type { InstalledService } from '@/lib/services/types'
 import type { BoxConnection, EngineAgentConfigPatch, EngineAgentDetail, EngineAgentSetup, EngineConnection, EngineRunDetail, EngineTrigger, EngineTriggerMethod } from '@/lib/engine/types'
-import { MAX_MEMORIES_PER_CALL, MAX_MEMORY_CHARS, MAX_UPLOAD_MB } from '@/lib/mcp/account-tools'
+import { MAX_MEMORIES_PER_CALL, MAX_UPLOAD_MB } from '@/lib/mcp/account-tools'
+import { MAX_MEMORY_CHARS } from '@/lib/mcp/knowledge-tools'
 import { asBooleanRecord, asNumber, asString, asStringArray, clamp, requireConfirmation, requireString } from '@/lib/mcp/args'
-import { connectionModels, readModelPin, type ModelPin } from '@/lib/mcp/model-pin'
+import { memberBehindKey } from '@/lib/mcp/member'
+import { dispatchBoxTool } from '@/lib/foreman/box-tools'
+import { sendForemanTurnAsMember } from '@/lib/foreman/member-turn'
+import { checkEffort, connectionModels, parseEffort, readEffort, readModelPin, type EffortTarget, type ModelPin } from '@/lib/mcp/model-pin'
 import { projectRun } from '@/lib/mcp/run-projection'
 import { truncateField } from '@/lib/mcp/truncate'
 import { describeSkillFiles, normalizeSkillFilePath, planSkillFileRemovals, readSkillReferenceFile, removeSkillFiles } from '@/lib/skills/reference-files'
 import { connectorSkillOwners, readRegistry } from '@/lib/services/registry'
 import { slugify } from '@/lib/slugify'
 import { MAX_TRIGGER_BODY_BYTES, triggerWebhookUrl } from '@/lib/triggers/webhook'
+import { followCoworkerInSlack } from '@/lib/apps/slack/profile'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectCount, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
-import { changeAgentHandle, createAgent, deleteAgent, moveAgentToBox, renameAgent } from './agent.service'
+import { changeAgentHandle, createAgent, deleteAgent, moveAgentToBox, readAgentLook, renameAgent, setAgentLook } from './agent.service'
+import { deleteBox, renameBox } from './box.service'
 import { declareService, installServiceSlugs } from './agent-setup.service'
 import { ensureSessionRow, resolveAgentTarget } from './chat.service'
 import { followCoworker, recordSessionParticipant } from './notification-audience.service'
 import { resolveSpaceTarget } from './space.service'
-import { dispatchVaultTool } from './mcp-vault.service'
+import { dispatchKnowledgeTool } from './mcp-knowledge.service'
 import { allocateServiceInstance, listCatalogServices, listInstalledServices, loadManifest, searchCatalogServices, toAuthMethodSummaries, uninstallService } from './services.service'
 import { readTeamStatus } from './team-status.service'
 import { getWorkspaceConnection, NoEngineError } from './workspace-engine.service'
@@ -128,6 +143,19 @@ function namesModelPin(args: Record<string, unknown>): boolean {
     return args.connectionId !== undefined || args.provider !== undefined || args.model !== undefined
 }
 
+function readScriptInput(value: unknown): AgentScriptInput | undefined {
+    if (value === undefined || value === null) return undefined
+    const parsed = agentScriptInputSchema.safeParse(value)
+    if (!parsed.success) throw new Error(`script: ${parsed.error.issues.map(issue => `${issue.path.join('.') || 'value'} ${issue.message}`).join('; ')}`)
+    return parsed.data
+}
+
+function scriptOf(input: AgentScriptInput, current: ScheduleScript | null): ScheduleScript {
+    const script = scriptOfInput(input, current, scriptRunsOnRef(input, current))
+    if ('error' in script) throw new Error(`script: ${script.error}`)
+    return script
+}
+
 // A workspace that has not claimed its machine yet has no connection to check a pin against, and
 // the coworker being created is what claims it: the pair is then written as asked.
 function unverifiedModelPin(args: Record<string, unknown>): ModelPin {
@@ -137,16 +165,30 @@ function unverifiedModelPin(args: Record<string, unknown>): ModelPin {
     return { connectionId: asString(args.connectionId) ?? null, provider: parsed?.data ?? null, model: asString(args.model) ?? null }
 }
 
-async function newAgentModelPin(workspaceId: number, args: Record<string, unknown>): Promise<ModelPin | undefined> {
+// The keyless connection goes by the name of the workspace's brand.
+async function engineListConnections(conn: EngineConnection) {
+    const [list, brand] = await Promise.all([listConnections(conn), connectionBrand(conn)])
+    return brandConnections(list, brand)
+}
+
+async function newAgentModelPin(workspaceId: number, args: Record<string, unknown>): Promise<{ pin: ModelPin; verified: boolean } | undefined> {
     if (!namesModelPin(args)) return undefined
     let conn: EngineConnection
     try {
         conn = await getWorkspaceConnection(workspaceId)
     } catch (err) {
-        if (err instanceof NoEngineError) return unverifiedModelPin(args)
+        if (err instanceof NoEngineError) return { pin: unverifiedModelPin(args), verified: false }
         throw err
     }
-    return readModelPin(args, (await engineListConnections(conn)).connections)
+    const pin = readModelPin(args, (await engineListConnections(conn)).connections)
+    return pin ? { pin, verified: true } : undefined
+}
+
+// With no machine to check the pair against, the effort is written as asked: a run brings it down to
+// what its model takes.
+function newAgentEffort(args: Record<string, unknown>, named: { pin: ModelPin; verified: boolean } | undefined): ReasoningEffort | null | undefined {
+    if (named && !named.verified) return parseEffort(args.effort)
+    return readEffort(args, named?.pin, { provider: named?.pin.provider ?? null, model: named?.pin.model ?? null }, null)
 }
 
 type CheckedModelPin = { pin: ModelPin; connections: BoxConnection[] }
@@ -154,25 +196,53 @@ type CheckedModelPin = { pin: ModelPin; connections: BoxConnection[] }
 // The pin of an existing coworker, or of one of its automations. The connection the coworker runs
 // on today is only read when the call names a model and nothing else, which is the one case where
 // it decides the answer.
-async function checkedModelPin(conn: EngineConnection, engineAgentId: string, args: Record<string, unknown>): Promise<CheckedModelPin | undefined> {
+async function checkedModelPin(conn: EngineConnection, engineAgentId: string, args: Record<string, unknown>, agent?: EngineAgentDetail | null): Promise<CheckedModelPin | undefined> {
     if (!namesModelPin(args)) return undefined
     const { connections } = await engineListConnections(conn)
     const modelAlone = typeof args.model === 'string' && typeof args.connectionId !== 'string' && typeof args.provider !== 'string'
-    const current = modelAlone ? (await engineGetAgent(conn, engineAgentId)).resolvedConnectionId : null
+    const current = modelAlone ? (agent ?? (await engineGetAgent(conn, engineAgentId))).resolvedConnectionId : null
     const pin = readModelPin(args, connections, current)
     return pin ? { pin, connections } : undefined
 }
 
 // What the coworker runs on once the box has resolved its config, which is the only honest answer
 // to "did the change take": a pin can be written and still lose to something else.
+// `effort` is the level a conversation that picks none runs at, worked out as the engine's `runEffort`
+// does: the saved one goes only with the model it was saved for.
 function projectRunsOn(detail: EngineAgentDetail, connections: BoxConnection[]) {
+    const provider = detail.resolvedProvider ?? detail.config.provider
+    const model = detail.resolvedModel ?? detail.config.model
     return {
         connectionId: detail.resolvedConnectionId,
         connectionName: connections.find(connection => connection.id === detail.resolvedConnectionId)?.name ?? null,
-        provider: detail.resolvedProvider ?? detail.config.provider,
-        model: detail.resolvedModel ?? detail.config.model,
+        provider,
+        model,
+        effort: effortFor(provider, model, model === detail.config.model ? detail.config.effort : null),
         followsWorkspaceDefault: detail.config.model === null,
     }
+}
+
+// The effort a scheduled task or a trigger keeps, checked against the model it will run: the one the
+// call pins, else the one it already has, else its coworker's. Left out, the engine keeps what it had.
+async function automationEffort(conn: EngineConnection, engineAgentId: string, args: Record<string, unknown>, pin: ModelPin | undefined, current: () => Promise<EffortTarget | null>): Promise<ReasoningEffort | null | undefined> {
+    const effort = parseEffort(args.effort)
+    if (!effort) return effort
+    if (!(await supportsAutomationEffort(conn))) throw new Error('This workspace runs an engine too old to keep an effort on a scheduled task or a trigger: update it first.')
+    const own = pin ?? (await current())
+    if (own?.model) {
+        checkEffort(effort, own)
+    } else {
+        const agent = await engineGetAgent(conn, engineAgentId)
+        checkEffort(effort, { provider: agent.resolvedProvider, model: agent.resolvedModel })
+    }
+    return effort
+}
+
+// The model a coworker's effort is checked against: the one the call pins, else the one it pinned
+// before. One that follows the workspace default has none, and takes no effort of its own.
+function coworkerEffortTarget(pin: ModelPin | undefined, agent: EngineAgentDetail): EffortTarget {
+    if (pin) return { provider: pin.provider, model: pin.model }
+    return { provider: agent.config.provider ?? agent.resolvedProvider, model: agent.config.model }
 }
 
 // The guided-setup answer, written exactly the way the app writes it (lib/templates/capture.ts and
@@ -222,7 +292,7 @@ function defaultContentType(body: string): string {
 // The public URL carries the token, so it stands in for it rather than being returned next to
 // it: nothing here should invite the caller to recompose the URL by hand. It is built from the
 // Rerun agent id, not the engine's local one, since that is what /api/t/... resolves.
-async function projectTrigger(agentId: string, trigger: EngineTrigger) {
+async function projectTrigger(agentId: string, workspaceId: number, trigger: EngineTrigger) {
     return {
         slug: trigger.slug,
         name: trigger.name,
@@ -232,9 +302,10 @@ async function projectTrigger(agentId: string, trigger: EngineTrigger) {
         enabled: trigger.enabled,
         connectionId: trigger.connectionId,
         model: trigger.model,
+        effort: trigger.effort,
         lastFiredAt: trigger.lastFiredAt,
         fireCount: trigger.fireCount,
-        url: trigger.token ? await triggerWebhookUrl(agentId, trigger.slug, trigger.token) : null,
+        url: trigger.token ? await triggerWebhookUrl(agentId, workspaceId, trigger.slug, trigger.token) : null,
     }
 }
 
@@ -246,6 +317,20 @@ async function waitForRun(conn: EngineConnection, engineAgentId: string, runId: 
         run = await engineGetRun(conn, engineAgentId, runId)
     }
     return run
+}
+
+// A conversation of the member who created the key, as their own chat would hold it: `sessionId` is
+// the conversation as the app knows it, the id that continues it.
+async function messageChiefOfStaff(actor: Actor, message: string, sessionId: string | undefined, waitSeconds: number) {
+    const turn = await sendForemanTurnAsMember(memberBehindKey(actor), message, sessionId)
+    const run = await waitForRun(turn.target.conn, turn.target.engineAgentId, turn.runId, waitSeconds)
+    return {
+        ...projectRun(run),
+        sessionId: turn.conversationId,
+        conversationId: turn.conversationId,
+        output: run.output ?? null,
+        ...(run.status === 'running' ? { note: `Still working after ${waitSeconds}s. The run continues: read it later with get_run and agentId "${FOREMAN_AGENT_ID}".` } : {}),
+    }
 }
 
 // Only the Boxes the caller manages are candidates: a coworker is created where it can be set up.
@@ -277,16 +362,40 @@ function connectorView({ key, slug, name, label, status }: InstalledService) {
     return { key, slug, name, label, status }
 }
 
+// list_agents shows a picture without its base64: sent back as it is, it keeps the one worn.
+const namesPictureOnly = (sticker: unknown) => isRecord(sticker) && sticker.kind === 'image' && !('src' in sticker)
+
+// A look whose `sticker` is left out keeps the sticker the coworker wears; `null` takes it off.
+function readLook(value: unknown): { look: CoworkerLook | null; keepsSticker: boolean } {
+    const keepsSticker = isRecord(value) && (!('sticker' in value) || namesPictureOnly(value.sticker))
+    const sent = isRecord(value) && 'sticker' in value && (value.sticker === null || keepsSticker) ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== 'sticker')) : value
+    const parsed = coworkerLookSchema.nullable().safeParse(sent)
+    if (!parsed.success) throw new Error(`look must be null or { eyes, mouth, color, material?, sticker? } with eyes one of ${coworkerLookSchema.shape.eyes.options.join(', ')}; mouth one of ${coworkerLookSchema.shape.mouth.options.join(', ')}; color a #rrggbb hex such as ${COWORKER_PALETTE.join(', ')}; material one of ${coworkerLookSchema.shape.material.unwrap().options.join(', ')}; sticker left out to keep the one it wears, null to take it off, or { kind: 'icon', icon } with an icon name, { kind: 'emoji', emoji } with a single emoji, or { kind: 'image', src: 'data:image/png;base64,…' } of ${COWORKER_STICKER_SIZE}×${COWORKER_STICKER_SIZE} pixels, ${COWORKER_STICKER_MAX_CHARS} characters at most.`)
+    return { look: parsed.data, keepsSticker }
+}
+
+async function withWornSticker(agentId: string, { look, keepsSticker }: { look: CoworkerLook | null; keepsSticker: boolean }): Promise<CoworkerLook | null> {
+    if (!look || !keepsSticker) return look
+    const worn = (await readAgentLook(agentId))?.sticker
+    return worn ? { ...look, sticker: worn } : look
+}
+
+// A picture is up to 24,000 characters of base64: a tool result names it without carrying it.
+function lookForTools(stored: Json | null) {
+    const look = parseCoworkerLook(stored)
+    return look?.sticker?.kind === 'image' ? { ...look, sticker: { kind: 'image' as const } } : stored
+}
+
 async function listWorkspaceAgents(workspaceId: number, spaceId?: string) {
     const supabase = createServiceRoleClient()
     const { data } = await selectMany(
         supabase,
         'agents',
-        ['id', 'name', 'handle', 'description', 'status', 'space_id', 'created_at'] as const,
-        spaceId ? { workspace_id: workspaceId, space_id: spaceId } : { workspace_id: workspaceId },
+        ['id', 'name', 'handle', 'description', 'status', 'space_id', 'created_at', 'look'] as const,
+        spaceId ? { workspace_id: workspaceId, space_id: spaceId } : { workspace_id: workspaceId, kind: 'coworker' },
         { column: 'created_at', ascending: false },
     )
-    return data ?? []
+    return (data ?? []).map(agent => ({ ...agent, look: lookForTools(agent.look) }))
 }
 
 type MemoryEntry = { content: string; kind?: string; tags?: string[] }
@@ -306,8 +415,25 @@ function readMemoryEntries(value: unknown): MemoryEntry[] {
 // `actor` is whose access the call runs with: the workspace for an API key, the member a foreman
 // turn speaks for. `actorUserId` is the member recorded as the author of what the call starts (an
 // API key's creator, the foreman's member).
-export async function dispatchAccountTool(actor: Actor, name: string, args: Record<string, unknown>, { actorUserId = null }: { actorUserId?: string | null } = {}): Promise<unknown> {
+
+const ARCHIVED_CONVERSATION = 'This conversation is archived: restore it with restore_conversation before sending to it, or start a new one without sessionId.'
+
+// The engine session a key continues, read by its row: a machine that predates archiving would take it.
+async function conversationArchivedOn(agentId: string, engineSessionId: string): Promise<boolean> {
+    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'sessions', ['archived_at'] as const, { agent_id: agentId, engine_session_id: engineSessionId })
+    return !!data?.archived_at
+}
+
+async function withAgentRowId(workspaceId: number, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const { agentId } = args
+    return typeof agentId === 'string' ? { ...args, agentId: await agentRowIdOfAnyId(agentId, workspaceId) } : args
+}
+
+export async function dispatchAccountTool(actor: Actor, name: string, rawArgs: Record<string, unknown>, { actorUserId = null }: { actorUserId?: string | null } = {}): Promise<unknown> {
     const workspaceId = actor.workspaceId
+    await assertToolAllowed(actor, name, rawArgs)
+    const args = await withAgentRowId(workspaceId, rawArgs)
+    const followerId = actor.kind === 'user' && actor.organizationStaff ? null : actorUserId
     switch (name) {
         case 'list_spaces': {
             const supabase = createServiceRoleClient()
@@ -323,9 +449,30 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             }
         }
 
+        case 'create_boxes': {
+            const { userId } = memberBehindKey(actor)
+            const { boxes, failed } = (await dispatchBoxTool({ workspaceId, userId, actor }, 'create_boxes', args)) as { boxes: { boxId: string; name: string }[]; failed?: { name: string; error: string }[] }
+            return { boxes: boxes.map(box => ({ spaceId: box.boxId, name: box.name })), ...(failed ? { failed } : {}) }
+        }
+
+        case 'rename_box': {
+            const spaceId = requireString(args.spaceId, 'spaceId')
+            await renameBox(actor, spaceId, requireString(args.name, 'name'))
+            return { spaceId, renamed: true }
+        }
+
+        case 'delete_box': {
+            requireConfirmation(args, 'the Box')
+            const spaceId = requireString(args.spaceId, 'spaceId')
+            await deleteBox(actor, spaceId)
+            return { spaceId, deleted: true }
+        }
+
         case 'list_agents': {
             const [agents, visible] = await Promise.all([listWorkspaceAgents(workspaceId, asString(args.spaceId)), visibleSpaceIds(actor)])
-            return { agents: keepVisible(agents, visible, agent => agent.space_id) }
+            // Listed apart: it belongs to no Box, and its conversations are each member's own.
+            const chiefOfStaff = actor.kind === 'user' ? { chiefOfStaff: { agentId: FOREMAN_AGENT_ID, name: FOREMAN_DISPLAY_NAME, note: `Talk to it with send_message and agentId "${FOREMAN_AGENT_ID}": the conversation is yours alone.` } } : {}
+            return { agents: keepVisible(agents, visible, agent => agent.space_id), ...chiefOfStaff }
         }
 
         case 'get_team_status': {
@@ -335,7 +482,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'get_agent': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actor)
             // A part that cannot be read still answers empty, so one failing route does not hide the
             // rest of the agent, but it is named in `unavailable`: an empty list has to mean empty.
             const unavailable: string[] = []
@@ -390,7 +537,8 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             await Promise.all(slugs.map(assertCatalogService))
 
             const setup = readSetup(args)
-            const pin = await newAgentModelPin(workspaceId, args)
+            const named = await newAgentModelPin(workspaceId, args)
+            const effort = newAgentEffort(args, named)
             const agent = await createAgent({
                 name: requireString(args.name, 'name'),
                 description: asString(args.description),
@@ -399,7 +547,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
                 workspaceId,
                 spaceId,
                 actor,
-                config: { ...readConfigPatch(args, pin), ...(setup ? { setup: setup.setup } : {}) },
+                config: { ...readConfigPatch(args, named?.pin), ...(effort !== undefined ? { effort } : {}), ...(setup ? { setup: setup.setup } : {}) },
             })
 
             if (slugs.length > 0) await installServiceSlugs(agent.id, slugs, actor)
@@ -425,12 +573,18 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'update_agent': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
             const soul = typeof args.soul === 'string' ? args.soul : undefined
+            if (soul !== undefined && !soul.trim()) throw new Error('soul cannot be empty. Pass the full new system prompt, or leave soul out to keep the current one.')
 
-            // Checked before the rename and the move below: a refused pin must leave nothing done.
-            const checked = await checkedModelPin(conn, engineAgentId, args)
+            // Checked before the rename and the move below: a refused pin or look must leave nothing done.
+            const namesEffort = args.effort !== undefined
+            const current = namesModelPin(args) || namesEffort ? await engineGetAgent(conn, engineAgentId) : null
+            const checked = await checkedModelPin(conn, engineAgentId, args, current)
+            const effort = current ? readEffort(args, checked?.pin, coworkerEffortTarget(checked?.pin, current), current.config.model ? current.config.effort : null) : undefined
+            const look = 'look' in args ? readLook(args.look) : undefined
             const patch: EngineAgentConfigPatch & { soul?: string; install?: string } = readConfigPatch(args, checked?.pin)
+            if (effort !== undefined) patch.effort = effort
             const description = asString(args.description)
             const setup = readSetup(args)
             if (description !== undefined) patch.description = description
@@ -444,6 +598,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             const newHandle = asString(args.handle)
             const renamed = newName ? await renameAgent(agentId, newName) : null
             const rehandled = newHandle ? await changeAgentHandle(agentId, newHandle) : null
+            if (look !== undefined) await setAgentLook(agentId, await withWornSticker(agentId, look))
 
             // Resolved only when asked for: resolveSpaceId falls back to the single Box of an
             // account that has one, so calling it blind would move the agent on every update.
@@ -457,6 +612,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
                 if (description !== undefined) {
                     const supabase = createServiceRoleClient()
                     await supabase.from('agents').update<Database['public']['Tables']['agents']['Update']>({ description }).eq('id', agentId)
+                    await followCoworkerInSlack(supabase, agentId, { profile: true }).catch(err => console.warn('[apps:slack] the Slack app keeps the old description for now', err instanceof Error ? err.message : err))
                 }
             }
 
@@ -465,10 +621,10 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             const identityUpdated = [...(renamed ? ['name'] : []), ...(handleMoved ? ['handle'] : [])]
             return {
                 agentId,
-                updated: [...identityUpdated, ...Object.keys(patch), ...(moved ? ['spaceId'] : [])],
+                updated: [...identityUpdated, ...Object.keys(patch), ...(moved ? ['spaceId'] : []), ...(look !== undefined ? ['look'] : [])],
                 ...(moved?.ok ? { spaceId: requestedSpaceId, position: moved.position } : {}),
                 ...(identity ? { name: identity.name, handle: identity.handle } : {}),
-                ...(patched && checked ? { runsOn: projectRunsOn(patched, checked.connections) } : {}),
+                ...(patched && current ? { runsOn: projectRunsOn(patched, checked?.connections ?? (await engineListConnections(conn)).connections) } : {}),
             }
         }
 
@@ -508,7 +664,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'list_skills': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const skills = await engineListSkills(conn, engineAgentId)
             const owners = connectorSkillOwners(await readRegistry(conn, engineAgentId))
             return {
@@ -526,7 +682,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'get_skill': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const skill = await engineGetSkill(conn, engineAgentId, requireString(args.slug, 'slug'))
             const files = await describeSkillFiles(conn, engineAgentId, skill.slug, skill.files)
             const connector = connectorSkillOwners(await readRegistry(conn, engineAgentId)).get(skill.slug)
@@ -535,7 +691,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'read_skill_file': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const slug = requireString(args.slug, 'slug')
             const offset = asNumber(args.offset)
             if (args.offset !== undefined && (offset === undefined || !Number.isInteger(offset) || offset < 0)) {
@@ -545,7 +701,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'upsert_skill': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const files = asSkillFiles(args.files)
             // Both checks run before the write: a removal refused afterwards would fail the call
             // on a skill whose body had already been replaced.
@@ -578,7 +734,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'write_memory': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const memories = readMemoryEntries(args.memories)
             const written: string[] = []
             const failed: { index: number; error: string }[] = []
@@ -596,7 +752,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'upload_workspace_file': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const path = requireString(args.path, 'path').replace(/^\/+/, '')
             const content = typeof args.content === 'string' ? args.content : ''
             const base = agentFilesBase(engineAgentId)
@@ -618,7 +774,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'delete_skill': {
             requireConfirmation(args, 'the skill and its reference files')
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const slug = requireString(args.slug, 'slug')
             const owner = connectorSkillOwners(await readRegistry(conn, engineAgentId)).get(slug)
             if (owner) throw new Error(connectorSkillReadOnlyError(slug, owner))
@@ -627,29 +783,48 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'list_schedules': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const schedules = await engineListSchedules(conn, engineAgentId)
             return { schedules }
         }
 
         case 'upsert_schedule': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
             const slug = asString(args.slug)
+            const scriptInput = readScriptInput(args.script)
+            if (scriptInput && (namesModelPin(args) || args.effort !== undefined)) throw new Error('A script runs no model: leave model, connectionId and effort out.')
+            // An engine older than script routines would keep the command as an instruction for a model.
+            if (scriptInput && !(await supportsScriptRoutines(conn))) throw new Error('This workspace runs an engine too old to run a command without a model: update it first.')
+            const everyWeeks = asNumber(args.everyWeeks)
+            // An engine older than routines every N weeks would drop the cadence and run it every week.
+            if ((everyWeeks ?? 1) > 1 && !(await supportsScheduleWeeks(conn))) throw new Error('This workspace runs an engine too old to run a routine every few weeks: update it first.')
             const checked = await checkedModelPin(conn, engineAgentId, args)
+            const effort = await automationEffort(conn, engineAgentId, args, checked?.pin, async () => {
+                if (!slug) return null
+                const current = await engineGetSchedule(conn, engineAgentId, slug)
+                if (current.kind === 'script') throw new Error(`${slug} is a script, which runs no model: leave model, connectionId and effort out.`)
+                return current
+            })
 
             const shared = {
                 ...checked?.pin,
+                ...(effort !== undefined ? { effort } : {}),
                 description: asString(args.description),
                 body: typeof args.body === 'string' ? args.body : undefined,
                 cron: asString(args.cron),
                 runAt: asString(args.runAt),
                 timezone: asString(args.timezone),
+                everyWeeks,
+                weeksFrom: asString(args.weeksFrom),
                 enabled: typeof args.enabled === 'boolean' ? args.enabled : undefined,
             }
 
             if (slug) {
-                return await engineUpdateSchedule(conn, engineAgentId, slug, shared)
+                if (!scriptInput) return await engineUpdateSchedule(conn, engineAgentId, slug, shared)
+                const current = await engineGetSchedule(conn, engineAgentId, slug)
+                if (current.kind !== 'script') throw new Error(`${slug} is an instruction: to run a command instead, delete it and create it again with script.`)
+                return await engineUpdateSchedule(conn, engineAgentId, slug, { ...shared, script: scriptOf(scriptInput, current.script) })
             }
 
             const cron = shared.cron
@@ -658,26 +833,30 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
             const schedule = await engineCreateSchedule(conn, engineAgentId, {
                 ...checked?.pin,
+                ...(effort !== undefined ? { effort } : {}),
                 name: requireString(args.name, 'name'),
                 description: shared.description,
                 body: requireString(args.body, 'body'),
                 cron,
                 runAt,
                 timezone: shared.timezone,
+                everyWeeks: shared.everyWeeks,
+                weeksFrom: shared.weeksFrom,
                 enabled: shared.enabled,
+                ...(scriptInput ? { kind: 'script' as const, script: scriptOf(scriptInput, null) } : {}),
             })
-            await followCoworker(actorUserId, agentId)
+            await followCoworker(followerId, agentId)
             return schedule
         }
 
         case 'run_schedule_now': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             return await engineRunScheduleNow(conn, engineAgentId, requireString(args.slug, 'slug'))
         }
 
         case 'delete_schedule': {
             requireConfirmation(args, 'the scheduled task')
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const slug = requireString(args.slug, 'slug')
             await engineDeleteSchedule(conn, engineAgentId, slug)
             return { slug, deleted: true }
@@ -685,19 +864,21 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'list_triggers': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actor)
             const triggers = await engineListTriggers(conn, engineAgentId)
-            return { triggers: await Promise.all(triggers.map(trigger => projectTrigger(agentId, trigger))) }
+            return { triggers: await Promise.all(triggers.map(trigger => projectTrigger(agentId, workspaceId, trigger))) }
         }
 
         case 'upsert_trigger': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
             const slug = asString(args.slug)
             const checked = await checkedModelPin(conn, engineAgentId, args)
+            const effort = await automationEffort(conn, engineAgentId, args, checked?.pin, async () => (slug ? await engineGetTrigger(conn, engineAgentId, slug) : null))
 
             const shared = {
                 ...checked?.pin,
+                ...(effort !== undefined ? { effort } : {}),
                 description: asString(args.description),
                 body: typeof args.body === 'string' ? args.body : undefined,
                 methods: asTriggerMethods(args.methods),
@@ -705,25 +886,26 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             }
 
             if (slug) {
-                return await projectTrigger(agentId, await engineUpdateTrigger(conn, engineAgentId, slug, shared))
+                return await projectTrigger(agentId, workspaceId, await engineUpdateTrigger(conn, engineAgentId, slug, shared))
             }
 
             const trigger = await engineCreateTrigger(conn, engineAgentId, {
                 ...checked?.pin,
+                ...(effort !== undefined ? { effort } : {}),
                 name: requireString(args.name, 'name'),
                 description: shared.description,
                 body: requireString(args.body, 'body'),
                 methods: shared.methods,
                 enabled: shared.enabled,
             })
-            await followCoworker(actorUserId, agentId)
+            await followCoworker(followerId, agentId)
 
-            return await projectTrigger(agentId, trigger)
+            return await projectTrigger(agentId, workspaceId, trigger)
         }
 
         case 'test_trigger': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actor)
             const slug = requireString(args.slug, 'slug')
             const trigger = await engineGetTrigger(conn, engineAgentId, slug)
 
@@ -748,22 +930,23 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
                 bodyBytes,
             })
 
-            if (outcome.status === 405) throw new Error(`This trigger does not accept ${method}. It accepts: ${(outcome.allow ?? trigger.methods).join(', ')}.`)
-            if (outcome.status !== 202 || !outcome.runId) throw new Error(`The engine turned the call away (${outcome.status}). A trigger disabled or deleted in the meantime answers exactly like a missing one.`)
+            if (!outcome.fired && outcome.held) return { slug, method, runId: null, sessionId: outcome.sessionId ?? null, held: true, note: 'The screening read this payload as orders planted for the coworker: its conversation was opened with nothing run, and the owner can run it anyway from there.' }
+            if (!outcome.fired && outcome.status === 405) throw new Error(`This trigger does not accept ${method}. It accepts: ${(outcome.allow ?? trigger.methods).join(', ')}.`)
+            if (!outcome.fired) throw new Error(`The engine turned the call away (${outcome.status}). A trigger disabled or deleted in the meantime answers exactly like a missing one.`)
 
             return { slug, method, runId: outcome.runId, sessionId: outcome.sessionId, note: 'The run started. Read the outcome with get_run.' }
         }
 
         case 'rotate_trigger_token': {
             const agentId = requireString(args.agentId, 'agentId')
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
             const trigger = await engineRotateTriggerToken(conn, engineAgentId, requireString(args.slug, 'slug'))
-            return { ...(await projectTrigger(agentId, trigger)), note: 'The previous URL no longer fires. Update every service configured with it.' }
+            return { ...(await projectTrigger(agentId, workspaceId, trigger)), note: 'The previous URL no longer fires. Update every service configured with it.' }
         }
 
         case 'delete_trigger': {
             requireConfirmation(args, 'the webhook trigger and its URL')
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const slug = requireString(args.slug, 'slug')
             await engineDeleteTrigger(conn, engineAgentId, slug)
             return { slug, deleted: true }
@@ -771,10 +954,17 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'send_message': {
             const agentId = requireString(args.agentId, 'agentId')
-            const [{ conn, engineAgentId }, callableAgentIds] = await Promise.all([resolveAgentTarget(agentId, actor), callableEngineAgentIds(actor)])
             const waitSeconds = clamp(asNumber(args.waitSeconds), DEFAULT_WAIT_SECONDS, MAX_WAIT_SECONDS)
+            if (agentId === FOREMAN_AGENT_ID) return await messageChiefOfStaff(actor, requireString(args.message, 'message'), asString(args.sessionId), waitSeconds)
 
-            const res = await engineChat(conn, engineAgentId, { message: requireString(args.message, 'message'), sessionId: asString(args.sessionId), source: 'api', callableAgentIds })
+            const [{ conn, engineAgentId }, callableAgentIds, recipient, { privateSetup }] = await Promise.all([resolveAgentTarget(agentId, 'use', actor), callableEngineAgentIds(actor), assertAgentInWorkspace(agentId, 'use', actor), turnRulesFor(actor)])
+            // Its conversations are each member's own: they go through the door that opens one of the member's.
+            if (agentKindPolicy(recipient.kind).conversations === 'per-member') throw new Error(`Talk to the ${FOREMAN_DISPLAY_NAME} with agentId "${FOREMAN_AGENT_ID}".`)
+
+            const continued = asString(args.sessionId)
+            if (continued && (await conversationArchivedOn(agentId, continued))) throw new Error(ARCHIVED_CONVERSATION)
+            const res = await startChat(conn, engineAgentId, { message: requireString(args.message, 'message'), sessionId: continued, source: 'api', callableAgentIds, ...(privateSetup ? { privateSetup } : {}) }, null)
+            if (await refusedAsArchived(res)) throw new Error(ARCHIVED_CONVERSATION)
             if (!res.ok) throw new Error(`The coworker could not be reached: ${res.status} ${await res.text().catch(() => '')}`.trim())
 
             const runId = res.headers.get('x-run-id')
@@ -785,27 +975,34 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             if (!runId) throw new Error('The engine accepted the message but did not return a run id.')
             // Same reason as the foreman's setup hand-over: /chat announces no session, so without
             // this the conversation never shows up in the agent's chat.
-            if (sessionId) await recordSessionParticipant(await ensureSessionRow(agentId, sessionId, requireString(args.message, 'message'), { source: 'api', status: 'working' }), actorUserId)
+            const conversationId = sessionId ? await ensureSessionRow(agentId, sessionId, requireString(args.message, 'message'), { source: 'api', status: 'working' }) : null
+            if (conversationId) await recordSessionParticipant(conversationId, followerId)
 
             const run = await waitForRun(conn, engineAgentId, runId, waitSeconds)
             return {
                 ...projectRun(run),
                 sessionId: sessionId ?? run.sessionId,
+                // The engine's id above continues the conversation through send_message; this one is
+                // the conversation as the app knows it, the only id a show_agents or focus_agent row
+                // can open. Handed the engine's, the chat would send to a conversation it cannot find.
+                conversationId,
                 output: run.output ?? null,
                 ...(run.status === 'running' ? { note: `Still working after ${waitSeconds}s. The run continues — read it later with get_run.` } : {}),
             }
         }
 
         case 'list_runs': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const runs = await engineListRuns(conn, engineAgentId, { limit: clamp(asNumber(args.limit), 20, 200) })
-            return { runs: runs.map(projectRun) }
+            const reach = await runSessionsInReach(requireString(args.agentId, 'agentId'), runs.map(run => run.sessionId), actor)
+            return { runs: runs.filter(run => reach.inReach(run.sessionId)).map(projectRun) }
         }
 
         case 'get_run': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             const runId = requireString(args.runId, 'runId')
             const run = await engineGetRun(conn, engineAgentId, runId)
+            assertRunInReach(await runSessionsInReach(requireString(args.agentId, 'agentId'), [run.sessionId], actor), run)
             const toolCalls = args.includeToolCalls === true ? await engineGetRunTools(conn, engineAgentId, runId) : null
 
             return {
@@ -830,12 +1027,12 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'list_tables': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             return { tables: await engineListDbTables(conn, agentDataBase(engineAgentId)) }
         }
 
         case 'db_query': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor)
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'use', actor)
             return await engineQueryDb(conn, agentDataBase(engineAgentId), {
                 sql: requireString(args.sql, 'sql'),
                 params: asSqlParams(args.params),
@@ -844,7 +1041,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         case 'db_execute': {
-            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(requireString(args.agentId, 'agentId'), 'manage', actor)
             const statements = asSqlStatements(args.statements)
             const sql = asString(args.sql)
             if (!statements && !sql) throw new Error('Provide either sql (one statement) or statements (several, applied atomically).')
@@ -875,7 +1072,8 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
 
         case 'search_connectors': {
             const results = await searchCatalogServices(asString(args.query), asString(args.category))
-            return { connectors: results.map(({ slug, name, category, summary, setup, setupReason }) => ({ slug, name, category, summary, setup, setupReason })) }
+            const brand = await workspaceBrand(workspaceId)
+            return { connectors: results.map(({ slug, name, category, summary, setup, setupReason }) => ({ slug, name, category, summary, setup, setupReason: brandText(setupReason, brand) })) }
         }
 
         case 'list_connectors': {
@@ -905,10 +1103,10 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         case 'attach_connector': {
             const agentId = requireString(args.agentId, 'agentId')
             const slug = requireString(args.slug, 'slug')
-            const [, manifest] = await Promise.all([resolveAgentTarget(agentId, actor, 'manage'), loadManifest(slug)])
+            const [, manifest] = await Promise.all([resolveAgentTarget(agentId, 'manage', actor), loadManifest(slug)])
             if (!manifest || manifest.slug !== slug) throw new Error(`Unknown app "${slug}". Use search_connectors to find the right slug.`)
 
-            const instance = args.newInstance === true && manifest.multiInstance ? await allocateServiceInstance(agentId, manifest, actor) : undefined
+            const instance = (args.newInstance === true && (await allocateServiceInstance(agentId, manifest, actor))) || undefined
             const key = instance?.key ?? manifest.slug
             const declared = await declareService(agentId, manifest, actor, instance)
 
@@ -919,6 +1117,7 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
             const status = installed?.status ?? 'needs_config'
             const name = installed?.name ?? manifest.name
             const label = installed?.label ?? instance?.label
+            const [holder, appsScreen] = agentId === FOREMAN_AGENT_ID ? [`the ${FOREMAN_DISPLAY_NAME}`, `the ${FOREMAN_DISPLAY_NAME}'s card, Apps`] : ['the coworker', 'coworker panel, Services tab']
 
             return {
                 key,
@@ -929,8 +1128,8 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
                 ...(declared === 'needs_config' ? { authMethods: toAuthMethodSummaries(manifest).map(method => ({ id: method.id, label: method.label, kind: method.kind, requiresSecrets: method.requiresSecrets })) } : {}),
                 message:
                     status === 'active'
-                        ? `${name} is installed and its tools are available to the coworker.`
-                        : `${name} is declared on the coworker and waiting for the account owner to connect it from the Rerun app (coworker panel, Services tab). Do not ask anyone for credentials here.`,
+                        ? `${name} is installed and its tools are available to ${holder}.`
+                        : `${name} is declared on ${holder} and waiting for the account owner to connect it from the ${(await workspaceBrand(workspaceId)).name} app (${appsScreen}). Do not ask anyone for credentials here.`,
             }
         }
 
@@ -944,11 +1143,12 @@ export async function dispatchAccountTool(actor: Actor, name: string, args: Reco
         }
 
         default:
-            // Three more halves live next door, chained in that order: the Vault and sharing, which
-            // any account can use, then template authoring, which resolves an expert sandbox author
-            // before it runs anything. The ungated ones have to come first so an unknown name does
-            // not pay a gate it was never aiming at. The last default is the one that answers for a
-            // name no file knows.
-            return await dispatchVaultTool(actor, name, args)
+            // The other families live next door, chained in that order: what the workspace knows,
+            // the conversations, the published pages, the template library, the Vault and sharing,
+            // which any account can use, then template authoring, which resolves an expert sandbox
+            // author before it runs anything. The ungated ones have to come first so an unknown name
+            // does not pay a gate it was never aiming at. The last default is the one that answers
+            // for a name no file knows.
+            return await dispatchKnowledgeTool(actor, name, args)
     }
 }

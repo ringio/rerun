@@ -7,9 +7,10 @@ import { useErrorText } from '@/hooks/useErrorText'
 import { useTransition } from 'react'
 import { toast } from 'sonner'
 import { startTemplateCheckoutAction } from '@rerun/cloud/marketplace.client'
+import { useWorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { useIsAdmin } from '@/hooks/useIsAdmin'
 import { isSubscriptionEntitled, PLAN_CURRENCY, basePriceCents, trialOffer, trialOfferLine } from '@rerun/cloud/billing'
-import { usePriceArm, startPlan } from '@rerun/cloud/billing.client'
+import { startPlan } from '@rerun/cloud/billing.client'
 import { CreditCard, LayoutGridIcon, ShoppingBagIcon, type LucideIcon } from '@/lib/icons'
 import { useBoardStore } from '@/stores/board.store'
 import { useOnboardingStore } from '@/stores/onboarding.store'
@@ -45,12 +46,14 @@ export type TemplateCta = {
 // `steps` annonce d'avance celles qui restent derrière.
 export function useTemplateCta(template: LibraryTemplate, onDone: () => void): TemplateCta {
     const { workspace } = useSession()
+    const manager = useWorkspaceManager()
     const isAdmin = useIsAdmin()
     const { run: startImport } = useTemplateImportFlow({ onDone })
     const [pending, startTransition] = useTransition()
     const installed = useBoardStore(s => s.agents.find(agent => agent.templateId === template.id) ?? null)
     const t = useTranslations('templates.cta')
     const tPrice = useTranslations('templates.price')
+    const tManaged = useTranslations('managed')
     const tTrial = useTranslations('billing.trialOffer')
     const errorText = useErrorText()
     const locale = useLocale()
@@ -59,8 +62,7 @@ export function useTemplateCta(template: LibraryTemplate, onDone: () => void): T
     const paid = isPaid(template.pricing)
     const recurring = template.pricing.model === 'recurring'
     const price = formatAmount(template.pricing.amountCents, template.pricing.currency, locale)
-    const priceArm = usePriceArm()
-    const planPrice = formatAmount(basePriceCents(priceArm), PLAN_CURRENCY, locale)
+    const planPrice = formatAmount(basePriceCents(), PLAN_CURRENCY, locale)
     const hireLabel = priceCtaLabel(template.pricing, count, tPrice, locale)
 
     const placeLabel = t('place', { count })
@@ -69,7 +71,7 @@ export function useTemplateCta(template: LibraryTemplate, onDone: () => void): T
     // libellé seulement : le serveur tranche au clic.
     const offer = trialOffer(workspace)
     const trialEligible = offer !== 'paid'
-    const trialTerms = trialOfferLine(priceArm, offer, tTrial, locale)
+    const trialTerms = trialOfferLine(offer, tTrial, locale)
 
     const trialStep: TemplateStep = trialEligible
         ? { label: tTrial('startTrial', { days: TRIAL_DAYS }), caption: trialLimitsCaption(tTrial), icon: CreditCard }
@@ -145,6 +147,12 @@ export function useTemplateCta(template: LibraryTemplate, onDone: () => void): T
     }
 
     const ownedOrGranted = template.owned || isAdmin
+
+    // What an organization runs is neither sold a template nor a plan.
+    if (manager && (!entitled || !ownedOrGranted)) {
+        const reason = entitled ? tManaged('templateUnavailable') : tManaged('paused.reason', { manager: manager.name })
+        return { gate: 'blocked', label: t('useTemplate'), note: null, steps: [], disabled: true, disabledReason: reason, pending: false, run: () => {} }
+    }
 
     if (!entitled) {
         return {

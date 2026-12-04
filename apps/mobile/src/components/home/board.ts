@@ -1,5 +1,6 @@
 import { byRecency, coworkerLine, FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, type AgentConversationsOverview, type AgentStatus, type BoardAgent } from '@rerun/contracts'
 
+import type { GroupMode } from '@/components/home/useGroupMode'
 import type { StatusLine } from '@/components/ui/status'
 import { translatorFor } from '@/i18n/translator'
 
@@ -16,6 +17,10 @@ export type HomeCoworker = {
     spaceId: string
     latest: AgentConversationsOverview[number]['latest']
     pending: number
+    // Its General, the conversation a tap opens; null before its first message, or from an older hub.
+    generalSessionId: string | null
+    // The look it was given, for the face the widgets keep of it. Left out or null: the one hashed from its id.
+    look?: BoardAgent['look']
 }
 
 export type SectionKey = 'needs' | 'working' | 'coworkers'
@@ -24,7 +29,7 @@ export function toHomeCoworkers(agents: BoardAgent[], overview: AgentConversatio
     const byAgent = new Map(overview.map(entry => [entry.agentId, entry]))
     return agents.map(agent => {
         const entry = byAgent.get(agent.id)
-        return { id: agent.id, name: agent.name, handle: agent.handle, description: agent.description, status: agent.status, paused: Boolean(agent.disabledAt), spaceId: agent.spaceId, latest: entry?.latest ?? null, pending: entry?.pending ?? 0 }
+        return { id: agent.id, name: agent.name, handle: agent.handle, description: agent.description, status: agent.status, paused: Boolean(agent.disabledAt), spaceId: agent.spaceId, latest: entry?.latest ?? null, pending: entry?.pending ?? 0, generalSessionId: entry?.generalSessionId ?? null, look: agent.look ?? null }
     })
 }
 
@@ -53,9 +58,17 @@ export function recentCoworkers(coworkers: HomeCoworker[]): HomeCoworker[] {
     return [...coworkers].sort(byRecency)
 }
 
+// How the Home lists the coworkers until the person picks a way in Preferences: by Box once they sit in
+// two Boxes or more, as on the web, else in one list.
+export function suggestedGroup(coworkers: readonly HomeCoworker[], boxes: readonly { id: string }[]): GroupMode {
+    const listed = new Set(boxes.map(box => box.id))
+    const filled = new Set(coworkers.map(coworker => coworker.spaceId).filter(id => listed.has(id)))
+    return filled.size > 1 ? 'box' : 'recent'
+}
+
 // The Foreman as a cell of the pinned grid: it can be pinned like a coworker, never listed among them.
-export function foremanOnBoard(running: boolean): HomeCoworker {
-    return { id: FOREMAN_AGENT_ID, name: FOREMAN_DISPLAY_NAME, handle: null, description: null, status: running ? 'working' : 'idle', paused: false, spaceId: '', latest: null, pending: 0 }
+export function foremanOnBoard(running: boolean, name: string | null = null): HomeCoworker {
+    return { id: FOREMAN_AGENT_ID, name: name ?? FOREMAN_DISPLAY_NAME, handle: null, description: null, status: running ? 'working' : 'idle', paused: false, spaceId: '', latest: null, pending: 0, generalSessionId: null }
 }
 
 // The order after a pinned row was dragged from one place to another.

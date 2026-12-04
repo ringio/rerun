@@ -1,10 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { shareContents, shareExcludePaths, type AgentArchivePlan, type AgentShareContents, type AgentShareInclude, type AgentSharePreview } from '@rerun/contracts'
+import { agentKindPolicy, shareContents, shareExcludePaths, type AgentArchivePlan, type AgentShareContents, type AgentShareInclude, type AgentSharePreview } from '@rerun/contracts'
 import type { Database } from '@/app/api/database.types'
-import { getSpaceConnection } from '@/app/api/_services/space.service'
+import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
 import { planAgentArchive } from '@/lib/engine/client'
 import { connectorSkillSlugs, readRegistry } from '@/lib/services/registry'
-import { getAppOrigin } from '@/lib/app-origin'
+import { appOriginOf } from '@/lib/app-origin'
 import { opaqueToken } from '@/lib/opaque-token'
 import { selectMaybeSingle, selectSingle } from '@/supabase/supabase-helpers'
 import { uploadPrivateFile } from '@/lib/storage/private'
@@ -24,8 +24,8 @@ export const AGENT_SHARE_TOKEN_LENGTH = 32
 
 // The origin the app is actually served on, not the hub base URL: that one is where the engine
 // reaches the UI from its own host, and in dev each Conductor workspace answers on its own port.
-export async function shareUrl(token: string): Promise<string> {
-    return `${await getAppOrigin()}/?share=${token}`
+export async function shareUrl(token: string, workspaceId: number): Promise<string> {
+    return `${await appOriginOf(workspaceId)}/?share=${token}`
 }
 
 // What the form needs to let someone decide: the three buckets priced, and everything about the
@@ -46,10 +46,10 @@ const SPACE_DATA_WARNING = 'The Box database and the Box shared files stay here:
 async function planFor(supabase: SupabaseClient<Database>, agentRowId: string, workspaceId: number) {
     // The engine id addresses a folder on a box, so it is resolved from the row rather than taken
     // from the caller: a forged one would archive an agent nothing here owns.
-    const { data: agent } = await selectSingle(supabase, 'agents', ['name', 'space_id', 'engine_agent_id', 'workspace_id'] as const, { id: agentRowId })
-    if (!agent || agent.workspace_id !== workspaceId || !agent.engine_agent_id) throw new AppError('coworkerNotFound')
+    const { data: agent } = await selectSingle(supabase, 'agents', ['name', 'kind', 'engine_agent_id', 'workspace_id'] as const, { id: agentRowId })
+    if (!agent || agent.workspace_id !== workspaceId || !agent.engine_agent_id || !agentKindPolicy(agent.kind).shareable) throw new AppError('coworkerNotFound')
 
-    const conn = await getSpaceConnection(agent.space_id)
+    const conn = await getWorkspaceConnection(agent.workspace_id)
     try {
         return { agent, conn, plan: await planAgentArchive(conn, agent.engine_agent_id) }
     } catch (err) {
@@ -117,7 +117,7 @@ export async function createAgentShare(
         },
         { column: 'created_at', ascending: false },
     )
-    if (existing) return { token: existing.token, url: await shareUrl(existing.token), warnings: [], reused: true }
+    if (existing) return { token: existing.token, url: await shareUrl(existing.token, workspaceId), warnings: [], reused: true }
 
     const { agent, conn, plan: fullPlan } = await planFor(supabase, agentRowId, workspaceId)
     const exclude = shareExcludePaths(fullPlan, include)
@@ -149,5 +149,5 @@ export async function createAgentShare(
     })
     if (error) throw new Error(error.message)
 
-    return { token, url: await shareUrl(token), warnings: [...archiveWarnings(plan, preview.agent.name), SPACE_DATA_WARNING], reused: false }
+    return { token, url: await shareUrl(token, workspaceId), warnings: [...archiveWarnings(plan, preview.agent.name), SPACE_DATA_WARNING], reused: false }
 }

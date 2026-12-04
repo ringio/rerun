@@ -3,6 +3,8 @@ title: "Services and apps"
 description: "The catalog that ships with Rerun, any MCP server you add, Composio for Google, Microsoft and the rest, and the OAuth apps an install brings itself."
 ---
 
+import { Shot } from '/snippets/media.jsx'
+
 A coworker reaches your tools through apps: Stripe, Notion, Slack, GitHub and hundreds more. On your install, they come from three places: the catalog, any MCP server you register, and Composio if you turn it on.
 
 How a coworker installs and uses an app is the same as on Rerun Cloud. See [Apps](/agents/apps).
@@ -30,11 +32,13 @@ When the catalog does not have what you need, register the service's MCP server 
 - **For one coworker**: open its **Apps**, then the **MCP** tab, and add an HTTP, SSE or local command server, with its own headers, OAuth or environment variables.
 - **For the whole workspace**: in the [Vault](/vault#add-an-mcp-server), click **Add**, pick **MCP server**, give it an https address or the command the machine starts, then pick the coworkers that use it.
 
+<Shot src="/images/self-host/services/mcp-server-editor" alt="The New MCP server form of a coworker: name, transport stdio, sse or http, command, arguments and environment" />
+
 Reference a stored secret with `${VARIABLE_NAME}`: it resolves on your server at run time. Anything with an MCP server works with Rerun this way, catalog or not. An MCP server that signs in by OAuth needs `MOBILE_OAUTH_TICKET_SECRET`, like the catalog's.
 
 ## Composio
 
-[Composio](https://composio.dev) connects apps by OAuth, and Rerun uses it for the services that are hard to sign in to otherwise. In the seeded catalog that is 23 services: the Google family (Gmail, Calendar, Drive, Docs, Sheets, Slides, Meet, Tasks, Photos, Analytics, Search Console, BigQuery), the Microsoft family (Outlook, Teams, OneDrive, Excel, SharePoint, Dynamics 365), plus Canva, Instagram, LinkedIn, Reddit and YouTube.
+[Composio](https://composio.dev) connects apps by OAuth, and Rerun uses it for the services that are hard to sign in to otherwise. In the seeded catalog that is 24 services: the Google family (Gmail, Calendar, Drive, Docs, Sheets, Slides, Meet, Tasks, Photos, Analytics, Search Console, BigQuery), the Microsoft family (Outlook, Teams, OneDrive, Excel, SharePoint, Dynamics 365), plus Canva, Instagram, LinkedIn, QuickBooks, Reddit and YouTube.
 
 Composio is optional. Without it, those services do not connect, and everything else works.
 
@@ -46,6 +50,8 @@ To turn it on:
   </Step>
   <Step title="Create an auth config per service">
     The auth config ids in the seed are empty: the ones Rerun Cloud uses belong to its own Composio project. In your Composio dashboard, create an auth config for each toolkit you want, for example `gmail`, and copy its id (`ac_...`).
+
+    For a Google toolkit, add `https://www.googleapis.com/auth/userinfo.email` to its scopes. Rerun then names each connection after the Google account it signed in to, so two accounts of one app read `you@company.com` and `you@gmail.com` instead of `Google Tasks` and `Google Tasks 2`.
   </Step>
   <Step title="Write the id on the service">
     In Supabase Studio, open the `services` table and the row of the service. In its `manifest`, find the auth method whose `kind` is `composio`, and set `composio.authConfigId` to the id you copied.
@@ -66,17 +72,20 @@ A few services sign in through an OAuth app that Rerun Cloud registered with the
 | --- | --- | --- | --- |
 | GitHub | **Sign in with GitHub** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` | `RERUN_GITHUB_MCP_CLIENT_ID`, `RERUN_GITHUB_MCP_CLIENT_SECRET` |
 | Asana | **Sign in with Asana** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` | `RERUN_ASANA_MCP_CLIENT_ID`, `RERUN_ASANA_MCP_CLIENT_SECRET` |
+| WordPress.com | **Connect WordPress.com** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` | `RERUN_WORDPRESS_MCP_CLIENT_ID`, `RERUN_WORDPRESS_MCP_CLIENT_SECRET` |
+| Dropbox | **Connect Dropbox** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` | `RERUN_DROPBOX_MCP_CLIENT_ID`, `RERUN_DROPBOX_MCP_CLIENT_SECRET` |
+| Xero | **Connect Xero** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` | `RERUN_XERO_MCP_CLIENT_ID`, `RERUN_XERO_MCP_CLIENT_SECRET` |
 | Facebook | **Connect with Facebook** | `NEXT_PUBLIC_APP_URL/api/oauth/managed/facebook/callback` | `RERUN_FACEBOOK_CLIENT_ID`, `RERUN_FACEBOOK_CLIENT_SECRET` |
 | Typeform | **Connect with Typeform** | `NEXT_PUBLIC_APP_URL/api/oauth/managed/typeform/callback` | `RERUN_TYPEFORM_CLIENT_ID`, `RERUN_TYPEFORM_CLIENT_SECRET` |
 
-1. Create the OAuth app with the service, with the redirect URL of the table.
+1. Create the OAuth app with the service, with the redirect URL of the table. On WordPress.com, at [developer.wordpress.com/apps](https://developer.wordpress.com/apps/new/), its type is **Web**. On Dropbox, at [dropbox.com/developers/apps](https://www.dropbox.com/developers/apps), it is **Scoped access** with **Full Dropbox**, and its permissions are `account_info.read`, `files.metadata.read`, `files.metadata.write`, `files.content.read`, `files.content.write`, `sharing.read`, `sharing.write`, `file_requests.read` and `file_requests.write`; the app key is the client id and the app secret the secret. On Xero, at [developer.xero.com/app/manage](https://developer.xero.com/app/manage), it is a **Web app** on a paid plan: a free plan only reaches the demo organisation.
 2. Put its client id and secret in `.env`.
 3. Run `docker compose up -d`.
 
-Without them, GitHub and Asana still connect with a personal access token, their other sign-in method. Facebook and Typeform have no other one, so they do not connect.
+Without them, GitHub and Asana still connect with a personal access token, their other sign-in method. Facebook and Typeform have no other one, so they do not connect. WordPress.com registers Rerun on its own at the first sign-in, except from the address of a rented server: an install hosted there needs the app. Dropbox registers on its own only the clients of its partners, so it does not connect without the app. Xero registers no client on its own, so it does not connect without the app either.
 
 The other OAuth services of the catalog register Rerun with the service on their own, at the first sign-in, and need nothing more than `MOBILE_OAUTH_TICKET_SECRET`.
 
 ## Paid apps
 
-LinkedIn Pro and WhatsApp Pro are paid apps of Rerun Cloud. Their rows come with the database migrations, switched off, and a paid app never installs on this build. For the same jobs, connect an MCP server or a Composio app. See [Open source and Cloud](/self-host/open-source-vs-cloud).
+LinkedIn Pro, WhatsApp Pro and Slack Pro are paid apps of Rerun Cloud. Their rows come with the database migrations, switched off, and a paid app never installs on this build. For the same jobs, connect an MCP server or a Composio app. See [Open source and Cloud](/self-host/open-source-vs-cloud).

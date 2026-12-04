@@ -16,11 +16,8 @@
     --icon-glint-core: 0.05;
     --icon-glint-halo: 0.012;
     --icon-grid-opacity: 0.15;
-    --logo-grid-opacity: 0.2;
     --dark-brand-icon-filter: none;
     --light-brand-icon-filter: brightness(0);
-    --logo-shimmer-bright: rgb(0 0 0 / 0.16);
-    --logo-shimmer-dim: rgb(0 0 0 / 0.07);
     --stripes-ink: rgb(0 0 0 / 0.03);
     --stripes-gutter-ink: rgb(0 0 0 / 0.045);
 }
@@ -30,11 +27,8 @@
     --icon-glint-core: 0.18;
     --icon-glint-halo: 0.04;
     --icon-grid-opacity: 0.25;
-    --logo-grid-opacity: 0.35;
     --dark-brand-icon-filter: brightness(0) invert(1);
     --light-brand-icon-filter: none;
-    --logo-shimmer-bright: rgb(255 255 255 / 0.65);
-    --logo-shimmer-dim: rgb(255 255 255 / 0.12);
     --stripes-ink: rgb(255 255 255 / 0.025);
     --stripes-gutter-ink: rgb(255 255 255 / 0.075);
 }
@@ -43,9 +37,10 @@
    voir PAGE_UNATTENDED_ATTRIBUTE) : toute animation se fige sur sa frame courante et repart de là.
    Sans ça, une seule animation infinie fait produire au navigateur une image par rafraîchissement
    d'écran, même fenêtre cachée dans l'app desktop. Les entrées et sorties (animate-in, animate-out)
-   continuent : figées, un dialog ouvert sans le focus resterait invisible et un élément fermé resterait
-   monté. */
-html[data-unattended] *:not([class*="animate-in"]):not([class*="animate-out"]),
+   et les mots d'une réponse en streaming (data-sd-animate de Streamdown) continuent : figés, un dialog
+   ouvert sans le focus resterait invisible, un élément fermé resterait monté et chaque nouveau mot
+   resterait à l'opacité 0. */
+html[data-unattended] *:not([class*="animate-in"]):not([class*="animate-out"]):not([data-sd-animate]),
 html[data-unattended] *::before,
 html[data-unattended] *::after {
     animation-play-state: paused !important;
@@ -55,6 +50,47 @@ html[data-unattended] *::after {
 @keyframes text-shimmer {
     0% { background-position: 100% center; }
     100% { background-position: 0% center; }
+}
+
+/* Texte trop long qui défile jusqu'à sa fin puis revient (composant MarqueeText). `data-marquee` n'est
+   posé que si le texte dépasse et que les animations ne sont pas réduites. Il part au survol du texte
+   ou de l'option qui le porte, ou quand le clavier atteint cette option. Une option grisée ne reçoit
+   pas le pointeur : c'est l'enveloppe de TooltipDisabledReason qui compte. cmdk ne compte qu'au focus
+   clavier, car il marque `data-selected` une ligne dès l'ouverture, Radix pose le focus dans la liste
+   quand une ligne grisée y est, et un clic y laisse la ligne survolée une fois la souris partie. Un
+   court délai évite qu'un passage de souris le secoue. Le bord du côté où il reste du texte s'efface. */
+@property --marquee-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --marquee-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes marquee-text {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(var(--marquee-shift)); }
+}
+
+@keyframes marquee-text-fade {
+    0%, 15% { --marquee-fade-start: 0px; --marquee-fade-end: 12px; }
+    85%, 100% { --marquee-fade-start: 12px; --marquee-fade-end: 0px; }
+}
+
+.marquee-text[data-marquee]:is(:hover, [role="option"]:hover *, [role="option"]:focus-visible *, [data-slot="disabled-reason"]:is(:hover, :focus-visible) *, [cmdk-root]:is(:focus-visible, :has(:focus-visible)) [data-selected="true"] *) {
+    text-overflow: clip;
+    -webkit-mask-image: linear-gradient(var(--marquee-fade-side), transparent, #000 var(--marquee-fade-start), #000 calc(100% - var(--marquee-fade-end)), transparent);
+    mask-image: linear-gradient(var(--marquee-fade-side), transparent, #000 var(--marquee-fade-start), #000 calc(100% - var(--marquee-fade-end)), transparent);
+    animation: marquee-text-fade var(--marquee-duration) ease-in-out 0.4s infinite alternate both;
+}
+
+.marquee-text[data-marquee]:is(:hover, [role="option"]:hover *, [role="option"]:focus-visible *, [data-slot="disabled-reason"]:is(:hover, :focus-visible) *, [cmdk-root]:is(:focus-visible, :has(:focus-visible)) [data-selected="true"] *) > .marquee-text-run {
+    display: inline-block;
+    animation: marquee-text var(--marquee-duration) ease-in-out 0.4s infinite alternate;
 }
 
 /* Bordure conic-gradient masquée (composant BorderBeam).
@@ -112,7 +148,7 @@ html[data-unattended] *::after {
 
 /* Couleurs : --beam-1 = teinte claire (celle qui "glow"), --beam-2 = base.
    Couplées forme×ton pour reproduire à l'identique les variantes d'origine. */
-.border-beam--ring.border-beam--brand { --beam-1: #b7a8ff; --beam-2: var(--color-brand, #4d34f7); }
+.border-beam--ring.border-beam--brand { --beam-1: var(--brand-tint); --beam-2: var(--color-brand); }
 .border-beam--ring.border-beam--white { --beam-1: rgba(255, 255, 255, 0.55); --beam-2: #fff; }
 .border-beam--ring.border-beam--neutral { --beam-1: rgba(0, 0, 0, 0.06); --beam-2: rgba(0, 0, 0, 0.18); }
 .dark .border-beam--ring.border-beam--neutral { --beam-1: rgba(255, 255, 255, 0.08); --beam-2: rgba(255, 255, 255, 0.35); }
@@ -123,7 +159,7 @@ html[data-unattended] *::after {
 .border-beam--ring.border-beam--yellow { --beam-1: rgba(250, 204, 21, 0.6); --beam-2: #facc15; }
 html:not(.dark) .border-beam--ring.border-beam--yellow { --beam-1: rgba(202, 138, 4, 0.45); --beam-2: #ca8a04; }
 
-.border-beam--arcs.border-beam--brand { --beam-1: #b7a8ff; --beam-2: color-mix(in oklab, #b7a8ff 20%, transparent); }
+.border-beam--arcs.border-beam--brand { --beam-1: var(--brand-tint); --beam-2: color-mix(in oklab, var(--brand-tint) 20%, transparent); }
 .border-beam--arcs.border-beam--white { --beam-1: rgba(255, 255, 255, 1); --beam-2: rgba(255, 255, 255, 0.16); }
 html:not(.dark) .border-beam--arcs.border-beam--white { --beam-1: rgba(0, 0, 0, 0.9); --beam-2: rgba(0, 0, 0, 0.12); }
 .border-beam--arcs.border-beam--neutral { --beam-1: rgba(0, 0, 0, 0.4); --beam-2: rgba(0, 0, 0, 0.08); }
@@ -137,8 +173,8 @@ html:not(.dark) .border-beam--arcs.border-beam--white { --beam-1: rgba(0, 0, 0, 
 /* Badge (composant Badge) : couleur du texte (--badge-fg) + fond soft (--badge-soft)
    par ton, alignés sur les couleurs du BorderBeam. */
 .badge-beam { color: var(--badge-fg, currentColor); }
-.badge-beam--brand { --badge-fg: var(--color-brand, #4d34f7); --badge-soft: color-mix(in oklab, var(--color-brand, #4d34f7) 10%, transparent); }
-.dark .badge-beam--brand { --badge-fg: #b7a8ff; }
+.badge-beam--brand { --badge-fg: var(--brand-mark, var(--color-brand)); --badge-soft: color-mix(in oklab, var(--color-brand) 10%, transparent); }
+.dark .badge-beam--brand { --badge-fg: var(--brand-text); }
 .badge-beam--white { --badge-fg: #fff; --badge-soft: rgba(255, 255, 255, 0.08); }
 html:not(.dark) .badge-beam--white { --badge-fg: #111; --badge-soft: rgba(0, 0, 0, 0.05); }
 .badge-beam--neutral { --badge-fg: rgba(0, 0, 0, 0.7); --badge-soft: rgba(0, 0, 0, 0.05); }
@@ -198,7 +234,7 @@ html:not(.dark) .badge-beam--yellow { --badge-fg: #a16207; --badge-soft: color-m
   --holo-bgy: 50%;
   --holo-sparkle-x: 50%;
   --holo-sparkle-y: 50%;
-  --holo-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-150 -150 812 812'%3E%3Cpath fill-rule='evenodd' fill='none' stroke='%23000' stroke-width='26' stroke-linejoin='round' d='M69.39,399.06Q55.56,391.02 55.51,375.02L54.84,134.50Q54.80,118.50 68.63,126.54L248.94,231.34Q262.78,239.38 262.82,255.38L263.51,495.88Q263.56,511.88 249.72,503.84Z M224.25,8.00Q238.11,0.00 251.94,8.04L432.37,112.89Q446.21,120.92 432.35,128.92L287.50,212.55Q273.64,220.55 259.81,212.51L79.39,107.67Q65.56,99.63 79.41,91.63Z M442.44,147.35Q456.52,139.75 456.56,155.75L456.61,173.16Q456.65,189.16 442.80,197.16L378.85,234.08Q365.00,242.08 365.04,258.08L365.55,443.00Q365.60,459.00 351.74,467.00L304.03,494.56Q290.18,502.56 290.13,486.56L289.45,245.93Q289.40,229.93 303.48,222.33Z'/%3E%3C/svg%3E");
+  --holo-logo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-150 -150 812 812'%3E%3Cpath fill-rule='evenodd' fill='none' stroke='%23000' stroke-width='26' stroke-linejoin='round' d='M20 270A236 236 0 1 0 492 270A236 236 0 1 0 20 270ZM199 162.4H313A61.9 60.7 0 0 1 313 283.8H199A61.9 60.7 0 0 1 199 162.4ZM179.3 230.7Q208.9 187.9 238.5 230.7A8.7 8.7 0 0 1 223.9 239.8Q208.9 214.6 193.9 239.8A8.7 8.7 0 0 1 179.3 230.7ZM273.5 230.7Q303.1 187.9 332.7 230.7A8.7 8.7 0 0 1 318.1 239.8Q303.1 214.6 288.1 239.8A8.7 8.7 0 0 1 273.5 230.7Z'/%3E%3C/svg%3E");
   transform-style: preserve-3d;
 }
 

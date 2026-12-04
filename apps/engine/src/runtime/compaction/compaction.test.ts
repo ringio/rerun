@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { ModelMessage } from 'ai'
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
+import { generateText, type LanguageModel, type ModelMessage } from 'ai'
 import { modelContextWindow } from '@rerun/contracts'
 import { COMPACTION_MAX_TRIGGER_TOKENS, COMPACTION_TRIGGER_RATIO } from './config.js'
 import { estimateTokens } from './estimate.js'
 import { tailStartIndex } from './split.js'
 import { pruneToolOutputs } from './prune.js'
-import { repairToolPairs } from './repair.js'
-import { compactionThreshold, withoutReasoning } from './compact.js'
+import { repairToolPairs, withToolResultsInToolMessages } from './repair.js'
+import { withoutReasoning } from '../replayed-reasoning.js'
+import { compactionThreshold } from './compact.js'
 
 function assistantCall(id: string, name = 'shell_exec'): ModelMessage {
     return { role: 'assistant', content: [{ type: 'tool-call', toolCallId: id, toolName: name, input: { command: 'ls' } }] } as ModelMessage
@@ -93,6 +97,30 @@ describe('pruneToolOutputs', () => {
         expect((out[1].content as Array<{ output: { value: string } }>)[0].output.value).toContain(`the whole page is saved at ${saved}, read or grep it`)
     })
 
+    it('keeps where a cut tool result is saved, not a path quoted in its head', () => {
+        const saved = '.rerun/tool-results/gmail_fetch-2026-11-19-abc.txt'
+        const quoted = 'The whole result of x is saved at .rerun/tool-results/x-2026-11-01-old.txt: read on'
+        const result = `${quoted}${'y'.repeat(5000)}\n…\n[Cut at 40000 of 1048000 characters. The whole result of gmail_fetch is saved at ${saved}: read on with tool_result_read from offset 40000.]`
+        const messages = [assistantCall('a', 'gmail_fetch'), toolResult('a', result, 'gmail_fetch'), userText('recent')]
+
+        const { messages: out } = pruneToolOutputs(messages, 2)
+
+        expect((out[1].content as Array<{ output: { value: string } }>)[0].output.value).toContain(`the whole result is saved at ${saved}, read it with tool_result_read`)
+    })
+
+    it('keeps where a page read back from a cut result is saved, and the tool that reads it', () => {
+        const saved = '.rerun/tool-results/gmail_fetch-2026-11-19-abc.txt'
+        const quoted = 'The whole result of x is saved at .rerun/tool-results/x-2026-11-01-old.txt: read on'
+        const page = `${quoted}${'y'.repeat(5000)}\n[Characters 40000 to 78000 of 1048000 of the result saved at ${saved}: read on with tool_result_read from offset 78000.]`
+        const messages = [assistantCall('a', 'tool_result_read'), toolResult('a', page, 'tool_result_read'), userText('recent')]
+
+        const { messages: out } = pruneToolOutputs(messages, 2)
+
+        const value = (out[1].content as Array<{ output: { value: string } }>)[0].output.value
+        expect(value).toContain(`the whole result is saved at ${saved}, read it with tool_result_read`)
+        expect(value).not.toContain('paid_data_read')
+    })
+
     it('leaves small outputs untouched', () => {
         const messages = [assistantCall('a'), toolResult('a', 'ok'), userText('recent')]
         const { prunedCount } = pruneToolOutputs(messages, 3)
@@ -129,6 +157,162 @@ describe('repairToolPairs', () => {
         expect(out).toHaveLength(2)
         expect(out[0]).toEqual(input[0])
         expect(out[1]).toEqual(input[1])
+    })
+})
+
+// A turn as a run on Claude Code stores it: the CLI ran the tool, so the call and its result are both
+// provider-executed and both sit in the assistant message.
+const CLAUDE_CODE_TURN: ModelMessage[] = [
+    userText('What is in notes.txt?'),
+    {
+        role: 'assistant',
+        content: [
+            { type: 'tool-call', toolCallId: 'toolu_01QwE', toolName: 'mcp__rerun__read_file', input: { path: 'notes.txt' }, providerExecuted: true },
+            { type: 'tool-result', toolCallId: 'toolu_01QwE', toolName: 'mcp__rerun__read_file', output: { type: 'text', value: 'hi' } },
+            { type: 'text', text: 'notes.txt contains "hi".' },
+        ],
+    } as ModelMessage,
+    userText('thanks'),
+]
+
+async function openAiChatBodyOf(messages: ModelMessage[]): Promise<{ messages: Array<{ role: string; content?: unknown; tool_calls?: Array<{ id: string }>; tool_call_id?: string }> }> {
+    let body = ''
+    const provider = createOpenAI({ apiKey: 'k', baseURL: 'https://api.mistral.ai/v1', fetch: async (_url, init) => {
+        body = String(init?.body)
+        return new Response(JSON.stringify({ id: 'x', object: 'chat.completion', created: 0, model: 'm', choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: 'ok' } }] }), { headers: { 'Content-Type': 'application/json' } })
+    } })
+    await generateText({ model: provider.chat('mistral-large-latest'), messages, maxRetries: 0 })
+    return JSON.parse(body)
+}
+
+// A turn as a run on Codex stores it, its own web search included.
+const CODEX_WEB_SEARCH = { type: 'webSearch', id: 'exec-1', query: 'bridge height', action: { type: 'search', query: null, queries: ['bridge height'] }, results: [{ type: 'text_result', title: 'bridge height', url: 'https://example.com' }] }
+const CODEX_TURN: ModelMessage[] = [
+    userText('Search, then list the files.'),
+    {
+        role: 'assistant',
+        content: [
+            { type: 'tool-call', toolCallId: 'exec-1', toolName: 'web_search', input: { ...CODEX_WEB_SEARCH, query: '', action: null, results: null }, providerExecuted: true },
+            { type: 'tool-result', toolCallId: 'exec-1', toolName: 'web_search', output: { type: 'json', value: CODEX_WEB_SEARCH } },
+            { type: 'tool-call', toolCallId: 'exec-2', toolName: 'shell_exec', input: { command: 'ls' }, providerExecuted: true },
+            { type: 'tool-result', toolCallId: 'exec-2', toolName: 'shell_exec', output: { type: 'text', value: 'a.txt' } },
+            { type: 'text', text: 'Done.' },
+        ],
+    } as ModelMessage,
+    userText('thanks'),
+]
+
+type WireFetch = typeof globalThis.fetch
+
+async function wireBodyOf(model: (fetch: WireFetch) => LanguageModel, messages: ModelMessage[]): Promise<Record<string, unknown>> {
+    let body: string | undefined
+    const fetch = (async (_url, init) => {
+        body = String(init?.body)
+        return new Response('{}', { status: 400 })
+    }) as WireFetch
+    const refused: unknown = await generateText({ model: model(fetch), messages, maxRetries: 0 }).catch((error: unknown) => error)
+    if (body === undefined) throw refused
+    return JSON.parse(body)
+}
+
+const anthropicModel = (fetch: WireFetch) => createAnthropic({ apiKey: 'k', fetch })('claude-opus-5-5')
+const openAiModel = (fetch: WireFetch) => createOpenAI({ apiKey: 'k', fetch })('gpt-6-sol')
+const googleModel = (fetch: WireFetch) => createGoogleGenerativeAI({ apiKey: 'k', fetch })('gemini-3-pro')
+
+type AnthropicBlock = { type: string; id?: string; tool_use_id?: string }
+
+function anthropicBlocksOf(body: Record<string, unknown>): string[][] {
+    return (body.messages as Array<{ content: AnthropicBlock[] }>).map(message => message.content.map(block => [block.type, block.id ?? block.tool_use_id].filter(Boolean).join(' ')))
+}
+
+function openAiItemsOf(body: Record<string, unknown>): Array<string | undefined> {
+    return (body.input as Array<{ type?: string; role?: string; call_id?: string }>).map(item => (item.call_id ? `${item.type} ${item.call_id}` : item.role))
+}
+
+describe('withToolResultsInToolMessages', () => {
+    it('answers every call of a Claude Code turn in the OpenAI chat format', async () => {
+        const sent = await openAiChatBodyOf(repairToolPairs(withToolResultsInToolMessages(CLAUDE_CODE_TURN)))
+
+        expect(sent.messages.map(m => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant', 'user'])
+        expect(sent.messages[1].tool_calls?.map(call => call.id)).toEqual(['toolu_01QwE'])
+        expect(sent.messages[2]).toMatchObject({ tool_call_id: 'toolu_01QwE', content: 'hi' })
+        expect(sent.messages[3].content).toBe('notes.txt contains "hi".')
+    })
+
+    it('leaves a call without an answer when the turn is sent as it is stored', async () => {
+        const sent = await openAiChatBodyOf(repairToolPairs(CLAUDE_CODE_TURN))
+
+        expect(sent.messages.map(m => m.role)).toEqual(['user', 'assistant', 'user'])
+        expect(sent.messages[1].tool_calls).toHaveLength(1)
+    })
+
+    it('leaves the turns of a tool Rerun ran untouched', () => {
+        const turn = [userText('ls'), assistantCall('c1'), toolResult('c1', 'a.txt')]
+        expect(withToolResultsInToolMessages(turn)).toEqual(turn)
+    })
+
+    // RER-270: the Anthropic SDK takes a provider-executed `web_search` for Anthropic's own.
+    it('answers every call of a Codex turn in the Anthropic format', async () => {
+        const body = await wireBodyOf(anthropicModel, repairToolPairs(withToolResultsInToolMessages(CODEX_TURN)))
+
+        expect(anthropicBlocksOf(body)).toEqual([['text'], ['tool_use exec-1'], ['tool_result exec-1'], ['tool_use exec-2'], ['tool_result exec-2'], ['text'], ['text']])
+        expect(JSON.stringify(body)).toContain('https://example.com')
+    })
+
+    it('answers every call of a Codex turn in the OpenAI responses format', async () => {
+        const body = await wireBodyOf(openAiModel, repairToolPairs(withToolResultsInToolMessages(CODEX_TURN)))
+
+        expect(openAiItemsOf(body)).toEqual([
+            'user',
+            'function_call exec-1',
+            'function_call_output exec-1',
+            'function_call exec-2',
+            'function_call_output exec-2',
+            'assistant',
+            'user',
+        ])
+    })
+
+    it('answers every call of a Codex turn in the Google format', async () => {
+        const body = await wireBodyOf(googleModel, repairToolPairs(withToolResultsInToolMessages(CODEX_TURN)))
+
+        const parts = (body.contents as Array<{ parts: Array<Record<string, unknown>> }>).flatMap(content => content.parts)
+        expect(parts.flatMap(part => Object.keys(part)).filter(key => key.startsWith('function'))).toEqual(['functionCall', 'functionResponse', 'functionCall', 'functionResponse'])
+    })
+
+    // A plan that runs out during the first tool leaves a call and no result at all.
+    it('keeps the call of a turn cut before its first result', async () => {
+        const turn = [
+            userText('search'),
+            { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 'exec-1', toolName: 'web_search', input: { type: 'webSearch', query: '' }, providerExecuted: true }] } as ModelMessage,
+            userText('thanks'),
+        ]
+        const sent = repairToolPairs(withToolResultsInToolMessages(turn))
+
+        expect(anthropicBlocksOf(await wireBodyOf(anthropicModel, sent))).toEqual([['text'], ['tool_use exec-1'], ['tool_result exec-1', 'text']])
+        expect(openAiItemsOf(await wireBodyOf(openAiModel, sent))).toEqual(['user', 'function_call exec-1', 'function_call_output exec-1', 'user'])
+    })
+
+    // Anthropic refuses a tool_use whose tool_result is not in the very next message.
+    it('puts a result that came late right after its call', async () => {
+        const turn = [
+            userText('both'),
+            {
+                role: 'assistant',
+                content: [
+                    { type: 'tool-call', toolCallId: 'a', toolName: 'shell_exec', input: {}, providerExecuted: true },
+                    { type: 'tool-call', toolCallId: 'b', toolName: 'shell_exec', input: {}, providerExecuted: true },
+                    { type: 'tool-result', toolCallId: 'a', toolName: 'shell_exec', output: { type: 'text', value: '1' } },
+                    { type: 'text', text: 'One is back.' },
+                    { type: 'tool-result', toolCallId: 'b', toolName: 'shell_exec', output: { type: 'text', value: '2' } },
+                    { type: 'text', text: 'Both are.' },
+                ],
+            } as ModelMessage,
+            userText('thanks'),
+        ]
+        const body = await wireBodyOf(anthropicModel, repairToolPairs(withToolResultsInToolMessages(turn)))
+
+        expect(anthropicBlocksOf(body)).toEqual([['text'], ['tool_use a', 'tool_use b'], ['tool_result a', 'tool_result b'], ['text', 'text'], ['text']])
     })
 })
 
@@ -192,8 +376,58 @@ describe('withoutReasoning', () => {
     it('hands back the very same message when there is nothing to drop', () => {
         const plain = userText('hello')
         const call = assistantCall('c1')
+        const referenced = { role: 'assistant', content: [{ type: 'text', text: 'Done.', providerOptions: { openai: { itemId: 'msg_1', phase: 'final_answer' } } }] } as ModelMessage
 
         expect(withoutReasoning(plain)).toBe(plain)
         expect(withoutReasoning(call)).toBe(call)
+        expect(withoutReasoning(referenced)).toBe(referenced)
+    })
+
+    // RER-138: a step of an OpenAI reasoning model, as the box stored it. Replayed without its reasoning
+    // item, the call still went out as a reference to its stored item, which OpenAI refuses on every
+    // later message of the conversation: "Item 'fc_…' of type 'function_call' was provided without its
+    // required 'reasoning' item: 'rs_…'".
+    const REASONING_ID = 'rs_033c4a0c6a47b33a006afbf3fd0c0c87d29fd7d570d1efe98b'
+    const CALL_ID = 'fc_033c4a0c6a47b33a006afbf402050887d289123a4d7a05bdf3'
+    const reasonedStep = {
+        role: 'assistant',
+        content: [
+            { type: 'reasoning', text: '', providerOptions: { openai: { itemId: REASONING_ID, reasoningEncryptedContent: 'gAAAAABq-encrypted' } } },
+            { type: 'tool-call', toolCallId: 'call_1', toolName: 'brain_search', input: { query: 'invoices' }, providerOptions: { openai: { itemId: CALL_ID } } },
+            { type: 'text', text: 'Found them.', providerOptions: { openai: { itemId: 'msg_1', phase: 'final_answer' } } },
+        ],
+    } as ModelMessage
+
+    it('drops the OpenAI item ids of a step whose reasoning it drops, and keeps the rest', () => {
+        expect(withoutReasoning(reasonedStep)).toEqual({
+            role: 'assistant',
+            content: [
+                { type: 'tool-call', toolCallId: 'call_1', toolName: 'brain_search', input: { query: 'invoices' } },
+                { type: 'text', text: 'Found them.', providerOptions: { openai: { phase: 'final_answer' } } },
+            ],
+        })
+    })
+
+    it('sends OpenAI the replayed call in full, never as a reference to an item that needs its reasoning', async () => {
+        let body: { input: Array<{ type?: string; id?: string; call_id?: string }> } | null = null
+        const openai = createOpenAI({
+            apiKey: 'sk-test',
+            fetch: async (_url, init) => {
+                body = JSON.parse(String(init?.body))
+                return new Response(JSON.stringify({ error: { message: 'captured' } }), { status: 400 })
+            },
+        })
+        const history: ModelMessage[] = [
+            userText('find the invoices'),
+            reasonedStep,
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'call_1', toolName: 'brain_search', output: { type: 'text', value: '2 found' } }] } as ModelMessage,
+            userText('and the overdue ones?'),
+        ]
+
+        await generateText({ model: openai('gpt-6-luna'), messages: history.map(withoutReasoning), maxRetries: 0 }).catch(() => undefined)
+
+        const input = body!.input
+        expect(input.some(item => item.type === 'item_reference')).toBe(false)
+        expect(input).toContainEqual(expect.objectContaining({ type: 'function_call', call_id: 'call_1', name: 'brain_search' }))
     })
 })

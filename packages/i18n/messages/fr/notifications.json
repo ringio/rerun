@@ -34,13 +34,32 @@
             "sent": "Envoyé à {agent}",
             "stale": "Cette demande a déjà reçu une réponse.",
             "openToAnswer": "Ouvrez la conversation pour répondre.",
+            "answeredInConversation": "Pour celle-ci, répondez dans la conversation.",
             "busy": "{agent} travaille encore. Réessayez dans un instant.",
             "failed": "Votre réponse n'est pas partie. Réessayez."
         },
+        "quickReply": {
+            "start": "Réponse rapide",
+            "title": "Vous attendent",
+            "progress": "{position} / {total}",
+            "progressLabel": "Demande {position} sur {total}",
+            "skip": "Passer",
+            "waitingInConversation": "{agent} vous attend dans la conversation.",
+            "allCaughtUp": "Vous êtes à jour",
+            "passDone": "Tour terminé",
+            "summary": "{which, select, both {{answered, plural, one {# répondue} other {# répondues}} · {skipped, plural, one {# passée} other {# passées}}} answered {{answered, plural, one {# répondue} other {# répondues}}} skipped {{skipped, plural, one {# passée} other {# passées}}} other {}}",
+            "stillWaiting": "Vous attendent encore",
+            "backToInbox": "Retour à la boîte de réception",
+            "goThroughSkipped": "Reprendre les demandes passées"
+        },
         "markAll": {
-            "title": "Tout marquer comme lu ?",
-            "description": "{count, plural, one {# élément quittera} other {# éléments quitteront}} cette liste. Les demandes encore en attente de réponse sont aussi effacées, sans réponse.",
-            "confirm": "Tout marquer comme lu"
+            "label": "Marquer les notifications comme lues",
+            "markRead": "{count, plural, one {Marquer # notification comme lue} other {Marquer # notifications comme lues}}",
+            "nothingToMark": "Aucune notification à marquer",
+            "clearAll": "{count, plural, one {Tout effacer, y compris # demande} other {Tout effacer, y compris # demandes}}",
+            "confirmTitle": "Effacer toutes les notifications ?",
+            "confirmDescription": "{count, plural, one {# demande en attente quitte la boîte de réception sans réponse, et votre coworker attend toujours.} other {# demandes en attente quittent la boîte de réception sans réponse, et vos coworkers attendent toujours.}}",
+            "confirm": "Tout effacer"
         },
         "rowMenu": {
             "options": "Options de notification",
@@ -58,7 +77,12 @@
             "followed": "Vous suivez les tâches planifiées de {agentName}",
             "allActivity": "Vous recevez toute l'activité de {agentName}",
             "everything": "Vous recevez toutes les exécutions du workspace",
-            "workspace": "Cela concerne votre workspace"
+            "workspace": "Cela concerne votre workspace",
+            "mentioned": "On vous a mentionné"
+        },
+        "mention": {
+            "title": "{name} vous a mentionné",
+            "body": "Dans {agent} · {message}"
         }
     },
     "settings": {
@@ -76,7 +100,7 @@
             },
             "needed": {
                 "label": "Seulement quand on a besoin de moi",
-                "detail": "Questions, validations et erreurs dans mes exécutions. Une exécution terminée reste silencieuse."
+                "detail": "Questions, validations et erreurs dans mes exécutions, et mentions. Une exécution terminée reste silencieuse."
             },
             "nothing": {
                 "label": "Rien",
@@ -119,7 +143,7 @@
             "title": "Comment",
             "toast": {
                 "label": "Toast dans l'app",
-                "description": "S'affiche au-dessus de votre boîte de réception quand Rerun est ouvert."
+                "description": "S'affiche au-dessus de votre boîte de réception quand {brand} est ouvert."
             },
             "sound": {
                 "label": "Son",
@@ -128,14 +152,14 @@
             },
             "email": {
                 "label": "E-mail",
-                "description": "Quand on a besoin de vous pendant votre absence. Un e-mail par incident, jamais un par exécution."
+                "description": "Quand on a besoin de vous pendant votre absence. Un e-mail par incident, jamais plus de 3 par jour."
             }
         },
         "accountEmails": {
             "title": "E-mails du compte",
             "billing": {
                 "label": "Essai et facturation",
-                "description": "Rappels d'essai et avis de facturation concernant votre abonnement."
+                "description": "Rappels d'essai, avis de facturation, et alertes quand un compte IA ou vos crédits arrêtent vos coworkers."
             },
             "product": {
                 "label": "Nouveautés produit",
@@ -143,13 +167,78 @@
             }
         },
         "saveFailed": "Impossible d'enregistrer vos paramètres de notification",
-        "networkError": "Erreur réseau"
+        "networkError": "Erreur réseau",
+        "alerts": {
+            "title": "Me prévenir si",
+            "detail": "Compté sur les exécutions que vous pouvez voir.",
+            "kinds": {
+                "failures": {
+                    "label": "Des exécutions échouent"
+                },
+                "routine": {
+                    "label": "Une routine ne réussit pas"
+                },
+                "approvals": {
+                    "label": "Des validations attendent"
+                }
+            },
+            "windowNames": {
+                "1": "1 heure",
+                "24": "24 heures",
+                "168": "7 jours"
+            },
+            "summary": {
+                "failures": "<b>{count, plural, one {# exécution échoue} other {# exécutions échouent}}</b> en <b>{window}</b>, pour <b>{scope}</b>",
+                "routine": "<b>{count, plural, one {Une routine échoue} other {Une routine échoue # fois de suite}}</b>, pour <b>{scope}</b>",
+                "approvals": "Une validation attend plus de <b>{wait}</b>, pour <b>{scope}</b>"
+            },
+            "scope": {
+                "every": "Tous les coworkers",
+                "inSentence": "tous les coworkers",
+                "many": "{count, plural, one {# coworker} other {# coworkers}}"
+            },
+            "channel": {
+                "app": "Dans l'app",
+                "email": "App et e-mail",
+                "appInSentence": "dans l'app",
+                "emailInSentence": "dans l'app et par e-mail"
+            },
+            "estimate": "{count, plural, =0 {Ne se serait pas déclenchée ces 7 derniers jours.} one {Se serait déclenchée une fois ces 7 derniers jours.} other {Se serait déclenchée # fois ces 7 derniers jours.}}",
+            "rules": {
+                "add": "Nouvelle alerte",
+                "toggle": "Activer ou désactiver cette alerte",
+                "fired": "{count, plural, =0 {Silencieuse cette semaine} one {Déclenchée une fois cette semaine} other {Déclenchée # fois cette semaine}}",
+                "startTitle": "Commencez par une",
+                "startDetail": "Choisissez-en une, puis ajustez-la.",
+                "use": "Utiliser cette alerte",
+                "limit": "Vous pouvez définir jusqu'à {max} alertes. Supprimez-en une pour en ajouter une autre."
+            },
+            "values": {
+                "failures": "{count, plural, one {# exécution} other {# exécutions}}",
+                "routine": "{count, plural, one {une routine échoue} other {une routine échoue # fois de suite}}",
+                "approvals": "{count, plural, =24 {1 jour} =48 {2 jours} one {# heure} other {# heures}}"
+            },
+            "sentence": {
+                "failures": "Me prévenir si <countToken></countToken> {count, plural, one {échoue} other {échouent}} en <windowToken></windowToken>, pour <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "routine": "Me prévenir si <countToken></countToken>, pour <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "approvals": "Me prévenir si une validation attend plus de <countToken></countToken>, pour <scopeToken></scopeToken>, <channelToken></channelToken>."
+            },
+            "editor": {
+                "description": "Enregistré au fur et à mesure.",
+                "back": "Alertes",
+                "delete": "Supprimer l'alerte",
+                "confirmTitle": "Supprimer cette alerte ?",
+                "confirmDescription": "Vous ne serez plus prévenu quand cela arrivera."
+            },
+            "loadFailed": "Impossible de charger vos alertes.",
+            "retry": "Réessayer"
+        }
     },
     "emailPreferences": {
         "coworkerTitle": "Notifications des coworkers",
         "email": {
             "label": "E-mail",
-            "description": "Quand un coworker a besoin de vous ou tombe en panne pendant votre absence. Un e-mail par incident, jamais un par exécution."
+            "description": "Quand un coworker a besoin de vous ou tombe en panne pendant votre absence. Un e-mail par incident, jamais plus de 3 par jour."
         },
         "saveFailed": "Impossible d'enregistrer les préférences",
         "saving": "Enregistrement…",
@@ -163,6 +252,13 @@
         "trialEndedDeclined": "Votre emplacement {provider} gratuit a pris fin et la carte a été refusée, donc {account, select, none {le compte} other {{account}}} est en pause. Ajoutez un emplacement dans Facturation sous une semaine pour le garder, sinon il sera déconnecté.",
         "rateLimited": "{provider} a demandé à {account, select, none {l'un de vos comptes} other {{account}}} de ralentir. Vos coworkers ne l'utiliseront pas pendant 24 heures, pour que le compte reste protégé.",
         "signedOut": "{provider} a déconnecté {account, select, none {l'un de vos comptes} other {{account}}}. Reconnectez-le depuis Paramètres → Apps pour que vos coworkers puissent de nouveau l'utiliser.",
-        "budgetExhausted": "Vos crédits Rerun de ce mois sont épuisés. Les exécutions planifiées et déclenchées sur les modèles Rerun sont en pause, et les coworkers ne peuvent plus acheter de prospects ni de données SEO ou réseaux sociaux, jusqu'à la remise à zéro ou jusqu'à ce que vous ajoutiez des crédits."
+        "budgetExhausted": "Vos crédits {brand} de ce mois sont épuisés. Les exécutions planifiées et déclenchées sur les modèles {brand} sont en pause, et les coworkers ne peuvent plus acheter de prospects ni de données SEO ou réseaux sociaux, jusqu'à la remise à zéro ou jusqu'à ce que vous ajoutiez des crédits.",
+        "rerunCreditNotIncluded": "Votre forfait n’inclut aucun crédit {brand}, donc les coworkers ne peuvent ni tourner sur les modèles {brand}, ni acheter de prospects ou de données SEO ou réseaux sociaux. Faites-les tourner sur votre propre IA dans Fournisseurs d’IA, ou achetez des crédits {brand}.",
+        "managedCreditOut": "Ce workspace n'a plus de crédits. Contactez {manager} pour en obtenir : d'ici là, les exécutions planifiées et déclenchées sont en pause, et les coworkers ne peuvent pas acheter de leads, de données SEO ou de données sociales.",
+        "managedCreditNotGiven": "{manager} n’a donné aucun crédit à ce workspace, donc les coworkers ne peuvent ni tourner sur les modèles {manager}, ni acheter de prospects ou de données SEO ou réseaux sociaux. Faites-les tourner sur votre propre IA dans Fournisseurs d’IA.",
+        "vaultLost": "{app} ne fonctionne plus. Reconnectez-la dans le Vault pour que vos coworkers puissent de nouveau l'utiliser.",
+        "runAlertFailures": "{count, plural, one {# exécution a échoué} other {# exécutions ont échoué}} {hours, select, 1 {dans la dernière heure} 24 {dans les dernières 24 heures} other {dans les 7 derniers jours}}{agent, select, none {} other {, sur {agent}}}.",
+        "runAlertRoutine": "{count, plural, one {{routine} a échoué sur {agent}.} other {{routine} a échoué # fois de suite sur {agent}.}}",
+        "runAlertApprovals": "{count, plural, one {Une demande attend} other {# demandes attendent}} depuis plus de {hours, plural, =24 {1 jour} =48 {2 jours} one {# heure} other {# heures}}{agent, select, none {} other {, sur {agent}}}."
     }
 }

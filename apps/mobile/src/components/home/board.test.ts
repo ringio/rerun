@@ -1,6 +1,6 @@
 import { byRecency, FOREMAN_AGENT_ID, sectionsByBox, withPinned, type AgentConversationsOverview, type BoardAgent } from '@rerun/contracts'
 
-import { foremanOnBoard, lineOf, minutesSince, moodStatus, moveIn, sectionOf, recentCoworkers, toHomeCoworkers } from '@/components/home/board'
+import { foremanOnBoard, lineOf, minutesSince, moodStatus, moveIn, sectionOf, recentCoworkers, suggestedGroup, toHomeCoworkers } from '@/components/home/board'
 
 const agent = (patch: Partial<BoardAgent>): BoardAgent => ({ id: 'a1', name: 'Scout', handle: 'scout', description: 'Finds leads', templateId: null, status: 'idle', workspaceId: 7, spaceId: 's1', disabledAt: null, disabledReason: null, ...patch })
 const latest = (patch: Partial<NonNullable<AgentConversationsOverview[number]['latest']>> = {}) => ({ id: 'c1', agentId: 'a1', engineSessionId: 'e1', title: 'Q4 prospects', status: 'idle' as const, source: 'dashboard' as const, updatedAt: '2026-10-21T10:00:00Z', originAgentName: null, ...patch })
@@ -9,8 +9,9 @@ const one = (patch: Partial<BoardAgent>, overview: AgentConversationsOverview = 
 
 describe('home board', () => {
     it('joins each coworker to its latest conversation and its pending count', () => {
-        const coworker = one({}, [{ agentId: 'a1', latest: latest(), pending: 2 }])
-        expect(coworker).toMatchObject({ id: 'a1', latest: { title: 'Q4 prospects' }, pending: 2, paused: false })
+        const coworker = one({}, [{ agentId: 'a1', latest: latest(), pending: 2, generalSessionId: 'g1' }])
+        expect(coworker).toMatchObject({ id: 'a1', latest: { title: 'Q4 prospects' }, pending: 2, paused: false, generalSessionId: 'g1' })
+        expect(one({}, [{ agentId: 'a1', latest: latest(), pending: 0 }]).generalSessionId).toBeNull()
         expect(one({}).latest).toBeNull()
     })
 
@@ -33,6 +34,14 @@ describe('home board', () => {
         expect(lineOf(one({ status: 'working' }))).toEqual({ text: 'Working · Finds leads', tone: 'muted' })
         expect(lineOf(one({ status: 'idle' }, [{ agentId: 'a1', latest: latest(), pending: 0 }]))).toEqual({ text: 'Q4 prospects', tone: 'muted' })
         expect(lineOf(one({ status: 'idle', description: null }))).toEqual({ text: '', tone: 'muted' })
+    })
+
+    it('shows the last thing said at rest, as the web list does, "You:" when the reader wrote it', () => {
+        const said = (lastMessage: { text: string; mine: boolean } | null, status: BoardAgent['status'] = 'idle') => lineOf(one({ status }, [{ agentId: 'a1', latest: latest({ lastMessage }), pending: 0 }]))
+        expect(said({ text: 'Send the recap', mine: true })).toEqual({ text: 'You: Send the recap', tone: 'muted' })
+        expect(said({ text: 'Done, the recap is out.', mine: false })).toEqual({ text: 'Done, the recap is out.', tone: 'muted' })
+        expect(said(null)).toEqual({ text: 'Q4 prospects', tone: 'muted' })
+        expect(said({ text: 'Send the recap', mine: true }, 'working')).toEqual({ text: 'Working · Q4 prospects', tone: 'muted' })
     })
 
     it('orders the most recently active first, those never talked to last', () => {
@@ -94,5 +103,29 @@ describe('moveIn', () => {
     it('moves an item down and up the list', () => {
         expect(moveIn(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd'])
         expect(moveIn(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c'])
+    })
+})
+
+describe('foremanOnBoard', () => {
+    it('carries the name the workspace gave the Chief of Staff, and its default name until then', () => {
+        expect(foremanOnBoard(false, 'Max').name).toBe('Max')
+        expect(foremanOnBoard(true).name).toBe('Chief of Staff')
+    })
+})
+
+
+describe('suggestedGroup', () => {
+    const boxes = [{ id: 's1' }, { id: 's2' }]
+    const inBox = (id: string, spaceId: string) => one({ id, spaceId })
+
+    it('lists by Box once the coworkers sit in two Boxes or more', () => {
+        expect(suggestedGroup([inBox('a1', 's1'), inBox('a2', 's2')], boxes)).toBe('box')
+    })
+
+    it('keeps one list for a single Box, an empty second Box or a Box the caller does not see', () => {
+        expect(suggestedGroup([inBox('a1', 's1'), inBox('a2', 's1')], boxes)).toBe('recent')
+        expect(suggestedGroup([inBox('a1', 's1')], boxes)).toBe('recent')
+        expect(suggestedGroup([inBox('a1', 's1'), inBox('a2', 'hidden')], boxes)).toBe('recent')
+        expect(suggestedGroup([], boxes)).toBe('recent')
     })
 })

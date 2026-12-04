@@ -1,6 +1,8 @@
 // The shape of every human-in-the-loop tool call the engine can pause on, read back from the raw
 // tool input. Lives here because the web chat and the iOS one both parse it, and because the
 // strings sent back are a protocol the agent reads: two wordings would be two protocols.
+import { z } from 'zod'
+
 import { appendAttachmentsRef, attachmentDisplayName, buildAttachmentsRef, parseAttachments } from './chat-attachments.js'
 import { stripBridgePrefix, toolNameOf } from './chat-tool-name.js'
 import type { TakeoverResult } from './desktop.js'
@@ -27,7 +29,19 @@ export type SecretRequestItem = {
     docsUrl?: string
 }
 
-export type ServiceSuggestionItem = { slug: string; reason?: string }
+// Where the Chief of Staff's form sends the values instead of its own variables: a new secret of the
+// Vault, a custom MCP server whose headers they fill, or the keys of an entry already there.
+export type SecretVaultTarget = {
+    entryId?: string
+    name?: string
+    agentIds?: string[]
+    sharedWithAll?: boolean
+    // `prefix`: a word the header carries before the value typed, like Bearer.
+    mcpServer?: { url: string; headers: { header: string; key: string; prefix?: string }[] }
+}
+
+// `computer`: the site the agent can open on its own computer instead, signed in to the user's account.
+export type ServiceSuggestionItem = { slug: string; reason?: string; computer?: { site: string } }
 
 export type TakeoverRequest = { url: string; reason: string }
 
@@ -38,7 +52,47 @@ export type SpendRequest = { purpose: string; soFar?: string }
 
 export type SpendDecision = { purpose: string; decision: 'approved' | 'declined'; always?: boolean }
 
-export type HitlKind = 'question' | 'approval' | 'secret' | 'service' | 'mcp' | 'takeover' | 'spend'
+// The coworker asking to do something on a computer linked to the workspace (`#studio-pc`): run
+// commands, reach paths outside the working folder, or use one window of its screen. `cwd` is the
+// folder the commands run in, null for the computer's working folder: the yes is for the commands
+// there. `window` is the window the coworker named for the screen, by its app and part of its title.
+export type ComputerAccessRequest = { computer: string; reason: string; commands: string[]; cwd: string | null; paths: string[]; screen: boolean; window: ScreenWindowName | null }
+
+export type ScreenWindowName = { app: string; title: string | null }
+
+// `always` is the rule the person kept with their yes, already written to the computer's settings.
+export type ComputerAccessDecision = { computer: string; decision: 'approved' | 'declined'; always?: string }
+
+// The coworker asking the person to link their own computer, when the work needs it and none is
+// linked to the workspace yet. `handle` is the computer the reply says was linked.
+export type ComputerLinkRequest = { reason: string }
+
+export type ComputerLinked = { handle: string }
+
+// Something Rerun cannot do yet, or a bug of Rerun itself, drafted by the coworker for the Rerun
+// team. Nothing leaves before the person sends it, after editing it if they want.
+export type FeatureRequestKind = 'feature' | 'bug' | 'improvement'
+
+export const FEATURE_REQUEST_KINDS = ['feature', 'bug', 'improvement'] as const satisfies readonly FeatureRequestKind[]
+
+// What the hub accepts once the person has edited the draft: the card's fields stop there too.
+export const FEATURE_REQUEST_LIMITS = { title: 200, description: 5_000, workaround: 1_000 } as const
+
+// What a card sends, from the web or the app. The conversation it came from is named apart: `scope`
+// says whether it is a coworker's session or one of the Chief of Staff's.
+export const featureRequestSendSchema = z.object({
+    scope: z.enum(['agent', 'foreman']).default('agent'),
+    toolCallId: z.string().min(1).max(200),
+    kind: z.enum(FEATURE_REQUEST_KINDS),
+    title: z.string().trim().min(1).max(FEATURE_REQUEST_LIMITS.title),
+    description: z.string().trim().max(FEATURE_REQUEST_LIMITS.description),
+    workaround: z.string().trim().max(FEATURE_REQUEST_LIMITS.workaround).optional(),
+})
+
+// `workaround`: what the person can already do today, when there is a way around the gap.
+export type FeatureRequestDraft = { kind: FeatureRequestKind; title: string; description: string; workaround?: string }
+
+export type HitlKind = 'question' | 'approval' | 'secret' | 'service' | 'mcp' | 'takeover' | 'spend' | 'computer' | 'computerLink' | 'feature'
 
 export const HITL_TOOL_NAMES = {
     ask_user: 'question',
@@ -48,6 +102,9 @@ export const HITL_TOOL_NAMES = {
     request_mcp_sign_in: 'mcp',
     request_takeover: 'takeover',
     request_spend: 'spend',
+    request_computer_access: 'computer',
+    request_computer_link: 'computerLink',
+    request_feature: 'feature',
 } as const satisfies Record<string, HitlKind>
 
 export function hitlKindOf(toolName: string): HitlKind | null {
@@ -62,6 +119,8 @@ export const HITL_CANCELLED = {
     service: '[User dismissed the app setup without configuring]',
     mcp: '[User skipped signing in to the MCP server]',
     takeover: '[User declined to take over the browser]',
+    feature: '[User chose not to send the request to the Rerun team]',
+    computerLink: '[User chose not to link a computer for now]',
 } as const
 
 function coerceJsonArray(value: unknown): unknown {
@@ -82,6 +141,9 @@ const HITL_INPUT_KEYS: Record<HitlKind, string[]> = {
     mcp: ['name'],
     takeover: ['url'],
     spend: ['purpose', 'calls'],
+    computer: ['computer'],
+    computerLink: ['reason'],
+    feature: ['title'],
 }
 
 // A rejected tool call reaches the UI with its input stripped, and the forms below would then render
@@ -137,10 +199,26 @@ function questionsCarryOptionObjects(input: Record<string, unknown>): boolean {
     })
 }
 
+// A client that knows only version 1 of the form writes the values to the variables of the agent: one
+// that goes to the Vault has to look unknown to it.
+const SECRET_VAULT_VERSION = 2
+
+// A client that knows only version 1 of the computer card reads a request for a window of the screen
+// as one for files, and says yes to something else than what it shows.
+const COMPUTER_SCREEN_VERSION = 2
+
+// A client that knows only version 1 of the app card installs the apps on the agent it talks to: one
+// the Chief of Staff suggests for a coworker has to look unknown to it.
+const SERVICE_TARGET_VERSION = 2
+
 export function withHitlVersion<T>(toolName: string | undefined, input: T): T {
-    if (!toolName || hitlKindOf(toolName) !== 'question') return input
+    const kind = toolName ? hitlKindOf(toolName) : null
+    if (kind !== 'question' && kind !== 'secret' && kind !== 'computer' && kind !== 'service') return input
     if (!input || typeof input !== 'object' || Array.isArray(input)) return input
     const record = input as Record<string, unknown>
+    if (kind === 'service') return hitlVersionOf(record) >= SERVICE_TARGET_VERSION || !pendingServiceTarget(record) ? input : ({ ...record, v: SERVICE_TARGET_VERSION } as T)
+    if (kind === 'computer') return hitlVersionOf(record) >= COMPUTER_SCREEN_VERSION || !screenWindowNameOf(record.screen) ? input : ({ ...record, v: COMPUTER_SCREEN_VERSION } as T)
+    if (kind === 'secret') return hitlVersionOf(record) >= SECRET_VAULT_VERSION || !pendingSecretVault(record) ? input : ({ ...record, v: SECRET_VAULT_VERSION } as T)
     if (hitlVersionOf(record) >= QUESTION_OPTIONS_VERSION || !questionsCarryOptionObjects(record)) return input
     return { ...record, v: QUESTION_OPTIONS_VERSION } as T
 }
@@ -200,15 +278,58 @@ export function pendingSecrets(input: Record<string, unknown>): SecretRequestIte
         .filter(item => item.key.length > 0)
 }
 
+const SECRET_KEY = /^[A-Z][A-Z0-9_]*$/
+
+export function pendingSecretVault(input: Record<string, unknown>): SecretVaultTarget | null {
+    const raw = coerceJsonArray(input.vault)
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+    const vault = raw as Record<string, unknown>
+    const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
+    const agentIds = coerceJsonArray(vault.agentIds)
+    const server = (coerceJsonArray(vault.mcpServer) ?? null) as Record<string, unknown> | null
+    const headers = server && typeof server === 'object' ? coerceJsonArray(server.headers) : null
+    const mcpServer =
+        server && typeof server === 'object' && text(server.url) && Array.isArray(headers)
+            ? {
+                  url: text(server.url) as string,
+                  headers: headers.flatMap(value => {
+                      const item = (value ?? {}) as { header?: unknown; key?: unknown; prefix?: unknown }
+                      const header = text(item.header)
+                      const key = text(item.key)
+                      const prefix = text(item.prefix)
+                      return header && key && SECRET_KEY.test(key) ? [{ header, key, ...(prefix ? { prefix } : {}) }] : []
+                  }),
+              }
+            : undefined
+    return {
+        ...(text(vault.entryId) ? { entryId: text(vault.entryId) } : {}),
+        ...(text(vault.name) ? { name: text(vault.name) } : {}),
+        ...(Array.isArray(agentIds) ? { agentIds: agentIds.filter((id): id is string => typeof id === 'string' && id.length > 0) } : {}),
+        ...(typeof vault.sharedWithAll === 'boolean' ? { sharedWithAll: vault.sharedWithAll } : {}),
+        ...(mcpServer?.headers.length ? { mcpServer } : {}),
+    }
+}
+
 export function pendingServices(input: Record<string, unknown>): ServiceSuggestionItem[] {
     const services = coerceJsonArray(input.services)
     if (!Array.isArray(services)) return []
     return services
         .map(value => {
-            const item = (value ?? {}) as { slug?: unknown; reason?: unknown }
-            return { slug: String(item.slug ?? ''), reason: typeof item.reason === 'string' ? item.reason : undefined }
+            const item = (value ?? {}) as { slug?: unknown; reason?: unknown; computer?: unknown }
+            const site = computerSiteOf(item.computer)
+            return { slug: String(item.slug ?? ''), reason: typeof item.reason === 'string' ? item.reason : undefined, ...(site ? { computer: { site } } : {}) }
         })
         .filter(item => item.slug.length > 0)
+}
+
+function computerSiteOf(value: unknown): string | null {
+    const site = value && typeof value === 'object' ? (value as { site?: unknown }).site : null
+    return typeof site === 'string' && site.trim() ? site.trim() : null
+}
+
+// The coworker the Chief of Staff suggests the apps for; null when they are for the agent that asks.
+export function pendingServiceTarget(input: Record<string, unknown>): string | null {
+    return typeof input.agentId === 'string' && input.agentId.length > 0 ? input.agentId : null
 }
 
 export function pendingMcpSignIn(input: Record<string, unknown>): McpSignInRequest {
@@ -243,23 +364,32 @@ export function parseTakeoverResult(text: string): { url: string | null } | null
 }
 
 // Resumes the run with the names of the variables that were filled, never a value: the
-// credentials go straight to the engine's agent .env and must not reach the conversation.
-export function serializeSecretResult(secrets: SecretRequestItem[], providedKeys: string[]): string {
+// credentials go straight to the engine's agent .env, or to the Vault entry named, and must not
+// reach the conversation.
+export function serializeSecretResult(secrets: SecretRequestItem[], providedKeys: string[], vaultEntry?: { id: string; name: string }): string {
     const provided = new Set(providedKeys)
-    const lines = secrets.map(item => `- ${item.key}: ${provided.has(item.key) ? 'provided (stored as a coworker variable)' : 'skipped'}`)
-    return `Credential setup result:\n${lines.join('\n')}\n\nReference a provided variable as \${KEY} in an MCP server config (headers, url, env, args) or in a command. Never ask for the value itself: it is not available to you.`
+    const stored = vaultEntry ? 'provided (stored in the Vault)' : 'provided (stored as a coworker variable)'
+    const lines = secrets.map(item => `- ${item.key}: ${provided.has(item.key) ? stored : 'skipped'}`)
+    const next = vaultEntry
+        ? `The Vault entry "${vaultEntry.name}" (entryId ${vaultEntry.id}) holds them now, for the coworkers it is lent to. Read it in list_vault.`
+        : 'Reference a provided variable as ${KEY} in an MCP server config (headers, url, env, args) or in a command.'
+    return `Credential setup result:\n${lines.join('\n')}\n\n${next} Never ask for the value itself: it is not available to you.`
 }
 
 // A reset the user walked away from is not the same as never touching the connector: the agent
 // must not read it as "the user declined this one".
-export type ServiceSetupOutcome = 'connected' | 'skipped' | 'reset' | 'not-found'
+// `computer`: the user chose the agent's own computer over the app, in the site `site` names.
+export type ServiceSetupOutcome = 'connected' | 'skipped' | 'reset' | 'not-found' | 'computer'
+
+const ON_THE_COMPUTER = ': not connected, do it on your computer in '
 
 // `replaces` is the name of the app the agent asked for when the user picked an alternative in its
 // place, so the agent knows to work with the other app rather than wait for the one it named.
-export function serializeServiceSetupResult(entries: { slug: string; name: string; outcome: ServiceSetupOutcome; replaces?: string }[]): string {
+export function serializeServiceSetupResult(entries: { slug: string; name: string; outcome: ServiceSetupOutcome; replaces?: string; site?: string }[]): string {
     const lines = entries.length === 0 ? ['- (no apps suggested)'] : entries.map(entry => {
         if (entry.outcome === 'not-found') return `- ${entry.slug}: not found in the catalog`
         const name = entry.replaces ? `${entry.name} (instead of ${entry.replaces})` : entry.name
+        if (entry.outcome === 'computer' && entry.site) return `- ${name}${ON_THE_COMPUTER}${entry.site}`
         if (entry.outcome === 'connected') return `- ${name}: connected`
         if (entry.outcome === 'reset') return `- ${name}: connection reset, not reconnected`
         return `- ${name}: skipped`
@@ -271,7 +401,7 @@ export function serializeMcpSignInResult(name: string): string {
     return `MCP sign-in result:\n- ${name}: connected\n\nIts tools are available now. Please continue.`
 }
 
-type HitlPart = { type: string; toolCallId?: string; toolName?: string; input?: unknown; rawInput?: unknown; output?: unknown }
+type HitlPart = { type: string; state?: string; toolCallId?: string; toolName?: string; input?: unknown; rawInput?: unknown; output?: unknown }
 
 export type PendingHitl = { kind: HitlKind; toolCallId: string; input: Record<string, unknown>; output: unknown }
 
@@ -294,6 +424,8 @@ export function findPendingHitl(messages: readonly { role: string; parts: readon
         if (part.toolCallId === dismissedCallId) return null
         // A spend the hub could not price never reached the user: the coworker read the error instead.
         if (kind === 'spend' && !readSpendQuote(part.output)) return null
+        // Nor did a sign-in the engine refused, for a server of the Vault: it happens in the Vault.
+        if (kind === 'mcp' && part.state === 'output-error') return null
         return { kind, toolCallId: part.toolCallId, input, output: part.output }
     }
     return null
@@ -328,7 +460,11 @@ export function findUnknownPendingCall(messages: readonly { role: string; parts:
     return null
 }
 
-export type PendingAlert = { toolCallId: string | null; message: string }
+// `held`: the alert a message held by the screening raised (apps/engine/src/runtime/held-trigger.ts),
+// which the person may run anyway rather than only mark as read.
+export type PendingAlert = { toolCallId: string | null; message: string; held: boolean }
+
+export const HELD_ALERT_FLAG = 'held'
 
 const ALERT_FALLBACK_MESSAGE = 'The coworker sent you a notification.'
 
@@ -346,10 +482,10 @@ export function findPendingAlert(messages: readonly { role: string; parts: reado
             const input = (part.input ?? {}) as Record<string, unknown>
             // `kind` defaults to `info` in the tool schema, so a call that left it out is one of these.
             if ((input.kind ?? 'info') !== 'info') continue
-            return { toolCallId: part.toolCallId ?? null, message: typeof input.message === 'string' && input.message.trim() ? input.message : ALERT_FALLBACK_MESSAGE }
+            return { toolCallId: part.toolCallId ?? null, message: typeof input.message === 'string' && input.message.trim() ? input.message : ALERT_FALLBACK_MESSAGE, held: input[HELD_ALERT_FLAG] === true }
         }
     }
-    return { toolCallId: null, message: ALERT_FALLBACK_MESSAGE }
+    return { toolCallId: null, message: ALERT_FALLBACK_MESSAGE, held: false }
 }
 
 export function serializeApprovalDecisions(decisions: ApprovalDecision[]): string {
@@ -375,11 +511,17 @@ const SERVICE_SUFFIXES: [string, ServiceSetupOutcome][] = [
 ]
 const INSTEAD_OF = /^(.*) \(instead of (.*)\)$/
 
-export type ServiceSetupEntry = { name: string; outcome: ServiceSetupOutcome; replaces?: string }
+export type ServiceSetupEntry = { name: string; outcome: ServiceSetupOutcome; replaces?: string; site?: string }
 
 function parseServiceLine(line: string): ServiceSetupEntry | null {
     if (!line.startsWith('- ')) return null
     const body = line.slice(2)
+    const computerAt = body.lastIndexOf(ON_THE_COMPUTER)
+    if (computerAt > 0) {
+        const site = body.slice(computerAt + ON_THE_COMPUTER.length)
+        const replaced = INSTEAD_OF.exec(body.slice(0, computerAt))
+        if (site) return replaced ? { name: replaced[1], outcome: 'computer', replaces: replaced[2], site } : { name: body.slice(0, computerAt), outcome: 'computer', site }
+    }
     const match = SERVICE_SUFFIXES.find(([suffix]) => body.endsWith(suffix))
     if (!match) return null
     const [suffix, outcome] = match
@@ -397,9 +539,9 @@ export function parseServiceSetupResult(text: string): ServiceSetupEntry[] | nul
     return entries.every(entry => entry !== null) ? (entries as ServiceSetupEntry[]) : null
 }
 
-const SECRET_RESULT = /^Credential setup result:\n([\s\S]*)\n\nReference a provided variable as/
+const SECRET_RESULT = /^Credential setup result:\n([\s\S]*)\n\n(?:Reference a provided variable as|The Vault entry )/
 // Transcripts written before the copy said "coworker" still carry "an agent variable".
-const SECRET_LINE = /^- (\S+): (provided \(stored as (?:an agent|a coworker) variable\)|skipped)$/
+const SECRET_LINE = /^- (\S+): (provided \(stored (?:as (?:an agent|a coworker) variable|in the Vault)\)|skipped)$/
 
 export function parseSecretResult(text: string): { key: string; provided: boolean }[] | null {
     const match = SECRET_RESULT.exec(text.trim())
@@ -431,6 +573,121 @@ export function parseApprovalDecisions(text: string): Omit<ApprovalDecision, 'de
 export function pendingSpend(input: Record<string, unknown>): SpendRequest {
     const purpose = typeof input.purpose === 'string' && input.purpose.trim() ? input.purpose : 'Use paid data'
     return typeof input.soFar === 'string' && input.soFar.trim() ? { purpose, soFar: input.soFar } : { purpose }
+}
+
+const stringList = (value: unknown): string[] => {
+    const list = coerceJsonArray(value)
+    return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : []
+}
+
+// A handle as the coworker wrote it, `#studio-pc` or `studio-pc`, the way the card and the reply name it.
+export const computerHandleOf = (value: unknown): string => (typeof value === 'string' ? value.trim().replace(/^#/, '').toLowerCase() : '')
+
+// `{ app: "Google Chrome", window: "ChatGPT" }`, as the coworker names the window it asks for.
+export function screenWindowNameOf(value: unknown): ScreenWindowName | null {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+    const { app, window } = value as { app?: unknown; window?: unknown }
+    if (typeof app !== 'string' || !app.trim()) return null
+    return { app: app.trim(), title: typeof window === 'string' && window.trim() ? window.trim() : null }
+}
+
+export function pendingComputerAccess(input: Record<string, unknown>): ComputerAccessRequest {
+    const window = screenWindowNameOf(input.screen)
+    return {
+        computer: computerHandleOf(input.computer) || 'computer',
+        reason: typeof input.reason === 'string' ? input.reason : '',
+        commands: stringList(input.commands),
+        cwd: typeof input.cwd === 'string' && input.cwd.trim() ? input.cwd.trim() : null,
+        paths: stringList(input.paths),
+        screen: input.screen === true || window !== null,
+        window,
+    }
+}
+
+// What the engine adds to the card it delivered: the computer it named, what "Always allow" would
+// keep there: a program or a folder (null where the owner's rules are not kept, a command that hides
+// what it runs, or a place where secrets live), and for the screen the window it found open.
+export type ComputerAlways = { rule: 'program' | 'folder'; value: string; interpreter: boolean }
+// `window.id` is the window the computer listed: the session opens on that one, not on whichever
+// window of the app is in front once the person said yes.
+export type ComputerCardFacts = { computerId: string | null; always: ComputerAlways | null; window: { id: string | null; app: string; title: string } | null }
+
+export function computerCardFacts(output: unknown): ComputerCardFacts {
+    const card = (output as { card?: { computerId?: unknown; always?: { rule?: unknown; value?: unknown; program?: unknown; interpreter?: unknown } | null; window?: { id?: unknown; app?: unknown; title?: unknown } | null } } | null)?.card
+    const always = card?.always
+    const rule = always?.rule === 'folder' ? 'folder' : 'program'
+    const value = typeof always?.value === 'string' && always.value ? always.value : null
+    const window = typeof card?.window?.app === 'string' && card.window.app ? { id: typeof card.window.id === 'string' && card.window.id ? card.window.id : null, app: card.window.app, title: typeof card.window.title === 'string' ? card.window.title : '' } : null
+    return { computerId: typeof card?.computerId === 'string' ? card.computerId : null, always: value ? { rule, value, interpreter: always?.interpreter === true } : null, window }
+}
+
+const COMPUTER_APPROVED_NEXT = 'Go on: run exactly what you asked for, nothing else, and ask again for anything new.'
+const COMPUTER_DECLINED_NEXT = 'Do not run it, nor a variant of it, on this computer. Tell me what you would do instead, or ask what to change.'
+
+export function serializeComputerAccessDecision({ computer, decision, always }: ComputerAccessDecision): string {
+    const head = `Computer access: **${decision === 'approved' ? 'APPROVED' : 'DECLINED'}** — #${computerHandleOf(computer)}`
+    if (decision === 'declined') return `${head}\n\n${COMPUTER_DECLINED_NEXT}`
+    return `${head}${always ? `\nAlways allowed: ${always.replace(/\s*\n\s*/g, ' ')}` : ''}\n\n${COMPUTER_APPROVED_NEXT}`
+}
+
+const COMPUTER_RESULT = /^Computer access: \*\*(APPROVED|DECLINED)\*\* — #([a-z0-9-]+)(?:\nAlways allowed: ([^\n]+))?\n\n(?:Go on: run exactly|Do not run it)/
+
+export function parseComputerAccessDecision(text: string): ComputerAccessDecision | null {
+    const match = COMPUTER_RESULT.exec(text.trim())
+    if (!match) return null
+    const [, status, computer, always] = match
+    if (status === 'DECLINED') return { computer, decision: 'declined' }
+    return always ? { computer, decision: 'approved', always } : { computer, decision: 'approved' }
+}
+
+export function pendingComputerLink(input: Record<string, unknown>): ComputerLinkRequest {
+    return { reason: typeof input.reason === 'string' ? input.reason.trim() : '' }
+}
+
+const COMPUTER_LINKED_NEXT = 'Go on with the work on it: its remote_ tools are yours now, and each new program still asks the person first.'
+
+export function serializeComputerLinked({ handle }: ComputerLinked): string {
+    return `Computer link: **LINKED** — #${computerHandleOf(handle)}\n\n${COMPUTER_LINKED_NEXT}`
+}
+
+const COMPUTER_LINKED_RESULT = /^Computer link: \*\*LINKED\*\* — #([a-z0-9-]+)\n\nGo on with the work on it/
+
+export function parseComputerLinked(text: string): ComputerLinked | null {
+    const match = COMPUTER_LINKED_RESULT.exec(text.trim())
+    return match ? { handle: match[1] } : null
+}
+
+const isFeatureRequestKind = (value: unknown): value is FeatureRequestKind => FEATURE_REQUEST_KINDS.includes(value as FeatureRequestKind)
+
+const oneLine = (value: string): string => value.replace(/\s*\n\s*/g, ' ').trim()
+
+export function pendingFeatureRequest(input: Record<string, unknown>): FeatureRequestDraft {
+    const workaround = typeof input.workaround === 'string' ? input.workaround.trim() : ''
+    return {
+        kind: isFeatureRequestKind(input.kind) ? input.kind : 'feature',
+        title: typeof input.title === 'string' ? oneLine(input.title) : '',
+        description: typeof input.description === 'string' ? input.description.trim() : '',
+        ...(workaround ? { workaround } : {}),
+    }
+}
+
+export type SentFeatureRequest = Pick<FeatureRequestDraft, 'kind' | 'title' | 'description'>
+
+const FEATURE_REQUEST_SENT_NEXT = 'The Rerun team has it now. Say so in one line, offer what can be done meanwhile if anything, and do not offer this request again in this conversation.'
+
+// The text as it left, edited or not, so the coworker knows what the team received.
+export function serializeFeatureRequestSent({ kind, title, description }: SentFeatureRequest): string {
+    const body = description.trim()
+    return `Sent to the Rerun team (${kind}): **${oneLine(title)}**${body ? `\n\n${body}` : ''}\n\n${FEATURE_REQUEST_SENT_NEXT}`
+}
+
+const FEATURE_REQUEST_RESULT = /^Sent to the Rerun team \((feature|bug|improvement)\): \*\*([^\n]+)\*\*(?:\n\n([\s\S]*?))?\n\nThe Rerun team has it now\./
+
+export function parseFeatureRequestSent(text: string): SentFeatureRequest | null {
+    const match = FEATURE_REQUEST_RESULT.exec(text.trim())
+    if (!match) return null
+    const [, kind, title, description] = match
+    return { kind: kind as FeatureRequestKind, title, description: description ?? '' }
 }
 
 const SPEND_ALWAYS_LINE = 'Always allowed: paid data tools no longer ask for this coworker.'
@@ -497,6 +754,9 @@ export type HitlReply =
     | { kind: 'approval'; decisions: Omit<ApprovalDecision, 'detail'>[] }
     | { kind: 'takeover'; url: string | null }
     | ({ kind: 'spend' } & SpendDecision)
+    | ({ kind: 'computer' } & ComputerAccessDecision)
+    | ({ kind: 'computerLink' } & ComputerLinked)
+    | { kind: 'feature'; request: SentFeatureRequest }
     | { kind: 'cancelled'; of: keyof typeof HITL_CANCELLED }
 
 export function parseHitlReply(text: string): HitlReply | null {
@@ -517,5 +777,11 @@ export function parseHitlReply(text: string): HitlReply | null {
     if (takeover) return { kind: 'takeover', url: takeover.url }
     const spend = parseSpendDecision(trimmed)
     if (spend) return { kind: 'spend', ...spend }
+    const computer = parseComputerAccessDecision(trimmed)
+    if (computer) return { kind: 'computer', ...computer }
+    const linked = parseComputerLinked(trimmed)
+    if (linked) return { kind: 'computerLink', ...linked }
+    const request = parseFeatureRequestSent(trimmed)
+    if (request) return { kind: 'feature', request }
     return null
 }

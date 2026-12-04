@@ -1,0 +1,205 @@
+{
+    "title": "Hesap",
+    "tabs": {
+        "profile": {
+            "label": "Profil",
+            "description": "Ekip arkadaşlarınızın gördüğü fotoğrafınız ve adınız."
+        },
+        "signIn": {
+            "label": "Giriş",
+            "description": "Bu hesaba giriş yapma yollarınız."
+        },
+        "security": {
+            "label": "Güvenlik",
+            "description": "İki adımlı doğrulama, geçiş anahtarları ve giriş yaptığınız yerler."
+        },
+        "language": {
+            "label": "Dil",
+            "description": "{brand}'ın sizinle kullandığı dil."
+        },
+        "display": {
+            "label": "Görünüm",
+            "description": "{brand}'ın bu cihazdaki görünümü."
+        },
+        "desktop": {
+            "label": "Masaüstü uygulaması",
+            "description": "Rerun uygulamasının bu bilgisayardaki davranışı."
+        },
+        "delete": {
+            "label": "Hesabı sil",
+            "description": "{brand} hesabınızı kalıcı olarak kapatın."
+        }
+    },
+    "language": {
+        "field": "Dil",
+        "automatic": "Otomatik",
+        "automaticHint": "Tarayıcınızı izler: {language}.",
+        "failed": "Dil değiştirilemedi. Tekrar deneyin."
+    },
+    "display": {
+        "theme": "Tema",
+        "chatTextSize": "Sohbet metni boyutu",
+        "chatTextSizeHint": "Yalnızca sohbet mesajlarının boyutu değişir.",
+        "small": "Küçük",
+        "default": "Varsayılan",
+        "large": "Büyük",
+        "reduceMotion": "Hareketi azalt",
+        "reduceMotionHint": "Yalnızca bu cihazda",
+        "reduceMotionSystem": "Sisteminiz hareketi zaten azaltıyor"
+    },
+    "profile": {
+        "photo": "Fotoğraf",
+        "photoHelp": "Ekip arkadaşlarınıza mesajlarınızın ve imlecinizin yanında gösterilir.",
+        "dropPhoto": "Fotoğrafınızı bırakın",
+        "changePhoto": "Fotoğrafı değiştir",
+        "uploadPhoto": "Fotoğraf yükle",
+        "removePhoto": "Kaldır",
+        "name": "Ad",
+        "namePlaceholder": "ör. Ada Lovelace",
+        "save": "Kaydet",
+        "notAnImage": "Lütfen bir görsel dosyası seçin.",
+        "nameUpdated": "Ad güncellendi",
+        "failed": "Bir sorun oluştu. Lütfen tekrar deneyin."
+    },
+    "signIn": {
+        "email": {
+            "title": "E-posta",
+            "empty": "Bağlı değil. Gelen kutunuza gönderilen bir kodla giriş yapmak için bir e-posta ekleyin."
+        },
+        "phone": {
+            "title": "Telefon",
+            "empty": "Bağlı değil. WhatsApp veya SMS ile gelen bir kodla giriş yapmak için bir numara ekleyin.",
+            "otherAccount": "Bu numara başka bir {brand} hesabına giriş yapıyor. Burada telefonla giriş yapmak için numarayı değiştirin."
+        },
+        "change": "Değiştir",
+        "add": "Ekle",
+        "connect": "Bağla",
+        "disconnect": "Bağlantıyı kes",
+        "connected": "Bağlı",
+        "notConnected": "Bağlı değil.",
+        "onlyMethod": "Bu hesaba bağlı tek giriş yöntemi: {provider}.",
+        "disconnectTitle": "{provider} bağlantısı kesilsin mi?",
+        "disconnectDescription": "Artık bu hesaba {provider} ile giriş yapamayacaksınız. Diğer giriş yöntemleriniz çalışmaya devam eder.",
+        "linkError": {
+            "identityTaken": "Bu {provider} hesabı zaten başka bir {brand} hesabına giriş yapıyor.",
+            "denied": "{provider} bağlanmadı.",
+            "failed": "{provider} bağlanamadı. Tekrar deneyin."
+        }
+    },
+    "delete": {
+        "consequences": {
+            "shared": {
+                "title": "Paylaşılan çalışma alanları",
+                "description": "Ekip arkadaşlarınızla paylaştığınız her çalışma alanından ayrılırsınız. Onlar çalışma alanını coworker'ları ve dosyalarıyla birlikte korur."
+            },
+            "own": {
+                "title": "Kendi çalışma alanlarınız",
+                "description": "Yalnızca sizin bulunduğunuz bir çalışma alanı kalıcı olarak durur: coworker'ları kapatılır ve makinesi dosyalarıyla birlikte silinir."
+            },
+            "signIn": {
+                "title": "Giriş",
+                "description": "Her yerde oturumunuz kapatılır. E-postanız, Google hesabınız ve telefon numaranız serbest kalır, böylece daha sonra yeniden kaydolabilirsiniz."
+            }
+        },
+        "blocker": {
+            "current": "Aboneliği hâlâ yenileniyor. Hesabınızı silmeden önce Faturalandırma'dan iptal edin.",
+            "other": "Aboneliği hâlâ yenileniyor. Hesabınızı silmeden önce bu çalışma alanına geçip Faturalandırma'dan iptal edin.",
+            "openBilling": "Faturalandırmayı aç"
+        },
+        "submit": "Hesabı sil",
+        "failed": "Hesabınız silinemedi."
+    },
+    "security": {
+        "twoStep": "İki adımlı doğrulama",
+        "hint": "Girişten sonra bir adım daha.",
+        "on": "Açık",
+        "remove": "Kaldır",
+        "app": {
+            "title": "Kimlik doğrulama uygulaması",
+            "description": "Uygulamanızdan 6 haneli bir kod.",
+            "added": "Eklenme: {date}",
+            "setUp": "Kur",
+            "removeTitle": "Kimlik doğrulama uygulaması kaldırılsın mı?",
+            "removeDescription": "Giriş yaparken artık bu uygulamanın kodu istenmeyecek."
+        },
+        "passkeys": {
+            "title": "Geçiş anahtarları",
+            "description": "Touch ID, Face ID veya bir güvenlik anahtarı.",
+            "add": "Ekle",
+            "addInBrowser": "Geçiş anahtarını tarayıcınızdan ekleyin: bu uygulama Touch ID'ye veya Windows Hello'ya erişemez.",
+            "notHere": "Geçiş anahtarları bu adreste kullanılamıyor.",
+            "rename": "Yeniden adlandır",
+            "used": "Eklenme: {added} · son kullanım: {used}",
+            "neverUsed": "Eklenme: {added} · hiç kullanılmadı",
+            "removeTitle": "{name} kaldırılsın mı?",
+            "removeDescription": "Bu geçiş anahtarı artık hesabınızı açmayacak.",
+            "failed": "Geçiş anahtarı eklenmedi. Tekrar deneyin."
+        },
+        "lastMethod": "Bu son yönteminiz: iki adımlı doğrulama kapanır ve yedek kodlarınız artık çalışmaz.",
+        "backup": {
+            "title": "Yedek kodlar",
+            "description": "Kalan: {left, number} / {total, number}.",
+            "newCodes": "Yeni kodlar",
+            "newTitle": "Yeni yedek kodlar oluşturulsun mu?",
+            "newDescription": "Kaydettiğiniz kodlar artık çalışmaz."
+        },
+        "sessions": {
+            "title": "Giriş yaptığınız yerler",
+            "thisDevice": "Bu cihaz",
+            "signOut": "Çıkış yap",
+            "signOutOthers": "Diğer her yerden çıkış yap",
+            "signOutOthersTitle": "Diğer her yerden çıkış yapılsın mı?",
+            "signOutOthersDescription": "Bu hesaba giriş yapmış diğer tüm tarayıcılar ve uygulamalar yeniden giriş yapmak zorunda kalacak.",
+            "signedOut": "Çıkış yapıldı",
+            "activeNow": "Şu an etkin",
+            "device": {
+                "browserOn": "{os} üzerinde {browser}",
+                "browser": "{browser}",
+                "browserOnOs": "{os} üzerinde tarayıcı",
+                "desktopOn": "{os} üzerinde {brand} masaüstü",
+                "desktop": "{brand} masaüstü",
+                "ios": "iPhone için {brand}",
+                "android": "Android için {brand}",
+                "unknown": "Bilinmeyen cihaz"
+            }
+        },
+        "setup": {
+            "app": {
+                "title": "Kimlik doğrulama uygulaması kurun",
+                "scan": "Uygulamanızla tarayın ya da anahtarı yazın.",
+                "copyKey": "Anahtarı kopyala",
+                "keyCopied": "Anahtar kopyalandı",
+                "codeLabel": "Uygulamanızın gösterdiği 6 haneli kod",
+                "confirm": "Onayla",
+                "wrong": "Bu kod eşleşmiyor. Telefonunuzdaki saati kontrol edin ve bir sonrakini deneyin.",
+                "qrAlt": "Kimlik doğrulama uygulamanızla taranacak QR kodu"
+            },
+            "codes": {
+                "title": "Yedek kodlarınızı kaydedin",
+                "intro": "Telefonunuzu ve geçiş anahtarlarınızı kaybederseniz her kod hesabınızı bir kez açar. Kodlar bir daha gösterilmeyecek.",
+                "copy": "Kopyala",
+                "download": "İndir",
+                "saved": "Kaydettim",
+                "copied": "Kodlar kopyalandı",
+                "fileHeading": "{brand} yedek kodları, hesap: {account}. Her kod hesabınızı bir kez açar."
+            },
+            "passkey": {
+                "title": "Bu geçiş anahtarını adlandırın",
+                "renameTitle": "Bu geçiş anahtarını yeniden adlandırın",
+                "added": "Geçiş anahtarı eklendi",
+                "hint": "Listede tanıyacağınız bir ad verin.",
+                "save": "Kaydet"
+            }
+        },
+        "passkeyNames": {
+            "mac": "Mac (Touch ID)",
+            "iphone": "iPhone (Face ID)",
+            "ipad": "iPad",
+            "windows": "Windows Hello",
+            "android": "Android",
+            "chromebook": "Chromebook",
+            "securityKey": "Güvenlik anahtarı",
+            "passkey": "Geçiş anahtarı"
+        }
+    }
+}

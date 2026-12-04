@@ -8,7 +8,7 @@
 //   pnpm verify:ui --engine --scenario …                     with a local engine behind the workspace
 //   pnpm verify:ui --fresh /                                 a brand new account, to walk the signup
 //   pnpm verify:ui --onboarded /                             an account past the onboarding
-//   pnpm verify:ui --locale fr /                             the app in a language pack (fr, es, pt, de, or en-XA)
+//   pnpm verify:ui --locale fr /                             the app in a language pack (any of SUPPORTED_LOCALES, or en-XA)
 //
 // Local stack only. The hub has to run on the Docker Supabase (`pnpm db:start`, then `pnpm cloud env:local`):
 // a hub on production provisions a real user and a real workspace on every page load, and the
@@ -147,7 +147,6 @@ const server = await ensureServer(base, outDir)
 // (127.0.0.1:54421) and the dev server's HMR socket behind a permission prompt nobody answers.
 const browser = await chromium.launch({ headless: !options.headed, args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] })
 // A language pack is picked by the cookie the Account dialog writes, and the browser asks for it too.
-// The test accounts (`@rerun.local`) are in the early access of the language packs.
 const context = await browser.newContext(options.locale ? { locale: options.locale } : {})
 await context.addCookies([
     { name: 'rerun-consent', value: `v1:denied:${Date.now()}`, url: base },

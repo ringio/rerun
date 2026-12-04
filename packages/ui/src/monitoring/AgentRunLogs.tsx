@@ -6,13 +6,14 @@ import type { LucideIcon } from '../icons'
 import { AlertCircleIcon, BanIcon, CheckIcon, ChevronRightIcon, LoaderIcon, ScrollTextIcon } from '../icons'
 import { Icon } from '../primitives/icon'
 import { Badge, type BadgeTone } from '../primitives/badge'
+import { Skeleton } from '../primitives/skeleton'
 import { useKitTranslations, useUiLocale } from '../locale'
 import type { KitTranslator } from '../kit-translator'
 
 export const RUN_STATUS_META: Record<Run['status'], { icon: LucideIcon; color: string; tint: string; tone: BadgeTone }> = {
-    running: { icon: LoaderIcon, color: 'text-amber-400', tint: 'border-amber-400/20 bg-amber-400/10 text-amber-400', tone: 'orange' },
-    done: { icon: CheckIcon, color: 'text-emerald-400', tint: 'border-emerald-400/20 bg-emerald-400/10 text-emerald-400', tone: 'green' },
-    error: { icon: AlertCircleIcon, color: 'text-red-400', tint: 'border-red-400/20 bg-red-400/10 text-red-400', tone: 'red' },
+    running: { icon: LoaderIcon, color: 'text-warning', tint: 'border-warning/20 bg-warning/10 text-warning', tone: 'orange' },
+    done: { icon: CheckIcon, color: 'text-success', tint: 'border-success/20 bg-success/10 text-success', tone: 'green' },
+    error: { icon: AlertCircleIcon, color: 'text-destructive', tint: 'border-destructive/20 bg-destructive/10 text-destructive', tone: 'red' },
     cancelled: { icon: BanIcon, color: 'text-muted-foreground', tint: 'border-muted-foreground/20 bg-muted-foreground/10 text-muted-foreground', tone: 'neutral' },
 }
 
@@ -35,11 +36,11 @@ function formatUsage(run: Run, locale: string, t: KitTranslator): string {
     return total ? t('monitoring.runs.tokens', { tokens: formatNumber(total, locale) }) : ''
 }
 
-function SkeletonRows({ rows }: { rows: number }) {
+function RunLogSkeleton({ rows }: { rows: number }) {
     return (
         <div className="flex flex-col gap-2">
             {Array.from({ length: rows }, (_, i) => (
-                <div key={i} className="h-8 animate-pulse rounded-md bg-accent/40" />
+                <Skeleton key={i} className="h-8" />
             ))}
         </div>
     )
@@ -56,7 +57,7 @@ export function AgentRunLogs({ runs, loading, onOpenRun }: AgentRunLogsProps) {
     if (loading) {
         return (
             <div className="p-3">
-                <SkeletonRows rows={6} />
+                <RunLogSkeleton rows={6} />
             </div>
         )
     }
@@ -94,7 +95,7 @@ function RunRow({ run, onOpen }: { run: Run; onOpen: () => void }) {
         <button
             type="button"
             onClick={onOpen}
-            className="group/row flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-accent"
+            className="group/row flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start transition-colors hover:bg-accent"
         >
             <Icon size="sm" icon={meta.icon} className={meta.tint} />
             <div className="flex min-w-0 flex-1 flex-col">

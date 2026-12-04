@@ -7,8 +7,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { ActionResult } from '@/app/api/_actions/space.actions'
 import { updatePublishPolicyAction } from '@/app/api/_actions/publish.actions'
 import { updateWorkspaceAction } from '@/app/api/_actions/workspace.actions'
-import { useLanguagePacksEnabled, usePublishedAccessEnabled } from '@/components/layout/FeatureFlagsProvider'
 import { PublishPolicyField, usePublishPolicyDraft } from '@/components/published/PublishPolicyField'
+import { TimezoneCombobox } from '@/components/agent/TimezoneCombobox'
+import { DeleteWorkspaceField } from '@/components/settings/DeleteWorkspaceField'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
@@ -42,9 +43,7 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, fallbackIconUrl }:
     const t = useTranslations('workspace.settings')
     const { workspace, refreshWorkspace } = useSession()
     const isAdmin = useIsWorkspaceAdmin()
-    const publishedAccess = usePublishedAccessEnabled()
-    const languagePacks = useLanguagePacksEnabled()
-    const policy = usePublishPolicyDraft(open && publishedAccess && !!workspace && !workspace.is_sandbox)
+    const policy = usePublishPolicyDraft(open && !!workspace && !workspace.is_sandbox)
     if (!workspace) return null
 
     const save = async (formData: FormData): Promise<ActionResult> => {
@@ -60,11 +59,17 @@ export function WorkspaceSettingsDialog({ open, onOpenChange, fallbackIconUrl }:
     }
 
     const policyField = policy.settings ? <PublishPolicyField value={policy.draft} onChange={policy.setDraft} publicLinks={policy.settings.publicLinks} workspaceName={workspace.name || t('fallbackName')} /> : null
+    const extra = (
+        <>
+            {policyField}
+            {!workspace.is_sandbox && <DeleteWorkspaceField workspaceName={workspace.name} onOpenBilling={() => onOpenChange(false)} />}
+        </>
+    )
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-                {open && <WorkspaceSettingsForm workspace={workspace} fallbackIconUrl={fallbackIconUrl} onSave={save} onCancel={() => onOpenChange(false)} extra={policyField} showLanguage={languagePacks} disabledReason={isAdmin ? undefined : t('adminOnly')} />}
+                {open && <WorkspaceSettingsForm workspace={workspace} fallbackIconUrl={fallbackIconUrl} onSave={save} onCancel={() => onOpenChange(false)} extra={extra} showLanguage disabledReason={isAdmin ? undefined : t('adminOnly')} />}
             </DialogContent>
         </Dialog>
     )
@@ -79,7 +84,7 @@ export function WorkspaceSettingsForm({
     showLanguage = false,
     disabledReason,
 }: {
-    workspace: { name: string | null; icon_url: string | null; locale?: string }
+    workspace: { name: string | null; icon_url: string | null; locale?: string; timezone?: string | null }
     fallbackIconUrl?: string
     onSave: (formData: FormData) => Promise<ActionResult>
     onCancel: () => void
@@ -99,6 +104,7 @@ export function WorkspaceSettingsForm({
 
     const [logo, setLogo] = useState<LogoDraft>({ kind: 'current' })
     const [locale, setLocale] = useState<Locale>(isStableLocale(workspace.locale) ? workspace.locale : DEFAULT_LOCALE)
+    const [timezone, setTimezone] = useState(workspace.timezone ?? '')
     const [linkInput, setLinkInput] = useState('')
     const [brokenSrc, setBrokenSrc] = useState<string | null>(null)
     const [brokenPreviewSrc, setBrokenPreviewSrc] = useState<string | null>(null)
@@ -141,6 +147,7 @@ export function WorkspaceSettingsForm({
         if (logo.kind === 'link') formData.set('logoLink', linkInput)
         if (logo.kind === 'upload') formData.set('logoFile', logo.file)
         if (showLanguage) formData.set('locale', locale)
+        if (showLanguage && timezone) formData.set('timezone', timezone)
 
         const result = await onSave(formData)
         if (result.ok) return
@@ -162,7 +169,7 @@ export function WorkspaceSettingsForm({
                                 {({ inputId }) => (
                                     <label htmlFor={inputId} aria-label={t('uploadLogo')} className="group relative block size-16 cursor-pointer">
                                         {shownPreviewSrc ? <img src={shownPreviewSrc} alt="" onError={() => setBrokenPreviewSrc(previewSrc)} className="size-full rounded-2xl bg-muted object-cover" /> : <span className="block size-full rounded-2xl bg-muted" />}
-                                        <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm transition-colors group-hover:bg-muted">
+                                        <span className="absolute -end-1 -bottom-1 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm transition-colors group-hover:bg-muted">
                                             <UploadIcon className="size-3.5" />
                                         </span>
                                     </label>
@@ -184,10 +191,10 @@ export function WorkspaceSettingsForm({
 
                         <Field label={t('logoLink')} error={linkBroken ? t('noLogoFound') : undefined}>
                             <div className="relative">
-                                <span className="pointer-events-none absolute top-1/2 left-2.5 flex size-5 -translate-y-1/2 items-center justify-center overflow-hidden rounded">
+                                <span className="pointer-events-none absolute top-1/2 start-2.5 flex size-5 -translate-y-1/2 items-center justify-center overflow-hidden rounded">
                                     {logo.kind === 'link' && !linkBroken ? <img src={logoSrc} alt="" className="size-full object-contain" onError={() => setBrokenSrc(logoSrc)} /> : <GlobeIcon className="size-4 text-muted-foreground" />}
                                 </span>
-                                <Input className="pl-10" placeholder="acme.com" inputMode="url" autoComplete="url" value={linkInput} onChange={e => changeLink(e.target.value)} />
+                                <Input className="ps-10" placeholder="acme.com" inputMode="url" autoComplete="url" value={linkInput} onChange={e => changeLink(e.target.value)} />
                             </div>
                         </Field>
 
@@ -198,6 +205,8 @@ export function WorkspaceSettingsForm({
                         )}
 
                         {showLanguage && <CoworkersLanguageField value={locale} onChange={setLocale} />}
+
+                        {showLanguage && <CoworkersTimeZoneField value={timezone} onChange={setTimezone} />}
 
                         {extra}
 
@@ -241,6 +250,16 @@ function CoworkersLanguageField({ value, onChange }: { value: Locale; onChange: 
     )
 }
 
+// Empty until an admin picks one: the coworkers then stay in UTC, as they always were.
+function CoworkersTimeZoneField({ value, onChange }: { value: string; onChange: (timezone: string) => void }) {
+    const t = useTranslations('workspace.settings')
+    return (
+        <Field label={t('coworkersTimeZone')} helperText={t('coworkersTimeZoneHint')}>
+            <TimezoneCombobox value={value} onChange={onChange} placeholder="UTC" />
+        </Field>
+    )
+}
+
 function logoDraftSrc(logo: LogoDraft, currentSrc: string): string {
     switch (logo.kind) {
         case 'current':
@@ -262,13 +281,13 @@ function IllustrationGrid({ selectedUrl, onPick }: { selectedUrl: string | undef
     return (
         <div className="space-y-2">
             <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-                {blobs.map(blob => {
+                {blobs.map((blob, index) => {
                     const selected = blob.url === selectedUrl
                     return (
-                        <button key={blob.file} type="button" onClick={() => onPick(blob.file)} aria-pressed={selected} className={cn('relative aspect-square overflow-hidden rounded-lg border transition-colors', selected ? 'border-foreground ring-1 ring-foreground' : 'border-border hover:border-foreground/40')}>
-                            <img src={blob.url} alt={blob.desc} className="size-full object-cover" />
+                        <button key={blob.file} type="button" onClick={() => onPick(blob.file)} aria-pressed={selected} aria-label={t('illustrationOption', { number: index + 1 })} className={cn('relative aspect-square overflow-hidden rounded-lg border transition-colors', selected ? 'border-foreground ring-1 ring-foreground' : 'border-border hover:border-foreground/40')}>
+                            <img src={blob.url} alt="" className="size-full object-cover" />
                             {selected && (
-                                <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-foreground">
+                                <span className="absolute top-1 end-1 flex size-4 items-center justify-center rounded-full bg-foreground">
                                     <CheckIcon className="size-2.5 text-background" />
                                 </span>
                             )}
@@ -276,7 +295,7 @@ function IllustrationGrid({ selectedUrl, onPick }: { selectedUrl: string | undef
                     )
                 })}
             </div>
-            <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={() => setExpanded(value => !value)}>
+            <Button type="button" variant="ghost" size="sm" className="-ms-2 text-muted-foreground" onClick={() => setExpanded(value => !value)}>
                 {expanded ? t('showLess') : t('showAll', { count: BLOB_ILLUSTRATIONS.length })}
             </Button>
         </div>

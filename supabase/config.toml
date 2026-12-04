@@ -266,7 +266,8 @@ otp_length = 6
 template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
-# Configure MFA via WebAuthn
+# Configure MFA via WebAuthn. Off, as on a hosted project, which has no WebAuthn second factor: the
+# passkeys of two-step verification are checked by the hub itself (apps/ui/lib/auth/two-step/passkeys.ts).
 # [auth.mfa.web_authn]
 # enroll_enabled = true
 # verify_enabled = true

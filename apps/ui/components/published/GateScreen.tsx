@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
-import { R_PATH } from '@/components/layout/Logo'
+import { BrandLogo } from '@/components/brand/BrandLogo'
+import { RerunOnly } from '@/components/brand/RerunOnly'
 import { Icon } from '@/components/ui/icon'
 import { LinkedPair } from '@/components/ui/linked-pair'
 import { PUBLISHED_PAGE_MARKER } from '@/lib/published/marker'
@@ -18,14 +19,10 @@ export function WorkspaceTile({ brand }: { brand: GateBrand }) {
     )
 }
 
-// The tile a link that no longer exists shows: no workspace is left to name it, so Rerun does.
-export function RerunTile() {
+// The tile a link that no longer exists shows: no workspace is left to name it, so the brand does.
+export function BrandTile() {
     return (
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/5 text-foreground">
-            <svg viewBox="0 0 512 512" className="size-6">
-                <path d={R_PATH} fill="currentColor" />
-            </svg>
-        </span>
+        <BrandLogo size="lg" aria-hidden />
     )
 }
 
@@ -38,9 +35,7 @@ function MadeWithRerun({ className }: { className?: string }) {
             rel="noopener"
             className={`flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-[#0b0b0c] px-3.5 py-2.5 text-xs font-medium text-[#fafafa] shadow-[0_8px_24px_rgba(0,0,0,.24)] ${className ?? ''}`}
         >
-            <svg viewBox="0 0 512 512" aria-hidden className="size-3.5">
-                <path d={R_PATH} fill="currentColor" />
-            </svg>
+            <BrandLogo compact aria-hidden className="size-4" />
             {t('madeWith')}
         </a>
     )
@@ -61,11 +56,13 @@ export function GateScreen({ brand, lock, mark, title, subtitle, children }: { b
                 </div>
                 {children && <div className="flex w-full flex-col gap-2.5">{children}</div>}
             </div>
-            <MadeWithRerun className="absolute right-4 bottom-4 max-md:right-1/2 max-md:translate-x-1/2" />
+            <RerunOnly>
+                <MadeWithRerun className="absolute bottom-4 md:end-4 max-md:left-1/2 max-md:-translate-x-1/2" />
+            </RerunOnly>
         </main>
     )
 }
 
 export function GateMessage({ children }: { children: ReactNode }) {
-    return <p className="-mt-1 text-left text-xs text-destructive">{children}</p>
+    return <p className="-mt-1 text-start text-xs text-destructive">{children}</p>
 }

@@ -4,12 +4,14 @@ import { saveAgentKeys } from '@/api/agent-keys'
 import { installService, resolveServices } from '@/api/services'
 import { runConnect } from '@/lib/oauth-connect'
 
+import { HitlBlock } from './HitlBlock'
 import { SecretWidget } from './SecretWidget'
 import { ServiceWidget } from './ServiceWidget'
 
 jest.mock('@/components/ui/BorderBeam', () => ({ BorderBeam: () => null }))
 jest.mock('expo-image', () => ({ Image: () => null }))
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }))
+jest.mock('react-native-webview', () => ({ WebView: () => null }))
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ session: { access_token: 't' }, me: { workspace: { id: 7 } } }) }))
 jest.mock('@/api/agent-keys', () => ({ fetchAgentKeys: jest.fn().mockResolvedValue({ keys: ['OLD_KEY'] }), saveAgentKeys: jest.fn().mockResolvedValue({ keys: [] }) }))
 jest.mock('@/api/services', () => ({ resolveServices: jest.fn(), installService: jest.fn() }))
@@ -38,6 +40,18 @@ describe('SecretWidget', () => {
     })
 })
 
+describe('a key request the app cannot draw', () => {
+    it('sends it to the web, never to the chat', async () => {
+        const secret = props('secret', { v: 2, secrets: [{ key: 'API_KEY', label: 'API key' }], vault: { name: 'API key' } })
+        await render(<HitlBlock {...secret} />)
+        expect(screen.getByText('Type it from Rerun on the web, never in this chat.')).toBeTruthy()
+        expect(screen.queryByText('Reply below, or')).toBeNull()
+        await fireEvent.press(screen.getByLabelText('Dismiss credential request'))
+        expect(secret.onDismiss).toHaveBeenCalledTimes(1)
+        expect(secret.onAnswer).not.toHaveBeenCalled()
+    })
+})
+
 describe('ServiceWidget', () => {
     it('signs an app in through the browser, counts one already connected, and answers once all are settled', async () => {
         jest.mocked(resolveServices).mockResolvedValue([service('gmail', { installStatus: 'active' }), service('notion')] as never)
@@ -56,5 +70,29 @@ describe('ServiceWidget', () => {
         await render(<ServiceWidget {...services} />)
         await fireEvent.press(await screen.findByLabelText('Not now'))
         await waitFor(() => expect(services.onAnswer).toHaveBeenCalledWith('App setup result:\n- NOTION: skipped\n\nPlease continue.'))
+    })
+
+    it('connects the apps to the coworker the Chief of Staff names, and only in its chat', async () => {
+        jest.mocked(resolveServices).mockResolvedValue([service('notion')] as never)
+        const input = { services: [{ slug: 'notion' }], agentId: 'nova' }
+        await render(<ServiceWidget {...props('service', input)} />)
+        await screen.findByLabelText('Connect')
+        expect(resolveServices).toHaveBeenLastCalledWith(expect.anything(), 'a1', [{ slug: 'notion', reason: undefined }])
+
+        await render(<ServiceWidget {...props('service', input)} agentId="foreman" />)
+        await screen.findByLabelText('Connect')
+        expect(resolveServices).toHaveBeenLastCalledWith(expect.anything(), 'nova', [{ slug: 'notion', reason: undefined }])
+    })
+
+    it('says "Or for free" before the computer only under an app that costs something', async () => {
+        const paidApp = { authMethods: [{ id: 'app', label: 'Account', kind: 'app', recommended: true, inputs: [], requiresSecrets: false }] }
+        jest.mocked(resolveServices).mockResolvedValue([service('whatsapp-pro', paidApp)] as never)
+        await render(<ServiceWidget {...props('service', { services: [{ slug: 'whatsapp-pro', computer: { site: 'WhatsApp Web' } }] })} />)
+        expect(await screen.findByText('Or for free')).toBeTruthy()
+
+        jest.mocked(resolveServices).mockResolvedValue([service('linkedin')] as never)
+        await render(<ServiceWidget {...props('service', { services: [{ slug: 'linkedin', computer: { site: 'LinkedIn' } }] })} />)
+        expect(await screen.findByText('Or')).toBeTruthy()
+        expect(screen.queryByText('Or for free')).toBeNull()
     })
 })

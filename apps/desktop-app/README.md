@@ -8,6 +8,7 @@ updates of its own.
 
 ```
 src/main/       the main process: window, navigation rules, permissions, IPC, deep links, updater
+src/worker/     the linked computer's worker, a utilityProcess: the sockets, the commands, the jobs
 src/preload/    exposes window.rerunShell (to the server's pages) and window.rerunShellLocal (to the
                 shell's own pages), nothing to any other origin
 src/renderer/   the shell's own pages, served from rerun-shell://app: offline, find bar, server picker
@@ -49,6 +50,12 @@ The window shows remote content, so: sandboxed renderer, context isolation, no N
 preload that exposes a fixed API and never `ipcRenderer`. Every IPC handler checks the sending frame
 (main frame, the server's origin or the shell's pages). Only the server navigates in the window; the
 rest of the web opens in the browser, Stripe's hosted pages in a window of the app's session.
+With **Open links** set to In Rerun (`linkTarget`, `browser` capability), a link opens instead in
+Rerun's own browser (`src/main/in-app-browser.ts`): one page at a time, a `WebContentsView` laid over
+the dialog the web app draws, in a partition of its own (`persist:rerun-browser`, never the app's
+cookies), with every permission refused but clipboard writes. A page of the server goes back to the
+window, mail to the system; sign-ins (Rerun's, a service's, a model provider's) always use the system
+browser.
 Permissions are refused unless the server asks for one its features use (notifications, clipboard,
 microphone, screen capture, full screen). Fuses: no `RunAsNode`, no `NODE_OPTIONS`, no inspector
 flags, cookies encrypted with the system keychain, the app loaded from its integrity-checked asar.
@@ -95,6 +102,26 @@ follows the server the window shows, not only the configured one.
   and a second press sends instead of putting the window away. A window the shell puts away while it
   listens stops listening and sends nothing (`quickAsk.onHidden`). The text goes to the main window through the origin's localStorage, never a
   URL a link could forge, and the main window asks it in a new conversation.
+- The coworker dock (`coworker-dock.ts`, capability `coworkerDock`): a transparent window as tall as
+  the screen, glued to an edge (`/coworker-dock`), on top of every app and every desktop. The page
+  draws the rail; outside it the clicks go through (`setIgnoreMouseEvents` with forwarding, a pointer
+  poll on Linux). The main window publishes the coworkers and their counts (`coworkerDock.publish`),
+  so the dock follows its workspace and its badge; a click on "+" goes back to it. With
+  `coworkerDockNotes`, a click on a buddy opens its card on the dock: the page chats with the coworker
+  through the hub's own chat routes, on the session it shares with the main window, and shows its
+  notes. "Open in Rerun" on the card sends the conversation to the main window (`coworkerDock.openChat`,
+  capability `coworkerDockChat`); an older shell opens the coworker (`coworkerDock.open`). The
+  Chief of Staff is published first (`COWORKER_DOCK_FOREMAN_ID`), drawn as its orb, and opens the same
+  card. With `coworkerDockArrange`, a buddy dragged up or down changes the order
+  (`coworkerDock.reorder`), a right-click on a buddy hides it and "Show in Dock" brings it back. The
+  order and the hidden coworkers live in `settings.json` (`coworkerDock.arrangements`), for each
+  server and workspace (`workspaceKey`), the 20 last ones; a new coworker shows until it is hidden,
+  and the order of the sidebar never moves. A
+  workspace without coworkers publishes nothing, and "+" carries the reason it is disabled
+  (`createBlockedReason`). A full navigation of the main window that publishes nothing again within
+  10 s (the offline page, sign-in) hides the dock. The edge, the position along it, how tall the rail
+  may grow (`maxHeight`, dragged from the bars above and below it, `COWORKER_DOCK_MIN_HEIGHT` at least),
+  the display and the folded state live in `settings.json`.
 - New Window (⌘⇧N): another window of the same session; each keeps its own workspace (the web
   holds it per tab).
 - Menus and tray in the language the person reads Rerun in (`locale.set`), a right-click menu
@@ -112,7 +139,8 @@ architecture from the feed.
 
 Unsigned (ad hoc on macOS) unless signing credentials are in the environment: see
 `electron-builder.config.ts`. The signed, notarized release and its upload to the update feed
-(`downloads.rerun.build/desktop/<channel>/`) run in Rerun Cloud's private repository. A bad release is
+(`downloads.rerun.build/desktop/<channel>/`) run in `.github/workflows/desktop-release.yml`, started on
+`master` for the stable channel and on `staging` for staging. A bad release is
 pulled by publishing a higher version; `DESKTOP_MIN_SHELL_VERSION` on the server makes older apps
 update before they load anything.
 
@@ -126,7 +154,9 @@ pnpm verify:desktop --signed-out --scenario apps/desktop-app/e2e/sign-in.mjs
 pnpm verify:desktop --scenario apps/desktop-app/e2e/links.mjs
 pnpm verify:desktop --scenario apps/desktop-app/e2e/native.mjs
 pnpm verify:desktop --scenario apps/desktop-app/e2e/open-links.mjs
+pnpm verify:desktop --onboarded --scenario apps/desktop-app/e2e/in-app-browser.mjs
 pnpm verify:desktop --onboarded --engine --scenario apps/desktop-app/e2e/quick-ask.mjs
+pnpm verify:desktop --onboarded --engine --scenario apps/desktop-app/e2e/coworker-dock.mjs
 pnpm verify:desktop --signed-out --scenario apps/desktop-app/e2e/self-hosted.mjs
 pnpm verify:desktop --scenario apps/desktop-app/e2e/launch.mjs
 pnpm verify:desktop --packaged --scenario apps/desktop-app/e2e/shell.mjs # the packaged app, fuses on
@@ -139,3 +169,36 @@ Linux (AppImage, deb), unsigned, and keeps them three days as artifacts of the r
 Playwright cannot click a system notification or a native menu, and under Playwright macOS does
 not draw the traffic lights in a capture: those are checked by hand. Windows and Linux are built in
 CI and need a real machine for the last look.
+
+## Linked computer
+
+A person links this computer to a workspace from the Desktop tab of their account (`remoteComputer`
+capability). The coworkers of that workspace then run commands, jobs and file operations on it: the
+coworker stays on the workspace's box, the computer only does what it is asked.
+
+- The hub gives the app a token for the link (`rrn_computer_…`), kept in `remote-computers.json`
+  of the data folder, encrypted with the system's keychain. A Linux desktop with no keychain keeps it
+  in that file (mode 600) and the app says so. One computer can be linked to several workspaces, one
+  token each.
+- The main process forks the worker (`out/main/worker.js`, `src/worker/`) and restarts it when it
+  dies. Before each connection the worker trades the token at `/api/remote-computers/connect` for the
+  socket of the workspace's box and a one-minute ticket, then speaks the protocol of
+  `packages/contracts/src/remote-computer.ts`. It pings every 25 s, hangs up after two missed pings
+  and comes back with a growing, jittered delay; only the hub saying the link is gone (401, or the
+  engine closing with `4005`) stops it.
+- Commands run in the person's own shell (PowerShell on Windows, output in UTF-8), with the
+  environment of their login shell, read once at start so an app opened from the Dock finds what
+  Homebrew installed. A command that runs past its limit or is cancelled is killed with every process
+  it started.
+- What the person sets here is enforced by the worker whatever the engine asks: a pause refuses
+  everything and stops what runs, a capability switched off is never offered nor run. Every request
+  is logged with who asked, in `computer/activity.jsonl`.
+- A job outlives its socket, not the worker: quitting the app stops every job, and the next worker
+  marks a job it finds still running as lost. It stops what is left of it only when the process
+  holding the job's pid started when the job did (`processStartedAt` in `src/worker/process-tree.ts`):
+  after a reboot the system may have handed that pid to another program.
+- Linked, the app stays alive with its windows closed on every system; the tray says how the
+  computer is doing and pauses it. Unlinking from the app tells the hub first, then forgets the token
+  whatever the hub says.
+- `test/remote-link.test.ts` plays the worker against a fake hub and engine on real sockets;
+  `test/remote-bench.test.ts` against the real engine, through a kill and a restart of it.

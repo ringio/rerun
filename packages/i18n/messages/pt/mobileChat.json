@@ -18,7 +18,38 @@
         "tooLargeBody": "{files}: no máximo {megabytes} MB.",
         "tooLargeTitle": "{count, plural, one {Este arquivo é grande demais} other {Estes arquivos são grandes demais}}",
         "tooManyBody": "No máximo {max}: {files} ficaram de fora.",
-        "tooManyTitle": "Arquivos demais"
+        "tooManyTitle": "Arquivos demais",
+        "computers": "Computadores",
+        "offline": "offline",
+        "placeholder": "@ coworker, / skill, # computador",
+        "placeholderNoSkill": "@ coworker, # computador",
+        "commands": {
+            "coworker": {
+                "menuLabel": "@ Mencionar um coworker",
+                "description": "Traga um coworker para esta conversa",
+                "empty": "Ainda não há outro coworker neste workspace",
+                "descriptionWithPeople": "Traga um coworker ou avise alguém da equipe",
+                "emptyWithPeople": "Nenhum coworker ou membro da equipe corresponde"
+            },
+            "skill": {
+                "menuLabel": "/ Usar uma skill",
+                "description": "Execute um procedimento salvo que seu coworker conhece",
+                "empty": "Este coworker ainda não tem skills"
+            },
+            "computer": {
+                "menuLabel": "# Usar um computador",
+                "description": "Deixe seu coworker trabalhar em um computador vinculado",
+                "empty": "Nenhum computador vinculado ainda"
+            },
+            "side": {
+                "menuLabel": "/btw Perguntar de passagem",
+                "description": "Pergunta rápida, seu coworker continua trabalhando"
+            }
+        },
+        "people": "Pessoas",
+        "coworkersAndPeople": "Coworkers e pessoas",
+        "cantSee": "Não vê {box}",
+        "defaultFor": "Padrão para {name}"
     },
     "desktop": {
         "connecting": "Conectando à tela…",
@@ -50,8 +81,8 @@
             "tools": "A quais ferramentas você tem acesso?"
         },
         "team": {
-            "greeting": "Oi, eu sou o seu Chief of Staff",
-            "greetingNamed": "Oi {firstName}, eu sou o seu Chief of Staff",
+            "greeting": "{named, select, yes {Oi, eu sou {name}} other {Oi, eu sou o seu Chief of Staff}}",
+            "greetingNamed": "{named, select, yes {Oi {firstName}, eu sou {name}} other {Oi {firstName}, eu sou o seu Chief of Staff}}",
             "greetingWithTeam": "{greeting}. Esta é sua equipe.",
             "emptySubtitle": "Você ainda não tem coworkers. Me diga um trabalho que você delegaria e eu crio o primeiro.",
             "buildPrompt": "Crie um coworker que ",
@@ -140,16 +171,27 @@
         "unreachableTitle": "Não conseguimos acessar o Rerun"
     },
     "header": {
+        "archiveConversation": "Arquivar",
+        "archiveFailed": "Não foi possível arquivar",
         "back": "Voltar",
+        "closeConversation": "Fechar conversa",
         "conversationCount": "{count, plural, one {# conversa} other {# conversas}}",
         "conversations": "Conversas",
         "coworkerDetails": "Detalhes do coworker",
+        "deleteConversation": "Excluir",
+        "deleteFailed": "Não foi possível excluir",
+        "deleteMessage": "As mensagens dele somem para sempre. Arquive-o em vez disso para mantê-las.",
+        "deleteTitle": "Excluir este tópico?",
         "earlier": "Anteriores",
         "general": "Geral",
         "identityLabel": "{name}, {title}",
         "newChat": "Novo chat",
         "newConversation": "Nova conversa",
         "newThread": "Novo tópico",
+        "rename": "Renomear",
+        "renameConversation": "Renomear conversa",
+        "renameFailed": "Não foi possível renomear",
+        "save": "Salvar",
         "sections": {
             "needs-you": "Precisa de você",
             "new": "Não lidas",
@@ -166,7 +208,7 @@
         "image": "Imagem"
     },
     "messages": {
-        "askRerun": "Pergunte ao seu Chief of Staff",
+        "askRerun": "{named, select, yes {Pergunte a {name}} other {Pergunte ao seu Chief of Staff}}",
         "badResponse": "Resposta ruim",
         "compacting": "Compactando",
         "copy": "Copiar",
@@ -179,6 +221,7 @@
         "runningTool": "Executando {tool}",
         "scrollToLatest": "Ir para a última mensagem",
         "sentBy": "Enviado por {name}",
+        "relayedFor": "{named, select, yes {{name} em nome de {person}} other {Chief of Staff em nome de {person}}}",
         "share": "Compartilhar",
         "showLess": "Mostrar menos",
         "showMore": "Mostrar mais",
@@ -201,7 +244,10 @@
         "viewGuide": "Ver guia",
         "viewPayload": "Ver conteúdo",
         "viewPrompt": "Ver prompt",
-        "webhookReceived": "Webhook recebido"
+        "webhookReceived": "Webhook recebido",
+        "jobEnded": "Tarefa concluída em #{computer}",
+        "viewReport": "Ver relatório",
+        "reportOf": "O que #{computer} informou"
     },
     "paidSources": {
         "count": "{count, plural, one {# fonte} other {# fontes}}",
@@ -212,11 +258,8 @@
         "answerPlaceholder": "Responder a {name}",
         "attachFailed": "Não foi possível anexar os arquivos",
         "defaultModel": "Padrão · {model}",
-        "foremanPlaceholder": "Pergunte o que quiser ao seu Chief of Staff",
         "loadFailed": "Não conseguimos carregar esta conversa.",
         "loading": "Carregando a conversa",
-        "messagePlaceholder": "Mensagem para {name}",
-        "newPlaceholder": "Em que vamos trabalhar?",
         "openBrowser": "Abrir navegador",
         "retry": "Tentar de novo",
         "stopTaskFailed": "Não foi possível parar esta tarefa",
@@ -227,13 +270,38 @@
         "badge": "Na fila",
         "remove": "Remover mensagem da fila",
         "sendNow": "Enviar agora",
-        "sendNowStops": "Enviar agora, interrompe a execução atual"
+        "sendNowStops": "Enviar agora, interrompe a execução atual",
+        "badgeCount": "Na fila · {count}",
+        "order": "Enviadas uma a uma, por ordem",
+        "clear": "Limpar",
+        "clearLabel": "Remover todas as mensagens na fila"
+    },
+    "side": {
+        "strip": "{name} continua trabalhando · não é adicionado à conversa",
+        "exit": "Voltar a uma mensagem normal",
+        "placeholder": "Pergunte sem parar {name}",
+        "badge": "De passagem",
+        "close": "Fechar",
+        "answering": "{name} está respondendo…",
+        "footer": "Não é adicionado à conversa",
+        "errors": {
+            "engineOutdated": "A máquina do seu workspace ainda não consegue responder de passagem. Ela se atualiza sozinha, tente mais tarde.",
+            "budget": "Seus créditos {brand} acabaram, então {name} não conseguiu responder.",
+            "planLimit": "O plano deste modelo atingiu o limite de uso. Escolha outro modelo e pergunte de novo.",
+            "sessionNotFound": "Esta conversa não existe mais. Abra-a de novo para perguntar de passagem.",
+            "failed": "{name} não conseguiu responder. Tente de novo."
+        }
     },
     "runPhase": {
         "label": "{name}: {phase}",
         "thinking": "Pensando",
         "waking": "Acordando",
         "working": "Trabalhando"
+    },
+    "resume": {
+        "continue": "<verb>Continuar</verb> <name>{title}</name>",
+        "dismiss": "Dispensar",
+        "untitled": "Nova conversa"
     },
     "screen": {
         "disconnected": "A tela sumiu",
@@ -279,5 +347,39 @@
         "silent": "Não deu para ouvir nada nessa gravação.",
         "transcript": "Transcrição",
         "waitingForMicrophone": "Aguardando o microfone…"
+    },
+    "browser": {
+        "close": "Fechar",
+        "reload": "Recarregar",
+        "pageActions": "Ações para {host}",
+        "share": "Compartilhar",
+        "openInBrowser": "Abrir no navegador",
+        "copyLink": "Copiar link",
+        "backToChat": "Voltar à conversa",
+        "brand": "Rerun"
+    },
+    "quote": {
+        "placeholder": "Responda a este trecho…",
+        "remove": "Remover a citação",
+        "you": "Você",
+        "showSource": "Ir para a mensagem citada"
+    },
+    "messageActions": {
+        "edit": "Editar",
+        "regenerate": "Regenerar",
+        "copy": "Copiar",
+        "copyLink": "Copiar link",
+        "delete": "Excluir",
+        "cancel": "Cancelar",
+        "editing": "Editando a mensagem",
+        "editHint": "As respostas depois desta mensagem são substituídas.",
+        "cancelEdit": "Cancelar a edição",
+        "deleteTitle": "Excluir esta mensagem?",
+        "deleteUserDescription": "{name} também não vai mais vê-la. As respostas continuam na conversa.",
+        "deleteReplyDescription": "Ela sai da conversa, e {name} também não vai mais vê-la.",
+        "busy": "Espere a resposta terminar antes de alterar uma mensagem.",
+        "engineOutdated": "Atualize a máquina deste workspace para editar mensagens.",
+        "notReady": "Esta mensagem ainda está sendo salva. Tente de novo em instantes.",
+        "failed": "Não foi possível alterar a mensagem. Tente de novo."
     }
 }

@@ -4,8 +4,8 @@ import { createSkill, deleteMcpToken, deleteSkill, listSkills, patchMcpServers, 
 import type { EngineConnection, EngineMcpServer } from '@/lib/engine/types'
 import type { InputDef, McpServerTemplate, ServiceManifest, ServiceSkill } from './manifest'
 import { deleteConnectedAccount } from '@/lib/composio/client'
-import { defaultInstanceEnvVar, instanceEnvVar, instanceServerName, ordinalInstanceLabel } from './instances'
-import { appTarget, composioTarget, getMethod, managedTarget, oauthServer } from './manifest'
+import { type ServiceInstanceTarget, defaultInstanceEnvVar, heldAccounts, instanceEnvVar, instanceServerName, ordinalInstanceLabel } from './instances'
+import { FILE_INPUT_PLACEHOLDER, appTarget, composioTarget, fileInputKeys, getMethod, managedTarget, oauthServer, skillQuotesAccount, variablePattern } from './manifest'
 import { type RegistryEntry, readRegistry, registryFootprint, upsertRegistryEntry } from './registry'
 
 // Substitution context shared by every template string in a compile pass. Non-secret
@@ -35,11 +35,23 @@ function substituteBasic(value: string, ctx: SubstituteContext): string {
     })
 }
 
+// `${file:input.KEY}` keeps the value in its own secret and becomes `${file:VAR}`, which the engine
+// turns into the path of a file holding it. checkFileCredentials already put the value on one line.
+// A field left blank keeps the reference, like a plain secret: a recompile keeps the credential held.
+function substituteFile(value: string, ctx: SubstituteContext): string {
+    return value.replace(FILE_INPUT_PLACEHOLDER, (_, key: string) => {
+        const varName = ctx.varNameFor(key)
+        const credential = ctx.values[key]
+        if (credential) ctx.derivedSecrets[varName] = credential
+        return `\${file:${varName}}`
+    })
+}
+
 // ${agent.id} is resolved here (the engine's ${VAR} resolver can't — it disallows the dot),
 // so a managed proxy server can carry the agent id in a header. ${RERUN_API_KEY} /
 // ${RERUN_HUB_BASE_URL} are left intact for the engine to resolve from its own env.
 function substitute(value: string, ctx: SubstituteContext): string {
-    return substituteBasic(value, ctx).replaceAll('${agent.id}', ctx.engineAgentId).replace(/\$\{input\.([A-Za-z0-9_]+)\}/g, (_, key) => {
+    return substituteFile(substituteBasic(value, ctx), ctx).replaceAll('${agent.id}', ctx.engineAgentId).replace(/\$\{input\.([A-Za-z0-9_]+)\}/g, (_, key) => {
         if (ctx.inputMap.get(key)?.secret) {
             ctx.referencedSecrets.add(key)
             return `\${${ctx.varNameFor(key)}}`
@@ -93,10 +105,6 @@ export type CompileResult = {
     app: { appSlug: string; serverName: string } | null
 }
 
-// An extra account of an app: its registry key (`gmail@k3x9ab`) and the id that suffixes its
-// server names and env vars, so it never overwrites the base account's.
-export type ServiceInstanceTarget = { key: string; instanceId: string }
-
 // Everything an install of one service puts on a coworker, before it is written anywhere: the
 // coworker's own folder, or a Vault item that any number of coworkers draw on.
 export type CompiledService = CompileResult & {
@@ -109,9 +117,27 @@ export type CompiledService = CompileResult & {
     status: 'active' | 'needs_auth'
 }
 
+// Which account of an app an install is for: none of it on the only account the coworker holds.
+export type AccountRef = { instanceId?: string; label?: string }
+
+// A skill shared by every account of the app, unless it speaks of one account. Then each account after
+// the first has a copy of its own, and the description says whose it is: it is all the model reads
+// before it picks a skill.
+function accountSkill(manifest: ServiceManifest, skill: ServiceSkill, account: AccountRef): ServiceSkill {
+    const { instanceId, label } = account
+    if (!instanceId && !label) return skill
+    const whose = `For the ${manifest.name} account "${label ?? instanceId}" only: each ${manifest.name} account has its own skill. When several accounts fit and the user has not said which one, ask before acting.`
+    return {
+        name: instanceId ? instanceServerName(skill.name, instanceId) : skill.name,
+        description: [skill.description, whose].filter(Boolean).join(skill.description.endsWith('.') ? ' ' : '. '),
+        body: skill.body,
+    }
+}
+
 // `agentRef` is what `${agent.id}` becomes: the coworker's own engine id for an install in its
 // folder, `${RERUN_AGENT_ID}` for a Vault item, which the engine resolves to whichever coworker calls.
-export function compileServiceParts(manifest: ServiceManifest, values: Record<string, string>, authMethodId: string | undefined, agentRef: string, instanceId?: string): CompiledService {
+export function compileServiceParts(manifest: ServiceManifest, values: Record<string, string>, authMethodId: string | undefined, agentRef: string, account: AccountRef = {}): CompiledService {
+    const { instanceId } = account
     const method = getMethod(manifest, authMethodId)
     const inputMap = new Map(method.inputs.map(i => [i.key, i]))
     const envKeyByInput = new Map(method.envKeys.map(m => [m.fromInput, m.key]))
@@ -130,7 +156,10 @@ export function compileServiceParts(manifest: ServiceManifest, values: Record<st
         if (instanceId && method.kind === 'composio') server.headers = { ...server.headers, 'x-rerun-instance': instanceId }
         return server
     })
-    const skills = manifest.skills.map(skill => ({ ...skill, body: substitute(skill.body, ctx) }))
+    const skills = manifest.skills.map(skill => {
+        const body = method.envKeys.reduce((text, { key }) => text.replace(variablePattern(key), explicitVar(key)), substitute(skill.body, ctx))
+        return skillQuotesAccount(skill, method) ? accountSkill(manifest, { ...skill, body }, account) : { ...skill, body }
+    })
 
     // Secrets: the union of the method's explicit envKeys, any secret input referenced by an mcp
     // template, and the Basic credentials derived from them.
@@ -145,9 +174,11 @@ export function compileServiceParts(manifest: ServiceManifest, values: Record<st
     }
     Object.assign(env, ctx.derivedSecrets)
 
+    // A value written to a file is a credential, even under an input its author left unmarked.
+    const fileKeys = fileInputKeys(method)
     const config: Record<string, string> = {}
     for (const input of method.inputs) {
-        if (!input.secret && values[input.key] !== undefined) config[input.key] = values[input.key]
+        if (!input.secret && !fileKeys.has(input.key) && values[input.key] !== undefined) config[input.key] = values[input.key]
     }
 
     // An OAuth / managed service is only usable once the user signs in — the sign-in writes
@@ -185,8 +216,10 @@ export async function compileService(
     actor?: Actor,
     instance?: ServiceInstanceTarget,
 ): Promise<CompileResult> {
-    const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
-    const compiled = compileServiceParts(manifest, values, authMethodId, engineAgentId, instance?.instanceId)
+    const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
+    // A recompile of an existing account keeps the label it already has (an email, or its ordinal).
+    const instanceFields = instance ? await instanceRegistryFields(conn, engineAgentId, manifest, instance) : {}
+    const compiled = compileServiceParts(manifest, values, authMethodId, engineAgentId, instanceFields)
 
     // 1. Secrets → engine .env (never Supabase, never cleartext in config.json).
     if (Object.keys(compiled.env).length > 0) {
@@ -209,8 +242,6 @@ export async function compileService(
     //    fails the agent still has working tools). Only non-secret config is stored,
     //    plus the footprint (mcpServers/envKeys/skills) so uninstall can reverse it.
     const registryKey = instance?.key ?? manifest.slug
-    // A recompile of an existing account keeps the label it already has (an email, or its ordinal).
-    const instanceFields = instance ? await instanceRegistryFields(conn, engineAgentId, manifest, instance) : {}
     const { oauth, managed, composio, app } = compiled
 
     await upsertRegistryEntry(conn, engineAgentId, registryKey, {
@@ -233,7 +264,7 @@ export async function compileService(
 
 async function instanceRegistryFields(conn: EngineConnection, engineAgentId: string, manifest: ServiceManifest, instance: ServiceInstanceTarget): Promise<Pick<RegistryEntry, 'instanceId' | 'label'>> {
     const reg = await readRegistry(conn, engineAgentId)
-    const label = reg.services[instance.key]?.label ?? ordinalInstanceLabel(manifest.name, reg, manifest.slug)
+    const label = reg.services[instance.key]?.label ?? ordinalInstanceLabel(manifest.name, heldAccounts(reg, manifest.slug))
     return { instanceId: instance.instanceId, label }
 }
 

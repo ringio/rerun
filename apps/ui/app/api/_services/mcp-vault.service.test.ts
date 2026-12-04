@@ -8,11 +8,14 @@ const mocks = vi.hoisted(() => ({
     attachVaultEntry: vi.fn(),
     detachVaultEntry: vi.fn(),
     shareVaultEntry: vi.fn(),
+    renameVaultEntry: vi.fn(),
     deleteVaultEntry: vi.fn(),
     vaultPaidAccounts: vi.fn(),
     attachVaultPaidAccount: vi.fn(),
     detachVaultPaidAccount: vi.fn(),
     dispatchShareTool: vi.fn(),
+    addVaultService: vi.fn(),
+    addVaultMcp: vi.fn(),
 }))
 
 class VaultUnavailableError extends Error {}
@@ -31,6 +34,7 @@ vi.mock('./vault.service', () => ({
     attachVaultEntry: mocks.attachVaultEntry,
     detachVaultEntry: mocks.detachVaultEntry,
     shareVaultEntry: mocks.shareVaultEntry,
+    renameVaultEntry: mocks.renameVaultEntry,
     deleteVaultEntry: mocks.deleteVaultEntry,
     VaultConflictError,
     VaultUnavailableError,
@@ -40,6 +44,7 @@ vi.mock('./vault-apps.service', () => ({
     attachVaultPaidAccount: mocks.attachVaultPaidAccount,
     detachVaultPaidAccount: mocks.detachVaultPaidAccount,
 }))
+vi.mock('./vault-install.service', () => ({ addVaultService: mocks.addVaultService, addVaultMcp: mocks.addVaultMcp }))
 vi.mock('./workspace-engine.service', () => ({ NoEngineError }))
 vi.mock('./mcp-shares.service', () => ({ dispatchShareTool: mocks.dispatchShareTool }))
 
@@ -227,6 +232,27 @@ describe('share_vault_entry', () => {
     })
 })
 
+describe('rename_vault_entry', () => {
+    it('names an account and gives it back the name of its sign-in with null', async () => {
+        await dispatchVaultTool(ADMIN, 'rename_vault_entry', { entryId: 'item-gmail', name: 'Sales inbox' })
+        await dispatchVaultTool(ADMIN, 'rename_vault_entry', { entryId: 'item-gmail', name: null })
+
+        expect(mocks.renameVaultEntry).toHaveBeenNthCalledWith(1, 'item-gmail', 'Sales inbox', ADMIN)
+        expect(mocks.renameVaultEntry).toHaveBeenNthCalledWith(2, 'item-gmail', null, ADMIN)
+    })
+
+    it('hands a secret to the service, which keeps its values and its coworkers', async () => {
+        await dispatchVaultTool(ADMIN, 'rename_vault_entry', { entryId: 'item-secret', name: 'Amazon seller B' })
+        expect(mocks.renameVaultEntry).toHaveBeenCalledExactlyOnceWith('item-secret', 'Amazon seller B', ADMIN)
+    })
+
+    it('refuses a paid account and a name that is no string', async () => {
+        await expect(dispatchVaultTool(ADMIN, 'rename_vault_entry', { entryId: 'conn-1', name: 'Mine' })).rejects.toThrow('paid app account')
+        await expect(dispatchVaultTool(ADMIN, 'rename_vault_entry', { entryId: 'item-gmail', name: 42 })).rejects.toThrow('name')
+        expect(mocks.renameVaultEntry).not.toHaveBeenCalled()
+    })
+})
+
 describe('delete_vault_entry', () => {
     it('deletes an entry once confirmed and names the coworkers that lost it', async () => {
         mocks.deleteVaultEntry.mockResolvedValue({ detached: [SCOUT] })
@@ -258,5 +284,43 @@ describe('dispatchVaultTool', () => {
 
         await expect(dispatchVaultTool(ADMIN, 'list_agent_shares', {})).resolves.toEqual({ shares: [] })
         expect(mocks.dispatchShareTool).toHaveBeenCalledWith(ADMIN, 'list_agent_shares', {})
+    })
+})
+
+describe('add_vault_entry', () => {
+    const MEMBER: Actor = { kind: 'user', userId: 'member-1', workspaceId: 7, role: 'member', boxScope: 'all' }
+
+    beforeEach(() => {
+        mocks.addVaultService.mockResolvedValue({ status: 'needs_auth', item: { id: 'item-gmail' } })
+        mocks.addVaultMcp.mockResolvedValue({ id: 'item-gmail' })
+    })
+
+    it('adds an app with no value, lent to the coworkers named, and answers the entry as list_vault shows it', async () => {
+        await expect(dispatchVaultTool(MEMBER, 'add_vault_entry', { kind: 'app', slug: 'gmail', agentIds: ['agent-scout'] })).resolves.toMatchObject({ id: 'item-gmail', name: 'Gmail', coworkers: [{ id: 'agent-scout', name: 'Scout' }] })
+        expect(mocks.addVaultService).toHaveBeenCalledWith({ slug: 'gmail', agentIds: ['agent-scout'] }, MEMBER)
+        expect(mocks.shareVaultEntry).not.toHaveBeenCalled()
+    })
+
+    it('adds a custom MCP server and shares it with every coworker when asked', async () => {
+        await dispatchVaultTool(ADMIN, 'add_vault_entry', { kind: 'mcp', name: 'Company docs', url: 'https://docs.acme.test/mcp', sharedWithAll: true })
+        expect(mocks.addVaultMcp).toHaveBeenCalledWith({ name: 'Company docs', url: 'https://docs.acme.test/mcp', command: undefined, args: [], agentIds: [], sharedWithAll: true }, ADMIN)
+        expect(mocks.shareVaultEntry).not.toHaveBeenCalled()
+    })
+
+    it('shares an app with every coworker when asked', async () => {
+        await dispatchVaultTool(ADMIN, 'add_vault_entry', { kind: 'app', slug: 'gmail', sharedWithAll: true })
+        expect(mocks.shareVaultEntry).toHaveBeenCalledWith('item-gmail', true, ADMIN)
+    })
+
+    it('refuses to give an entry to every coworker for a member, before adding it', async () => {
+        await expect(dispatchVaultTool(MEMBER, 'add_vault_entry', { kind: 'mcp', name: 'Company docs', url: 'https://docs.acme.test/mcp', sharedWithAll: true })).rejects.toThrow('Only an admin')
+        expect(mocks.addVaultMcp).not.toHaveBeenCalled()
+        expect(mocks.shareVaultEntry).not.toHaveBeenCalled()
+    })
+
+    it('refuses a kind it does not know and an app without its slug', async () => {
+        await expect(dispatchVaultTool(ADMIN, 'add_vault_entry', { kind: 'secret' })).rejects.toThrow('kind')
+        await expect(dispatchVaultTool(ADMIN, 'add_vault_entry', { kind: 'app' })).rejects.toThrow('slug')
+        expect(mocks.addVaultService).not.toHaveBeenCalled()
     })
 })

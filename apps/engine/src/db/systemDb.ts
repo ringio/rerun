@@ -4,6 +4,7 @@ import { drizzle, type LibSQLDatabase } from 'drizzle-orm/libsql'
 import { agentDataDir, systemDbPath } from '../config/paths.js'
 import { sessions, messages, runs, runSteps, toolCalls, compactionCheckpoints, skillProposals } from './schema.js'
 import { latestVersion, migrateSqlite, type SqliteMigration } from './ladder.js'
+import { dropVectorIndex } from './sqlStore.js'
 import { scheduleBackfillPaidSources } from '../paid-data/backfill.js'
 
 const schema = { sessions, messages, runs, runSteps, toolCalls, compactionCheckpoints, skillProposals }
@@ -189,6 +190,9 @@ const SKILL_PROPOSAL_MODEL_COLUMNS = ['connection_id TEXT', 'provider TEXT', 'mo
 
 const MESSAGE_AUTHOR_COLUMNS = ['author_id TEXT', 'author_name TEXT']
 
+// Who sent a message in its author's name: the Chief of Staff answering a coworker's card for them.
+const MESSAGE_AUTHOR_VIA_COLUMNS = ['author_via TEXT']
+
 // What a step wrote into the prompt cache and what it cost: the two numbers that tell whether a
 // turn reused the one before it, which the run row cannot say.
 const RUN_STEP_CACHE_COST_COLUMNS = ['cache_write_tokens INTEGER', 'cost_micros INTEGER']
@@ -223,6 +227,73 @@ CREATE TABLE IF NOT EXISTS paid_keys (
 );
 `
 
+// The jobs this coworker started on a linked computer: the conversation their end wakes, once.
+const REMOTE_JOBS_DDL = `
+CREATE TABLE IF NOT EXISTS remote_jobs (
+    id TEXT PRIMARY KEY,
+    computer_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    command TEXT NOT NULL,
+    label TEXT,
+    author TEXT,
+    state TEXT NOT NULL,
+    exit_code INTEGER,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    woke_at TEXT
+);
+CREATE INDEX IF NOT EXISTS remote_jobs_session_idx ON remote_jobs(session_id);
+`
+
+// The people who wrote in this box's chats, kept in the foreman's own file: the hub names them on each
+// message, and the Chief of Staff reads from here the hour of their day and when they last came by.
+const MEMBERS_DDL = `
+CREATE TABLE IF NOT EXISTS members (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    timezone TEXT,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL
+);
+`
+
+// The audit log of the workspace, kept in the Chief of Staff's file like the members: who changed a
+// role, approved an action, published a page, touched the Vault or a soul. Rows are only ever added.
+const AUDIT_EVENTS_DDL = `
+CREATE TABLE IF NOT EXISTS audit_events (
+    id TEXT PRIMARY KEY,
+    at TEXT NOT NULL,
+    action TEXT NOT NULL,
+    actor_kind TEXT NOT NULL,
+    actor_id TEXT,
+    actor_name TEXT,
+    actor_email TEXT,
+    target TEXT NOT NULL,
+    before TEXT,
+    after TEXT,
+    box TEXT,
+    source TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_events_at_idx ON audit_events (at);
+`
+
+// What each member asked the Chief of Staff to keep in every one of their conversations.
+const MEMBER_INSTRUCTIONS_COLUMNS = ['instructions TEXT']
+
+// What a check-in of the Chief of Staff made of its run, beside the run it was.
+const RUN_CHECKIN_COLUMNS = ['checkin_json TEXT']
+
+// Who started a run: a person, another coworker, a schedule, a webhook... `starter_id` is the
+// person's or the calling coworker's id, or the slug of the schedule or webhook. Null on the runs
+// from before this step, which the usage dashboard shows as not recorded.
+const RUN_STARTER_COLUMNS = ['starter_kind TEXT', 'starter_id TEXT']
+
+// What a script routine's run ended with: its exit code and the end of what it printed.
+const RUN_SCRIPT_COLUMNS = ['exit_code INTEGER', 'script_output TEXT']
+
+// The run of a script routine a job on a linked computer is: that run has no conversation to find it by.
+const REMOTE_JOB_RUN_COLUMNS = ['run_id TEXT']
+
 // A schema change is a new step at the end, never an edit to a shipped one: see `db/ladder.ts`.
 export const SYSTEM_DB_MIGRATIONS: SqliteMigration[] = [
     {
@@ -255,6 +326,80 @@ export const SYSTEM_DB_MIGRATIONS: SqliteMigration[] = [
         id: 'paid-sources',
         up: async client => {
             await client.executeMultiple(PAID_SOURCES_DDL)
+        },
+    },
+    {
+        version: 5,
+        id: 'remote-jobs',
+        up: async client => {
+            await client.executeMultiple(REMOTE_JOBS_DDL)
+        },
+    },
+    {
+        version: 6,
+        id: 'members',
+        up: async client => {
+            await client.executeMultiple(MEMBERS_DDL)
+        },
+    },
+    {
+        version: 7,
+        id: 'run-checkin',
+        up: async client => {
+            await ensureColumns(client, 'runs', RUN_CHECKIN_COLUMNS)
+        },
+    },
+    {
+        version: 8,
+        id: 'message-author-via',
+        up: async client => {
+            await ensureColumns(client, 'messages', MESSAGE_AUTHOR_VIA_COLUMNS)
+        },
+    },
+    {
+        version: 9,
+        id: 'run-starter',
+        up: async client => {
+            await ensureColumns(client, 'runs', RUN_STARTER_COLUMNS)
+        },
+    },
+    {
+        version: 10,
+        id: 'script-run-result',
+        up: async client => {
+            await ensureColumns(client, 'runs', RUN_SCRIPT_COLUMNS)
+            await ensureColumns(client, 'remote_jobs', REMOTE_JOB_RUN_COLUMNS)
+        },
+    },
+    {
+        version: 11,
+        id: 'member-instructions',
+        up: async client => {
+            await ensureColumns(client, 'members', MEMBER_INSTRUCTIONS_COLUMNS)
+        },
+    },
+    {
+        // Same reason as brain.db step 4: the vector index weighed about 40 times the memories it
+        // indexed, and comparing the query with each embedding is exact and fast at this size. An
+        // older engine opening the file afterwards recalls by keywords only.
+        version: 12,
+        id: 'drop-memory-vector-index',
+        up: client => dropVectorIndex(client, 'memories_vec_idx'),
+    },
+    {
+        // A conversation is read a page of turns at a time, backwards from its end: without the time
+        // in the index, every page sorted all the messages of the conversation first.
+        version: 13,
+        id: 'message-session-time-index',
+        up: async client => {
+            await client.execute('CREATE INDEX IF NOT EXISTS messages_session_time_idx ON messages(session_id, created_at)')
+        },
+    },
+    {
+        version: 14,
+        id: 'audit-events',
+        up: async client => {
+            await client.executeMultiple(AUDIT_EVENTS_DDL)
         },
     },
 ]

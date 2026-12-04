@@ -1,10 +1,10 @@
+import { RERUN_BRAND } from '@rerun/contracts'
 import { describe, expect, it, vi } from 'vitest'
 
-import { BILLING_ENABLED } from '@rerun/cloud/billing'
 
 vi.mock('server-only', () => ({}))
 
-const { MOBILE_APP_BLOCK, foremanEngineInstructions, foremanSystemPrompt } = await import('./prompt')
+const { firstCoworkersOffer, foremanEngineInstructions } = await import('./prompt')
 import type { ForemanPlan, ForemanState } from './phase'
 
 const ASKED = 'Je cherche un worker capable de trouver des décisionnaires capables de me recruter en alternance'
@@ -16,7 +16,6 @@ const PLAN: ForemanPlan = { title: 'Your first coworker for finding an apprentic
 function stateWith(patch: Partial<ForemanState>): ForemanState {
     return {
         phase: 'companion',
-        intent: null,
         answers: {},
         foreman: { profileAt: 'then', useCases: ['Trouver de nouveaux clients'], needs: [{ job: 'Trouver de nouveaux clients', pain: 'Je ne sais pas où trouver les décideurs' }] },
         onboardingCompletedAt: 'then',
@@ -25,7 +24,6 @@ function stateWith(patch: Partial<ForemanState>): ForemanState {
         entitled: true,
         trialSpent: false,
         trialNeedsCard: true,
-        priceArm: '49',
         client: 'web',
         workspaceName: "Nico's workspace",
         workspacePlan: 'base',
@@ -76,15 +74,72 @@ describe('foremanEngineInstructions on the turn the welcome page leaves owed', (
     it('has the Chief of Staff speak first, about them, offering the starter pack of their line of work', () => {
         const instructions = foremanEngineInstructions(welcomed, { greeting: true })
         expect(instructions).toContain('[[foreman:start]]')
-        expect(instructions).toContain('as Nico')
+        expect(instructions).toContain('as Nico, unless their own instructions to you say otherwise')
         expect(instructions).toContain('template sales-development-rep')
         expect(instructions).toContain('Company: Acme - https://acme.com')
         expect(instructions).toContain('ask_user')
     })
 
-    it('guesses their language from the browser for the words said before they wrote any', () => {
-        expect(foremanEngineInstructions({ ...welcomed, foreman: {} }, { greeting: true })).toContain('Their browser is set to fr')
-        expect(foremanEngineInstructions({ ...welcomed, foreman: {} })).not.toContain('Their browser is set to')
+    describe('and nobody asked for their website yet', () => {
+        const arrived = stateWith({ foreman: {}, answers: { industry: 'saas' } })
+        const asked = (answers: ForemanState['answers']) => stateWith({ foreman: {}, answers: { ...answers, onboarding: { ...answers.onboarding, greetPending: false } } })
+
+        it('asks for it first, and offers no coworker before the answer', () => {
+            const instructions = foremanEngineInstructions(arrived, { greeting: true })
+            expect(instructions).toContain('the address of their company website')
+            expect(instructions).not.toContain('template sales-development-rep')
+        })
+
+        it('keeps knowing what the answer is for on the turn it comes back on', () => {
+            expect(foremanEngineInstructions(asked({ industry: 'saas' }))).toContain('call save_company_website')
+        })
+
+        it('lets go of it once it has one, they have none, or a coworker is at work', () => {
+            expect(foremanEngineInstructions(asked({ company_url: 'https://acme.com' }))).not.toContain('save_company_website')
+            expect(foremanEngineInstructions(asked({ onboarding: { siteSkipped: true } }))).not.toContain('save_company_website')
+            expect(foremanEngineInstructions({ ...asked({}), agents: [{ id: 'a' }] as unknown as ForemanState['agents'] })).not.toContain('the first thing you asked them')
+        })
+
+        it('never asks someone here for themselves, and offers what suits them', () => {
+            const instructions = foremanEngineInstructions(stateWith({ foreman: {}, answers: { industry: 'productivity', onboarding: { sector: 'student' } } }), { greeting: true })
+            expect(instructions).not.toContain('company website')
+            expect(instructions).toContain('Keep my coursework on track')
+            expect(instructions).toContain('Line of work: Student, no company')
+            expect(instructions).not.toContain('Industry: productivity')
+            expect(instructions).not.toContain('what you understood of their company')
+        })
+
+        it('never asks whoever was asked by the app, nor a member', () => {
+            expect(foremanEngineInstructions(stateWith({ foreman: {}, answers: { industry: 'saas', onboarding: { siteSkipped: true } } }), { greeting: true })).toContain('template sales-development-rep')
+            expect(foremanEngineInstructions({ ...asked({}), isMember: true })).not.toContain('save_company_website')
+        })
+    })
+
+    it('writes in the language the app is shown in on the turns the app opens', () => {
+        expect(foremanEngineInstructions({ ...welcomed, foreman: {} }, { greeting: true })).toContain('write in fr, the language the app is shown to them in')
+        expect(foremanEngineInstructions({ ...welcomed, foreman: {} })).toContain('write in fr, the language the app is shown to them in')
+        expect(foremanEngineInstructions({ ...welcomed, foreman: {}, language: null })).not.toContain('the language the app is shown to them in')
+    })
+
+    // RER-463 review: said beside a message they typed in English, the French of the app won one time in two.
+    it('never names the app language on a turn they typed themselves', () => {
+        const typed = foremanEngineInstructions({ ...welcomed, foreman: {} }, { typed: true })
+        expect(typed).toContain('They typed this message themselves: answer in its language')
+        expect(typed).not.toContain('write in fr')
+        expect(typed).not.toContain('the language the app is shown to them in')
+    })
+
+    it('says the card frame tells no language on every turn the app opens, a settled language or not', () => {
+        const frame = 'that frame never tells their language'
+        expect(foremanEngineInstructions({ ...welcomed, foreman: {} })).toContain(frame)
+        expect(foremanEngineInstructions({ ...welcomed, foreman: { language: 'Spanish' } })).toContain(frame)
+        expect(foremanEngineInstructions({ ...welcomed, foreman: { language: 'Spanish' } }, { typed: true })).not.toContain(frame)
+        expect(foremanEngineInstructions({ ...welcomed, foreman: {} }, { typed: true })).not.toContain(frame)
+    })
+
+    // The starter pack's promises are English: copied as they are, the card's options stayed English.
+    it('has the starter pack offered in the language of the conversation', () => {
+        expect(firstCoworkersOffer({ industry: 'saas' })).toContain('write each option in the language of the conversation')
     })
 
     it('says nothing of a greeting on every other turn', () => {
@@ -92,45 +147,51 @@ describe('foremanEngineInstructions on the turn the welcome page leaves owed', (
     })
 })
 
-describe('foremanSystemPrompt', () => {
-    it('leaves the agreed plan to the engine: on the hub the card is still being decided', () => {
-        expect(foremanSystemPrompt(stateWith({ phase: 'trial', entitled: false, foreman: { ...stateWith({}).foreman, plan: PLAN } }))).not.toContain('agreed on during onboarding')
+describe('foremanEngineInstructions and its name', () => {
+    it('stays the Chief of Staff and offers an admin, once, to give it a name, until it has one', () => {
+        const text = foremanEngineInstructions(stateWith({}))
+        expect(text).toContain('You are called the Chief of Staff and have no other name yet')
+        expect(text).toMatch(/call set_name/)
+        expect(text).toMatch(/never ask twice/)
+    })
+
+    it('introduces itself under the name it was given, and stops asking for one', () => {
+        const text = foremanEngineInstructions(stateWith({ foreman: { profileAt: 'then', name: 'Max' } }))
+        expect(text).toContain('You are called Max, the name the user gave you')
+        expect(text).not.toMatch(/call set_name/)
+    })
+
+    it('never asks a member for a name they could not give it', () => {
+        expect(foremanEngineInstructions(stateWith({ isMember: true }))).not.toMatch(/call set_name/)
     })
 })
 
-describe('foremanSystemPrompt in the app', () => {
-    const PRICE = /\$\d|a month|card required|free trial|Start free trial|Talk to the team/i
-
-    it.each(['ios', 'android'] as const)('keeps every price, card and trial out of the plan and trial steps on %s', client => {
-        for (const phase of ['plan', 'trial'] as const) {
-            for (const trialSpent of [false, true]) {
-                const prompt = foremanSystemPrompt(stateWith({ phase, entitled: false, trialSpent, client, foreman: { ...stateWith({}).foreman, plan: PLAN } }))
-                expect(prompt).toContain(MOBILE_APP_BLOCK)
-                expect(prompt).toContain('They are in the Rerun mobile app.')
-                expect(prompt).not.toMatch(PRICE)
-            }
-        }
+describe('foremanEngineInstructions and the getting-started checklist', () => {
+    it('leads an admin to the next step of a checklist still under way', () => {
+        const text = foremanEngineInstructions(stateWith({ gettingStarted: { phone: null, first_agent: true, ai_provider: false, invite: false, schedule: false, payment_method: false } }))
+        expect(text).toContain('The next step: plug in their own AI subscription')
     })
 
-    it.each(['ios', 'android'] as const)('leaves the build to the button of the app at the plan step on %s', client => {
-        const prompt = foremanSystemPrompt(stateWith({ phase: 'plan', entitled: false, client, onboardingCompletedAt: null }))
-        expect(prompt).toContain('the app asks them to start the build')
-        expect(prompt).not.toContain('the app puts the free trial in front of them')
+    it('leads past the AI subscription once they said "Not now" to the plan card', () => {
+        const text = foremanEngineInstructions(stateWith({ foreman: { subscriptionOffer: { declined: ['first_coworker'] } }, gettingStarted: { phone: null, first_agent: true, ai_provider: false, invite: false, schedule: false, payment_method: false } }), { planCard: true })
+        expect(text).toContain('The next step: invite a teammate')
+        expect(text).not.toContain('offer_subscription')
     })
 
-    it.skipIf(!BILLING_ENABLED).each(['ios', 'android'] as const)('sends a spent trial to the web on %s, and anything else back to the button', client => {
-        expect(foremanSystemPrompt(stateWith({ phase: 'trial', entitled: false, trialSpent: true, client }))).toContain('finish setting it up at rerun.build')
-        expect(foremanSystemPrompt(stateWith({ phase: 'trial', entitled: false, trialSpent: false, client }))).toContain('"Build my team" button right under your reply tries again')
+    it('hands over the one relaunch of the plan card when the hub says it is due, only where the card is drawn', () => {
+        expect(foremanEngineInstructions(stateWith({ subscriptionRelaunch: true }), { planCard: true })).toContain('call offer_subscription with moment low_credit')
+        expect(foremanEngineInstructions(stateWith({}), { planCard: true })).not.toContain('moment low_credit')
+        expect(foremanEngineInstructions(stateWith({ subscriptionRelaunch: true }))).not.toContain('offer_subscription')
     })
 
-    it('says nothing of the mobile app on the web', () => {
-        const prompt = foremanSystemPrompt(stateWith({ phase: 'plan', entitled: false, client: 'web', onboardingCompletedAt: null }))
-        expect(prompt).not.toContain(MOBILE_APP_BLOCK)
-        expect(prompt).toContain('the app puts the free trial in front of them')
+    it('names the brand of an organization in the checklist and the relaunch, never Rerun', () => {
+        const brand = { ...RERUN_BRAND, organizationId: 'org-nordlys', name: 'Nordlys' }
+        const text = foremanEngineInstructions(stateWith({ brand, subscriptionRelaunch: true, gettingStarted: { phone: null, first_agent: false, ai_provider: false, invite: false, schedule: false, payment_method: false } }), { planCard: true })
+        expect(text).toContain('their Nordlys credit')
+        expect(text).not.toContain('Rerun credit')
     })
 
-    it.skipIf(!BILLING_ENABLED)('still quotes the price on the web', () => {
-        expect(foremanSystemPrompt(stateWith({ phase: 'trial', entitled: false, client: 'web' }))).toMatch(/\$49 a month/)
-        expect(foremanSystemPrompt(stateWith({ phase: 'trial', entitled: false, client: 'web' }))).not.toContain('mobile app')
+    it('says nothing of a checklist it was not handed', () => {
+        expect(foremanEngineInstructions(stateWith({}))).not.toContain('getting started')
     })
 })

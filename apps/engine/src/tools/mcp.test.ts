@@ -9,7 +9,9 @@ process.env.RERUN_LOG_LEVEL = 'fatal'
 process.env.RERUN_HUB_BASE_URL = 'https://hub.example'
 
 type FakeTransport = { kind: 'stdio' | 'sse' | 'http'; target: string; options: unknown }
-type Behaviour = { connectError?: string; connectCode?: number; closeError?: string; hang?: boolean; tools?: Array<{ name: string; description?: string; inputSchema?: unknown }> }
+type FakeTool = { name: string; description?: string; inputSchema?: unknown }
+// `pages` maps a cursor ('' for the first call) to the page a paginating server answers.
+type Behaviour = { connectError?: string; connectCode?: number; connectCause?: string; closeError?: string; hang?: boolean; tools?: FakeTool[]; pages?: Record<string, { tools: FakeTool[]; nextCursor?: string }> }
 
 const mcp = vi.hoisted(() => ({
     transports: [] as FakeTransport[],
@@ -49,14 +51,16 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
             this.target = transport.target
             const behaviour = mcp.behaviours.get(this.target)
             if (behaviour?.hang) await new Promise(resolve => setTimeout(resolve, 50))
-            if (behaviour?.connectError) throw Object.assign(new Error(behaviour.connectError), behaviour.connectCode ? { code: behaviour.connectCode } : {})
+            if (behaviour?.connectError) throw Object.assign(new Error(behaviour.connectError), behaviour.connectCode ? { code: behaviour.connectCode } : {}, behaviour.connectCause ? { cause: { code: behaviour.connectCause } } : {})
         }
-        async listTools() {
-            return { tools: mcp.behaviours.get(this.target)?.tools ?? [] }
+        async listTools(params?: { cursor?: string }) {
+            const behaviour = mcp.behaviours.get(this.target)
+            if (behaviour?.pages) return behaviour.pages[params?.cursor ?? '']!
+            return { tools: behaviour?.tools ?? [] }
         }
-        async callTool(request: { name: string; arguments: unknown }) {
-            mcp.calls.push({ target: this.target, ...request })
-            return { content: [{ type: 'text', text: `${request.name} ran` }] }
+        async request({ params }: { params: { name: string; arguments: unknown } }) {
+            mcp.calls.push({ target: this.target, ...params })
+            return { content: [{ type: 'text', text: `${params.name} ran` }] }
         }
         async close() {
             mcp.closed.push(this.target)
@@ -202,7 +206,7 @@ describe('pooled MCP tools', () => {
         const stdio = byTarget.node.options as { command: string; args: string[]; env: Record<string, string>; cwd: string }
         expect(stdio.args).toEqual(['srv.js'])
         expect(stdio.cwd).toBe(workspaceDir('mcp-agent'))
-        expect(stdio.env).toMatchObject({ TOKEN: 't', AGENT_KEY: 'a', PATH: process.env.PATH, HOME: process.env.HOME, RERUN_WORKSPACE: workspaceDir('mcp-agent') })
+        expect(stdio.env).toMatchObject({ TOKEN: 't', AGENT_KEY: 'a', PATH: expect.stringContaining(process.env.PATH!), HOME: process.env.HOME, RERUN_WORKSPACE: workspaceDir('mcp-agent') })
         expect(stdio.env.MCP_TEST_INHERITED).toBeUndefined()
         expect(stdio.env).not.toHaveProperty('RERUN_API_KEY')
         expect(stdio.env).not.toHaveProperty('RERUN_DATA_DIR')
@@ -250,6 +254,27 @@ describe('probeMcp', () => {
         expect(mcp.closed).toEqual(['https://ok.example/mcp'])
     })
 
+    it('reads every page of a server that splits its tool list', async () => {
+        mcp.behaviours.set('https://paged.example/mcp', {
+            pages: {
+                '': { tools: [{ name: 'agents_list' }], nextCursor: 'p2' },
+                p2: { tools: [{ name: 'account_get_usage' }], nextCursor: 'p3' },
+                p3: { tools: [{ name: 'creative_generate_speech' }, { name: 'creative_list_voices' }] },
+            },
+        })
+        expect((await probeMcp('mcp-agent', server({ name: 'paged', url: 'https://paged.example/mcp' }), {}, { spawn })).toolNames).toEqual(['agents_list', 'account_get_usage', 'creative_generate_speech', 'creative_list_voices'])
+    })
+
+    it('stops reading when a server hands back a cursor it already gave', async () => {
+        mcp.behaviours.set('https://looping.example/mcp', {
+            pages: {
+                '': { tools: [{ name: 'a' }], nextCursor: 'again' },
+                again: { tools: [{ name: 'b' }], nextCursor: 'again' },
+            },
+        })
+        expect((await probeMcp('mcp-agent', server({ name: 'looping', url: 'https://looping.example/mcp' }), {}, { spawn })).toolNames).toEqual(['a', 'b'])
+    })
+
     it('reports the connection error with the transport it tried', async () => {
         mcp.behaviours.set('https://no.example/sse', { connectError: 'HTTP 401 Unauthorized' })
         expect(await probeMcp('mcp-agent', server({ name: 'no', url: 'https://no.example/sse' }), {}, { spawn })).toEqual({ ok: false, transport: 'sse', toolNames: [], error: 'HTTP 401 Unauthorized' })
@@ -275,6 +300,11 @@ describe('probeMcp', () => {
     it('names the HTTP status the SDK keeps out of its message, so a bare 401 reads as a sign-in', async () => {
         mcp.behaviours.set('https://linear.example/mcp', { connectError: 'Streamable HTTP error: Error POSTing to endpoint: ', connectCode: 401 })
         expect((await probeMcp('mcp-agent', server({ name: 'linear', url: 'https://linear.example/mcp' }), {}, { spawn })).error).toBe('Streamable HTTP error: Error POSTing to endpoint: (HTTP 401)')
+    })
+
+    it('names why fetch failed, which only its cause tells', async () => {
+        mcp.behaviours.set('https://nowhere.example/mcp', { connectError: 'fetch failed', connectCause: 'ENOTFOUND' })
+        expect((await probeMcp('mcp-agent', server({ name: 'nowhere', url: 'https://nowhere.example/mcp' }), {}, { spawn })).error).toBe('fetch failed (ENOTFOUND)')
     })
 
     it('reports a server with nothing to dial', async () => {

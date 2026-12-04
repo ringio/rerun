@@ -3,9 +3,18 @@ title: "Install a template"
 description: "Start from a coworker that already works instead of a blank prompt."
 ---
 
+import { Shot } from '/snippets/media.jsx'
+
 A template is a packaged coworker setup: its prompt, its skills, its scheduled tasks and webhooks, the apps it needs, the files it works from and its own database. Installing one recreates all of that in your own workspace.
 
 Browse them on [rerun.build/templates](https://rerun.build/templates), or in the **Template library** inside the app.
+
+The library opens on **Discover** and has two lists:
+
+- **Coworkers**: the complete roles, like Software Developer or HR Manager.
+- **Use cases**: the concrete tasks they do, taken from their skills. Each one names the coworker that does it, and installing it installs that coworker's template.
+
+Both lists narrow by category, by app with the **App** filter, and with the search.
 
 ## What comes with a template
 
@@ -22,6 +31,8 @@ A template ships the shape of a working coworker, never the author's account. Cr
 
 ## Install one
 
+<Shot src="/images/templates/install/template-detail" alt="A template opened in the library: its coworkers, the use cases of each one, its price, apps and setup time, what it does, and the apps it needs" />
+
 <Steps>
   <Step title="Pick it">
     From the library in the app, or from the marketplace page. A template can carry several coworkers that work together.
@@ -30,7 +41,7 @@ A template ships the shape of a working coworker, never the author's account. Cr
     On Rerun Cloud, installing a template needs an active plan. Without one, the button starts your free trial first (**Start free trial & install**), or a subscription if your trial is used.
   </Step>
   <Step title="Place the coworkers">
-    The board switches to placement mode: tap a tile for each coworker. If you have no Box yet, Rerun draws one for you. The install runs once the last coworker is placed. In the simple view, the coworkers go straight into your Box, or into the one you pick if you manage several.
+    The board switches to placement mode: tap a free spot in a Box for each coworker. A tap outside a Box or on another coworker places nothing and says so. If you have no Box yet, Rerun draws one for you. The install runs once the last coworker is placed. In the classic view, the coworkers go straight into your Box, or into the one you pick if you manage several. A workspace without a Box yet places them on the board, then goes back to the classic view.
   </Step>
   <Step title="Run the guided setup">
     Most templates need to be connected to your own accounts, so the coworker's chat opens on a setup card instead of a message box.

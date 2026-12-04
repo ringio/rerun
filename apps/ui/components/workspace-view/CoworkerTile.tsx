@@ -1,8 +1,9 @@
 'use client'
 
 import { shortRelativeTime } from '@rerun/i18n/format'
-import { coworkerLine } from '@rerun/contracts'
+import { agentKindPolicy, coworkerLine } from '@rerun/contracts'
 import { AgentBuddy } from '@rerun/ui/iso-grid'
+import { StatusDot, type StatusDotTone } from '@rerun/ui/primitives'
 import { useLocale, useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 
@@ -10,10 +11,11 @@ import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TooltipDisabledReason, TooltipLabeled } from '@/components/ui/tooltip'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { useCanManageAgent, useManageableSpaceIds } from '@/hooks/useBoxAccess'
 import { useBoxManageReason } from '@/hooks/useBoxManageReason'
 import type { IsoAgent } from '@/lib/board/types'
-import { ArrowRightIcon, CopyPlusIcon, EllipsisIcon, MessageCircle, PanelRightIcon, PlusIcon, StarIcon } from '@/lib/icons'
+import { ArrowRightIcon, CopyPlusIcon, EllipsisIcon, MessageCircle, PanelRightIcon, PlusIcon, StarIcon, Trash2Icon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { useBoardStore } from '@/stores/board.store'
 import type { CoworkerPreview } from '@/stores/coworker-previews.store'
@@ -24,8 +26,10 @@ export type CoworkerTileActions = {
     onNewConversation?: () => void
     onAllConversations?: () => void
     onOpenCard?: () => void
-    onDuplicate: () => void
-    onMoveToBox: (spaceId: string) => void
+    // Absent for a coworker whose kind is never copied, moved between Boxes or deleted.
+    onDuplicate?: () => void
+    onMoveToBox?: (spaceId: string) => void
+    onDelete?: () => void
     // On the phone's list, where a coworker is pinned to the top.
     pin?: { pinned: boolean; onToggle: () => void }
 }
@@ -42,10 +46,12 @@ type CoworkerTileProps = {
     actions: CoworkerTileActions
     // `large`: the phone's list, at the sizes of the iOS and Android app.
     size?: 'compact' | 'large'
+    // Who it is, when its kind is not drawn as a buddy (the Chief of Staff's orb), at the tile's size.
+    avatar?: (size: number) => ReactNode
 }
 
 /** One coworker in the Simple view's list: its buddy, its name, when it last spoke, and one line of where it stands. */
-export function CoworkerTile({ agent, preview, viewerId, selected, unseen, onOpen, actions, size = 'compact' }: CoworkerTileProps) {
+export function CoworkerTile({ agent, preview, viewerId, selected, unseen, onOpen, actions, size = 'compact', avatar }: CoworkerTileProps) {
     const t = useTranslations('workspaceView')
     const locale = useLocale()
     const paused = !!agent.disabledAt
@@ -57,16 +63,16 @@ export function CoworkerTile({ agent, preview, viewerId, selected, unseen, onOpe
     return (
         <TileMenu agent={agent} actions={actions}>
             <div className={cn('group relative flex items-center rounded-lg transition-colors', selected ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/60')}>
-                <button type="button" onClick={onOpen} aria-current={selected ? 'true' : undefined} className={cn('flex min-w-0 flex-1 items-center text-left', large ? 'gap-4 py-[17px] pr-12 pl-5' : 'gap-2.5 py-2 pr-1 pl-2')}>
-                    <AgentBuddy agentId={agent.id} mood={paused ? 'asleep' : 'idle'} size={large ? 48 : 32} facing="right" className="shrink-0" />
+                <button type="button" onClick={onOpen} aria-current={selected ? 'true' : undefined} className={cn('flex min-w-0 flex-1 items-center text-start', large ? 'gap-4 py-[17px] pe-12 ps-5' : 'gap-3 py-2.5 pe-1 ps-2')}>
+                    {avatar ? <span className="flex shrink-0 items-center justify-center">{avatar(large ? 48 : 36)}</span> : <AgentBuddy agentId={agent.id} mood={paused ? 'asleep' : 'idle'} size={large ? 48 : 36} facing="right" className="shrink-0" />}
                     <span className={cn('min-w-0 flex-1', large && 'space-y-1')}>
                         <span className="flex items-baseline gap-2">
-                            <span className={cn('min-w-0 flex-1 truncate', large ? 'text-[17px] leading-[22px] font-semibold' : 'text-sm font-medium')}>{agent.name}</span>
+                            <span className={cn('min-w-0 flex-1 truncate', large ? 'text-[17px] leading-[22px] font-semibold' : 'text-[15px] leading-5 font-medium')}>{agent.name}</span>
                             {preview && <span className={cn('shrink-0 tabular-nums group-hover:invisible group-focus-within:invisible', large ? 'text-[15px] text-muted-foreground/60' : 'text-[11px] text-muted-foreground [@media(hover:none)]:invisible')}>{shortRelativeTime(preview.updatedAt, locale)}</span>}
                         </span>
                         <span className="flex items-center gap-2">
-                            <span className={cn('min-w-0 flex-1 truncate text-muted-foreground', large ? 'text-[15px] leading-5' : 'text-xs')}>{line.text || '\u00a0'}</span>
-                            <StatusDot status={paused ? 'paused' : agent.status} unseen={unseen} />
+                            <span className={cn('min-w-0 flex-1 truncate text-muted-foreground', large ? 'text-[15px] leading-5' : 'text-[13px] leading-[18px]')}>{line.text || '\u00a0'}</span>
+                            <CoworkerStatusDot status={paused ? 'paused' : agent.status} unseen={unseen} />
                         </span>
                     </span>
                 </button>
@@ -78,28 +84,25 @@ export function CoworkerTile({ agent, preview, viewerId, selected, unseen, onOpe
 
 type DotStatus = IsoAgent['status'] | 'paused'
 
-const DOT: Record<DotStatus, { className: string; label: 'line.working' | 'line.waiting' | 'line.error' | 'line.asleep' | 'line.paused' } | null> = {
-    working: { className: 'bg-emerald-500', label: 'line.working' },
-    waiting_human: { className: 'bg-orange-400', label: 'line.waiting' },
-    error: { className: 'bg-destructive', label: 'line.error' },
-    offline: { className: 'bg-muted-foreground/40', label: 'line.asleep' },
-    paused: { className: 'bg-muted-foreground/40', label: 'line.paused' },
+const DOT: Record<DotStatus, { tone: StatusDotTone; label: 'line.working' | 'line.waiting' | 'line.error' | 'line.asleep' | 'line.paused' } | null> = {
+    working: { tone: 'success', label: 'line.working' },
+    waiting_human: { tone: 'attention', label: 'line.waiting' },
+    error: { tone: 'destructive', label: 'line.error' },
+    offline: { tone: 'muted', label: 'line.asleep' },
+    paused: { tone: 'muted', label: 'line.paused' },
     idle: null,
 }
 
 // Where the coworker stands, in a dot. A run nobody has opened yet shows while it does nothing: at
 // rest, and in front of the grey of one asleep or paused.
-function StatusDot({ status, unseen }: { status: DotStatus; unseen: boolean }) {
+function CoworkerStatusDot({ status, unseen }: { status: DotStatus; unseen: boolean }) {
     const t = useTranslations('workspaceView')
     const dot = unseen && (status === 'offline' || status === 'paused') ? null : DOT[status]
-    if (!dot) return unseen ? <span className="size-2 shrink-0 rounded-full bg-brand" /> : null
+    if (!dot) return unseen ? <StatusDot tone="brand" /> : null
     const label = t(dot.label)
     return (
         <TooltipLabeled label={label}>
-            <span role="img" aria-label={label} className="relative flex size-2 shrink-0">
-                {status === 'working' && <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/70" />}
-                <span className={cn('relative size-2 rounded-full', dot.className)} />
-            </span>
+            <StatusDot tone={dot.tone} pulse={status === 'working'} label={label} />
         </TooltipLabeled>
     )
 }
@@ -125,6 +128,12 @@ function TileItems({ agent, actions, kit: { Item, Separator, Sub, SubTrigger, Su
     const manageable = useManageableSpaceIds()
     const otherBoxes = spaces.filter(space => space.id !== agent.spaceId && manageable.has(space.id))
     const reason = canManage ? undefined : manageReason
+    const policy = agentKindPolicy(agent.kind ?? 'coworker')
+    const createCoworkers = useWorkspaceFeature('createCoworkers')
+    const duplicable = policy.duplicable && createCoworkers && !!actions.onDuplicate
+    const onMoveToBox = policy.onBoard ? actions.onMoveToBox : undefined
+    const movable = !!onMoveToBox
+    const deletable = policy.deletable && createCoworkers && !!actions.onDelete
     return (
         <>
             {actions.onNewConversation && (
@@ -151,32 +160,47 @@ function TileItems({ agent, actions, kit: { Item, Separator, Sub, SubTrigger, Su
                     {actions.pin.pinned ? t('unpin') : t('pin')}
                 </Item>
             )}
-            <Separator />
-            <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
-                <Item disabled={!canManage} onSelect={actions.onDuplicate} className="w-full gap-2 whitespace-nowrap">
-                    <CopyPlusIcon className="size-4" />
-                    {tMenu('duplicate')}
-                </Item>
-            </TooltipDisabledReason>
-            <Sub>
+            {(duplicable || movable) && <Separator />}
+            {duplicable && (
                 <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
-                    <SubTrigger disabled={!canManage} className="w-full gap-2 whitespace-nowrap">
-                        <ArrowRightIcon className="size-4" />
-                        {tMenu('moveToBox')}
-                    </SubTrigger>
+                    <Item disabled={!canManage} onSelect={actions.onDuplicate} className="w-full gap-2 whitespace-nowrap">
+                        <CopyPlusIcon className="size-4" />
+                        {tMenu('duplicate')}
+                    </Item>
                 </TooltipDisabledReason>
-                <SubContent>
-                    {otherBoxes.length === 0 ? (
-                        <Item disabled>{tMenu('noOtherBox')}</Item>
-                    ) : (
-                        otherBoxes.map(space => (
-                            <Item key={space.id} className="max-w-56 truncate" onSelect={() => actions.onMoveToBox(space.id)}>
-                                {space.name?.trim() || tMenu('untitledBox')}
-                            </Item>
-                        ))
-                    )}
-                </SubContent>
-            </Sub>
+            )}
+            {movable && (
+                <Sub>
+                    <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
+                        <SubTrigger disabled={!canManage} className="w-full gap-2 whitespace-nowrap">
+                            <ArrowRightIcon className="size-4" />
+                            {tMenu('moveToBox')}
+                        </SubTrigger>
+                    </TooltipDisabledReason>
+                    <SubContent>
+                        {otherBoxes.length === 0 ? (
+                            <Item disabled>{tMenu('noOtherBox')}</Item>
+                        ) : (
+                            otherBoxes.map(space => (
+                                <Item key={space.id} className="max-w-56 truncate" onSelect={() => onMoveToBox(space.id)}>
+                                    {space.name?.trim() || tMenu('untitledBox')}
+                                </Item>
+                            ))
+                        )}
+                    </SubContent>
+                </Sub>
+            )}
+            {deletable && (
+                <>
+                    <Separator />
+                    <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
+                        <Item variant="destructive" disabled={!canManage} onSelect={actions.onDelete} className="w-full gap-2 whitespace-nowrap">
+                            <Trash2Icon className="size-4" />
+                            {tMenu('delete')}
+                        </Item>
+                    </TooltipDisabledReason>
+                </>
+            )}
         </>
     )
 }
@@ -203,7 +227,7 @@ function TileMoreMenu({ agent, actions, large }: { agent: IsoAgent; actions: Cow
                     variant="ghost"
                     size="icon-sm"
                     aria-label={t('more', { name: agent.name })}
-                    className={cn('absolute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100', large ? 'top-1/2 right-3 size-8 -translate-y-1/2' : 'top-1.5 right-1.5 size-6')}
+                    className={cn('absolute opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100', large ? 'top-1/2 end-3 size-8 -translate-y-1/2' : 'top-2 end-1.5 size-6')}
                 >
                     <EllipsisIcon className="size-3.5" />
                 </Button>

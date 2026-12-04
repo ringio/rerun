@@ -1,0 +1,46 @@
+{
+    "settings": {
+        "coworkersLanguage": "同事的語言",
+        "coworkersLanguageHint": "同事依排程或觸發條件自行工作時所使用的語言。",
+        "coworkersTimeZone": "同事的時區",
+        "coworkersTimeZoneHint": "同事所提供日期與時間的預設時區，也是新例行工作的預設時區。每個例行工作仍可選擇自己的時區。",
+        "fallbackName": "工作區",
+        "adminOnly": "只有管理員可以變更工作區設定",
+        "nameRequired": "請輸入名稱",
+        "nameTooLong": "請少於 {max} 個字元",
+        "title": "工作區設定",
+        "description": "您的工作區名稱和標誌，也就是團隊成員和受邀者看到的樣子。",
+        "uploadLogo": "上傳標誌",
+        "name": "名稱",
+        "namePlaceholder": "例如：Acme 股份有限公司",
+        "logoLink": "從網站或連結取得標誌",
+        "noLogoFound": "這個網址找不到標誌",
+        "pickIllustration": "或選擇一張插圖",
+        "showLess": "顯示較少",
+        "showAll": "顯示全部 {count} 張",
+        "illustrationOption": "插圖 {number}",
+        "delete": {
+            "title": "刪除這個工作區",
+            "description": "您的帳號和其他工作區會保留。",
+            "button": "刪除工作區",
+            "buttonShort": "刪除",
+            "openBilling": "開啟帳單",
+            "blocked": {
+                "organization": "這個工作區由您的組織管理。",
+                "member": "只有這個工作區的管理員可以刪除它。",
+                "only": "這是您唯一的工作區。請改為刪除您的帳號。",
+                "renews": "它的訂閱仍會續訂。請先取消。",
+                "busy": "仍有同事在執行中。請在停止後再試一次。"
+            }
+        }
+    },
+    "access": {
+        "paused": "請先訂閱以恢復您的工作區",
+        "restoring": "工作區還原後即可使用",
+        "paymentFailed": "請先更新付款方式以恢復您的工作區",
+        "sandboxArchived": "沙盒重新啟用後即可使用",
+        "sandboxNone": "專家沙盒沒有自己的設定",
+        "adminsOnly": "僅限管理員",
+        "sandboxSingleBox": "沙盒只能有一個 Box"
+    }
+}

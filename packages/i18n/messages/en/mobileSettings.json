@@ -12,6 +12,9 @@
         "coworkers": "Coworkers",
         "groupRecent": "Recent",
         "groupByBox": "By box",
+        "openLinksIn": "Open links in",
+        "linksBrowser": "Browser",
+        "linksRerun": "Rerun",
         "language": "Language",
         "notifications": "Notifications",
         "pushOff": "Push off",
@@ -46,6 +49,10 @@
             "silent": {
                 "name": "Finished tasks",
                 "description": "When a coworker finishes a task, without a sound."
+            },
+            "crew": {
+                "name": "Crew at work",
+                "description": "Who is at work and who needs you, kept at the top while it lasts."
             }
         },
         "scopeTitle": "Notify me about",
@@ -70,7 +77,7 @@
         },
         "email": {
             "label": "Email",
-            "footnote": "When it needs you while you are away. One email per incident, never one per run."
+            "footnote": "When it needs you while you are away. One email per incident, never more than 3 a day."
         },
         "perCoworker": {
             "title": "Per coworker",
@@ -114,6 +121,23 @@
             "tasksFailed": "Could not load its tasks. Try again in a moment.",
             "taskSwitch": "Notify me about {name}",
             "muted": "{name} is muted."
+        },
+        "actions": {
+            "approve": "Approve",
+            "deny": "Deny",
+            "answer": "Answer",
+            "reply": "Reply",
+            "open": "Open",
+            "replyPlaceholder": "Your answer",
+            "send": "Send"
+        },
+        "receipts": {
+            "approve": "Approved. {agent} is on it.",
+            "deny": "Declined. {agent} will not do it.",
+            "reply": "Sent. {agent} is on it.",
+            "failed": "Not sent: {reason}",
+            "signedOut": "Open Rerun to sign in again.",
+            "fallbackAgent": "Your coworker"
         }
     },
     "_context": {
@@ -125,6 +149,13 @@
         "preferences.server": "Settings row showing the self-hosted Rerun server the app is connected to.",
         "preferences.groupByBox": "Option of the Coworkers picker: the Home lists the coworkers grouped by Box.",
         "notifications.channels.messages.name": "Name of an Android notification channel, shown in the Android settings of the app: the pushes that ring.",
-        "notifications.channels.silent.name": "Name of an Android notification channel, shown in the Android settings of the app: the quiet pushes about a finished task."
+        "notifications.channels.silent.name": "Name of an Android notification channel, shown in the Android settings of the app: the quiet pushes about a finished task.",
+        "notifications.actions.approve": "Button under a push notification on the lock screen: approves what the coworker asked, after Face ID. Keep it short.",
+        "notifications.actions.answer": "Button under a push notification with a question from a coworker: opens a text field to answer it. Keep it short.",
+        "notifications.actions.reply": "Button under a push notification saying a coworker finished a task: opens a text field to send it a message. Keep it short.",
+        "notifications.receipts.approve": "Notification shown after the person approved from the lock screen. {agent} is the coworker name.",
+        "notifications.receipts.failed": "{reason} is the reason the hub gave, already translated.",
+        "preferences.linksBrowser": "Option of the \"Open links in\" setting: links open in the phone's own web browser (Safari, Chrome).",
+        "preferences.linksRerun": "Option of the \"Open links in\" setting: links open inside the Rerun app. Rerun is the product name, keep it."
     }
 }

@@ -1,25 +1,28 @@
-import { hitlKindOf, isSubRunLive, pairSubRuns, parseHitlReply, parseInstallMessage, parseScheduledRun, parseTriggerPayload, QUICK_REPLIES_TOOL, isToolPart, messageText, skillProposalIdOf, SUB_RUN_TOOL_NAMES, toolActivityOf, toolLabelOf, toolNameOf, type ConversationMessageMetadata, type MessageFeedbackRating, type PaidTurnSources, type TriggerPayload } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, hitlKindOf, isSubRunLive, pairSubRuns, parseHitlReply, parseInstallMessage, parseJobEnd, parseScheduledRun, parseTriggerPayload, QUICK_REPLIES_TOOL, isToolPart, messageText, skillProposalIdOf, SUB_RUN_TOOL_NAMES, toolActivityOf, toolLabelOf, toolNameOf, type ConversationMessageMetadata, type JobEnd, type MessageFeedbackRating, type PaidTurnSources, type TriggerPayload } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
+import { memo } from 'react'
 import { View } from 'react-native'
 import { useTranslations } from 'use-intl'
 
 import { ownedFileUrl, type FileOwner } from '@/api/files'
-import type { MessageFeedback } from '@/chat/useMessageFeedback'
 import type { SkillProposals } from '@/chat/useSkillProposals'
 import type { ViewerItem } from '@/components/viewer/viewer-store'
+import { noteRender } from '@/perf/renders'
 import { spacing } from '@/theme/tokens'
 
 import { AgentPickerCard, readAgentPicks } from './cards/AgentPickerCard'
-import { cardOf, connectCardOf, eventCardOf } from './cards/cards'
+import { cardOf, connectCardOf, eventCardOf, type PublishCard } from './cards/cards'
 import { ConnectCardView } from './cards/ConnectCards'
 import { EventCardView } from './cards/EventCardView'
+import { PublishedCardView } from './cards/PublishedCardView'
 import { SkillProposalRow } from './cards/SkillProposalRow'
 import { Sources, type Source } from './cards/Sources'
 import { FileCardView } from './cards/FileCardView'
 import { TableCardView } from './cards/TableCardView'
-import { ApprovalReceipt, CancelledReceipt, McpReceipt, QuestionReceipt, SecretReceipt, ServiceReceipt, SpendReceipt, TakeoverReceipt } from './hitl/Receipts'
-import { attachmentsOf, userTextOf, voiceOf } from './message-text'
-import { InstallDivider, ScheduledRunDivider, WebhookRunDivider } from './origins/RunOrigins'
+import { ApprovalReceipt, CancelledReceipt, McpReceipt, QuestionReceipt, SecretReceipt, ServiceReceipt, SpendReceipt, TakeoverReceipt, FeatureRequestReceipt, ComputerLinkedReceipt } from './hitl/Receipts'
+import { attachmentsOf, quoteOf, userTextOf, voiceOf } from './message-text'
+import { InstallDivider, JobEndDivider, ScheduledRunDivider, WebhookRunDivider } from './origins/RunOrigins'
+import { ParagraphSelectable } from './Markdown'
 import { AssistantMessage, UserBubble } from './Messages'
 import { MessageTimeReveal, type MessageStamp } from './MessageTimeReveal'
 import { PaidSourcesPill } from './PaidSourcesPill'
@@ -42,7 +45,7 @@ function isStep(part: ToolPart): boolean {
     return !hitlKindOf(name) || part.state === 'output-error'
 }
 
-type Origin = { kind: 'install'; agentName: string; guide: string } | { kind: 'scheduled'; name: string; prompt: string } | { kind: 'webhook'; payload: TriggerPayload }
+type Origin = { kind: 'install'; agentName: string; guide: string } | { kind: 'scheduled'; name: string; prompt: string } | { kind: 'webhook'; payload: TriggerPayload } | { kind: 'jobEnd'; end: JobEnd }
 
 // A first message no one typed. The hub lifts the install and the routine into metadata and keeps
 // the bare guide or prompt as text; a message streamed before that still carries its raw marker.
@@ -56,14 +59,19 @@ function originOf(message: UIMessage): Origin | null {
     const scheduled = parseScheduledRun(text)
     if (scheduled) return { kind: 'scheduled', ...scheduled }
     const payload = parseTriggerPayload(text)
-    return payload ? { kind: 'webhook', payload } : null
+    if (payload) return { kind: 'webhook', payload }
+    const end = parseJobEnd(text)
+    return end ? { kind: 'jobEnd', end } : null
 }
 
 type MessageViewProps = {
     message: UIMessage
     isLastAssistant: boolean
     running: boolean
-    // The coworker whose files a card points at; the Foreman's live elsewhere, and its cards stay steps.
+    // The run that wrote the message is over: nothing it delegated can still be live.
+    settled?: boolean
+    // The coworker whose files a card points at. None in the Chief of Staff's thread: its cards read its
+    // own files, under the `foreman` id the hub resolves like a coworker's.
     agentId: string | null
     // Where the conversation's uploads sit, a voice message's recording among them.
     fileOwner: FileOwner | null
@@ -76,16 +84,45 @@ type MessageViewProps = {
     onStopTask?: (taskId: string) => void
     // Sends the last turn again, as the web's Regenerate.
     onRegenerate?: () => void
-    feedback?: MessageFeedback
+    // The person's thumb on this answer, and how to change it; no thumbs without `onRate`.
+    rating?: MessageFeedbackRating | null
+    onRate?: (messageId: string, rating: MessageFeedbackRating, text: string) => void
     // When the message was sent, brought up under a bubble on a tap. Origins and receipts carry none.
     stamp?: MessageStamp
     // The data the turn bought, given only to the turn's last assistant message.
     paidSources?: PaidTurnSources
+    // The links published in this turn that are drawn under this message's text (publishCardsByMessage).
+    publishedCards?: PublishCard[]
+    // A long press on what the person wrote or what the coworker answered: edit, copy, delete…
+    onActions?: (message: UIMessage) => void
 }
 
 type Block = { key: string; node: React.ReactNode }
 
-export function MessageView({ message, isLastAssistant, running, agentId, fileOwner, coworkerName, hiddenCallId, skillProposals, onStopTask, onRegenerate, feedback, stamp, paidSources }: MessageViewProps) {
+const slugsOf = (cards: PublishCard[] | undefined) => cards?.map(card => card.slug).join(' ') ?? ''
+
+// Drawn again only when what it shows changed: a stamp's `onToggle` only ever reaches its own message,
+// so a new one from the same time and the same state draws nothing new.
+export const MessageView = memo(MessageViewBody, (previous, next) => {
+    const keys = new Set([...Object.keys(previous), ...Object.keys(next)] as (keyof MessageViewProps)[])
+    for (const key of keys) {
+        if (key === 'stamp') {
+            if (previous.stamp?.createdAt !== next.stamp?.createdAt || previous.stamp?.shown !== next.stamp?.shown) return false
+        } else if (key === 'publishedCards') {
+            if (slugsOf(previous.publishedCards) !== slugsOf(next.publishedCards)) return false
+        } else if (previous[key] !== next[key]) return false
+    }
+    return true
+})
+
+function MessageViewBody(props: MessageViewProps) {
+    const body = <MessageViewContent {...props} />
+    return props.onActions ? <ParagraphSelectable value={false}>{body}</ParagraphSelectable> : body
+}
+
+function MessageViewContent({ message, isLastAssistant, running, settled = false, agentId, fileOwner, coworkerName, hiddenCallId, skillProposals, onStopTask, onRegenerate, rating = null, onRate, stamp: timeStamp, paidSources, publishedCards, onActions }: MessageViewProps) {
+    noteRender('MessageView')
+    const stamp = timeStamp && onActions ? { ...timeStamp, onLongPress: () => onActions(message) } : timeStamp
     const t = useTranslations('mobileChat.messages')
     const tTools = useTranslations('tools')
     if (message.role === 'user') {
@@ -93,6 +130,7 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
         if (origin?.kind === 'install') return <InstallDivider agentName={origin.agentName} guide={origin.guide} installing={running} owner={fileOwner} />
         if (origin?.kind === 'scheduled') return <ScheduledRunDivider run={origin} owner={fileOwner} />
         if (origin?.kind === 'webhook') return <WebhookRunDivider payload={origin.payload} owner={fileOwner} />
+        if (origin?.kind === 'jobEnd') return <JobEndDivider end={origin.end} owner={fileOwner} />
         const text = userTextOf(message)
         const reply = parseHitlReply(text)
         if (reply?.kind === 'question') return <QuestionReceipt answers={reply.answers} />
@@ -102,6 +140,8 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
         if (reply?.kind === 'mcp') return <McpReceipt name={reply.name} />
         if (reply?.kind === 'takeover') return <TakeoverReceipt url={reply.url} />
         if (reply?.kind === 'spend') return <SpendReceipt decision={reply} />
+        if (reply?.kind === 'feature') return <FeatureRequestReceipt request={reply.request} />
+        if (reply?.kind === 'computerLink') return <ComputerLinkedReceipt handle={reply.handle} />
         if (reply?.kind === 'cancelled') return <CancelledReceipt of={reply.of} />
         // The files of a message just sent are still on the phone; once read back, the ones it
         // carried are on the Box, behind the hub.
@@ -109,9 +149,10 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
         const stored = fileOwner ? attachmentsOf(message).map(({ name, path }) => ({ url: ownedFileUrl(fileOwner, path), name })) : []
         const media: ViewerItem[] = local.length > 0 ? local : stored
         const voice = voiceOf(message)
-        if (voice) return <VoiceUserMessage voice={voice} owner={fileOwner} media={media.length ? media : undefined} stamp={stamp} />
-        if (!text && media.length === 0) return null
-        return <UserBubble text={text} media={media.length ? media : undefined} owner={fileOwner} stamp={stamp} />
+        const quote = quoteOf(message)
+        if (voice) return <VoiceUserMessage voice={voice} owner={fileOwner} media={media.length ? media : undefined} stamp={stamp} messageId={message.id} quote={quote} />
+        if (!text && media.length === 0 && !quote) return null
+        return <UserBubble text={text} media={media.length ? media : undefined} owner={fileOwner} stamp={stamp} messageId={message.id} quote={quote} />
     }
 
     const blocks: Block[] = []
@@ -120,10 +161,10 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
     // A shortcut the Foreman draws before it writes about it, shown under that text as on the web.
     let underText: Block[] = []
     const lastPart = message.parts.length - 1
-    const subRuns = pairSubRuns(message.parts as { type: string; id?: string; toolCallId?: string; toolName?: string; data?: unknown }[])
+    const subRuns = pairSubRuns(message.parts as { type: string; id?: string; toolCallId?: string; toolName?: string; data?: unknown }[], { settled })
     const flushText = (key: string) => {
         if (!buffer.trim()) return
-        blocks.push({ key, node: <AssistantMessage text={buffer} showActions={false} owner={fileOwner} /> })
+        blocks.push({ key, node: <AssistantMessage text={buffer} showActions={false} owner={fileOwner} messageId={message.id} /> })
         buffer = ''
         blocks.push(...underText)
         underText = []
@@ -195,9 +236,10 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
             addBlock({ key: `n${index}`, node: <ConnectCardView card={connect} agentId={agentId} /> }, index)
             return
         }
-        const card = agentId ? cardOf(part) : null
-        if (card && agentId) {
-            addBlock({ key: `c${index}`, node: card.kind === 'table' ? <TableCardView card={card.card} agentId={agentId} /> : <FileCardView card={card.card} agentId={agentId} /> }, index)
+        const card = cardOf(part)
+        if (card) {
+            const filesOf = agentId ?? FOREMAN_AGENT_ID
+            addBlock({ key: `c${index}`, node: card.kind === 'table' ? <TableCardView card={card.card} agentId={filesOf} /> : <FileCardView card={card.card} agentId={filesOf} /> }, index)
             return
         }
         if (!agentId && FOREMAN_SHORTCUTS.has(toolName) && part.state !== 'output-error') {
@@ -224,15 +266,16 @@ export function MessageView({ message, isLastAssistant, running, agentId, fileOw
     const sources = message.parts.filter(part => part.type === 'source-url').map(part => ({ url: (part as Source).url, title: (part as Source).title }))
 
     const answer = messageText(message)
-    const actions = { onRegenerate, rating: feedback?.ratingOf(message.id) ?? null, onRate: feedback ? (rating: MessageFeedbackRating) => void feedback.rate(message.id, rating, answer) : undefined }
-    if (closing.trim().length > 0) blocks.push({ key: 'closing', node: <AssistantMessage text={closing} showActions={isLastAssistant && !running} streaming={isLastAssistant && running} owner={fileOwner} actions={actions} /> })
+    const actions = { onRegenerate, rating, onRate: onRate ? (vote: MessageFeedbackRating) => onRate(message.id, vote, answer) : undefined }
+    if (closing.trim().length > 0) blocks.push({ key: 'closing', node: <AssistantMessage text={closing} showActions={isLastAssistant && !running} streaming={isLastAssistant && running} owner={fileOwner} actions={actions} messageId={message.id} /> })
     blocks.push(...held)
+    for (const card of publishedCards ?? []) blocks.push({ key: `u${card.slug}`, node: <PublishedCardView card={card} coworkerName={coworkerName} /> })
     if (sources.length > 0) blocks.push({ key: 'sources', node: <Sources sources={sources} /> })
     if (paidSources && !(isLastAssistant && running)) blocks.push({ key: 'paid-sources', node: <PaidSourcesPill turn={paidSources} /> })
     if (blocks.length === 0) return null
 
     return (
-        <MessageTimeReveal stamp={stamp} side="left">
+        <MessageTimeReveal stamp={answer.length > 0 ? stamp : timeStamp} side="left">
             <View style={{ gap: spacing.md }}>
                 {blocks.map(block => (
                     <View key={block.key}>{block.node}</View>

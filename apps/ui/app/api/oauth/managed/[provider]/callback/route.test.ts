@@ -1,4 +1,6 @@
 import { markManagedAuthorized } from '@/app/api/_services/services.service'
+import { connectVaultManaged, vaultSignInContext } from '@/app/api/_services/vault-sign-in.service'
+import { AppError } from '@/lib/i18n/action-error'
 import { findWorkspaceEngine, getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
 import { putMcpToken } from '@/lib/engine/client'
 import { type ManagedOAuthContext, encodeManagedContext, exchangeManagedCode } from '@/lib/managed/oauth'
@@ -22,6 +24,7 @@ vi.mock('@/supabase/session/getServerSession', () => {
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ getWorkspaceConnection: vi.fn(), findWorkspaceEngine: vi.fn(), NoEngineError: class NoEngineError extends Error {} }))
 vi.mock('@/app/api/_services/services.service', () => ({ markManagedAuthorized: vi.fn() }))
 vi.mock('@/lib/engine/client', () => ({ putMcpToken: vi.fn(), deleteMcpToken: vi.fn(), supportsVault: vi.fn(async () => false), listRuns: vi.fn() }))
+vi.mock('@/app/api/_services/vault-sign-in.service', () => ({ connectVaultManaged: vi.fn(), vaultSignInContext: vi.fn() }))
 vi.mock('@/lib/oauth/pending-grant', () => ({ parkSignIn: vi.fn() }))
 vi.mock('@/lib/managed/registry', () => ({ getManagedProvider: vi.fn() }))
 vi.mock('@/lib/managed/oauth', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/managed/oauth')>()), exchangeManagedCode: vi.fn() }))
@@ -72,6 +75,8 @@ function deletesStateCookie(res: Response) {
     return header.includes(`${COOKIE}=;`) && header.includes('Path=/api/oauth/managed') && header.includes('Expires=Thu, 01 Jan 1970')
 }
 
+let foremanWorkspace = 0
+
 beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('MOBILE_OAUTH_TICKET_SECRET', 'test-secret')
@@ -81,7 +86,13 @@ beforeEach(() => {
     memberOfAgentWorkspace = true
     role = 'admin'
     jar = {}
-    const db = fakeSupabase(table => {
+    const db = fakeSupabase((table, calls) => {
+        const filtered = (column: string, value: unknown) => calls.some(call => call.method === 'eq' && call.args[0] === column && call.args[1] === value)
+        if (table === 'agents' && filtered('kind', 'foreman')) {
+            foremanWorkspace = calls.find(call => call.method === 'eq' && call.args[0] === 'workspace_id')?.args[1] as number
+            return { data: { id: 'cos-1' } }
+        }
+        if (table === 'agents' && filtered('id', 'cos-1')) return { data: { id: 'cos-1', workspace_id: foremanWorkspace, kind: 'foreman', space_id: null, engine_agent_id: 'foreman', template_id: null, disabled_at: null, disabled_reason: null, space: null } }
         if (table === 'agents') return { data: { workspace_id: agentWorkspace, space_id: 'space-1', engine_agent_id: 'engine-agent', template_id: null, disabled_at: null, disabled_reason: null, workspaces: { subscription_status: 'active', is_sandbox: false }, space: { visibility: 'workspace' } } }
         if (table === 'spaces') return { data: { id: 'space-1', workspace_id: agentWorkspace, visibility: 'workspace' } }
         if (table === 'workspace_members') return { data: memberOfAgentWorkspace ? { user_id: 'user-1', role, box_scope: 'all' } : null }
@@ -117,6 +128,27 @@ describe('GET /api/oauth/managed/[provider]/callback', () => {
         )
         expect(markManagedAuthorized).toHaveBeenCalledWith('agent-1', 'acme', 'me@acme.test', { kind: 'workspace', workspaceId: SESSION_WORKSPACE })
         expect(deletesStateCookie(res)).toBe(true)
+    })
+
+    it("stores the Chief of Staff's token on the engine of the workspace the sign-in started in, not of the one the session last picked", async () => {
+        withContext({ ...CONTEXT, agentId: 'foreman', workspaceId: OTHER_WORKSPACE })
+
+        const res = await callback({ code: 'code-1', state: STATE })
+
+        expect(await res.text()).toContain('Connected as me@acme.test')
+        expect(findWorkspaceEngine).toHaveBeenCalledWith(OTHER_WORKSPACE)
+        expect(findWorkspaceEngine).not.toHaveBeenCalledWith(SESSION_WORKSPACE)
+        expect(putMcpToken).toHaveBeenCalledWith({ baseUrl: 'https://engine.test', apiKey: null }, 'foreman', 'acme', expect.objectContaining({ accessToken: 'access' }))
+        expect(markManagedAuthorized).toHaveBeenCalledWith('foreman', 'acme', 'me@acme.test', { kind: 'workspace', workspaceId: OTHER_WORKSPACE })
+    })
+
+    it('writes no token for the Chief of Staff when its sign-in names no workspace', async () => {
+        withContext({ ...CONTEXT, agentId: 'foreman' })
+
+        const res = await callback({ code: 'code-1', state: STATE })
+
+        expect(await res.text()).toContain('Coworker not found')
+        expect(putMcpToken).not.toHaveBeenCalled()
     })
 
     it('reports the error and its description the provider sent back', async () => {
@@ -267,6 +299,45 @@ describe('GET /api/oauth/managed/[provider]/callback', () => {
         expect(markManagedAuthorized).not.toHaveBeenCalled()
         expect(parkSignIn).toHaveBeenCalledWith(expect.objectContaining({ jti: 'row-1' }), { kind: 'managed', key: 'acme', provider: 'acme', serverName: 'acme', token: expect.objectContaining({ accessToken: expect.any(String) }), email: 'me@acme.test' })
         expect(JSON.stringify(vi.mocked(parkSignIn).mock.calls[0][1])).not.toContain('secret')
+    })
+
+    describe('for an entry connected from the Vault', () => {
+        const VAULT_CONTEXT: ManagedOAuthContext = { ...CONTEXT, agentId: '', key: 'item-1', vault: { itemId: 'item-1', workspaceId: OTHER_WORKSPACE } }
+
+        it('connects the entry in the workspace it started in, whatever the session last picked, with no coworker', async () => {
+            vi.mocked(vaultSignInContext).mockResolvedValue({ conn: 'of-2' } as never)
+            withContext(VAULT_CONTEXT)
+
+            const html = await (await callback({ code: 'code-1', state: STATE })).text()
+
+            expect(html).toContain('Connected as me@acme.test')
+            expect(html).toContain('"key":"item-1"')
+            expect(vaultSignInContext).toHaveBeenCalledWith(OTHER_WORKSPACE)
+            expect(connectVaultManaged).toHaveBeenCalledWith({ conn: 'of-2' }, 'item-1', 'acme', { accessToken: 'access', refreshToken: 'refresh' }, 'me@acme.test')
+            expect(putMcpToken).not.toHaveBeenCalled()
+            expect(markManagedAuthorized).not.toHaveBeenCalled()
+        })
+
+        it('spends no code for who may not', async () => {
+            vi.mocked(vaultSignInContext).mockRejectedValue(new AppError('vaultManageOnly'))
+            withContext(VAULT_CONTEXT)
+
+            expect(await (await callback({ code: 'code-1', state: STATE })).text()).toContain('You need to manage at least one Box')
+            expect(exchangeManagedCode).not.toHaveBeenCalled()
+            expect(connectVaultManaged).not.toHaveBeenCalled()
+        })
+
+        it('parks the token for the desktop app without its client secret, and connects nothing yet', async () => {
+            withContext({ ...VAULT_CONTEXT, mobileGrant: mintCallbackGrant({ agentId: '', vaultItem: 'item-1', workspaceId: OTHER_WORKSPACE, userId: 'user-1', jti: 'row-1', desktop: 'stable' }) })
+
+            const location = new URL((await callback({ code: 'code-1', state: STATE })).headers.get('location') ?? '')
+
+            expect(location.protocol).toBe('rerun-desktop:')
+            expect(location.searchParams.get('claim')).toBe('row-1')
+            expect(parkSignIn).toHaveBeenCalledWith(expect.objectContaining({ jti: 'row-1', vaultItem: 'item-1' }), expect.objectContaining({ kind: 'managed', key: 'item-1', provider: 'acme' }))
+            expect(JSON.stringify(vi.mocked(parkSignIn).mock.calls[0][1])).not.toContain('secret')
+            expect(connectVaultManaged).not.toHaveBeenCalled()
+        })
     })
 
     it('refuses a context started for another provider than the one in the callback path', async () => {

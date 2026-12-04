@@ -1,9 +1,11 @@
+import { asSchema } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { MCP_CALL_TOOL, MCP_SEARCH_TOOL, mcpToolCatalog } from './mcp-search.js'
-import { mcpCallTool, mcpWireMiddleware } from './mcp-wire.js'
+import { heldCallMiddleware } from './held-wire.js'
+import { mcpCallTool, mcpWire } from './mcp-wire.js'
 
 const tool = (name: string) => ({ name, inputSchema: { type: 'object' as const } })
-const wire = mcpWireMiddleware(mcpToolCatalog([{ name: 'linear', tools: [tool('list_issues'), tool('create_issue')] }]))
+const wire = heldCallMiddleware([mcpWire(mcpToolCatalog([{ name: 'linear', tools: [tool('list_issues'), tool('create_issue')] }]))])
 
 // What the loop receives of the parts a model streamed.
 async function received(parts: unknown[]): Promise<unknown[]> {
@@ -29,7 +31,7 @@ async function sent(prompt: unknown[]): Promise<unknown[]> {
 
 const call = (input: unknown, toolName = MCP_CALL_TOOL) => ({ type: 'tool-call', toolCallId: 'c1', toolName, input: typeof input === 'string' ? input : JSON.stringify(input) })
 
-describe('mcpWireMiddleware, from the model', () => {
+describe('heldCallMiddleware over the MCP tools, from the model', () => {
     it('hands a call to the tool it names, with its arguments as the input', async () => {
         expect(await received([call({ tool: 'linear_list_issues', arguments: { teamId: 'abc' } })])).toEqual([{ type: 'tool-call', toolCallId: 'c1', toolName: 'linear_list_issues', input: '{"teamId":"abc"}' }])
     })
@@ -69,7 +71,7 @@ describe('mcpWireMiddleware, from the model', () => {
     })
 })
 
-describe('mcpWireMiddleware, to the model', () => {
+describe('heldCallMiddleware over the MCP tools, to the model', () => {
     const output = { type: 'text', value: '[]' }
     const conversation = [
         { role: 'system', content: 'You are a coworker.' },
@@ -131,5 +133,19 @@ describe('mcp_call', () => {
         const { error } = await fallback.execute({ tool: 'linear_delete_everything' }, { toolCallId: 'c', messages: [] })
         expect(error).toContain('No tool of your MCP servers is named "linear_delete_everything"')
         expect(error).toContain(MCP_SEARCH_TOOL)
+    })
+
+    // RER-224: a closed `arguments` leaves `{}` as its only valid value, and a model that keeps to the schema sends just that.
+    it('lets the model put any argument in the call', async () => {
+        const schema = (await asSchema(mcpCallTool()[MCP_CALL_TOOL].inputSchema).jsonSchema) as { required: string[]; properties: { arguments: { type: string; additionalProperties: unknown } } }
+        expect(schema.properties.arguments).toMatchObject({ type: 'object', additionalProperties: true })
+        expect(schema.required).toEqual(['tool'])
+    })
+
+    it('turns down a call with no tool name before running it, and keeps the arguments of one that has it', async () => {
+        const { validate } = asSchema(mcpCallTool()[MCP_CALL_TOOL].inputSchema)
+        expect(await validate!({})).toMatchObject({ success: false })
+        expect(await validate!(null)).toMatchObject({ success: false })
+        expect(await validate!({ tool: 'linear_delete_everything', arguments: { a: 1 } })).toEqual({ success: true, value: { tool: 'linear_delete_everything', arguments: { a: 1 } } })
     })
 })

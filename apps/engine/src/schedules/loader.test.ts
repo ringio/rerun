@@ -19,7 +19,7 @@ vi.mock('../runtime/notify.js', async importOriginal => ({
 const { beforeEach, describe, expect, it } = await import('vitest')
 const { mkdir, readdir, readFile, rm, writeFile } = await import('node:fs/promises')
 const { agentDir, scheduleFile, schedulesDir } = await import('../config/paths.js')
-const { clearScheduleModel, deleteSchedule, listSchedules, markFired, readSchedule, scheduleExists, setScheduleEnabled, updateScheduleAt, writeSchedule } = await import('./loader.js')
+const { clearScheduleModel, deleteFiredOneOff, deleteSchedule, listSchedules, markFired, readSchedule, scheduleExists, setScheduleEnabled, updateScheduleAt, writeSchedule } = await import('./loader.js')
 
 const id = 'scheduler'
 
@@ -44,10 +44,16 @@ describe('reading a schedule file', () => {
             cron: '0 9 * * *',
             runAt: null,
             timezone: null,
+            everyWeeks: null,
+            weeksFrom: null,
             lastRunAt: null,
             connectionId: null,
             provider: null,
             model: null,
+            effort: null,
+            checkIn: false,
+            kind: 'instruction',
+            script: null,
             body: 'Do the thing.',
             createdAt: '',
         })
@@ -132,6 +138,24 @@ describe('writeSchedule', () => {
         expect(await readSchedule(id, 'daily')).toMatchObject({ connectionId: null, provider: null, model: null })
     })
 
+    it('keeps an effort of its own across an update that names none, and writes none it was not given', async () => {
+        await writeSchedule(id, { name: 'Brief', body: 'v1', cron: '0 8 * * *' })
+        expect(await readFile(scheduleFile(id, 'brief'), 'utf8')).not.toContain('effort')
+
+        await updateScheduleAt(id, 'brief', { effort: 'high', model: 'claude-opus-5-5', connectionId: 'cnx1' })
+        await updateScheduleAt(id, 'brief', { body: 'v2', model: 'gpt-6-sol', connectionId: 'cnx2' })
+        expect(await readSchedule(id, 'brief')).toMatchObject({ effort: 'high', model: 'gpt-6-sol', body: 'v2' })
+
+        await updateScheduleAt(id, 'brief', { effort: null })
+        expect(await readSchedule(id, 'brief')).toMatchObject({ effort: null })
+        expect(await readFile(scheduleFile(id, 'brief'), 'utf8')).not.toContain('effort')
+    })
+
+    it('reads a level it does not know as none', async () => {
+        await rawSchedule('odd', 'cron: 0 9 * * *\neffort: enormous')
+        expect((await readSchedule(id, 'odd')).effort).toBeNull()
+    })
+
     // Looks wrong: cron/runAt coalesce, so a one-off switched to a cron keeps its runAt, which wins in isDue.
     it('cannot clear cron, runAt or timezone with null, since those coalesce', async () => {
         await writeSchedule(id, { name: 'Daily', body: 'v1', runAt: '2026-10-01T00:00:00.000Z', timezone: 'Europe/Paris' })
@@ -196,6 +220,36 @@ describe('updating a schedule in place', () => {
         expect(await listSchedules(id)).toEqual([])
     })
 
+    it('deletes a one-off the scheduler stamped, and only that one', async () => {
+        const firedAt = '2026-10-01T00:00:01.000Z'
+        const once = await writeSchedule(id, { name: 'Once', body: 'x', runAt: '2026-10-01T00:00:00.000Z' })
+        const daily = await writeSchedule(id, { name: 'Daily', body: 'x', cron: '0 9 * * *' })
+        await markFired(id, 'once', firedAt)
+        await markFired(id, 'daily', firedAt)
+
+        expect(await deleteFiredOneOff(id, daily, firedAt)).toBe(false)
+        expect(await deleteFiredOneOff(id, once, '2026-10-01T00:00:02.000Z')).toBe(false)
+        expect(await deleteFiredOneOff(id, once, firedAt)).toBe(true)
+
+        expect(scheduleExists(id, 'once')).toBe(false)
+        expect(scheduleExists(id, 'daily')).toBe(true)
+        expect(await deleteFiredOneOff(id, once, firedAt)).toBe(false)
+    })
+
+    it('keeps a one-off edited while its run was going, even left switched off', async () => {
+        const firedAt = '2026-10-01T00:00:01.000Z'
+        const fired = await Promise.all(['Redated', 'Rewritten', 'Rearmed', 'Now a cron'].map(name => writeSchedule(id, { name, body: 'x', runAt: '2026-10-01T00:00:00.000Z' })))
+        for (const { slug } of fired) await markFired(id, slug, firedAt)
+
+        await updateScheduleAt(id, 'redated', { runAt: '2026-10-02T00:00:00.000Z', enabled: false })
+        await updateScheduleAt(id, 'rewritten', { body: 'y', enabled: false })
+        await updateScheduleAt(id, 'rearmed', { enabled: true })
+        await updateScheduleAt(id, 'now-a-cron', { cron: '0 9 * * *' })
+
+        for (const schedule of fired) expect(await deleteFiredOneOff(id, schedule, firedAt)).toBe(false)
+        expect(await listSchedules(id)).toHaveLength(4)
+    })
+
     it('deletes, and deleting twice is fine', async () => {
         await writeSchedule(id, { name: 'Daily', body: 'x', cron: '0 9 * * *' })
         await deleteSchedule(id, 'daily')
@@ -241,5 +295,105 @@ describe('concurrent writes', () => {
         await writeFile(scheduleFile(id, 'daily'), '')
         await expect(markFired(id, 'daily', '2026-10-16T09:00:00.000Z')).rejects.toThrow(/front matter/)
         expect(await readFile(scheduleFile(id, 'daily'), 'utf8')).toBe('')
+    })
+})
+
+describe('a script routine', () => {
+    it('keeps its command and settings across a write and a read, and runs no model', async () => {
+        await writeSchedule(id, { name: 'Sync prices', body: 'python3 scripts/sync_prices.py', cron: '0 */6 * * *', kind: 'script', script: { runsOn: null, folder: 'shared/scripts', timeoutSec: 900, notify: 'always' }, provider: 'anthropic', model: 'claude-opus-4-8', effort: 'high' })
+        const raw = await readFile(scheduleFile(id, 'sync-prices'), 'utf8')
+        expect(raw).toContain('kind: script')
+        expect(raw).toContain('timeoutSec: 900')
+        expect(await readSchedule(id, 'sync-prices')).toMatchObject({
+            kind: 'script',
+            script: { runsOn: null, folder: 'shared/scripts', timeoutSec: 900, notify: 'always' },
+            body: 'python3 scripts/sync_prices.py',
+            provider: null,
+            model: null,
+            connectionId: null,
+            effort: null,
+        })
+    })
+
+    it('fills the defaults a sparse script file leaves out, and drops a timeout it does not offer', async () => {
+        await rawSchedule('bare-script', 'kind: script\ncron: 0 9 * * *\ntimeoutSec: 7', 'ls')
+        expect((await readSchedule(id, 'bare-script')).script).toEqual({ runsOn: null, folder: 'shared/', timeoutSec: 300, notify: 'failures' })
+    })
+
+    it('keeps the computer a script runs on when another of its settings is not offered any more', async () => {
+        await rawSchedule('nas-backup', 'kind: script\ncron: 0 2 * * *\nrunsOn: pc-1\nfolder: /volume1\ntimeoutSec: 7\nnotify: always', 'rsync -a a b')
+        expect((await readSchedule(id, 'nas-backup')).script).toEqual({ runsOn: 'pc-1', folder: '/volume1', timeoutSec: 300, notify: 'always' })
+    })
+
+    it('leaves the file of an instruction as it was, without any script key', async () => {
+        await writeSchedule(id, { name: 'Brief', body: 'Write the brief.', cron: '0 8 * * *' })
+        const raw = await readFile(scheduleFile(id, 'brief'), 'utf8')
+        expect(raw).not.toMatch(/kind|runsOn|timeoutSec|notify/)
+    })
+
+    it('turns back into an instruction without its script settings', async () => {
+        await writeSchedule(id, { name: 'Sync', body: 'ls', cron: '0 9 * * *', kind: 'script' })
+        const next = await updateScheduleAt(id, 'sync', { kind: 'instruction', body: 'List the files.' })
+        expect(next).toMatchObject({ kind: 'instruction', script: null, body: 'List the files.' })
+        expect(await readFile(scheduleFile(id, 'sync'), 'utf8')).not.toContain('kind:')
+    })
+})
+
+describe('a routine every N weeks', () => {
+    it('writes the cadence only when it has one, and reads it back', async () => {
+        await writeSchedule(id, { name: 'Weekly', body: 'Report.', cron: '0 9 * * 1', timezone: 'Europe/Paris' })
+        expect(await readFile(scheduleFile(id, 'weekly'), 'utf8')).not.toMatch(/everyWeeks|weeksFrom/)
+
+        const created = await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 9 * * 1', timezone: 'Europe/Paris', everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(created).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(await readSchedule(id, 'fortnightly')).toEqual({ ...created, body: 'Report.' })
+    })
+
+    it('starts on the week of its next run when no first week is given', async () => {
+        const created = await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 9 * * 1', timezone: 'Europe/Paris', everyWeeks: 2 })
+        expect(created.weeksFrom).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        expect(new Date(`${created.weeksFrom}T12:00:00Z`).getUTCDay()).toBe(1)
+    })
+
+    it('keeps its first week when the day or the time changes, and takes a new one with a new cadence', async () => {
+        await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 9 * * 1', everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(await updateScheduleAt(id, 'fortnightly', { cron: '0 17 * * 5' })).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 8 * * 2' })).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect((await updateScheduleAt(id, 'fortnightly', { everyWeeks: 3 })).weeksFrom).not.toBe('2026-12-14')
+        expect(await updateScheduleAt(id, 'fortnightly', { everyWeeks: 3, weeksFrom: '2027-01-04' })).toMatchObject({ everyWeeks: 3, weeksFrom: '2027-01-04' })
+    })
+
+    it('goes back to every week on 1 or null, and a one-off keeps no cadence', async () => {
+        await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 9 * * 1', everyWeeks: 2 })
+        expect(await updateScheduleAt(id, 'fortnightly', { everyWeeks: 1 })).toMatchObject({ everyWeeks: null, weeksFrom: null })
+        expect(await readFile(scheduleFile(id, 'fortnightly'), 'utf8')).not.toMatch(/everyWeeks/)
+        await updateScheduleAt(id, 'fortnightly', { everyWeeks: 2 })
+        expect(await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', everyWeeks: null })).toMatchObject({ everyWeeks: null, weeksFrom: null })
+
+        expect(await writeSchedule(id, { name: 'Once', body: 'Do it.', runAt: '2026-12-20T09:00:00.000Z', everyWeeks: 2 })).toMatchObject({ everyWeeks: null, weeksFrom: null })
+    })
+
+    it('reads a cadence edited by hand only when it is a whole number of weeks', async () => {
+        await rawSchedule('odd', "cron: '0 9 * * 1'\neveryWeeks: 'two'\nweeksFrom: '2026-12-14'")
+        await rawSchedule('one', "cron: '0 9 * * 1'\neveryWeeks: 1")
+        await rawSchedule('two', "cron: '0 9 * * 1'\neveryWeeks: 2\nweeksFrom: '2026-12-14'")
+        expect(await readSchedule(id, 'odd')).toMatchObject({ everyWeeks: null, weeksFrom: null })
+        expect(await readSchedule(id, 'one')).toMatchObject({ everyWeeks: null, weeksFrom: null })
+        expect(await readSchedule(id, 'two')).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+    })
+
+    it('reads an unquoted first week as its date, and a cadence with no first week as every week', async () => {
+        await rawSchedule('unquoted', "cron: '0 9 * * 1'\neveryWeeks: 2\nweeksFrom: 2026-12-14")
+        await rawSchedule('unanchored', "cron: '0 9 * * 1'\neveryWeeks: 2")
+        await rawSchedule('bad-date', "cron: '0 9 * * 1'\neveryWeeks: 2\nweeksFrom: 'next monday'")
+        expect(await readSchedule(id, 'unquoted')).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(await readSchedule(id, 'unanchored')).toMatchObject({ everyWeeks: null, weeksFrom: null })
+        expect(await readSchedule(id, 'bad-date')).toMatchObject({ everyWeeks: null, weeksFrom: null })
+    })
+
+    it('keeps the cadence when the scheduler marks it fired', async () => {
+        await writeSchedule(id, { name: 'Fortnightly', body: 'Report.', cron: '0 9 * * 1', everyWeeks: 2, weeksFrom: '2026-12-14' })
+        await markFired(id, 'fortnightly', '2026-12-14T08:00:05.000Z')
+        expect(await readSchedule(id, 'fortnightly')).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14', lastRunAt: '2026-12-14T08:00:05.000Z' })
     })
 })

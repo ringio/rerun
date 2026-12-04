@@ -1,0 +1,147 @@
+{
+    "title": "Vault",
+    "description": "Bir uygulamada bir kez oturum açın, ardından onu kullanacak coworker'ları seçin.",
+    "search": "Vault'ta ara",
+    "noMatch": "Eşleşen bir şey yok",
+    "groups": {
+        "apps": "Uygulamalar"
+    },
+    "add": "Ekle",
+    "emptyTitle": "Bir kez oturum açın, coworker'larınızla paylaşın",
+    "otherApp": "Başka bir uygulama",
+    "row": {
+        "everyone": "Tüm coworker'lar",
+        "everyoneShort": "Tümü",
+        "unused": "Henüz coworker yok",
+        "usedBy": "{names}",
+        "usedByMore": "{names} ve {count, plural, one {# diğeri} other {# diğeri}}"
+    },
+    "status": {
+        "connected": "Bağlı",
+        "needsAuth": "Oturum kapalı",
+        "signInRequired": "Oturum açılması gerekiyor",
+        "needsConfig": "Kurulmadı"
+    },
+    "health": {
+        "title": "Bağlantı",
+        "test": "Bağlantıyı test et",
+        "testAgain": "Yeniden test et",
+        "testing": "Test ediliyor…",
+        "stage": {
+            "saved": "Kaydedildi",
+            "authorized": "Yetkilendirildi",
+            "connected": "Bağlı",
+            "operational": "Çalışıyor"
+        },
+        "running": {
+            "authorized": "Anahtar kontrol ediliyor…",
+            "connected": "Sunucuya ulaşılıyor…",
+            "operational": "Araçlar listeleniyor…"
+        },
+        "badge": {
+            "operational": "Çalışıyor",
+            "connected": "Bağlı",
+            "noTools": "Araç yok",
+            "notTested": "Test edilmedi",
+            "noAnswer": "Yanıt yok",
+            "failing": "Hatalı"
+        },
+        "key": "Anahtar",
+        "tools": "{count, plural, one {# araç} other {# araç}}",
+        "coworkers": "{count, plural, =0 {coworker yok} one {# coworker} other {# coworker}}",
+        "block": {
+            "notSetUp": "Henüz kurulmadı.",
+            "signedOut": "{when} oturumu kapandı. Biri yeniden oturum açana kadar coworker'ları bunu kullanamaz.",
+            "neverTested": "Hiç test edilmedi. Coworker'ların kullanıp kullanamadığını görmek için bir test çalıştırın.",
+            "noTools": "Sunucusu yanıt veriyor ama hiçbir araç listelemiyor: coworker'ların çağıracak bir şeyi yok.",
+            "noCoworker": "Çalışıyor, ama henüz hiçbir coworker kullanmıyor."
+        },
+        "rawError": "Sunucunun yanıtı",
+        "testedAgo": "{when} test edildi",
+        "passedAgo": "{when} başarılı oldu",
+        "signIn": {
+            "rejected": {
+                "title": "{name} oturum açmayı reddetti.",
+                "detail": "Yeniden oturum açmak için yeniden bağlayın."
+            },
+            "forbidden": {
+                "detail": "Bu oturum {name} hesabınızı okuyamıyor."
+            },
+            "outage": {
+                "detail": "Oturum saklandı. Bir dakika sonra tekrar deneyin."
+            }
+        }
+    },
+    "detail": {
+        "signedOut": "Oturum kapalı: biri yeniden oturum açana kadar coworker'lar {name} uygulamasını kullanamaz.",
+        "signInRequired": "Coworker'ların {name} uygulamasını kullanabilmesi için oturum açın.",
+        "moreScopes": "Bir coworker, {name} uygulamasının vermediği {count, plural, one {bir izne} other {# izne}} ihtiyaç duyuyor. {count, plural, one {İzin vermek} other {İzinleri vermek}} için yeniden bağlanın.",
+        "notSetUp": "{name} henüz kurulmadı.",
+        "reconnect": "Yeniden bağlan",
+        "everyone": "Tüm coworker'lar",
+        "everyoneHint": "Sonradan eklenen coworker'lar da erişim alır.",
+        "coworkers": "Coworker'lar",
+        "noCoworkers": "Bu çalışma alanında henüz coworker yok.",
+        "hiddenCoworkers": "Göremediğiniz Boxes içinde {count, plural, one {# coworker} other {# coworker}}",
+        "variables": "Değişkenler",
+        "rename": "Hesabı yeniden adlandır",
+        "accountName": "Hesap adı",
+        "namePlaceholder": "Bu hesaba bir ad verin",
+        "renameSecret": "Gizli anahtarı yeniden adlandır",
+        "secretName": "Gizli anahtar adı"
+    },
+    "delete": {
+        "button": "Sil",
+        "title": "{name} silinsin mi?",
+        "loses": "Şu coworker'lar erişimini kaybeder: {names}.",
+        "nobody": "Hiçbir coworker kullanmıyor.",
+        "confirm": "Sil",
+        "deleted": "{name} silindi"
+    },
+    "reasons": {
+        "adminOnly": "Bunu yalnızca bir yönetici yapabilir",
+        "manageBox": "Bu coworker'ın Box'ını yönetmiyorsunuz",
+        "manageAny": "Vault'a eklemek için bir Box yönetin",
+        "paidAppEveryone": "Ücretli bir uygulama her coworker'a ayrı ayrı eklenir",
+        "updateBox": "Çalışma alanınızın makinesi bir sonraki güncellemeden sonra hesapları yeniden adlandırabilecek"
+    },
+    "addPage": {
+        "title": "Vault'a ekle",
+        "search": "Uygulama ara",
+        "mcp": "MCP sunucusu",
+        "secret": "Gizli anahtar"
+    },
+    "errors": {
+        "changeFailed": "Değişiklik kaydedilemedi"
+    },
+    "addSecret": {
+        "name": "Ad",
+        "namePlaceholder": "Stripe canlı anahtarı",
+        "variable": "Değişken",
+        "variableHint": "Coworker'lar onu bu adla okur.",
+        "variableInvalid": "Harf, rakam ve alt çizgi; rakamla başlamamalı",
+        "value": "Değer",
+        "valueHint": "Bir daha asla gösterilmez.",
+        "add": "Gizli anahtar ekle"
+    },
+    "addMcp": {
+        "name": "Ad",
+        "namePlaceholder": "Şirket belgeleri",
+        "target": "Adres veya komut",
+        "targetHint": "Bir https adresi veya makinenin başlattığı komut.",
+        "header": "Başlık",
+        "headerValue": "Değer",
+        "variable": "Değişken",
+        "add": "Sunucu ekle",
+        "addServers": "{count} sunucu ekle",
+        "incomplete": "Her sunucuya bir ad ve bir adres ya da komut verin",
+        "partlyAdded": "{count, plural, one {# sunucu eklendi, sonraki başarısız oldu: {reason}} other {# sunucu eklendi, sonraki başarısız oldu: {reason}}}"
+    },
+    "paid": {
+        "managedInApp": "Yer ve faturalandırma, Uygulamalar menüsündeki {provider} penceresinde yönetilir.",
+        "paused": "Duraklatıldı",
+        "connecting": "Bağlanıyor",
+        "disconnectDescription": "Coworker'ları {provider} araçlarını hemen kaybeder. Yer planınızda kalır, başka bir hesaba hazır.",
+        "disconnected": "{name} bağlantısı kesildi"
+    }
+}

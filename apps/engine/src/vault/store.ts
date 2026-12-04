@@ -4,18 +4,30 @@ import {
     MCP_SERVER_NAME_RE,
     VAULT_REDACTED,
     redactVaultValue,
+    renameMcpPlaceholders,
     vaultItemConfigSchema,
     type CreateVaultItemInput,
+    type InstanceVaultItemInput,
     type UpdateVaultItemEnvInput,
+    type UpdateVaultItemHealthInput,
     type UpdateVaultItemInput,
     type VaultItemConfig,
+    type VaultItemHealth,
+    type VaultOAuth,
+    type VaultItemStatus,
     type VaultItemSummary,
     createVaultItemSchema,
+    instanceVaultItemSchema,
     updateVaultItemEnvSchema,
+    updateVaultItemHealthSchema,
     updateVaultItemSchema,
+    vaultItemHealthSchema,
 } from '@rerun/contracts'
-import { vaultDir, vaultItemDir, vaultItemEnvPath, vaultItemPath, isPathSegment } from '../config/paths.js'
+import { vaultDir, vaultItemDir, vaultItemEnvPath, vaultItemPath, vaultMcpCredentialsDir, isPathSegment } from '../config/paths.js'
 import { parseEnvFile, serializeEnv, writeEnvFile } from '../lib/env-file.js'
+import { readSecretFileSync } from '../secrets/files.js'
+import { assertSecretsOpen } from '../secrets/keyring.js'
+import { SealedSecretError } from '../secrets/seal.js'
 import { writeFileAtomic } from '../lib/atomic-write.js'
 import { badRequest, notFound } from '../lib/errors.js'
 import { newId, nowIso } from '../lib/ids.js'
@@ -24,8 +36,10 @@ import { logger } from '../lib/logger.js'
 import { agentExists, listAgentIdsOnDisk } from '../agents/loader.js'
 import { BRIDGE_SERVER_NAME } from '../agents/types.js'
 import { findVaultConflicts, VaultConflictError } from './conflicts.js'
-import { listVaultTokenServers } from './tokens.js'
+import { clearVaultToken, copyVaultTokens, listVaultTokenServers } from './tokens.js'
+import { pruneCredentialFiles } from '../tools/mcp-file-secrets.js'
 import type { LoadedVaultItem } from './types.js'
+import { productName } from '../brand/brand.js'
 
 // Every write that changes who holds what (an item, its servers, its variables, its attachments)
 // goes through this one lock: the conflict check reads every other item, and two attachments made
@@ -53,7 +67,7 @@ export function vaultItemExists(id: string): boolean {
 // cannot wait, and the folder holds a handful of small files read once and then kept in memory.
 function loadFromDisk(id: string): LoadedVaultItem {
     const config = vaultItemConfigSchema.parse(JSON.parse(readFileSync(vaultItemPath(id), 'utf8')))
-    const env = existsSync(vaultItemEnvPath(id)) ? parseEnvFile(readFileSync(vaultItemEnvPath(id), 'utf8')) : {}
+    const env = parseEnvFile(readSecretFileSync(vaultItemEnvPath(id)) ?? '')
     return { id, config, env }
 }
 
@@ -73,6 +87,7 @@ export async function getVaultItem(id: string): Promise<LoadedVaultItem> {
 // An item the engine cannot read is left out rather than failing the whole list: one hand-edited
 // file must not take every other account of the workspace with it.
 export function listVaultItemsSync(): LoadedVaultItem[] {
+    assertSecretsOpen()
     if (!fullyListed) {
         const root = vaultDir()
         const names = existsSync(root) ? readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : []
@@ -82,6 +97,8 @@ export function listVaultItemsSync(): LoadedVaultItem[] {
             try {
                 reload(name)
             } catch (err) {
+                // Sealed and no key to open it: the whole Vault is closed, never listed without it.
+                if (err instanceof SealedSecretError) throw err
                 logger.warn({ item: name, err: String(err) }, 'vault item left unread')
             }
         }
@@ -128,7 +145,7 @@ export async function vaultItemUsage(item: LoadedVaultItem): Promise<string[]> {
 function assertServers(config: Pick<VaultItemConfig, 'mcpServers' | 'skills'>): void {
     for (const server of config.mcpServers) {
         if ([...Object.values(server.headers), ...Object.values(server.env)].includes(VAULT_REDACTED)) throw badRequest('A server cannot be written back with a value the Vault redacted')
-        if (server.name === BRIDGE_SERVER_NAME) throw badRequest(`"${BRIDGE_SERVER_NAME}" is reserved for Rerun's own tools`)
+        if (server.name === BRIDGE_SERVER_NAME) throw badRequest(`"${BRIDGE_SERVER_NAME}" is reserved for ${productName()}'s own tools`)
         if (!MCP_SERVER_NAME_RE.test(server.name)) throw badRequest(`Invalid MCP server name: ${JSON.stringify(server.name)}`)
     }
     const slugs = config.skills.map(skill => skill.slug)
@@ -171,7 +188,7 @@ export async function createVaultItem(input: CreateVaultItemInput, id = newId())
         await mkdir(vaultItemDir(id), { recursive: true, mode: 0o700 })
         // The secrets first and `item.json` last: a folder without it is never listed, so a crash in
         // between leaves nothing half made on screen.
-        await writeEnvFile(vaultItemEnvPath(id), env)
+        await writeItemEnv(id,env)
         await writeItemConfig(id, config)
         return reload(id)
     })
@@ -188,7 +205,9 @@ export async function updateVaultItem(id: string, patch: UpdateVaultItemInput): 
             if (value === null && field !== 'slug') delete merged[field]
             else merged[field] = value
         }
-        const config = vaultItemConfigSchema.parse({ ...merged, updatedAt: nowIso() })
+        const now = nowIso()
+        const health = healthAfterStatus(current.config, parsed.status, now)
+        const config = vaultItemConfigSchema.parse({ ...merged, ...(health ? { health } : {}), updatedAt: now })
         assertServers(config)
         assertShareable(config)
         // A patch that leaves what the item puts on a coworker alone (its status, its label) cannot
@@ -197,6 +216,52 @@ export async function updateVaultItem(id: string, patch: UpdateVaultItemInput): 
         await writeItemConfig(id, config)
         return reload(id)
     })
+}
+
+// The item's sign-in target, changed from what it holds under the lock: two refusals recorded at once
+// both land. Null from `change` leaves it as it is. False when the item is gone or has no sign-in.
+export async function updateVaultOAuth(id: string, change: (oauth: VaultOAuth) => VaultOAuth | null): Promise<boolean> {
+    return withVaultLock(async () => {
+        if (!vaultItemExists(id)) return false
+        const current = await getVaultItem(id)
+        if (!current.config.oauth) return false
+        const oauth = change(current.config.oauth)
+        if (!oauth) return true
+        await writeItemConfig(id, vaultItemConfigSchema.parse({ ...current.config, oauth, updatedAt: nowIso() }))
+        reload(id)
+        return true
+    })
+}
+
+// Every sign-in ends on a patch to `active`: the last test was about the account before it, so it is
+// forgotten, and the connection is no longer lost. A working item set to `needs_auth` was just lost.
+function healthAfterStatus(config: VaultItemConfig, status: VaultItemStatus | undefined, now: string): VaultItemHealth | null {
+    const health = vaultItemHealthSchema.parse(config.health ?? {})
+    if (status === 'active') return { ...health, signedInAt: now, testedAt: null, problem: null, error: undefined, lostAt: null }
+    if (status === 'needs_auth' && config.status === 'active') return { ...health, lostAt: now }
+    return null
+}
+
+// What a test found, written without touching `updatedAt` nor the coworkers holding the item: nothing
+// they draw on changes.
+export async function updateVaultItemHealth(id: string, patch: UpdateVaultItemHealthInput): Promise<LoadedVaultItem> {
+    const parsed = updateVaultItemHealthSchema.parse(patch)
+    return withVaultLock(async () => {
+        const current = await getVaultItem(id)
+        const merged: Record<string, unknown> = { ...vaultItemHealthSchema.parse(current.config.health ?? {}) }
+        for (const [field, value] of Object.entries(parsed)) {
+            if (value === undefined) continue
+            if (field === 'error' && value === null) delete merged.error
+            else merged[field] = value
+        }
+        await writeItemConfig(id, { ...current.config, health: vaultItemHealthSchema.parse(merged) })
+        return reload(id)
+    })
+}
+
+async function writeItemEnv(id: string, env: Record<string, string>): Promise<void> {
+    await writeEnvFile(vaultItemEnvPath(id), env)
+    await pruneCredentialFiles(vaultMcpCredentialsDir(id), env)
 }
 
 export async function updateVaultItemEnv(id: string, input: UpdateVaultItemEnvInput): Promise<LoadedVaultItem> {
@@ -208,8 +273,76 @@ export async function updateVaultItemEnv(id: string, input: UpdateVaultItemEnvIn
         Object.assign(env, set)
         serializeEnv(env)
         await assertNoConflicts({ id, config: current.config, env })
-        await writeEnvFile(vaultItemEnvPath(id), env)
+        await writeItemEnv(id,env)
         await writeItemConfig(id, { ...current.config, updatedAt: nowIso() })
+        return reload(id)
+    })
+}
+
+function renamedServers(config: VaultItemConfig, servers: Record<string, string>, env: Record<string, string>): VaultItemConfig['mcpServers'] {
+    const swap = (value: string) => renameMcpPlaceholders(value, name => env[name])
+    const swapRecord = (record: Record<string, string>) => Object.fromEntries(Object.entries(record).map(([key, value]) => [key, swap(value)]))
+    return config.mcpServers.map(server => ({
+        ...server,
+        name: servers[server.name] ?? server.name,
+        ...(server.url === undefined ? {} : { url: swap(server.url) }),
+        ...(server.command === undefined ? {} : { command: swap(server.command) }),
+        args: server.args.map(swap),
+        env: swapRecord(server.env),
+        headers: swapRecord(server.headers),
+    }))
+}
+
+function renamedTarget<T extends { serverName: string }>(target: T | undefined, servers: Record<string, string>): T | undefined {
+    return target ? { ...target, serverName: servers[target.serverName] ?? target.serverName } : undefined
+}
+
+// Written so that a crash at any step leaves an item that still works: the new variables join the old
+// ones and the tokens are copied under the new names, `item.json` switches to them, and only then do
+// the old variables and tokens go. A call stopped before the switch is made again from the start,
+// under any instance; one stopped after it is finished by a call with the same instance.
+export async function instanceVaultItem(id: string, input: InstanceVaultItemInput): Promise<LoadedVaultItem> {
+    const { instanceId, label, servers: serverRenames, env: envRenames } = instanceVaultItemSchema.parse(input)
+    return withVaultLock(async () => {
+        const current = await getVaultItem(id)
+        const env = Object.fromEntries(Object.entries(envRenames).filter(([from, to]) => from !== to && from in current.env))
+        const ownServers = new Set(current.config.mcpServers.map(server => server.name))
+        if (current.config.instanceId === instanceId) {
+            for (const [from, to] of Object.entries(serverRenames)) if (ownServers.has(to) && !ownServers.has(from)) await clearVaultToken(id, from)
+            const leftovers = Object.keys(env).filter(from => env[from] in current.env)
+            if (leftovers.length === 0) return current
+            await writeItemEnv(id,Object.fromEntries(Object.entries(current.env).filter(([key]) => !leftovers.includes(key))))
+            return reload(id)
+        }
+        if (current.config.instanceId) throw badRequest(`Vault item ${id} already has an instance`)
+        if (current.config.kind !== 'service') throw badRequest('Only the account of an app takes an instance')
+
+        const servers = Object.fromEntries(Object.entries(serverRenames).filter(([from, to]) => from !== to && ownServers.has(from)))
+        // A new name already held is one a call stopped half way wrote next to the old one.
+        const targets = new Set(Object.values(env))
+        const nextEnv: Record<string, string> = {}
+        for (const [key, value] of Object.entries(current.env)) if (!targets.has(key) || key in env) nextEnv[env[key] ?? key] = value
+        const config = vaultItemConfigSchema.parse({
+            ...current.config,
+            mcpServers: renamedServers(current.config, servers, env),
+            oauth: renamedTarget(current.config.oauth, servers),
+            managed: renamedTarget(current.config.managed, servers),
+            composio: renamedTarget(current.config.composio, servers),
+            app: renamedTarget(current.config.app, servers),
+            instanceId,
+            ...(label ? { label } : {}),
+            updatedAt: nowIso(),
+        })
+        assertServers(config)
+        if (new Set(config.mcpServers.map(server => server.name)).size !== config.mcpServers.length) throw badRequest('Two servers of one item cannot share a name')
+        await assertNoConflicts({ id, config, env: nextEnv })
+
+        await writeItemEnv(id,{ ...current.env, ...nextEnv })
+        await copyVaultTokens(id, servers)
+        await writeItemConfig(id, config)
+        await writeItemEnv(id,nextEnv)
+        const renamed = new Set(config.mcpServers.map(server => server.name))
+        for (const from of Object.keys(servers)) if (!renamed.has(from)) await clearVaultToken(id, from)
         return reload(id)
     })
 }
@@ -241,6 +374,7 @@ export async function deleteVaultItem(id: string): Promise<{ detached: string[] 
         const detached = await vaultItemUsage(current)
         cache.delete(id)
         await rm(vaultItemDir(id), { recursive: true, force: true })
+        await rm(vaultMcpCredentialsDir(id), { recursive: true, force: true })
         return { detached }
     })
 }

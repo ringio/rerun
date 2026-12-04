@@ -1,5 +1,5 @@
 # Konductor flow for a Linear issue labeled Harness Use Case: move the card to In Progress, replay the case, plan (approved by the flow), review, fix the review
-# (plan approved by you), summary on the issue, wait for the PR you open and merge, then close the card.
+# (plan approved by the flow), summary on the issue, wait for the PR you open and merge, then close the card.
 # Format: https://github.com/ClementJanssens/konductor/blob/master/docs/flows.md
 name = "Harness"
 match = { labels = ["Harness Use Case"] }
@@ -36,12 +36,20 @@ Si ton investigation a levé une alerte « cas isolé ou wtf » et que je n'ai p
 rappelle l'alerte en deux lignes et arrête-toi sans plan, le flow attend ma décision.
 Sinon, planifie le fix à partir du cas rejoué : la cause, la couche où le corriger (hub, prompt du moteur, template),
 et la mesure avant / après qui le prouve.
+Le plan s'ouvre sur quatre lignes, pour que je voie la direction avant le build :
+- « Je réutilise » : l'existant repris (règle, skill, outil, mécanisme), avec son chemin ;
+- « Je crée » : chaque nouvelle règle, outil, fichier ou abstraction, et pourquoi l'existant ne suffit pas ;
+- « Je ne touche pas » : les comportements voisins qui restent tels quels ;
+- « Taille » : ce que le correctif change, comparé à l'impact du cas. Un correctif lourd pour un cas isolé le dit.
 """
 
 [[steps]]
 id = "review"
 title = "Review"
 kind = "review"
+# Un ticket clos sans correctif (alerte « bug isolé », /resolve-linear-issue) ne laisse rien à relire : le run s'arrête.
+stop_if_no_changes = true
+prompt = "Lis le diff et le code autour. Ne relance ni tests, ni typecheck, ni verify:ui : ils ont tourné pendant le build."
 
 [[steps]]
 id = "fixes"
@@ -49,13 +57,13 @@ title = "Review fixes"
 chat = "review"
 model = "opus-5-5-1m"
 plan = true
-approve = "human"
+approve = "auto"
 comments = ["blocking", "major", "minor", "nit"]
 skip_if_no_comments = true
 prompt = """
 Voici les {{comments.count}} remarques de la review, chacune avec sa sévérité.
-Planifie la correction de toutes les remarques blocking et major, et des minor / nit qui sont des quick wins.
-Pour chaque remarque que tu écartes, dis pourquoi.
+Corrige toutes les remarques bloquantes et majeures. Corrige aussi les mineures et les petits détails qui se règlent en quelques lignes. Pour chaque remarque que tu laisses de côté, dis en une phrase pourquoi.
+Revérifie seulement ce que tes corrections touchent : le test des fichiers modifiés, et le verify:ui ciblé (une largeur, un thème) si ça se voit. Pas toute la batterie, elle a tourné au build.
 """
 
 [[steps]]
@@ -65,10 +73,14 @@ chat = "summary"
 model = "opus-5-5-1m"
 linear_comment = true
 prompt = """
-Lis {{issue.file}} et le diff de ce workspace (GetWorkspaceDiff). Ne crée ni commit, ni push, ni pull request :
-c'est moi qui ouvre la PR.
-Écris un résumé pour la personne qui va relire et merger : le cas client, la cause, la couche corrigée et comment,
-la mesure avant / après, et ce qu'il reste à vérifier avant de merger. Court, en français.
+Fais-moi un résumé de tout ce qui a été fait dans ce workspace : lis le ticket {{issue.file}} et le diff (GetWorkspaceDiff).
+Ne crée ni commit, ni push, ni pull request : c'est moi qui ouvre la PR.
+Écris un résumé pour pouvoir relire et merger : le cas client, sa cause, la couche corrigée et comment,
+la mesure avant / après, et ce qu'il reste à vérifier avant de merger.
+Sois clair, concis, point par point.
+Si le travail est une stack de PRs, ouvre-la dans ce workspace.
+Quand je dirai « Push + merge », suis la section « Push + merge » du skill `create-pr` : après le rebase, revérifie
+seulement ce qu'il a fait bouger, jamais toute la batterie.
 """
 
 [[steps]]
@@ -80,9 +92,14 @@ kind = "wait_merge"
 id = "close"
 title = "Close the card"
 chat = "summary"
+model = "sonnet-5-5-1m"
 linear_comment = true
 prompt = """
 La PR de {{issue.identifier}} est mergée. Passe la carte Linear en Done avec le MCP Linear si elle n'y est pas déjà,
 puis écris sa mise à jour finale, postée telle quelle sur la carte : la PR mergée, la cause du comportement, ce qui a
 été corrigé et la mesure avant / après. Court, en français, sans clé, token ni contenu privé du client.
+
+Pour finir, une seule question AskUserQuestion en multiSelect, « On publie où ? », avec trois options : « Notion Launchs »
+(la carte pour que Theo communique dessus, ajoutée ou mise à jour), « What's new » (une entrée dans l'app, skill
+`add-changelog`) et « Rien ». Fais ce qui est coché.
 """

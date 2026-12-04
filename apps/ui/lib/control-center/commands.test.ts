@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@rerun/cloud/billing', async importOriginal => ({ ...(await importOriginal<object>()), ...(await import('@/test/cloud-fakes')).CLOUD_ENTITLEMENTS }))
-vi.mock('@rerun/cloud/support', () => ({ SUPPORT_CHAT_ENABLED: true }))
 
 import { buildControlCommands, pushRecentAgent, type ControlGates } from './commands'
 
-const OPEN: ControlGates = { isSandbox: false, workspaceAdmin: true, apiEntitled: true, needsMachineReason: null, assistantReady: true, hasChangelog: true, darkTheme: false }
+const OPEN: ControlGates = { isSandbox: false, workspaceAdmin: true, apiEntitled: true, needsMachineReason: null, assistantReady: true, hasChangelog: true, darkTheme: false, supportAvailable: true }
 
 function find(gates: Partial<ControlGates>, id: string) {
     return buildControlCommands({ ...OPEN, ...gates }).find(command => command.id === id)
@@ -36,6 +35,7 @@ describe('buildControlCommands', () => {
     it('marks API keys as paid rather than disabling it', () => {
         expect(find({ apiEntitled: false }, 'api_keys')).toMatchObject({ paid: true, disabledReason: null })
     })
+
 
     it('drops the assistant and the changelog when there is nothing behind them', () => {
         expect(find({ assistantReady: false }, 'ask_assistant')).toBeUndefined()

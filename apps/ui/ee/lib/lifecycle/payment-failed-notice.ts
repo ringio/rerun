@@ -1,58 +1,77 @@
-// The notice the sweeper does not own. A declined charge leaves the workspace a day before the
-// teardown pauses it, and that day only counts if the owner hears about it the minute it starts.
+// The notice the sweeper does not own. A declined charge leaves the workspace a few days before the
+// teardown pauses it (a day for a first charge, up to a week for a customer who has paid for months),
+// and those days only count if the owner hears about it the minute they start.
 //
 // No 'server-only', for the same reason as trial-receipt.ts.
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { selectWorkspaceMembers } from '@/app/api/_auth/workspace-members'
 import type { Database } from '@/app/api/database.types'
-import { ARCHIVE_RETENTION_DAYS } from '@/lib/archive/retention'
-import { BANNER_WARM_INLINE_MS, teamBoardBanner } from '@/lib/email/board-banner'
-import { APP_URL } from '@/lib/email/client'
-import { emailDateLabel, emailTimeLabel } from '@/lib/email/date-labels'
+import { alertBanner, BANNER_WARM_INLINE_MS } from '@/lib/email/board-banner'
+import { brandAppUrl } from '@/lib/brand/urls'
+import { workspaceBrand } from '@/lib/brand/workspace'
+import { emailTimeLabel } from '@/lib/email/date-labels'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
 import { sendPaymentFailedEmail } from '@/ee/lib/email/lifecycle-emails'
-import { PAYMENT_FAILED_GRACE_MS } from '@/ee/lib/billing/grace'
+import { paymentFailedGraceDays, paymentFailedPauseAt } from '@/ee/lib/billing/grace'
 import { deliverWhatsApp } from '@/lib/whatsapp/send'
+import { causeAlertBoard } from '@/lib/og/alert-crew'
 import { loadTeam, type TeamMember } from '@/lib/og/team-board'
 import { teamBoardUrl } from '@/lib/whatsapp/team'
 import { paymentFailedMessage, teamLabel } from '@/lib/whatsapp/templates'
-import { selectMany, selectSingle } from '@/supabase/supabase-helpers'
-import { formatAmount } from '@rerun/contracts'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
+import { WORKSPACE_PARAM } from '@/lib/workspace/workspace-header'
+import { selectSingle } from '@/supabase/supabase-helpers'
+import { formatAmount, type Brand } from '@rerun/contracts'
 import { loadRecipient } from './recipient'
 import { recordLifecycleEmail } from './store'
 
 const SEQUENCE_KEY = 'payment_failed' as const
-const DAY_MS = 24 * 60 * 60_000
 
 export type DeclinedInvoice = {
     id: string | null
     amountDueCents: number
     currency: string
     hostedUrl: string | null
-    // A trial's first charge. Its email is `trial_ended`, which the sweeper sends with what the
-    // trial produced, so only the WhatsApp message leaves from here.
+    // Never charged before. After a trial its email is `trial_ended`, which the sweeper sends with what
+    // the trial produced, so only the WhatsApp message leaves from here.
     firstCharge: boolean
 }
 
-async function emailOwner(supabase: SupabaseClient<Database>, workspace: { id: number; name: string | null }, team: TeamMember[], userId: string, invoice: DeclinedInvoice, now: Date): Promise<void> {
+type NoticeWorkspace = { id: number; name: string | null; first_paid_at: string | null }
+
+function pauseOf(workspace: NoticeWorkspace, now: Date) {
+    const grace = { declinedAt: now, firstPaidAt: workspace.first_paid_at ? new Date(workspace.first_paid_at) : null, everPaid: !!workspace.first_paid_at }
+    return { pausedAt: paymentFailedPauseAt(grace), pausedInDays: paymentFailedGraceDays(grace) }
+}
+
+async function emailAdmin(supabase: SupabaseClient<Database>, workspace: NoticeWorkspace, brand: Brand, boardUrl: string | undefined, userId: string, invoice: DeclinedInvoice, now: Date): Promise<void> {
     const recipient = await loadRecipient(supabase, userId)
     if (!recipient) return
 
     const locale = await recipientLocale(supabase, userId, workspace.id)
-    const pausedAt = new Date(now.getTime() + PAYMENT_FAILED_GRACE_MS)
-    const boardUrl = await teamBoardBanner(team, 'working', BANNER_WARM_INLINE_MS)
+    const { pausedAt, pausedInDays } = pauseOf(workspace, now)
     const result = await sendPaymentFailedEmail(
-        { to: recipient.email, unsubscribeUrl: null, locale },
+        { to: recipient.email, unsubscribeUrl: null, locale, brand },
         {
             workspaceName: workspace.name,
             amountLabel: invoice.amountDueCents > 0 ? formatAmount(invoice.amountDueCents, invoice.currency) : undefined,
-            declinedLabel: emailDateLabel(now, locale),
             pausedLabel: emailTimeLabel(pausedAt, locale),
-            keptUntilLabel: emailDateLabel(new Date(pausedAt.getTime() + ARCHIVE_RETENTION_DAYS * DAY_MS), locale),
-            billingUrl: invoice.hostedUrl ?? `${APP_URL}/?billing=1`,
+            pausedInDays,
+            firstCharge: invoice.firstCharge,
+            billingUrl: invoice.hostedUrl ?? `${brandAppUrl(brand)}/?${WORKSPACE_PARAM}=${workspace.id}&billing=1`,
             boardUrl,
         },
     )
     await recordLifecycleEmail(supabase, { sequenceKey: SEQUENCE_KEY, userId, workspaceId: workspace.id, agentId: null }, result.ok ? 'sent' : 'failed', { invoice_id: invoice.id })
+}
+
+async function emailAdmins(supabase: SupabaseClient<Database>, workspace: NoticeWorkspace, invoice: DeclinedInvoice, now: Date): Promise<void> {
+    const { data: admins } = await selectWorkspaceMembers(supabase, ['user_id'] as const, { workspace_id: workspace.id, role: 'admin' })
+    if (!admins?.length) return
+    const brand = await workspaceBrand(workspace.id)
+    const boardUrl = await alertBanner(causeAlertBoard(supabase, workspace.id, 'payment'), BANNER_WARM_INLINE_MS, brand)
+    const results = await Promise.allSettled(admins.map(admin => emailAdmin(supabase, workspace, brand, boardUrl, admin.user_id, invoice, now)))
+    for (const result of results) if (result.status === 'rejected') console.error('[lifecycle] payment failed email failed', result.reason)
 }
 
 // The button cannot carry Stripe's hosted invoice, which lives on another domain: the billing
@@ -68,8 +87,8 @@ async function messageOwner(supabase: SupabaseClient<Database>, workspaceId: num
 }
 
 /**
- * Tells the owner their charge was declined and their workspace is paused in a day, by WhatsApp and
- * by email, each on its own: an account born from a phone number has no address to write to.
+ * Says that a charge was declined and when the workspace is paused: to its admins by email, to its
+ * owner by WhatsApp, each on its own, since an account born from a phone number has no address.
  * Mandatory, like every end-of-access notice: no preference is read and no unsubscribe link travels
  * with the email.
  *
@@ -78,15 +97,15 @@ async function messageOwner(supabase: SupabaseClient<Database>, workspaceId: num
  */
 export async function sendPaymentFailedNotice(supabase: SupabaseClient<Database>, workspaceId: number, invoice: DeclinedInvoice, now: Date = new Date()): Promise<void> {
     try {
-        const { data: workspace } = await selectSingle(supabase, 'workspaces', ['id', 'name', 'is_sandbox'] as const, { id: workspaceId })
-        if (!workspace || workspace.is_sandbox) return
+        const { data: workspace } = await selectSingle(supabase, 'workspaces', ['id', 'name', 'is_sandbox', 'trial_ends_at', 'organization_id', 'first_paid_at'] as const, { id: workspaceId })
+        if (!workspace || workspace.is_sandbox || isManagedWorkspace(workspace)) return
 
-        const { data: members } = await selectMany(supabase, 'workspace_members', ['user_id'] as const, { workspace_id: workspaceId }, { column: 'created_at' }, 1)
+        const { data: members } = await selectWorkspaceMembers(supabase, ['user_id'] as const, { workspace_id: workspaceId })
         const owner = members?.[0]
         if (!owner) return
 
         const team = await loadTeam(supabase, workspaceId)
-        const results = await Promise.allSettled([invoice.firstCharge ? null : emailOwner(supabase, workspace, team, owner.user_id, invoice, now), messageOwner(supabase, workspaceId, team, owner.user_id, invoice)])
+        const results = await Promise.allSettled([invoice.firstCharge && workspace.trial_ends_at ? null : emailAdmins(supabase, workspace, invoice, now), messageOwner(supabase, workspaceId, team, owner.user_id, invoice)])
         for (const result of results) if (result.status === 'rejected') console.error('[lifecycle] payment failed notice failed', result.reason)
     } catch (err) {
         // A notice is never worth failing a Stripe webhook over.

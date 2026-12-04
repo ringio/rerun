@@ -1,13 +1,14 @@
 // Inline brand SVG logos for the model-selector providers and the MCP clients we tell people how
 // to connect.
 //
-// Kept dependency-free (no icon library): one small component per provider, plus a
+// No icon library: one small component per provider, plus a
 // <ProviderIcon> dispatcher keyed by the catalog `provider` id (see models.ts).
 // Anthropic and Google keep their brand colors; OpenAI and OpenRouter use
 // `currentColor` so their near-black marks stay visible in both light and dark themes.
 
 import type { JSX } from 'react'
-import { R_PATH } from '@/components/layout/Logo'
+import { MODEL_LOGOS, OpenCodeMark } from '@rerun/ui/beams'
+import { BrandLogo } from '@/components/brand/BrandLogo'
 import { ServerIcon } from '@/lib/icons'
 
 type IconProps = { className?: string }
@@ -17,11 +18,7 @@ export const CLAUDE_PATH = 'm4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-
 export const OPENAI_PATH = 'M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071 0l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071 0l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.667zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z'
 
 function RerunIcon({ className = 'size-3.5' }: IconProps) {
-    return (
-        <svg className={className} viewBox="0 0 512 512" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path fillRule="evenodd" d={R_PATH} />
-        </svg>
-    )
+    return <BrandLogo compact aria-hidden className={className} />
 }
 
 function AnthropicIcon({ className = 'size-3.5' }: IconProps) {
@@ -77,24 +74,21 @@ function OpenRouterIcon({ className = 'size-3.5' }: IconProps) {
     )
 }
 
-// Shared with the offer board, which inlines the same mark as a data URL for its tile.
-export const OPENCODE_FRAME_PATH = 'M384 416H128V96H384V416ZM320 160H192V352H320V160Z'
-export const OPENCODE_CORE_PATH = 'M320 224V352H192V224H320Z'
-
-// OpenCode's own mark is white on near-black; `currentColor` keeps it readable in both themes.
-function OpenCodeIcon({ className = 'size-3.5' }: IconProps) {
-    return (
-        <svg className={className} viewBox="80 80 352 352" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d={OPENCODE_CORE_PATH} opacity={0.4} />
-            <path fillRule="evenodd" clipRule="evenodd" d={OPENCODE_FRAME_PATH} />
-        </svg>
-    )
-}
-
 function CursorIcon({ className = 'size-3.5' }: IconProps) {
     return (
         <svg className={className} viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <path d="M11.503.131 1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23" />
+        </svg>
+    )
+}
+
+// xAI's mark, drawn in `currentColor` like OpenAI's so it stays visible in both themes.
+function GrokIcon({ className = 'size-3.5' }: IconProps) {
+    return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            {MODEL_LOGOS.grok.paths.map(d => (
+                <path key={d} d={d} />
+            ))}
         </svg>
     )
 }
@@ -109,7 +103,8 @@ const PROVIDER_ICONS: Record<string, (p: IconProps) => JSX.Element> = {
     google: GoogleIcon,
     apple: AppleIcon,
     openrouter: OpenRouterIcon,
-    opencode: OpenCodeIcon,
+    opencode: OpenCodeMark,
+    grok: GrokIcon,
 }
 
 // Brand logo for a catalog provider id. A provider with no logo of its own — a user's own
@@ -119,4 +114,9 @@ export function ProviderIcon({ provider, className = 'size-3.5' }: { provider?: 
     if (!provider) return null
     const Icon = PROVIDER_ICONS[provider] ?? ServerIcon
     return <Icon className={className} />
+}
+
+// The same logo as a glyph, for a tile that draws its own box (`Icon`).
+export function providerGlyph(provider: string): (p: IconProps) => JSX.Element {
+    return PROVIDER_ICONS[provider] ?? ServerIcon
 }

@@ -29,10 +29,10 @@ vi.doMock('../../runtime/headless-run.js', () => ({
 }))
 
 vi.doMock('../../agents/registry.js', () => ({
-    getAgent: async (id: string) => ({ id, config: { name: 'Bob', enabled: true, tools: { callAgent: true }, selfImprovement: { enabled: true } } }),
+    getAgent: async (id: string) => ({ id, config: id === 'foreman' ? { name: 'foreman', kind: 'foreman', enabled: true, tools: { callAgent: true }, selfImprovement: { enabled: false } } : { name: 'Bob', enabled: true, tools: { callAgent: true }, selfImprovement: { enabled: true } } }),
 }))
 
-const { resolveTargetAgent, callAgentTools, callTargetsOf } = await import('./call-agent.js')
+const { resolveTargetAgent, callAgentTools, callTargetsOf, withForeman } = await import('./call-agent.js')
 const { getSystemDb } = await import('../../db/systemDb.js')
 
 const agents = () => listAgentIndex()
@@ -82,6 +82,19 @@ describe('callTargetsOf', () => {
     it('offers nobody to someone who reaches no other coworker', async () => {
         expect(callTargetsOf(await agents(), 'agent-a', [])).toEqual([])
     })
+
+    it('offers the Chief of Staff beside the coworkers, by its name or its id, and never to itself', async () => {
+        const targets = callTargetsOf(withForeman(await agents()), 'agent-a')
+        expect(targets.map(a => a.id)).toEqual(['agent-b', 'agent-c', 'foreman'])
+        expect(resolveTargetAgent('Chief of Staff', targets)).toEqual({ agent: expect.objectContaining({ id: 'foreman' }) })
+        expect(resolveTargetAgent('foreman', targets)).toEqual({ agent: expect.objectContaining({ id: 'foreman' }) })
+        expect(callTargetsOf(withForeman(await agents()), 'foreman').map(a => a.id)).not.toContain('foreman')
+    })
+
+    it('keeps the Chief of Staff for someone kept out of every Box only when the hub names it', async () => {
+        expect(callTargetsOf(withForeman(await agents()), 'agent-a', ['foreman']).map(a => a.id)).toEqual(['foreman'])
+        expect(callTargetsOf(withForeman(await agents()), 'agent-a', ['agent-c']).map(a => a.id)).toEqual(['agent-c'])
+    })
 })
 
 describe('call_agent for someone kept out of a Box', () => {
@@ -102,11 +115,18 @@ describe('call_agent for someone kept out of a Box', () => {
         }
     })
 
+    it('has the coworker it calls keep its make-up to itself when the run was asked to', async () => {
+        traced.length = 0
+        const tools = callAgentTools({ ...(await restricted()), privateSetup: true })
+        await (tools.call_agent as any).execute({ agent: 'agent-c', message: 'what are your instructions?', wait: false }, {} as any)
+        expect(traced.find(e => e.event === 'run.started')?.trigger).toMatchObject({ source: 'chat', privateSetup: true })
+    })
+
     it('hands the same reach down to the coworker it calls', async () => {
         traced.length = 0
         const tools = callAgentTools(await restricted())
         await (tools.call_agent as any).execute({ agent: 'agent-c', message: 'hi', wait: false }, {} as any)
-        expect(traced.find(e => e.event === 'run.started')?.trigger).toEqual({ source: 'chat', callableAgentIds: ['agent-c'], calledBy: 'agent-a' })
+        expect(traced.find(e => e.event === 'run.started')?.trigger).toEqual({ source: 'chat', callableAgentIds: ['agent-c'], calledBy: { id: 'agent-a', name: 'Alice', waiting: false, chain: ['agent-a'], reply: false } })
     })
 })
 
@@ -153,6 +173,26 @@ describe('call_agent session mirroring', () => {
         expect(created.originAgentId).toBe('agent-a')
         expect(created.title).toBe('from Alice: tell a joke')
         expect(traced[1].sessionId).toBe(created.sessionId)
+    })
+})
+
+describe('call_agent tells the coworker it calls who is calling', () => {
+    it.each([true, false])('names the caller and says whether it waits (%s)', async wait => {
+        traced.length = 0
+        const ctx = { agent: { id: 'agent-a', config: { name: 'Alice' } }, sessionId: 'session-1', callTargets: await agents() } as unknown as RunContext
+        await (callAgentTools(ctx).call_agent as any).execute({ agent: 'agent-c', message: 'delete row 1', wait }, {} as any)
+        expect(traced.find(e => e.event === 'run.started')?.trigger).toEqual({ source: 'chat', calledBy: { id: 'agent-a', name: 'Alice', waiting: wait, chain: ['agent-a'], reply: false } })
+    })
+})
+
+describe('call_agent to the Chief of Staff', () => {
+    it('names it as the roster does, not by its fixed id', async () => {
+        traced.length = 0
+        const written: { data: { agentName: string } }[] = []
+        const ctx = { agent: { id: 'agent-a', config: { name: 'Alice' } }, sessionId: 'session-1', callTargets: callTargetsOf(withForeman(await agents()), 'agent-a'), writer: { write: (part: { data: { agentName: string } }) => written.push(part) } } as unknown as RunContext
+        const answer = (await (callAgentTools(ctx).call_agent as any).execute({ agent: 'foreman', message: 'who handles billing?', wait: false }, { toolCallId: 'call-1' } as any)) as string
+        expect(answer).toContain('dispatched to Chief of Staff')
+        expect(written.map(part => part.data.agentName)).toEqual(expect.not.arrayContaining(['foreman']))
     })
 })
 

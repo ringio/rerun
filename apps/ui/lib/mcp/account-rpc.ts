@@ -1,12 +1,21 @@
 import 'server-only'
 
 import { memberActor, workspaceActor, type Actor } from '@/app/api/_auth/access'
+import { withAuditCall } from '@/app/api/_services/audit.service'
 import { dispatchAccountTool } from '@/app/api/_services/mcp-account.service'
+import { brandText, brandTools } from '@/lib/brand/text'
+import { workspaceBrand } from '@/lib/brand/workspace'
 import { deleteAgent } from '@/app/api/_services/agent.service'
 import { ACCOUNT_TOOL_DEFS } from '@/lib/mcp/account-tools'
 import { authenticateApiKey, bindImportKey, type AuthenticatedApiKey } from '@/lib/mcp/api-keys'
+import { mcpServerName } from '@/lib/mcp/connect'
 import { assertImportCall, importToolDefs, isImportKey } from '@/lib/mcp/import-scope'
+import { scopeRefusal, scopedToolDefs, withoutCredentialUrls } from '@/lib/mcp/key-access'
+import { resourceMetadataChallenge } from '@/lib/mcp/oauth-server'
 import { responseTooLarge, tooLargeMessage } from '@/lib/mcp/truncate'
+import { requestOrigin } from '@/lib/request-host'
+import { toolAllowed } from '@/lib/workspace/feature-tools'
+import { workspaceFeaturesOf } from '@/lib/workspace/features.server'
 
 // The "Rerun" MCP server: it lets an external AI agent (Claude Code and friends) shape a
 // Rerun account — agents, their prompt, their skills, their scheduled tasks, their
@@ -25,6 +34,7 @@ function rpcError(id: unknown, code: number, message: string): Response {
 }
 
 const CREATOR_LEFT = 'The member who created this key has left the workspace'
+const OUT_OF_SCOPE = -32002
 
 // A key acts with the access of the member who created it, so a hidden Box stays hidden to it. A
 // key from before creators were recorded, or one the back-office made, acts as the workspace.
@@ -52,8 +62,16 @@ export function bearerToken(req: Request): string {
 export async function handleAccountMcp(req: Request, token: string, { importOnly = false }: { importOnly?: boolean } = {}): Promise<Response> {
     const key = await authenticateApiKey(token)
     if (!key || (importOnly && !isImportKey(key))) {
-        return new Response('Unauthorized', { status: 401 })
+        // The URL-borne door takes an import key or nothing: sending its clients off to an OAuth
+        // sign-in would only lead them into one this door cannot use.
+        const challenge: HeadersInit = importOnly ? {} : { 'WWW-Authenticate': resourceMetadataChallenge(requestOrigin(req.headers)) }
+        return new Response('Unauthorized', { status: 401, headers: challenge })
     }
+
+    // An organization that closed the keys of this workspace closes the server they open; an import key
+    // only ever creates a coworker.
+    const features = await workspaceFeaturesOf(key.workspaceId)
+    if (!features[isImportKey(key) ? 'createCoworkers' : 'apiKeys']) return new Response('Forbidden', { status: 403 })
 
     let rpc: { jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }
     try {
@@ -74,12 +92,14 @@ export async function handleAccountMcp(req: Request, token: string, { importOnly
         return rpcResult(id, {
             protocolVersion,
             capabilities: { tools: {} },
-            serverInfo: { name: 'rerun', version: '1.0.0' },
+            serverInfo: { name: mcpServerName(await workspaceBrand(key.workspaceId)), version: '1.0.0' },
         })
     }
 
     if (method === 'tools/list') {
-        return rpcResult(id, { tools: isImportKey(key) ? importToolDefs(ACCOUNT_TOOL_DEFS) : ACCOUNT_TOOL_DEFS })
+        const keyDefs = isImportKey(key) ? importToolDefs(ACCOUNT_TOOL_DEFS) : scopedToolDefs(key, ACCOUNT_TOOL_DEFS)
+        const defs = keyDefs.filter(def => toolAllowed(features, def.name))
+        return rpcResult(id, { tools: brandTools(defs, await workspaceBrand(key.workspaceId)) })
     }
 
     if (method === 'tools/call') {
@@ -87,9 +107,11 @@ export async function handleAccountMcp(req: Request, token: string, { importOnly
         const args = (params?.arguments ?? {}) as Record<string, unknown>
         const actor = await keyActor(key)
         if (!actor) return rpcError(id, -32001, CREATOR_LEFT)
+        const refusal = scopeRefusal(key, name)
+        if (refusal) return rpcError(id, OUT_OF_SCOPE, brandText(refusal, await workspaceBrand(key.workspaceId)))
         try {
             if (isImportKey(key)) assertImportCall(key, name, args)
-            const out = await dispatchAccountTool(actor, name, args, { actorUserId: key.createdByUserId })
+            const out = withoutCredentialUrls(key, name, await withAuditCall({ source: 'api', ...(key.createdByUserId ? {} : { by: { kind: 'apiKey', keyId: key.keyId, name: key.name } }) }, () => dispatchAccountTool(actor, name, args, { actorUserId: key.createdByUserId })))
             if (isImportKey(key) && name === 'create_agent') await bindCreatedAgent(key, out)
             const text = JSON.stringify(out)
             // Backstop under the per-field limits the handlers apply. A tool result stays in the
@@ -102,7 +124,7 @@ export async function handleAccountMcp(req: Request, token: string, { importOnly
             }
             return rpcResult(id, { content: [{ type: 'text', text }], structuredContent: out })
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Tool failed'
+            const message = brandText(err instanceof Error ? err.message : 'Tool failed', await workspaceBrand(key.workspaceId))
             console.error(`[mcp-account] tools/call ${name} failed:`, message)
             // Surface as a tool execution error (isError) rather than a protocol error, so the
             // client model reads the reason and can correct its arguments.

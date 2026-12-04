@@ -1,4 +1,4 @@
-import { deleteAgentAction, duplicateAgentAction, moveAgentAction, renameAgentAction } from '@/app/api/_actions/agent.actions'
+import { deleteAgentAction, duplicateAgentAction, moveAgentAction, renameAgentAction, setAgentLookAction } from '@/app/api/_actions/agent.actions'
 import { BOX_MANAGE_ACTION_REASON, boxAccessFor, type BoxViewer, type SpaceGrant } from '@/lib/board/box-access'
 import { duplicateAgentName } from '@/lib/copy-name'
 import { startKickoffAction } from '@/app/api/_actions/chat.actions'
@@ -17,6 +17,8 @@ import { track } from '@rerun/analytics/client'
 import { toast } from 'sonner'
 import type { ReactNode } from 'react'
 import { refusalText, translated } from '@/lib/i18n/toast-text'
+import { RefusalError } from '@/hooks/useErrorText'
+import type { CoworkerLook, PinnedModel } from '@rerun/contracts'
 import type { Database } from '@/app/api/database.types'
 import { createClient } from '@/supabase/client'
 import { selectMany } from '@/supabase/supabase-helpers'
@@ -27,6 +29,7 @@ import { agentFromRow, computeAgentStatus } from '../lib/board/types'
 import { AGENT_SPAN, isPlaced } from '@/lib/board/iso'
 import { fetchLiveSessions, sweepZombieSessions } from '@/lib/board/live-sessions'
 import type { AgentSchedule } from '@/lib/board/next-runs'
+import { sitsInABox } from '@/lib/agents/in-box'
 
 // La Box dans laquelle une tuile est posée se lit sur le plan : un agent est dessiné à ses propres
 // col/row quelle que soit la Box qui le possède, donc c'est la géométrie qui décide de qui l'a.
@@ -54,7 +57,7 @@ export function refuseUnmanagedBox() {
 
 // Brouillon d'agent en attente de placement : le modal récolte ces champs, puis on entre en
 // mode placement. L'agent n'est créé (engine + DB) qu'au drop, une fois l'espace déduit de la tuile.
-export type PendingAgentDraft = { name: string; description?: string; serviceSlugs: string[]; kickoff?: string }
+export type PendingAgentDraft = { name: string; description?: string; serviceSlugs: string[]; kickoff?: string; model?: PinnedModel }
 
 // Ce que le placement va poser : un agent parti de zéro, les agents capturés d'une template, ou
 // l'agent unique qu'un lien de partage porte.
@@ -121,7 +124,7 @@ type BoardState = {
     boxChoice: CreationRequest | null
     startingFirstAgent: boolean
     pendingSelectAgentId: string | null
-    pendingOpenSession: { agentId: string; sessionId: string; runId: string | null; title?: string } | null
+    pendingOpenSession: { agentId: string; sessionId: string; runId: string | null; title?: string; messageId?: string } | null
     _resizingSpaceId: string | null
     // La Box dont le déplacement s'écrit encore : le realtime ne doit pas la ramener, ni ses agents.
     _movingSpaceId: string | null
@@ -142,7 +145,7 @@ type BoardState = {
     setStartingFirstAgent: (v: boolean) => void
     finalizeAgentCreation: (agentId: string, description?: string, kickoff?: string) => void
     sendPendingKickoff: (agentId?: string) => Promise<{ agentId: string; sessionId: string } | null>
-    setPendingOpenSession: (open: { agentId: string; sessionId: string; runId: string | null; title?: string }) => void
+    setPendingOpenSession: (open: { agentId: string; sessionId: string; runId: string | null; title?: string; messageId?: string }) => void
     clearPendingOpenSession: () => void
     pushPlacement: (pos: GridPosition, spaceId: string | null) => { positions: GridPosition[]; done: boolean } | null
     confirmPlacement: (pos: GridPosition, viewer: BoxViewer) => void
@@ -154,9 +157,11 @@ type BoardState = {
     orderSpaces: (writes: SidebarOrderWrite[], viewer: BoxViewer) => void
     orderAgents: (writes: SidebarOrderWrite[], viewer: BoxViewer) => void
     renameAgent: (id: string, name: string) => void
+    // Null gives the buddy back the look hashed from its id.
+    setAgentLook: (id: string, look: CoworkerLook | null) => void
     removeAgent: (id: string) => void
     setSessionStatus: (sessionId: string, status: SessionStatus) => void
-    markSessionsHandled: (sessionIds: string[]) => void
+    markSessionsHandled: (sessionIds: string[], statuses?: ReadonlySet<SessionStatus>) => void
     setLiveLinks: (links: AgentLink[]) => void
     setAgentOnline: (agentId: string, online: boolean) => void
     setAgentEngineBusy: (agentId: string, busy: boolean) => void
@@ -211,16 +216,54 @@ type BoardState = {
     _onSessionUpdate: (session: SessionEntry) => void
     _onSessionDelete: (sessionId: string) => void
     reconcileSessions: () => Promise<void>
+    reconcileBoard: (workspaceId: number) => Promise<void>
     _recomputeAgentStatus: (agentId: string) => void
 }
 
 const supabase = createClient()
+
+function readBoard(workspaceId: number) {
+    return Promise.all([
+        selectMany(supabase, 'agents', ['id', 'name', 'handle', 'description', 'template_id', 'status', 'col', 'row', 'workspace_id', 'space_id', 'created_at', 'disabled_at', 'disabled_reason', 'sidebar_order', 'look'] as const, { workspace_id: workspaceId, kind: 'coworker' }),
+        selectMany(supabase, 'spaces', ['id', 'workspace_id', 'name', 'col_start', 'row_start', 'col_end', 'row_end', 'created_at', 'visibility', 'sidebar_order'] as const, { workspace_id: workspaceId }),
+        selectMany(supabase, 'space_members', ['space_id', 'user_id', 'access'] as const, { workspace_id: workspaceId }),
+    ])
+}
+
+// What a row carries, the status aside: the board computes that one from the sessions.
+function sameAgentRow(known: IsoAgent, read: IsoAgent) {
+    return (
+        known.name === read.name &&
+        known.handle === read.handle &&
+        known.description === read.description &&
+        known.templateId === read.templateId &&
+        known.position.col === read.position.col &&
+        known.position.row === read.position.row &&
+        known.spaceId === read.spaceId &&
+        known.disabledAt === read.disabledAt &&
+        known.disabledReason === read.disabledReason &&
+        (known.sidebarOrder ?? null) === (read.sidebarOrder ?? null) &&
+        JSON.stringify(known.look ?? null) === JSON.stringify(read.look ?? null)
+    )
+}
+
+function sameSpaceRow(known: SpacePublic, read: SpacePublic) {
+    return (Object.keys(read) as (keyof SpacePublic)[]).every(key => known[key] === read[key])
+}
+
+// The two channels of the board rejoin together after a drop: they share one read.
+let boardReconcile: { workspaceId: number; done: Promise<void> } | null = null
 
 // Single-flight sur l'envoi du kickoff, par agent : la fermeture du wizard et le rattrapage au boot
 // peuvent se chevaucher, or l'entrée localStorage n'est effacée qu'après la réponse. Un seul envoi
 // partagé entre agents faisait ouvrir, chez un agent créé juste après un autre, la conversation du
 // premier, et son propre kickoff ne partait jamais.
 const kickoffsInFlight = new Map<string, Promise<KickoffResult>>()
+
+// A colour dragged across the picker changes a look many times a second: the board wears each one at
+// once, the server gets the last one when the hand rests. A failure puts back the look from before.
+const LOOK_SAVE_DELAY_MS = 400
+const pendingLookSaves = new Map<string, { timer: ReturnType<typeof setTimeout>; previous: CoworkerLook | null }>()
 
 function deliverKickoff(pending: PendingKickoff): Promise<KickoffResult> {
     const inFlight = kickoffsInFlight.get(pending.agentId)
@@ -266,7 +309,7 @@ const initialState = {
     boxChoice: null as CreationRequest | null,
     startingFirstAgent: false,
     pendingSelectAgentId: null as string | null,
-    pendingOpenSession: null as { agentId: string; sessionId: string; runId: string | null; title?: string } | null,
+    pendingOpenSession: null as { agentId: string; sessionId: string; runId: string | null; title?: string; messageId?: string } | null,
     _resizingSpaceId: null,
     _movingSpaceId: null,
     spaceGrants: [] as SpaceGrant[],
@@ -283,8 +326,11 @@ async function createFromSource(store: Creator, source: PlacementSource, space: 
     try {
         if (source.kind === 'scratch') {
             const draft = source.draft
-            const res = await createAgentWithSetupAction({ serviceSlugs: draft.serviceSlugs, name: draft.name, description: draft.description, workspaceId: space.workspace_id as number, spaceId: space.id, col: position?.col, row: position?.row })
-            if (!res.ok) return
+            const res = await createAgentWithSetupAction({ serviceSlugs: draft.serviceSlugs, name: draft.name, description: draft.description, workspaceId: space.workspace_id as number, spaceId: space.id, col: position?.col, row: position?.row, model: draft.model })
+            if (!res.ok) {
+                toast.error(translated('builder.boardToasts.addFailed'), { description: refusalText(res) })
+                return
+            }
             // Le plan plafonne les agents actifs, pas les agents créés : celui-ci est
             // complet mais ne tournera pas tant qu'un slot ne s'est pas libéré.
             if (!res.active) toast.warning(translated('builder.boardToasts.createdInactive', { name: draft.name }), { description: translated('builder.boardToasts.createdInactiveHint') })
@@ -325,11 +371,11 @@ async function createFromSource(store: Creator, source: PlacementSource, space: 
         reportInstall(res, source.title)
         if (res.agentIds[0]) store.selectAgentWhenReady(res.agentIds[0])
     } catch (err) {
-        // Un agent créé de zéro échoue en silence : l'insert realtime n'arrivera pas, rien
-        // à nettoyer. Un import est plus long et peut mourir en vol (timeout, déploiement)
-        // après avoir posé une partie du lot, donc on le dit plutôt que d'inviter à
-        // réimporter par-dessus.
-        if (source.kind !== 'scratch') toast.error(translated('builder.boardToasts.importInterrupted'), { description: err instanceof Error ? err.message : translated('builder.boardToasts.importInterruptedHint') })
+        // Un agent créé de zéro tient en un seul appel : on dit que l'ajout a échoué. Un import
+        // est plus long et peut mourir en vol (timeout, déploiement) après avoir posé une partie
+        // du lot, donc on le dit plutôt que d'inviter à réimporter par-dessus.
+        if (source.kind === 'scratch') toast.error(translated('builder.boardToasts.addFailed'), { description: translated('builder.boardToasts.checkConnection') })
+        else toast.error(translated('builder.boardToasts.importInterrupted'), { description: err instanceof Error ? err.message : translated('builder.boardToasts.importInterruptedHint') })
     }
 }
 
@@ -352,13 +398,9 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     reset: () => set({ ...initialState }),
 
     hydrate: async (workspaceId: number) => {
-        const [agentsResult, spacesResult, grantsResult] = await Promise.all([
-            selectMany(supabase, 'agents', ['id', 'name', 'handle', 'description', 'template_id', 'status', 'col', 'row', 'workspace_id', 'space_id', 'created_at', 'disabled_at', 'disabled_reason', 'sidebar_order'] as const, { workspace_id: workspaceId }),
-            selectMany(supabase, 'spaces', ['id', 'workspace_id', 'name', 'col_start', 'row_start', 'col_end', 'row_end', 'created_at', 'visibility', 'sidebar_order'] as const, { workspace_id: workspaceId }),
-            selectMany(supabase, 'space_members', ['space_id', 'user_id', 'access'] as const, { workspace_id: workspaceId }),
-        ])
+        const [agentsResult, spacesResult, grantsResult] = await readBoard(workspaceId)
 
-        const dbAgents = agentsResult.data ? agentsResult.data.map(agentFromRow) : []
+        const dbAgents = (agentsResult.data ?? []).filter(sitsInABox).map(agentFromRow)
         const dbSpaces = spacesResult.data ?? []
 
         const agentIds = dbAgents.map(a => a.id)
@@ -423,9 +465,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     // The one way in for anything created: the grid's placement queue in the 3D view, a Box in the
     // Simple view. There, a coworker asked from a Box goes to it (a copy to its original's), a
     // workspace with a single Box the caller manages uses it, and with several the caller picks one
-    // (BoxPickerDialog).
+    // (BoxPickerDialog). A workspace without any Box yet draws its first one on the grid, as the board
+    // does: the placement takes the screen, and the list comes back once the Box has landed.
     requestCreation: (request, viewer) => {
-        if (get().creationFrame === 'board') {
+        if (get().creationFrame === 'board' || get().spaces.length === 0) {
             if (request.kind === 'scratch') get().beginAgentPlacement(request.draft, request.spaceId ?? null)
             else if (request.kind === 'template') get().beginTemplatePlacement(request)
             else if (request.kind === 'share') get().beginAgentSharePlacement(request)
@@ -685,8 +728,32 @@ export const useBoardStore = create<BoardState>((set, get) => ({
             .catch(() => {})
     },
 
+    setAgentLook: (id, look) => {
+        const pending = pendingLookSaves.get(id)
+        if (pending) clearTimeout(pending.timer)
+        const previous = pending ? pending.previous : (get().agents.find(a => a.id === id)?.look ?? null)
+        const wear = (worn: CoworkerLook | null) => set(state => ({ agents: state.agents.map(a => (a.id === id ? { ...a, look: worn } : a)) }))
+        wear(look)
+        const timer = setTimeout(() => {
+            pendingLookSaves.delete(id)
+            setAgentLookAction(id, look).catch(() => {
+                wear(previous)
+                toast.error(translated('builder.boardToasts.lookFailed'))
+            })
+        }, LOOK_SAVE_DELAY_MS)
+        pendingLookSaves.set(id, { timer, previous })
+    },
+
+    // The engine stops the coworker's runs before it lets it go, which takes a few seconds: the board
+    // drops it at once, and takes it back if the deletion fails.
     removeAgent: id => {
-        deleteAgentAction(id).catch(() => {})
+        const agent = get().agents.find(a => a.id === id)
+        const sessions = get().sessions.filter(s => s.agentId === id)
+        get()._onAgentDelete(id)
+        deleteAgentAction(id).catch(() => {
+            if (!agent || get().agents.some(a => a.id === id)) return
+            set(state => ({ agents: [...state.agents, agent], sessions: [...state.sessions, ...sessions] }))
+        })
     },
 
     setSessionStatus: (sessionId, status) => {
@@ -702,18 +769,20 @@ export const useBoardStore = create<BoardState>((set, get) => ({
 
     // Le garde sur le statut reprend celui de clearSessionAlert : une session repartie en `working`
     // entre le rendu de la liste et la confirmation appartient à son run, pas à l'accusé de lecture.
-    markSessionsHandled: sessionIds => {
+    markSessionsHandled: (sessionIds, statuses = ATTENTION_STATUSES) => {
         const requested = new Set(sessionIds)
-        const targets = get().sessions.filter(s => requested.has(s.id) && ATTENTION_STATUSES.has(s.status))
-        if (targets.length === 0) return
-
-        const ids = targets.map(s => s.id)
+        const onBoard = get().sessions.filter(s => requested.has(s.id))
+        const targets = onBoard.filter(s => statuses.has(s.status))
+        const kept = new Set(onBoard.filter(s => !statuses.has(s.status)).map(s => s.id))
+        // The Chief of Staff's conversations are not among the board's: the guard in the query is the one that reads their status.
+        const ids = sessionIds.filter(id => !kept.has(id))
+        if (ids.length === 0) return
 
         supabase
             .from('sessions')
             .update<Database['public']['Tables']['sessions']['Update']>({ status: 'idle' })
             .in('id', ids)
-            .in('status', [...ATTENTION_STATUSES])
+            .in('status', [...statuses])
             .then()
 
         const cleared = new Set(ids)
@@ -851,7 +920,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
 
     claimSpace: async (workspaceId, name, from, viewer) => {
         const result = await claimSpaceAction({ workspaceId, name: name.trim() || null, from })
-        if (!result.ok) throw new Error(result.error)
+        if (!result.ok) throw new RefusalError(result)
         const userId = viewer?.userId
         if (!userId || viewer.role !== 'member') return
         set(state => ({
@@ -1045,10 +1114,15 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     _onAgentUpdate: agent => {
         const { sessions, agentOnlineMap } = get()
         const agentSessions = sessions.filter(s => s.agentId === agent.id)
-        const updated = { ...agent, status: computeAgentStatus(agentSessions, agentOnlineMap[agent.id] ?? true) }
+        const status = computeAgentStatus(agentSessions, agentOnlineMap[agent.id] ?? true)
         // Un changement de statut pendant le déplacement de sa Box porterait encore l'ancienne place.
+        // L'écho d'un look déjà parti ramènerait la couleur d'avant pendant qu'une autre attend d'être envoyée.
         set(state => ({
-            agents: state.agents.map(a => (a.id !== agent.id ? a : state._movingSpaceId && a.spaceId === state._movingSpaceId ? { ...updated, position: a.position, spaceId: a.spaceId } : updated)),
+            agents: state.agents.map(a => {
+                if (a.id !== agent.id) return a
+                const updated = { ...agent, status, ...(pendingLookSaves.has(agent.id) && { look: a.look }) }
+                return state._movingSpaceId && a.spaceId === state._movingSpaceId ? { ...updated, position: a.position, spaceId: a.spaceId } : updated
+            }),
         }))
     },
 
@@ -1109,6 +1183,61 @@ export const useBoardStore = create<BoardState>((set, get) => ({
             const unchangedAgents = agents.every((a, i) => a === state.agents[i])
             return { ...(unchangedSessions ? {} : { sessions }), ...(unchangedAgents ? {} : { agents }) }
         })
+    },
+
+    // Missed realtime events cannot be replayed (RER-531: a coworker created while a Mac slept with the
+    // desktop app open never showed), so a rejoin reads the board again and applies the difference. What
+    // moved while the read was in flight (a Realtime event, a local write) is newer than the read: a row
+    // added, changed or removed meanwhile is left as it is now.
+    reconcileBoard: workspaceId => {
+        if (boardReconcile?.workspaceId === workspaceId) return boardReconcile.done
+        const agentsBefore = new Map(get().agents.map(a => [a.id, a]))
+        const spacesBefore = new Map(get().spaces.map(s => [s.id, s]))
+        // A workspace switched meanwhile resets and reads its own board: this read is not for it.
+        const stillOnWorkspace = () => {
+            const { hydrated, agents, spaces } = get()
+            return hydrated && agents.every(a => a.workspaceId === workspaceId) && spaces.every(s => s.workspace_id === workspaceId)
+        }
+        const done = readBoard(workspaceId)
+            .then(([agentsResult, spacesResult, grantsResult]) => {
+                if (agentsResult.error || spacesResult.error || grantsResult.error || !agentsResult.data || !spacesResult.data) return
+                if (!stillOnWorkspace()) return
+                const readAgents = agentsResult.data.filter(sitsInABox).map(agentFromRow)
+                const readSpaces: SpacePublic[] = spacesResult.data
+                const readAgentIds = new Set(readAgents.map(a => a.id))
+                const readSpaceIds = new Set(readSpaces.map(s => s.id))
+
+                const state = get()
+                const missingSpaces = readSpaces.filter(s => !spacesBefore.has(s.id) && !state.spaces.some(known => known.id === s.id))
+                if (missingSpaces.length > 0) set({ spaces: [...state.spaces, ...missingSpaces], startingFirstAgent: false })
+                for (const space of readSpaces) {
+                    const known = state.spaces.find(s => s.id === space.id)
+                    const before = spacesBefore.get(space.id)
+                    if (known && before && sameSpaceRow(before, known) && !sameSpaceRow(known, space)) state._realtimeUpdateSpace(space)
+                }
+                for (const id of spacesBefore.keys()) if (!readSpaceIds.has(id)) state._realtimeDeleteSpace(id)
+                const readGrants = grantsResult.data ?? []
+                if (JSON.stringify(readGrants) !== JSON.stringify(get().spaceGrants)) set({ spaceGrants: readGrants })
+
+                let added = false
+                for (const agent of readAgents) {
+                    const known = get().agents.find(a => a.id === agent.id)
+                    const before = agentsBefore.get(agent.id)
+                    if (!known && !before) {
+                        get()._onAgentInsert(agent)
+                        added = true
+                    } else if (known && before && sameAgentRow(before, known) && !sameAgentRow(known, agent)) {
+                        get()._onAgentUpdate(agent)
+                    }
+                }
+                for (const id of agentsBefore.keys()) if (!readAgentIds.has(id)) get()._onAgentDelete(id)
+                if (added) void get().reconcileSessions()
+            })
+            .finally(() => {
+                if (boardReconcile?.done === done) boardReconcile = null
+            })
+        boardReconcile = { workspaceId, done }
+        return done
     },
 
     _recomputeAgentStatus: agentId => {

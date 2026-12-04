@@ -30,13 +30,13 @@ function floorLight(focused: boolean): FloorLight {
 // other way in.
 //
 // Nothing is created here: `onCreate` receives the agent as described, and whoever owns the dialog
-// sends it to the board to be placed.
-export function NewAgentForm({ suggestions, suggestionsHeading, catalog, read, onCreate, onBrowseTemplates, still }: { suggestions: AgentSuggestion[]; suggestionsHeading?: string; catalog: ConnectorCatalog | null; read: JobReader; onCreate: (agent: NewAgentRequest) => void; onBrowseTemplates: () => void; still?: NewAgentStill }) {
+// sends it to the board to be placed, with the model it put in `modelSlot`.
+export function NewAgentForm({ suggestions, suggestionsHeading, catalog, read, onCreate, onBrowseTemplates, modelSlot, still, timeZone }: { suggestions: AgentSuggestion[]; suggestionsHeading?: string; catalog: ConnectorCatalog | null; read: JobReader; onCreate: (agent: NewAgentRequest) => void; onBrowseTemplates: () => void; modelSlot?: ReactNode; still?: NewAgentStill; timeZone?: string | null }) {
     const t = useTranslations('dialogs.newAgent')
     const rootRef = useRef<HTMLDivElement>(null)
     const anchorRef = useRef<HTMLSpanElement>(null)
     const gaze = useFollow({ rootRef, anchorRef, cursorRef: still?.cursorRef, aim: still?.aim })
-    const { name, described, pending, editing, composer, forYou } = useNewAgentDraft({ suggestions, shown: SUGGESTION_CARDS, read, onCreate, seed: still })
+    const { name, described, pending, editing, composer, forYou } = useNewAgentDraft({ suggestions, shown: SUGGESTION_CARDS, read, onCreate, seed: still, timeZone })
 
     return (
         <div ref={rootRef} className="relative isolate flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto bg-background px-4 sm:h-full sm:overflow-hidden sm:px-10">
@@ -47,13 +47,13 @@ export function NewAgentForm({ suggestions, suggestionsHeading, catalog, read, o
                     <OrbLight focused={described} top={ORB_SIZE / 2} className="z-10" />
                 </div>
                 <div className="relative z-20">
-                    <span ref={anchorRef} aria-hidden className="absolute top-1/2 left-1/2" />
+                    <span ref={anchorRef} aria-hidden className="absolute top-1/2 start-1/2" />
                     <div style={{ transform: 'translate(var(--orb-x, 0px), var(--orb-y, 0px))' }}>
                         <Orb state={pending ? 'thinking' : 'listening'} size={ORB_SIZE} gaze={gaze} />
                     </div>
                 </div>
                 <h2 className="mt-5 text-center font-heading text-2xl font-medium tracking-tight">{name ? t('headingNamed', { name }) : t('heading')}</h2>
-                <Composer {...composer} catalog={catalog} drawnCaret={Boolean(still?.drawnCaret) && !editing} className="mt-6 w-full" />
+                <Composer {...composer} catalog={catalog} modelSlot={modelSlot} drawnCaret={Boolean(still?.drawnCaret) && !editing} className="mt-6 w-full" />
                 <ForYouCards {...forYou} heading={suggestionsHeading} catalog={catalog} className="mt-9 w-full" />
                 <BrowseTemplates onBrowse={onBrowseTemplates} className="mt-7 w-full" />
             </div>

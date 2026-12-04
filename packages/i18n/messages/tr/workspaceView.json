@@ -1,0 +1,74 @@
+{
+    "switch": {
+        "label": "Görünüm",
+        "board": "Pano",
+        "simple": "Klasik"
+    },
+    "list": {
+        "label": "Coworker'lar",
+        "search": "Ara",
+        "empty": "Henüz coworker yok",
+        "newBox": "Yeni Box",
+        "emptyBox": "Coworker yok",
+        "boxMore": "İşlemler: {name}"
+    },
+    "tile": {
+        "more": "Diğer: {name}",
+        "newConversation": "Yeni konuşma",
+        "allConversations": "Tüm konuşmalar",
+        "card": "Coworker kartı",
+        "pin": "Başa sabitle",
+        "unpin": "Sabitlemeyi kaldır"
+    },
+    "chat": {
+        "allConversations": "Tüm konuşmalar",
+        "pick": "Soldan bir coworker seçin.",
+        "card": "Coworker kartı"
+    },
+    "line": {
+        "paused": "Duraklatıldı",
+        "waiting": "Sizi bekliyor",
+        "error": "Bir sorun oluştu",
+        "working": "Çalışıyor",
+        "workingOn": "Çalışıyor · {detail}",
+        "asleep": "Uykuda",
+        "asleepAbout": "Uykuda · {about}",
+        "you": "Siz: {message}"
+    },
+    "foreman": {
+        "name": "{named, select, yes {{name}} other {Chief of Staff}}",
+        "line": "Ne isterseniz sorun",
+        "card": "{named, select, yes {{name} kartı} other {Chief of Staff kartı}}",
+        "rename": "Chief of Staff'ınıza bir ad verin"
+    },
+    "details": {
+        "label": "Kart: {name}"
+    },
+    "phone": {
+        "pinned": "Sabitlenenler",
+        "recent": "Son kullanılanlar",
+        "byBox": "Box'a göre",
+        "section": "{label}, {count}"
+    },
+    "checkins": {
+        "title": "Check-in'ler",
+        "toggle": "Kendi kendine check-in yapsın",
+        "next": "Sonraki bakış {when}",
+        "waiting": "Önce birinin yazmasını bekliyor",
+        "off": "Kapalı",
+        "unavailable": "Bu sunucuda kapalı",
+        "switchedOff": "Önce check-in'leri açın",
+        "recent": "Son check-in'ler",
+        "runNow": "Şimdi check-in yap",
+        "started": "Check-in yapılıyor. Yalnızca söyleyecek bir şey olduğunda size yazar.",
+        "empty": "Henüz check-in yok",
+        "reasons": {
+            "pulse": "Günlük bakış, söylenecek bir şey yok",
+            "promise": "Söz verdiği gibi döndü, yeni bir şey yok",
+            "manual": "Check-in yapıldı, söylenecek bir şey yok"
+        },
+        "failed": "Check-in tamamlanmadı",
+        "running": "Check-in sürüyor",
+        "stopped": "Check-in durduruldu"
+    }
+}

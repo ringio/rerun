@@ -1,4 +1,7 @@
 import type { NotificationKind } from '@/lib/engine/types'
+import type { RunAlertFiring } from '@/lib/notifications/run-alerts'
+import type { LostVaultEntry } from '@/lib/vault/alert'
+import type { WaitingMention } from '@/stores/mentions.store'
 
 /** The session status a notification leaves behind, which is what puts a row in the hub. A `done` leaves none: it is announced to whoever it reached, then gone. */
 export const ANNOUNCED_STATUS: Partial<Record<NotificationKind, string>> = {
@@ -19,7 +22,15 @@ export type AnnouncedNotification = {
     message: string
     engineSessionId: string | null
     engineRunId: string | null
+    /** The routine a script's run belongs to: it has no conversation, so the notification opens it. */
+    scriptSlug?: string | null
     createdAt: string
+    /** A teammate's `@` rather than a coworker's word: it opens on their message. */
+    mention?: WaitingMention
+    /** A connection of the Vault that stopped working: it names the app and opens its entry. */
+    vaultEntry?: LostVaultEntry
+    /** An alert the member set: named after its coworker or its kind, it opens what it is about. */
+    runAlert?: RunAlertFiring & { name: string }
 }
 
 export const FINISHED_STATUS = 'done'

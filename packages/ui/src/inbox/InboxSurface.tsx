@@ -1,6 +1,8 @@
 'use client'
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { NEEDS_YOU_STATUSES } from '@rerun/contracts'
+import { AnimatePresence, motion } from 'motion/react'
+import { usePrefersReducedMotion } from '../motion'
 import { memo, startTransition, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -14,10 +16,11 @@ import { useKitTranslations, useUiLocale } from '../locale'
 import type { KitTranslator } from '../kit-translator'
 import { AnimatedSize, StepTransition, useStepDirection } from '../steps'
 import { shortRelativeTime } from '../time'
-import { TooltipDisabledReason, TooltipLabeled } from '../Tooltip'
-import { AgentBuddy } from '../iso-grid/components/buddy/AgentBuddy'
+import { TooltipDisabledReason, TooltipLabeled } from '../primitives/tooltip'
+import { CoworkerFace } from './CoworkerFace'
 import { ATTENTION_STATUS_META } from './attention'
 import { AttentionBuddy } from './AttentionBuddy'
+import { MemberAvatar } from './MemberAvatar'
 
 export type InboxEntry = {
     id: string
@@ -30,6 +33,8 @@ export type InboxEntry = {
     updatedAt: string | null
     /** The runs folded into a `done` row, every run of one scheduled task being one row. */
     count?: number
+    /** The teammate a `mentioned` row comes from: their face stands where the coworker's would, `title` says what they did and `message` what they wrote. */
+    actor?: { name: string; avatarUrl: string | null }
 }
 
 export type InboxAnnouncement = {
@@ -41,10 +46,10 @@ export type InboxAnnouncement = {
     loud: boolean
 }
 
-type InboxSection = { key: 'needsYou' | 'headsUps' | 'errors' | 'done'; statuses: string[] }
+type InboxSection = { key: 'needsYou' | 'headsUps' | 'errors' | 'done'; statuses: readonly string[] }
 
 const SECTIONS: InboxSection[] = [
-    { key: 'needsYou', statuses: ['awaiting_question', 'awaiting_approval', 'awaiting_connector', 'waiting_human'] },
+    { key: 'needsYou', statuses: [...NEEDS_YOU_STATUSES, 'mentioned'] },
     { key: 'headsUps', statuses: ['awaiting_ack'] },
     { key: 'errors', statuses: ['error'] },
     { key: 'done', statuses: ['done'] },
@@ -83,7 +88,9 @@ export type InboxSurfaceProps<T extends InboxEntry> = {
     onOpenChange: (open: boolean) => void
     onOpenItem: (item: T) => void
     onMarkRead: (item: T) => void
-    onMarkAllRead: () => void
+    onMarkAllRead?: () => void
+    /** In place of the « Mark all as read » button while there is something to mark: a menu the app brings. */
+    markAllControl?: ReactNode
     /** False retire le bouton Préférences : une vitrine n'a pas de réglages à ouvrir, et le laisser
      *  désactivé ne fait qu'ajouter un libellé éteint. */
     showSettings?: boolean
@@ -116,6 +123,8 @@ export type InboxSurfaceProps<T extends InboxEntry> = {
     detailClassName?: string
     /** `pill`: the board's corner, the pill grows into the card. `row`: a line of a list's header, the card drops under it. */
     trigger?: 'pill' | 'row'
+    /** At the right of the open card's footer, beside the counts that fold it back. A `row` card only has a footer when it is set. */
+    footerAction?: ReactNode
 }
 
 /**
@@ -130,6 +139,7 @@ export function InboxSurface<T extends InboxEntry>({
     onOpenItem,
     onMarkRead,
     onMarkAllRead,
+    markAllControl,
     onOpenSettings,
     showSettings = true,
     settingsDisabledReason,
@@ -148,9 +158,10 @@ export function InboxSurface<T extends InboxEntry>({
     detailKey = '',
     detailClassName = 'w-[calc(100vw-2rem)] sm:w-[340px]',
     trigger = 'pill',
+    footerAction = null,
 }: InboxSurfaceProps<T>) {
     const t = useKitTranslations()
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     const cardId = useId()
     const rootRef = useRef<HTMLDivElement>(null)
     const dropLayerRef = useRef<HTMLDivElement>(null)
@@ -226,7 +237,8 @@ export function InboxSurface<T extends InboxEntry>({
             onOpenChange(false)
         }
         const onKeyDown = (event: globalThis.KeyboardEvent) => {
-            if (event.key !== 'Escape') return
+            // Already spent on closing a menu, a dialog or a tooltip on top of the card.
+            if (event.key !== 'Escape' || event.defaultPrevented) return
             refocusPillRef.current = true
             onOpenChange(false)
         }
@@ -353,8 +365,8 @@ export function InboxSurface<T extends InboxEntry>({
             )}
 
             <div className={cn('flex items-center justify-between gap-3 px-4 pb-2', resizable ? 'pt-5' : 'pt-4')}>
-                <h2 className="text-base font-semibold text-foreground">{t('inbox.title')}</h2>
-                <div className="flex items-center gap-1.5">
+                <h2 className="min-w-0 truncate text-base font-semibold text-foreground">{t('inbox.title')}</h2>
+                <div className="flex shrink-0 items-center gap-1.5">
                     {!showSettings ? null : onOpenSettings ? (
                         <Button size="sm" variant="ghost" onClick={onOpenSettings}>
                             {t('inbox.preferences')}
@@ -373,11 +385,13 @@ export function InboxSurface<T extends InboxEntry>({
                             </Button>
                         </TooltipDisabledReason>
                     ) : (
-                        <TooltipLabeled label={t('inbox.markAllRead')}>
-                            <Button size="icon-sm" variant="outline" aria-label={t('inbox.markAllRead')} onClick={onMarkAllRead}>
-                                <CheckCheckIcon className="size-3.5" />
-                            </Button>
-                        </TooltipLabeled>
+                        (markAllControl ?? (
+                            <TooltipLabeled label={t('inbox.markAllRead')}>
+                                <Button size="icon-sm" variant="outline" aria-label={t('inbox.markAllRead')} onClick={onMarkAllRead}>
+                                    <CheckCheckIcon className="size-3.5" />
+                                </Button>
+                            </TooltipLabeled>
+                        ))
                     )}
                 </div>
             </div>
@@ -386,7 +400,7 @@ export function InboxSurface<T extends InboxEntry>({
                 <div className="flex flex-wrap gap-1.5 px-4 pb-2">
                     {sections.map(section => (
                         <Chip key={section.key} selected={section.key === shownSection} onClick={() => jumpToSection(section.key)}>
-                            {t(`inbox.sections.${section.key}`)} <span className="ml-0.5 tabular-nums opacity-60">{section.items.reduce((sum, item) => sum + (item.count ?? 1), 0)}</span>
+                            {t(`inbox.sections.${section.key}`)} <span className="ms-0.5 tabular-nums opacity-60">{section.items.reduce((sum, item) => sum + (item.count ?? 1), 0)}</span>
                         </Chip>
                     ))}
                 </div>
@@ -433,9 +447,9 @@ export function InboxSurface<T extends InboxEntry>({
                             className={cn('flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground', cardOpen && 'bg-accent text-foreground')}
                         >
                             <InboxIcon className="size-4 shrink-0" />
-                            <span className="min-w-0 flex-1 truncate text-left">{t('inbox.needsYouRow')}</span>
+                            <span className="min-w-0 flex-1 truncate text-start">{t('inbox.needsYouRow')}</span>
                             {needs > 0 && (
-                                <span className="relative flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium text-white tabular-nums">
+                                <span className="relative flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium text-white tabular-nums">
                                     {pulse > 0 && !reducedMotion && (
                                         <motion.span
                                             key={pulse}
@@ -443,7 +457,7 @@ export function InboxSurface<T extends InboxEntry>({
                                             initial={{ opacity: 0.8, scale: 1 }}
                                             animate={{ opacity: 0, scale: 1.8 }}
                                             transition={{ duration: 0.8, ease: 'easeOut' }}
-                                            className="pointer-events-none absolute inset-0 rounded-full border border-red-500"
+                                            className="pointer-events-none absolute inset-0 rounded-full border border-destructive"
                                         />
                                     )}
                                     {needs}
@@ -455,7 +469,7 @@ export function InboxSurface<T extends InboxEntry>({
                         {dropAnchor &&
                             createPortal(
                                 <div ref={dropLayerRef} style={{ top: dropAnchor.top, left: dropAnchor.left }} className="fixed z-40">
-                                    <div aria-live="polite" className="absolute top-0 left-0 pt-1">
+                                    <div aria-live="polite" className="absolute top-0 start-0 pt-1">
                                         <AnimatePresence>
                                             {announcement && !cardOpen && (
                                                 <motion.button
@@ -471,7 +485,7 @@ export function InboxSurface<T extends InboxEntry>({
                                                     exit={dropped}
                                                     transition={morph}
                                                     style={{ transformOrigin: 'top left' }}
-                                                    className={cn('relative block overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl transition-colors hover:bg-accent', cardClassName)}
+                                                    className={cn('relative block overflow-hidden rounded-xl border border-border bg-card text-start shadow-2xl transition-colors hover:bg-accent', cardClassName)}
                                                 >
                                                     <AnnouncementLine announcement={announcement} animated={!reducedMotion} />
                                                 </motion.button>
@@ -498,7 +512,21 @@ export function InboxSurface<T extends InboxEntry>({
                 >
                     <AnimatedSize axis="both" transition={resize}>
                         <StepTransition stepKey={stepKey} direction={stepDirection}>
-                            {showsDetail ? <div className={cn('relative', shown.detailClassName)}>{shown.detail}</div> : <div className={cn('relative flex flex-col', cardClassName, dragging && 'select-none')}>{listBody}</div>}
+                            {showsDetail ? (
+                                <div className={cn('relative', shown.detailClassName)}>{shown.detail}</div>
+                            ) : (
+                                <div className={cn('relative flex flex-col', cardClassName, dragging && 'select-none')}>
+                                    {listBody}
+                                    {footerAction && (
+                                        <div className="@container/inbox-footer flex h-[calc(var(--chrome-size)-2px)] shrink-0 items-center border-t border-border">
+                                            <button type="button" aria-label={t('inbox.close')} onClick={() => onOpenChange(false)} className="flex h-full min-w-0 flex-1 items-center overflow-hidden ps-[11px] transition-colors hover:bg-accent">
+                                                <InboxPillContent items={items} />
+                                            </button>
+                                            <div className="flex shrink-0 items-center pe-2 ps-1">{footerAction}</div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </StepTransition>
                     </AnimatedSize>
                 </PopoverContent>
@@ -508,12 +536,13 @@ export function InboxSurface<T extends InboxEntry>({
 
     return (
         <div ref={rootRef} className="relative">
-            <div aria-live="polite" className="absolute bottom-full left-0 pb-2">
+            <div aria-live="polite" className="absolute bottom-full start-0 pb-2">
                 <AnimatePresence>
                     {announcement && !cardOpen && !cardMounted && (
                         <motion.button
                             key={announcement.key}
                             type="button"
+                            data-inbox-announcement
                             onClick={onAnnouncementClick}
                             onPointerEnter={() => onAnnouncementHoldChange?.(true)}
                             onPointerLeave={() => onAnnouncementHoldChange?.(false)}
@@ -524,7 +553,7 @@ export function InboxSurface<T extends InboxEntry>({
                             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.7 }}
                             transition={morph}
                             style={{ transformOrigin: 'bottom left' }}
-                            className="relative block w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-card text-left shadow-2xl transition-colors hover:bg-accent sm:w-80"
+                            className="relative block w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-border bg-card text-start shadow-2xl transition-colors hover:bg-accent sm:w-80"
                         >
                             <AnnouncementLine announcement={announcement} animated={!reducedMotion} />
                         </motion.button>
@@ -559,13 +588,14 @@ export function InboxSurface<T extends InboxEntry>({
                     // Folded to the pill's size, the card shows only its footer, which is the pill itself.
                     <motion.div
                         id={cardId}
+                        data-inbox-card
                         role="region"
                         aria-label={t('inbox.title')}
                         initial={folded}
                         animate={{ width: 'auto', height: 'auto', borderRadius: 14 }}
                         exit={folded}
                         transition={morph}
-                        className="absolute bottom-0 left-0 z-10 flex flex-col justify-end overflow-hidden border border-border bg-card shadow-2xl"
+                        className="absolute bottom-0 start-0 z-10 flex flex-col justify-end overflow-hidden border border-border bg-card shadow-2xl"
                     >
                         <motion.span aria-hidden initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 1 }} transition={fade} className="pointer-events-none absolute inset-0 rounded-[inherit]">
                             <BorderBeam pattern="arcs" tone="white" animated={false} glow angle={53} outset={1} className="opacity-30" />
@@ -578,9 +608,12 @@ export function InboxSurface<T extends InboxEntry>({
                                     <div className={cn('relative flex flex-col', cardClassName, dragging && 'select-none')}>
                                         {listBody}
 
-                                        <button type="button" aria-label={t('inbox.close')} onClick={closeToPill} className="flex h-[calc(var(--chrome-size)-2px)] shrink-0 items-center pr-[15px] pl-[11px] transition-colors hover:bg-accent">
-                                            <InboxPillContent items={items} />
-                                        </button>
+                                        <div className="@container/inbox-footer flex h-[calc(var(--chrome-size)-2px)] shrink-0 items-center">
+                                            <button type="button" aria-label={t('inbox.close')} onClick={closeToPill} className={cn('flex h-full min-w-0 flex-1 items-center overflow-hidden ps-[11px] transition-colors hover:bg-accent', footerAction ? 'pe-1' : 'pe-[15px]')}>
+                                                <InboxPillContent items={items} />
+                                            </button>
+                                            {footerAction && <div className="flex shrink-0 items-center pe-2 ps-1">{footerAction}</div>}
+                                        </div>
                                     </div>
                                 )}
                             </StepTransition>
@@ -631,9 +664,9 @@ function AnnouncementLine({ announcement, animated }: { announcement: InboxAnnou
             <span className="flex h-[38px] items-center gap-2.5 px-3 text-sm text-foreground">
                 <span className="relative flex">
                     <BellIcon className="size-4" />
-                    <span aria-hidden className="absolute -top-0.5 -right-0.5 flex size-2">
-                        <span className="absolute inset-0 animate-ping rounded-full bg-red-500 motion-reduce:hidden" />
-                        <span className="relative size-2 rounded-full bg-red-500 ring-2 ring-card" />
+                    <span aria-hidden className="absolute -top-0.5 -end-0.5 flex size-2">
+                        <span className="absolute inset-0 animate-ping rounded-full bg-destructive motion-reduce:hidden" />
+                        <span className="relative size-2 rounded-full bg-destructive ring-2 ring-card" />
                     </span>
                 </span>
                 <span>{t.rich('inbox.newUpdates', { count: bundled, b: chunks => <span className="font-semibold tabular-nums">{chunks}</span> })}</span>
@@ -645,10 +678,10 @@ function AnnouncementLine({ announcement, animated }: { announcement: InboxAnnou
         <>
             {loud && <BorderBeam pattern="arcs" tone={meta.beam} animated={animated} glow width={1} duration={4} />}
             <span className="relative flex min-w-0 items-start gap-2.5 p-2.5">
-                <AttentionBuddy agentId={item.agentId} status={item.status} />
+                {item.actor ? <MemberAvatar name={item.actor.name} photo={item.actor.avatarUrl} size={28} className="mt-0.5" /> : <AttentionBuddy agentId={item.agentId} status={item.status} />}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-xs text-muted-foreground">{item.title ? `${item.agentName} · ${item.title}` : item.agentName}</span>
+                        <span className="truncate text-xs text-muted-foreground">{item.actor ? item.title : item.title ? `${item.agentName} · ${item.title}` : item.agentName}</span>
                         {item.updatedAt && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{shortRelativeTime(item.updatedAt, locale)}</span>}
                     </span>
                     <span className="truncate text-sm font-medium text-foreground">{item.message ?? statusSentence(item, t)}</span>
@@ -669,7 +702,7 @@ function RunningLine({ agentIds }: { agentIds: string[] }) {
             </span>
             <span aria-hidden className="flex shrink-0 -space-x-1.5">
                 {stack.map(agentId => (
-                    <AgentBuddy key={agentId} agentId={agentId} size={18} animated={false} facing="right" />
+                    <CoworkerFace key={agentId} agentId={agentId} size={18} />
                 ))}
             </span>
         </div>
@@ -690,16 +723,17 @@ function InboxPillContent({ items, compact = false }: { items: InboxEntry[]; com
     const t = useKitTranslations()
     const stack = [...new Set(items.map(item => item.agentId).filter(Boolean))].slice(0, PILL_STACK_SIZE)
     return (
-        <span className="relative flex items-center gap-2 text-sm font-medium text-foreground">
+        <span className="relative flex min-w-0 items-center gap-2 text-sm font-medium whitespace-nowrap text-foreground">
             <span className="relative flex">
                 <BellIcon className="size-4" />
-                {items.length > 0 && <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-red-500 ring-2 ring-card" />}
+                {items.length > 0 && <span aria-hidden className="absolute -top-0.5 -end-0.5 size-2 rounded-full bg-destructive ring-2 ring-card" />}
             </span>
-            <span className={cn('flex items-center gap-2', compact && 'pr-1 max-sm:hidden @max-4xl/board:hidden')}>
+            <span className={cn('flex min-w-0 items-center gap-2', compact && 'pe-1 max-sm:hidden @max-4xl/board:hidden')}>
                 {stack.length > 0 && (
-                    <span aria-hidden className="flex -space-x-1.5">
+                    // A narrow footer keeps its words whole before the faces.
+                    <span aria-hidden className="flex -space-x-1.5 @max-xs/inbox-footer:hidden">
                         {stack.map(agentId => (
-                            <AgentBuddy key={agentId} agentId={agentId} size={20} animated={false} facing="right" />
+                            <CoworkerFace key={agentId} agentId={agentId} size={20} />
                         ))}
                     </span>
                 )}
@@ -725,7 +759,7 @@ function PillCounts({ items }: { items: InboxEntry[] }) {
             )}
             {needs > 0 && done > 0 && <span className="text-muted-foreground">·</span>}
             {done > 0 && (
-                <span className="text-emerald-500">{t.rich('inbox.doneRich', { count: done, b: bold })}</span>
+                <span className="text-success">{t.rich('inbox.doneRich', { count: done, b: bold })}</span>
             )}
         </span>
     )
@@ -777,20 +811,26 @@ export const InboxRow = memo(function InboxRow({ item, onOpen, onMarkRead, reaso
             className="group flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
             <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full bg-current', meta.color)} />
-            <AttentionBuddy agentId={item.agentId} status={item.status} />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div className="flex items-baseline justify-between gap-2">
-                    <span title={item.message ?? undefined} className="truncate text-sm font-medium text-foreground">
-                        {item.message ?? item.title}
-                    </span>
-                    {item.updatedAt && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{shortRelativeTime(item.updatedAt, locale)}</span>}
-                </div>
-                <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <span className="truncate">{item.message ? `${item.agentName} · ${item.title}` : statusSentence(item, t)}</span>
-                    {(item.count ?? 1) > 1 && <span className="shrink-0 tabular-nums">×{item.count}</span>}
-                </span>
-                {reason && <span className="truncate text-[11px] text-muted-foreground/80">{reason}</span>}
-            </div>
+            {item.actor ? (
+                <MentionRowBody item={item} actor={item.actor} />
+            ) : (
+                <>
+                    <AttentionBuddy agentId={item.agentId} status={item.status} />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <span title={item.message ?? undefined} className="truncate text-sm font-medium text-foreground">
+                                {item.message ?? item.title}
+                            </span>
+                            {item.updatedAt && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{shortRelativeTime(item.updatedAt, locale)}</span>}
+                        </div>
+                        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="truncate">{item.message ? `${item.agentName} · ${item.title}` : statusSentence(item, t)}</span>
+                            {(item.count ?? 1) > 1 && <span className="shrink-0 tabular-nums">×{item.count}</span>}
+                        </span>
+                        {reason && <span className="truncate text-[11px] text-muted-foreground/80">{reason}</span>}
+                    </div>
+                </>
+            )}
             <RevealOnHover>
                 {tooltipArmed ? (
                     <TooltipLabeled label={t('inbox.markRead')}>
@@ -809,6 +849,23 @@ export const InboxRow = memo(function InboxRow({ item, onOpen, onMarkRead, reaso
         </div>
     )
 }) as <T extends InboxEntry>(props: InboxRowProps<T>) => ReactNode
+
+// A teammate's mention: their face, what they did, and the start of what they wrote on two lines.
+function MentionRowBody({ item, actor }: { item: InboxEntry; actor: NonNullable<InboxEntry['actor']> }) {
+    const locale = useUiLocale()
+    return (
+        <>
+            <MemberAvatar name={actor.name} photo={actor.avatarUrl} size={28} />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-sm font-medium text-foreground">{item.title}</span>
+                    {item.updatedAt && <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{shortRelativeTime(item.updatedAt, locale)}</span>}
+                </div>
+                {item.message && <span className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{item.message}</span>}
+            </div>
+        </>
+    )
+}
 
 // Spreads what the tooltip trigger slots onto it (ref, data-state, pointer handlers) and keeps its own click.
 function MarkReadButton({ onMarkRead, onClick, onKeyDown, ...props }: { onMarkRead: () => void } & ComponentProps<typeof Button>) {

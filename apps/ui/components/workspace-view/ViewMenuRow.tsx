@@ -8,16 +8,15 @@ import { LayoutGridIcon } from '@/lib/icons'
 import { useWorkspaceViewStore } from '@/stores/workspace-view.store'
 
 // A plain row of the workspace menu, like the theme's: the icons take the click, the menu stays open on
-// the view it switched to. Absent for an account the Simple view is not released to.
+// the view it switched to.
 export function ViewMenuRow() {
     const t = useTranslations('workspaceView.switch')
-    const { view, enabled } = useWorkspaceView()
-    if (!enabled) return null
+    const { view } = useWorkspaceView()
     return (
         <div className="flex items-center gap-2 px-1.5 py-1 text-sm text-muted-foreground">
             <LayoutGridIcon className="size-4" />
             {t('label')}
-            <ViewModeSwitch value={view} onChange={next => useWorkspaceViewStore.getState().choose(next)} className="ml-auto origin-right scale-90" />
+            <ViewModeSwitch value={view} onChange={next => useWorkspaceViewStore.getState().choose(next)} className="ms-auto origin-right rtl:origin-left scale-90" />
         </div>
     )
 }

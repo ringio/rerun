@@ -26,7 +26,11 @@
         "quickAsk.releaseToSend": "Shown while the Quick ask window records the person's voice, with Space held down.",
         "quickAsk.sent": "Badge shown for a second once the spoken question left for the Chief of Staff (the workspace assistant).",
         "quickAsk.micDeniedBody": "The computer does not let Rerun use the microphone. A button next to it opens the system settings.",
-        "quickAsk.toggleHint": "Shown while the Quick ask window records the person's voice after the voice keyboard shortcut was pressed."
+        "quickAsk.toggleHint": "Shown while the Quick ask window records the person's voice after the voice keyboard shortcut was pressed.",
+        "coworkerDock.move": "Accessible name of the grip at the top of the coworker dock, a small bar of coworker avatars on the edge of the screen: drag it to move the bar.",
+        "coworkerDock.show": "Accessible name of the folded coworker dock, a small tab on the edge of the screen: a click unfolds it.",
+        "coworkerDock.resize": "Accessible name of the thin band on the top or the bottom edge of the coworker dock, a small bar of coworker avatars on the edge of the screen: drag it to make the bar taller or shorter.",
+        "settings.coworkerDock": "Setting of the desktop app: a small bar of the person's AI coworkers on the edge of the screen, above every other app."
     },
     "update": {
         "ready": "Rerun {version} is ready",
@@ -95,7 +99,23 @@
             "taken": "{keys} is used by another app"
         },
         "quickAskVoice": "Voice quick ask",
-        "quickAskVoiceOn": "Talk to your Chief of Staff from any app."
+        "quickAskVoiceOn": "Talk to your Chief of Staff from any app.",
+        "coworkerDock": "Coworker dock",
+        "coworkerDockHint": "Your coworkers on the edge of the screen, above every app.",
+        "links": "Open links",
+        "linksHint": "Where a link of a chat opens. Signing in to an app always uses your browser.",
+        "linksInApp": "In Rerun",
+        "linksInBrowser": "In your browser"
+    },
+    "browser": {
+        "back": "Back",
+        "forward": "Forward",
+        "reload": "Reload",
+        "copyLink": "Copy link",
+        "openInBrowser": "Open in browser",
+        "close": "Close",
+        "secure": "Secure connection",
+        "notSecure": "Not secure"
     },
     "openInApp": {
         "title": "Open this page in {app}?",
@@ -119,5 +139,31 @@
     },
     "server": {
         "otherServer": "Use another Rerun server"
+    },
+    "coworkerDock": {
+        "newCoworker": "New coworker",
+        "move": "Move",
+        "show": "Show coworkers",
+        "resize": "Resize",
+        "allNotifications": "All notifications",
+        "allCoworkers": "All coworkers",
+        "nothingWaiting": "Nothing waiting for you.",
+        "openInRerun": "Open in Rerun",
+        "replyTo": "Reply to {name}",
+        "send": "Send",
+        "markRead": "Mark as read",
+        "dismiss": "Dismiss",
+        "said": "<who>{name}</who> <verb>{status, select, awaiting_question {asks} awaiting_approval {needs your go} done {finished} error {is stuck} other {needs you}}</verb>",
+        "chats": "Chats",
+        "newChat": "New chat",
+        "general": "General",
+        "messageTo": "Message {name}",
+        "askAnything": "Ask {name} anything",
+        "noChats": "No chats yet",
+        "notesWaiting": "{count, plural, one {# note waiting for you} other {# notes waiting for you}}",
+        "notifications": "Notifications",
+        "typing": "Typing",
+        "waitingAbove": "{count, plural, one {# coworker needs you} other {# coworkers need you}} above",
+        "waitingBelow": "{count, plural, one {# coworker needs you} other {# coworkers need you}} below"
     }
 }

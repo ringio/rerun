@@ -1,8 +1,8 @@
 {
     "switch": {
         "label": "Ansicht",
-        "board": "3D",
-        "simple": "Einfach"
+        "board": "Board",
+        "simple": "Klassisch"
     },
     "list": {
         "label": "Coworker",
@@ -36,9 +36,10 @@
         "you": "Du: {message}"
     },
     "foreman": {
-        "name": "Chief of Staff",
+        "name": "{named, select, yes {{name}} other {Chief of Staff}}",
         "line": "Frag mich alles",
-        "card": "Karte des Chief of Staff"
+        "card": "{named, select, yes {Karte von {name}} other {Karte des Chief of Staff}}",
+        "rename": "Gib deinem Chief of Staff einen Namen"
     },
     "details": {
         "label": "Karte von {name}"
@@ -48,5 +49,26 @@
         "recent": "Zuletzt",
         "byBox": "Nach Box",
         "section": "{label}, {count}"
+    },
+    "checkins": {
+        "title": "Check-ins",
+        "toggle": "Von sich aus einchecken",
+        "next": "Nächster Blick {when}",
+        "waiting": "Wartet, bis jemand zuerst schreibt",
+        "off": "Aus",
+        "unavailable": "Auf diesem Server ausgeschaltet",
+        "switchedOff": "Schalte die Check-ins zuerst ein",
+        "recent": "Zuletzt",
+        "runNow": "Jetzt einchecken",
+        "started": "Check-in läuft. Er schreibt dir nur, wenn es etwas zu sagen gibt.",
+        "empty": "Noch kein Check-in",
+        "reasons": {
+            "pulse": "Täglicher Blick, nichts zu melden",
+            "promise": "Wie versprochen zurück, nichts Neues",
+            "manual": "Eingecheckt, nichts zu melden"
+        },
+        "failed": "Check-in nicht abgeschlossen",
+        "running": "Check-in läuft",
+        "stopped": "Check-in gestoppt"
     }
 }

@@ -2,7 +2,7 @@
 // les types génériques de l'isogrid (Tile/Container/TileLink). Le package ne connaît que tiles &
 // containers ; toute la sémantique « agent » vit ici.
 
-import { SPACE_COLOR, agentTileStyle, disabledAgentTileStyle } from '@rerun/ui/iso-grid'
+import { SPACE_COLOR, agentTileStyle, disabledAgentTileStyle, wearLook } from '@rerun/ui/iso-grid'
 import { englishKitTranslator, type KitTranslator } from '@rerun/ui/locale'
 import type { Container, Tile, TileCountdown, TileLink, TileResults, TileStyle } from '@rerun/ui/iso-grid'
 import type { WorkspaceAccess } from '@/hooks/useWorkspaceAccess'
@@ -26,7 +26,7 @@ function pausedAgentTileStyle(name: string, access: Exclude<WorkspaceAccess, 'li
 // back while it works on the next thing. `t` writes what a screen reader says of the tile.
 export function tileFromAgent(a: IsoAgent, justPlaced = false, attentionCount = 0, access: WorkspaceAccess = 'live', nextRun: TileCountdown | null = null, results: TileResults | null = null, t: KitTranslator = englishKitTranslator): Tile {
     const disabled = !!a.disabledAt || access !== 'live'
-    const style = access !== 'live' ? pausedAgentTileStyle(a.name, access) : disabled ? disabledAgentTileStyle(a.name) : agentTileStyle(a.status, a.name, attentionCount)
+    const style = wearLook(access !== 'live' ? pausedAgentTileStyle(a.name, access) : disabled ? disabledAgentTileStyle(a.name) : agentTileStyle(a.status, a.name, attentionCount), a.look)
     const countdown = !disabled && a.status !== 'offline' ? nextRun : null
     const shownResults = !disabled && a.status !== 'working' && results && results.count > 0 ? results : null
     const state = t(`isoGrid.status.${access === 'paused' ? 'paused' : access === 'restoring' ? 'restoring' : disabled ? 'disabled' : a.status}`)

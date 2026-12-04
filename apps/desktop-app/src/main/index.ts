@@ -1,4 +1,4 @@
-import { app, globalShortcut, session as electronSession } from 'electron'
+import { app, BrowserWindow, globalShortcut, session as electronSession } from 'electron'
 import { join, resolve } from 'node:path'
 import { completeFromLink } from './browser-sign-in'
 import { deepLinkInArgv, parseDeepLink } from './deep-links'
@@ -8,7 +8,8 @@ import { registerIpcHandlers } from './ipc-handlers'
 import { IPC_EVENTS } from '../shared/ipc-channels'
 import { registerLocalScheme } from './local-pages'
 import { closeFindBar, openFindBar } from './find-bar'
-import { createMainWindow, getMainWindow, loadAppPath, openExternal, openNewWindow, reloadApp, showIncompatiblePage, showMainWindow, showServerPicker } from './main-window'
+import { hostsBrowser } from './in-app-browser'
+import { createMainWindow, getMainWindow, loadAppPath, openLink, openNewWindow, reloadApp, showIncompatiblePage, showMainWindow, showServerPicker } from './main-window'
 import { installMenu } from './menu'
 import { onLocaleChange } from './messages'
 import { partitionFor, serverOrigin } from './server'
@@ -16,6 +17,7 @@ import { checkServer } from './server-check'
 import { checkForUpdates, startUpdater } from './updater'
 import { createTray, desktopSettings, refreshTray, startedAtLogin } from './native'
 import { onQuickAskShortcutChange, restoreQuickAskShortcuts, toggleQuickAsk, voiceQuickAsk } from './quick-ask'
+import { confirmQuitWithJobs, hasLinkedComputers, onRemoteComputerChange, remoteComputerTrayItems, startRemoteComputer, stopRemoteComputer } from './remote-computer'
 
 // Each channel keeps its own data: a staging or development app never reads the production session.
 app.setName(PRODUCT_NAME)
@@ -86,15 +88,30 @@ app.on('activate', () => {
     else createMainWindow(serverOrigin())
 })
 
-app.on('will-quit', () => globalShortcut.unregisterAll())
+// An update installs through a quit too: with a job running, the person can keep it running and the
+// update waits for the next quit.
+app.on('before-quit', event => {
+    if (!confirmQuitWithJobs()) event.preventDefault()
+})
 
+app.on('will-quit', () => {
+    globalShortcut.unregisterAll()
+    stopRemoteComputer()
+})
+
+// A linked computer stays reachable with its windows closed, on Linux without a tray too: the
+// person quits it from the tray or the menu.
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    if (process.platform !== 'darwin' && !hasLinkedComputers()) app.quit()
 })
 
 function menu(): void {
     installMenu({
-        openExternal: (url) => void openExternal(url),
+        // The window in front when it hosts Rerun's browser (a second window), the main one otherwise.
+        openLink: (url) => {
+            const focused = BrowserWindow.getFocusedWindow()?.webContents
+            void openLink(url, focused && hostsBrowser(focused) ? focused : getMainWindow()?.webContents)
+        },
         openFind: () => {
             const window = getMainWindow()
             if (window) openFindBar(window)
@@ -133,7 +150,9 @@ function start(): void {
     onQuickAskShortcutChange(menu)
     const origin = serverOrigin()
     createMainWindow(origin, { hidden: startedAtLogin() })
-    createTray({ checkForUpdates: () => void checkForUpdates(true), quit: () => app.quit() })
+    createTray({ checkForUpdates: () => void checkForUpdates(true), quit: () => app.quit(), extraItems: remoteComputerTrayItems })
+    onRemoteComputerChange(refreshTray)
+    startRemoteComputer()
     if (origin) void verifyServer(origin)
     startUpdater()
     registerScheme()

@@ -5,6 +5,7 @@ import { vi } from 'vitest'
 
 process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-prompt-order-'))
 process.env.RERUN_API_KEY = ''
+process.env.RERUN_REMOTE_COMPUTERS = 'on'
 
 vi.mock('../tools/mcp-pool.js', async importOriginal => ({ ...(await importOriginal<typeof import('../tools/mcp-pool.js')>()), pooledMcpServers: async () => [] }))
 vi.mock('../desktop/session.js', async importOriginal => ({
@@ -20,6 +21,8 @@ const { buildSystemPrompt, systemPromptText } = await import('./systemPrompt.js'
 const { buildTools } = await import('../tools/registry.js')
 const { HITL_TOOL_NAMES, HITL_TOOL_SET } = await import('../tools/builtin/hitl.js')
 const { cardCallTiming, turnOrder } = await import('./turn-order.js')
+// A computer linked to the workspace, so request_computer_access is one of the cards it can end on.
+await (await import('../remote/store.js')).upsertComputer({ id: 'c1', handle: 'studio-pc', name: 'Studio PC' })
 
 // Every runtime reads the same rules, so the one place that orders a turn is the only text allowed
 // to say whether the message or a call comes first. A Rerun alias reaches here already resolved to
@@ -56,7 +59,7 @@ function agentFor(provider: Provider, config: (typeof CONFIGS)[keyof typeof CONF
 }
 
 async function promptFor(provider: Provider, config: keyof typeof CONFIGS, model = 'm') {
-    return systemPromptText(await buildSystemPrompt(agentFor(provider, CONFIGS[config], model), { source: 'chat' }, provider))
+    return systemPromptText(await buildSystemPrompt(agentFor(provider, CONFIGS[config], model), { source: 'chat', teamRequests: config === 'full' }, provider))
 }
 
 const sectionOf = (prompt: string, tag: string) => prompt.match(new RegExp(`<${tag}>\\n([\\s\\S]*?)\\n</${tag}>`))?.[1] ?? null
@@ -121,12 +124,35 @@ describe('a sub-coworker', () => {
         delegate.config.ephemeral = true
         expect(systemPromptText(await buildSystemPrompt(delegate, { source: 'chat' }, 'rerun'))).not.toContain('<turn_order>')
     })
+
+    it('knows it works in the workspace of its caller, on the files its task names', async () => {
+        const delegate = agentFor('rerun', CONFIGS.full)
+        delegate.config.ephemeral = true
+        const rules = sectionOf(systemPromptText(await buildSystemPrompt(delegate, { source: 'chat' }, 'rerun')), 'sub_agent_rules') ?? ''
+        expect(rules).toContain('You work in the workspace of the coworker that called you')
+        expect(rules).not.toContain('deleted the moment your task ends')
+    })
 })
 
 describe('the cards that close a turn', () => {
     it('are all named in turn_order when the agent has them all', async () => {
         const note = sectionOf(await promptFor('rerun', 'full'), 'turn_order') ?? ''
-        for (const name of HITL_TOOL_NAMES) expect(note, name).toContain(name)
+        // The one card offered only while no computer is linked, which this data-dir has.
+        for (const name of HITL_TOOL_NAMES.filter(name => name !== 'request_computer_link')) expect(note, name).toContain(name)
+    })
+
+    it('offer to link a computer while none is, to someone in the chat', async () => {
+        const store = await import('../remote/store.js')
+        await store.removeComputer('c1')
+        const agent = agentFor('rerun', CONFIGS.full)
+        const inChat = sectionOf(systemPromptText(await buildSystemPrompt(agent, { source: 'chat' }, 'rerun')), 'turn_order') ?? ''
+        const scheduled = sectionOf(systemPromptText(await buildSystemPrompt(agent, { source: 'schedule', slug: 'daily', name: 'Daily' }, 'rerun')), 'turn_order') ?? ''
+        await store.upsertComputer({ id: 'c1', handle: 'studio-pc', name: 'Studio PC' })
+        const linked = sectionOf(systemPromptText(await buildSystemPrompt(agent, { source: 'chat' }, 'rerun')), 'turn_order') ?? ''
+        expect(inChat).toContain('request_computer_link')
+        expect(inChat).not.toContain('request_computer_access')
+        expect(scheduled).not.toContain('request_computer_link')
+        expect(linked).not.toContain('request_computer_link')
     })
 
     it('are only the ones the agent can call', async () => {
@@ -134,6 +160,18 @@ describe('the cards that close a turn', () => {
         expect(note).toContain('ask_user')
         expect(note).not.toContain('request_approval')
         expect(note).not.toContain('suggest_replies')
+        expect(note).not.toContain('request_feature')
+    })
+
+    it('offer a request to the Rerun team only when the hub has a team behind it', async () => {
+        const agent = agentFor('rerun', CONFIGS.full)
+        const withTeam = systemPromptText(await buildSystemPrompt(agent, { source: 'chat', teamRequests: true }, 'rerun'))
+        const selfHosted = systemPromptText(await buildSystemPrompt(agent, { source: 'chat' }, 'rerun'))
+        const calledByAnother = systemPromptText(await buildSystemPrompt(agent, { source: 'chat', teamRequests: true, calledBy: 'other-agent' }, 'rerun'))
+        expect(sectionOf(withTeam, 'rerun_team_requests')).toContain('request_feature')
+        expect(sectionOf(selfHosted, 'rerun_team_requests')).toBeNull()
+        expect(sectionOf(selfHosted, 'turn_order')).not.toContain('request_feature')
+        expect(sectionOf(calledByAnother, 'rerun_team_requests')).toBeNull()
     })
 })
 

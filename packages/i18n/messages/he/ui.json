@@ -1,0 +1,35 @@
+{
+    "close": "סגירה",
+    "back": "חזרה",
+    "deleteConfirmTitle": "{label}?",
+    "command": {
+        "title": "לוח פקודות",
+        "description": "לחפש פקודה להרצה..."
+    },
+    "phone": {
+        "code": "קידומת מדינה, להקליד קידומת או מדינה",
+        "noCountry": "לא נמצאה מדינה"
+    },
+    "markdown": {
+        "openEditor": "לפתוח את העורך המלא",
+        "done": "סיום"
+    },
+    "upload": {
+        "menu": "העלאה",
+        "files": "להעלות קבצים",
+        "folder": "להעלות תיקייה",
+        "failed": "ההעלאה נכשלה",
+        "finishing": "מסיים",
+        "waiting": "ממתין · {size}",
+        "uploadingFile": "מעלה את {name}",
+        "totalProgress": "התקדמות ההעלאה הכוללת",
+        "retry": "לנסות שוב",
+        "cancel": "ביטול",
+        "cancelAll": "לבטל הכול",
+        "dismiss": "להסתיר",
+        "headingFailed": "העלאת {failed} מתוך {total} קבצים נכשלה",
+        "headingDone": "{count, plural, one {קובץ אחד הועלה} two {שני קבצים הועלו} other {# קבצים הועלו}}",
+        "headingUploading": "מעלה {current} מתוך {total}",
+        "more": "+ עוד {count}"
+    }
+}

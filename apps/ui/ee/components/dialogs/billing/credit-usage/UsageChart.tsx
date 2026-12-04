@@ -24,7 +24,7 @@ const spentOn = (day: Day) => day.aiMicros + day.dataMicros
 function Daily({ days, slots, hover, onHover }: { days: Day[]; slots: number; hover: number | null; onHover: (index: number | null) => void }) {
     const max = Math.max(...days.map(spentOn), 1)
     return (
-        <div className="flex items-end gap-[2px]" style={{ height: HEIGHT }} onMouseLeave={() => onHover(null)}>
+        <div dir="ltr" className="flex items-end gap-[2px]" style={{ height: HEIGHT }} onMouseLeave={() => onHover(null)}>
             {Array.from({ length: slots }, (_, index) => {
                 const day = days[index]
                 return (
@@ -61,22 +61,22 @@ function Cumulative({ days, slots, balance, trial, hover, onHover, locale }: { d
     const figure = formatCredits(whole, locale)
 
     return (
-        <div className="relative" style={{ height: HEIGHT }} onMouseLeave={() => onHover(null)}>
+        <div dir="ltr" className="relative" style={{ height: HEIGHT }} onMouseLeave={() => onHover(null)}>
             <svg viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
                 {showMonth && <line x1="0" x2="100" y1={y(month)} y2={y(month)} className="stroke-muted-foreground/50" strokeDasharray="2 2" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
                 <line x1="0" x2="100" y1={y(whole)} y2={y(whole)} className={showMonth ? 'stroke-muted-foreground/25' : 'stroke-muted-foreground/50'} strokeDasharray="2 2" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-                {points.length > 0 && <path d={area} className="fill-[#4d34f7]/15 dark:fill-[#7a66ff]/20" />}
-                {points.length > 0 && <path d={line} fill="none" className="stroke-[#4d34f7] dark:stroke-[#7a66ff]" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-                {points.length > 0 && <path d={`M${x(points.length - 1)},${y(running)} L${x(slots - 1)},${y(projected)}`} fill="none" className="stroke-[#4d34f7]/60 dark:stroke-[#7a66ff]/60" strokeDasharray="3 3" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+                {points.length > 0 && <path d={area} className="fill-brand-chart/15 dark:fill-brand-chart/20" />}
+                {points.length > 0 && <path d={line} fill="none" className="stroke-brand-chart" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+                {points.length > 0 && <path d={`M${x(points.length - 1)},${y(running)} L${x(slots - 1)},${y(projected)}`} fill="none" className="stroke-brand-chart/60" strokeDasharray="3 3" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
                 {hover != null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={HEIGHT} className="stroke-foreground/30" strokeWidth="1" vectorEffect="non-scaling-stroke" />}
             </svg>
             {showMonth && (
-                <span className="absolute left-0 -translate-y-full pb-0.5 text-[10px] text-muted-foreground" style={{ top: y(month) }}>
-                    {t('usage.chart.monthly', { figure: formatCredits(month, locale) })}
+                <span className="absolute start-0 -translate-y-full pb-0.5 text-[10px] text-muted-foreground" style={{ top: y(month) }}>
+                    <bdi>{t('usage.chart.monthly', { figure: formatCredits(month, locale) })}</bdi>
                 </span>
             )}
-            <span className={cn('absolute -translate-y-full pb-0.5 text-[10px]', showMonth ? 'right-0 text-muted-foreground/70' : 'left-0 text-muted-foreground')} style={{ top: y(whole) }}>
-                {trial ? t('usage.chart.trialCredits', { figure }) : showMonth ? t('usage.chart.topup', { figure }) : t('usage.chart.credits', { figure })}
+            <span className={cn('absolute -translate-y-full pb-0.5 text-[10px]', showMonth ? 'end-0 text-muted-foreground/70' : 'start-0 text-muted-foreground')} style={{ top: y(whole) }}>
+                <bdi>{trial ? t('usage.chart.trialCredits', { figure }) : showMonth ? t('usage.chart.topup', { figure }) : t('usage.chart.credits', { figure })}</bdi>
             </span>
             <div className="absolute inset-0 flex">
                 {Array.from({ length: slots }, (_, index) => (
@@ -91,11 +91,16 @@ function value(chunks: ReactNode) {
     return <span className="text-foreground tabular-nums">{chunks}</span>
 }
 
-export function UsageChart({ usage, balance, trial, mode }: { usage: CreditUsage; balance: CreditBalance; trial: boolean; mode: ChartMode }) {
+// Past this share of the width, "Today" takes the place of the date on that side.
+const EDGE = 25
+
+// `resets={false}` for a credit that outlives the period.
+export function UsageChart({ usage, balance, trial, mode, resets = true }: { usage: CreditUsage; balance: CreditBalance; trial: boolean; mode: ChartMode; resets?: boolean }) {
     const locale = useLocale()
     const t = useTranslations('billing')
     const [hover, setHover] = useState<number | null>(null)
     const slots = periodDayCount(usage)
+    const todayAt = ((usage.days.length - 0.5) / slots) * 100
     const day = hover != null ? usage.days[hover] : null
     const upTo = hover != null ? usage.days.slice(0, hover + 1).reduce((sum, entry) => sum + spentOn(entry), 0) : 0
 
@@ -127,14 +132,28 @@ export function UsageChart({ usage, balance, trial, mode }: { usage: CreditUsage
                 )}
             </div>
             {mode === 'daily' ? <Daily days={usage.days} slots={slots} hover={hover} onHover={setHover} /> : <Cumulative days={usage.days} slots={slots} balance={balance} trial={trial} hover={hover} onHover={setHover} locale={locale} />}
-            <div className="relative flex justify-between text-[10px] text-muted-foreground tabular-nums">
-                <span>{shortDate(usage.period.start, locale)}</span>
-                {usage.days.length < slots && (
-                    <span className="absolute -translate-x-1/2 text-foreground" style={{ left: `${((usage.days.length - 0.5) / slots) * 100}%` }}>
-                        {t('usage.chart.today')}
-                    </span>
+            <div dir="ltr" className="relative flex justify-between text-[10px] text-muted-foreground tabular-nums">
+                {resets ? (
+                    <>
+                        <span dir="auto">{shortDate(usage.period.start, locale)}</span>
+                        {usage.days.length < slots && (
+                            <span className="absolute -translate-x-1/2 text-foreground" style={{ left: `${todayAt}%` }}>
+                                {t('usage.chart.today')}
+                            </span>
+                        )}
+                        <span dir="auto">{trial ? t('usage.chart.trialEnds', { date: shortDate(usage.period.end, locale) }) : t('usage.chart.resets', { date: shortDate(usage.period.end, locale) })}</span>
+                    </>
+                ) : (
+                    <>
+                        <span dir="auto" className={cn(todayAt < EDGE && 'text-foreground')}>{todayAt < EDGE ? t('usage.chart.today') : shortDate(usage.period.start, locale)}</span>
+                        {todayAt >= EDGE && todayAt <= 100 - EDGE && (
+                            <span className="absolute -translate-x-1/2 text-foreground" style={{ left: `${todayAt}%` }}>
+                                {t('usage.chart.today')}
+                            </span>
+                        )}
+                        <span dir="auto" className={cn(todayAt > 100 - EDGE && 'text-foreground')}>{todayAt > 100 - EDGE ? t('usage.chart.today') : shortDate(usage.period.end, locale)}</span>
+                    </>
                 )}
-                <span>{trial ? t('usage.chart.trialEnds', { date: shortDate(usage.period.end, locale) }) : t('usage.chart.resets', { date: shortDate(usage.period.end, locale) })}</span>
             </div>
         </figure>
     )

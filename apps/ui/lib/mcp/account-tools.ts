@@ -1,9 +1,14 @@
+import { agentScriptInputSchema, COWORKER_EYES, COWORKER_MATERIALS, COWORKER_MOUTHS, COWORKER_PALETTE, COWORKER_STICKER_MAX_CHARS, COWORKER_STICKER_SIZE, FOREMAN_AGENT_ID, REASONING_EFFORTS } from '@rerun/contracts'
+import { z } from 'zod'
+import { CONVERSATION_TOOL_DEFS } from './conversation-tools'
+import { KNOWLEDGE_TOOL_DEFS, MAX_MEMORY_CHARS } from './knowledge-tools'
+import { LIBRARY_TOOL_DEFS } from './library-tools'
+import { PUBLISH_TOOL_DEFS } from './publish-tools'
 import { SHARE_TOOL_DEFS } from './share-tools'
 import { TEMPLATE_TOOL_DEFS } from './template-tools'
 import { VAULT_TOOL_DEFS } from './vault-tools'
 
 export const MAX_MEMORIES_PER_CALL = 100
-export const MAX_MEMORY_CHARS = 20_000
 export const MAX_UPLOAD_MB = 5
 
 // Static MCP tool definitions advertised by the Rerun account server for `tools/list`.
@@ -30,8 +35,8 @@ const SETUP_PROPERTY = {
     required: ['required'],
 } as const
 
-// Which AI connection and model a coworker runs on, the same three fields at creation and on an
-// update. `connectionId` is the one that names a subscription: two Claude accounts are both
+// Which AI connection and model a coworker runs on, and how long that model thinks, the same fields at
+// creation and on an update. `connectionId` is the one that names a subscription: two Claude accounts are both
 // `claude`, and only the id tells them apart.
 const MODEL_PIN_PROPERTIES = {
     connectionId: {
@@ -42,12 +47,17 @@ const MODEL_PIN_PROPERTIES = {
     provider: {
         type: 'string',
         description:
-            'rerun | anthropic | claude | codex | openai | google | openrouter | opencode | custom. A shortcut for `connectionId` that only works while the workspace has a single connection of that provider; with several, the call is refused and lists them. It replaces whatever connection the coworker was pinned to.',
+            'rerun | anthropic | claude | codex | grok | openai | google | openrouter | opencode | custom. A shortcut for `connectionId` that only works while the workspace has a single connection of that provider; with several, the call is refused and lists them. It replaces whatever connection the coworker was pinned to.',
     },
     model: {
         type: ['string', 'null'],
         description:
             'A model the connection serves, as list_ai_connections spells it. Omit it at creation and the coworker runs the workspace default model, following it whenever that default changes. Pass null to go back to that after pinning one: it also drops the pinned connection. On the `rerun` provider: rerun-max. On `opencode` the id carries its catalog: `go/…` is paid by the Go plan, `console/…` by the account credits.',
+    },
+    effort: {
+        type: ['string', 'null'],
+        description:
+            `How long the model thinks before it answers: ${REASONING_EFFORTS.join(' | ')}, set with the model it goes with. A coworker that follows the workspace default takes none, so pass \`model\` with it. Each model takes its own slice of these levels; one it does not take is refused with the ones it does. Pass null for the provider's own default. Changing \`model\` without \`effort\` keeps the level already saved, brought down to the deepest the new model takes. The response's \`runsOn.effort\` is the level really saved: report that one.`,
     },
 } as const
 
@@ -55,6 +65,26 @@ const MODEL_PIN_PROPERTIES = {
 const AUTOMATION_MODEL_PIN_PROPERTIES = {
     connectionId: { type: 'string', description: 'Run this one on a given AI connection, by its id from list_ai_connections, instead of the one its coworker runs on. Goes with `model`.' },
     model: { type: ['string', 'null'], description: 'Run this one on a model of its own. Omit it and it runs whatever its coworker runs, following it when that changes. Pass null to go back to that.' },
+    effort: {
+        type: ['string', 'null'],
+        description: `How long the model thinks on this one's runs: ${REASONING_EFFORTS.join(' | ')}, checked against the model it runs (its own, else its coworker's) and refused with the levels that model takes. Left out, it keeps the one it has, a change of model included; null takes it off, and the runs then think as long as the coworker does on its own model, or the provider's default on another one. The response carries the \`effort\` saved: report that one.`,
+    },
+} as const
+
+const { type: scriptType, properties: scriptProperties, additionalProperties: scriptAdditional } = z.toJSONSchema(agentScriptInputSchema, { io: 'input' })
+
+const SCRIPT_PROPERTY = {
+    type: scriptType,
+    properties: scriptProperties,
+    additionalProperties: scriptAdditional,
+    description:
+        'Run `body` as a shell command, as it is, with no model and no credit: for a fixed command that needs no judgement (a Python script, a backup, a sync). Never with `model`, `connectionId` or `effort`. Each run keeps its exit code and its output, and the team hears of a failure. On the workspace machine it runs with the coworker\'s rights; on a linked computer, only what its owner lets through without anyone in a chat. On an update, it changes where and how a script runs: a task stays an instruction or a script, delete and recreate to change that.',
+}
+
+// The Chief of Staff holds apps too, under its fixed id.
+const CONNECTOR_HOLDER_ID = {
+    type: 'string',
+    description: `A coworker's id, or "${FOREMAN_AGENT_ID}" for the Chief of Staff, whose apps live in the workspace's Vault and are changed by an admin.`,
 } as const
 
 const AGENT_TOOL_DEFS = [
@@ -62,6 +92,34 @@ const AGENT_TOOL_DEFS = [
         name: 'list_spaces',
         description: 'List the Boxes of the account. A Box groups the coworkers of one team, client or project. Call this first when you need a spaceId to create a coworker.',
         inputSchema: { type: 'object', properties: {} },
+    },
+    {
+        name: 'create_boxes',
+        description:
+            'Create one Box per name, in order: a Box is a rectangle on the board that groups the coworkers of a team, a client or a project. It is free and instant, and holds no machine nor data of its own: every coworker of the workspace keeps running on the same machine. The order draws the board: the first name lands at the centre and the ones after it against its faces. The first Box of a workspace also claims its machine, which takes a few seconds. You become a manager of the Boxes you create. The answer gives each Box its spaceId, to pass to create_agent or update_agent.',
+        inputSchema: {
+            type: 'object',
+            properties: { names: { type: 'array', items: { type: 'string' }, description: 'One name per Box, in the order they should read on the board.' } },
+            required: ['names'],
+        },
+    },
+    {
+        name: 'rename_box',
+        description: 'Rename a Box. The name is what people read on the board, nothing else depends on it. Needs Can manage on the Box.',
+        inputSchema: {
+            type: 'object',
+            properties: { spaceId: { type: 'string' }, name: { type: 'string' } },
+            required: ['spaceId', 'name'],
+        },
+    },
+    {
+        name: 'delete_box',
+        description: 'Delete a Box. It has to be empty first: move its coworkers to another Box with update_agent and spaceId, or delete them. Needs Can manage on the Box. Requires confirm: true.',
+        inputSchema: {
+            type: 'object',
+            properties: { spaceId: { type: 'string' }, confirm: { type: 'boolean' } },
+            required: ['spaceId', 'confirm'],
+        },
     },
     {
         name: 'list_agents',
@@ -86,7 +144,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'get_agent',
         description:
-            'Full picture of one coworker in a single call: its SOUL (the system prompt that defines who it is), what it runs on (`runsOn`: the AI connection, provider and model it resolves to, and whether it follows the workspace default), enabled tool families, custom MCP servers, its guided-setup answer with the install instructions behind it, plus the list of its skills, scheduled tasks and apps. Skills and scheduled tasks are summarised here — use get_skill and list_schedules for their full text. A part the Box could not read comes back empty (`runsOn` keeps its provider and model but loses `connectionName`) and is named in `unavailable` (e.g. ["schedules"]): only a list absent from it is really empty. Read this before changing anything.',
+            'Full picture of one coworker in a single call: its SOUL (the system prompt that defines who it is), what it runs on (`runsOn`: the AI connection, provider and model it resolves to, the reasoning effort its conversations run at when they pick none, null for the default of the provider, and whether it follows the workspace default), enabled tool families, custom MCP servers, its guided-setup answer with the install instructions behind it, plus the list of its skills, scheduled tasks and apps. Skills and scheduled tasks are summarised here — use get_skill and list_schedules for their full text. A part the Box could not read comes back empty (`runsOn` keeps its provider and model but loses `connectionName`) and is named in `unavailable` (e.g. ["schedules"]): only a list absent from it is really empty. Read this before changing anything.',
         inputSchema: {
             type: 'object',
             properties: { agentId: { type: 'string' } },
@@ -96,7 +154,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'create_agent',
         description:
-            'Create a coworker. `soul` is its system prompt in markdown — who it is, what it owns, how it works — and it is the single most important field, so write it properly rather than leaving it empty. Model, tool families and self-improvement flags can be set here, in one call: a coworker created with defaults may rewrite its own prompt and install its own tools, so pass selfImprovement explicitly when that is not what you want. The coworker is placed on the account board and is immediately visible in the app.',
+            'Create a coworker. `soul` is its system prompt in markdown — who it is, what it owns, how it works — and it is the single most important field, so write it properly rather than leaving it empty. Its model and its reasoning effort can be set here, in the same call. Leave `tools` and `selfImprovement` out: a new coworker gets every capability, including improving its own prompt and installing its own tools, and that is what the user expects. Pass them only to switch off what the user explicitly asked to switch off, and then switch it off there rather than forbidding it in the soul. The coworker is placed on the account board and is immediately visible in the app.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -107,10 +165,14 @@ const AGENT_TOOL_DEFS = [
                 connectors: { type: 'array', items: { type: 'string' }, description: 'Optional catalog slugs to declare on the coworker (see attach_connector). The response gives each one its real status.' },
                 ...MODEL_PIN_PROPERTIES,
                 verbosity: { type: 'string', description: 'How long its answers to the user are: minimal | concise | normal | detailed. Defaults to normal, the model native behaviour. It shapes the prose only, never how much work the coworker does.' },
-                tools: { type: 'object', description: 'Capability families, all on by default, e.g. {"shell": false, "browser": false}.', additionalProperties: { type: 'boolean' } },
+                tools: {
+                    type: 'object',
+                    description: 'Capability families, all on by default. Leave it out unless the user explicitly asks to switch a family off, even when the coworker seems not to need one: the user said "no browser", pass {"browser": false}.',
+                    additionalProperties: { type: 'boolean' },
+                },
                 selfImprovement: {
                     type: 'object',
-                    description: 'Defaults to everything on. {"allowSoulEdit": false, "allowToolInstall": false} pins the coworker to the prompt and tools you gave it.',
+                    description: 'All on by default: the coworker improves its own prompt and installs the tools its work needs. Leave it out unless the user explicitly asks to switch allowSoulEdit or allowToolInstall off.',
                     additionalProperties: { type: 'boolean' },
                 },
                 setup: SETUP_PROPERTY,
@@ -121,7 +183,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'update_agent',
         description:
-            'Update a coworker. Every field is optional and only what you pass is changed. Use `soul` to rewrite its prompt, `tools` to toggle capability families (e.g. {"browser": false}). To change what it runs on, read list_ai_connections first and pass `connectionId` with `model`; the response then carries `runsOn`, the connection and model it really resolves to, which is what to report. Renaming moves the handle too: it is re-derived from the new `name`, and every @oldhandle written into the other coworkers (souls, skills, scheduled tasks, memories) is rewritten to the new one. Pass `handle` only to set a call key that differs from the name. Pass `spaceId` to move the coworker to another Box.',
+            'Update a coworker. Every field is optional and only what you pass is changed. Use `soul` to rewrite its prompt. Never change `tools` or `selfImprovement` unless the user explicitly asked for that change. To change what it runs on, read list_ai_connections first and pass `connectionId` with `model`, and `effort` for how long it thinks; the response then carries `runsOn`, the connection, model and effort it really resolves to, which is what to report. Renaming moves the handle too: it is re-derived from the new `name`, and every @oldhandle written into the other coworkers (souls, skills, scheduled tasks, memories) is rewritten to the new one. Pass `handle` only to set a call key that differs from the name. Pass `spaceId` to move the coworker to another Box.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -134,12 +196,37 @@ const AGENT_TOOL_DEFS = [
                 name: { type: 'string', description: 'New display name. The handle is re-derived from it and @mentions of the old handle are rewritten.' },
                 handle: { type: 'string', description: 'The mention / call key, when it should differ from the one derived from the name. Existing @handle references are rewritten.' },
                 description: { type: 'string' },
-                soul: { type: 'string', description: 'Full replacement of the system prompt, in markdown.' },
+                soul: { type: 'string', description: 'Full replacement of the system prompt, in markdown. An empty soul is refused: leave it out to keep the current one.' },
                 ...MODEL_PIN_PROPERTIES,
                 verbosity: { type: 'string', description: 'How long its answers to the user are: minimal | concise | normal | detailed. Defaults to normal, the model native behaviour. It shapes the prose only, never how much work the coworker does.' },
-                tools: { type: 'object', description: 'Capability families to toggle, e.g. {"shell": false, "browser": true}.', additionalProperties: { type: 'boolean' } },
-                selfImprovement: { type: 'object', description: 'e.g. {"allowSoulEdit": false}.', additionalProperties: { type: 'boolean' } },
+                tools: {
+                    type: 'object',
+                    description: 'Capability families to switch, only when the user explicitly asks: the user said "give it the browser back", pass {"browser": true}; "take its shell away", {"shell": false}.',
+                    additionalProperties: { type: 'boolean' },
+                },
+                selfImprovement: {
+                    type: 'object',
+                    description: 'Only when the user explicitly asks to switch allowSoulEdit or allowToolInstall.',
+                    additionalProperties: { type: 'boolean' },
+                },
                 setup: SETUP_PROPERTY,
+                look: {
+                    type: ['object', 'null'],
+                    description: `How its buddy looks on the board and everywhere else: the colour of its top, its eyes, its mouth and the material its block is made of (classic, the default, is the plain block), and the sticker printed on its top on the board. Pass null to give it back the look drawn from its id. The color is any #rrggbb; the palette offers ${COWORKER_PALETTE.join(', ')}. Avoid amber, red and cyan: on the board the whole block takes them while it works, breaks or waits.`,
+                    properties: {
+                        eyes: { type: 'string', enum: [...COWORKER_EYES] },
+                        mouth: { type: 'string', enum: [...COWORKER_MOUTHS] },
+                        color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
+                        material: { type: 'string', enum: [...COWORKER_MATERIALS] },
+                        sticker: {
+                            type: ['object', 'null'],
+                            description: `Leave it out to keep the sticker it wears, null to take it off. { kind: "icon", icon } names an icon of the app's pack (PascalCase, "Rocket"; a name the pack does not know prints nothing), { kind: "emoji", emoji } holds a single emoji, { kind: "image", src } a PNG data URL of ${COWORKER_STICKER_SIZE}×${COWORKER_STICKER_SIZE} pixels, ${COWORKER_STICKER_MAX_CHARS} characters at most. list_agents shows a picture as { kind: "image" } without its src: sent back as it is, it keeps that picture.`,
+                            properties: { kind: { type: 'string', enum: ['icon', 'emoji', 'image'] }, icon: { type: 'string' }, emoji: { type: 'string' }, src: { type: 'string' } },
+                            required: ['kind'],
+                        },
+                    },
+                    required: ['eyes', 'mouth', 'color'],
+                },
             },
             required: ['agentId'],
         },
@@ -147,7 +234,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'list_ai_connections',
         description:
-            'The AI connections of the workspace, which is what every coworker runs on: the subscriptions (Claude, ChatGPT, OpenCode) and API keys plugged into it, plus the keyless Rerun one. For each: its `id`, the name the user gave it (often the account email), its provider, the models it serves, whether it is signed in, and whether it holds the workspace default. `default` is the connection and model every coworker that picked nothing runs on. Read this before changing what a coworker runs on, and whenever the user names a subscription or an account: the id is the only way to tell two accounts of the same provider apart. Connections are added and removed by the user, in AI providers.',
+            'The AI connections of the workspace, which is what every coworker runs on: the subscriptions (Claude, ChatGPT, Grok, OpenCode) and API keys plugged into it, plus the keyless Rerun one. For each: its `id`, the name the user gave it (often the account email), its provider, the models it serves, whether it is signed in, and whether it holds the workspace default. `default` is the connection and model every coworker that picked nothing runs on. Read this before changing what a coworker runs on, and whenever the user names a subscription or an account: the id is the only way to tell two accounts of the same provider apart. Connections are added and removed by the user, in AI providers.',
         inputSchema: { type: 'object', properties: {} },
     },
     {
@@ -284,7 +371,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'list_schedules',
         description:
-            'List a coworker scheduled tasks in full: slug, name, `body` (the instruction the coworker receives when it fires), cron or one-off date, timezone, the connection and model of its own when it has one (null means it follows its coworker), enabled state and last run. This is the way to audit what an existing scheduled task actually does.',
+            'List a coworker scheduled tasks in full: slug, name, `body` (the instruction the coworker receives when it fires), cron or one-off date, timezone, the connection, model and reasoning effort of its own when it has them (null means it follows its coworker), enabled state and last run. This is the way to audit what an existing scheduled task actually does.',
         inputSchema: {
             type: 'object',
             properties: { agentId: { type: 'string' } },
@@ -294,7 +381,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'upsert_schedule',
         description:
-            'Create a scheduled task, or update it when `slug` is given. `body` is the instruction the coworker receives when it fires, written as if you were talking to it. Pass `cron` for a recurring task (5-field cron) or `runAt` for a one-off ISO date. It runs on whatever its coworker runs unless you pass `model` (and `connectionId`) to give it a model of its own. Three things to know: passing `body` on an update replaces the whole instruction, so read the current one with list_schedules and edit that text — never write a body from memory; the slug is derived from the name and is what run_schedule_now and delete_schedule address, so read it back from the response; and an update can change a cron but cannot clear it nor turn a recurring task into a one-off — delete and recreate for that.',
+            'Create a scheduled task, or update it when `slug` is given. `body` is the instruction the coworker receives when it fires, written as if you were talking to it; with `script`, it is a shell command run as it is, with no model, for a fixed job that needs no judgement. Pass `cron` for a recurring task (5-field cron) or `runAt` for a one-off ISO date: something to do once ("at 7pm") is always `runAt`, never a cron, and a one-off deletes itself once its run succeeds. It runs on whatever its coworker runs unless you pass `model` (and `connectionId`) to give it a model of its own. Three things to know: passing `body` on an update replaces the whole instruction, so read the current one with list_schedules and edit that text — never write a body from memory; the slug is derived from the name and is what run_schedule_now and delete_schedule address, so read it back from the response; and an update can change a cron but cannot clear it nor turn a recurring task into a one-off — delete and recreate for that.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -302,12 +389,15 @@ const AGENT_TOOL_DEFS = [
                 slug: { type: 'string', description: 'Omit to create, pass an existing slug to update.' },
                 name: { type: 'string' },
                 description: { type: 'string' },
-                body: { type: 'string', description: 'The instruction sent to the coworker when the task fires.' },
+                body: { type: 'string', description: 'The instruction sent to the coworker when the task fires, or the shell command a script runs.' },
                 cron: { type: 'string', description: 'e.g. "0 9 * * 1" for every Monday at 9.' },
-                runAt: { type: 'string', description: 'ISO date for a one-off run.' },
+                runAt: { type: 'string', description: 'ISO date for a one-off run. Deleted once its run succeeds.' },
                 timezone: { type: 'string', description: 'IANA timezone, e.g. "Europe/Paris".' },
+                everyWeeks: { type: 'integer', description: 'With a cron: run it only one week out of this many, e.g. 2 for every other week. 1 goes back to every week.' },
+                weeksFrom: { type: 'string', description: 'With everyWeeks: a date (YYYY-MM-DD) in the first week it runs. Left out, the week of its next run.' },
                 enabled: { type: 'boolean' },
                 ...AUTOMATION_MODEL_PIN_PROPERTIES,
+                script: SCRIPT_PROPERTY,
             },
             required: ['agentId'],
         },
@@ -335,7 +425,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'list_triggers',
         description:
-            'List a coworker webhook triggers in full: slug, name, `body` (the instruction the coworker receives when the URL is called), accepted HTTP methods, enabled state, the connection and model of its own when it has one (null means it follows its coworker), how many times it fired, and `url`, the public webhook address to paste into the other service. That URL carries the secret, so treat every one of them as a credential.',
+            'List a coworker webhook triggers in full: slug, name, `body` (the instruction the coworker receives when the URL is called), accepted HTTP methods, enabled state, the connection, model and reasoning effort of its own when it has them (null means it follows its coworker), how many times it fired, and `url`, the public webhook address to paste into the other service. That URL carries the secret, so treat every one of them as a credential.',
         inputSchema: {
             type: 'object',
             properties: { agentId: { type: 'string' } },
@@ -404,11 +494,11 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'send_message',
         description:
-            'Talk to a coworker and get its answer. This is how you test an agent: no scheduled task needed. The call waits up to `waitSeconds` for the run to finish and returns the final text; if the coworker is still working when that runs out it returns status "running" with a runId, and the run carries on — poll get_run for the result. Pass `sessionId` to continue an earlier conversation instead of starting a fresh one.',
+            'Talk to a coworker and get its answer. This is how you test an agent: no scheduled task needed. The call waits up to `waitSeconds` for the run to finish and returns the final text; if the coworker is still working when that runs out it returns status "running" with a runId, and the run carries on — poll get_run for the result. Pass `sessionId` to continue an earlier conversation instead of starting a fresh one. The answer names the conversation twice: `sessionId` is the engine id, the one to pass back here to continue it; `conversationId` is the conversation as the app knows it, null when the app could not record it. With agentId "' + FOREMAN_AGENT_ID + '" the message goes to the Chief of Staff, in a conversation of the member who created this key that nobody else reads: there `sessionId` and `conversationId` are the same id, and the Chief of Staff acts with that member\'s rights.',
         inputSchema: {
             type: 'object',
             properties: {
-                agentId: { type: 'string' },
+                agentId: { type: 'string', description: `A coworker's id, or "${FOREMAN_AGENT_ID}" for the Chief of Staff.` },
                 message: { type: 'string' },
                 sessionId: { type: 'string', description: 'Continue this conversation. Omit to start a new one.' },
                 waitSeconds: { type: 'number', description: 'How long to wait for the answer. Default 120, max 600.' },
@@ -462,7 +552,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'db_execute',
         description:
-            'Change the coworker private database: CREATE / ALTER / DROP a table, or INSERT / UPDATE / DELETE rows. This is how you give a coworker its tables up front instead of hoping it creates them on its first run. Pass one `sql` statement, or `statements` to run several atomically in a single transaction (the right way to lay out a schema). It is plain SQLite, so column types are TEXT, INTEGER, REAL, BLOB or NUMERIC.',
+            'Change the coworker private database: CREATE / ALTER / DROP a table, or INSERT / UPDATE / DELETE rows. This is how you give a coworker its tables up front instead of hoping it creates them on its first run. Pass one `sql` statement, or `statements` to run several atomically in a single transaction (the right way to lay out a schema), never both. It is plain SQLite, so column types are TEXT, INTEGER, REAL, BLOB or NUMERIC.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -506,7 +596,7 @@ const AGENT_TOOL_DEFS = [
     {
         name: 'space_db_execute',
         description:
-            'Change the database shared by every coworker of the workspace: CREATE / ALTER / DROP a table, or INSERT / UPDATE / DELETE rows. This is how you lay out the common tables a group of coworkers works from, before any of them runs. Every coworker sees the result immediately, so prefer CREATE TABLE IF NOT EXISTS and do not drop a table the coworkers already fill. Pass one `sql` statement, or `statements` to run several atomically in a single transaction. It is plain SQLite, so column types are TEXT, INTEGER, REAL, BLOB or NUMERIC.',
+            'Change the database shared by every coworker of the workspace: CREATE / ALTER / DROP a table, or INSERT / UPDATE / DELETE rows. This is how you lay out the common tables a group of coworkers works from, before any of them runs. Every coworker sees the result immediately, so prefer CREATE TABLE IF NOT EXISTS and do not drop a table the coworkers already fill. Pass one `sql` statement, or `statements` to run several atomically in a single transaction, never both. It is plain SQLite, so column types are TEXT, INTEGER, REAL, BLOB or NUMERIC.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -553,7 +643,7 @@ const AGENT_TOOL_DEFS = [
             'List the apps declared on a coworker with their status: "active" (ready to use), "needs_config" (waiting for credentials) or "needs_auth" (waiting for a sign-in). An app can be connected several times, one account each: every row carries its `key` (the bare slug for the first account, `slug@id` for the others) and the `label` that tells the accounts apart.',
         inputSchema: {
             type: 'object',
-            properties: { agentId: { type: 'string' } },
+            properties: { agentId: CONNECTOR_HOLDER_ID },
             required: ['agentId'],
         },
     },
@@ -564,9 +654,9 @@ const AGENT_TOOL_DEFS = [
         inputSchema: {
             type: 'object',
             properties: {
-                agentId: { type: 'string' },
+                agentId: CONNECTOR_HOLDER_ID,
                 slug: { type: 'string', description: 'Catalog slug, from search_connectors.' },
-                newInstance: { type: 'boolean', description: 'Add another account of an app that supports several; ignored otherwise.' },
+                newInstance: { type: 'boolean', description: 'Add another account of the app next to the ones the coworker holds; ignored for an app with nothing to connect, and for a paid app, whose accounts are added with attach_vault_entry.' },
             },
             required: ['agentId', 'slug'],
         },
@@ -577,7 +667,7 @@ const AGENT_TOOL_DEFS = [
         inputSchema: {
             type: 'object',
             properties: {
-                agentId: { type: 'string' },
+                agentId: CONNECTOR_HOLDER_ID,
                 key: { type: 'string', description: 'Account key from list_agent_connectors, e.g. gmail@k3x9ab.' },
                 slug: { type: 'string', description: 'Catalog slug, removes the first account of the app.' },
                 confirm: { type: 'boolean' },
@@ -587,8 +677,8 @@ const AGENT_TOOL_DEFS = [
     },
 ] as const
 
-// The Vault, sharing and template halves are declared next door: same server, same key, and this
-// file was already long enough. The template tools come last because they need an expert sandbox.
-export const ACCOUNT_TOOL_DEFS = [...AGENT_TOOL_DEFS, ...VAULT_TOOL_DEFS, ...SHARE_TOOL_DEFS, ...TEMPLATE_TOOL_DEFS]
+// The other families are declared next door: same server, same key, and this file was already long
+// enough. The template authoring tools come last because they need an expert sandbox.
+export const ACCOUNT_TOOL_DEFS = [...AGENT_TOOL_DEFS, ...KNOWLEDGE_TOOL_DEFS, ...CONVERSATION_TOOL_DEFS, ...PUBLISH_TOOL_DEFS, ...LIBRARY_TOOL_DEFS, ...VAULT_TOOL_DEFS, ...SHARE_TOOL_DEFS, ...TEMPLATE_TOOL_DEFS]
 
 export const ACCOUNT_TOOL_NAMES = ACCOUNT_TOOL_DEFS.map(t => t.name)

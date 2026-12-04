@@ -5,16 +5,20 @@
     },
     "unsubscribe": {
         "title": "Préférences e-mail",
-        "subtitle": "Choisissez les e-mails que Rerun vous envoie. Aucune connexion nécessaire.",
+        "subtitle": "Choisissez les e-mails que {brand} vous envoie. Aucune connexion nécessaire.",
         "subtitleRuns": "Choisissez si vos coworkers peuvent vous écrire par e-mail. Aucune connexion nécessaire.",
+        "subtitleAlerts": "Arrêtez les e-mails des alertes que vous avez créées. Elles continuent de s'afficher dans l'app. Aucune connexion nécessaire.",
         "invalid": "Ce lien de désinscription est invalide ou a expiré.",
-        "logIn": "Connectez-vous pour gérer vos préférences"
+        "logIn": "Connectez-vous pour gérer vos préférences",
+        "stopAlerts": "Arrêter les e-mails d'alerte",
+        "alertsStopped": "C'est fait. Vos alertes s'affichent désormais seulement dans l'app."
     },
     "publishedView": {
         "protectedTitle": "Page protégée",
         "protectedDescription": "Partagée par {workspace}. Connectez-vous ou confirmez votre e-mail pour l'ouvrir.",
         "publishedBy": "Publiée par {agent} chez {workspace}",
-        "publishedByUnknown": "Publiée par un coworker chez {workspace}"
+        "publishedByUnknown": "Publiée par un coworker chez {workspace}",
+        "untitled": "Page publiée"
     },
     "publishedAuth": {
         "metaTitle": "Ouvrir une page",
@@ -45,7 +49,10 @@
         },
         "members": {
             "subtitle": "Réservée aux membres de {workspace}",
-            "continue": "Continuer avec Rerun"
+            "continue": "Continuer avec {brand}"
         }
+    },
+    "publishedSite": {
+        "notFound": "Introuvable"
     }
 }

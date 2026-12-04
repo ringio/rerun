@@ -4,13 +4,13 @@ const mocks = vi.hoisted(() => ({
     getServerSession: vi.fn(),
     selectSingle: vi.fn(),
     selectMaybeSingle: vi.fn(),
-    selectMany: vi.fn(),
+    selectAll: vi.fn(),
     client: {},
 }))
 
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => mocks.client }))
-vi.mock('@/supabase/supabase-helpers', () => ({ selectSingle: mocks.selectSingle, selectMaybeSingle: mocks.selectMaybeSingle, selectMany: mocks.selectMany }))
+vi.mock('@/supabase/supabase-helpers', () => ({ selectSingle: mocks.selectSingle, selectMaybeSingle: mocks.selectMaybeSingle, selectAll: mocks.selectAll }))
 
 const {
     AuthorizationError,
@@ -27,7 +27,8 @@ function sessionIn(workspaceId: number | null, extra: Record<string, unknown> = 
     return {
         user: workspaceId === null ? null : { id: 'u1', workspace_id: workspaceId },
         workspace: workspaceId === null ? null : { id: workspaceId },
-        session: workspaceId === null ? undefined : { id: 'u1', email: 'a@b.c' },
+        session: workspaceId === null ? null : { id: 'u1', email: 'a@b.c' },
+        membership: workspaceId === null ? null : { role: 'member', box_scope: 'assigned' },
         workspaceRefused: false,
         ...extra,
     }
@@ -37,7 +38,7 @@ beforeEach(() => {
     mocks.getServerSession.mockReset().mockResolvedValue(sessionIn(1))
     mocks.selectSingle.mockReset()
     mocks.selectMaybeSingle.mockReset()
-    mocks.selectMany.mockReset()
+    mocks.selectAll.mockReset()
 })
 
 describe('requireWorkspaceId', () => {
@@ -64,16 +65,15 @@ describe('requireWorkspaceId', () => {
 })
 
 describe('requireWorkspaceContext', () => {
-    it('hands back the workspace once the membership is proven', async () => {
-        mocks.selectMaybeSingle.mockResolvedValue({ data: { role: 'member', box_scope: 'assigned' }, error: null })
+    it('hands back the workspace with the role the session proved, without reading the membership again', async () => {
+        mocks.getServerSession.mockResolvedValue({ ...sessionIn(1), user: { id: 'u1', workspace_id: 1, locale: 'fr' } })
         const context = await requireWorkspaceContext()
-        expect(context).toMatchObject({ userId: 'u1', userEmail: 'a@b.c', workspace: { id: 1 }, role: 'member', boxScope: 'assigned', supabase: mocks.client })
-        expect(mocks.selectMaybeSingle.mock.calls[0][1]).toBe('workspace_members')
-        expect(mocks.selectMaybeSingle.mock.calls[0][3]).toEqual({ user_id: 'u1', workspace_id: 1 })
+        expect(context).toMatchObject({ userId: 'u1', userEmail: 'a@b.c', userLocale: 'fr', workspace: { id: 1 }, role: 'member', boxScope: 'assigned', supabase: mocks.client })
+        expect(mocks.selectMaybeSingle).not.toHaveBeenCalled()
     })
 
-    it('refuses a stale users.workspace_id whose membership row is gone', async () => {
-        mocks.selectMaybeSingle.mockResolvedValue({ data: null, error: null })
+    it('refuses a session that carries no membership', async () => {
+        mocks.getServerSession.mockResolvedValue({ ...sessionIn(1), membership: null })
         const error = await requireWorkspaceContext().catch(e => e)
         expect(error).toBeInstanceOf(AuthorizationError)
         expect(error).not.toBeInstanceOf(UnauthenticatedError)
@@ -86,7 +86,7 @@ describe('requireWorkspaceContext', () => {
     })
 
     it('throws UnauthenticatedError without an auth session', async () => {
-        mocks.getServerSession.mockResolvedValue({ ...sessionIn(1), session: undefined })
+        mocks.getServerSession.mockResolvedValue({ ...sessionIn(1), session: null })
         await expect(requireWorkspaceContext()).rejects.toBeInstanceOf(UnauthenticatedError)
     })
 })
@@ -117,12 +117,11 @@ describe('assertSpaceInWorkspace', () => {
 
 describe('requireAdminContext', () => {
     it('hands an admin their context', async () => {
-        mocks.selectMaybeSingle.mockResolvedValue({ data: { role: 'admin' }, error: null })
+        mocks.getServerSession.mockResolvedValue({ ...sessionIn(1), membership: { role: 'admin', box_scope: 'all' } })
         await expect(requireAdminContext()).resolves.toMatchObject({ userId: 'u1', role: 'admin' })
     })
 
     it('refuses a member with the reason given', async () => {
-        mocks.selectMaybeSingle.mockResolvedValue({ data: { role: 'member' }, error: null })
         const error = await requireAdminContext('adminOnlyMembers').catch(e => e)
         expect(error).toBeInstanceOf(AuthorizationError)
         expect(error.message).toBe('Only an admin can manage members')
@@ -132,26 +131,26 @@ describe('requireAdminContext', () => {
 
 describe('workspaceFounderUserId', () => {
     it('answers the earliest admin, ordered by created_at', async () => {
-        mocks.selectMany.mockResolvedValue({ data: [{ user_id: 'first', role: 'member' }, { user_id: 'second', role: 'admin' }, { user_id: 'third', role: 'admin' }], error: null })
+        mocks.selectAll.mockResolvedValue({ data: [{ user_id: 'first', role: 'member' }, { user_id: 'second', role: 'admin' }, { user_id: 'third', role: 'admin' }], error: null })
         await expect(workspaceFounderUserId(1)).resolves.toBe('second')
     })
 
     it('falls back on the earliest member when no admin is left', async () => {
-        mocks.selectMany.mockResolvedValue({ data: [{ user_id: 'first', role: 'member' }, { user_id: 'second', role: 'member' }], error: null })
+        mocks.selectAll.mockResolvedValue({ data: [{ user_id: 'first', role: 'member' }, { user_id: 'second', role: 'member' }], error: null })
         await expect(workspaceFounderUserId(1)).resolves.toBe('first')
-        const [, table, , filters, orderBy] = mocks.selectMany.mock.calls[0]
+        const [, table, , filters, orderBy] = mocks.selectAll.mock.calls[0]
         expect(table).toBe('workspace_members')
-        expect(filters).toEqual({ workspace_id: 1 })
-        expect(orderBy).toEqual({ column: 'created_at' })
+        expect(filters).toEqual({ workspace_id: 1, organization_staff: false })
+        expect(orderBy).toEqual({ column: 'created_at', ascending: true })
     })
 
     it('answers null when the workspace has no member', async () => {
-        mocks.selectMany.mockResolvedValue({ data: [], error: null })
+        mocks.selectAll.mockResolvedValue({ data: [], error: null })
         await expect(workspaceFounderUserId(1)).resolves.toBeNull()
     })
 
     it('answers null when the read fails', async () => {
-        mocks.selectMany.mockResolvedValue({ data: null, error: { message: 'boom' } })
+        mocks.selectAll.mockResolvedValue({ data: null, error: { message: 'boom' } })
         await expect(workspaceFounderUserId(1)).resolves.toBeNull()
     })
 })

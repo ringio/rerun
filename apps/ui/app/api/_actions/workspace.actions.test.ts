@@ -4,16 +4,18 @@ import { BLOB_ILLUSTRATIONS, blobUrl } from '@/lib/blobs/catalog'
 import { faviconUrl } from '@/lib/onboarding/site-favicon'
 import { WORKSPACE_NAME_MAX } from '@/lib/naming/workspace-name'
 import { fakeSupabase, writeMethodOf, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { sessionWithMembership } from '@/test/session-membership'
 
-const mocks = vi.hoisted(() => ({ getServerSession: vi.fn(), uploadPublicImage: vi.fn(), lookup: vi.fn(), grantRerunTopup: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getServerSession: vi.fn(), getAuthUser: vi.fn(), uploadPublicImage: vi.fn(), lookup: vi.fn(), grantRerunTopup: vi.fn(), applyAgentTimezone: vi.fn() }))
 
-vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
+vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession, getAuthUser: mocks.getAuthUser }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
 vi.mock('@/app/api/_auth/expert', () => ({ hasPendingCreatorTerms: vi.fn(), isExpertAccount: vi.fn(), requireSandboxWorkspaceId: vi.fn() }))
 vi.mock('@/app/api/_services/sandbox.service', () => ({ enterSandbox: vi.fn(), ensureSandboxSpace: vi.fn() }))
 vi.mock('@/lib/images/upload', () => ({ uploadPublicImage: mocks.uploadPublicImage }))
 vi.mock('node:dns/promises', () => ({ lookup: mocks.lookup }))
 vi.mock('@rerun/cloud/billing.server', () => ({ grantRerunTopup: mocks.grantRerunTopup }))
+vi.mock('@/app/api/_services/agent-timezone.service', () => ({ applyAgentTimezone: mocks.applyAgentTimezone }))
 // The public build stubs `@rerun/cloud/billing` with no signup allowance, so the test pins one of its own.
 const SIGNUP_ALLOWANCE_MICROS = vi.hoisted(() => 5_000_000)
 vi.mock('@rerun/cloud/billing', async (importOriginal) => ({ ...(await importOriginal<typeof import('@rerun/cloud/billing')>()), SIGNUP_BUDGET_MICROS: SIGNUP_ALLOWANCE_MICROS }))
@@ -53,12 +55,14 @@ beforeEach(() => {
     vi.unstubAllGlobals()
     mocks.uploadPublicImage.mockResolvedValue(BUCKET_URL)
     mocks.lookup.mockResolvedValue([{ address: '93.184.215.14', family: 4 }])
-    mocks.getServerSession.mockResolvedValue({
-        user: { id: 'user-1', workspace_id: WORKSPACE_ID },
-        workspace: { id: WORKSPACE_ID, name: 'Acme' },
-        session: { id: 'user-1', email: 'me@acme.test' },
-        workspaceRefused: false,
-    })
+    mocks.getServerSession.mockImplementation(
+        sessionWithMembership({
+            user: { id: 'user-1', workspace_id: WORKSPACE_ID },
+            workspace: { id: WORKSPACE_ID, name: 'Acme' },
+            session: { id: 'user-1', email: 'me@acme.test' },
+            workspaceRefused: false,
+        }),
+    )
 })
 
 describe('switchWorkspaceAction', () => {
@@ -118,6 +122,23 @@ describe('updateWorkspaceAction', () => {
         const [write] = db.writes('workspaces')
         expect(write.payload).toEqual({ name: 'Acme', icon_url: blobUrl('green-energy-blob.webp') })
         expect(write.filters.map(call => call.args)).toEqual([['id', WORKSPACE_ID]])
+    })
+
+    it('refuses a time zone Intl cannot read', async () => {
+        const db = memberDatabase()
+
+        await expect(updateWorkspaceAction(formOf({ name: 'Acme', timezone: 'Mars/Olympus' }))).resolves.toMatchObject({ ok: false, code: 'unknownTimeZone' })
+        expect(db.writes('workspaces')).toHaveLength(0)
+    })
+
+    it('stores the time zone an admin picked and hands it to every agent', async () => {
+        const db = memberDatabase()
+        mocks.applyAgentTimezone.mockClear()
+
+        await expect(updateWorkspaceAction(formOf({ name: 'Acme', timezone: 'Asia/Kolkata' }))).resolves.toEqual({ ok: true })
+
+        expect(db.writes('workspaces')[0].payload).toEqual({ name: 'Acme', timezone: 'Asia/Kolkata' })
+        expect(mocks.applyAgentTimezone).toHaveBeenCalledWith(expect.anything(), WORKSPACE_ID, 'Asia/Kolkata')
     })
 
     it('renames without touching the icon when none was picked', async () => {
@@ -256,7 +277,7 @@ describe('createWorkspaceAction', () => {
         const db = creatableDatabase()
 
         await expect(createWorkspaceAction('Acme', iconUrl)).resolves.toEqual({ ok: false, error: 'Unknown icon', code: 'unknownIcon' })
-        expect(db.calls).toHaveLength(0)
+        expect(db.chainsOn('workspaces')).toHaveLength(0)
     })
 
     it('keeps an icon picked from the catalogue', async () => {
@@ -279,6 +300,14 @@ describe('createWorkspaceAction', () => {
 
         await expect(createWorkspaceAction('Acme')).resolves.toEqual({ ok: true, workspaceId: NEW_WORKSPACE_ID })
         expect(mocks.grantRerunTopup).toHaveBeenCalledWith(NEW_WORKSPACE_ID, SIGNUP_ALLOWANCE_MICROS)
+    })
+
+    it('names a workspace left unnamed after a first name the token does not carry yet', async () => {
+        const db = creatableDatabase()
+        mocks.getAuthUser.mockResolvedValue({ user_metadata: { first_name: 'ada' } })
+
+        await expect(createWorkspaceAction('  ')).resolves.toEqual({ ok: true, workspaceId: NEW_WORKSPACE_ID })
+        expect(db.writes('workspaces')[0].payload).toMatchObject({ name: "Ada's workspace" })
     })
 
     it('grants nothing when the workspace could not be created', async () => {

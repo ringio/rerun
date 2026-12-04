@@ -3,6 +3,8 @@ title: "Data and files"
 description: "Where a coworker keeps what it produces, and how you get it out."
 ---
 
+import { Shot } from '/snippets/media.jsx'
+
 A coworker has five places to put things: its own database, the shared database, its own folder, the shared folder, and the [Brain](/brain) of the workspace.
 
 | Place | Private to the coworker | Shared by every coworker |
@@ -34,6 +36,8 @@ Pick a table to see its rows, with paging, sorting and **Search rows**. Select r
 
 Deleting rows, purging or deleting a table cannot be undone. On a coworker's database, **Purge table** and **Delete table** need an admin or a manager of its Box.
 
+<Shot src="/images/agents/data/database-tab" alt="The payments table of Invoice Chaser in its Database tab: invoices, clients, amounts, due dates and an Overdue, Paid or Open status" />
+
 ### Views
 
 A table opens on **All rows**. Click **Add view** to save another way of reading it, with a **Name** and a **Layout**:
@@ -46,6 +50,8 @@ A table opens on **All rows**. Click **Add view** to save another way of reading
 | **Board** | Rows moving through statuses: a pipeline, tasks. **Group by** picks the column whose values become the board's columns |
 
 A view also picks its **Columns** (unchecked ones stay in the table, only hidden from the view), **Sort by**, and **Formats** and **Colors** for its values. Everyone who opens the table sees its views, and the coworker can draw one in the chat. Deleting a view leaves the rows untouched.
+
+To change the width of a column, drag the right edge of its header, from 56 to 800 pixels. On a view of the **Table** layout, the width is saved in the view and kept for everyone who opens it; on **All rows**, it lasts until you open another table or close the panel. Double-click the edge to give the column back its own width. A coworker can set the widths too when it saves a view, so a short column (an id, a number) stays narrow and the wide ones fit on screen.
 
 ### Etiquette in the shared database
 
@@ -67,7 +73,9 @@ Files are for deliverables and scratch: a report, a chart, a PDF, an export, a p
 | **The coworker folder** | Private to one coworker. It is also the working directory of any shell command it runs |
 | **The shared folder** | Every coworker of the workspace reads and writes it. This is how coworkers hand files to each other |
 
-Browse the coworker's folder on the **Files** tab of its **Files** screen, and the shared folder in **Brain** > **Files**. Drop files or folders there to upload them: dropping a file into a coworker's folder is how you give it something to work on. You can also attach files to a message, or record a voice message, from the message box.
+Browse the coworker's folder on the **Files** tab of its **Files** screen, and the shared folder in **Brain** > **Files**. Drop files or folders there to upload them: dropping a file into a coworker's folder is how you give it something to work on. You can also attach files to a message, or record a voice message, from the message box. A voice message reaches the coworker already transcribed: it works from the transcript, and opens the recording only when you ask about the audio itself.
+
+To keep a copy on your computer, right-click a file and choose **Download**, or right-click a folder and choose **Download as ZIP** (in **Brain** > **Files**, the **...** menu of the line). A folder comes down as one `.zip` of up to 4 GB and 65,535 files, without its links, `node_modules` and `.git`; for a larger one, download its subfolders one by one.
 
 ## Publishing a file
 
@@ -80,11 +88,13 @@ Limits worth knowing:
 - 25 MB per file.
 - A folder publishes as a site with its `index.html` as the entry page: up to 300 files and 50 MB in total.
 
+Past these limits, download the file or the folder from the **Files** tab instead: a coworker that cannot publish it tells you so.
+
 On Rerun Cloud, a published page is served from its own address under `rerun.site`, never from the app's.
 
 ### Who can open a link
 
-Every link has an access, set in **Share settings** (**Share**: **Choose who can open this link.**):
+Every link has an access, set in **Share settings** (**Share**: **Who can open this page, and what it can do with your data.**):
 
 | Access | Who opens it |
 | --- | --- |
@@ -101,13 +111,37 @@ Every link a coworker published is on the **Published** tab of its **Files** scr
 
 An admin sets **Public links** in the workspace **Settings**:
 
+<Shot src="/images/agents/data/public-links-policy" alt="The Public links setting of the workspace, with its three choices and the default one selected" />
+
 | Policy | What happens |
 | --- | --- |
-| **Only people can make a link public** | The default. Coworkers publish for the workspace's members and ask before going public: a card in the chat offers **Make public** or **Keep private** |
+| **Only people can make a link public** | The default. Coworkers publish for the workspace's members and ask before going public: a card in the chat, on the web and in the [mobile app](/iphone-app), offers **Make public** or **Keep private** |
 | **Coworkers can make a link public** | They pick the access themselves |
 | **Nothing goes public** | Workspace, password and invited links only |
 
 Turning public links off switches every public link of the workspace to its members once you save.
+
+### Pages that use your data
+
+A published page or site can read the workspace's database live, and add rows to it: a client directory, a lead tracker, a catalogue, a form that fills a table. Ask the coworker for the page ("make me a page that lists my clients from the `clients` table, with a form to add one"). It names the tables the page uses when it publishes, and the page then shows the rows as they are now, not as they were when it was published. A row a coworker adds shows up on the open page within a few seconds, without publishing again.
+
+**Share settings** lists those tables under **Live data**, with what the page may do with each:
+
+| Grant | What the page can do |
+| --- | --- |
+| **Can view** | Visitors see its rows, live |
+| **Can view and add** | Visitors can also add rows and edit them. They can never delete a row or change the table |
+| **No access** | Takes the table off the page |
+
+**Add a table** opens one more table to the page, from the workspace's database or from a coworker's own, and starts it at **Can view**. Nothing else of the database is reachable from the page, and the page's data opens to the same people as the page itself: a visitor who may not open the link reads nothing. When the link is open to anyone and a table takes rows, the dialog says so: **Anyone with the link can add rows to this page's tables.**
+
+Limits worth knowing:
+
+- A page reads at most 200 rows per request, and a visitor makes at most 120 reads a minute.
+- A visitor adds or edits at most 30 rows a minute and 120 an hour, and a page at most 600 an hour.
+- A value holds at most 10,000 characters, a row at most 50 columns and 64 KB.
+
+Only a page or a site reads tables: a PDF, an image or any other file published with tables gets none. A page built this way only reads its data once published: opened from the coworker's folder, it shows no rows.
 
 ## Getting data out
 

@@ -1,7 +1,9 @@
 ---
 title: "AI models"
-description: "The Rerun models on your OpenRouter key, your own API keys, and your Claude, ChatGPT or OpenCode plan."
+description: "The Rerun models on your OpenRouter key, your own API keys, and your Claude, ChatGPT, Grok or OpenCode plan."
 ---
+
+import { Shot } from '/snippets/media.jsx'
 
 Every coworker thinks with one model at a time. On a self-hosted Rerun you pay the AI provider directly: there is no credit, no meter and no plan in between.
 
@@ -11,7 +13,7 @@ A new coworker starts on **Rerun**. The Rerun models come in three tiers, Fast, 
 
 On your install, these run on your `OPENROUTER_API_KEY`. The engine asks the app, the app relays the call to OpenRouter with your key, and nothing is counted. The app relays all three tiers for every workspace.
 
-The app only relays for engines it knows, so your key never serves anybody else. The Chief of Staff's onboarding and its helpers run on the same key. Without the key, the Chief of Staff skips the onboarding and runs on the model you pick for it, like any coworker.
+The app only relays for engines it knows, so your key never serves anybody else. The onboarding of a new workspace and its helpers run on the same key. Without the key, a new workspace skips the onboarding, and the Chief of Staff runs on the model you pick for it, like any coworker.
 
 <Tip>
   Set a credit limit on the key in your OpenRouter dashboard. It is the simplest way to cap what your coworkers can spend.
@@ -33,11 +35,15 @@ Open the workspace menu, the pill in the top left corner, and click **AI provide
 | **OpenRouter** | Every model OpenRouter carries. Also accepts a custom base URL and custom model ids, to point coworkers at your own router |
 | **Custom endpoint** | Any server that speaks the OpenAI chat format: your own model, or a provider not listed here. See below |
 
+<Shot src="/images/self-host/models/your-api-keys" alt="The Your API keys section of AI providers, with Anthropic, OpenAI, Google, OpenRouter and Custom endpoint" />
+
 Provider credentials belong to the workspace. They are stored on the workspace's server, in its data-dir, and never in Supabase. Every coworker of the workspace can use them.
 
 ## Your own model
 
 Under **Your API keys**, pick **Custom endpoint** to run coworkers on a model you host or on any OpenAI-compatible provider. Pick a server, check the address, paste a key if it needs one, and click **Connect**. The engine asks the server which models it serves and switches them on.
+
+<Shot src="/images/self-host/models/custom-endpoint" alt="The Custom endpoint form: Server, Name, Base URL and an optional API key, then Connect" />
 
 | Server | Base URL | Key |
 | --- | --- | --- |
@@ -50,7 +56,9 @@ Under **Your API keys**, pick **Custom endpoint** to run coworkers on a model yo
 | **Mistral** | `https://api.mistral.ai/v1` | your Mistral key |
 | **DeepSeek** | `https://api.deepseek.com/v1` | your DeepSeek key |
 
-The engine is the one that calls the server, so the address has to work from the engine, not from your browser. With the Docker Compose setup, `localhost` inside the engine container is the container itself: Rerun tries `host.docker.internal` for you when `localhost` does not answer, and the address that worked is the one saved.
+A reasoning model's thinking, such as DeepSeek's or Mistral Large's (`mistral-large-latest`), shows in the chat as the coworker's reasoning, apart from its answer.
+
+The engine is the one that calls the server, so the address has to work from the engine, not from your browser. With the Docker Compose setup, `localhost` inside the engine container is the container itself: Rerun tries `host.docker.internal` for you when `localhost` does not answer. It also tries `https` for an `http` address and adds `/v1` when you left it out, and the address that worked is the one saved. A new address typed in the connection later goes through the same check, and is only kept once the server answers there.
 
 <Warning>
   Ollama keeps a 4k-token context by default, and a coworker's instructions and tools alone take about 28k. Start Ollama with `OLLAMA_CONTEXT_LENGTH=32768` (or more) or the model reads a cut prompt without saying so. On Linux, also set `OLLAMA_HOST=0.0.0.0` so the engine's container can reach it.
@@ -58,24 +66,47 @@ The engine is the one that calls the server, so the address has to work from the
 
 In the connection, under **Endpoint**:
 
-- **Context window** is used for models the server does not size itself (Ollama never does). Rerun compacts a conversation before it fills the window, 128k when nothing is set.
+- **Context window** is used for models the server does not size itself (Ollama never does). Rerun compacts a conversation before it fills the window, also in the middle of a long run, 128k when nothing is set.
 - **Models see images** stays off by default. Turn it on for a vision model: screenshots and the computer tools need it.
 - Add a model the server serves but does not list by its id.
 
 Small models are uneven at calling tools, which every coworker does all the time. A model of 30B parameters or more, or a hosted one, gives far better results than a 4B one.
 
-On Rerun Cloud, the address has to be a public one: a cloud machine cannot reach your computer. Expose a local server through a tunnel (Cloudflare Tunnel, ngrok) to use it there.
+On Rerun Cloud, the address has to be a public one: a cloud machine cannot reach your computer. Expose a local server through a tunnel to use it there, as in [Your own Ollama](/agents/configure#your-own-ollama).
 
-## Your Claude or ChatGPT plan
+## Your Claude, ChatGPT or Grok plan
 
 In the same **AI providers** dialog, connect a plan you already pay for:
 
 - **Claude**, with a Pro or Max plan
 - **ChatGPT**, with a Plus or Pro plan
+- **Grok**, with a plan that includes Grok Build, such as SuperGrok
 
 Sign in once and your coworkers run on the plan. The engine image ships the official Claude Code and Codex command-line tools that make this work, so there is nothing to install on the server.
 
 A coworker on a ChatGPT plan also generates and edits images, with the image tool built into Codex: the picture shows up in its chat and in its files, and counts against the plan's image allowance. Coworkers on Claude or on an API key have no image tool.
+
+### Claude
+
+Click **Open Claude**, approve the sign-in with your Claude account, then paste the code Claude shows. A code works once, and only for the last **Open Claude** you clicked: if Claude refuses it, Rerun says so and does not send it again. Click **Open Claude again** and paste the new code.
+
+### Grok
+
+Click **SuperGrok**, then **Get code**: xAI's page opens with the code filled in. Approve it with your xAI account, and Rerun stores the connection on its own. There is no key to paste, and Rerun refuses one: a Grok plan only arrives through this sign-in. The app does the same from **Add subscription**.
+
+- The connection offers Grok 4.6, Grok 4.7, Grok 4.7 Fast and Grok 4.5, Grok 4.6 first. Rerun reads which ones your account is served when it connects, then once a day: a model the plan leaves out shows **Not in your Grok plan**. Grok 4.7 Fast spends the week's allowance twice as fast.
+- Coworkers use up to 256k tokens of context on Grok, the window the subscription serves, and Rerun compacts a conversation before it fills it.
+- The connection shows the plan's **weekly** usage and when the week resets. When the week runs out, the chat says **Grok weekly limit reached** with its reset, and coworkers move to your backup models, if you set any.
+- An xAI account whose plan does not include Grok Build reads **No Grok subscription**.
+- Grok 4.5 does not read images: a coworker on it sends its images to the first model of the connection that does.
+- Grok runs inside the engine itself, with no command-line tool. The engine keeps the sign-in alive on its own; if xAI turns it away, the connection asks you to **Sign in again**.
+- Removing the connection signs it out at xAI too.
+
+The sign-in needs `MOBILE_OAUTH_TICKET_SECRET` set, like every other sign-in of the app: see [Secrets](/self-host/configuration#secrets).
+
+<Note>
+  The app offers Grok on a server whose engine is recent enough to run it. On an older engine it is not listed until the engine is updated.
+</Note>
 
 ### OpenCode
 
@@ -84,19 +115,21 @@ Paste an OpenCode key (it starts with `oc_sk_`, get one at [opencode.ai/auth](ht
 - **Go**, the subscription: its models are switched on when you connect, and cost nothing on top of the plan. The picker shows them with an **Included** badge, and the connection shows the plan's 5-hour, weekly and monthly limits.
 - **Console**, paid per token from your OpenCode credits: its models (Claude, GPT, Gemini and more) start switched off, with a **Credits** badge and their price per million tokens.
 
-The Go catalog also carries models OpenCode serves for nothing, marked **Free**. They are listed but start switched off, because a free endpoint can train on what it is sent: switch on the ones you want your coworkers to use for rough work. One of them, Iceman Contributor Free, answers with an error until the OpenCode account allows endpoints that train on request data, in its own console. The free models of the Console catalog are not offered: OpenCode refuses them to an API key and answers "subscribe to OpenCode Go".
+The Go catalog also carries models OpenCode serves for nothing, marked **Free**. They are listed but start switched off, because a free endpoint can train on what it is sent: switch on the ones you want your coworkers to use for rough work. OpenCode serves every Go model, the free ones included, only to a key whose account has an active Go subscription: without one, the chat says **No OpenCode Go subscription**. The free models of the Console catalog are not offered: OpenCode refuses them to an API key and answers "subscribe to OpenCode Go".
+
+The **Privacy** settings of the OpenCode account also decide which Go models it may use. A model hosted outside Europe and the United States (DeepSeek, for one) runs only once **Global** is selected there, and a model that trains on what it is sent (Muse Spark, Iceman Contributor Free) only once endpoints that train on request data are allowed. Until then the chat says **Blocked by your OpenCode settings** and names the setting.
 
 A model sold on both sides appears twice, once per catalog. OpenCode runs inside the engine itself, with no command-line tool.
 
-<Warning>
-  The app only offers OpenCode when it was built with `NEXT_PUBLIC_OPENCODE_ENABLED=1`, on a server whose engine is recent enough to run it. `docker-compose.yml` does not pass that variable to the build, so an install started with docker compose does not offer OpenCode yet.
-</Warning>
+<Note>
+  The app offers OpenCode on a server whose engine is recent enough to run it. On an older engine it is not listed until the engine is updated.
+</Note>
 
 ## Choose the model per coworker
 
-Click the model name above a coworker's message box. The picker lists the Rerun model, your plans and your keys, with a power rating and the context window of each model.
+Click the model name above a coworker's message box. The picker lists the Rerun model, your plans and your keys, with the context window of each model and a brain that rates its intelligence (hover it for the level).
 
-Picking a model in the chat changes it for that conversation. The button beside a model, **Set as coworker default**, changes it for the coworker. See [Configure a coworker](/agents/configure#model-and-provider) for the details.
+Picking a model in the chat changes it for the coworker, in every conversation with it. See [Configure a coworker](/agents/configure#model-and-provider) for the details.
 
 ## Embeddings
 

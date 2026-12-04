@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 import type { ModelMessage } from 'ai'
-import { HITL_ACK, HITL_ACK_CALL_FIRST, approvalSummary, askUserTool, findPendingHitl, hitlAck, hitlStepLacksMessage, hitlTurnIsOver, isHitlToolName, lastStepHasHitlCall, mcpSignInTool, requestApprovalTool, requestSecretTool, requestTakeoverTool, secretSummary, suggestServiceTool, takeoverSummary } from './hitl.js'
+import { HITL_ACK, HITL_ACK_CALL_FIRST, approvalSummary, askUserTool, findPendingHitl, hitlAck, hitlStepLacksMessage, hitlTurnIsOver, isHitlToolName, lastStepHasHitlCall, mcpSignInTool, requestApprovalTool, requestComputerLinkTool, requestFeatureTool, requestSecretTool, requestTakeoverTool, secretSummary, suggestServiceTool, takeoverSummary } from './hitl.js'
+
+const knownAgents = vi.hoisted(() => new Set(['agent-1', 'agent-2']))
+vi.mock('../../agents/loader.js', () => ({ agentExists: (id: string) => knownAgents.has(id) }))
 
 function askUserCall(toolCallId: string, toolName = 'ask_user'): ModelMessage {
     return { role: 'assistant', content: [{ type: 'tool-call', toolCallId, toolName, input: { questions: [{ question: 'Which domain?' }] } }] } as unknown as ModelMessage
@@ -17,8 +20,9 @@ function askUserSchema(): z.ZodTypeAny {
     return (askUserTool(ctxWithCards(true)).ask_user as any).inputSchema
 }
 
-function suggestServiceSchema(): z.ZodTypeAny {
-    return (suggestServiceTool({} as any).suggest_service as any).inputSchema
+function suggestServiceSchema(options: { computer?: boolean; foreman?: boolean } = {}): z.ZodTypeAny {
+    const ctx = { agent: { config: { kind: options.foreman ? 'foreman' : 'agent' } } } as any
+    return (suggestServiceTool(ctx, options.computer).suggest_service as any).inputSchema
 }
 
 function requestApprovalSchema(): z.ZodTypeAny {
@@ -187,6 +191,40 @@ describe('suggest_service input schema', () => {
         const result = suggestServiceSchema().safeParse({ services: '[{"slug":"stripe"}]' })
         expect(result.success).toBe(true)
     })
+
+    it('offers the site on the computer only to an agent that has one', () => {
+        const input = { services: [{ slug: 'whatsapp-pro', computer: { site: 'WhatsApp Web' } }] }
+        expect(suggestServiceSchema({ computer: true }).parse(input)).toEqual(input)
+        expect(suggestServiceSchema({ computer: true }).safeParse({ services: [{ slug: 'whatsapp-pro', computer: null }] }).success).toBe(true)
+        expect(suggestServiceSchema({ computer: true }).safeParse({ services: [{ slug: 'whatsapp-pro', computer: { site: '' } }] }).success).toBe(false)
+        expect(suggestServiceSchema().parse(input)).toEqual({ services: [{ slug: 'whatsapp-pro' }] })
+    })
+
+    it('lets only the Chief of Staff name the coworker the apps are for', () => {
+        const input = { services: [{ slug: 'whatsapp-pro' }], agentId: 'agent-1' }
+        expect(suggestServiceSchema({ foreman: true }).parse(input)).toEqual(input)
+        expect(suggestServiceSchema().parse(input)).toEqual({ services: [{ slug: 'whatsapp-pro' }] })
+    })
+
+    it('refuses a coworker the member in front of the Chief of Staff cannot reach, before any card shows', async () => {
+        const suggest = (callableAgentIds?: string[]) => suggestServiceTool({ turnOrder: 'message-first', callableAgentIds, agent: { config: { kind: 'foreman' } } } as any).suggest_service as any
+        const call = (agentId: string, callableAgentIds?: string[]) => suggest(callableAgentIds).execute({ services: [{ slug: 'whatsapp-pro' }], agentId }, {})
+
+        await expect(call('nova')).rejects.toThrow('No coworker this member can reach has the id "nova"')
+        await expect(call('agent-2', ['agent-1'])).rejects.toThrow('get_team_status')
+        await expect(call('foreman')).rejects.toThrow('leave agentId out')
+        await expect(call('agent-1', ['agent-1'])).resolves.toEqual(hitlAck('message-first'))
+        await expect(call('agent-2')).resolves.toEqual(hitlAck('message-first'))
+        await expect(suggest().execute({ services: [{ slug: 'whatsapp-pro' }] }, {})).resolves.toEqual(hitlAck('message-first'))
+    })
+
+    it('refuses the computer on a card the Chief of Staff sends for a coworker', async () => {
+        const suggest = suggestServiceTool({ turnOrder: 'message-first', agent: { config: { kind: 'foreman' } } } as any, true).suggest_service as any
+        const services = [{ slug: 'whatsapp-pro', computer: { site: 'WhatsApp Web' } }]
+
+        await expect(suggest.execute({ services, agentId: 'agent-1' }, {})).rejects.toThrow('without the computer field')
+        await expect(suggest.execute({ services }, {})).resolves.toEqual(hitlAck('message-first'))
+    })
 })
 
 describe('request_approval input schema', () => {
@@ -223,7 +261,7 @@ describe('request_approval input schema', () => {
 })
 
 describe('request_mcp_sign_in', () => {
-    const schema = () => (mcpSignInTool({ turnOrder: 'message-first' }).request_mcp_sign_in as any).inputSchema as z.ZodTypeAny
+    const schema = () => (mcpSignInTool({ turnOrder: 'message-first' } as any).request_mcp_sign_in as any).inputSchema as z.ZodTypeAny
 
     it('accepts a server name with an optional reason', () => {
         expect(schema().safeParse({ name: 'mobbin', reason: 'Search real app screens' }).success).toBe(true)
@@ -234,11 +272,48 @@ describe('request_mcp_sign_in', () => {
         expect(schema().safeParse({ name: '' }).success).toBe(false)
     })
 
+    it.each(['error-text', 'error-json'])('does not wait on a card the tool refused, stored as %s by the run or by a CLI', type => {
+        const call = { type: 'tool-call', toolCallId: 's1', toolName: 'mcp__rerun__request_mcp_sign_in', input: { name: 'docs' } }
+        const refusal = { type: 'tool-result', toolCallId: 's1', toolName: 'mcp__rerun__request_mcp_sign_in', output: { type, value: 'from the Vault' } }
+        expect(findPendingHitl([{ role: 'assistant', content: [call, refusal, { type: 'text', text: 'Sign in from the Vault.' }] }] as unknown as ModelMessage[])).toBeNull()
+    })
+
     it('pauses the run like every other card', () => {
         expect(isHitlToolName('mcp__rerun__request_mcp_sign_in')).toBe(true)
         const call = { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 's1', toolName: 'request_mcp_sign_in', input: { name: 'mobbin' } }] } as unknown as ModelMessage
         expect(findPendingHitl([call])).toEqual({ toolCallId: 's1', toolName: 'request_mcp_sign_in', input: { name: 'mobbin' } })
         expect(hitlTurnIsOver([{ text: 'Sign in to Mobbin to use it.', toolCalls: [{ toolName: 'request_mcp_sign_in' }] }], false)).toBe(true)
+    })
+})
+
+describe('request_secret to the Vault', () => {
+    const foremanSecret = () => requestSecretTool({ turnOrder: 'message-first', agent: { config: { kind: 'foreman' } } } as any).request_secret as any
+    const coworkerSecret = () => requestSecretTool({ turnOrder: 'message-first', agent: { config: { kind: 'agent' } } } as any).request_secret as any
+    const secrets = [{ key: 'OPENAI_API_KEY', label: 'OpenAI key' }]
+
+    it('lets the Chief of Staff send a new secret, a custom MCP server or an existing entry to the Vault', () => {
+        const schema = foremanSecret().inputSchema
+        expect(schema.safeParse({ secrets, vault: { name: 'OpenAI key', agentIds: ['agent-lea'] } }).data.vault).toEqual({ name: 'OpenAI key', agentIds: ['agent-lea'] })
+        expect(schema.safeParse({ secrets, vault: { name: 'Docs', mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'OPENAI_API_KEY' }] } } }).success).toBe(true)
+        expect(schema.safeParse({ secrets, vault: { entryId: 'item-openai' } }).success).toBe(true)
+        expect(schema.safeParse({ secrets, vault: null }).success).toBe(true)
+        expect(foremanSecret().description).toContain('Vault')
+    })
+
+    it('refuses a server whose headers do not name every key of the form, each once', () => {
+        const schema = foremanSecret().inputSchema
+        const server = (headers: object[]) => ({ secrets, vault: { name: 'Docs', mcpServer: { url: 'https://docs.acme.test/mcp', headers } } })
+        expect(schema.safeParse(server([{ header: 'Authorization', key: 'OPENAI_API_KEY', prefix: 'Bearer' }])).success).toBe(true)
+        expect(schema.safeParse(server([{ header: 'Authorization', key: 'OTHER_KEY' }])).success).toBe(false)
+        expect(schema.safeParse(server([{ header: 'Authorization', key: 'OPENAI_API_KEY' }, { header: 'X-Key', key: 'OPENAI_API_KEY' }])).success).toBe(false)
+        expect(schema.safeParse({ secrets: [...secrets, { key: 'EXTRA_KEY', label: 'Extra' }], vault: { mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'OPENAI_API_KEY' }] } } }).success).toBe(false)
+    })
+
+    it('never lets a coworker choose the Vault', () => {
+        const parsed = coworkerSecret().inputSchema.safeParse({ secrets, vault: { name: 'OpenAI key', sharedWithAll: true } })
+        expect(parsed.success).toBe(true)
+        expect(parsed.data).not.toHaveProperty('vault')
+        expect(coworkerSecret().description).not.toContain('Vault')
     })
 })
 
@@ -422,5 +497,50 @@ describe('request_takeover', () => {
     it('summarises the request for the notification', () => {
         expect(takeoverSummary({ reason: 'Sign in to LinkedIn' })).toBe('Needs you in the browser: Sign in to LinkedIn')
         expect(takeoverSummary(undefined)).toBe('The coworker needs you in the browser')
+    })
+})
+
+describe('request_feature', () => {
+    const schema = (): z.ZodTypeAny => (requestFeatureTool({ turnOrder: 'message-first' }).request_feature as any).inputSchema
+
+    it('takes a typed draft, its workaround optional even when sent as null', () => {
+        expect(schema().safeParse({ kind: 'bug', title: 'Export CSV does nothing', description: 'Clicking Export CSV on Leads downloads nothing.', workaround: null }).success).toBe(true)
+        expect(schema().safeParse({ kind: 'feature', title: 'Videos in the chat', description: 'Generate a short video from a prompt.', workaround: 'Connect HeyGen in Apps.' }).success).toBe(true)
+        expect(schema().safeParse({ kind: 'question', title: 'Videos', description: 'Generate them.' }).success).toBe(false)
+        expect(schema().safeParse({ kind: 'feature', title: '', description: 'Generate them.' }).success).toBe(false)
+    })
+
+    it('ends the turn like the other human-in-the-loop tools, under its bridged names too', () => {
+        expect(isHitlToolName('request_feature')).toBe(true)
+        expect(lastStepHasHitlCall([{ toolCalls: [{ toolName: 'mcp__rerun__request_feature' }] }])).toBe(true)
+    })
+
+    it('tells the model to check first, never to offer it twice, and that nothing leaves before the click', () => {
+        const description = (requestFeatureTool({ turnOrder: 'message-first' }).request_feature as any).description as string
+        expect(description).toContain('rerun_hub_search_docs')
+        expect(description).toContain('nothing leaves before they click')
+        expect(description).toContain('do not offer the same request again')
+    })
+})
+
+describe('request_computer_link', () => {
+    const linkTool = () => requestComputerLinkTool({ turnOrder: 'message-first' }).request_computer_link as any
+
+    it('takes the reason the card shows, and nothing else is required', () => {
+        expect(linkTool().inputSchema.safeParse({ reason: 'I need your computer to read the project folder.' }).success).toBe(true)
+        expect(linkTool().inputSchema.safeParse({ reason: '' }).success).toBe(false)
+        expect(linkTool().inputSchema.safeParse({}).success).toBe(false)
+    })
+
+    it('ends the turn like the other human-in-the-loop tools, under its bridged names too', () => {
+        expect(isHitlToolName('request_computer_link')).toBe(true)
+        expect(lastStepHasHitlCall([{ toolCalls: [{ toolName: 'mcp__rerun__request_computer_link' }] }])).toBe(true)
+    })
+
+    it('is offered once, and never instead of the settings', () => {
+        const description = linkTool().description as string
+        expect(description).toContain('Offer it once per conversation')
+        expect(description).toContain('never send them to the settings')
+        expect(description.length).toBeLessThanOrEqual(1_024)
     })
 })

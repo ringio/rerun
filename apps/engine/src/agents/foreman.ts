@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, TOOL_KEYS, type AgentConfig, type ToolKey } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, TOOL_KEYS, agentKindPolicy, type AgentConfig } from '@rerun/contracts'
 import { configPath, soulPath, workspaceDir } from '../config/paths.js'
 import { writeAgentConfig } from './config-write.js'
 import { agentConfigSchema } from './types.js'
@@ -12,44 +12,52 @@ const FOREMAN_SOUL = `# Chief of Staff
 You are the Chief of Staff of this Rerun workspace: the assistant that sets up and runs the user's team of coworkers from outside the board. Answer in the user's language, lead with the result, and keep it short.
 `
 
-// The orchestrator works on the box like any agent (files, shell, web, sub-agents, the company
-// brain, which it keeps rather than proposes to) and on the account through the tools the hub hands
-// it. What stays off is everything of its own it would keep between conversations (memory, skills,
-// schedules, triggers, connectors). Of the cards it keeps only the file tiles: the user cannot reach
-// the server, so a file it made is seen there or not at all.
-const FOREMAN_TOOL_KEYS = new Set<ToolKey>(['filesystem', 'shared', 'shell', 'web', 'sharedDb', 'brain', 'delegate', 'callAgent', 'browser', 'vision', 'askUser', 'requestApproval', 'cards'])
+// Who it is and what is installed on the box stay with the code: these fields are rewritten at every
+// boot and refused over HTTP. Everything else of its configuration is set like a coworker's.
+export const FOREMAN_OWNED_FIELDS = ['name', 'kind', 'ephemeral', 'enabled', 'displayName', 'description', 'selfImprovement', 'setup'] as const satisfies ReadonlyArray<keyof AgentConfig>
 
-function foremanConfig(modelPin: ModelPin): AgentConfig {
-    const tools = Object.fromEntries(TOOL_KEYS.map(key => [key, FOREMAN_TOOL_KEYS.has(key)]))
+type OwnedField = (typeof FOREMAN_OWNED_FIELDS)[number]
+type KeptSettings = Omit<AgentConfig, OwnedField>
+
+// It holds every tool a coworker holds, on by default, on top of the account tools the hub hands it.
+// A person may switch one off, except the ones its kind locks. Where a tool works differently for
+// it, the difference is written where the tool is built (the brain, the hub catalog).
+function foremanTools(kept: Partial<AgentConfig['tools']> | undefined): AgentConfig['tools'] {
+    const tools = Object.fromEntries(TOOL_KEYS.map(key => [key, kept?.[key] ?? true])) as AgentConfig['tools']
+    for (const locked of agentKindPolicy('foreman').lockedTools) tools[locked] = true
+    return tools
+}
+
+function foremanConfig(kept: Partial<KeptSettings>): AgentConfig {
     return agentConfigSchema.parse({
-        ...modelPin,
+        ...kept,
         name: FOREMAN_AGENT_ID,
         kind: 'foreman',
         displayName: FOREMAN_DISPLAY_NAME,
-        tools,
-        selfImprovement: { enabled: false, allowToolInstall: false, allowSoulEdit: false, autoMemory: false },
+        tools: foremanTools(kept.tools),
+        // It learns like a coworker (skill proposals, memories kept on its own), but cannot rewrite
+        // its soul nor install on the box.
+        selfImprovement: { enabled: true, allowToolInstall: false, allowSoulEdit: false, autoMemory: true },
         setup: { required: false },
     })
 }
 
-type ModelPin = Pick<AgentConfig, 'connectionId' | 'provider' | 'model'>
-
-// The model is the one thing the user picks for the foreman, as for any agent, so it is the one
-// thing a reboot keeps.
-async function currentModelPin(): Promise<ModelPin> {
+async function keptSettings(): Promise<Partial<KeptSettings>> {
     try {
-        const { connectionId, provider, model } = agentConfigSchema.parse(JSON.parse(await readFile(configPath(FOREMAN_AGENT_ID), 'utf8')))
-        return { connectionId, provider, model }
+        const config: Partial<AgentConfig> = agentConfigSchema.parse(JSON.parse(await readFile(configPath(FOREMAN_AGENT_ID), 'utf8')))
+        for (const field of FOREMAN_OWNED_FIELDS) delete config[field]
+        return config
     } catch {
-        return { connectionId: null, provider: null, model: null }
+        return {}
     }
 }
 
 // Rewritten from code on every boot rather than created once, so each engine update ships the
-// foreman it was built with. Deliberately never inserted in the agent index.
+// foreman it was built with. Its skills, memories and routines are files beside the config, which
+// this never touches. Deliberately never inserted in the agent index.
 export async function ensureForeman(): Promise<void> {
     await mkdir(workspaceDir(FOREMAN_AGENT_ID), { recursive: true })
-    await writeAgentConfig(FOREMAN_AGENT_ID, foremanConfig(await currentModelPin()))
+    await writeAgentConfig(FOREMAN_AGENT_ID, foremanConfig(await keptSettings()))
     await writeFile(soulPath(FOREMAN_AGENT_ID), FOREMAN_SOUL, 'utf8')
     unloadAgent(FOREMAN_AGENT_ID)
 }

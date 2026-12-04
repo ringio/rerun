@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
+import type { ComponentProps } from 'react'
 import { Platform } from 'react-native'
 
 import { Composer } from './Composer'
@@ -76,5 +77,60 @@ describeOnIos('Composer on an iPad hardware keyboard', () => {
         pressHardwareReturn()
         expect(onSend).toHaveBeenCalledTimes(1)
         expect(onChangeText).not.toHaveBeenCalled()
+    })
+})
+
+// iOS draws no glass on a view set up off screen (a page of the pager beside the one shown): the glass is
+// laid again when the composer comes on screen, and only then.
+describeOnIos('the composer glass', () => {
+    const composer = (value: string, onScreen: boolean) => <Composer value={value} onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running={false} placeholder="Message Pulse" onScreen={onScreen} />
+
+    it('is laid again when its page comes on screen', async () => {
+        const { rerender } = await render(composer('', false))
+        const offScreen = screen.getByTestId('composer-glass')
+        await rerender(composer('', true))
+        expect(screen.getByTestId('composer-glass')).not.toBe(offScreen)
+    })
+
+    it('stays the same while someone types or the page stays on screen', async () => {
+        const { rerender } = await render(composer('', true))
+        const glass = screen.getByTestId('composer-glass')
+        await rerender(composer('Hello', true))
+        expect(screen.getByTestId('composer-glass')).toBe(glass)
+    })
+})
+
+describeOnIos('Composer mention menu', () => {
+    const renderComposer = async (value: string, props: Partial<ComponentProps<typeof Composer>> = {}) => {
+        await render(<Composer value={value} onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running={false} placeholder="Message Pulse" mentionAgents={[{ id: 'pulse', name: 'Pulse', handle: 'pulse' }]} skills={[]} {...props} />)
+        await fireEvent(screen.getByTestId('composer-input'), 'focus')
+    }
+
+    it('says what a symbol does above its suggestions', async () => {
+        await renderComposer('@')
+        expect(screen.getByText('Bring a coworker into this conversation')).toBeTruthy()
+        expect(screen.getByText('Pulse')).toBeTruthy()
+    })
+
+    it('says so when a bare symbol has nothing to offer', async () => {
+        await renderComposer('/')
+        expect(screen.getByText('Run a saved how-to your coworker knows')).toBeTruthy()
+        expect(screen.getByText('This coworker has no skill yet')).toBeTruthy()
+    })
+
+    it('stays shut on a hashtag that names no computer', async () => {
+        await renderComposer('#marketing')
+        expect(screen.queryByText('Let your coworker work on a linked computer')).toBeNull()
+    })
+
+    it('does not claim there is no skill while the list is not read', async () => {
+        await renderComposer('/', { skills: null })
+        expect(screen.getByText('Run a saved how-to your coworker knows')).toBeTruthy()
+        expect(screen.queryByText('This coworker has no skill yet')).toBeNull()
+    })
+
+    it('leaves / as plain text in a composer without skills, like the Chief of Staff', async () => {
+        await renderComposer('/', { triggers: ['@', '#'] })
+        expect(screen.queryByText('Run a saved how-to your coworker knows')).toBeNull()
     })
 })

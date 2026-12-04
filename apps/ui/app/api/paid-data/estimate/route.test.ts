@@ -45,6 +45,14 @@ describe('POST /api/paid-data/estimate', () => {
         expect(ensureCurrentPeriod).not.toHaveBeenCalled()
     })
 
+    it('names a capability the hub no longer sells, for an engine still on the older catalog', async () => {
+        const response = await POST(estimateRequest({ body: { calls: [{ capability: 'ai-search.perplexity.answer', count: 1 }, { capability: 'people.email.find', count: 3 }] } }))
+
+        expect(response.status).toBe(400)
+        expect(await response.json()).toEqual({ error: 'Unknown paid data capability: ai-search.perplexity.answer' })
+        expect(ensureCurrentPeriod).not.toHaveBeenCalled()
+    })
+
     it('refuses to price a spend while the credit is paused, so no card goes out', async () => {
         vi.mocked(getWorkspaceBudgetByEngineKey).mockResolvedValue({ ...SPENT_LAST_MONTH, paused: true })
 
@@ -73,5 +81,20 @@ describe('POST /api/paid-data/estimate', () => {
         const response = await POST(estimateRequest({ body: { calls: [{ capability: 'companies.search', count: 2, limit: 25 }] } }))
 
         expect((await response.json()).lines).toEqual([{ capability: 'companies.search', count: 2, units: 50, micros: 500_000 }])
+    })
+
+    it('prices a video by the second at its resolution, and counts its shots on the card', async () => {
+        const calls = [
+            { capability: 'video.generate', count: 3, seconds: 5, resolution: '1080p' },
+            { capability: 'video.generate', count: 3, seconds: 5 },
+            { capability: 'video.generate', count: 3, seconds: 5, resolution: '480p' },
+        ]
+        const response = await POST(estimateRequest({ body: { calls } }))
+
+        expect((await response.json()).lines).toEqual([
+            { capability: 'video.generate', count: 3, units: 3, micros: 1_080_000 },
+            { capability: 'video.generate', count: 3, units: 3, micros: 540_000 },
+            { capability: 'video.generate', count: 3, units: 3, micros: 270_000 },
+        ])
     })
 })

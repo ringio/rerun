@@ -1,14 +1,16 @@
 import 'server-only'
 
 import { paidAppFlag, unbindAgent } from '@rerun/cloud/apps.server'
+import { agentAddress, agentKindPolicy } from '@rerun/contracts'
 
 import { assertAgentAccess, requireLightSessionActor, visibleSpaceIds, type Actor } from '@/app/api/_auth/access'
 import { appInfo } from '@/lib/apps/catalog'
+import { isLinkupSlug } from '@/lib/apps/registry'
 import { APP_SLUGS, SLOT_HOLDING_STATUSES, type AppConnectionStatus, type AppSlug } from '@/lib/apps/types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
-import { attachAgentToConnection } from './apps.service'
-import { installService, markAppAuthorized, uninstallService } from './services.service'
+import { selectMany } from '@/supabase/supabase-helpers'
+import { attachAgentToConnection, detachAgentFromConnection } from './apps.service'
+import { installService, uninstallService } from './services.service'
 
 // The accounts of the paid apps (LinkedIn Pro, WhatsApp Pro), as the Vault lists them. They already
 // belong to the workspace, in Supabase, with their slots and their bill: the Vault only shows them and
@@ -35,37 +37,51 @@ export async function vaultPaidAccounts(actor?: Actor): Promise<VaultPaidAccount
     const connections = rows ?? []
     if (connections.length === 0) return []
     const { data: bindings } = await selectMany(supabase, 'app_connection_agents', ['agent_id', 'connection_id'] as const, { connection_id: connections.map(connection => connection.id) })
-    const { data: agents } = bindings?.length ? await selectMany(supabase, 'agents', ['id', 'space_id'] as const, { id: bindings.map(binding => binding.agent_id) }) : { data: [] }
+    const { data: agents } = bindings?.length ? await selectMany(supabase, 'agents', ['id', 'kind', 'space_id'] as const, { id: bindings.map(binding => binding.agent_id) }) : { data: [] }
     const visible = await visibleSpaceIds(resolved)
-    const spaceOf = new Map((agents ?? []).map(agent => [agent.id, agent.space_id]))
-    const sees = (agentId: string) => visible === 'all' || visible.has(spaceOf.get(agentId) ?? '')
+    const rowOf = new Map((agents ?? []).map(agent => [agent.id, agent]))
+    // The Vault names each coworker by the id the app calls it by: the Chief of Staff by its address,
+    // which every member reaches.
+    const listed = (agentId: string): string | null => {
+        const agent = rowOf.get(agentId)
+        if (!agent) return null
+        if (agentKindPolicy(agent.kind).reach === 'workspace') return agentAddress(agent)
+        return visible === 'all' || visible.has(agent.space_id ?? '') ? agent.id : null
+    }
     return connections.map(connection => {
         const bound = (bindings ?? []).filter(binding => binding.connection_id === connection.id).map(binding => binding.agent_id)
-        const seen = bound.filter(sees)
+        const seen = bound.flatMap(agentId => listed(agentId) ?? [])
         const slug = connection.app_slug as AppSlug
         return { slug, name: appInfo(slug).name, serviceSlug: appInfo(slug).serviceSlug, connectionId: connection.id, label: connection.label, status: connection.status as AppConnectionStatus, agentIds: seen, hiddenAgents: bound.length - seen.length }
     })
 }
 
-// What picking the account in the coworker's Apps tab does: the app's connector on the coworker if it
-// has none yet, the binding, and the connector active.
-export async function attachVaultPaidAccount(slug: AppSlug, connectionId: string, agentId: string, actor?: Actor): Promise<void> {
-    const { actor: resolved } = await assertAgentAccess(agentId, 'manage', actor)
-    const { serviceSlug } = appInfo(slug)
-    await installService(agentId, serviceSlug, {}, undefined, resolved)
-    await attachAgentToConnection(slug, agentId, connectionId, resolved)
-    const label = (await vaultPaidAccounts(resolved)).find(account => account.connectionId === connectionId)?.label ?? undefined
-    await markAppAuthorized(agentId, serviceSlug, label, resolved)
+// An account signed in through Linkup is lent to the coworkers that act with it. A coworker's Slack
+// app is that coworker in Slack: a second coworker on it would post under the first one's name, and
+// taking the first one off would leave its app in Slack with nobody behind it.
+function assertLendable(slug: AppSlug): void {
+    if (!isLinkupSlug(slug)) throw new Error(`A coworker's ${appInfo(slug).providerLabel} app is its own: add the coworker to ${appInfo(slug).providerLabel} or take it out from ${appInfo(slug).name} in the app.`)
 }
 
-// The coworker stops acting with the account: its connector goes, which unbinds it. The account stays.
-// A coworker already moved to another account of the app keeps it.
-export async function detachVaultPaidAccount(slug: AppSlug, connectionId: string, agentId: string, actor?: Actor): Promise<void> {
+// What ticking the account in the coworker's Apps tab does: the app's connector on the coworker if it
+// has none yet, and the account next to those it already holds.
+export async function attachVaultPaidAccount(slug: AppSlug, connectionId: string, agentId: string, actor?: Actor): Promise<void> {
+    assertLendable(slug)
     const { actor: resolved } = await assertAgentAccess(agentId, 'manage', actor)
+    await installService(agentId, appInfo(slug).serviceSlug, {}, undefined, resolved)
+    await attachAgentToConnection(slug, agentId, connectionId, resolved)
+}
+
+// The coworker stops acting with the account, which stays connected. Its other accounts of the app
+// keep their wake-ups, and the connector only goes with the last one.
+export async function detachVaultPaidAccount(slug: AppSlug, connectionId: string, agentId: string, actor?: Actor): Promise<void> {
+    assertLendable(slug)
+    const { actor: resolved, agent } = await assertAgentAccess(agentId, 'manage', actor)
     const supabase = createServiceRoleClient()
-    const { data: binding } = await selectMaybeSingle(supabase, 'app_connection_agents', ['connection_id'] as const, { agent_id: agentId, app_slug: slug })
-    if (binding?.connection_id !== connectionId) return
+    const { data: bindings } = await selectMany(supabase, 'app_connection_agents', ['connection_id'] as const, { agent_id: agent.id, app_slug: slug })
+    if (!bindings?.some(binding => binding.connection_id === connectionId)) return
+    if (bindings.length > 1) return detachAgentFromConnection(slug, agentId, connectionId, resolved)
     await uninstallService(agentId, appInfo(slug).serviceSlug, resolved)
     // A binding whose connector was already gone outlives the uninstall: drop it here.
-    await unbindAgent(supabase, resolved.workspaceId, agentId, slug)
+    await unbindAgent(supabase, resolved.workspaceId, agent.id, slug)
 }

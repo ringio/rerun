@@ -65,6 +65,20 @@ describe('in the reader\'s language', () => {
         expect(humanCron('0 9 * * *', 'es')).toBe('A las 09:00')
         expect(humanCron('0 9 * * *', 'pt')).toBe('Às 09:00')
         expect(humanCron('0 9 * * *', 'de')).toBe('Um 09:00')
+        expect(humanCron('0 9 * * *', 'tr')).toBe('Saat 09:00')
+        expect(humanCron('0 9 * * *', 'zh')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'zh-TW')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'zh-TW')).not.toBe(humanCron('0 9 * * *', 'zh'))
+        expect(humanCron('0 9 * * *', 'ar')).not.toBe(humanCron('0 9 * * *', 'en'))
+        expect(humanCron('0 9 * * *', 'he')).not.toBe(humanCron('0 9 * * *', 'en'))
+        expect(humanCron('0 9 * * *', 'ko')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'ko')).not.toBe(humanCron('0 9 * * *', 'en'))
+        expect(humanCron('0 9 * * *', 'ro')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'ro')).not.toBe(humanCron('0 9 * * *', 'en'))
+        expect(humanCron('0 9 * * *', 'uk')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'uk')).not.toBe(humanCron('0 9 * * *', 'en'))
+        expect(humanCron('0 9 * * *', 'nl')).toMatch(/09:00/)
+        expect(humanCron('0 9 * * *', 'nl')).not.toBe(humanCron('0 9 * * *', 'en'))
     })
 
     it('keeps cronstrue in English for a language without a pack', () => {
@@ -77,5 +91,25 @@ describe('scheduleSummary', () => {
         expect(scheduleSummary({ cron: '0 9 * * *', runAt: null, timezone: 'Europe/Paris' }, english)).toBe('At 09:00 AM · Europe/Paris')
         expect(scheduleSummary({ cron: null, runAt: '2026-10-24T11:00:00.000Z', timezone: null }, english)).toMatch(/^once · /)
         expect(scheduleSummary({ cron: null, runAt: null, timezone: null }, english)).toBe('—')
+    })
+})
+
+describe('a routine every N weeks', () => {
+    const FORTNIGHT = { ...RECURRING, cron: '0 9 * * 1', everyWeeks: 2, weeksFrom: '2026-10-19' }
+
+    it('reads the next run on one of its weeks, as the engine does', () => {
+        expect(nextRunAt(FORTNIGHT, NOW)).toBe('2026-10-19T07:00:00.000Z')
+        expect(nextRunAt(FORTNIGHT, new Date('2026-10-19T08:00:00.000Z'))).toBe('2026-11-02T08:00:00.000Z')
+    })
+
+    it('puts the cadence in words', () => {
+        expect(routineFrequency(FORTNIGHT, english)).toBe('Every other Monday at 9:00 AM')
+        expect(routineFrequency({ ...FORTNIGHT, everyWeeks: 3 }, english)).toBe('Every 3 weeks on Monday at 9:00 AM')
+        expect(routineFrequency({ ...FORTNIGHT, cron: '0 9 * * 1,4' }, english)).toMatch(/^Every other week: /)
+        expect(routineFrequency(FORTNIGHT, french, 'fr')).toMatch(/lundi/)
+    })
+
+    it('reads a routine of every week as before', () => {
+        expect(routineFrequency({ ...FORTNIGHT, everyWeeks: null }, english)).toBe('Every Monday at 9:00 AM')
     })
 })

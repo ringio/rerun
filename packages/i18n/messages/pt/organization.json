@@ -1,0 +1,855 @@
+{
+    "nav": {
+        "label": "Organização",
+        "workspaces": "Workspaces",
+        "access": "Acesso",
+        "models": "Modelos",
+        "credit": "Crédito",
+        "team": "Equipe",
+        "brand": "Marca",
+        "domains": "Domínios",
+        "api": "API",
+        "back": "Voltar ao app",
+        "reserve": "{amount} <hint>em reserva</hint>",
+        "account": "Sua conta",
+        "switch": "{name}, trocar de workspace",
+        "alerts": "{count, plural, one {# precisa de você} other {# precisam de você}}",
+        "billing": "Cobrança",
+        "offer": "White label"
+    },
+    "suspended": {
+        "title": "Esta organização está suspensa",
+        "description": "Os workspaces dela estão parados. Só um proprietário ainda pode pagar e revogar chaves de API."
+    },
+    "blocked": {
+        "suspended": "Esta organização está suspensa",
+        "ownerOnly": "Só um proprietário pode fazer isso"
+    },
+    "roles": {
+        "owner": "Proprietário",
+        "admin": "Admin",
+        "member": "Membro"
+    },
+    "status": {
+        "active": "No ar",
+        "archived": "Arquivado",
+        "archiving": "Arquivando",
+        "restoring": "Restaurando",
+        "provisioning": "Em preparação",
+        "outOfCredit": "Sem crédito",
+        "suspended": "Suspenso",
+        "waitingAdmin": "Aguardando o admin"
+    },
+    "workspaces": {
+        "title": "Workspaces",
+        "count": "{count} de {max}",
+        "new": "Novo workspace",
+        "limitReached": "{max, plural, one {Sua organização está limitada a # workspace} other {Sua organização está limitada a # workspaces}}",
+        "search": "Buscar um workspace",
+        "noMatch": "Nenhum workspace corresponde a “{query}”",
+        "showMore": "Mostrar mais",
+        "board": "{count, plural, one {Board de {name}, # coworker} other {Board de {name}, # coworkers}}",
+        "credit": "{count, plural, one {{amount} crédito, {runway}} other {{amount} créditos, {runway}}}",
+        "unnamed": "Workspace sem nome",
+        "ownAi": "IA própria · nenhum crédito dado"
+    },
+    "create": {
+        "title": "Novo workspace",
+        "question": "Para quem é?",
+        "close": "Fechar",
+        "logo": "Enviar um logo",
+        "name": "Cliente",
+        "namePlaceholder": "Acme",
+        "nameTooLong": "No máximo {max} caracteres",
+        "email": "Admin do cliente",
+        "emailPlaceholder": "voce@empresa.com",
+        "emailInvalid": "Digite um e-mail válido",
+        "logoTooLarge": "Esta imagem passa de 8 MB",
+        "credit": "Crédito inicial",
+        "noCredit": "Nenhum",
+        "submit": "Criar e convidar",
+        "mailTo": "Para {email}",
+        "mailTitle": "O e-mail de convite",
+        "done": {
+            "title": "{name} está pronto.",
+            "description": "{email} recebeu o convite. Este link faz o mesmo:",
+            "sent": "{email} recebeu o convite.",
+            "copyLink": "Copiar o link do convite",
+            "creditFailed": "Não foi possível adicionar o crédito. Adicione pelo workspace.",
+            "open": "Ver workspace"
+        },
+        "addPlace": {
+            "title": "Você usa {count, plural, one {# workspace} other {# workspaces}}",
+            "description": "Adicione um agora: ele é cobrado hoje, de forma proporcional, e todos os workspaces ficam com o preço do novo total.",
+            "add": "Adicionar um workspace por mais {amount} por mês"
+        },
+        "noCreditHint": "Nenhum: os coworkers deles rodam no próprio Claude ou ChatGPT."
+    },
+    "detail": {
+        "open": "Abrir",
+        "more": "Mais",
+        "notReady": "Este workspace ainda não está pronto",
+        "archived": "Restaure este workspace primeiro",
+        "people": "Pessoas",
+        "usage": "Consumo",
+        "status": "Status",
+        "machine": "Máquina",
+        "admin": "Admin",
+        "noAdmin": "Nenhum ainda",
+        "paused": "Os coworkers estão pausados",
+        "noCredit": "Nenhum crédito ainda",
+        "unspent": "Ainda não gasto",
+        "daysLeft": "{days, plural, =0 {Menos de um dia restante} one {Cerca de # dia restante} other {Cerca de # dias restantes}}",
+        "ownAi": "Nenhum crédito dado: os coworkers deles rodam na própria IA."
+    },
+    "people": {
+        "you": "Você",
+        "unknown": "Usuário desconhecido",
+        "invite": "Convidar",
+        "role": "Função de {name}",
+        "remove": "Remover {name}",
+        "pending": "Convidado",
+        "revoke": "Cancelar o convite de {email}",
+        "lastAdmin": "Um workspace mantém pelo menos um admin",
+        "lastOwner": "Uma organização mantém pelo menos um proprietário",
+        "self": "Outro proprietário pode mudar sua função",
+        "empty": "Ninguém entrou ainda",
+        "removeConfirm": {
+            "title": "Remover {name}?",
+            "workspace": "A pessoa perde o acesso a este workspace.",
+            "team": "A pessoa perde o acesso a este console e a todos os workspaces.",
+            "confirm": "Remover"
+        },
+        "revokeConfirm": {
+            "title": "Cancelar o convite?",
+            "description": "O link enviado para {email} deixa de funcionar.",
+            "confirm": "Cancelar convite",
+            "keep": "Manter"
+        },
+        "resent": "Convite enviado para {email}",
+        "linkCopied": "Link copiado"
+    },
+    "invite": {
+        "workspaceTitle": "Convidar para {name}",
+        "description": "A pessoa recebe um convite por e-mail.",
+        "email": "E-mail",
+        "emailPlaceholder": "voce@empresa.com",
+        "role": "Função",
+        "submit": "Enviar convite",
+        "linkHint": "Envie este link para {email}.",
+        "copyLink": "Copiar o link do convite",
+        "done": "Concluir",
+        "roles": {
+            "workspaceAdmin": "Gerencia o workspace e seus membros",
+            "workspaceMember": "Trabalha com os coworkers"
+        },
+        "teamPlaceholder": "colega@empresa.com"
+    },
+    "usage": {
+        "empty": "Nada gasto ainda"
+    },
+    "machine": {
+        "states": {
+            "running": "Ligada",
+            "stopped": "Parada",
+            "error": "Erro",
+            "archiving": "Arquivando",
+            "archived": "Arquivada",
+            "restoring": "Restaurando",
+            "none": "Não iniciada"
+        },
+        "notStarted": "Inicia com o primeiro coworker",
+        "restart": "Reiniciar",
+        "restartConfirm": {
+            "title": "Reiniciar a máquina?",
+            "description": "Os coworkers param por cerca de um minuto.",
+            "confirm": "Reiniciar"
+        },
+        "restarting": "A máquina está reiniciando",
+        "summary": "{state}, disco {percent}%"
+    },
+    "danger": {
+        "archive": "Arquivar",
+        "archiveConfirm": {
+            "title": "Arquivar {name}?",
+            "description": "Os membros perdem o acesso e os coworkers param até você restaurar.",
+            "confirm": "Arquivar"
+        },
+        "restore": "Restaurar",
+        "delete": "Excluir",
+        "deleteConfirm": {
+            "title": "Excluir este workspace?",
+            "description": "Os coworkers, arquivos e conversas são apagados de vez. O crédito que você deu e que não foi gasto volta para a sua reserva.",
+            "confirm": "Excluir"
+        },
+        "busy": "Espere terminar",
+        "deleted": "{name} foi excluído"
+    },
+    "credit": {
+        "title": "Crédito",
+        "reserve": "Em reserva",
+        "add": "Adicionar crédito",
+        "takeBack": "Recuperar",
+        "reserveEmpty": "A reserva está vazia",
+        "workspaceEmpty": "Este workspace não tem mais crédito",
+        "nothingToTakeBack": "Nenhum workspace tem crédito",
+        "noWorkspace": "Crie um workspace primeiro",
+        "history": "Histórico",
+        "loadMore": "Ver mais",
+        "kinds": {
+            "purchase": "Crédito comprado",
+            "adjustment": "Ajuste",
+            "allocation": "Adicionado a {workspace}",
+            "take_back": "Recuperado de {workspace}"
+        },
+        "deletedWorkspace": "um workspace excluído",
+        "reversed": "Não foi concluído",
+        "reversal": "De volta à reserva",
+        "empty": {
+            "title": "Nenhum movimento ainda",
+            "description": "O crédito que você compra, dá e recupera aparece aqui."
+        },
+        "dialog": {
+            "allocateTitle": "Adicionar crédito",
+            "allocateDescription": "Da sua reserva para um workspace.",
+            "takeBackTitle": "Recuperar crédito",
+            "takeBackDescription": "De um workspace para a sua reserva.",
+            "workspace": "Workspace",
+            "workspacePlaceholder": "Escolha um workspace",
+            "workspaceSearch": "Buscar workspaces",
+            "amount": "Créditos",
+            "reserve": "Reserva",
+            "change": "{before} → {after}",
+            "tooMuchReserve": "Sua reserva tem {count, plural, one {# crédito} other {# créditos}}",
+            "tooMuchWorkspace": "Dá para recuperar até {count, plural, one {# crédito} other {# créditos}}",
+            "allocate": "Adicionar {count, plural, =0 {crédito} one {# crédito} other {# créditos}}",
+            "takeBack": "Recuperar {count, plural, =0 {crédito} one {# crédito} other {# créditos}}"
+        },
+        "tookLess": "{count, plural, =0 {Não havia crédito para retirar} one {Só havia # crédito para retirar} other {Só havia # créditos para retirar}}",
+        "withClients": "Com clientes",
+        "inReserve": "{amount} em reserva",
+        "leftInReserve": "Ainda {amount} em reserva",
+        "becomes": "→ {amount}",
+        "amountLabel": "Crédito a adicionar",
+        "more": "Mais",
+        "columns": {
+            "workspace": "Workspace",
+            "lasts": "Dura",
+            "has": "Tem",
+            "give": "Dar",
+            "then": "Depois"
+        },
+        "hasAndLasts": "{amount}, {runway}",
+        "give": "Crédito para {name}",
+        "giveAll": "{count, plural, one {Dar # crédito} other {Dar # créditos}}",
+        "clear": "Limpar",
+        "tooMuch": "Mais que a reserva",
+        "notGiven": "{count, plural, one {# workspace não recebeu o crédito} other {# workspaces não receberam o crédito}}",
+        "buy": {
+            "action": "Comprar crédito",
+            "title": "Comprar crédito",
+            "description": "Vai para sua reserva, depois você distribui.",
+            "credits": "{count, plural, one {# crédito} other {# créditos}}",
+            "other": "Outro",
+            "from": "A partir de {price}",
+            "amountLabel": "Valor em dólares",
+            "goesToReserve": "Vai para sua reserva",
+            "dueToday": "A pagar hoje, sem impostos",
+            "footnote": "Pago uma vez. O crédito nunca expira.",
+            "cancel": "Cancelar",
+            "pay": "Pagar {price} no Stripe",
+            "atLeast": "Pelo menos {price}",
+            "atMost": "No máximo {price}",
+            "emptyTitle": "Sua reserva está vazia",
+            "emptyBody": "Compre crédito e depois dê aos seus workspaces.",
+            "first": "Compre crédito primeiro",
+            "forWorkspace": "Sua reserva está vazia. Compre crédito para dar a {workspace}.",
+            "addedTitle": "Crédito adicionado à sua reserva",
+            "addedBody": "{count, plural, one {# crédito pronto para dar.} other {# créditos prontos para dar.}}"
+        }
+    },
+    "team": {
+        "title": "Equipe",
+        "hint": "Os clientes nunca veem essas pessoas",
+        "invited": "Convidados",
+        "members": "Membros"
+    },
+    "brand": {
+        "title": "Marca",
+        "name": "Nome",
+        "nameInvalid": "De 1 a 40 caracteres, sem {list}",
+        "icon": "Ícone",
+        "iconHint": "Quadrado, 512 px ou mais, com fundo próprio.",
+        "iconUpload": "Enviar um ícone",
+        "iconReplace": "Substituir",
+        "iconProblems": {
+            "type": "Use uma imagem PNG, JPEG ou WebP",
+            "notSquare": "Esta imagem tem {width} × {height} px: precisa ser quadrada",
+            "tooSmall": "Esta imagem tem {width} px de largura: precisa de 512 ou mais",
+            "tooLarge": "Esta imagem passa de 8 MB",
+            "unreadable": "Não foi possível ler esta imagem"
+        },
+        "color": "Cor",
+        "colorPicker": "Escolher uma cor",
+        "colorClear": "Sem cor",
+        "colorHint": "Ajustada para continuar legível. Sem cor, o app fica em preto e branco.",
+        "colorInvalid": "Use uma cor hexadecimal, como #1668E3",
+        "guarded": "Esta cor já significa {status, select, error {um erro} waiting {um coworker esperando resposta} other {um coworker trabalhando}}: só o balão do chat a usa.",
+        "support": "E-mail de suporte",
+        "supportPlaceholder": "suporte@empresa.com",
+        "supportHint": "Para onde seus clientes escrevem pedindo ajuda.",
+        "emailInvalid": "Digite um e-mail válido",
+        "docs": "Central de ajuda",
+        "terms": "Termos",
+        "privacy": "Política de privacidade",
+        "paymentPage": "Página de pagamento",
+        "paymentPageHint": "Seu portal do cliente Stripe, ou qualquer página onde seus clientes pagam.",
+        "urlInvalid": "Use um endereço completo, começando com https://",
+        "unsaved": "Alterações não salvas",
+        "discard": "Descartar",
+        "leave": {
+            "title": "Sair sem salvar?",
+            "description": "Suas alterações na marca se perdem.",
+            "confirm": "Sair",
+            "stay": "Ficar"
+        },
+        "identity": "Identidade",
+        "contact": "Contato",
+        "legal": "Jurídico",
+        "billing": "Cobrança",
+        "compare": {
+            "light": "Claro",
+            "dark": "Escuro",
+            "handle": "Mover a divisão entre o tema claro e o escuro",
+            "handleValue": "{light}% claro, {dark}% escuro"
+        }
+    },
+    "domains": {
+        "title": "Domínios",
+        "copyAddress": "Copiar o endereço",
+        "add": "Adicionar um domínio",
+        "status": {
+            "active": "No ar"
+        },
+        "record": {
+            "type": "Tipo",
+            "priority": "Prioridade {priority}",
+            "name": "Nome",
+            "value": "Valor",
+            "copyName": "Copiar o nome",
+            "copyValue": "Copiar o valor"
+        },
+        "checkedAt": "Última verificação: {time}",
+        "check": "Verificar agora",
+        "remove": "Remover",
+        "removeConfirm": {
+            "title": "Remover {hostname}?",
+            "description": "Seus clientes não entram mais por lá. O endereço padrão continua funcionando.",
+            "confirm": "Remover"
+        },
+        "dialog": {
+            "title": "Adicionar um domínio",
+            "description": "Um subdomínio de um domínio seu.",
+            "hostname": "Domínio",
+            "invalid": "Digite um domínio, como app.acme.com",
+            "apex": "Use um subdomínio, como app.{hostname}",
+            "submit": "Adicionar"
+        },
+        "problems": {
+            "noRecord": "Nenhum registro aponta para cá ainda.",
+            "elsewhere": "Este domínio aponta para outro lugar.",
+            "noToken": "Falta o registro TXT.",
+            "taken": "Outra pessoa comprovou este domínio antes.",
+            "lookupFailed": "O DNS deste domínio não respondeu. Tentaremos novamente."
+        },
+        "signInAt": "Seus clientes entram em",
+        "moving": "Mudando para {hostname}",
+        "lost": "{hostname} não aponta mais para cá",
+        "included": "Incluído",
+        "alsoAnswers": "Também responde",
+        "more": "Mais sobre {hostname}",
+        "steps": {
+            "records": "Adicione estes registros onde você comprou o domínio",
+            "seen": "Vemos que ele aponta para cá",
+            "https": "Ele abre em HTTPS"
+        },
+        "email": {
+            "title": "E-mails",
+            "add": "Usar seu domínio",
+            "shared": "Endereço compartilhado",
+            "own": "Seu domínio",
+            "unavailable": "Os domínios de envio não estão disponíveis aqui.",
+            "moving": "Enviando de {domain}",
+            "steps": {
+                "verified": "Seus e-mails saem de {address}"
+            },
+            "removeDescription": "Seus e-mails voltam a sair do endereço compartilhado.",
+            "problems": {
+                "records": "Os registros ainda não estão lá, ou não estão certos. Confira e tente de novo.",
+                "removed": "Este domínio não está mais configurado para envio. Remova e adicione de novo."
+            },
+            "dialog": {
+                "title": "Envie os e-mails do seu domínio",
+                "description": "Seus clientes recebem deste domínio os códigos de acesso, os convites e os alertas.",
+                "domain": "Domínio",
+                "invalid": "Digite um domínio, como mail.acme.com",
+                "apex": "Use um subdomínio, como mail.{hostname}",
+                "submit": "Adicionar domínio"
+            }
+        }
+    },
+    "api": {
+        "title": "API",
+        "hint": "Gerencie os workspaces dos seus clientes pelo código",
+        "reference": "Referência da API",
+        "connect": {
+            "title": "Conectar",
+            "rest": "API REST",
+            "mcp": "Servidor MCP",
+            "claudeCode": "Claude Code",
+            "curl": "Primeira requisição",
+            "copyRest": "Copiar o endereço da API REST",
+            "copyMcp": "Copiar o endereço do servidor MCP",
+            "copyClaudeCode": "Copiar o comando do Claude Code",
+            "copyCurl": "Copiar o comando curl"
+        },
+        "keys": {
+            "title": "Chaves",
+            "create": "Criar chave",
+            "empty": "Nenhuma chave ainda. Crie uma para chamar a API.",
+            "access": {
+                "read": "Somente leitura",
+                "write": "Leitura e escrita"
+            },
+            "createdBy": "Criada por {email}",
+            "lastUsed": "Usada {time}",
+            "neverUsed": "Nunca usada",
+            "expires": "Expira em {date}",
+            "noExpiry": "Sem expiração",
+            "revoke": "Revogar {name}",
+            "revokeConfirm": {
+                "title": "Revogar {name}?",
+                "description": "Tudo o que chama a API com esta chave para de funcionar na hora.",
+                "confirm": "Revogar"
+            }
+        },
+        "dialog": {
+            "title": "Criar uma chave",
+            "description": "Para um script, uma integração ou um agente de IA",
+            "name": "Nome",
+            "namePlaceholder": "Zapier, backend, Claude…",
+            "access": "Acesso",
+            "read": {
+                "label": "Somente leitura",
+                "summary": "Lista e lê"
+            },
+            "write": {
+                "label": "Leitura e escrita",
+                "summary": "Também cria, altera e exclui"
+            },
+            "expiry": "Expira",
+            "never": "Nunca",
+            "days": "{days, plural, one {Em # dia} other {Em # dias}}",
+            "submit": "Criar chave",
+            "created": {
+                "title": "Copie sua chave",
+                "description": "Ela não será mostrada novamente",
+                "warning": "Guarde-a em um lugar seguro agora. Depois que esta janela for fechada, ninguém poderá lê-la de novo.",
+                "key": "Chave",
+                "copyKey": "Copiar a chave",
+                "claudeCode": "Claude Code",
+                "copyClaudeCode": "Copiar o comando do Claude Code",
+                "done": "Concluído"
+            }
+        }
+    },
+    "failed": {
+        "title": "Não foi possível carregar esta página",
+        "retry": "Tentar novamente"
+    },
+    "missing": {
+        "title": "Workspace não encontrado",
+        "description": "Ele foi excluído ou pertence a outra pessoa.",
+        "back": "Todos os workspaces"
+    },
+    "join": {
+        "metaTitle": "Convite para a equipe",
+        "title": "Você foi convidado para a equipe de {organization}",
+        "signIn": "Entre ou crie sua conta com {email} para participar.",
+        "expired": "Este convite expirou. Peça a um proprietário da equipe para enviar um novo.",
+        "failed": "Não foi possível entrar na equipe"
+    },
+    "runway": {
+        "empty": "Esgotado",
+        "unused": "Sem uso",
+        "days": "{days, plural, one {# dia} other {# dias}}",
+        "long": "99+ dias",
+        "ownAi": "IA própria"
+    },
+    "alerts": {
+        "outOfCredit": "Sem crédito, os coworkers estão pausados",
+        "machine": "A máquina precisa de atenção",
+        "disk": "Disco {percent}% cheio",
+        "invite": "Aguardando {email}",
+        "inviteExpired": "O convite de {email} expirou",
+        "lowCredit": "{days, plural, =0 {Crédito para menos de um dia} one {Crédito para mais # dia} other {Crédito para mais # dias}}",
+        "actions": {
+            "addCredit": "Adicionar crédito",
+            "seeMachine": "Ver máquina",
+            "resend": "Reenviar convite"
+        }
+    },
+    "firstVisit": {
+        "title": "{name} está quase no ar.",
+        "done": "Feito",
+        "start": "Começar",
+        "optional": "Opcional",
+        "steps": {
+            "brand": "Defina sua marca",
+            "domain": "Conecte seu domínio",
+            "emailDomain": "Envie os e-mails do seu domínio",
+            "workspace": "Crie seu primeiro workspace",
+            "team": "Convide sua equipe"
+        }
+    },
+    "setup": {
+        "title": "Entrada no ar",
+        "progress": "{done} de {total}",
+        "done": "Feito",
+        "created": "Workspace criado",
+        "credit": "{amount} créditos adicionados",
+        "creditMissing": "Crédito adicionado",
+        "adminJoins": "{email} entra",
+        "adminExpired": "O convite de {email} expirou",
+        "adminJoined": "O admin entrou",
+        "adminMissing": "O admin entra",
+        "coworker": "Primeiro coworker contratado",
+        "copyLink": "Copiar link",
+        "resend": "Reenviar",
+        "invite": "Convidar"
+    },
+    "preview": {
+        "titles": {
+            "app": "Prévia do app",
+            "auth": "Prévia da página de login"
+        },
+        "admin": "Admin",
+        "search": "Buscar",
+        "inbox": "Caixa de entrada",
+        "chief": "Chief of Staff",
+        "credits": "Créditos",
+        "creditsLeft": "{amount} restantes",
+        "tier": "Equilibrado",
+        "composer": "Envie uma mensagem...",
+        "attach": "Anexar um arquivo",
+        "ask": "Encontre 100 agências web em Lyon, coloque em `leads` e me diga o que chama a atenção. Mesmo formato de https://example.com/report",
+        "tool": "Buscando na web",
+        "toolSummary": "40 páginas lidas",
+        "answer": "Encontrei **100 agências web em Lyon**, todas com um e-mail de contato público.\n\n- 38 têm menos de 10 pessoas\n- 7 estão contratando agora",
+        "question": "Para quem devo escrever primeiro?",
+        "optionSmall": "As 38 equipes pequenas",
+        "optionHiring": "As 7 que estão contratando",
+        "lines": {
+            "chief": "Check-in da manhã feito.",
+            "nova": "O rascunho está pronto: 900 palavras, três seções.",
+            "ledger": "Faturas de outubro",
+            "pulse": "Aprovar os prospects de Lyon",
+            "echo": "Sincronizar o CRM",
+            "vega": "Quatro novos leads esta semana."
+        },
+        "signIn": "Entrar em {name}"
+    },
+    "start": {
+        "title": "White label",
+        "close": "Fechar",
+        "question": "Abra sua organização",
+        "lead": "Revenda coworkers de IA para seus clientes, com a sua própria marca.",
+        "name": "Nome da organização",
+        "namePlaceholder": "Nordlys Studio",
+        "nameInvalid": "Use de 1 a {max} caracteres, sem '{' '}' < > # ou |.",
+        "slug": "Endereço",
+        "slugHelper": "Você poderá conectar seu próprio domínio depois.",
+        "slugStates": {
+            "available": "Disponível",
+            "taken": "Já em uso",
+            "reserved": "Este endereço é reservado",
+            "invalid": "3 a 40 letras minúsculas, números e hífens simples"
+        },
+        "workspaces": "Workspaces de clientes",
+        "workspacesValue": "{count, plural, one {# workspace} other {# workspaces}}",
+        "fewer": "Um workspace a menos",
+        "more": "Um workspace a mais",
+        "moreThanMax": "Precisa de mais de {max}? <call>Fale com nossa equipe</call>.",
+        "terms": "Aceito os <terms>Termos de Serviço</terms> e os <partner>Termos de Parceiro White Label</partner> em nome da minha empresa.",
+        "submit": "Continuar para o pagamento",
+        "missing": {
+            "name": "Dê um nome à sua organização",
+            "slug": "Escolha um endereço disponível",
+            "terms": "Aceite os termos"
+        },
+        "canceled": {
+            "title": "Pagamento cancelado",
+            "description": "Nada foi cobrado. Suas escolhas continuam aqui."
+        },
+        "signedInAs": "Conectado como {email}",
+        "summary": {
+            "title": "Seu plano",
+            "perWorkspace": "Por workspace",
+            "perMonth": "/ mês",
+            "save": "<percent></percent> de desconto",
+            "saved": "Você economiza <amount></amount> por mês",
+            "line": "{count, plural, one {<n></n> workspace} other {<n></n> workspaces}} × <price></price>",
+            "total": "Total por mês",
+            "terms": "Cobrado mensalmente em dólares americanos, sem impostos. Primeiro mês cobrado hoje, cancele quando quiser.",
+            "included": {
+                "brand": "Seu logo, sua cor e seu próprio domínio",
+                "clients": "Um workspace e uma máquina privada por cliente",
+                "team": "Sua equipe em cada workspace de cliente, invisível para ele",
+                "credit": "Crédito de modelos comprado à parte, a partir de $20"
+            }
+        },
+        "owned": {
+            "title": "Você já tem {name}",
+            "description": "Faça-a crescer pelo console: mais workspaces, crédito para seus clientes, sua marca e sua equipe.",
+            "open": "Abrir o console"
+        }
+    },
+    "startDone": {
+        "title": "Abrindo sua organização",
+        "pending": "Seu pagamento foi aprovado. Sua organização abre em alguns segundos.",
+        "slow": {
+            "title": "Está demorando mais que o normal",
+            "description": "Seu pagamento está seguro e sua organização vai abrir sozinha. Avisamos por e-mail quando estiver pronta, ou <contact>escreva para nós</contact>."
+        },
+        "failed": {
+            "title": "Não conseguimos verificar sua organização agora",
+            "description": "Seu pagamento está seguro. Recarregue esta página em instantes, ou <contact>escreva para nós</contact>."
+        },
+        "canceled": {
+            "title": "Pagamento cancelado",
+            "description": "Nada foi cobrado.",
+            "back": "Voltar ao formulário"
+        }
+    },
+    "billing": {
+        "title": "Cobrança",
+        "plan": "White label",
+        "payment": "Pagamento",
+        "status": {
+            "active": "Ativa",
+            "past_due": "Pagamento pendente",
+            "canceling": "Cancelada",
+            "ended": "Encerrada"
+        },
+        "seats": "{count, plural, one {# workspace de cliente} other {# workspaces de clientes}}",
+        "running": "{count, plural, =0 {Nenhum em execução ainda} one {# em execução} other {# em execução}}, sem contar os arquivados",
+        "change": "Alterar",
+        "monthly": "{amount} por mês",
+        "perWorkspace": "{amount} por workspace, sem impostos",
+        "renews": "Renova em {date}",
+        "pastDue": "Seu último pagamento falhou",
+        "endsOn": "Termina em {date}",
+        "deletedOn": "Apagada em {date}",
+        "cancelHint": "Para cancelar, abra Cartão e faturas. Seus clientes mantêm o acesso até o fim do mês pago.",
+        "cancelingHint": "Os workspaces dos seus clientes são parados nesse dia e apagados 90 dias depois.",
+        "endedHint": "Os workspaces dos seus clientes estão parados e arquivados até esse dia.",
+        "pastDueHint": "Tentamos de novo nos próximos dias. Atualize seu cartão para manter os workspaces dos seus clientes funcionando.",
+        "settleFirst": "Regularize primeiro o pagamento que falhou",
+        "endedFirst": "Assine de novo primeiro",
+        "card": "{cardBrand} com final {last4}",
+        "noCard": "Nenhum cartão cadastrado",
+        "portalHint": "Seu cartão, suas faturas, seus dados de cobrança e o cancelamento.",
+        "portal": "Cartão e faturas",
+        "keepLead": "Sua assinatura termina em {date}.",
+        "keep": "Manter minha assinatura",
+        "renewLead": "Recupere seus workspaces antes de {date}: {count, plural, one {# workspace} other {# workspaces}} por {amount} por mês.",
+        "renew": "Assinar de novo",
+        "manual": {
+            "title": "Cobrada pela nossa equipe",
+            "description": "Sua organização é faturada pela nossa equipe. Escreva para <email></email> para alterar seu plano."
+        }
+    },
+    "seats": {
+        "title": "Workspaces de clientes",
+        "description": "Todos pagam o preço que o total alcança.",
+        "count": "Workspaces que você paga",
+        "fewer": "Um workspace a menos",
+        "more": "Um workspace a mais",
+        "floor": "Você tem {count} workspaces: arquive alguns para reduzir.",
+        "perWorkspace": "Por workspace",
+        "monthly": "Por mês, sem impostos",
+        "up": "{amount} são cobrados hoje pelo resto do mês, depois o novo preço todo mês.",
+        "down": "Seu número de workspaces diminui hoje. O novo preço começa em {date}: {amount} por mês. Nada é reembolsado por este mês.",
+        "quoting": "Calculando o preço…",
+        "quoteFailed": "Não foi possível calcular o preço. Tente de novo.",
+        "unchanged": "Escolha outro número",
+        "max": "Mais de {max}? <call>Fale com nossa equipe</call>.",
+        "pay": "Pagar {amount}",
+        "confirm": "Confirmar"
+    },
+    "billingNotice": {
+        "past_due": {
+            "title": "Seu último pagamento falhou",
+            "description": "Atualize seu cartão ou pague a fatura para manter os workspaces dos seus clientes funcionando.",
+            "action": "Corrigir o pagamento"
+        },
+        "canceling": {
+            "title": "Sua assinatura termina em {date}",
+            "description": "Os workspaces dos seus clientes são parados nesse dia.",
+            "action": "Manter"
+        },
+        "ended": {
+            "title": "Sua assinatura terminou",
+            "description": "Os workspaces dos seus clientes estão arquivados e serão apagados em {date}.",
+            "action": "Assinar de novo"
+        }
+    },
+    "access": {
+        "title": "Acesso",
+        "hint": "O que seus clientes podem fazer nos workspaces deles. Cada workspace segue esses padrões, a menos que você altere os dele.",
+        "unsaved": "Alterações não salvas",
+        "discard": "Descartar",
+        "presets": {
+            "label": "Começar de",
+            "full": "Acesso total",
+            "standard": "Padrão",
+            "useOnly": "Só uso"
+        },
+        "coworkerConfig": {
+            "title": "Coworkers",
+            "label": "Configuração dos coworkers",
+            "description": "Instruções, skills, memória e ferramentas",
+            "edit": "Editar",
+            "view": "Ver",
+            "hidden": "Oculta"
+        },
+        "groups": {
+            "workspace": "Workspace",
+            "coworkers": "Criação",
+            "sharing": "Compartilhamento e desenvolvedores"
+        },
+        "features": {
+            "billing": {
+                "label": "Faturamento",
+                "description": "Link de faturamento e medidor de crédito"
+            },
+            "aiProviders": {
+                "label": "Provedores de IA",
+                "description": "Os próprios modelos e assinaturas"
+            },
+            "modelPicker": {
+                "label": "Escolha do modelo",
+                "description": "Escolher o modelo de um coworker ou de um chat"
+            },
+            "inviteMembers": {
+                "label": "Convidar pessoas",
+                "description": "Adicionar membros ao workspace"
+            },
+            "brain": {
+                "label": "Brain",
+                "description": "Conhecimento da empresa e arquivos compartilhados"
+            },
+            "vault": {
+                "label": "Vault",
+                "description": "Chaves e apps que os coworkers compartilham"
+            },
+            "usage": {
+                "label": "Consumo",
+                "description": "Gastos e atividade"
+            },
+            "auditLog": {
+                "label": "Registro de auditoria",
+                "description": "Quem fez o quê no workspace"
+            },
+            "createCoworkers": {
+                "label": "Criar coworkers",
+                "description": "Adicionar, instalar e excluir coworkers e Boxes"
+            },
+            "computer": {
+                "label": "Computador",
+                "description": "Tela, arquivos e terminal de um coworker"
+            },
+            "connectApps": {
+                "label": "Apps",
+                "description": "Conectar apps, serviços e servidores MCP"
+            },
+            "routines": {
+                "label": "Rotinas",
+                "description": "Tarefas agendadas e gatilhos"
+            },
+            "shareLinks": {
+                "label": "Links de compartilhamento",
+                "description": "Compartilhar um coworker por link"
+            },
+            "publish": {
+                "label": "Páginas publicadas",
+                "description": "Publicar arquivos como páginas web"
+            },
+            "apiKeys": {
+                "label": "Chaves de API",
+                "description": "Chaves de API e acesso MCP"
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "description": "Enviar eventos para outras ferramentas"
+            }
+        },
+        "lockedByConfig": "Desativado enquanto a configuração dos coworkers estiver oculta",
+        "detail": {
+            "useDefaults": "Usar seus padrões",
+            "useDefaultsHint": "Definidos na página <link>Acesso</link>"
+        },
+        "leave": {
+            "title": "Sair sem salvar?",
+            "description": "Suas alterações de acesso serão perdidas.",
+            "confirm": "Sair",
+            "stay": "Ficar"
+        }
+    },
+    "models": {
+        "title": "Modelos",
+        "hint": "De onde os coworkers dos seus workspaces tiram os modelos.",
+        "source": {
+            "title": "Pago com",
+            "rerunCredit": {
+                "label": "Seu crédito",
+                "summary": "O crédito que você distribui paga todos os modelos"
+            },
+            "ownKey": {
+                "label": "Sua chave do OpenRouter",
+                "summary": "Sua chave paga os modelos, seu crédito só os dados pagos"
+            }
+        },
+        "key": {
+            "title": "Chave do OpenRouter",
+            "label": "Chave",
+            "replace": "Nova chave",
+            "current": "Chave terminada em {hint}",
+            "helper": "Verificada com o OpenRouter e guardada criptografada. Nunca chega aos seus clientes.",
+            "save": "Salvar chave",
+            "remove": "Remover chave",
+            "removeConfirm": {
+                "title": "Remover sua chave do OpenRouter?",
+                "description": "Todos os workspaces voltam a usar seu crédito. Um workspace sem crédito fica parado."
+            }
+        },
+        "keyError": {
+            "refused": "O OpenRouter recusou sua chave: os coworkers dos seus clientes estão parados. Cole uma nova.",
+            "outOfFunds": "Sua chave do OpenRouter ficou sem saldo: os coworkers dos seus clientes ficam parados até você adicionar mais."
+        },
+        "tiers": {
+            "title": "Modelos",
+            "hint": "O modelo do OpenRouter por trás de cada nível que seus clientes escolhem. Se ficar vazio, o modelo padrão continua.",
+            "fast": "Rápido",
+            "balanced": "Equilibrado",
+            "smart": "Inteligente"
+        },
+        "cap": {
+            "title": "Limite mensal",
+            "label": "Por workspace, em dólares",
+            "helper": "Um workspace que gastar esse valor da sua chave em um mês do calendário fica parado até o próximo.",
+            "none": "Sem limite",
+            "invalid": "Insira um valor maior que 0"
+        }
+    }
+}

@@ -2,8 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { tool, dynamicTool, jsonSchema, type ToolSet } from 'ai'
 import { z } from 'zod'
 import type { McpServer } from '@rerun/contracts'
-import { CLAUDE_HARNESS_ENV, CODEX_DISABLED_FEATURES, CODEX_HARNESS_OVERRIDES, CODEX_SKILL_OVERRIDES, claudeAuthEnv, claudeBridgeHandler, claudeMcpConfig, codexMcpConfig } from './providers.js'
+import { CLAUDE_COMPACTION_ENV, CLAUDE_HARNESS_ENV, CODEX_DISABLED_FEATURES, CODEX_HARNESS_OVERRIDES, CODEX_SKILL_OVERRIDES, claudeAuthEnv, claudeBridgeHandler, claudeMcpConfig, codexMcpConfig, codexRelayOverrides } from './providers.js'
 import { askUserTool, canonicalBridgeName, canonicalHitlName, isHitlToolName, requestApprovalTool } from '../tools/builtin/hitl.js'
+import { MCP_TOOL_TIMEOUT_MS } from '../tools/mcp-pool.js'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 
 const HITL_CTX = { agent: { config: { tools: { cards: true } } } } as any
 
@@ -15,21 +18,21 @@ describe('claudeMcpConfig', () => {
     it('maps a stdio server to a command entry and allows the whole server', () => {
         const stdio = server({ name: 'files', command: 'mcp-files', args: ['--root', '/tmp'], env: { TOKEN: 'x' } })
         const { mcpServers, allowedTools } = claudeMcpConfig(undefined, [stdio])
-        expect(mcpServers.files).toEqual({ type: 'stdio', command: 'mcp-files', args: ['--root', '/tmp'], env: { TOKEN: 'x' } })
+        expect(mcpServers.files).toEqual({ type: 'stdio', command: 'mcp-files', args: ['--root', '/tmp'], env: { TOKEN: 'x' }, timeout: MCP_TOOL_TIMEOUT_MS })
         expect(allowedTools).toContain('mcp__files')
     })
 
     it('maps an http server with headers', () => {
         const http = server({ name: 'api', transport: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer t' } })
         const { mcpServers, allowedTools } = claudeMcpConfig(undefined, [http])
-        expect(mcpServers.api).toEqual({ type: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer t' } })
+        expect(mcpServers.api).toEqual({ type: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer t' }, timeout: MCP_TOOL_TIMEOUT_MS })
         expect(allowedTools).toEqual(['mcp__api'])
     })
 
     it('maps an sse server', () => {
         const sse = server({ name: 'stream', transport: 'sse', url: 'https://mcp.example.com/sse' })
         const { mcpServers } = claudeMcpConfig(undefined, [sse])
-        expect(mcpServers.stream).toEqual({ type: 'sse', url: 'https://mcp.example.com/sse', headers: {} })
+        expect(mcpServers.stream).toEqual({ type: 'sse', url: 'https://mcp.example.com/sse', headers: {}, timeout: MCP_TOOL_TIMEOUT_MS })
     })
 
     it('bridges Zod builtin tools via the rerun in-process server, drops jsonSchema tools', () => {
@@ -46,11 +49,26 @@ describe('claudeMcpConfig', () => {
     // The engine holds the connection: the CLI gets an in-process relay under the same name, so the
     // tools keep their `mcp__<server>__<tool>` names and the allow list does not change.
     it('hands a server the engine already holds to the CLI as an in-process relay under its own name', () => {
-        const relay = { name: 'discord', tools: [], call: async () => ({ content: [] }) }
+        const relay = { agentId: 'a1', name: 'discord', tools: [], call: async () => ({ content: [] }) }
         const { mcpServers, allowedTools } = claudeMcpConfig(undefined, [{ ...server({ name: 'discord', command: 'npx', args: ['-y', 'mcp-discord'] }), relay }, server({ name: 'gh', url: 'https://gh.example/mcp' })])
         expect(mcpServers.discord).toMatchObject({ type: 'sdk', name: 'discord' })
-        expect(mcpServers.gh).toEqual({ type: 'http', url: 'https://gh.example/mcp', headers: {} })
+        expect(mcpServers.gh).toEqual({ type: 'http', url: 'https://gh.example/mcp', headers: {}, timeout: MCP_TOOL_TIMEOUT_MS })
         expect(allowedTools).toEqual(['mcp__discord', 'mcp__gh'])
+    })
+
+    // RER-243: Apify's call-actor never answered, and the relay waited the 3600 s meant for Rerun's own
+    // tools: an hour of "Thinking…" before the coworker could try anything else.
+    it('waits on a relayed server as long as any provider does, not as long as on Rerun tools', async () => {
+        const timeouts: unknown[] = []
+        const relay = { agentId: 'a1', name: 'apify', tools: [{ name: 'call-actor', inputSchema: { type: 'object' as const } }], call: async (_name: string, _args: unknown, options?: { timeout?: number }) => (timeouts.push(options?.timeout), { content: [] }) }
+        const { mcpServers } = claudeMcpConfig(undefined, [{ ...server({ name: 'apify', url: 'https://mcp.apify.com' }), relay }])
+        const [clientSide, serverSide] = InMemoryTransport.createLinkedPair()
+        await (mcpServers.apify as { instance: { connect: (t: unknown) => Promise<void> } }).instance.connect(serverSide)
+        const client = new Client({ name: 'cli', version: '1.0.0' })
+        await client.connect(clientSide)
+        await client.callTool({ name: 'call-actor', arguments: {} })
+        expect(timeouts).toEqual([MCP_TOOL_TIMEOUT_MS])
+        expect(MCP_TOOL_TIMEOUT_MS).toBe(60_000)
     })
 
     it('ignores servers with neither command nor url, and the reserved "rerun" name', () => {
@@ -76,8 +94,11 @@ describe('claudeMcpConfig', () => {
 })
 
 describe('CLAUDE_HARNESS_ENV', () => {
-    it('leaves compaction to the engine', () => {
-        expect(CLAUDE_HARNESS_ENV.DISABLE_AUTO_COMPACT).toBe('1')
+    // A whole turn is a single step to the loop: only the CLI can compact a long one as it goes.
+    it('lets the CLI compact a long turn, at the ratio the engine compacts at', () => {
+        expect(CLAUDE_HARNESS_ENV).not.toHaveProperty('DISABLE_AUTO_COMPACT')
+        expect(CLAUDE_HARNESS_ENV).not.toHaveProperty('DISABLE_COMPACT')
+        expect(CLAUDE_COMPACTION_ENV.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBe('75')
     })
 
     it('closes what would outlive the turn', () => {
@@ -176,6 +197,28 @@ describe('codexMcpConfig', () => {
     it('maps an http server, renaming headers to httpHeaders', () => {
         const http = server({ name: 'api', transport: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer t' } })
         expect(codexMcpConfig(undefined, [http]).api).toEqual({ transport: 'http', url: 'https://mcp.example.com', httpHeaders: { Authorization: 'Bearer t' } })
+    })
+
+    // RER-587: Codex dialed the server itself, so a 75,000-character result was never cut nor saved.
+    it('points a server the engine relays at the relay, under its own name', () => {
+        const relayed = { ...server({ name: 'api', transport: 'http', url: 'https://mcp.example.com', headers: { Authorization: 'Bearer t' } }), relayHttp: { url: 'http://127.0.0.1:4100/api', bearerToken: 'k' } }
+        expect(codexMcpConfig(undefined, [relayed]).api).toEqual({ transport: 'http', url: 'http://127.0.0.1:4100/api', httpHeaders: { Authorization: 'Bearer k' } })
+    })
+
+    it("gives a relayed server the pool's hour, and leaves the others to Codex", () => {
+        const relayHttp = { url: 'http://127.0.0.1:4100/google-calendar', bearerToken: 'k' }
+        const overrides = codexRelayOverrides([
+            { ...server({ name: 'google-calendar', transport: 'http', url: 'https://hub.example/mcp' }), relayHttp },
+            { ...server({ name: 'rerun', transport: 'http', url: 'https://hub.example/mcp' }), relayHttp },
+            server({ name: 'gh', transport: 'http', url: 'https://gh.example/mcp' }),
+        ])
+        expect(overrides).toEqual({ 'mcp_servers.google-calendar.tool_timeout_sec': 3600 })
+        for (const key of Object.keys(overrides)) expect(key).toMatch(/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/)
+    })
+
+    it('relays an sse server, which Codex could not dial', () => {
+        const relayed = { ...server({ name: 'stream', transport: 'sse', url: 'https://mcp.example.com/sse' }), relayHttp: { url: 'http://127.0.0.1:4100/stream', bearerToken: 'k' } }
+        expect(codexMcpConfig(undefined, [relayed]).stream).toEqual({ transport: 'http', url: 'http://127.0.0.1:4100/stream', httpHeaders: { Authorization: 'Bearer k' } })
     })
 
     it('drops an sse server: Codex has no sse transport', () => {

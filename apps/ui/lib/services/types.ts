@@ -1,3 +1,6 @@
+import type { PublishedAccessMode } from '@rerun/contracts'
+
+import type { ConnectionTest } from './connection-test'
 import type { InputDef, InstallOutcome } from './manifest'
 
 // Result shapes shared between the server service layer and the client renderers.
@@ -54,6 +57,8 @@ export type ServiceSearchResult = {
     verified: boolean
     // A paid Rerun app (LinkedIn Pro): sold by the slot, shown with a Pro badge.
     paidApp?: boolean
+    // Every way to connect it goes through Composio, a third party the data passes through.
+    thirdParty: boolean
     // The coworker can add a second account of this app next to the first.
     multiInstance: boolean
     // Cosine similarity (0..1) when results come from semantic search; absent for the
@@ -117,13 +122,13 @@ export type InstalledService = {
 export type ResetConnectionResult = { mode: 'auth'; oauth?: OAuthTarget; managed?: ManagedTarget; composio?: ComposioTarget; app?: AppTarget } | { mode: 'config'; authMethodId?: string }
 
 export type InstallResult =
-    | { status: 'installed'; key: string; slug: string; name: string; toolNames: string[]; message: string }
+    | { status: 'installed'; key: string; slug: string; name: string; toolNames: string[]; message: string; test?: ConnectionTest }
     | { status: 'needs_config'; key: string; slug: string; name: string; authMethods: AuthMethodSummary[]; authMethodId?: string; message: string }
     | { status: 'needs_auth'; key: string; slug: string; name: string; oauth?: OAuthTarget; managed?: ManagedTarget; composio?: ComposioTarget; app?: AppTarget; message: string }
 
 // --- Published files (publishing via the Hub) ---
 
-export type PublishedAccessMode = 'public' | 'workspace' | 'password' | 'invited'
+export type { PublishedAccessMode }
 
 export type PublishResult = {
     status: 'published'
@@ -138,6 +143,8 @@ export type PublishResult = {
     access: PublishedAccessMode
     // 'public' when the coworker asked for it and the workspace policy holds it for a person.
     requestedAccess: 'public' | null
+    // The tables the page reads live, and whether it may also add and edit rows.
+    dataTables: { table: string; database: 'shared' | 'own' | 'another coworker'; access: 'read' | 'write' }[]
     message: string
 }
 

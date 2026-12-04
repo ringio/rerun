@@ -128,9 +128,6 @@ const rawServiceManifestSchema = z.object({
     envKeys: z.array(envKeyMappingSchema).default([]),
     skills: z.array(serviceSkillSchema).default([]),
     authMethods: z.array(authMethodSchema).default([]),
-    // An account connector (Gmail, Notion) a coworker can hold twice, each with its own sign-in.
-    // Never set on a paid app: its account belongs to the workspace and is billed by the slot.
-    multiInstance: z.boolean().default(false),
 })
 
 export const serviceManifestSchema = rawServiceManifestSchema.transform(m => ({
@@ -221,6 +218,52 @@ export function composioTarget(method: AuthMethod): { toolkit: string; serverNam
     const serverName = method.mcpServers[0]?.name
     if (!serverName) return null
     return { toolkit: method.composio.toolkit, serverName }
+}
+
+// An app whose every way in goes through Composio: the customer's data passes through a third party.
+export function goesThroughThirdParty(methods: { kind: AuthMethod['kind'] }[]): boolean {
+    return methods.length > 0 && methods.every(method => method.kind === 'composio')
+}
+
+export function isPaidApp(manifest: ServiceManifest): boolean {
+    return manifest.authMethods.some(method => method.kind === 'app')
+}
+
+const INPUT_REFERENCE = /\$\{(?:basic:|file:)?input\.([A-Za-z0-9_]+)(?::input\.([A-Za-z0-9_]+))?\}/g
+
+// `${file:input.KEY}`: the server takes the value as a file (a service account JSON), whose path the
+// engine puts in place of the placeholder when it starts the server.
+export const FILE_INPUT_PLACEHOLDER = /\$\{file:input\.([A-Za-z0-9_]+)\}/g
+
+export function fileInputKeys(method: AuthMethod): Set<string> {
+    const values = method.mcpServers.flatMap(server => [server.command ?? '', server.url ?? '', ...server.args, ...Object.values(server.env), ...Object.values(server.headers)])
+    return new Set(values.flatMap(value => [...value.matchAll(FILE_INPUT_PLACEHOLDER)].map(match => match[1])))
+}
+const ACCOUNT_KINDS = new Set<AuthMethod['kind']>(['oauth', 'managed', 'composio', 'app'])
+
+function referencedInputs(text: string): Set<string> {
+    return new Set([...text.matchAll(INPUT_REFERENCE)].flatMap(([, first, second]) => (second ? [first, second] : [first])))
+}
+
+// Every app takes several accounts on one coworker, unless it has nothing to connect.
+export function takesSeveralAccounts(manifest: ServiceManifest): boolean {
+    return manifest.authMethods.some(method => ACCOUNT_KINDS.has(method.kind) || method.inputs.some(input => input.secret))
+}
+
+// Whether each account of the app is an instance of its own, with its own servers and variables. The
+// accounts of a paid app share one connector, and each call names the one it acts with.
+export function usesInstances(manifest: ServiceManifest): boolean {
+    return !isPaidApp(manifest) && takesSeveralAccounts(manifest)
+}
+
+// Whether a skill speaks of one account: it reads a variable the account sets, or quotes a value of
+// it. Such a skill cannot be shared by two accounts of the app.
+export function skillQuotesAccount(skill: ServiceSkill, method: AuthMethod): boolean {
+    return referencedInputs(skill.body).size > 0 || method.envKeys.some(({ key }) => variablePattern(key).test(skill.body))
+}
+
+export function variablePattern(name: string): RegExp {
+    return new RegExp(`(?<![A-Za-z0-9_])${name}(?![A-Za-z0-9_])`, 'g')
 }
 
 // The paid app a method plugs the coworker into, if any. Nothing to sign in per coworker: the

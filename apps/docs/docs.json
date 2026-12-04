@@ -26,7 +26,7 @@
   "icons": {
     "library": "lucide"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "/favicon.png",
   "navigation": {
     "tabs": [
       {
@@ -34,11 +34,11 @@
         "groups": [
           {
             "group": "Get started",
-            "pages": ["index", "quickstart", "concepts", "desktop-app", "iphone-app"]
+            "pages": ["index", "quickstart", "concepts", "desktop-app", "computers", "iphone-app"]
           },
           {
             "group": "Your workspace",
-            "pages": ["chief-of-staff", "brain", "vault", "teams", "billing"]
+            "pages": ["chief-of-staff", "brain", "vault", "teams", "account-security", "prompt-injection", "usage", "audit-log", "billing", "machine-resources", "organizations"]
           },
           {
             "group": "Build a coworker",
@@ -46,6 +46,7 @@
               "agents/configure",
               "agents/skills",
               "agents/apps",
+              "agents/slack",
               "agents/automations",
               "agents/human-in-the-loop",
               "agents/data"
@@ -119,19 +120,35 @@
               "api/tools/agents",
               "api/tools/skills",
               "api/tools/memory-and-files",
+              "api/tools/brain",
               "api/tools/schedules",
               "api/tools/triggers",
               "api/tools/runs",
+              "api/tools/conversations",
               "api/tools/databases",
               "api/tools/connectors",
               "api/tools/vault",
+              "api/tools/published-pages",
               "api/tools/sharing",
+              "api/tools/template-library",
               "api/tools/templates"
             ]
           },
           {
             "group": "HTTP",
-            "pages": ["api/webhooks", "api/limits"]
+            "pages": ["api/webhooks", "api/outgoing-webhooks", "api/limits"]
+          },
+          {
+            "group": "Organization API",
+            "pages": ["api/organization/overview", "api/organization/provision", "api/organization/mcp"]
+          },
+          {
+            "group": "Organization API reference",
+            "openapi": {
+              "source": "/api/organization/openapi.json",
+              "directory": "api/organization/reference",
+              "slug": "operationId"
+            }
           }
         ]
       }
@@ -152,8 +169,8 @@
     }
   },
   "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "light": "/logo/buddy.png",
+    "dark": "/logo/buddy.png"
   },
   "navbar": {
     "links": [
@@ -179,6 +196,10 @@
     {
       "source": "/self-host",
       "destination": "/self-host/overview"
+    },
+    {
+      "source": "/api/organization",
+      "destination": "/api/organization/overview"
     }
   ],
   "footer": {

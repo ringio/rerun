@@ -2,6 +2,7 @@ import { formatCreditsLabel, parseHitlReply, parseSpendDecision, readSpendQuote 
 import { extractText, listMessages } from '../../db/repos/messages.js'
 import { canonicalHitlName } from './hitl.js'
 import type { RunContext } from '../../runtime/context.js'
+import { productText } from '../../brand/brand.js'
 
 // How far past its estimate an approval stretches before the user is asked again. Not a cap on the
 // credit: a real bill lands on either side of a rough estimate, and asking again over a few cents
@@ -24,6 +25,13 @@ const spentByApproval = new Map<string, number>()
 export function recordSpend(approvalId: string | null, micros: number): void {
     if (!approvalId || micros <= 0) return
     spentByApproval.set(approvalId, (spentByApproval.get(approvalId) ?? 0) + micros)
+}
+
+// A call billed only minutes later (a video being made) holds its estimate from the start, then
+// trades it for what it really billed: calls started side by side all see each other's share.
+export function settleSpend(approvalId: string | null, reservedMicros: number, billedMicros: number): void {
+    if (!approvalId) return
+    spentByApproval.set(approvalId, Math.max((spentByApproval.get(approvalId) ?? 0) - reservedMicros + billedMicros, 0))
 }
 
 export function spentAgainst(approvalId: string): number {
@@ -102,11 +110,13 @@ function loadApproval(ctx: RunContext): Promise<SpendApproval | null> {
     return approval
 }
 
-export async function checkSpendConsent(ctx: RunContext): Promise<SpendConsent> {
+// `reserveMicros` is counted against the approval in the same step as the check, before any other
+// call of the run can look: the caller settles it with settleSpend.
+export async function checkSpendConsent(ctx: RunContext, reserveMicros = 0): Promise<SpendConsent> {
     if (ctx.agent.config.paidDataAlwaysAllow) return { granted: true, approvalId: null }
 
     const approval = await loadApproval(ctx)
-    if (!approval) return { granted: false, reason: ctx.agent.config.tools.requestApproval ? NO_APPROVAL : NO_ONE_TO_APPROVE }
+    if (!approval) return { granted: false, reason: productText(ctx.agent.config.tools.requestApproval ? NO_APPROVAL : NO_ONE_TO_APPROVE) }
 
     const spent = spentAgainst(approval.approvalId)
     if (spent >= approval.estimateMicros * SPEND_OVERRUN_FACTOR) {
@@ -115,5 +125,6 @@ export async function checkSpendConsent(ctx: RunContext): Promise<SpendConsent> 
             reason: `Not run, nothing was billed: the user approved about ${formatCreditsLabel(approval.estimateMicros)} and ${formatCreditsLabel(spent)} went on it already. Tell the user what the spend got so far, and ask again with request_spend for what is left, with soFar saying what the spend got, before going on.`,
         }
     }
+    recordSpend(approval.approvalId, reserveMicros)
     return { granted: true, approvalId: approval.approvalId }
 }

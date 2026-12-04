@@ -12,6 +12,9 @@ export const meSchema = z.object({
         // The language the account picked in the app (a short BCP 47 tag), null to follow the device.
         // Absent from a hub older than the language packs.
         locale: z.string().nullable().optional(),
+        // The key that opens this account's support conversation on every device (Crisp's token_id).
+        // Null on a server without a support chat, absent from a hub older than it.
+        supportChatToken: z.string().nullable().optional(),
     }),
     workspace: workspaceSummarySchema,
 })
@@ -43,16 +46,38 @@ export type DeviceTokenInput = z.infer<typeof deviceTokenSchema>
 // Anything else in a deep link or a push is dropped, it would land in another path of the hub.
 export const ROUTE_ID_PATTERN = /^[\w-]+$/
 
+export const pushSenderSchema = z.object({ name: z.string(), image: z.string(), state: z.string() })
+export type PushSender = z.infer<typeof pushSenderSchema>
+
 // What a push carries for the app to open the right conversation. `conversationId` is the hub's
 // conversation, null for a run with no conversation of its own. `workspaceId` is the workspace it
 // lives in, which the phone switches to first; a push sent before it existed carries none.
+// `toolCallId` is the card the coworker stopped on, which an action button answers without opening
+// the app; absent from a push that asks nothing, and from a hub older than the buttons.
 export const pushDataSchema = z.object({
     workspaceId: z.number().int().positive().optional(),
     agentId: z.string().regex(ROUTE_ID_PATTERN).nullable(),
     conversationId: z.string().regex(ROUTE_ID_PATTERN).nullable(),
     kind: z.string(),
+    toolCallId: z.string().max(256).optional(),
+    // The message a teammate mentioned the person in, which the conversation scrolls to. Absent from
+    // any other push, and from a mention whose message could not be found.
+    messageId: z.string().max(256).optional(),
+    // The coworker the push comes from, as the phone draws it: its name, the picture put at the left
+    // of the push and what happened in a few words. Absent from a push of no coworker, and from a hub
+    // older than the portraits. One a build cannot read is dropped: it only decorates the push, and
+    // must not cost the tap its conversation.
+    sender: pushSenderSchema.optional().catch(undefined),
 })
 export type PushData = z.infer<typeof pushDataSchema>
+
+// The buttons under a push, registered by the app at launch and named by the hub on each push. A
+// phone that does not know a category (a build older than the buttons) shows the push without any.
+export const PUSH_CATEGORIES = { approval: 'rerun.approval', question: 'rerun.question', reply: 'rerun.reply' } as const
+export type PushCategory = (typeof PUSH_CATEGORIES)[keyof typeof PUSH_CATEGORIES]
+
+export const PUSH_ACTIONS = { approve: 'approve', deny: 'deny', reply: 'reply', open: 'open' } as const
+export type PushAction = (typeof PUSH_ACTIONS)[keyof typeof PUSH_ACTIONS]
 
 // The Android notification channels the app creates before it asks for a token, and the hub names on
 // each Android push. A push naming a channel the phone does not know is dropped, and only the

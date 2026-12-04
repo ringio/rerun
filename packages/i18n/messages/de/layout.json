@@ -94,7 +94,9 @@
             "apiKeys": "Nur Admins können API-Schlüssel verwalten",
             "settings": "Nur Admins können die Workspace-Einstellungen ändern",
             "servers": "Nur Admins können Server verwalten",
-            "billing": "Nur Admins können die Abrechnung verwalten"
+            "billing": "Nur Admins können die Abrechnung verwalten",
+            "auditLog": "Nur ein Admin kann den Audit-Log lesen",
+            "webhooks": "Nur Admins können Webhooks verwalten"
         },
         "needsPlan": "Verfügbar, sobald deine kostenlose Testphase beginnt",
         "apiKeys": "API-Schlüssel & MCP",
@@ -105,6 +107,9 @@
         "aiProviders": "KI-Anbieter",
         "vault": "Vault",
         "vaultSignedOut": "Eine App im Vault ist abgemeldet",
+        "computers": "Computer",
+        "usage": "Verbrauch",
+        "auditLog": "Audit-Log",
         "servers": "Server",
         "billing": "Abrechnung",
         "newWorkspace": "Neuer Workspace",
@@ -119,24 +124,27 @@
         "adminPanel": "Admin-Bereich",
         "notifications": "Benachrichtigungen",
         "account": "Konto",
-        "signOut": "Abmelden"
+        "signOut": "Abmelden",
+        "inviteFriends": "Freunde einladen",
+        "freeMonth": "Gratismonat",
+        "webhooks": "Webhooks"
     },
     "update": {
         "reload": "Neu laden",
         "available": {
             "title": "Neue Version verfügbar",
-            "description": "Lade neu, um das neueste Rerun zu bekommen."
+            "description": "Lade neu, um das neueste {brand} zu bekommen."
         },
         "required": {
-            "title": "Rerun wurde aktualisiert",
+            "title": "{brand} wurde aktualisiert",
             "description": "Eine neue Version ist live. Lade neu, um weiterzumachen."
         }
     },
     "controlCenter": {
         "title": "Kontrollzentrum",
-        "description": "Spring zu einem Agenten, einer Einstellung oder einer Unterhaltung, oder frag deinen Chief of Staff.",
+        "description": "{named, select, yes {Spring zu einem Agenten, einer Einstellung oder einer Unterhaltung, oder frag {name}.} other {Spring zu einem Agenten, einer Einstellung oder einer Unterhaltung, oder frag deinen Chief of Staff.}}",
         "back": "Zurück",
-        "askRerun": "Deinen Chief of Staff fragen",
+        "askRerun": "{named, select, yes {{name} fragen} other {Deinen Chief of Staff fragen}}",
         "quotedQuery": "„{query}“",
         "unnamedBox": "Box ohne Namen",
         "pro": "Pro",
@@ -157,9 +165,10 @@
             "boxes": "Boxes",
             "conversations": "Unterhaltungen",
             "recentConversations": "Letzte Unterhaltungen",
-            "assistant": "Chief of Staff",
+            "assistant": "{named, select, yes {{name}} other {Chief of Staff}}",
             "open": "Öffnen",
-            "moveTo": "Verschieben nach"
+            "moveTo": "Verschieben nach",
+            "bestMatches": "Beste Treffer"
         },
         "agent": {
             "desktop": "Desktop",
@@ -169,8 +178,8 @@
             "notificationsDetail": "Wann dich dieser Agent erreicht"
         },
         "placeholder": {
-            "rootAssistant": "Suchen oder deinen Chief of Staff fragen…",
-            "root": "Agenten, Einstellungen, Unterhaltungen suchen…",
+            "rootAssistant": "{named, select, yes {Suchen oder {name} fragen…} other {Suchen oder deinen Chief of Staff fragen…}}",
+            "root": "Im ganzen Workspace suchen…",
             "agent": "In {name} suchen…",
             "agentUnknown": "In diesem Agenten suchen…",
             "box": "Agenten in dieser Box suchen…",
@@ -178,18 +187,24 @@
         },
         "empty": {
             "box": "Noch keine Agenten in dieser Box.",
-            "noMatch": "Keine Treffer."
+            "noMatch": "Keine Treffer.",
+            "nothingMentions": "Nichts in diesem Workspace erwähnt „{query}“."
+        },
+        "notice": {
+            "unavailable": "Souls, Skills, Dateien, Brain und Tabellen konnten nicht durchsucht werden.",
+            "partial": "Die Suche wurde vorzeitig beendet, einige Ergebnisse können fehlen."
         },
         "hints": {
             "open": "Öffnen",
             "more": "Mehr",
-            "searchPage": "Noch mal <keys></keys>, um auf der Seite zu suchen"
+            "searchPage": "Noch mal <keys></keys>, um auf der Seite zu suchen",
+            "nextSource": "Nächste Quelle"
         },
         "commands": {
             "new_agent": "Neuer Agent",
             "browse_templates": "Vorlagen durchsuchen",
             "new_box": "Neue Box",
-            "ask_assistant": "Deinen Chief of Staff fragen",
+            "ask_assistant": "{named, select, yes {{name} fragen} other {Deinen Chief of Staff fragen}}",
             "contact_support": "Support kontaktieren",
             "recenter_board": "Board zentrieren",
             "toggle_theme_light": "Zum hellen Design wechseln",
@@ -204,12 +219,68 @@
             "account": "Konto",
             "notifications": "Benachrichtigungen",
             "shortcuts": "Tastenkürzel",
-            "whats_new": "Neuigkeiten"
+            "whats_new": "Neuigkeiten",
+            "webhooks": "Webhooks"
+        },
+        "sources": {
+            "all": "Alle",
+            "coworker": "Coworker",
+            "skill": "Skills",
+            "file": "Dateien",
+            "brain": "Brain",
+            "table": "Tabellen",
+            "conversation": "Unterhaltungen"
+        },
+        "hit": {
+            "sourceWhere": "{source} · {where}",
+            "shared": "Geteilt",
+            "soul": "{box} · Soul",
+            "skill": "{owner} · SKILL.md",
+            "brainSkill": "Brain · SKILL.md",
+            "file": "{owner}{hasFolder, select, yes { · {folder}} other {}}{hasLine, select, yes { · Zeile {line}} other {}}",
+            "table": "{hasOwner, select, yes {{owner} · } other {}}{table}{hasRow, select, yes { · Zeile {row}} other {}}",
+            "conversation": "{agent} · {when}"
         }
     },
     "boxNameSuggestions": "Oder wähle einen Namen",
     "dashboard": {
         "metaTitle": "Dashboard",
-        "metaDescription": "Deine Boxes und Coworker auf Rerun."
+        "metaDescription": "Deine Boxes und Coworker auf {brand}."
+    },
+    "site": {
+        "title": "{brand} | Lass KI deine Aufgaben erledigen, sogar im Schlaf",
+        "description": "Wähle einen startklaren KI-Agenten aus der Bibliothek oder bau deinen eigenen, verbinde deine Tools, und er läuft rund um die Uhr auf deiner eigenen privaten Maschine in der Cloud. {trialDays} Tage gratis testen."
+    },
+    "machineDisk": {
+        "warn": {
+            "title": "Die Festplatte deiner Maschine ist zu {percent} voll",
+            "canAdd": "{used} von {total} GB belegt. Füge Speicher hinzu, bevor sie voll ist: Die Festplatte wächst sofort, nichts startet neu.",
+            "cannotAdd": "{used} von {total} GB belegt. Lösche die Dateien, die deine Coworker nicht mehr brauchen, bevor sie voll ist."
+        },
+        "full": {
+            "title": "Die Festplatte deiner Maschine ist fast voll",
+            "canAdd": "{used} von {total} GB belegt. Ist sie voll, können deine Coworker ihre Arbeit nicht mehr speichern. Füge Speicher hinzu: Die Festplatte wächst sofort, nichts startet neu.",
+            "cannotAdd": "{used} von {total} GB belegt. Ist sie voll, können deine Coworker ihre Arbeit nicht mehr speichern. Lösche die Dateien, die sie nicht mehr brauchen."
+        },
+        "addStorage": "{gb} GB hinzufügen · {price}/Monat",
+        "dismiss": "Festplattenwarnung ausblenden",
+        "cleaned": "Die Maschine hat bereits selbst {size} GB Caches geleert."
+    },
+    "machineHealth": {
+        "saturated": {
+            "title": "Deine Maschine ist überlastet",
+            "description": "Sie ist zu ausgelastet, um zu antworten: Zu viel läuft gleichzeitig. Sie fängt sich von selbst, sobald die Last sinkt; wer schreibt, bleibt vorne."
+        },
+        "memory": {
+            "title": "Der Arbeitsspeicher deiner Maschine ist voll",
+            "description": "Befehle werden gestoppt, wenn die {limit} GB, die sich die Coworker teilen, aufgebraucht sind. Schließe Browser, die sie nicht mehr brauchen, oder gib ihnen kleinere Schritte.",
+            "top": "{name} belegt am meisten: {size} GB."
+        },
+        "cpu": {
+            "title": "Deine Maschine läuft am Anschlag",
+            "description": "Alle Prozessoren sind belegt: Die Coworker arbeiten langsamer, und wer schreibt, behält Vorrang vor Routinen."
+        },
+        "upgrade": "Größere Maschine",
+        "noUpgrade": "Bitte einen Admin des Workspaces um eine größere Maschine."
     }
 }

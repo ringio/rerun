@@ -12,6 +12,9 @@
         "coworkers": "Coworker",
         "groupRecent": "Zuletzt",
         "groupByBox": "Nach Box",
+        "openLinksIn": "Links öffnen in",
+        "linksBrowser": "Browser",
+        "linksRerun": "Rerun",
         "language": "Sprache",
         "notifications": "Benachrichtigungen",
         "pushOff": "Push aus",
@@ -46,6 +49,10 @@
             "silent": {
                 "name": "Erledigte Aufgaben",
                 "description": "Wenn ein Coworker eine Aufgabe erledigt, ohne Ton."
+            },
+            "crew": {
+                "name": "Team bei der Arbeit",
+                "description": "Wer arbeitet und wer dich braucht, oben gehalten, solange es dauert."
             }
         },
         "scopeTitle": "Benachrichtige mich über",
@@ -70,7 +77,7 @@
         },
         "email": {
             "label": "E-Mail",
-            "footnote": "Wenn du gebraucht wirst, während du weg bist. Eine E-Mail pro Vorfall, nie eine pro Ausführung."
+            "footnote": "Wenn er dich braucht, während du weg bist. Eine E-Mail pro Vorfall, nie mehr als 3 am Tag."
         },
         "perCoworker": {
             "title": "Pro Coworker",
@@ -114,6 +121,23 @@
             "tasksFailed": "Aufgaben nicht geladen. Versuch es gleich erneut.",
             "taskSwitch": "Benachrichtige mich über {name}",
             "muted": "{name} ist stummgeschaltet."
+        },
+        "actions": {
+            "approve": "Genehmigen",
+            "deny": "Ablehnen",
+            "answer": "Antworten",
+            "reply": "Antworten",
+            "open": "Öffnen",
+            "replyPlaceholder": "Deine Antwort",
+            "send": "Senden"
+        },
+        "receipts": {
+            "approve": "Genehmigt. {agent} kümmert sich darum.",
+            "deny": "Abgelehnt. {agent} wird es nicht tun.",
+            "reply": "Gesendet. {agent} kümmert sich darum.",
+            "failed": "Nicht gesendet: {reason}",
+            "signedOut": "Öffne Rerun, um dich erneut anzumelden.",
+            "fallbackAgent": "Dein Coworker"
         }
     }
 }

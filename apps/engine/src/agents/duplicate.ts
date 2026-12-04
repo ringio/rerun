@@ -13,6 +13,8 @@ import { ARCHIVE_ROOTS, listPathsUnder } from './archive.js'
 import { rebaselineSchedules, reindexMemories, rotateTriggers } from './import.js'
 import { writeAgentConfig } from './config-write.js'
 import { parseEnvFile, writeAgentEnv } from './env.js'
+import { readSecretFile } from '../secrets/files.js'
+import { SealedSecretError } from '../secrets/seal.js'
 import { loadAgentFromDisk } from './loader.js'
 import { defaultSoul } from './soul.js'
 
@@ -80,14 +82,18 @@ async function readStagedConfig(staging: string, id: string, sourceId: string, i
     // and a copy that reopened the install gate would ask them to do it a second time on their own
     // agent. The pinned connection and model are kept for the same reason the import clears them —
     // they name this box, and this is the box. Only the conversation an install runs in stays
-    // behind: it is the source's, and the copy has not started anything yet.
-    return rebindAgentId({ ...parsed, name: input.name, displayName: input.displayName || parsed.displayName, setup: { ...parsed.setup, sessionId: null } }, sourceId, id)
+    // behind: it is the source's, and the copy has not started anything yet. So does a pinned
+    // display: the owner pinned that one coworker to the screen, not every copy of it.
+    return rebindAgentId({ ...parsed, name: input.name, displayName: input.displayName || parsed.displayName, setup: { ...parsed.setup, sessionId: null }, pinnedDisplay: null }, sourceId, id)
 }
 
+// Opened like the source's own `.env`, since it is a copy of it. A copy whose keys cannot be opened yet
+// fails, rather than make a coworker without them.
 async function readStagedEnv(staging: string): Promise<Record<string, string>> {
     try {
-        return parseEnvFile(await readFile(resolve(staging, '.env'), 'utf8'))
-    } catch {
+        return parseEnvFile((await readSecretFile(resolve(staging, '.env'))) ?? '')
+    } catch (err) {
+        if (err instanceof SealedSecretError) throw err
         return {}
     }
 }

@@ -104,7 +104,7 @@ export function ActionApprovalBlock({ approvals, onSubmit, disabled, inline, cla
         <div className={cn('relative space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4', !inline && 'mb-2', className)}>
             <BorderBeam animated pattern="arcs" tone="orange" glow width={1} duration={7} />
             <div className="flex items-center gap-2.5 text-sm">
-                <Icon size="sm" tone="orange" icon={ShieldAlertIcon} className="bg-orange-500/10 text-foreground" />
+                <Icon size="sm" tone="orange" icon={ShieldAlertIcon} className="bg-attention/10 text-foreground" />
                 <span className="font-medium text-foreground">{t('chat.actionApproval.title')}</span>
             </div>
             <AnimatePresence mode="wait" initial={false}>
@@ -125,7 +125,7 @@ export function ActionApprovalBlock({ approvals, onSubmit, disabled, inline, cla
                 ) : (
                     <motion.div key="actions" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="flex flex-wrap items-center justify-between gap-2">
                         {progress}
-                        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                        <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
                             <Button size="sm" variant="ghost" disabled={locked} onClick={startExplaining} data-hitl="explain" className="text-muted-foreground">
                                 {t('chat.actionApproval.explain')}
                             </Button>

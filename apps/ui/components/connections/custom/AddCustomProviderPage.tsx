@@ -3,16 +3,15 @@
 import { useErrorText } from '@/hooks/useErrorText'
 import { probeCustomEndpointAction } from '@/app/api/_actions/workspace-connection.actions'
 import { NoPlanNotice } from '@/components/connections/NoPlanNotice'
-import { ProviderHeader } from '@/components/connections/SourceBits'
 import { CustomPresetPicker } from '@/components/connections/custom/CustomPresetPicker'
-import { MODELS_ON_AT_CONNECT, isHttpUrl, presetsFor, probeProblemMessage } from '@/components/connections/custom/custom-endpoint'
+import { isHttpUrl, presetsFor, probeProblemMessage } from '@/components/connections/custom/custom-endpoint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PanelScroller } from '@/components/ui/panel-list'
 import { RERUN_CLOUD } from '@rerun/cloud/edition'
 import { suggestName, uniqueName } from '@/lib/engine/ai-sources'
 import type { BoxConnection, CreateBoxConnectionInput } from '@/lib/engine/types'
-import { CONNECTION_TOKEN_KEY, type CustomPreset } from '@rerun/contracts'
+import { CONNECTION_TOKEN_KEY, CUSTOM_MODELS_ON_AT_CONNECT, type CustomPreset } from '@rerun/contracts'
 import { useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
@@ -21,7 +20,6 @@ type CreateConnectionResult = { success: true; connection: BoxConnection } | { s
 type Probe = typeof probeCustomEndpointAction
 
 type AddCustomProviderPageProps = {
-    onBack: () => void
     // The machine's probe; the lab hands in a scripted one.
     probe?: Probe
     onCreate: (params: CreateBoxConnectionInput) => Promise<CreateConnectionResult>
@@ -32,7 +30,7 @@ type AddCustomProviderPageProps = {
 
 // Name, address, key: the machine asks the server which models it serves before the connection
 // exists, so a typo in the address is caught here rather than on the first run.
-export function AddCustomProviderPage({ onBack, probe = probeCustomEndpointAction, onCreate, onOpen, takenNames, willBecomeBoxDefault }: AddCustomProviderPageProps) {
+export function AddCustomProviderPage({ probe = probeCustomEndpointAction, onCreate, onOpen, takenNames, willBecomeBoxDefault }: AddCustomProviderPageProps) {
     const t = useTranslations('connections')
     const tCommon = useTranslations('common')
     const errorText = useErrorText()
@@ -70,7 +68,7 @@ export function AddCustomProviderPage({ onBack, probe = probeCustomEndpointActio
                 setNeedsPlan(probed.reason === 'no_plan')
                 return setError(errorText(probed))
             }
-            const problem = probeProblemMessage(t, probed.result, model, RERUN_CLOUD)
+            const problem = probeProblemMessage(t, probed.result, model, RERUN_CLOUD, !!key)
             if (probed.result.problem === 'not_listed') setAsksModel(true)
             if (problem) return setError(problem)
 
@@ -78,7 +76,7 @@ export function AddCustomProviderPage({ onBack, probe = probeCustomEndpointActio
                 name: name.trim(),
                 provider: 'custom',
                 baseUrl: probed.result.baseUrl,
-                models: probed.result.models.slice(0, MODELS_ON_AT_CONNECT).map(entry => entry.id),
+                models: probed.result.models.slice(0, CUSTOM_MODELS_ON_AT_CONNECT).map(entry => entry.id),
                 extraModels: [],
                 keys: key ? { [CONNECTION_TOKEN_KEY.custom]: key } : {},
             })
@@ -94,7 +92,6 @@ export function AddCustomProviderPage({ onBack, probe = probeCustomEndpointActio
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <ProviderHeader provider="custom" onBack={onBack} />
             <PanelScroller className="space-y-4 p-4">
                 <CustomPresetPicker id={`${id}-server`} presets={presets} selected={preset?.id ?? null} onPick={pick} />
                 <Input id={`${id}-name`} label={t('name.label')} value={name} onChange={e => setName(e.target.value)} helperText={t('name.helper')} className="h-8" />

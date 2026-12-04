@@ -1,5 +1,7 @@
 import { z } from 'zod'
-import { MCP_SERVER_NAME_RE, mcpServerSchema, strictMcpServerSchema } from './agent.js'
+import { MCP_SERVER_NAME_RE, mcpServerNameSchema, mcpServerSchema, strictMcpServerSchema } from './agent.js'
+import { isMcpPlaceholder } from './mcp-placeholder.js'
+import { SERVICE_INSTANCE_ID_RE } from './service.js'
 
 // The workspace's Vault: an account signed in once (or a key typed once) on the box, then attached
 // to the coworkers that use it. The secret half of an item (its `.env` and its OAuth tokens) never
@@ -29,7 +31,15 @@ export type VaultSkill = z.infer<typeof vaultSkillSchema>
 
 // The sign-in an item waits on or was made with, the same four flows a coworker's own connector
 // records. Only names and labels: the token itself is under `tokens/`, or at Composio.
-export const vaultOAuthSchema = z.object({ serverName: z.string(), url: z.string() })
+// A server that grants little at first answers a call needing more with 403 insufficient_scope (MCP
+// step-up authorization): `extraScopes` are asked again at every sign-in, `missingScopes` wait for one.
+export const vaultOAuthSchema = z.object({
+    serverName: z.string(),
+    url: z.string(),
+    extraScopes: z.array(z.string()).optional(),
+    missingScopes: z.array(z.string()).optional(),
+})
+export type VaultOAuth = z.infer<typeof vaultOAuthSchema>
 export const vaultManagedSchema = z.object({ provider: z.string(), serverName: z.string(), accountEmail: z.string().optional() })
 export const vaultComposioSchema = z.object({
     toolkit: z.string(),
@@ -42,13 +52,52 @@ export const vaultComposioSchema = z.object({
 })
 export const vaultAppSchema = z.object({ appSlug: z.string(), serverName: z.string(), accountLabel: z.string().optional() })
 
+export const VAULT_ACCOUNT_LABEL_MAX = 60
+export const VAULT_ENTRY_NAME_MAX = 120
+
+// Why a connection test failed. `outage`: the provider is down or slow, which says nothing about the key.
+export const connectionProblemSchema = z.enum(['masked', 'rejected', 'forbidden', 'unreachable', 'outage', 'failed'])
+export type ConnectionProblem = z.infer<typeof connectionProblemSchema>
+
+// What the box last learned about an item's connection. The box itself records when it was signed in
+// and when a refresh was refused (`lostAt`); the hub writes what its last test found.
+export const vaultItemHealthSchema = z.object({
+    signedInAt: z.string().nullable().default(null),
+    testedAt: z.string().nullable().default(null),
+    passedAt: z.string().nullable().default(null),
+    toolCount: z.number().int().nonnegative().nullable().default(null),
+    problem: connectionProblemSchema.nullable().default(null),
+    error: z.string().max(500).optional(),
+    host: z.string().nullable().default(null),
+    // When a connection that worked stopped working; cleared by the next sign-in or test that passes.
+    lostAt: z.string().nullable().default(null),
+})
+export type VaultItemHealth = z.infer<typeof vaultItemHealthSchema>
+
+// A test's findings, merged into what the box holds: a field left out stays as it is, `error: null`
+// clears the last one. Without the defaults above, or every field left out would be cleared.
+const isoOrNull = z.string().nullable().optional()
+export const updateVaultItemHealthSchema = z.object({
+    testedAt: isoOrNull,
+    passedAt: isoOrNull,
+    toolCount: z.number().int().nonnegative().nullable().optional(),
+    problem: connectionProblemSchema.nullable().optional(),
+    error: z.string().max(500).nullable().optional(),
+    host: z.string().nullable().optional(),
+    lostAt: isoOrNull,
+})
+export type UpdateVaultItemHealthInput = z.infer<typeof updateVaultItemHealthSchema>
+
 const itemFields = {
     kind: vaultItemKindSchema,
     // The catalog app an item installs; null for a custom MCP server and a free secret.
     slug: z.string().min(1).nullable().default(null),
-    name: z.string().trim().min(1).max(120),
+    name: z.string().trim().min(1).max(VAULT_ENTRY_NAME_MAX),
     // Which account this is, for people and coworkers alike: an email, a workspace name, "Gmail 2".
+    // A sign-in writes it again with what the connection reports.
     label: z.string().trim().max(200).optional(),
+    // The name a person gave the account. Only a rename writes it, so it outlives every sign-in.
+    customLabel: z.string().trim().min(1).max(VAULT_ACCOUNT_LABEL_MAX).optional(),
     status: vaultItemStatusSchema.default('active'),
     authMethodId: z.string().optional(),
     // The non-secret inputs of the install form, kept so a reconfigure opens filled in.
@@ -64,6 +113,12 @@ const itemFields = {
     instanceId: z.string().optional(),
 }
 
+// The line that tells an account from the other ones of its app: the name it was given, else the one
+// its connection reported.
+export function vaultAccountLabel(item: { label?: string; customLabel?: string }): string | undefined {
+    return item.customLabel ?? item.label
+}
+
 // `item.json`. `agentIds` are the box's own agent ids, the coworkers attached to the item. Kept as is
 // when the item is shared with everyone, so going back to a selection restores the one it had.
 export const vaultItemConfigSchema = z.object({
@@ -74,6 +129,8 @@ export const vaultItemConfigSchema = z.object({
     createdBy: z.string().nullable().default(null),
     createdAt: z.string(),
     updatedAt: z.string(),
+    // Absent until the item is first signed in, tested or signed out.
+    health: vaultItemHealthSchema.optional(),
 })
 export type VaultItemConfig = z.infer<typeof vaultItemConfigSchema>
 
@@ -108,6 +165,7 @@ export const updateVaultItemSchema = z
         slug: itemFields.slug.unwrap().unwrap().nullable(),
         name: itemFields.name,
         label: z.string().trim().max(200).nullable(),
+        customLabel: z.string().trim().min(1).max(VAULT_ACCOUNT_LABEL_MAX).nullable(),
         status: vaultItemStatusSchema,
         authMethodId: z.string().nullable(),
         config: z.record(z.string(), z.string()),
@@ -127,6 +185,17 @@ export const updateVaultItemEnvSchema = z.object({
     remove: z.array(z.string()).default([]),
 })
 export type UpdateVaultItemEnvInput = z.input<typeof updateVaultItemEnvSchema>
+
+// An account added before its app took several accounts, given its own instance so it can sit beside
+// another account of the app: the hub names the new servers and variables, the box renames what it
+// holds, values and tokens included, since the hub never reads them.
+export const instanceVaultItemSchema = z.object({
+    instanceId: z.string().regex(SERVICE_INSTANCE_ID_RE),
+    label: z.string().trim().min(1).max(200).optional(),
+    servers: z.record(z.string(), mcpServerNameSchema).default({}),
+    env: z.record(z.string(), vaultEnvKeySchema).default({}),
+})
+export type InstanceVaultItemInput = z.input<typeof instanceVaultItemSchema>
 
 // The coworkers that lose an item if it goes: the attached ones, or every one when it is shared.
 export const vaultItemUsageSchema = z.object({ agentIds: z.array(z.string()) })
@@ -157,8 +226,22 @@ export type VaultConflict = z.infer<typeof vaultConflictSchema>
 export const VAULT_REDACTED = '•••'
 
 export function redactVaultValue(value: string): string {
-    return value === '' || /^\$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(value) || /^Bearer \$\{[A-Za-z_][A-Za-z0-9_]*\}$/.test(value) ? value : VAULT_REDACTED
+    return value === '' || isMcpPlaceholder(value) ? value : VAULT_REDACTED
 }
 
 export const isVaultItemId = (value: string): boolean => VAULT_ITEM_ID_RE.test(value)
 export const isMcpServerName = (value: string): boolean => MCP_SERVER_NAME_RE.test(value)
+
+// An account of an app the user can hand a coworker from the Vault instead of signing in to the app again.
+const vaultAccountSchema = z.object({ id: z.string(), slug: z.string(), label: z.string() })
+export type VaultAccount = z.infer<typeof vaultAccountSchema>
+
+export function vaultAccounts(items: Pick<VaultItemSummary, 'id' | 'kind' | 'slug' | 'status' | 'name' | 'label' | 'customLabel'>[]): VaultAccount[] {
+    return items.flatMap(item => (item.kind === 'service' && item.slug && item.status === 'active' ? [{ id: item.id, slug: item.slug, label: vaultAccountLabel(item) ?? item.name }] : []))
+}
+
+// The accounts one coworker can be lent, and whether the caller may lend them (they manage its Box).
+export const coworkerVaultAccountsSchema = z.object({ canAttach: z.boolean(), accounts: z.array(vaultAccountSchema) })
+export type CoworkerVaultAccounts = z.infer<typeof coworkerVaultAccountsSchema>
+
+export const attachVaultAccountInputSchema = z.object({ itemId: z.string().regex(VAULT_ITEM_ID_RE) })

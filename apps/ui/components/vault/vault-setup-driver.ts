@@ -14,8 +14,8 @@ function asInstallResult(result: VaultAddResult, name: string): InstallResult {
     const { item } = result
     const base = { key: item.id, slug: item.slug ?? '', name }
     if (result.status === 'needs_config') return { status: 'needs_config', ...base, authMethods: result.authMethods, authMethodId: result.authMethodId, message: '' }
-    if (result.status === 'needs_auth') return { status: 'needs_auth', ...base, oauth: result.oauth, message: '' }
-    return { status: 'installed', ...base, toolNames: item.mcpServers.map(server => server.name), message: '' }
+    if (result.status === 'needs_auth') return { status: 'needs_auth', ...base, oauth: result.oauth, managed: result.managed, composio: result.composio, message: '' }
+    return { status: 'installed', ...base, toolNames: item.mcpServers.map(server => server.name), message: '', ...(result.test ? { test: result.test } : {}) }
 }
 
 export function vaultSetupDriver(state: VaultSetupState, name: string): ServiceSetupDriver {

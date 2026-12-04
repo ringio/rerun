@@ -30,3 +30,12 @@ export function decidePermission(request: PermissionRequest, serverOrigin: strin
     }
     return GRANTED_TO_APP.has(request.permission)
 }
+
+// Rerun's browser shows any site: the copy buttons of a page work, nothing else of the machine is
+// given (camera, microphone, location, notifications, screen, full screen: the page is a view laid
+// over the dialog, which full screen would not follow).
+const GRANTED_TO_BROWSER = new Set(['clipboard-sanitized-write'])
+
+export function decideBrowserPermission(permission: string): boolean {
+    return GRANTED_TO_BROWSER.has(permission)
+}

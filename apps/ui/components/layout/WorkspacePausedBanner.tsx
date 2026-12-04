@@ -1,6 +1,8 @@
 'use client'
 
 import { getSandboxArchiveStateAction, getWorkspaceRestoreStageAction, type SandboxArchiveState } from '@/app/api/_actions/workspace-restore.actions'
+import { ContactManagerButton } from '@/components/brand/ContactManagerButton'
+import type { WorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { Shimmer } from '@/components/ai-elements/shimmer'
 import { RequestSandboxReactivationDialog } from '@/components/dialogs/RequestSandboxReactivationDialog'
 import { Button } from '@/components/ui/button'
@@ -8,11 +10,11 @@ import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess'
 import type { RestoreStage } from '@/lib/archive/restore-stage'
-import { AlertCircleIcon, ArchiveIcon, CircleCheckIcon, ClockIcon, LoaderIcon } from '@/lib/icons'
+import { AlertCircleIcon, ArchiveIcon, CircleCheckIcon, ClockIcon, ExternalLinkIcon, LoaderIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { useBillingStore } from '@/stores/billing.store'
 import { useSandboxArchiveStore } from '@/stores/sandbox-archive.store'
-import { useSession } from '@/supabase/session/SessionProvider'
+import { useIsWorkspaceAdmin, useSession } from '@/supabase/session/SessionProvider'
 import { formatDate } from '@rerun/i18n/format'
 import { ChromeBar } from '@rerun/ui/chrome'
 import { useLocale, useTranslations } from 'next-intl'
@@ -31,16 +33,16 @@ export function formatKeptUntil(date: Date, locale: string): string {
 // The board of a workspace whose machine was archived when its plan ended, and of one coming back
 // after a payment. The agents stay drawn, locked: this is the one place that says why and how out.
 export function WorkspacePausedBanner() {
-    const { access, keptUntil, paymentFailed, sandboxArchived } = useWorkspaceAccess()
+    const { access, keptUntil, paymentFailed, sandboxArchived, manager } = useWorkspaceAccess()
     const { workspace } = useSession()
     const isSandbox = !!workspace?.is_sandbox
     if (access === 'live') return null
 
     return (
-        <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--chrome-edge)+var(--chrome-size)+var(--chrome-gap))] z-30 flex justify-center px-4 md:top-(--chrome-edge)">
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--chrome-top)+var(--chrome-size)+var(--chrome-gap))] z-30 flex justify-center px-4 md:top-(--chrome-top)">
             <ChromeBar start="icon" className="pointer-events-auto max-w-full font-normal md:max-w-[calc(100%-26rem)]">
                 {isSandbox && workspace && <SandboxArchiveSync workspaceId={workspace.id} />}
-                {sandboxArchived ? <SandboxArchivedBanner keptUntil={keptUntil} /> : access === 'paused' ? <PausedContent keptUntil={keptUntil} paymentFailed={paymentFailed} /> : <RestoringContent approved={isSandbox} />}
+                {sandboxArchived ? <SandboxArchivedBanner keptUntil={keptUntil} /> : access === 'paused' ? manager ? <ManagedPausedContent manager={manager} /> : <PausedContent keptUntil={keptUntil} paymentFailed={paymentFailed} /> : <RestoringContent approved={isSandbox} managed={manager !== null} />}
             </ChromeBar>
         </div>
     )
@@ -60,6 +62,44 @@ export function PausedContent({ keptUntil, paymentFailed = false }: { keptUntil:
                 {paymentFailed ? t('updatePayment') : t('subscribe')}
             </Button>
         </>
+    )
+}
+
+export function ManagedPausedContent({ manager }: { manager: WorkspaceManager }) {
+    const t = useTranslations('managed.paused')
+    return (
+        <>
+            <ArchiveIcon className="relative size-4 shrink-0 text-muted-foreground" />
+            <p className="relative min-w-0 truncate pe-3 text-sm">
+                <span className="font-medium">{t('title')}</span> <span className="text-muted-foreground max-sm:hidden">{t('body', { manager: manager.name })}</span>
+            </p>
+            {manager.billingUrl && <PayManagerButton billingUrl={manager.billingUrl} />}
+            <ContactManagerButton manager={manager} short={!!manager.billingUrl} variant={manager.billingUrl ? 'outline' : 'default'} className="shrink-0 rounded-full px-3" />
+        </>
+    )
+}
+
+// Only an admin of the workspace pays: the others see why they cannot.
+function PayManagerButton({ billingUrl }: { billingUrl: string }) {
+    const t = useTranslations('managed')
+    const tAdmin = useTranslations('layout.workspaceMenu.adminOnly')
+    const admin = useIsWorkspaceAdmin()
+    if (!admin)
+        return (
+            <TooltipDisabledReason reason={tAdmin('billing')} className="shrink-0 rounded-full">
+                <Button disabled className="shrink-0 rounded-full px-3">
+                    {t('pay')}
+                    <ExternalLinkIcon className="size-3.5" />
+                </Button>
+            </TooltipDisabledReason>
+        )
+    return (
+        <Button asChild className="shrink-0 rounded-full px-3">
+            <a href={billingUrl} target="_blank" rel="noopener noreferrer">
+                {t('pay')}
+                <ExternalLinkIcon className="size-3.5" />
+            </a>
+        </Button>
     )
 }
 
@@ -121,8 +161,9 @@ export function SandboxArchivedContent({ keptUntil, status, onRequest }: { keptU
 
 // `approved`: a sandbox coming back on an approval rather than a payment, which changes what the
 // two stalled states have to say.
-function RestoringContent({ approved = false }: { approved?: boolean }) {
+function RestoringContent({ approved = false, managed = false }: { approved?: boolean; managed?: boolean }) {
     const t = useTranslations('layout.restoring')
+    const tManaged = useTranslations('managed.restoring')
     const [stage, setStage] = useState<RestoreStage>('machine')
     const poll = useCallback(() => {
         getWorkspaceRestoreStageAction()
@@ -133,10 +174,10 @@ function RestoringContent({ approved = false }: { approved?: boolean }) {
 
     if (stage === 'waiting') {
         return (
-            <div className="relative flex min-w-0 items-center gap-2 pr-3">
+            <div className="relative flex min-w-0 items-center gap-2 pe-3">
                 <ClockIcon className="size-4 shrink-0 text-muted-foreground" />
                 <p className="min-w-0 truncate text-sm">
-                    <span className="font-medium">{approved ? t('waitingApproved') : t('waitingPaid')}</span> <span className="text-muted-foreground max-sm:hidden">{t('waitingHint')}</span>
+                    <span className="font-medium">{managed ? tManaged('waiting') : approved ? t('waitingApproved') : t('waitingPaid')}</span> <span className="text-muted-foreground max-sm:hidden">{t('waitingHint')}</span>
                 </p>
             </div>
         )
@@ -145,10 +186,10 @@ function RestoringContent({ approved = false }: { approved?: boolean }) {
     // The teardown refuses this one every tick and never retries it: no "within minutes" here.
     if (stage === 'failed') {
         return (
-            <div className="relative flex min-w-0 items-center gap-2 pr-3">
+            <div className="relative flex min-w-0 items-center gap-2 pe-3">
                 <AlertCircleIcon className="size-4 shrink-0 text-muted-foreground" />
                 <p className="min-w-0 truncate text-sm">
-                    <span className="font-medium">{t('failed')}</span> <span className="text-muted-foreground max-sm:hidden">{approved ? t('failedApproved') : t('failedPaid')}</span>
+                    <span className="font-medium">{t('failed')}</span> <span className="text-muted-foreground max-sm:hidden">{managed ? tManaged('failed') : approved ? t('failedApproved') : t('failedPaid')}</span>
                 </p>
             </div>
         )
@@ -156,7 +197,7 @@ function RestoringContent({ approved = false }: { approved?: boolean }) {
 
     const current = RESTORE_STEPS.indexOf(stage)
     return (
-        <div className="relative flex min-w-0 items-center gap-4 pr-3 pl-1">
+        <div className="relative flex min-w-0 items-center gap-4 pe-3 ps-1">
             <Shimmer as="span" duration={1.6} className="text-sm font-medium whitespace-nowrap">
                 {t('title')}
             </Shimmer>
@@ -166,7 +207,7 @@ function RestoringContent({ approved = false }: { approved?: boolean }) {
                     const active = index === current
                     return (
                         <span key={step} className={cn('flex items-center gap-1.5 text-xs whitespace-nowrap', done || active ? 'text-foreground' : 'text-muted-foreground')}>
-                            {done ? <CircleCheckIcon className="size-3.5 text-emerald-500" /> : active ? <LoaderIcon className="size-3.5 animate-spin" /> : <span className="size-3.5 rounded-full border border-border" />}
+                            {done ? <CircleCheckIcon className="size-3.5 text-success" /> : active ? <LoaderIcon className="size-3.5 animate-spin" /> : <span className="size-3.5 rounded-full border border-border" />}
                             {active && step === 'machine' ? t('steps.machineActive') : t(`steps.${step}`)}
                         </span>
                     )

@@ -1,9 +1,11 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react'
 
 import { SidePanelResizeHandle } from '@/components/layout/SidePanelResizeHandle'
+import { useUiDirection } from '@rerun/ui/locale'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useDetailsBesideChat } from '@/components/workspace-view/useDetailsOpen'
 import { isTypingTarget } from '@/lib/typing-target'
@@ -31,11 +33,12 @@ const SLIDE = { type: 'tween', ease: [0.32, 0.72, 0, 1], duration: 0.22 } as con
  */
 export function DetailsColumn({ label, open, slideIn, onClose, children }: DetailsColumnProps) {
     const columnRef = useRef<HTMLElement>(null)
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     const besideChat = useDetailsBesideChat()
     // Holds the column's room until it has slid out.
     const [inFlow, setInFlow] = useState(open)
     if (open && !inFlow) setInFlow(true)
+    const offScreen = useUiDirection() === 'rtl' ? '-100%' : '100%'
 
     if (!besideChat) {
         // The page's colour, as beside the chat: the sticky headings of the lists inside are painted with it.
@@ -61,14 +64,14 @@ export function DetailsColumn({ label, open, slideIn, onClose, children }: Detai
             aria-hidden={!open || undefined}
             inert={!open}
             ref={columnRef}
-            initial={slideIn ? { x: '100%' } : false}
-            animate={{ x: open ? 0 : '100%' }}
+            initial={slideIn ? { x: offScreen } : false}
+            animate={{ x: open ? 0 : offScreen }}
             transition={reducedMotion ? { duration: 0 } : SLIDE}
             onAnimationComplete={() => !open && setInFlow(false)}
             style={{ '--details-width': `${DETAILS_COLUMN_WIDTH.defaultWidth}px` } as CSSProperties}
-            className={cn('relative flex w-(--details-width) max-w-[45vw] shrink-0 flex-col border-l border-border bg-background will-change-transform', !inFlow && 'hidden')}
+            className={cn('relative flex w-(--details-width) max-w-[45vw] shrink-0 flex-col border-s border-border bg-background will-change-transform', !inFlow && 'hidden')}
         >
-            <SidePanelResizeHandle panelRef={columnRef} config={DETAILS_COLUMN_WIDTH} widthVar="--details-width" className="-left-2" />
+            <SidePanelResizeHandle panelRef={columnRef} config={DETAILS_COLUMN_WIDTH} widthVar="--details-width" className="-start-2" />
             {children}
         </motion.aside>
     )

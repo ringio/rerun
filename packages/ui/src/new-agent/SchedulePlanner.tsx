@@ -14,13 +14,14 @@ import { AppLogo } from './marks'
 
 // Three ways for the agent to start, one per block: the timing read in the description first and
 // ticked until another is picked, then the clock (two presets and a custom week), then on demand.
-// The time zone closes it, quiet, since every hour above depends on it. Picking the ticked option
-// again gives the timing back to the description.
-export function SchedulePlanner({ read, app, choice, onChoice }: { read: JobSchedule | null; app?: CatalogEntry; choice: ScheduleChoice; onChoice: (choice: ScheduleChoice) => void }) {
+// The time zone closes it, quiet, since every hour above depends on it: the workspace's when it has
+// one, the device's otherwise. Picking the ticked option again gives the timing back to the description.
+export function SchedulePlanner({ read, app, choice, onChoice, timeZone }: { read: JobSchedule | null; app?: CatalogEntry; choice: ScheduleChoice; onChoice: (choice: ScheduleChoice) => void; timeZone?: string | null }) {
     const t = useKitTranslations()
     const [lastCustom, setLastCustom] = useState(DEFAULT_CUSTOM)
     const custom = choice.kind === 'custom' ? choice : lastCustom
-    const timeZone = useTimeZone()
+    const deviceTimeZone = useTimeZone()
+    const zone = timeZone || deviceTimeZone
 
     function pick(next: ScheduleChoice, selected: boolean) {
         onChoice(selected ? DESCRIBED : next)
@@ -35,7 +36,7 @@ export function SchedulePlanner({ read, app, choice, onChoice }: { read: JobSche
         <div className="text-[13px]">
             {read && (
                 <>
-                    <button type="button" aria-pressed={choice.kind === 'described'} onClick={() => onChoice(DESCRIBED)} className={cn('flex w-full items-start gap-2.5 rounded-lg p-2 text-left transition-colors', choice.kind === 'described' ? 'bg-muted/60' : 'hover:bg-muted/40')}>
+                    <button type="button" aria-pressed={choice.kind === 'described'} onClick={() => onChoice(DESCRIBED)} className={cn('flex w-full items-start gap-2.5 rounded-lg p-2 text-start transition-colors', choice.kind === 'described' ? 'bg-muted/60' : 'hover:bg-muted/40')}>
                         {app ? <AppLogo app={app} className="mt-px" /> : <span className="size-4 shrink-0" />}
                         <span className="min-w-0 flex-1">
                             <span className="block leading-[18px] text-foreground">{read.label}</span>
@@ -58,8 +59,8 @@ export function SchedulePlanner({ read, app, choice, onChoice }: { read: JobSche
                     </Option>
                 )
             })}
-            <div className={cn('flex h-8 items-center gap-2.5 rounded-md pr-2 transition-colors', choice.kind === 'custom' ? 'bg-muted/60' : 'hover:bg-muted/40')}>
-                <button type="button" aria-pressed={choice.kind === 'custom'} onClick={() => pick(custom, choice.kind === 'custom')} className="flex h-full flex-1 items-center gap-2.5 pl-2 text-left">
+            <div className={cn('flex h-8 items-center gap-2.5 rounded-md pe-2 transition-colors', choice.kind === 'custom' ? 'bg-muted/60' : 'hover:bg-muted/40')}>
+                <button type="button" aria-pressed={choice.kind === 'custom'} onClick={() => pick(custom, choice.kind === 'custom')} className="flex h-full flex-1 items-center gap-2.5 ps-2 text-start">
                     <Tick selected={choice.kind === 'custom'} />
                     <span className="text-foreground/90">{t('newAgent.schedule.custom')}</span>
                 </button>
@@ -71,12 +72,12 @@ export function SchedulePlanner({ read, app, choice, onChoice }: { read: JobSche
                 {t('newAgent.schedule.onDemand')}
             </Option>
 
-            {timeZone && (
+            {zone && (
                 <>
                     <Divider />
                     <p className="flex h-7 items-center gap-2.5 px-2 text-xs text-muted-foreground/60">
                         <GlobeIcon className="size-4" />
-                        {[timeZone, timeZoneOffset(timeZone)].filter(Boolean).join(' · ')}
+                        {[zone, timeZoneOffset(zone)].filter(Boolean).join(' · ')}
                     </p>
                 </>
             )}
@@ -90,10 +91,10 @@ function Tick({ selected, icon }: { selected: boolean; icon?: ReactNode }) {
 
 function Option({ icon, aim, selected, detail, onClick, children }: { icon?: ReactNode; aim?: string; selected: boolean; detail: ReactNode; onClick: () => void; children: ReactNode }) {
     return (
-        <button type="button" data-aim={aim} aria-pressed={selected} onClick={onClick} className={cn('flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left transition-colors', selected ? 'bg-muted/60' : 'hover:bg-muted/40')}>
+        <button type="button" data-aim={aim} aria-pressed={selected} onClick={onClick} className={cn('flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-start transition-colors', selected ? 'bg-muted/60' : 'hover:bg-muted/40')}>
             <Tick selected={selected} icon={icon} />
             <span className="text-foreground/90">{children}</span>
-            <span className="ml-auto text-xs text-muted-foreground">{detail}</span>
+            <span className="ms-auto text-xs text-muted-foreground">{detail}</span>
         </button>
     )
 }

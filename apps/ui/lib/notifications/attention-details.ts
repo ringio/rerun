@@ -1,5 +1,6 @@
 import type { Json } from '@/app/api/database.types'
 import { chatErrorTitle, classifyChatError, stripErrorPrefix, type ChatErrorCopy } from '@/lib/chat-error'
+import { MEMBER_MENTIONED_EVENT } from '@/lib/notifications/mention'
 import { recipientReason, type NotificationReason } from '@/lib/notifications/routing'
 
 export type AttentionDetail = { engineSessionId: string | null; title: string; message: string | null; updatedAt: string | null; reason: NotificationReason | 'legacy' | null }
@@ -12,11 +13,11 @@ export const ATTENTION_NOTIFICATION_COLUMNS = ['agent_id', 'engine_session_id', 
 
 // A cron that called notify_user ends with a "Schedule … completed" a few seconds later: a finished run
 // never says what waits on the user, and taking it would bury the heads-up under the same line every time.
+// A teammate's mention is not the coworker's word either.
 export function attentionNotificationsFilter(sessions: AttentionSessionRow[]) {
     const engineSessionIds = sessions.flatMap(s => (s.engine_session_id ? [s.engine_session_id] : []))
-    // engine_session_id has no index: the agent_id filter is what lets the (agent_id, event) index narrow the scan.
     const agentIds = [...new Set(sessions.map(s => s.agent_id))]
-    return engineSessionIds.length ? { agent_id: { in: agentIds }, engine_session_id: { in: engineSessionIds }, kind: { neq: 'done' as const } } : null
+    return engineSessionIds.length ? { agent_id: { in: agentIds }, engine_session_id: { in: engineSessionIds }, kind: { neq: 'done' as const }, event: { neq: MEMBER_MENTIONED_EVENT } } : null
 }
 
 /**
@@ -41,7 +42,12 @@ export function attentionDetailsOf(sessions: AttentionSessionRow[], notification
 // The message of a failed run is `Schedule "<name>" failed: <provider error>`: every error row would open on the
 // same words. The row says what went wrong instead, in the chat's own words when it has some.
 export function errorHeadline(notification: { message: string; metadata: Json | null }, tErrors: ChatErrorCopy): string {
-    const metadata = notification.metadata as { error?: unknown } | null
-    const error = typeof metadata?.error === 'string' ? metadata.error : notification.message
+    const error = errorMessageOf(notification)
     return chatErrorTitle(classifyChatError(error), error, tErrors) ?? stripErrorPrefix(error)
+}
+
+// The provider's own error, which the chat's notices classify, rather than the line the notification opens on.
+export function errorMessageOf(notification: { message: string; metadata: Json | null }): string {
+    const metadata = notification.metadata as { error?: unknown } | null
+    return typeof metadata?.error === 'string' ? metadata.error : notification.message
 }

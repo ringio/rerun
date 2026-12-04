@@ -5,13 +5,17 @@ import { useTranslations } from 'use-intl'
 import { AppText } from '@/components/ui/AppText'
 import { CoworkerAvatar } from '@/components/ui/CoworkerAvatar'
 import { Icon, type IconName } from '@/components/ui/Icon'
-import { MenuItem, MenuToggle, NativeMenu, SubMenu } from '@/components/ui/NativeMenu'
+import { MenuItem, MenuSection, MenuToggle, NativeMenu, SubMenu } from '@/components/ui/NativeMenu'
 import { ProviderLogo } from '@/components/ui/ProviderLogo'
 import type { Coworker } from '@/mocks/data'
 import type { Model } from '@/mocks/models'
 import { ctaRelief } from '@/theme/relief'
+import { useModelConfirmation } from '@/data/model-confirmation'
 import { useTheme } from '@/theme/theme'
-import { spacing } from '@/theme/tokens'
+import { radius, spacing } from '@/theme/tokens'
+
+import { ConfirmingModelLabel } from './ConfirmingModelLabel'
+import { COMMAND_KEY, type MentionTrigger } from './mentions'
 
 export const CONTROL = 36
 
@@ -46,7 +50,10 @@ export function RoundButton({ symbol, label, onPress, tone = 'muted', disabled: 
     )
 }
 
-export function AttachMenu({ onPhotos, onCamera, onFiles, skills = [], onSkill, disabled = false }: { onPhotos: () => void; onCamera: () => void; onFiles: () => void; skills?: SkillSummary[]; onSkill?: (slug: string) => void; disabled?: boolean }) {
+const COMMAND_ICONS = { '@': 'users', '/': 'book', '#': 'monitor' } as const
+
+// `onSide`: the web's `/btw`, a quick question answered on the side while the coworker keeps working.
+export function AttachMenu({ onPhotos, onCamera, onFiles, skills = [], onSkill, commands, onSide, disabled = false }: { onPhotos: () => void; onCamera: () => void; onFiles: () => void; skills?: SkillSummary[]; onSkill?: (slug: string) => void; commands?: { triggers: readonly MentionTrigger[]; onPick: (trigger: MentionTrigger) => void }; onSide?: () => void; disabled?: boolean }) {
     const theme = useTheme()
     const t = useTranslations('mobileChat.composer')
     const trigger = (
@@ -71,19 +78,39 @@ export function AttachMenu({ onPhotos, onCamera, onFiles, skills = [], onSkill, 
                         ))}
                     </SubMenu>
                 )}
+                {onSide && (
+                    <MenuSection>
+                        <MenuItem label={t('commands.side.menuLabel')} subtitle={t('commands.side.description')} icon="message-circle-question-fill" onPress={onSide} />
+                    </MenuSection>
+                )}
+                {commands && commands.triggers.length > 0 && (
+                    <MenuSection>
+                        {commands.triggers.map(trigger => (
+                            <MenuItem key={trigger} label={t(`commands.${COMMAND_KEY[trigger]}.menuLabel`)} subtitle={t(`commands.${COMMAND_KEY[trigger]}.description`)} icon={COMMAND_ICONS[trigger]} onPress={() => commands.onPick(trigger)} />
+                        ))}
+                    </MenuSection>
+                )}
             </NativeMenu>
         </View>
     )
 }
 
-export function ModelChip({ model, onPress }: { model: Model; onPress: () => void }) {
+// `confirmation` names the coworker whose model the chip shows: a pick saved in the model sheet turns
+// the chip into "Default for Ava" for a moment.
+export function ModelChip({ model, onPress, confirmation }: { model: Model; onPress: () => void; confirmation?: { agentId: string; name: string } }) {
     const t = useTranslations('mobileChat.composer')
+    const doneLabel = t('defaultFor', { name: confirmation?.name ?? '' })
+    const confirming = useModelConfirmation(confirmation?.agentId, doneLabel)
     return (
-        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('modelLabel', { model: model.label })} hitSlop={6} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: CONTROL, paddingHorizontal: spacing.sm, flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
-            <ProviderLogo provider={model.provider} size={15} />
-            <AppText variant="callout" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1 }}>
-                {model.label}
-            </AppText>
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('modelLabel', { model: model.label })} hitSlop={6} style={({ pressed }) => ({ height: CONTROL, justifyContent: 'center', flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
+            <ConfirmingModelLabel confirmation={confirming} label={doneLabel} variant="callout" tinted style={{ height: 28, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                    <ProviderLogo provider={model.provider} size={15} />
+                    <AppText variant="callout" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1 }}>
+                        {model.label}
+                    </AppText>
+                </View>
+            </ConfirmingModelLabel>
         </Pressable>
     )
 }

@@ -10,17 +10,24 @@ import {
     patchAgent as enginePatchAgent,
     updateSchedule,
 } from '@/lib/engine/client'
+import { removeCoworkerSlackApps } from '@/lib/apps/slack/connections'
+import { followCoworkerInSlack } from '@/lib/apps/slack/profile'
 import type { EngineAgentConfigPatch } from '@/lib/engine/types'
+import { agentKindPolicy, FOREMAN_AGENT_ID, parseCoworkerLook, type CoworkerLook } from '@rerun/contracts'
 import { AGENT_SPAN, UNPLACED_COL, agentsOverlap, isPlaced } from '@/lib/board/iso'
 import type { GridPosition } from '@/lib/board/types'
+import { workspaceTimezoneFor } from '@/app/api/_services/agent-timezone.service'
 import { coworkerLanguageFor } from '@/app/api/_services/coworker-language.service'
+import { syncCoworkerBoxes } from '@/app/api/_services/coworker-box.service'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { selectMany, selectSingle } from '@/supabase/supabase-helpers'
+import { selectMany, selectMaybeSingle, selectSingle } from '@/supabase/supabase-helpers'
 import { sanitizeIdentifier } from '@/lib/utils'
 import { duplicateAgentName } from '@/lib/copy-name'
 import { PLAN_LIMIT_REASON, hasFreeAgentSlot } from './capacity.service'
 import { getSpaceConnection } from './space.service'
+import { getWorkspaceConnection } from './workspace-engine.service'
 import { AppError, failure, type ActionFailure } from '@/lib/i18n/action-error'
+import { emitCoworkerChange, emitCoworkerDeleted } from '@/lib/webhooks/hub-events'
 
 type CreateAgentParams = {
     name: string
@@ -39,6 +46,8 @@ type CreateAgentParams = {
     // Model, tool families and self-improvement flags to apply at creation rather than in a
     // follow-up patch, so an agent is never briefly live under settings nobody asked for.
     config?: Omit<EngineAgentConfigPatch, 'name' | 'displayName' | 'description'>
+    // The look it was dressed in while it was being made. Left out, its buddy is hashed from its id.
+    look?: CoworkerLook
     // Decided by a caller that creates several agents at once: the handle and the free slot are
     // read-then-write, and re-reading them per agent would hand two parallel creations the same one.
     handle?: string
@@ -105,6 +114,10 @@ export async function moveAgentToBox(agentId: string, spaceId: string, actor: Ac
     const { error } = await supabase.from('agents').update<Database['public']['Tables']['agents']['Update']>({ space_id: spaceId, col: position.col, row: position.row, sidebar_order: sidebarOrder ?? null }).eq('id', agentId)
     if (error) return { ok: false, error: `Failed to move agent: ${error.message}` }
 
+    // What it already added to the Brain stays filed under the Box it was in; what it adds next
+    // goes under this one.
+    await syncCoworkerBoxes(actor.workspaceId)
+    void emitCoworkerChange(agentId, 'coworker.updated', { fields: ['box'], box_id: spaceId })
     return { ok: true, position }
 }
 
@@ -123,10 +136,11 @@ function allocateHandle(displayName: string, taken: Set<string>): string {
 // The mention token / call_agent resolution key. Derived from the free display name, unique per
 // workspace (suffix _2, _3, … on collision), and kept equal to the engine's config.name so
 // @mentions resolve on the engine. Workspace-wide rather than per Box, because every Box of a
-// workspace now runs on the same engine, where one name means one agent.
+// workspace now runs on the same engine, where one name means one agent. `foreman` is always taken:
+// the Chief of Staff is mentioned by its fixed id, which its row does not carry as a handle.
 export async function deriveUniqueHandle(supabase: ReturnType<typeof createServiceRoleClient>, workspaceId: number, displayName: string, excludeAgentId?: string): Promise<string> {
     const { data } = await selectMany(supabase, 'agents', ['id', 'handle'] as const, { workspace_id: workspaceId })
-    const taken = new Set((data ?? []).filter(a => a.id !== excludeAgentId && a.handle).map(a => a.handle as string))
+    const taken = new Set([FOREMAN_AGENT_ID, ...(data ?? []).filter(a => a.id !== excludeAgentId && a.handle).map(a => a.handle as string)])
     return allocateHandle(displayName, taken)
 }
 
@@ -135,7 +149,7 @@ export async function deriveUniqueHandle(supabase: ReturnType<typeof createServi
 // yet.
 export async function deriveUniqueHandles(supabase: ReturnType<typeof createServiceRoleClient>, workspaceId: number, displayNames: string[]): Promise<string[]> {
     const { data } = await selectMany(supabase, 'agents', ['handle'] as const, { workspace_id: workspaceId })
-    const taken = new Set((data ?? []).filter(a => a.handle).map(a => a.handle as string))
+    const taken = new Set([FOREMAN_AGENT_ID, ...(data ?? []).filter(a => a.handle).map(a => a.handle as string)])
     return displayNames.map(displayName => {
         const handle = allocateHandle(displayName, taken)
         taken.add(handle)
@@ -144,7 +158,7 @@ export async function deriveUniqueHandles(supabase: ReturnType<typeof createServ
 }
 
 export async function createAgent(params: CreateAgentParams) {
-    const { name, description, soulMd, installMd, workspaceId, spaceId, position, config } = params
+    const { name, description, soulMd, installMd, workspaceId, spaceId, position, config, look } = params
 
     if (!name || !workspaceId || !spaceId) {
         throw new Error('name, workspaceId and spaceId are required')
@@ -163,9 +177,9 @@ export async function createAgent(params: CreateAgentParams) {
     // returns its canonical id. We mirror only what the grid UI needs. The engine
     // stores the handle as config.name (mention/resolution key); the free display
     // name goes to displayName (used in the SOUL prompt).
-    const language = config?.language ?? (await coworkerLanguageFor(supabase, workspaceId))
+    const [language, timezone] = await Promise.all([config?.language ?? coworkerLanguageFor(supabase, workspaceId), config?.timezone ?? workspaceTimezoneFor(supabase, workspaceId)])
     const detail = await engineCreateAgent(conn, {
-        config: { ...config, name: handle, displayName: name, description: description || undefined, enabled, ...(language ? { language } : {}) },
+        config: { ...config, name: handle, displayName: name, description: description || undefined, enabled, ...(language ? { language } : {}), ...(timezone ? { timezone } : {}) },
         soul: soulMd || undefined,
         install: installMd || undefined,
     })
@@ -184,6 +198,7 @@ export async function createAgent(params: CreateAgentParams) {
             row: cell ? cell.row : UNPLACED_COL,
             disabled_at: enabled ? null : new Date().toISOString(),
             disabled_reason: enabled ? null : PLAN_LIMIT_REASON,
+            look: look ?? null,
         })
         .select()
         .single()
@@ -194,6 +209,8 @@ export async function createAgent(params: CreateAgentParams) {
         throw new Error(`Failed to persist agent: ${error?.message ?? 'unknown error'}`)
     }
 
+    await syncCoworkerBoxes(workspaceId)
+    void emitCoworkerChange(agent.id, 'coworker.created', { how: 'built', enabled })
     return agent
 }
 
@@ -227,8 +244,9 @@ export async function importAgent(params: ImportAgentParams) {
     const imported = await importAgentArchive(conn, archive, handle, name)
     // The archive carries its own config, so unlike createAgent the flag has to be applied after
     // the unpack rather than passed into it.
-    // The archive may carry the language of the workspace it was captured in: this one's replaces it.
-    await enginePatchAgent(conn, imported.id, { ...(enabled ? {} : { enabled: false }), language: await coworkerLanguageFor(supabase, workspaceId) })
+    // The archive may carry the language and the time zone of the workspace it was captured in: this one's replace them.
+    const [language, timezone] = await Promise.all([coworkerLanguageFor(supabase, workspaceId), workspaceTimezoneFor(supabase, workspaceId)])
+    await enginePatchAgent(conn, imported.id, { ...(enabled ? {} : { enabled: false }), language, timezone })
 
     const cell = position ?? (await findFreeCellInSpace(supabase, spaceId))
     const { data: agent, error } = await supabase
@@ -258,6 +276,8 @@ export async function importAgent(params: ImportAgentParams) {
     // not start firing them.
     if (!enabled) await pauseAgentSchedules(agent.id).catch(err => console.error('[activation] failed to pause the schedules of an imported agent', agent.id, err))
 
+    await syncCoworkerBoxes(workspaceId)
+    void emitCoworkerChange(agent.id, 'coworker.created', { how: templateId ? 'template' : 'imported', template_id: templateId ?? null, enabled })
     return { agent, imported }
 }
 
@@ -344,6 +364,7 @@ export async function duplicateAgent(params: DuplicateAgentParams): Promise<Dupl
     // on them, same rule as an import.
     if (!enabled) await pauseAgentSchedules(agent.id).catch(err => console.error('[activation] failed to pause the schedules of a duplicated agent', agent.id, err))
 
+    void emitCoworkerChange(agent.id, 'coworker.created', { how: 'duplicated', duplicated_from: agentRowId, enabled })
     return { agent, schedules: copy.schedules, triggers: copy.triggers }
 }
 
@@ -359,10 +380,10 @@ export async function duplicateAgent(params: DuplicateAgentParams): Promise<Dupl
 // whatever the user had switched off themselves switched off.
 export async function pauseAgentSchedules(id: string): Promise<void> {
     const supabase = createServiceRoleClient()
-    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'space_id'] as const, { id })
+    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'workspace_id'] as const, { id })
     if (!agent?.engine_agent_id) return
 
-    const conn = await getSpaceConnection(agent.space_id)
+    const conn = await getWorkspaceConnection(agent.workspace_id)
     const schedules = await listSchedules(conn, agent.engine_agent_id)
     const paused: string[] = []
 
@@ -376,10 +397,10 @@ export async function pauseAgentSchedules(id: string): Promise<void> {
 
 export async function resumeAgentSchedules(id: string): Promise<void> {
     const supabase = createServiceRoleClient()
-    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'space_id', 'disabled_schedule_slugs'] as const, { id })
+    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'workspace_id', 'disabled_schedule_slugs'] as const, { id })
     if (!agent?.engine_agent_id || agent.disabled_schedule_slugs.length === 0) return
 
-    const conn = await getSpaceConnection(agent.space_id)
+    const conn = await getWorkspaceConnection(agent.workspace_id)
     for (const slug of agent.disabled_schedule_slugs) {
         await updateSchedule(conn, agent.engine_agent_id, slug, { enabled: true })
     }
@@ -394,45 +415,61 @@ export async function resumeAgentSchedules(id: string): Promise<void> {
 // would be offered in the UI while call_agent still only answers to the old one.
 export async function renameAgent(id: string, newName: string) {
     const supabase = createServiceRoleClient()
-    const { data: agent } = await selectSingle(supabase, 'agents', ['workspace_id', 'space_id', 'engine_agent_id', 'handle'] as const, { id })
-    if (!agent) throw new AppError(COWORKER_NOT_FOUND)
+    const { data: agent } = await selectSingle(supabase, 'agents', ['workspace_id', 'kind', 'engine_agent_id', 'handle'] as const, { id })
+    if (!agent || !agentKindPolicy(agent.kind).soulEditable) throw new AppError(COWORKER_NOT_FOUND)
 
     const handle = await deriveUniqueHandle(supabase, agent.workspace_id, newName, id)
     if (agent.engine_agent_id) {
-        const conn = await getSpaceConnection(agent.space_id)
+        const conn = await getWorkspaceConnection(agent.workspace_id)
         await enginePatchAgent(conn, agent.engine_agent_id, { name: handle, displayName: newName })
     }
 
     const { error } = await supabase.from('agents').update<Database['public']['Tables']['agents']['Update']>({ name: newName, handle }).eq('id', id)
     if (error) throw new Error(`Failed to rename agent: ${error.message}`)
+    void emitCoworkerChange(id, 'coworker.updated', { fields: handle !== agent.handle ? ['name', 'handle'] : ['name'], handle })
+    await followCoworkerInSlack(supabase, id, { profile: true }).catch(err => console.warn('[apps:slack] the Slack app keeps the old name for now', err instanceof Error ? err.message : err))
 
     return { name: newName, handle, handleChanged: handle !== agent.handle }
+}
+
+// Null gives the buddy back the look hashed from its id.
+export async function setAgentLook(id: string, look: CoworkerLook | null) {
+    const supabase = createServiceRoleClient()
+    const { error } = await supabase.from('agents').update<Database['public']['Tables']['agents']['Update']>({ look }).eq('id', id)
+    if (error) throw new Error(`Failed to set the look of agent: ${error.message}`)
+    await followCoworkerInSlack(supabase, id, { look: true }).catch(err => console.warn('[apps:slack] the Slack icon keeps the old look for now', err instanceof Error ? err.message : err))
+}
+
+export async function readAgentLook(id: string): Promise<CoworkerLook | null> {
+    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'agents', ['look'] as const, { id })
+    return parseCoworkerLook(data?.look)
 }
 
 // A handle that no longer follows the name, set on purpose. The engine rewrites the `@oldHandle`
 // references the same way it does for a rename.
 export async function changeAgentHandle(id: string, requestedHandle: string) {
     const supabase = createServiceRoleClient()
-    const { data: agent } = await selectSingle(supabase, 'agents', ['workspace_id', 'space_id', 'engine_agent_id', 'name', 'handle'] as const, { id })
-    if (!agent) throw new AppError(COWORKER_NOT_FOUND)
+    const { data: agent } = await selectSingle(supabase, 'agents', ['workspace_id', 'kind', 'engine_agent_id', 'name', 'handle'] as const, { id })
+    if (!agent || !agentKindPolicy(agent.kind).soulEditable) throw new AppError(COWORKER_NOT_FOUND)
 
     const handle = sanitizeIdentifier(requestedHandle).replace(/^_+|_+$/g, '')
     if (!handle) throw new AppError('handleUnusable', { handle: requestedHandle })
 
     if (handle !== agent.handle) {
         const { data: siblings } = await selectMany(supabase, 'agents', ['id', 'handle'] as const, { workspace_id: agent.workspace_id })
-        if ((siblings ?? []).some(sibling => sibling.id !== id && sibling.handle === handle)) {
+        if (handle === FOREMAN_AGENT_ID || (siblings ?? []).some(sibling => sibling.id !== id && sibling.handle === handle)) {
             throw new AppError('handleTaken', { handle })
         }
     }
 
     if (agent.engine_agent_id) {
-        const conn = await getSpaceConnection(agent.space_id)
+        const conn = await getWorkspaceConnection(agent.workspace_id)
         await enginePatchAgent(conn, agent.engine_agent_id, { name: handle })
     }
 
     const { error } = await supabase.from('agents').update<Database['public']['Tables']['agents']['Update']>({ handle }).eq('id', id)
     if (error) throw new Error(`Failed to change the handle: ${error.message}`)
+    void emitCoworkerChange(id, 'coworker.updated', { fields: ['handle'], handle })
 
     return { name: agent.name, handle }
 }
@@ -440,18 +477,21 @@ export async function changeAgentHandle(id: string, requestedHandle: string) {
 export async function deleteAgent(id: string) {
     const supabase = createServiceRoleClient()
 
-    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'space_id'] as const, { id })
+    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'workspace_id', 'kind', 'name'] as const, { id })
 
-    if (!agent) {
+    if (!agent || !agentKindPolicy(agent.kind).deletable) {
         throw new AppError(COWORKER_NOT_FOUND)
     }
 
+    await removeCoworkerSlackApps(supabase, agent.workspace_id, id).catch(err => console.warn('[apps:slack] could not take the coworker out of Slack', err))
+
     if (agent.engine_agent_id) {
-        const conn = await getSpaceConnection(agent.space_id)
+        const conn = await getWorkspaceConnection(agent.workspace_id)
         await engineDeleteAgent(conn, agent.engine_agent_id).catch(() => {})
     }
 
     await supabase.from('agents').delete().eq('id', id)
+    void emitCoworkerDeleted(agent.workspace_id, { id, name: agent.name })
 
     return { success: true }
 }

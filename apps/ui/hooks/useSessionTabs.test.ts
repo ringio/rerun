@@ -1,6 +1,13 @@
+import { MAX_OPEN_CHATS } from '@rerun/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { adoptGeneralId, loadFromStorage, MAX_REMEMBERED_TABS, remember, saveToStorage, type SessionTab } from '@/hooks/useSessionTabs'
+import { adoptGeneralId, loadFromStorage, remember, saveToStorage, wasOpenedHere, type SessionTab } from '@/hooks/useSessionTabs'
+
+// The suite runs in a bare Node environment: the storage is a map standing in for the browser's.
+beforeEach(() => {
+    const store = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), clear: () => store.clear() })
+})
 
 function tab(n: number): SessionTab {
     return { uid: `uid-${n}`, id: `session-${n}`, title: `Conversation ${n}` }
@@ -13,40 +20,34 @@ describe('remember', () => {
     })
 
     it('forgets the oldest tabs and follows the active one, appended last', () => {
-        const tabs = Array.from({ length: MAX_REMEMBERED_TABS + 3 }, (_, i) => tab(i))
+        const tabs = Array.from({ length: MAX_OPEN_CHATS + 3 }, (_, i) => tab(i))
         const kept = remember({ tabs, activeIndex: tabs.length - 1 })
-        expect(kept.tabs).toHaveLength(MAX_REMEMBERED_TABS)
+        expect(kept.tabs).toHaveLength(MAX_OPEN_CHATS)
         expect(kept.tabs[0]).toBe(tabs[3])
         expect(kept.tabs[kept.activeIndex]).toBe(tabs[tabs.length - 1])
     })
 
     it('keeps an old active tab ahead of the newest ones', () => {
-        const tabs = Array.from({ length: MAX_REMEMBERED_TABS + 3 }, (_, i) => tab(i))
+        const tabs = Array.from({ length: MAX_OPEN_CHATS + 3 }, (_, i) => tab(i))
         const kept = remember({ tabs, activeIndex: 1 })
-        expect(kept.tabs).toHaveLength(MAX_REMEMBERED_TABS)
+        expect(kept.tabs).toHaveLength(MAX_OPEN_CHATS)
         expect(kept.tabs[kept.activeIndex]).toBe(tabs[1])
         expect(kept.tabs.at(-1)).toBe(tabs[tabs.length - 1])
     })
 })
 
 describe('General', () => {
-    // The suite runs in a bare Node environment: the storage is a map standing in for the browser's.
-    beforeEach(() => {
-        const store = new Map<string, string>()
-        vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), clear: () => store.clear() })
-    })
-
     const general: SessionTab = { uid: 'general:a1', id: null, title: 'General', kind: 'general' }
 
     it('keeps General in front of the threads the ceiling trims, and never counts it', () => {
-        const threads = Array.from({ length: MAX_REMEMBERED_TABS + 2 }, (_, i) => tab(i))
+        const threads = Array.from({ length: MAX_OPEN_CHATS + 2 }, (_, i) => tab(i))
         const kept = remember({ tabs: [general, ...threads], activeIndex: 0 })
         expect(kept.tabs[0]).toBe(general)
-        expect(kept.tabs).toHaveLength(MAX_REMEMBERED_TABS + 1)
+        expect(kept.tabs).toHaveLength(MAX_OPEN_CHATS + 1)
         expect(kept.tabs.at(-1)).toBe(threads.at(-1))
         expect(kept.activeIndex).toBe(0)
 
-        const full = { tabs: [general, ...threads.slice(0, MAX_REMEMBERED_TABS)], activeIndex: 3 }
+        const full = { tabs: [general, ...threads.slice(0, MAX_OPEN_CHATS)], activeIndex: 3 }
         expect(remember(full)).toBe(full)
     })
 
@@ -77,5 +78,30 @@ describe('General', () => {
         expect(stored.tabs.map((t: SessionTab) => t.id)).toEqual(['session-1'])
         expect(stored.pinned).toBe('general')
         expect(loadFromStorage('a1')?.activeIndex).toBe(1)
+    })
+})
+
+describe('wasOpenedHere', () => {
+    const general: SessionTab = { uid: 'general:a1', id: null, title: 'General', kind: 'general' }
+
+    it('is false for a coworker whose chat never opened in this browser', () => {
+        expect(wasOpenedHere('a1')).toBe(false)
+    })
+
+    it('is true once its tabs were saved, on General alone or on a thread', () => {
+        saveToStorage('a1', { tabs: [general], activeIndex: 0 })
+        saveToStorage('a2', { tabs: [general, tab(1)], activeIndex: 1 })
+        expect(wasOpenedHere('a1')).toBe(true)
+        expect(wasOpenedHere('a2')).toBe(true)
+        expect(wasOpenedHere('a3')).toBe(false)
+    })
+
+    it('is false when the storage cannot be read', () => {
+        vi.stubGlobal('localStorage', {
+            getItem: () => {
+                throw new Error('denied')
+            },
+        })
+        expect(wasOpenedHere('a1')).toBe(false)
     })
 })

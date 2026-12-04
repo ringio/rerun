@@ -2,7 +2,7 @@
 
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
-import { supportsForemanFiles } from '@/lib/engine/client'
+import { supportsForemanAgent, supportsForemanCoworker, supportsForemanFiles } from '@/lib/engine/client'
 import { FOREMAN_FILES_BUCKET, foremanFileKey } from '@/lib/foreman/files'
 import { readForemanFile } from '@/lib/foreman/read-attachment'
 import { removePrivateFiles } from '@/lib/storage/private'
@@ -29,5 +29,18 @@ export async function foremanEngineFilesAction(): Promise<boolean> {
         return await supportsForemanFiles(await getWorkspaceConnection(ctx.workspace.id))
     } catch {
         return false
+    }
+}
+
+// What the workspace's machine opens on the Chief of Staff's card: its own things (`card`), and the
+// screens of a coworker's card besides (`agent`: its activity and its settings).
+export async function foremanCoworkerAction(): Promise<{ card: boolean; agent: boolean }> {
+    try {
+        const ctx = await requireWorkspaceContext()
+        const conn = await getWorkspaceConnection(ctx.workspace.id)
+        const [card, agent] = await Promise.all([supportsForemanCoworker(conn), supportsForemanAgent(conn)])
+        return { card, agent }
+    } catch {
+        return { card: false, agent: false }
     }
 }

@@ -76,6 +76,35 @@ describe('connection registry', () => {
         expect(all.find(c => c.id === 'a')).toBe(a)
     })
 
+    it('hands the same instance to first reads that arrive together, as the boot list and the scheduler do', async () => {
+        await connection('a')
+        const [first, second, all] = await Promise.all([getConnection('a'), getConnection('a'), listConnections()])
+        expect(second).toBe(first)
+        expect(all.find(c => c.id === 'a')).toBe(first)
+        expect(await getConnection('a')).toBe(first)
+    })
+
+    it('reads a connection again once a failed read is fixed on disk', async () => {
+        await mkdir(connectionDir('a'), { recursive: true })
+        await writeFile(connectionConfigPath('a'), '{ not json')
+        await writeFile(connectionEnvPath('a'), '')
+        await expect(getConnection('a')).rejects.toThrow()
+
+        await connection('a', 'ANTHROPIC_API_KEY=fixed')
+        expect((await getConnection('a')).env.ANTHROPIC_API_KEY).toBe('fixed')
+    })
+
+    it('leaves out a connection it cannot read, for a provider a newer engine knows, instead of failing the list', async () => {
+        await connection('a')
+        await mkdir(connectionDir('b'), { recursive: true })
+        await writeFile(connectionConfigPath('b'), JSON.stringify({ name: 'b', provider: 'from-the-future', models: [], createdAt: '2026-01-01' }))
+        await writeFile(connectionEnvPath('b'), '')
+
+        expect((await listConnections()).map(c => c.id)).toEqual(['a'])
+        expect(await findConnection('b')).toBeNull()
+        await expect(getConnection('b')).rejects.toThrow()
+    })
+
     it('drops every cached agent when a connection is unloaded', async () => {
         await mkdir(agentDir('holder'), { recursive: true })
         await writeAgentConfig('holder', agentConfigSchema.parse({ name: 'holder' }))

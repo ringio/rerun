@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl'
 
 import { useSignInFlow } from '@/components/auth/SignInFlow'
 import { signInWithApple } from '@/auth/apple'
+import { passkeyDomain, signInWithPasskeyAlone } from '@/auth/second-step'
 import { signInWithGoogle } from '@/auth/google'
 import { sendEmailCode, sendPhoneCode, SignInError } from '@/auth/sign-in'
 import { track } from '@/lib/analytics'
@@ -16,7 +17,7 @@ export function useChannelLabel(): (channel: PhoneChannel) => string {
     return channel => t(SEND_BY_KEYS[channel])
 }
 
-const REASON_KEYS = { network: 'errors.offline', session: 'errors.session', apple: 'errors.apple', google: 'errors.google' } as const
+const REASON_KEYS = { network: 'errors.offline', generic: 'errors.generic', session: 'errors.session', apple: 'errors.apple', google: 'errors.google' } as const
 
 // The sentence of a failed sign-in in the app's language. A refusal of the hub the app has no sentence
 // for yet keeps the hub's own words.
@@ -118,4 +119,32 @@ export function useOAuthSignIn() {
     }
 
     return { continueWith, signingIn, error }
+}
+
+// A passkey alone opens an account with two-step verification, both steps at once. Offered only where
+// this build may use passkeys (Rerun Cloud's hubs, with the native module): elsewhere nothing shows.
+export function usePasskeySignIn() {
+    const { setThinking } = useSignInFlow()
+    const t = useTranslations('mobileAuth')
+    const [offered] = useState(() => passkeyDomain() !== null)
+    const [signingIn, setSigningIn] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+
+    const signIn = async () => {
+        if (signingIn) return
+        setSigningIn(true)
+        setThinking(true)
+        setError(null)
+        try {
+            const outcome = await signInWithPasskeyAlone()
+            if (outcome === 'refused') setError(t('errors.passkey.refused'))
+            else if (outcome === 'too_many') setError(t('errors.passkey.too_many'))
+            else if (outcome === 'failed') setError(t('errors.generic'))
+        } finally {
+            setSigningIn(false)
+            setThinking(false)
+        }
+    }
+
+    return { offered, signIn, signingIn, error }
 }

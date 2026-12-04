@@ -2,13 +2,13 @@
     "menu": {
         "label": "Apps"
     },
-    "linkedToRerun": "{provider} relié à Rerun",
+    "linkedToRerun": "{provider} relié à {brand}",
     "slotPrice": {
         "monthly": "{price}/mois",
         "yearly": "{price}/an"
     },
     "blocked": {
-        "notSubscribed": "Abonnez-vous d’abord à Rerun",
+        "notSubscribed": "Abonnez-vous d’abord à {brand}",
         "paused": "Votre workspace est en pause",
         "trialSlot": "Un essai comprend un seul emplacement {provider}. Passez à un plan supérieur pour en ajouter.",
         "lifetimeTrialSlot": "Votre essai gratuit inclut un seul emplacement {provider}. Ajoutez-en d’autres une fois l’essai terminé.",
@@ -47,6 +47,12 @@
         },
         "lifetimeSlot": {
             "detail": "Facturé chaque mois, à part de votre plan à vie"
+        },
+        "perCoworker": {
+            "subscriberTrial": "Puis {price} par coworker, facturé avec votre plan",
+            "workspaceTrial": "Puis {price} par coworker, facturé avec votre plan",
+            "lifetimeTrial": "Puis {price} par coworker, facturé chaque mois",
+            "buySlot": "{price} par coworker"
         }
     },
     "connectHint": {
@@ -69,7 +75,8 @@
     "presentation": {
         "pitch": {
             "linkedin": "Vos coworkers prospectent depuis votre compte LinkedIn. Ils écrivent, se connectent et relancent pour vous.",
-            "whatsapp": "Vos coworkers répondent depuis votre numéro WhatsApp. Ils lisent la conversation, répondent et relancent pour vous."
+            "whatsapp": "Vos coworkers répondent depuis votre numéro WhatsApp. Ils lisent la conversation, répondent et relancent pour vous.",
+            "slack": "Vos coworkers rejoignent votre Slack sous leur propre nom. Tout le monde peut les mentionner ou leur envoyer un message direct."
         },
         "capabilities": {
             "linkedinMessages": {
@@ -95,6 +102,18 @@
             "whatsappCareful": {
                 "title": "Prudent avec votre numéro",
                 "text": "Reste dans les limites quotidiennes de WhatsApp et n’écrit jamais à des inconnus."
+            },
+            "slackProfile": {
+                "title": "Leur propre profil",
+                "text": "Chaque coworker est une app de votre Slack, avec son nom et son visage."
+            },
+            "slackThreads": {
+                "title": "Répond dans le fil",
+                "text": "Une mention ou un message direct lance le coworker, la réponse arrive dans le même fil."
+            },
+            "slackApprovals": {
+                "title": "Questions en boutons",
+                "text": "Validations et questions arrivent en boutons, la conversation est aussi dans {brand}."
             }
         }
     },
@@ -104,9 +123,11 @@
         "freeSlotHint": {
             "subscriberTrial": "Connectez un compte, gratuit pendant {days} jours",
             "workspaceTrial": "Connectez un compte, 0 $ pendant votre essai",
-            "default": "Connectez un compte {provider} pour le remplir"
+            "default": "Connectez un compte {provider} pour le remplir",
+            "slack": "Ajoutez un coworker à Slack pour le remplir"
         },
         "addAnother": "Ajouter un autre compte",
+        "addAnotherCoworker": "Ajouter un autre coworker",
         "addAnotherHint": "Ajoute un emplacement à {price} à votre plan",
         "addAnotherHintLifetime": "Ajoute un emplacement à {price}",
         "status": {
@@ -122,11 +143,17 @@
             "rateLimited": "Au repos pour la journée, {provider} lui a demandé de ralentir",
             "unpaid": "Son emplacement n’est pas payé",
             "unused": "Aucun coworker ne l’utilise encore. Choisissez-le dans les Services d’un coworker.",
-            "usedBy": "Utilisé par {names}"
+            "usedBy": "Utilisé par {names}",
+            "slackIn": "Dans Slack",
+            "slackWaiting": "En attente d’autorisation dans Slack",
+            "slackRemoved": "Retiré de Slack, autorisez-le à nouveau"
         },
         "defaultName": "Compte {provider}",
         "reconnect": "Reconnecter",
+        "resume": "Réactiver",
         "disconnectLabel": "Déconnecter {name}",
+        "routing": "Qui répond sur {name}",
+        "routingTooltip": "Qui répond",
         "disconnectTitle": "Déconnecter {name} ?",
         "disconnectDescription": "Ses coworkers perdent leurs outils {provider} immédiatement. L’emplacement reste sur votre plan jusqu’à ce que vous le retiriez dans Facturation.",
         "disconnectDescriptionLifetime": "Ses coworkers perdent aussitôt leurs outils {provider}. L’emplacement reste à vous jusqu’à ce que vous le rendiez ici.",
@@ -140,6 +167,7 @@
         "connectedIcon": "{provider} connecté",
         "title": "{app} est activé",
         "body": "<b>{label}</b> est connecté. Choisissez-le dans les Services d’un coworker pour le mettre au travail.",
+        "bodySlack": "<b>{label}</b> est dans votre Slack. Envoyez-lui un DM, ou invitez-le dans un canal et mentionnez-le.",
         "yourAccount": "Votre compte",
         "done": "Terminé"
     },
@@ -158,7 +186,7 @@
         "signInFromHelp": "LinkedIn fait confiance à une connexion depuis le pays où vous travaillez d’habitude.",
         "searchCountry": "Rechercher un pays",
         "noCountry": "Aucun pays trouvé",
-        "neverStored": "Rerun ne conserve jamais votre mot de passe ni votre cookie.",
+        "neverStored": "{brand} ne conserve jamais votre mot de passe ni votre cookie.",
         "connect": "Connecter",
         "approval": {
             "figureLabel": "Un téléphone affichant la demande de connexion, sa touche d’approbation allumée",
@@ -192,7 +220,7 @@
                 "qr": "Scanner un QR code",
                 "code": "Saisir un code"
             },
-            "linkedDevice": "Rerun se connecte comme appareil lié, comme WhatsApp Web. Votre téléphone continue de fonctionner normalement.",
+            "linkedDevice": "{brand} se connecte comme appareil lié, comme WhatsApp Web. Votre téléphone continue de fonctionner normalement.",
             "submit": "Obtenir le code"
         },
         "link": {

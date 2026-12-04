@@ -1,7 +1,8 @@
 'use client'
 
 import { useErrorText, type Refusal } from '@/hooks/useErrorText'
-import type { DesktopApp, DesktopViewMode } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, type DesktopApp, type DesktopViewMode } from '@rerun/contracts'
+import { useIsMobile } from '@rerun/ui/primitives/use-is-mobile'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -9,13 +10,18 @@ import { toast } from 'sonner'
 import { finishTakeoverAction, launchDesktopAppAction, openDesktopAction, startTakeoverAction } from '@/app/api/_actions/desktop.actions'
 import { DesktopNotch } from '@/components/desktop/DesktopNotch'
 import { DesktopScreenLoader } from '@/components/desktop/DesktopScreenLoader'
+import { DesktopTypingBar } from '@/components/desktop/DesktopTypingBar'
 import { DesktopViewer, type DesktopViewerHandle } from '@/components/desktop/DesktopViewer'
 import { DesktopDialog } from '@/components/dialogs/DesktopDialog'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { MonitorIcon } from '@/lib/icons'
+import { useForemanName } from '@/hooks/useForemanName'
 import { useBoardStore } from '@/stores/board.store'
 import { useDesktopStore, type TakeoverTarget } from '@/stores/desktop.store'
+
+// Any touch screen, a tablet in desktop mode included: it announces a computer and a wide window.
+const TOUCH_QUERY = '(pointer: coarse)'
 
 type Screen = { status: 'loading' } | { status: 'live'; socketUrl: string; dock: boolean } | { status: 'error'; refusal: Refusal } | { status: 'disconnected' }
 
@@ -31,17 +37,20 @@ async function connect(agentId: string, takeover: TakeoverTarget | null): Promis
 }
 
 // The screen of the agent whose sheet is open, in a dialog to drive it. Watching it happens in that
-// agent's chat. It follows the sheet: another agent, or no sheet at all, closes it.
+// agent's chat. It follows the sheet: another agent, or no sheet at all, closes it. The Chief of
+// Staff has no sheet: its screen is opened from its column and stays until it is closed.
 export function AgentDesktopView() {
     const t = useTranslations('desktop.session')
+    const foremanName = useTranslations('workspaceView.foreman')('name', useForemanName())
     const agentId = useDesktopStore(s => s.agentId)
     const takeover = useDesktopStore(s => s.takeover)
     const close = useDesktopStore(s => s.close)
     const selectedAgentId = useBoardStore(s => s.selectedAgentId)
-    const agentName = useBoardStore(s => s.agents.find(agent => agent.id === agentId)?.name)
+    const coworkerName = useBoardStore(s => s.agents.find(agent => agent.id === agentId)?.name)
+    const agentName = agentId === FOREMAN_AGENT_ID ? foremanName : coworkerName
 
     useEffect(() => {
-        if (agentId && selectedAgentId !== agentId) close()
+        if (agentId && agentId !== FOREMAN_AGENT_ID && selectedAgentId !== agentId) close()
     }, [agentId, selectedAgentId, close])
 
     return (
@@ -66,6 +75,7 @@ function DesktopSession({ agentId, takeover }: { agentId: string; takeover: Take
     const [busy, setBusy] = useState(false)
     const [browsing, setBrowsing] = useState(false)
     const viewerRef = useRef<DesktopViewerHandle>(null)
+    const touch = useIsMobile(TOUCH_QUERY)
     // Two clicks on Done would hand the browser back twice, and resume the run twice.
     const finishingRef = useRef(false)
     const browsingRef = useRef(false)
@@ -138,6 +148,7 @@ function DesktopSession({ agentId, takeover }: { agentId: string; takeover: Take
             {screen.status === 'live' && <DesktopViewer ref={viewerRef} socketUrl={screen.socketUrl} onDisconnect={onDisconnect} />}
             {screen.status === 'error' && <EmptyState icon={MonitorIcon} title={t('screen.unavailable')} description={errorText(screen.refusal)} action={<RetryButton onClick={() => void reconnect()} label={t('session.tryAgain')} />} />}
             {screen.status === 'disconnected' && <EmptyState icon={MonitorIcon} title={t('screen.wentAway')} description={t('session.disconnectedDescription')} action={<RetryButton onClick={() => void reconnect()} label={t('session.reconnect')} />} />}
+            {touch && live && <DesktopTypingBar disabled={busy} onType={text => viewerRef.current?.type(text)} onKey={(keysym, code) => viewerRef.current?.key(keysym, code)} />}
             <DesktopNotch
                 launchers={screen.status === 'live' && !screen.dock}
                 browsing={browsing}

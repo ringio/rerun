@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "이동",
+        "moveChat": "대화 이동",
+        "position": {
+            "dockLeft": "왼쪽에 고정",
+            "dockRight": "오른쪽에 고정",
+            "float": "띄우기"
+        },
+        "newConversation": "새 대화",
+        "conversations": "대화"
+    },
+    "threads": {
+        "general": "일반",
+        "back": "일반으로 돌아가기",
+        "untitled": "새 대화"
+    },
+    "history": {
+        "title": "대화",
+        "close": "닫기",
+        "empty": "아직 스레드가 없어요.",
+        "moreForGeneral": "일반 더보기",
+        "clear": "대화 비우기",
+        "clearEmpty": "아직 비울 내용이 없어요",
+        "clearBusy": "답변이 끝날 때까지 기다려 주세요",
+        "clearOutdated": "일반을 비우려면 이 워크스페이스의 머신을 업데이트하세요.",
+        "cleared": "일반을 비웠어요",
+        "clearConfirm": {
+            "title": "일반을 비울까요?",
+            "description": "일반의 모든 메시지가 나와 {named, select, yes {{name}} other {Chief of Staff}}에게서 영구적으로 삭제돼요. 스레드는 그대로 남아요.",
+            "confirm": "비우기"
+        }
+    },
+    "resize": "대화 크기 조절",
+    "dock": {
+        "tooltip": "{named, select, yes {검색하거나 {name}에게 묻기} other {검색하거나 Chief of Staff에게 묻기}} <key>{shortcut}</key>",
+        "failedReply": "이 요청에서 문제가 발생했어요."
+    },
+    "nudge": {
+        "approval": "승인이 필요해요",
+        "question": "답변이 필요해요",
+        "more": "+{count}개 더",
+        "review": "검토",
+        "answer": "답하기",
+        "later": "나중에"
+    },
+    "reply": {
+        "open": "대화 열기",
+        "dismiss": "닫기"
+    },
+    "voice": {
+        "listening": "듣는 중 · Space를 떼면 보내요",
+        "transcribing": "받아쓰는 중...",
+        "nothingHeard": "녹음에서 아무 소리도 들리지 않았어요.",
+        "sendFailed": "음성 메시지를 보낼 수 없어요."
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "어젯밤에 뭐가 실행됐나요?",
+            "failedRun": "그 실행은 왜 실패했나요?",
+            "newCoworker": "새 동료를 만들어 줘요"
+        },
+        "ask": "{named, select, yes {{name}에게 묻기} other {Chief of Staff에게 묻기}}",
+        "send": "보내기"
+    },
+    "routines": {
+        "resumeFailed": "{name} 루틴을 재개할 수 없어요",
+        "pauseFailed": "{name} 루틴을 일시 중지할 수 없어요",
+        "renameFailed": "{name} 루틴의 이름을 바꿀 수 없어요",
+        "runFailed": "{name} 루틴을 실행할 수 없어요",
+        "started": "{name} 시작됨",
+        "emptyTitle": "아직 루틴이 없어요",
+        "emptyDescription": "동료에게 정해진 일정에 할 일(일일 보고서, 주간 요약)을 맡기면 여기에 표시돼요.",
+        "unknownCoworker": "알 수 없는 동료",
+        "options": "{name} 옵션",
+        "rename": "이름 바꾸기",
+        "edit": "편집",
+        "runNow": "지금 실행"
+    },
+    "gettingStarted": {
+        "title": "시작하기",
+        "hide": "숨기기",
+        "pillLabel": "시작하기: {total}개 중 {done}개 완료",
+        "steps": {
+            "phone": {
+                "title": "전화번호 인증",
+                "description": "계정을 보호하고 WhatsApp이나 SMS로 동료의 소식을 받으세요."
+            },
+            "first_agent": {
+                "title": "첫 동료 만들기",
+                "description": "내가 없을 때도 일하는 팀원."
+            },
+            "ai_provider": {
+                "title": "AI 구독 연결",
+                "description": "Claude, ChatGPT, SuperGrok 또는 내 API 키."
+            },
+            "invite": {
+                "title": "팀원 초대",
+                "description": "함께 일하는 사람들과 동료를 공유하세요."
+            },
+            "schedule": {
+                "title": "반복 작업 예약",
+                "description": "동료 한 명을 자동으로 일하게 하세요."
+            },
+            "payment_method": {
+                "title": "결제 수단 추가",
+                "description": "체험이 끝나도 동료가 계속 일하게 하세요. 오늘은 결제되지 않아요."
+            }
+        },
+        "reward": {
+            "grantedTitle": "체험 기간에 {days}일이 추가됐어요",
+            "grantedDescription": "워크스페이스 준비가 끝났어요. 늘어난 기간을 즐기세요.",
+            "claimingTitle": "체험 기간에 {days}일 추가 중",
+            "claimingDescription": "잠시만요.",
+            "doneTitle": "워크스페이스 준비가 끝났어요",
+            "doneDescription": "이제 동료가 알아서 일할 수 있어요.",
+            "lockedTitle": "무료 체험 {days}일 더 받기",
+            "lockedDescription": "위의 {total}단계를 완료하세요. {remaining}단계 남았어요."
+        },
+        "prompts": {
+            "first_agent": "첫 동료를 만들도록 도와줘요",
+            "ai_provider": "Claude, ChatGPT, SuperGrok 구독이나 API 키를 연결하도록 도와줘요",
+            "invite": "워크스페이스에 팀원을 초대하도록 도와줘요",
+            "schedule": "내 동료 한 명에게 반복 작업을 예약해 줘요"
+        }
+    },
+    "agentTabs": {
+        "chat": "대화",
+        "actions": "처리할 일",
+        "services": "앱",
+        "mcp": "MCP",
+        "skills": "스킬",
+        "data": "데이터베이스",
+        "memories": "지식",
+        "files": "파일",
+        "published": "게시됨",
+        "scheduled": "루틴",
+        "triggers": "트리거",
+        "tools": "기능",
+        "monitoring": "모니터링",
+        "logs": "로그",
+        "setup": "설치",
+        "settings": "설정"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, other {동료 #명}}",
+        "working": "지금 {count}명 작업 중"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {안녕하세요, {name}입니다} other {안녕하세요, Chief of Staff입니다}}",
+        "greetingNamed": "{named, select, yes {{firstName}님, 안녕하세요. {name}입니다} other {{firstName}님, 안녕하세요. Chief of Staff입니다}}",
+        "greetingWithTeam": "{greeting}. 팀을 소개할게요.",
+        "emptySubtitle": "아직 동료가 없어요. 맡기고 싶은 일을 알려 주시면 첫 동료를 만들어 드릴게요.",
+        "buildPrompt": "이런 일을 하는 동료를 만들어 줘요: ",
+        "buildFirst": {
+            "title": "첫 동료 만들기",
+            "description": "할 일을 한 문장으로 설명하세요"
+        },
+        "template": {
+            "title": "템플릿으로 시작",
+            "description": "내 업종에 맞게 준비된 동료",
+            "send": "내 업종에 맞는 템플릿을 보여 줘요"
+        },
+        "guide": {
+            "title": "어떻게 작동하나요?",
+            "description": "동료, Boxes, 루틴을 2분 만에",
+            "send": "{brand} 작동 방식이 궁금해요"
+        },
+        "checkWorking": {
+            "title": "{name} 지금 뭐 하고 있어요?",
+            "description": "지금 작업 중",
+            "send": "{mention} 지금 뭐 하고 있어요?"
+        },
+        "checkIdle": {
+            "title": "{name} 오늘 뭐 했어요?",
+            "description": "최근 실행 내용 확인",
+            "send": "{mention} 오늘 뭐 했어요?"
+        },
+        "handOff": {
+            "title": "{name}에게 작업 맡기기",
+            "description": "제가 설명하고 끝까지 챙길게요",
+            "prefill": "{mention}에게 부탁해 줘요: "
+        },
+        "build": {
+            "title": "새 동료 만들기",
+            "description": "아직 팀에서 아무도 하지 않는 일을 위해"
+        }
+    },
+    "subscriptionCard": {
+        "title": "내 요금제로 동료를 실행하세요",
+        "creditLeft": "크레딧 {left}/{total} 남음",
+        "ownPlan": "내 요금제로는 실행에 크레딧이 들지 않아요",
+        "connect": "연결",
+        "apiKey": "API 키 사용",
+        "notNow": "나중에",
+        "connected": "{name} 연결됨",
+        "connectedDetail": "이제 동료가 이 요금제로 실행돼요.",
+        "declined": "당분간 {brand} 크레딧을 계속 사용해요",
+        "connectLater": "요금제 연결"
+    }
+}

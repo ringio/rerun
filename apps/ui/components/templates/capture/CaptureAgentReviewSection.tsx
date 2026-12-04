@@ -161,9 +161,9 @@ export function CaptureAgentReviewSection({
             <Collapsible open={filesOpen} onOpenChange={setFilesOpen}>
                 <CaptureReviewGroup icon={FolderIcon} title={t('filesGroup')}>
                     <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                        <ChevronRight className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+                        <ChevronRight className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90 rtl:group-data-[state=open]:-rotate-90" />
                         {filesOpen ? t('hideFolder') : t('showFolder')}
-                        <span className="ml-auto">{t('kept', { kept: stats.kept, total: stats.total })}</span>
+                        <span className="ms-auto">{t('kept', { kept: stats.kept, total: stats.total })}</span>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                         <CaptureFileTree
@@ -180,7 +180,7 @@ export function CaptureAgentReviewSection({
                 </CaptureReviewGroup>
             </Collapsible>
 
-            <div className="relative -mx-3 -mb-3 mt-auto overflow-hidden border-t border-border/60 bg-amber-500/[0.02] px-3 py-2.5">
+            <div className="relative -mx-3 -mb-3 mt-auto overflow-hidden border-t border-border/60 bg-warning/[0.02] px-3 py-2.5">
                 <Stripes fade="vertical" color="rgb(245 158 11 / 0.06)" />
                 <Field
                     className="relative"

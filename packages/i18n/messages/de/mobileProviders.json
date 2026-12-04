@@ -88,6 +88,8 @@
     "baseUrl": {
         "label": "Eigene Basis-URL",
         "help": "Anfragen an deinen eigenen OpenRouter-kompatiblen Router senden",
+        "customLabel": "Basis-URL",
+        "customHelp": "Die Adresse deines OpenAI-kompatiblen Servers",
         "save": "Speichern"
     },
     "customModels": {
@@ -95,11 +97,14 @@
         "remove": "Entfernen",
         "addLabel": "Modell hinzufügen",
         "addHelp": "Jede OpenRouter-Modell-ID, z. B. x-ai/grok-4.",
+        "addHelpCustom": "Jede Modell-ID, die dein Server anbietet, z. B. llama3.3:70b.",
         "add": "Hinzufügen"
     },
     "apiKey": {
         "name": "Name",
         "keyLabel": "API-Schlüssel",
+        "keyOptional": "API-Schlüssel (optional)",
+        "modelLabel": "Modell-ID",
         "keyPlaceholder": "Schlüssel einfügen",
         "connect": "Verbinden"
     },
@@ -108,7 +113,17 @@
         "title": "Modell auswählen",
         "notAnswering": "Die Maschine dieses Workspace antwortet nicht. Versuch es gleich noch einmal.",
         "workspaceDefault": "Workspace-Standard",
-        "addProvider": "Anbieter hinzufügen"
+        "addProvider": "Anbieter hinzufügen",
+        "reasoning": "Denkaufwand",
+        "reasoningOf": "Denkaufwand von {model}",
+        "effortDefault": "Standard",
+        "effortLow": "Niedrig",
+        "effortMedium": "Mittel",
+        "effortHigh": "Hoch",
+        "effortXhigh": "Sehr hoch",
+        "effortMax": "Max",
+        "effortUltra": "Ultra",
+        "withEffort": "{description} · {effort}"
     },
     "ending": {
         "coworkersStart": "Deine Coworker legen wieder los",
@@ -164,5 +179,17 @@
         "unfinished": "Die Anmeldung wurde nicht abgeschlossen. Versuch es erneut.",
         "authorizationFailed": "Autorisierung fehlgeschlagen",
         "startFailed": "Anmeldung konnte nicht gestartet werden"
+    },
+    "grok": {
+        "codeStep": "Hol dir einen Code von xAI",
+        "approveStep": "Bestätige ihn bei xAI",
+        "getCode": "Code holen",
+        "gettingCode": "Code wird geholt…",
+        "getNewCode": "Neuen Code holen",
+        "copyCode": "Code kopieren",
+        "openXai": "xAI öffnen",
+        "enterHint": "Füge den Code auf der Seite von xAI ein und bestätige. Dieser Bildschirm erkennt es von selbst.",
+        "plans": "Funktioniert mit einem Grok-Abo, das Grok Build enthält, etwa SuperGrok.",
+        "expired": "Dieser Code ist abgelaufen. Hol dir einen neuen."
     }
 }

@@ -4,7 +4,7 @@ import { sendEmailCode, sendPhoneCode, signInWithPhone, SignInError } from '@/au
 const mockApi = jest.fn()
 jest.mock('@/api/client', () => {
     const actual = jest.requireActual('@/api/client')
-    return { ...actual, api: (...args: unknown[]) => mockApi(...args) }
+    return { ...actual, hub: actual.createHubClient((...args: unknown[]) => mockApi(...args)) }
 })
 const mockSetSession = jest.fn()
 const mockSignInWithOtp = jest.fn()
@@ -36,6 +36,26 @@ describe('sign-in calls', () => {
         mockApi.mockRejectedValue(new TypeError('Network request failed'))
         await expect(sendPhoneCode(REQUEST)).rejects.toBeInstanceOf(SignInError)
         await expect(sendPhoneCode(REQUEST)).rejects.toMatchObject({ reason: 'network' })
+    })
+
+    it('reads a 400 without a refusal as what was typed, never as a connection problem', async () => {
+        mockApi.mockRejectedValue(new ApiError(400, 'Invalid request', { error: 'Invalid request', issues: [] }))
+        await expect(sendPhoneCode(REQUEST)).rejects.toMatchObject({ reason: 'invalid_number', method: 'phone' })
+        await expect(sendEmailCode('grace at atelier-nord')).rejects.toMatchObject({ reason: 'invalid_email', method: 'email' })
+        expect(mockSignInWithOtp).not.toHaveBeenCalled()
+    })
+
+    it('reads an answer this build cannot read as a failure of the hub, never as a connection problem', async () => {
+        mockApi.mockResolvedValue({ channel: 'pigeon' })
+        await expect(sendPhoneCode(REQUEST)).rejects.toMatchObject({ reason: 'generic' })
+        mockApi.mockResolvedValue({ sent: true })
+        await expect(sendEmailCode('grace@atelier-nord.fr')).rejects.toMatchObject({ reason: 'generic' })
+        expect(mockSignInWithOtp).not.toHaveBeenCalled()
+    })
+
+    it('reads any other answer of the hub without a refusal as a failure of its own', async () => {
+        mockApi.mockRejectedValue(new ApiError(500, 'Internal error', { error: 'Internal error' }))
+        await expect(sendPhoneCode(REQUEST)).rejects.toMatchObject({ reason: 'generic' })
     })
 
     it('opens the session the hub handed back', async () => {

@@ -11,15 +11,20 @@ import { CopyAction } from '@/components/chat/CopyAction'
 import { MessageAttachments } from '@/components/chat/MessageAttachments'
 import { FileCard, type FileAccess } from '@/components/chat/FileCard'
 import { HitlReceipt } from '@/components/chat/HitlReceipt'
+import { ScreenStep, screenStepSummary } from '@/components/chat/computer/ScreenStep'
 import { NeedsAuthCard, NotificationCard, SetupCompleteCard } from '@/components/chat/SetupEventCards'
 import { McpServerCard } from '@/components/chat/McpServerCard'
 import { TableCard } from '@/components/chat/TableCard'
+import { ComputerJobCard } from '@/components/chat/computer/ComputerJobCard'
+import { JobEndBlock } from '@/components/chat/computer/JobEndBlock'
 import { CompactionStep, type CompactionData } from '@/components/chat/CompactionBlock'
 import { ExpandableMessage } from '@/components/chat/ExpandableMessage'
 import { MessageBubbles } from '@/components/chat/MessageBubbles'
+import { MentionNotifiedLine } from '@/components/chat/MentionNotifiedLine'
 import { MessageTimeTooltip } from '@/components/chat/MessageTimeTooltip'
 import { PaidSourcesPill } from '@/components/chat/PaidSourcesPill'
 import { USER_BUBBLE_INK, USER_BUBBLE_SHAPE } from '@/components/chat/bubble-styles'
+import { ProviderSwitchDivider } from '@/components/chat/ProviderSwitchDivider'
 import { ReasoningStep } from '@/components/chat/ReasoningBlock'
 import { ScheduledRunBlock } from '@/components/chat/ScheduledRunBlock'
 import { BrainChangeBlock, brainChangeOf } from '@/components/chat/BrainChangeBlock'
@@ -32,10 +37,11 @@ import { VoiceUserMessage } from '@/components/chat/VoiceUserMessage'
 import { WebhookRunBlock } from '@/components/chat/WebhookRunBlock'
 import { ServiceInstalledBlock } from '@/components/services/ServiceInstalledBlock'
 import { PublishedChatCard } from '@/components/published/PublishedChatCard'
-import { usePublishedAccessEnabled } from '@/components/layout/FeatureFlagsProvider'
+import { QuoteInBubble } from '@/components/chat/quote/QuoteCards'
+import { QuotableBubble } from '@/components/chat/quote/QuotableBubble'
 import { parseAttachments } from '@/lib/chat/attachments-marker'
 import { hitlKindOf, parseHitlReply } from '@/lib/chat-hitl'
-import type { HitlCallPart } from '@/lib/chat/hitl-receipts'
+import type { HitlCallPart, ScreenSessionState } from '@/lib/chat/hitl-receipts'
 import type { ComposerMention } from '@/lib/chat/composer-links'
 import { parseInstallMessage } from '@/lib/chat/install-marker'
 import { mcpRegisterCardOf } from '@/lib/chat/mcp-register-card'
@@ -51,7 +57,7 @@ import { parseTriggerPayload } from '@/lib/triggers/trigger-payload'
 import { parseScheduledRun } from '@/lib/schedules/scheduled-run'
 import { parseVoiceMessage } from '@/lib/voice/marker'
 import { cn } from '@/lib/utils'
-import { QUICK_REPLIES_TOOL, fileCardSchema, messageText, quickRepliesOf, quickReplyDraft, skillProposalIdOf, tableCardSchema, toolActivityOf, type MessageFeedbackRating, type PaidTurnSources } from '@rerun/contracts'
+import { PROVIDER_SWITCH_PART, QUICK_REPLIES_TOOL, fileCardSchema, messageText, parseJobEnd, providerSwitchSchema, parseQuote, quickRepliesOf, quickReplyDraft, skillProposalIdOf, tableCardSchema, toolActivityOf, type MessageFeedbackRating, type PaidTurnSources, type TableCard as TableCardData } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 import { BrainIcon, FoldVerticalIcon, RefreshCcwIcon, ThumbsDownIcon, ThumbsUpIcon } from '@/lib/icons'
 import { useTranslations } from 'next-intl'
@@ -98,6 +104,8 @@ function FeedbackAction({ rating, current, onRate }: { rating: MessageFeedbackRa
 export type MessageViewProps = {
     message: { id: string; role: UIMessage['role']; parts: readonly MessagePartLike[] }
     isActive?: boolean
+    // The run that wrote the message is over: nothing it delegated can still be live.
+    settled?: boolean
     // Only the thread's last assistant message draws the coworker beside its steps.
     isLastAssistant?: boolean
     agentId?: string
@@ -109,10 +117,14 @@ export type MessageViewProps = {
     // On a spend reply: what the run it started has billed so far, and whether it is still going.
     spentMicros?: number
     spendRunning?: boolean
+    // On a yes to a window of a linked computer: where its session stands, and how to stop it.
+    screenSession?: ScreenSessionState
+    onStopScreen?: () => Promise<boolean>
+    coworkerName?: string
     pendingAlertToolCallId?: string
     activeRunId?: string | null
     onStopTask?: (taskId: string) => void
-    onSendMessage?: (opts: { text: string }) => void
+    onSendMessage?: (opts: { text: string }) => unknown
     // Where a quick reply that still needs a value from the user goes to be finished. Without it,
     // such a reply is not offered at all: sent as is, it would reach the coworker empty-handed.
     onDraftReply?: (text: string) => void
@@ -134,6 +146,8 @@ export type MessageViewProps = {
     rawUrlFor?: RawUrlFor
     readFile?: ReadChatFile
     sharedFiles?: FileAccess
+    // Where a table card opens when its coworker is not on the board: the Chief of Staff's card.
+    onOpenTable?: (card: TableCardData) => void
     // A caller's own rendering for a tool step, tried before everything below. `undefined` falls
     // through to the normal collapsed step, `null` hides it, a node replaces it. The foreman's
     // widgets come in through here, so this file keeps knowing nothing about them.
@@ -159,26 +173,30 @@ export function UnderText({ children }: { children: ReactNode }) {
     return children
 }
 
-function MessageViewInner({ message, isActive = false, isLastAssistant = false, agentId, pendingHitlToolCallId, pendingMcpSignIn, hitlCall, spentMicros, spendRunning, pendingAlertToolCallId, activeRunId, onStopTask: stopTaskOverride, onSendMessage, onDraftReply, showQuickReplies = false, onRegenerate, onRateMessage, feedbackRating = null, rawUrlFor, readFile, sharedFiles, skillProposals, decidingProposalId, onDecideProposal, pinnedProposalIds, renderToolPart, installing, mentions, assistantLayout, createdAt, paidSources }: MessageViewProps) {
+function MessageViewInner({ message, isActive = false, settled = false, isLastAssistant = false, agentId, pendingHitlToolCallId, pendingMcpSignIn, hitlCall, spentMicros, spendRunning, screenSession, onStopScreen, coworkerName, pendingAlertToolCallId, activeRunId, onStopTask: stopTaskOverride, onSendMessage, onDraftReply, showQuickReplies = false, onRegenerate, onRateMessage, feedbackRating = null, rawUrlFor, readFile, sharedFiles, onOpenTable, skillProposals, decidingProposalId, onDecideProposal, pinnedProposalIds, renderToolPart, installing, mentions, assistantLayout, createdAt, paidSources }: MessageViewProps) {
     const t = useTranslations('chat')
     const tTools = useTranslations('tools')
     const toolDisplay = useToolDisplay(agentId)
-    const publishedAccess = usePublishedAccessEnabled()
     const sources = message.role === 'assistant' ? messageSources(message) : []
     const install = message.role === 'user' ? parseInstallMessage(messageText(message)) : null
     const hitlReply = message.role === 'user' && !install ? parseHitlReply(messageText(message)) : null
     const scheduledRun = message.role === 'user' && !install && !hitlReply ? parseScheduledRun(messageText(message)) : null
     const triggerPayload = message.role === 'user' && !install && !hitlReply && !scheduledRun ? parseTriggerPayload(messageText(message)) : null
-    const automated = !!scheduledRun || !!triggerPayload
-    // A voice message sent with files carries the attachments marker after its voice marker.
-    const attachments = message.role === 'user' && !install && !hitlReply && !automated ? parseAttachments(messageText(message)) : null
-    const voice = message.role === 'user' && !install && !hitlReply && !automated ? parseVoiceMessage(attachments?.text ?? messageText(message)) : null
-    const subRuns = pairSubRuns(message.parts)
+    const jobEnd = message.role === 'user' && !install && !hitlReply && !scheduledRun && !triggerPayload ? parseJobEnd(messageText(message)) : null
+    const automated = !!scheduledRun || !!triggerPayload || !!jobEnd
+    // A reply opens on the passage it quotes; a voice message sent with files carries the attachments
+    // marker after its voice marker.
+    const spoken = message.role === 'user' && !install && !hitlReply && !automated
+    const quoted = spoken ? parseQuote(messageText(message)) : null
+    const body = quoted?.text ?? messageText(message)
+    const attachments = spoken ? parseAttachments(body) : null
+    const voice = spoken ? parseVoiceMessage(attachments?.text ?? body) : null
+    const subRuns = pairSubRuns(message.parts, { settled })
     const quickReplies = showQuickReplies && onSendMessage ? quickRepliesOf(message).filter(reply => onDraftReply || quickReplyDraft(reply) === null) : []
     const onStopTask = stopTaskOverride ?? (activeRunId && agentId ? (taskId: string) => void cancelSubRunAction(agentId, activeRunId, taskId) : undefined)
 
     // Files sent without a word: the thumbnails are the whole message, an empty bubble under them would be noise.
-    if (attachments && !attachments.text) {
+    if (attachments && !attachments.text && !quoted) {
         return (
             <Message from={message.role}>
                 <MessageAttachments agentId={agentId} paths={attachments.paths} rawUrlFor={rawUrlFor} readFile={readFile} />
@@ -186,7 +204,7 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
         )
     }
 
-    if (voice) return <VoiceUserMessage voice={voice} agentId={agentId} rawUrlFor={rawUrlFor} readFile={readFile} attachmentPaths={attachments?.paths} createdAt={createdAt} />
+    if (voice) return <VoiceUserMessage voice={voice} quote={quoted?.quote} agentId={agentId} rawUrlFor={rawUrlFor} readFile={readFile} attachmentPaths={attachments?.paths} createdAt={createdAt} />
 
     const renderAssistantSteps = (): AssistantStep[] => {
         const lastPart = message.parts.length - 1
@@ -213,6 +231,10 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
                 const node = <SubRunBlock toolName={toolName} agentId={agentId} state={live ? 'input-available' : 'output-available'} progress={orphan} onStopTask={onStopTask} dense={!live} />
                 // A live sub-run opens itself and carries each task's stop button, so it stays out of the folded steps.
                 return live ? { kind: 'standalone', key: gkey, node, trace: true } : { kind: 'group-item', key: gkey, iconProps: toolDisplay(toolName).iconProps, node, status: 'done' }
+            }
+            if (part.type === PROVIDER_SWITCH_PART) {
+                const change = providerSwitchSchema.safeParse((part as { data?: unknown }).data)
+                return change.success ? { kind: 'standalone', key: gkey, node: <ProviderSwitchDivider change={change.data} /> } : null
             }
             if (part.type === 'data-compaction') {
                 const cp = part as unknown as { id?: string; data: CompactionData }
@@ -259,7 +281,7 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
                     if (out?.status === 'needs_auth') return { kind: 'standalone', key, node: <NeedsAuthCard agentId={agentId} slug={out.slug} name={out.name} /> }
                 }
                 // What a coworker published, and who can open it, where it said so.
-                if (publishedAccess && toolName === 'rerun_hub_publish_file' && toolPart.state === 'output-available') {
+                if (toolName === 'rerun_hub_publish_file' && toolPart.state === 'output-available') {
                     const out = parseHubOutput<PublishResult>(toolPart.output)
                     if (out?.status === 'published' && out.slug) return { kind: 'standalone', key, node: <PublishedChatCard agentId={agentId} result={out} /> }
                 }
@@ -269,11 +291,20 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
                     const card = mcpRegisterCardOf(toolName, toolPart.input, toolPart.output)
                     if (card) return { kind: 'standalone', key, node: <McpServerCard agentId={agentId} {...card} signInPending={card.name === pendingMcpSignIn} /> }
                 }
+                // A job on a computer outlives the turn: its card says how it is doing, live.
+                if (toolName === 'remote_exec' && toolPart.state === 'output-available') {
+                    const out = parseHubOutput<{ status?: string; job?: string; computer?: string }>(toolPart.output)
+                    const input = toolPart.input as { command?: string; label?: string } | undefined
+                    if (out?.status === 'job_started' && out.job && out.computer) return { kind: 'standalone', key, node: <ComputerJobCard computer={out.computer.replace(/^#/, '')} jobId={out.job} command={input?.command ?? ''} label={input?.label} /> }
+                }
                 // A card is the agent showing something to the user, so it replaces the
                 // collapsed tool step entirely. A payload we cannot read falls back to it.
                 if (toolName === 'card_table' && toolPart.state === 'output-available') {
                     const card = tableCardSchema.safeParse(parseHubOutput(toolPart.output))
-                    if (card.success) return { kind: 'standalone', key, node: <TableCard agentId={agentId} card={card.data} rawUrlFor={rawUrlFor} /> }
+                    if (card.success) {
+                        const table = card.data
+                        return { kind: 'standalone', key, node: <TableCard agentId={agentId} card={table} rawUrlFor={rawUrlFor} onOpen={onOpenTable && (() => onOpenTable(table))} /> }
+                    }
                 }
                 // A picture Codex generated on a ChatGPT plan comes back shaped like a file card.
                 if ((toolName === 'card_file' || toolName === 'image_generation') && toolPart.state === 'output-available') {
@@ -314,6 +345,12 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
                 const status = toolStatusOf(state)
                 if (progress && status === 'running') {
                     return { kind: 'standalone', key, trace: true, node: <SubRunBlock toolName={toolName} agentId={agentId} state={state} output={toolPart.output} errorText={toolPart.errorText} progress={progress} onStopTask={onStopTask} /> }
+                }
+                // A step on a window of a linked computer: named after what it did there, or why it was refused.
+                if (toolName === 'remote_screen' && !progress && status !== 'error') {
+                    const running = status === 'running'
+                    const summary = screenStepSummary(toolPart.input, toolPart.output, running)
+                    return { kind: 'group-item', key, iconProps: summary.iconProps, node: <ScreenStep input={toolPart.input} output={toolPart.output} running={running} />, status: summary.status, runningLabel: toolActivityOf(toolName, toolPart.input, tTools) ?? t('activity.runningTool', { tool: toolName }) }
                 }
                 const node = progress ? (
                     <SubRunBlock toolName={toolName} agentId={agentId} state={state} output={toolPart.output} errorText={toolPart.errorText} progress={progress} onStopTask={onStopTask} dense />
@@ -376,24 +413,40 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
     if (install) return <AgentInstallBlock agentId={agentId} agentName={install.agentName} guide={install.guide} installing={installing} />
     if (scheduledRun) return <ScheduledRunBlock agentId={agentId} run={scheduledRun} />
     if (triggerPayload) return <WebhookRunBlock agentId={agentId} payload={triggerPayload} />
+    if (jobEnd) return <JobEndBlock agentId={agentId} end={jobEnd} />
 
     // A setup block answered: what the user decided, not the reply written for the agent.
-    if (hitlReply) return <HitlReceipt reply={hitlReply} call={hitlCall} spentMicros={spentMicros} spendRunning={spendRunning} agentId={agentId} rawUrlFor={rawUrlFor} readFile={readFile} />
+    if (hitlReply) return <HitlReceipt reply={hitlReply} call={hitlCall} spentMicros={spentMicros} spendRunning={spendRunning} screenSession={screenSession} onStopScreen={onStopScreen} coworkerName={coworkerName} agentId={agentId} rawUrlFor={rawUrlFor} readFile={readFile} onSendMessage={onSendMessage} />
+
+    const userText = attachments ? attachments.text : body
+    const content = (
+        <MessageTimeTooltip createdAt={inkBubble ? createdAt : undefined} side="left">
+            <MessageContent className={cn(USER_BUBBLE_SHAPE, inkBubble && USER_BUBBLE_INK, assistantSteps && assistantLayout && 'overflow-visible')} data-ink={inkBubble || undefined}>
+                {assistantSteps ? (
+                    assistantLayout ? assistantLayout(assistantSteps) : assistantSteps.map(step => <Fragment key={step.key}>{step.node}</Fragment>)
+                ) : message.role === 'user' ? (
+                    <>
+                        {quoted && <QuoteInBubble quote={quoted.quote} />}
+                        {userText && (
+                            <div data-quote-text="user" data-chat-text className="min-w-0">
+                                <ExpandableMessage agentId={agentId} mentions={mentions}>{userText}</ExpandableMessage>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <div data-chat-text className="min-w-0">
+                        <AgentWorkspaceMessage agentId={agentId}>{messageText(message)}</AgentWorkspaceMessage>
+                    </div>
+                )}
+            </MessageContent>
+        </MessageTimeTooltip>
+    )
 
     return (
         <Message from={message.role}>
             {attachments && <MessageAttachments agentId={agentId} paths={attachments.paths} rawUrlFor={rawUrlFor} readFile={readFile} />}
-            <MessageTimeTooltip createdAt={inkBubble ? createdAt : undefined} side="left">
-                <MessageContent className={cn(USER_BUBBLE_SHAPE, inkBubble && USER_BUBBLE_INK, assistantSteps && assistantLayout && 'overflow-visible')} data-ink={inkBubble || undefined}>
-                    {assistantSteps ? (
-                        assistantLayout ? assistantLayout(assistantSteps) : assistantSteps.map(step => <Fragment key={step.key}>{step.node}</Fragment>)
-                    ) : message.role === 'user' ? (
-                        <ExpandableMessage agentId={agentId} mentions={mentions}>{attachments ? attachments.text : messageText(message)}</ExpandableMessage>
-                    ) : (
-                        <AgentWorkspaceMessage agentId={agentId}>{messageText(message)}</AgentWorkspaceMessage>
-                    )}
-                </MessageContent>
-            </MessageTimeTooltip>
+            {inkBubble ? <QuotableBubble side="user">{content}</QuotableBubble> : content}
+            {inkBubble && userText && mentions && <MentionNotifiedLine text={userText} mentions={mentions} />}
             {sources.length > 0 && (
                 <Sources>
                     <SourcesTrigger count={sources.length} />
@@ -421,7 +474,7 @@ function MessageViewInner({ message, isActive = false, isLastAssistant = false, 
                 </Suggestions>
             )}
             {message.role === 'assistant' && !isActive && onRegenerate && messageText(message).length > 0 && (
-                <MessageActions className={cn('-mt-1 transition-opacity group-hover:opacity-100 group-[:not(:last-child)]:-mb-4', feedbackRating === null && 'opacity-0')}>
+                <MessageActions data-message-hover-actions="" className={cn('-mt-1 transition-opacity group-hover:opacity-100 group-[:not(:last-child)]:-mb-4', feedbackRating === null && 'opacity-0')}>
                     <CopyAction text={messageText(message)} />
                     <MessageAction tooltip={t('message.regenerate')} onClick={() => onRegenerate(message.id)}>
                         <RefreshCcwIcon className="size-3.5" />

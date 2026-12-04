@@ -9,9 +9,48 @@ Your account. It holds your plan, your members, your Boxes and your coworkers, a
 
 An [API key](/api/authentication) is scoped to exactly one workspace.
 
+```mermaid
+flowchart TB
+  you([You and your team]) --> cos
+  subgraph workspace["Workspace"]
+    cos["Chief of Staff"]
+    subgraph machine["Machine: your private computer in the cloud"]
+      subgraph sales["Box: Sales"]
+        a1["Coworker"]
+        a2["Coworker"]
+      end
+      subgraph support["Box: Support"]
+        b1["Coworker"]
+      end
+      shared[("Shared folder<br/>and shared database")]
+      vault["Vault<br/>apps, MCP servers, secrets"]
+    end
+  end
+  cos -.->|creates and briefs| a1
+  a1 & a2 & b1 --- shared
+  b1 ~~~ vault
+```
+
+Boxes arrange coworkers, the machine runs them all: the shared folder and the shared database are common to every coworker, whichever Box it sits in, and each app of the Vault reaches the coworkers you switch it on for.
+
+The coworkers also share the machine's memory, processors and disk. What happens when one of them fills up, and how people who write go ahead of routines: see [Machine resources](/machine-resources).
+
+## Backups
+
+Rerun backs up the machine of every paid workspace each night: the coworkers, their memories, skills and sessions, the files, the shared database and the Vault. A backup is encrypted and stored away from the machine.
+
+- It is taken during the night of your time zone, at 02:00 UTC until Rerun knows it. The coworkers pause while it is taken, usually less than a minute, and a coworker in the middle of a run is never cut off: the backup waits for the run to end.
+- When your coworkers work through the whole night, the backup is taken the next day, at the first moment none of them is running.
+- A drive a coworker mounts on the machine (pCloud, Google Drive, Dropbox…) is not in the backup: its files stay on that service.
+- Each backup is kept for 7 days, and the one of the night from Saturday to Sunday for 4 weeks.
+- A workspace in its trial or paused is not backed up. A paused workspace is saved once, for 90 days: see [Cancelling](/billing#cancelling).
+- The backups are not in the app. If something went wrong on your machine, write to [help@rerun.build](mailto:help@rerun.build) and we restore it.
+
+A self-hosted Rerun backs up nothing on its own: see [Backups](/self-host/servers#backups).
+
 ## Chief of Staff
 
-The assistant every workspace comes with. It is not one of your coworkers: it works on the whole workspace. It builds your first team with you, creates and briefs coworkers, follows their runs, keeps the Brain with you and answers your questions about Rerun. See [Chief of Staff](/chief-of-staff).
+The assistant every workspace comes with. It works like a coworker, with skills, knowledge, routines and apps of its own, and it reaches further than one: it works on the whole workspace. It builds your first team with you, creates and briefs coworkers, follows their runs, keeps the Brain with you and answers your questions about Rerun. It also checks in on its own, and writes to you when something is worth your time. You can give it a name. See [Chief of Staff](/chief-of-staff).
 
 <Note>
   The code and the API call the Chief of Staff the `foreman`. Same thing.
@@ -24,6 +63,10 @@ A room of your workspace: on the board it is the rectangle your coworkers sit on
 A Box is instant and free, and you make as many as the work needs. It arranges coworkers, it does not separate them: every coworker of the workspace runs on the same machine, and the **shared folder** and the **shared database** are common to all of them, whichever Box they sit in. What a Box does decide is who reaches its coworkers: see [Access by Box](/teams#access-by-box).
 
 Because a Box holds nothing of its own, moving a coworker from one to another costs nothing: right-click it on the board and pick **Move to Box**, or ask the Chief of Staff to do it. It keeps its files, its handle, its skills and its whole history.
+
+To create a coworker right in a Box, right-click the Box on the board and pick **New coworker**: the window opens on the suggestions of that Box, and the coworker lands in it. Only an admin or a manager of the Box can do it.
+
+The [Brain](/brain) stays one for the whole workspace, but it files each page and file under a Box: what a coworker adds goes under its Box, and its coworkers read it first. See [Filed by Box](/brain#filed-by-box).
 
 <Note>
   The Rerun API calls a Box a `space`, in tool names like `list_spaces` and `space_db_query`. Same thing.
@@ -42,7 +85,7 @@ An AI worker inside a Box. It has:
 | **A name** | Free text, what you see. Rename it whenever you want |
 | **A handle** | The `@mention` key other coworkers call it by. Renaming the coworker re-derives it and rewrites every `@oldhandle` |
 | **A soul** | Its system prompt: who it is, what it owns, how it works |
-| **A model** | The provider and model it thinks with, changeable per conversation |
+| **A model** | The provider and model it thinks with, picked when you create it, changeable from its chat, for every conversation |
 | **Capabilities** | Which families of tools it may use, from files to shell to browser |
 | **Memory, skills, files, a database** | All private to it |
 
@@ -89,7 +132,7 @@ A ready-made integration with an external service: Stripe, Gmail, Notion, Slack 
 
 Where the apps of the workspace live. You sign in to an app once, in the Vault, then pick the coworkers that use it, or **Every coworker**. It also holds MCP servers and secrets the coworkers read. Open it from the workspace pill, then **Vault**. See [Vault](/vault) and [Apps](/agents/apps).
 
-LinkedIn Pro and WhatsApp Pro are [paid apps](/billing#paid-apps), attached coworker by coworker.
+LinkedIn Pro and WhatsApp Pro are [paid apps](/billing#paid-apps), attached coworker by coworker. [Slack Pro](/agents/slack), the third one, puts a coworker in your Slack under its own name.
 
 ## MCP server
 
@@ -99,13 +142,66 @@ The open standard Rerun apps are built on. When the library does not have what y
 
 One execution of a coworker. It starts when you send a message, when a routine fires, when a webhook is called, or when another coworker calls it. It ends when the coworker is done, when it fails, when you cancel it, or when it pauses to ask you something.
 
-Every run records its steps, its tool calls, its tokens and its cost. Read them in the **Monitoring** and **Logs** tabs of the coworker's **Activity** screen, or with [`get_run`](/api/tools/runs#get_run).
+Every run records its steps, its tool calls, its tokens, its cost and who started it. Read them in the **Monitoring** and **Logs** tabs of the coworker's **Activity** screen, for every coworker at once in [Usage](/usage), or with [`get_run`](/api/tools/runs#get_run).
 
 ## Session
 
 A conversation with a coworker. A run belongs to a session.
 
-Every coworker has one **General** conversation. Every other one is a thread: open one with **New thread**, and find them all in the coworker's **Threads**, filtered by **All**, **Chats**, **Automations** or **Needs you**. Scheduled and triggered runs each open their own thread, so an automated run never pollutes your chat.
+Every coworker has one **General** conversation. Every other one is a thread: open one with **New thread**, and find them in the coworker's **Threads**: **All**, **Chats** and **Automations** each list their threads, newest first, older ones loading as you scroll, and **Needs you** the ones waiting on you. A thread another coworker opened with yours shows only in **All**. Scheduled and triggered runs each open their own thread, so an automated run never pollutes your chat.
+
+The threads you leave open on a coworker, up to 8, are the same on all your devices: one you open or close on your computer is open or closed on your phone the next time you open that coworker, and the other way round. When the conversation you picked last is on another device, the coworker opens on **General** with **Continue** and that conversation's title above the message box: click it to go on where you left off, or **Dismiss** it. They are yours alone: your teammates keep their own.
+
+Rename a thread wherever you use Rerun, and the new name shows on every device. On the web and in the [desktop app](/desktop-app), double-click its tab, or right-click the tab and pick **Rename**; in the coworker's **Threads**, open the **…** menu of its row and pick **Rename**. In the [iPhone and Android app](/iphone-app), pick **Rename** in the speech bubble menu. **General** keeps its name, and a new thread can be renamed once it has its first message.
+
+### Archive and delete a thread
+
+Closing a tab only takes the thread off your tabs: it stays in **Threads**. To set a finished thread aside, archive it. In the coworker's **Threads**, hover its row and click the archive button (on a touch screen it always shows), or pick **Archive** in its **…** menu; a thread that is still running reads **Stop and archive**. An archived thread:
+
+- leaves **Threads**, **Needs you** and the line under the coworker, and its tab closes on every device;
+- stops its run, and never runs again until you restore it: no message, no answer to one of its cards, no job of a linked computer waking it. A message sent to it is refused, with **Restore** to bring it back and send the message again;
+- keeps everything said in it.
+
+The toast at the bottom of the list offers **Undo** for a few seconds. Archived threads fold into **Archived** at the bottom of **Threads**: open it, then the **…** menu of a row for **Restore**.
+
+**Delete** in the **…** menu removes a thread for good, after you confirm: its messages, the inputs and results of its tool calls and its cards go, and it cannot be brought back. The tokens its runs used still count in [Usage](/usage). A machine that has not updated yet can archive but not delete; update it from the workspace settings. **General** is never archived nor deleted.
+
+The [Chief of Staff](/chief-of-staff) has the same controls in its **Conversations** list, and the [iPhone and Android app](/iphone-app) in the speech bubble menu. A coworker can archive its own finished threads (tests, setups, skill installs) with its `rerun_hub_archive_thread` tool, never the thread it works in nor one still running, and never the run of a scheduled task or a trigger unless you asked for exactly that. Through the API, see [`archive_conversation`](/api/tools/conversations#archive_conversation).
+
+### Write while it works
+
+A message you send while the coworker is still answering waits above the message box, marked **Queued**, and leaves on its own once the run ends. Write as many as you like: each waits on its own line, in the order you wrote them, under **Queued** with their count. They leave one by one: the first once the run ends, the next once the coworker has answered the first, and so on. They stay in line if you reload the page or close the app meanwhile.
+
+On each line, the arrow stops the run and sends that message at once, the others keep waiting; the cross removes it. **Clear** removes them all. When you come back to a conversation whose run is over, what was still waiting does not leave on its own: it goes back into the message box, as one message, for you to read again and send. If you already started writing there, it stays in line instead, and its arrow sends it.
+
+### Edit, delete and copy a message
+
+Click a message to select it, or press <kbd>↑</kbd> in an empty message box to select the last one, then <kbd>↑</kbd> and <kbd>↓</kbd> to move between messages and <kbd>Esc</kbd> or a click anywhere else to let go. A bar under the selected message, and the menu of a right click (a long press on a touch screen), offer:
+
+- **Edit** (<kbd>E</kbd>), on a message you wrote: the message becomes a field, and **Send** replaces it. Every message after it is removed, and the coworker answers again from there. A voice message cannot be edited.
+- **Regenerate** (<kbd>R</kbd>), on an answer of the coworker: the answer and every message after it are removed, and the coworker answers the message before it again.
+- **Copy** (<kbd>C</kbd>) copies the text of the message. From the right-click menu over a passage you highlighted, it copies only that passage.
+- **Copy link** (<kbd>L</kbd>) copies a link that opens the conversation on that message, to send to a teammate or paste into a message to another coworker.
+- **Delete** (<kbd>⌫</kbd>) asks first, then removes the message for good: the coworker no longer sees it either. Deleting a message you wrote keeps the answers around it; deleting an answer removes the whole answer, the steps it took included.
+
+Edit, Regenerate and Delete wait while the coworker is answering. In your conversations with the Chief of Staff, a selected message offers **Copy** and **Delete** only; to empty **General** at once, see [Clear General](/chief-of-staff#clear-general). On a self-hosted install, they need an engine that has been updated since they shipped.
+
+### Reply to a passage
+
+Answer one precise part of a message instead of copying it:
+
+- **Select some text** in a message, the coworker's or yours: a **Reply** button comes up over it. Click it, or press <kbd>R</kbd>, to quote what you selected.
+- **Hover a bubble** and click the round arrow beside it to quote the whole bubble. On a touch screen, **swipe the bubble to the right** until the arrow behind it lights up, then let go.
+
+The quote sits above the message box with who wrote it; the cross or <kbd>Esc</kbd> drops it, and quoting something else replaces it. One quote at a time. Once sent, it shows at the top of your message: click it to go back to the passage, marked for a moment. The coworker receives the passage, who wrote it and the message it comes from, then your words. Your Chief of Staff's conversations do not offer it.
+
+### Ask on the side
+
+Ask a coworker a quick question while it works, without stopping it: type `/btw` followed by a space at the start of the message box, or type `/` and pick **Ask on the side** at the top of the menu, above the skills. The box shows **/btw** above it; <kbd>Esc</kbd>, <kbd>⌫</kbd> in the empty box or the cross takes you back to a normal message.
+
+Press <kbd>Enter</kbd> and the answer opens in a card above the message box, while the run goes on above it, its **Stop** still there. The coworker answers from the conversation and from what it has done so far in this run, in a few sentences, with no tool. Neither the question nor the answer is added to the conversation: the coworker never reads them again, and they are not in its history. One question at a time: a new one replaces the card, and the cross or <kbd>Esc</kbd> closes it for good. It also works when nothing runs, and in your Chief of Staff's conversations.
+
+The question runs on the model picked for the conversation and is paid like a message on that model, with the conversation it reads: from your Rerun credits when it runs on Rerun. A question holds up to 4,000 characters, and the coworker reads the most recent part of a long conversation. On a self-hosted install, it needs an engine updated since it shipped.
 
 ## Routine
 
@@ -123,10 +219,22 @@ Templates can be free or paid. See [Templates](/templates/install).
 
 ## Board
 
-The isometric 3D view of your workspace. Boxes are drawn as rectangles, coworkers sit on them, and clicking a coworker opens its panel.
+The isometric view of your workspace. Boxes are drawn as rectangles, coworkers sit on them, and clicking a coworker opens its panel.
 
-## Simple view
+Move around it with the keyboard:
 
-The other way to see the workspace: the Chief of Staff and your coworkers on the left, the chat in the middle, and the coworker's card on the right, which opens from the button at the top right of the chat. Switch between the two from the workspace pill, on the **View** row: **3D** or **Simple**. The board is the default, and the only view until your onboarding is done.
+- <kbd>+</kbd> and <kbd>−</kbd> zoom in and out. Hold the key to keep zooming.
+- <kbd>0</kbd> fits the whole board on screen, like the recenter button.
+- <kbd>1</kbd> to <kbd>9</kbd> frame and select the Box with that number. The board numbers its first nine Boxes in reading order, top to bottom then left to right, and shows the number before each name. Boxes past the ninth have no key.
 
-The list on the left reads your coworkers by Box, the Chief of Staff above them all. Create a Box from the button beside **Coworkers**, fold one away by clicking its name, and rename it, choose who can access it or delete it from its **…** menu or a right click. Drag a Box by its name to reorder the list, which takes managing every Box of the workspace, as an admin does, and drag a coworker to rank it in its Box or to move it into another one you manage: the order is the same for everyone in the workspace. A dot beside a coworker tells where it stands: green while it works, orange when it waits for you, red when something went wrong, grey when it is asleep or paused. A result nobody has opened yet shows as its own dot while the coworker is at rest, asleep or paused.
+On an AZERTY keyboard the digits work without <kbd>Shift</kbd>. On Windows and Linux its 6 key types <kbd>−</kbd> and zooms out: <kbd>Shift</kbd> <kbd>6</kbd> frames Box 6.
+
+The keys do nothing while you type in a field or when a window is open, and <kbd>⌘</kbd> <kbd>+</kbd> / <kbd>⌘</kbd> <kbd>−</kbd> (<kbd>Ctrl</kbd> on Windows and Linux) keep zooming the page. The **Keyboard shortcuts** panel lists them under **Board**.
+
+## Classic view
+
+The other way to see the workspace: the Chief of Staff and your coworkers on the left, the chat in the middle, and the coworker's card on the right, which opens when you click the coworker at the top left of the chat. The speech bubble button at the top right lists all its conversations. You pick one of the two at the end of the onboarding questions, and switch anytime from the workspace pill, on the **View** row: **Board** or **Classic**. The choice is kept on each device. The board is the only view while your onboarding runs.
+
+The list on the left reads your coworkers by Box, the Chief of Staff above them all. Create a Box from the button beside **Coworkers**, fold one away by clicking its name, and rename it, choose who can access it or delete it from its **…** menu or a right click. Drag a Box by its name to reorder the list, which takes managing every Box of the workspace, as an admin does, and drag a coworker to rank it in its Box or to move it into another one you manage: the order is the same for everyone in the workspace. A coworker's own **…** menu, or a right click on it, opens its conversations or its card, duplicates it, moves it to another Box or deletes it; deleting asks you to type its name first. A dot beside a coworker tells where it stands: green while it works, orange when it waits for you, red when something went wrong, grey when it is asleep or paused. A result nobody has opened yet shows as its own dot while the coworker is at rest, asleep or paused.
+
+Drag the list's right edge to make it wider or narrower, between 240 and 420 pixels (and never more than 35% of the window). The browser keeps the width you chose; double-click the edge to bring it back to 288 pixels.

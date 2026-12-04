@@ -37,11 +37,16 @@
             "custom": {
                 "title": "Endpoint personalizado",
                 "hint": "Ollama, LM Studio, vLLM o cualquier servidor compatible con OpenAI"
+            },
+            "grok": {
+                "title": "SuperGrok",
+                "hint": "Inicia sesión con tu cuenta de xAI"
             }
         },
         "summary": "{kind} · {count, plural, one {# modelo} other {# modelos}}",
         "summaryWindow": "{name} {percent}",
-        "creditPaused": "Los créditos de Rerun están en pausa",
+        "creditPaused": "Los créditos de {brand} están en pausa",
+        "creditNotIncluded": "No incluido en tu plan",
         "creditUsed": "{percent} % de los créditos del mes usados",
         "creditUsedUpOn": "Créditos del mes agotados, vuelven el {date}",
         "creditUsedUpNextMonth": "Créditos del mes agotados, vuelven el mes que viene",
@@ -53,7 +58,9 @@
             "weekly": "Semanal",
             "monthly": "Mensual",
             "modelWeekly": "{label} semanal",
-            "modelWeeklyUnnamed": "Modelo semanal"
+            "modelWeeklyUnnamed": "Modelo semanal",
+            "monthlyCredit": "Crédito del mes",
+            "credit": "Créditos"
         },
         "windowResets": "se reinicia {when}",
         "tiers": {
@@ -68,20 +75,21 @@
         "unavailable": {
             "opencodeRetired": "OpenCode ya no lo ofrece",
             "codexOutdated": "Codex CLI desactualizado en esta box",
-            "notInChatgptPlan": "No está en tu plan de ChatGPT"
+            "notInChatgptPlan": "No está en tu plan de ChatGPT",
+            "notInGrokPlan": "No incluido en tu plan de Grok"
         },
         "pricePerMillion": "{input} entrada · {output} salida /M",
         "guide": {
             "anthropic": {
                 "title": "Cómo conseguir tu clave de Anthropic",
                 "step1": "Abre la [consola de Anthropic](https://console.anthropic.com/settings/keys) e inicia sesión.",
-                "step2": "Haz clic en **Create Key** y ponle un nombre, por ejemplo \"Rerun\".",
+                "step2": "Haz clic en **Create Key** y ponle un nombre, por ejemplo \"{brand}\".",
                 "step3": "Copia la clave (empieza por `sk-ant-`) y pégala arriba. Solo se muestra una vez."
             },
             "openai": {
                 "title": "Cómo conseguir tu clave de OpenAI",
                 "step1": "Abre [OpenAI API keys](https://platform.openai.com/api-keys) e inicia sesión.",
-                "step2": "Haz clic en **Create new secret key** y ponle un nombre, por ejemplo \"Rerun\".",
+                "step2": "Haz clic en **Create new secret key** y ponle un nombre, por ejemplo \"{brand}\".",
                 "step3": "Copia la clave (empieza por `sk-`) y pégala arriba. Solo se muestra una vez."
             },
             "google": {
@@ -102,7 +110,10 @@
                 "step2": "Suscríbete a **OpenCode Go** o añade créditos para usar los modelos de Console.",
                 "step3": "Crea una clave API, cópiala (empieza por `oc_sk_`) y pégala arriba."
             }
-        }
+        },
+        "creditManagedUsed": "{percent} % de los créditos usados",
+        "creditManagedUsedUp": "Créditos agotados",
+        "creditBackManaged": "cuando se añadan más"
     },
     "noPlan": {
         "trialText": "Empieza tu prueba gratis para conectar tu plan de Claude, tu plan de ChatGPT o una clave API.",
@@ -132,15 +143,16 @@
     },
     "status": {
         "paused": "En pausa",
+        "notIncluded": "No incluido",
         "creditsUsedUp": "Créditos agotados",
         "signInAgain": "Volver a iniciar sesión",
         "keyRejected": "Clave rechazada",
         "keyMissing": "Falta la clave",
         "ready": "Listo"
     },
-    "backToProviders": "Volver a los proveedores de IA",
     "subtitle": {
         "included": "Incluido en tu plan",
+        "notIncluded": "No incluido en tu plan",
         "apiKey": "Clave API de {provider}"
     },
     "key": {
@@ -163,7 +175,8 @@
         "saveConnectionFailed": "No se pudo guardar la conexión",
         "codeExpired": "El código caducó, empieza de nuevo",
         "deleteFailed": "No se pudo eliminar la conexión",
-        "defaultFailed": "No se pudo cambiar el modelo predeterminado"
+        "defaultFailed": "No se pudo cambiar el modelo predeterminado",
+        "backupsFailed": "No se pudieron guardar los modelos de respaldo"
     },
     "addProvider": {
         "addKey": "Añadir clave"
@@ -179,7 +192,7 @@
             "automations": "{count, plural, one {# automatización pasará} other {# automatizaciones pasarán}} al modelo predeterminado del workspace.",
             "both": "{agents} y {count, plural, one {# automatización} other {# automatizaciones}} pasarán al modelo predeterminado del workspace."
         },
-        "holdsDefault": "Tiene el modelo predeterminado del workspace, que se quita: todo coworker que no eligió ninguno vuelve a Rerun.",
+        "holdsDefault": "Tiene el modelo predeterminado del workspace, que se quita: todo coworker que no eligió ninguno vuelve a {brand}.",
         "nothingRuns": "La credencial se quita de la Box. Nada la usa.",
         "released": {
             "agents": "{agents} ahora usan el modelo predeterminado del workspace.",
@@ -230,9 +243,10 @@
         "signedInAgain": "Sesión iniciada de nuevo",
         "creditsTitle": "Créditos de este mes",
         "topUp": "Recargar",
-        "creditsUsedUpOn": "Los coworkers que usan Rerun están en pausa hasta que vuelvan los créditos el {date}. Recarga o elige otro modelo predeterminado para que sigan.",
-        "creditsUsedUpNextMonth": "Los coworkers que usan Rerun están en pausa hasta que vuelvan los créditos el mes que viene. Recarga o elige otro modelo predeterminado para que sigan.",
-        "creditsIncluded": "Viene con tu plan de Rerun. Sin clave, nada que configurar.",
+        "creditsUsedUpOn": "Los coworkers que usan {brand} están en pausa hasta que vuelvan los créditos el {date}. Recarga o elige otro modelo predeterminado para que sigan.",
+        "creditsUsedUpNextMonth": "Los coworkers que usan {brand} están en pausa hasta que vuelvan los créditos el mes que viene. Recarga o elige otro modelo predeterminado para que sigan.",
+        "creditsIncluded": "Viene con tu plan de {brand}. Sin clave, nada que configurar.",
+        "creditsNotIncluded": "Tu plan no incluye créditos de {brand}. Añade un plan o una clave API y elígelo como predeterminado para que tus coworkers sigan trabajando, o recarga créditos de {brand}.",
         "signInRejected": "Este inicio de sesión fue rechazado. Los coworkers que lo usan están detenidos hasta que vuelvas a iniciar sesión.",
         "signInExpired": "Este inicio de sesión caducó. Los coworkers que lo usan están detenidos hasta que vuelvas a iniciar sesión.",
         "reconnected": "Tus coworkers vuelven a funcionar",
@@ -243,30 +257,44 @@
         "adminOnly": "Solo un admin puede cambiar los proveedores de IA",
         "groups": {
             "default": "Modelo predeterminado",
+            "backups": "Respaldos",
             "included": "Incluido",
             "plans": "Tus suscripciones",
             "keys": "Tus claves API",
             "noPlan": "Tus suscripciones y claves API"
         },
         "pitch": {
-            "plansWithOpencode": "¿Ya usas Claude Code, Codex u OpenCode? Tus coworkers pueden funcionar con tu plan.",
-            "plans": "¿Ya usas Claude Code o Codex? Tus coworkers pueden funcionar con tu plan.",
-            "plansWithoutClaudeWithOpencode": "¿Ya usas Codex u OpenCode? Tus coworkers pueden funcionar con tu plan.",
-            "plansWithoutClaude": "¿Ya usas Codex? Tus coworkers pueden funcionar con tu plan de ChatGPT.",
+            "plans": "¿Ya usas {tools}? Tus coworkers pueden funcionar con tu plan.",
             "keysWithCustom": "Paga directamente a tu proveedor, por token, o usa tu propio modelo.",
             "keys": "Paga directamente a tu proveedor, por token."
         },
         "default": {
             "via": "Mediante {source}. Los coworkers sin modelo propio lo usan.",
-            "pausedPick": "Los créditos de Rerun están en pausa, así que los coworkers sin modelo propio también. Elige otro modelo para que sigan.",
-            "pausedAdd": "Los créditos de Rerun están en pausa, así que los coworkers sin modelo propio también. Añade un plan o una clave API para que sigan.",
-            "usedUpOnPick": "Los créditos de Rerun están agotados hasta el {date}, así que los coworkers sin modelo propio están en pausa. Elige otro modelo para que sigan.",
-            "usedUpOnAdd": "Los créditos de Rerun están agotados hasta el {date}, así que los coworkers sin modelo propio están en pausa. Añade un plan o una clave API para que sigan.",
-            "usedUpNextMonthPick": "Los créditos de Rerun están agotados hasta el mes que viene, así que los coworkers sin modelo propio están en pausa. Elige otro modelo para que sigan.",
-            "usedUpNextMonthAdd": "Los créditos de Rerun están agotados hasta el mes que viene, así que los coworkers sin modelo propio están en pausa. Añade un plan o una clave API para que sigan.",
+            "pausedPick": "Los créditos de {brand} están en pausa, así que los coworkers sin modelo propio también. Elige otro modelo para que sigan.",
+            "pausedAdd": "Los créditos de {brand} están en pausa, así que los coworkers sin modelo propio también. Añade un plan o una clave API para que sigan.",
+            "notIncludedPick": "Tu plan no incluye créditos de {brand}, así que los coworkers sin modelo propio no pueden funcionar. Elige otro modelo para que sigan.",
+            "notIncludedAdd": "Tu plan no incluye créditos de {brand}, así que los coworkers sin modelo propio no pueden funcionar. Añade un plan o una clave API para que sigan.",
+            "usedUpOnPick": "Los créditos de {brand} están agotados hasta el {date}, así que los coworkers sin modelo propio están en pausa. Elige otro modelo para que sigan.",
+            "usedUpOnAdd": "Los créditos de {brand} están agotados hasta el {date}, así que los coworkers sin modelo propio están en pausa. Añade un plan o una clave API para que sigan.",
+            "usedUpNextMonthPick": "Los créditos de {brand} están agotados hasta el mes que viene, así que los coworkers sin modelo propio están en pausa. Elige otro modelo para que sigan.",
+            "usedUpNextMonthAdd": "Los créditos de {brand} están agotados hasta el mes que viene, así que los coworkers sin modelo propio están en pausa. Añade un plan o una clave API para que sigan.",
             "stopped": "Los coworkers sin modelo propio están detenidos. Arregla {source} o elige otro modelo.",
             "noOtherModel": "Ningún otro modelo está listo. Añade primero un plan o una clave API.",
             "change": "Cambiar"
+        },
+        "backups": {
+            "add": "Añadir respaldo",
+            "rank": "{rank, selectordinal, other {#.º}} · mediante {source}",
+            "rankNotReady": "{rank, selectordinal, other {#.º}} · {source} no está listo, se omite",
+            "moveUp": "Subir {model}",
+            "moveDown": "Bajar {model}",
+            "remove": "Quitar {model}",
+            "full": "Hasta {max} respaldos",
+            "noneLeft": "Ningún otro modelo está listo. Añade primero un plan o una clave API.",
+            "credit": {
+                "title": "Crédito de {brand} como último recurso",
+                "description": "Solo cuando todos los planes se agoten"
+            }
         },
         "addSubscription": "Añadir suscripción",
         "addApiKey": "Añadir clave API"
@@ -308,7 +336,7 @@
         },
         "copied": "Copiado",
         "copyMessage": "Copiar un mensaje para tu admin",
-        "adminMessage": "¡Hola! ¿Podrías activar «Autorización con código de dispositivo para Codex» en la configuración de nuestro workspace de ChatGPT? La necesito para conectar mi plan de ChatGPT a Rerun."
+        "adminMessage": "¡Hola! ¿Podrías activar «Autorización con código de dispositivo para Codex» en la configuración de nuestro workspace de ChatGPT? La necesito para conectar mi plan de ChatGPT a {brand}."
     },
     "claude": {
         "remarks": {
@@ -317,7 +345,7 @@
             "checking": "Comprobando",
             "connected": "¡Todo listo!"
         },
-        "approveStep": "Aprueba Rerun en Claude",
+        "approveStep": "Aprueba {brand} en Claude",
         "opening": "Claude se abre en una pestaña nueva",
         "openAgain": "Abrir Claude de nuevo",
         "open": "Abrir Claude",
@@ -341,6 +369,7 @@
         "server": "Servidor",
         "other": "Otro",
         "baseUrl": "URL base",
+        "checkingAddress": "Comprobando el servidor en esta dirección…",
         "keyOptionalPlaceholder": "Ninguna para un servidor local",
         "modelId": "Id del modelo",
         "connect": "Conectar",
@@ -353,11 +382,31 @@
             "unreachableCloud": "No se pudo acceder a {host}. Tiene que ser una dirección pública que responda.",
             "unreachableLocal": "No se pudo acceder a {host}. Comprueba que el servidor está en marcha y que el engine puede acceder a él.",
             "unauthorized": "El servidor rechazó esta clave. Comprueba que se copió entera.",
+            "forbiddenNoKey": "El servidor rechazó la solicitud sin clave ({status}). Detrás de un túnel, Ollama necesita --http-host-header localhost:11434 en el túnel, o pega la clave que espera el servidor.",
             "notListed": "Este servidor no lista sus modelos. Escribe el id del que quieres usar.",
             "refused": "El servidor rechazó {model}: {detail}",
             "refusedPlain": "El servidor rechazó {model}.",
             "refusedUnnamedDetail": "El servidor rechazó este modelo: {detail}",
             "refusedUnnamed": "El servidor rechazó este modelo."
+        }
+    },
+    "grok": {
+        "codeStep": "Obtén un código de xAI",
+        "approveStep": "Apruébalo en xAI",
+        "getCode": "Obtener código",
+        "gettingCode": "Obteniendo código…",
+        "newCode": "Obtener un código nuevo",
+        "copyCode": "Copiar código",
+        "enterCode": "Introdúcelo en <link>la página de xAI</link> y apruébalo. Esta ventana lo detecta sola.",
+        "opening": "xAI se está abriendo en una pestaña nueva",
+        "plans": "Funciona con un plan de Grok que incluya Grok Build, como SuperGrok.",
+        "remarks": {
+            "connected": "¡Listo!",
+            "starting": "Obteniendo un código",
+            "waiting": "Esperando a xAI",
+            "expired": "Ese código caducó.",
+            "retry": "Probemos otra vez.",
+            "grabCode": "Primero obtén un código."
         }
     }
 }

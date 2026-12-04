@@ -1,3 +1,5 @@
+import { isWhiteLabel, type Brand } from "@rerun/contracts";
+
 // Gmail drops data: URI images, and a localhost appUrl would break every asset in mails sent
 // from a dev environment, so a sent email always resolves its assets against the production host.
 // Previews are the exception and override it: the react-email server sets EMAIL_ASSET_ORIGIN in
@@ -9,11 +11,18 @@ export const ASSET_ORIGIN =
   (globalThis as MaybeNode).process?.env?.EMAIL_ASSET_ORIGIN ??
   "https://app.rerun.build";
 
-/** Bumped whenever the artwork changes: both art routes are cached immutably. */
-export const ART_VERSION = "6";
+// An organization's email loads its artwork from where its links lead, so nothing in it names Rerun.
+// A localhost app keeps the production host, which the mail client can reach.
+export function assetOrigin(brand: Brand, appUrl: string | undefined): string {
+  if (!isWhiteLabel(brand) || !appUrl?.startsWith("https://")) return ASSET_ORIGIN;
+  return new URL(appUrl).origin;
+}
 
-// The framed mark, rendered by /email/logo the same way the banner is. The flat `logo.png` it
-// replaces stays in `public/` because mail already in inboxes still points at it.
+/** Bumped whenever the artwork changes: both art routes are cached immutably. */
+export const ART_VERSION = "7";
+
+// The Buddy of the app icon, served by /email/logo. `public/email/logo.png` is that same image:
+// mail sent before the route existed points straight at it.
 export const LOGO_URL = `${ASSET_ORIGIN}/email/logo?v=${ART_VERSION}`;
 export const LOGO_SIZE = 32;
 
@@ -34,8 +43,8 @@ export type HeroVariant =
   | "library"
   | "schedule";
 
-export function heroUrl(variant: HeroVariant): string {
-  return `${ASSET_ORIGIN}/email/art?variant=${variant}&v=${ART_VERSION}`;
+export function heroUrl(variant: HeroVariant, origin = ASSET_ORIGIN): string {
+  return `${origin}/email/art?variant=${variant}&v=${ART_VERSION}`;
 }
 
 // Every email an account gets about itself opens on a rendered 3D glass scene instead of the icon
@@ -58,10 +67,20 @@ export type HeroScene =
 
 export const SCENE_WIDTH = 520;
 export const SCENE_HEIGHT = 240;
+/** A close-up of the board, as wide as a scene. */
+export const CLOSE_UP_HEIGHT = 260;
 
-export function sceneUrl(scene: HeroScene): string {
-  return `${ASSET_ORIGIN}/email/scene/${scene}.jpg?v=${ART_VERSION}`;
+export function sceneUrl(scene: HeroScene, origin = ASSET_ORIGIN): string {
+  return `${origin}/email/scene/${scene}.jpg?v=${ART_VERSION}`;
 }
+
+// The previews cannot capture a close-up or a portrait either: flat files, captured once from /og/board
+// and /og/coworker.
+export function alertSampleUrl(name: AlertSample): string {
+  return `${ASSET_ORIGIN}/email/alert/${name}.png?v=${ART_VERSION}`;
+}
+
+export type AlertSample = "question" | "approval" | "connector" | "failed" | "claude" | "key" | "credits" | "payment" | "portrait";
 
 // The previews cannot sign a board of their own (the secret lives with the app), so they show one
 // captured once from /og/board at the frame of a scene and kept as a flat file.

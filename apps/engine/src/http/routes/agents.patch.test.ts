@@ -49,6 +49,22 @@ describe('PATCH /agents/:id', () => {
         expect(config.model).toBe('acme/router-large')
     })
 
+    it('keeps the effort with the model it was picked for, and drops it when the model changes', async () => {
+        expect((await patchConfig({ model: 'acme/router-large', effort: 'high' })).config.effort).toBe('high')
+        expect((await patchConfig({ verbosity: 'concise' })).config.effort).toBe('high')
+        expect((await patchConfig({ model: 'acme/router-large' })).config.effort).toBe('high')
+        expect((await patchConfig({ connectionId: 'cnx-other', provider: 'anthropic', model: 'claude-sonnet-5-5' })).config.effort).toBeNull()
+        expect((await patchConfig({ model: 'claude-opus-5-5', effort: 'low' })).config.effort).toBe('low')
+        expect((await patchConfig({ connectionId: null, provider: null, model: null })).config.effort).toBeNull()
+    })
+
+    it('takes the workspace time zone, clears it with null, and refuses one Intl cannot read', async () => {
+        expect((await patchConfig({ timezone: 'Asia/Kolkata' })).config.timezone).toBe('Asia/Kolkata')
+        expect((await patchConfig({ timezone: null })).config.timezone).toBeNull()
+        const res = await agentRoutes.request(`/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ timezone: 'Mars/Olympus' }) })
+        expect(res.status).toBe(400)
+    })
+
     it('rejects a verbosity level that is not one of the four', async () => {
         const app = createServer()
         const res = await app.request(`/agents/${id}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ verbosity: 'chatty' }) })
@@ -82,6 +98,11 @@ describe('PATCH /agents/:id', () => {
     it('keeps an explicit pin across an unrelated patch', async () => {
         await patchConfig({ verbosity: 'concise' })
         expect((await patchConfig({ tools: { shell: false } })).config.model).toBe('acme/router-large')
+    })
+
+    it('merges the check-in settings instead of dropping the model they pin', async () => {
+        await patchConfig({ proactive: { enabled: true, connectionId: 'cnx-router', model: 'acme/router-small' } })
+        expect((await patchConfig({ proactive: { enabled: false } })).config.proactive).toEqual({ enabled: false, connectionId: 'cnx-router', model: 'acme/router-small' })
     })
 
     it('writes the install prompt and merges the setup answer', async () => {

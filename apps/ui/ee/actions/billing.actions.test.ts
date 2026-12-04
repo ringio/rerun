@@ -23,6 +23,7 @@ import {
 
 vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({ ...(await importOriginal<typeof import('@/ee/lib/billing/stripe')>()), stripe: (await import('@/ee/test/stripe-fake')).fakeStripe() }))
 vi.mock('@/app/api/_auth/ownership', () => ({ requireAdminContext: vi.fn(), requireWorkspaceId: vi.fn() }))
+vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: async () => ({ workspace: { id: 42, organization_id: null } }) }))
 vi.mock('@/app/api/_services/getting-started.service', () => ({ markPaymentMethodAdded: vi.fn() }))
 vi.mock('@/ee/services/billing.service', () => ({
     PLAN_CARD_SETUP_KIND: 'plan_card_setup',
@@ -42,7 +43,7 @@ vi.mock('@/ee/services/billing.service', () => ({
 
 const BUSINESS = { name: 'Acme SAS', type: 'eu_vat', value: 'FR12345678901' } as const
 
-const SELECTION = { quantities: { linkedin_slot: 0, whatsapp_slot: 1 }, interval: 'yearly' } as const
+const SELECTION = { quantities: { linkedin_slot: 0, whatsapp_slot: 1, slack_slot: 0, storage_pack: 0 }, interval: 'yearly' } as const
 
 beforeEach(() => {
     vi.resetAllMocks()
@@ -188,17 +189,17 @@ describe('the thin billing actions', () => {
     })
 
     it('refuses a selection the schema does not know before reaching the service', async () => {
-        await expect(changePlanAction({ quantities: { linkedin_slot: -1, whatsapp_slot: 0 }, interval: 'monthly' })).resolves.toMatchObject({ ok: false })
-        await expect(createPlanCheckoutAction({ quantities: { linkedin_slot: 0, whatsapp_slot: 0 }, interval: 'weekly' as never })).resolves.toMatchObject({ ok: false })
+        await expect(changePlanAction({ quantities: { linkedin_slot: -1, whatsapp_slot: 0, slack_slot: 0, storage_pack: 0 }, interval: 'monthly' })).resolves.toMatchObject({ ok: false })
+        await expect(createPlanCheckoutAction({ quantities: { linkedin_slot: 0, whatsapp_slot: 0, slack_slot: 0, storage_pack: 0 }, interval: 'weekly' as never })).resolves.toMatchObject({ ok: false })
         expect(billing.changePlan).not.toHaveBeenCalled()
         expect(billing.createPlanCheckoutSession).not.toHaveBeenCalled()
     })
 
     it('drops the agent pack and the empty credit pack a page loaded before the deploy still sends, rather than refusing the change', async () => {
         vi.mocked(billing.changePlan).mockResolvedValue({ trialEnded: true, switchAt: null, paymentClientSecret: null })
-        const stale = { quantities: { agent_pack: 3, credit_pack: 0, linkedin_slot: 0, whatsapp_slot: 0 }, interval: 'monthly' } as never
+        const stale = { quantities: { agent_pack: 3, credit_pack: 0, linkedin_slot: 0, whatsapp_slot: 0, slack_slot: 0, storage_pack: 0 }, interval: 'monthly' } as never
         await expect(changePlanAction(stale)).resolves.toMatchObject({ ok: true })
-        expect(billing.changePlan).toHaveBeenCalledWith({ quantities: { linkedin_slot: 0, whatsapp_slot: 0 }, interval: 'monthly' })
+        expect(billing.changePlan).toHaveBeenCalledWith({ quantities: { linkedin_slot: 0, whatsapp_slot: 0, slack_slot: 0, storage_pack: 0 }, interval: 'monthly' })
     })
 
     it('sends the refusal as a code a French screen reads in French', async () => {

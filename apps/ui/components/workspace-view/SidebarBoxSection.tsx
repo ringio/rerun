@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { useCanManageSpace } from '@/hooks/useBoxAccess'
 import { useBoxManageReason } from '@/hooks/useBoxManageReason'
 import type { IsoAgent, SpacePublic } from '@/lib/board/types'
@@ -38,12 +39,12 @@ export function SidebarBoxSection({ box, members, collapsed, onToggle, onDialog,
         <section ref={drag?.ref} style={drag?.style} aria-label={label} className={cn('rounded-lg transition-colors', drag?.dragging && 'opacity-40', drag?.target && 'bg-accent/40 ring-1 ring-border')}>
             <ContextMenu>
                 <ContextMenuTrigger asChild>
-                    <div {...drag?.handle} className="group relative flex h-8 items-center rounded-md transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50">
-                        <button type="button" aria-expanded={!collapsed} onClick={onToggle} className="flex h-full min-w-0 flex-1 items-center gap-1.5 pr-8 pl-2 text-left text-xs font-medium text-muted-foreground">
-                            <ChevronDownIcon className={cn('size-3 shrink-0 transition-transform', collapsed && '-rotate-90')} />
+                    <div {...drag?.handle} className="group relative flex h-9 items-center rounded-md transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50">
+                        <button type="button" aria-expanded={!collapsed} onClick={onToggle} className="flex h-full min-w-0 flex-1 items-center gap-1.5 pe-8 ps-2 text-start text-xs font-medium text-muted-foreground">
+                            <ChevronDownIcon className={cn('size-3 shrink-0 transition-transform', collapsed && '-rotate-90 rtl:rotate-90')} />
                             <span className="truncate">{label}</span>
                             <span className="shrink-0 text-muted-foreground/60 tabular-nums">{members.length}</span>
-                            {collapsed && waiting && <span className="size-1.5 shrink-0 rounded-full bg-orange-400" />}
+                            {collapsed && waiting && <span className="size-1.5 shrink-0 rounded-full bg-attention" />}
                         </button>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -51,7 +52,7 @@ export function SidebarBoxSection({ box, members, collapsed, onToggle, onDialog,
                                     variant="ghost"
                                     size="icon-sm"
                                     aria-label={t('boxMore', { name: label })}
-                                    className="absolute top-1 right-1 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+                                    className="absolute top-1.5 end-1 size-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
                                 >
                                     <EllipsisIcon className="size-3.5" />
                                 </Button>
@@ -68,9 +69,9 @@ export function SidebarBoxSection({ box, members, collapsed, onToggle, onDialog,
             </ContextMenu>
             {!collapsed &&
                 (members.length === 0 ? (
-                    <p className="py-1.5 pl-7 text-xs text-muted-foreground/60">{t('emptyBox')}</p>
+                    <p className="py-1.5 ps-7 text-xs text-muted-foreground/60">{t('emptyBox')}</p>
                 ) : (
-                    <ul className="space-y-0.5">
+                    <ul className="space-y-1">
                         {members.map(agent => (
                             <li key={agent.id}>{renderTile(agent)}</li>
                         ))}
@@ -94,28 +95,35 @@ function BoxItems({ boxId, onDialog, kit: { Item, Separator } }: { boxId: string
     const canManage = useCanManageSpace(boxId)
     const manageReason = useBoxManageReason()
     const workspaceAdmin = useIsWorkspaceAdmin()
+    const createCoworkers = useWorkspaceFeature('createCoworkers')
     const reason = canManage ? undefined : manageReason
     return (
         <>
-            <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
-                <Item disabled={!canManage} onSelect={() => onDialog('rename')} className="w-full gap-2 whitespace-nowrap">
-                    <PencilIcon className="size-4" />
-                    {tMenu('rename')}
-                </Item>
-            </TooltipDisabledReason>
+            {createCoworkers && (
+                <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
+                    <Item disabled={!canManage} onSelect={() => onDialog('rename')} className="w-full gap-2 whitespace-nowrap">
+                        <PencilIcon className="size-4" />
+                        {tMenu('rename')}
+                    </Item>
+                </TooltipDisabledReason>
+            )}
             <TooltipDisabledReason reason={workspaceAdmin ? undefined : tMenu('boxAccessAdminOnly')} side="right" className="flex w-full">
                 <Item disabled={!workspaceAdmin} onSelect={() => onDialog('access')} className="w-full gap-2 whitespace-nowrap">
                     <UsersIcon className="size-4" />
                     {tMenu('manageAccess')}
                 </Item>
             </TooltipDisabledReason>
-            <Separator />
-            <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
-                <Item variant="destructive" disabled={!canManage} onSelect={() => onDialog('delete')} className="w-full gap-2 whitespace-nowrap">
-                    <Trash2Icon className="size-4" />
-                    {tMenu('delete')}
-                </Item>
-            </TooltipDisabledReason>
+            {createCoworkers && (
+                <>
+                    <Separator />
+                    <TooltipDisabledReason reason={reason} side="right" className="flex w-full">
+                        <Item variant="destructive" disabled={!canManage} onSelect={() => onDialog('delete')} className="w-full gap-2 whitespace-nowrap">
+                            <Trash2Icon className="size-4" />
+                            {tMenu('delete')}
+                        </Item>
+                    </TooltipDisabledReason>
+                </>
+            )}
         </>
     )
 }

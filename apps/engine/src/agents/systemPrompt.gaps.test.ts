@@ -244,14 +244,16 @@ describe('buildSystemPrompt unattended runs', () => {
 
 describe('buildSystemPrompt shared schema', () => {
     // The shared schema is paid on every run of every agent in the workspace, so it is capped.
-    it('caps the shared schema and points at shared_db_schema for the rest', async () => {
+    it('caps the columns of the shared schema, names every table, and points at shared_db_schema for the rest', async () => {
         const client = await getSharedDb()
         for (let i = 0; i < 45; i++) await client.execute(`CREATE TABLE IF NOT EXISTS t${String(i).padStart(2, '0')} (id INTEGER PRIMARY KEY)`)
 
         const prompt = await buildSystemPrompt(agentWith({ tools: { sharedDb: true } }))
 
         expect(prompt).toContain('<shared_database>')
-        expect(prompt).toMatch(/\.\.\. and \d+ more tables, call shared_db_schema to see them\./)
+        expect(prompt).toMatch(/The \d+ tables below are listed without their columns: call shared_db_schema to see them before you use one\./)
+        expect(prompt).toContain('t39(id INTEGER PK)')
+        expect(prompt).toMatch(/^t44$/m)
     })
 })
 
@@ -272,9 +274,52 @@ describe('buildSystemPrompt for the foreman', () => {
         expect(prompt).toContain(sharedDir())
         expect(prompt).toContain('agent_files_')
         expect(prompt).toContain('<asking_the_user>')
-        expect(prompt).not.toContain('<skills>')
-        expect(prompt).not.toContain('<memory_index>')
-        expect(prompt).not.toContain('<database>')
+        expect(prompt).toContain('<database>')
+        expect(prompt).toContain('coworker_db_query')
+    })
+
+    it('tells the foreman its sub-coworkers work in its workspace, on its files', async () => {
+        const prompt = await buildSystemPrompt(foreman())
+
+        expect(prompt).toContain('they work in your workspace, on your files')
+    })
+
+    it('carries what it keeps of its own, like a coworker: skills, routines, memories and connected services', async () => {
+        sources.text = { skills: 'SKILL INDEX', schedules: 'SCHEDULE INDEX', triggers: 'TRIGGER INDEX', memory: 'MEMORY INDEX', mcp: 'MCP INDEX' }
+        const prompt = await buildSystemPrompt(foreman({ tools: { trigger: false } }))
+
+        expect(prompt).toMatch(/<skills>\nSKILL INDEX\n\nSkills are how you get better/)
+        expect(prompt).toContain('<scheduled_tasks>\nSCHEDULE INDEX\n</scheduled_tasks>')
+        expect(prompt).toContain('<memory_index>\nMEMORY INDEX\n</memory_index>')
+        expect(prompt).toContain('<connected_services>\nMCP INDEX\n</connected_services>')
+        expect(prompt).not.toContain('<webhook_triggers>')
+        expect(prompt.indexOf('<skills>')).toBeLessThan(prompt.indexOf('<company_brain>'))
+        expect(prompt.indexOf('<connected_services>')).toBeLessThan(prompt.indexOf('<current_time>'))
+    })
+
+    it('names the tools the run holds back in its stable block, for a coworker and for the Chief of Staff, and nothing when none is', async () => {
+        const held = Promise.resolve({ tools: [{ name: 'trigger', description: 'Webhook triggers.', tools: [{ name: 'trigger_create', description: 'x', inputSchema: {} }, { name: 'trigger_delete', description: 'x', inputSchema: {} }] }] })
+        for (const agent of [agentWith(), foreman()]) {
+            const blocks = await buildSystemPromptBlocks(agent as never, { source: 'chat' }, 'rerun', 'message-first', held)
+            expect(blocks.stable).toMatch(/<tools_on_demand>\nSome of your tools are not in your tool list/)
+            expect(blocks.stable).toContain('- trigger: Webhook triggers. Tools: trigger_create, trigger_delete.')
+            expect(blocks.volatile).not.toContain('tools_on_demand')
+            expect(blocks.stable.indexOf('<tools_on_demand>')).toBeLessThan(blocks.stable.indexOf('<operating_notes>'))
+        }
+        expect(await buildSystemPrompt(agentWith())).not.toContain('tools_on_demand')
+    })
+
+    it('keeps none of those sections with the switches off', async () => {
+        sources.text = { skills: 'SKILL INDEX', schedules: 'SCHEDULE INDEX', memory: 'MEMORY INDEX' }
+        const prompt = await buildSystemPrompt(foreman({ tools: { skills: false, schedule: false, memory: false } }))
+
+        for (const tag of ['<skills>', '<scheduled_tasks>', '<memory_index>']) expect(prompt).not.toContain(tag)
+        expect(prompt).not.toContain('memory_write is the fallback')
+    })
+
+    it('is told nobody is watching when a routine starts it', async () => {
+        expect(await buildSystemPrompt(foreman(), { source: 'schedule', slug: 'weekly', name: 'Weekly' })).toContain('<unattended_run>')
+        expect(await buildSystemPrompt(foreman())).not.toContain('<unattended_run>')
     })
 
     it('shows what it asks about in the turn that asks, without the chat-only draft block', async () => {
@@ -283,6 +328,11 @@ describe('buildSystemPrompt for the foreman', () => {
         expect(section).toContain('Having shown it a few messages earlier does not count')
         expect(section).toContain('a tag like <ask_user> shows to the user as raw text')
         expect(prompt).not.toContain('```draft')
+    })
+
+    it('ends a message on the replies a person sends in one click, like a coworker', async () => {
+        expect(await buildSystemPrompt(foreman())).toContain('<quick_replies>\nWhen your message ends on a result')
+        expect(await buildSystemPrompt(foreman({ tools: { quickReplies: false } }))).not.toContain('<quick_replies>\nWhen your message ends')
     })
 
     it('falls back to its soul when no brief arrived', async () => {
@@ -313,6 +363,42 @@ describe('buildSystemPrompt for the foreman', () => {
         expect(prompt).toContain('<bridged_tools>')
         expect(prompt).toContain('a message written before a call does not reach the user as your message')
     })
+
+    // The note that sends coworkers to the board's buttons told the Chief of Staff, who holds
+    // create_agent, that it could not create one, and it refused (RER-228).
+    it('never tells the Chief of Staff it cannot create a coworker, in chat or in a check-in', async () => {
+        const checkin = { source: 'checkin', slug: 'checkin', name: 'Check-in', reason: 'pulse' } as const
+        for (const prompt of [await buildSystemPrompt(foreman()), await buildSystemPrompt(foreman(), checkin)]) {
+            expect(prompt).toContain('<vocabulary>')
+            expect(prompt).not.toContain('You cannot create')
+        }
+        expect(await buildSystemPrompt(agentWith({}))).toContain('You cannot create, rename or delete a coworker')
+    })
+
+    // A coworker that had never heard of the Chief of Staff read its absence from team_status as proof
+    // that there was none, and sent people to a field the board does not have (RER-273).
+    it('tells a coworker the workspace has a Chief of Staff that team_status never lists', async () => {
+        const prompt = await buildSystemPrompt(agentWith({}))
+        expect(prompt).toContain('Every workspace comes with a Chief of Staff')
+        expect(prompt).toContain('team_status never lists it')
+        expect(prompt).not.toContain('at the top of the board')
+        expect(await buildSystemPrompt(foreman())).not.toContain('Every workspace comes with a Chief of Staff')
+    })
+
+    const vocabularyOf = async (hub: boolean) => (await buildSystemPrompt(agentWith({ tools: { hub } }))).match(/<vocabulary>[\s\S]*?<\/vocabulary>/)?.[0]
+
+    it('sends a coworker to the documentation search only when it has it, and to the docs site otherwise', async () => {
+        const withHub = await vocabularyOf(true)
+        expect(withHub).toContain('call rerun_hub_search_docs in that same turn')
+        expect(withHub).not.toContain('docs.rerun.build')
+        const withoutHub = await vocabularyOf(false)
+        expect(withoutHub).toContain('https://docs.rerun.build/chief-of-staff')
+        expect(withoutHub).not.toContain('rerun_hub_search_docs')
+    })
+
+    it('does not take every unknown name for the Chief of Staff', async () => {
+        for (const hub of [true, false]) expect(await vocabularyOf(hub)).toContain('Any other name you do not know may be a person or a Box')
+    })
 })
 
 describe('recallContext', () => {
@@ -325,7 +411,7 @@ describe('recallContext', () => {
         const context = await recallContext(agentWith({ tools: { memory: true } }), 'write the weekly report')
 
         expect(context).toBe('<relevant_memories>\n- (preference) Prefers bullet points\n- (fact) Works for Acme\n</relevant_memories>')
-        expect(sources.recallCalls).toEqual([{ query: 'write the weekly report', k: 5, opts: { reinforce: 'touch', minSimilarity: 0.25 } }])
+        expect(sources.recallCalls).toEqual([{ query: 'write the weekly report', k: 5, opts: { reinforce: 'touch', minSimilarity: 0.25, embedTimeoutMs: 1000 } }])
     })
 
     it('adds nothing when nothing comes back', async () => {

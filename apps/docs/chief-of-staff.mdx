@@ -4,7 +4,9 @@ description: "The assistant of your workspace: it builds your team with you, run
 icon: "compass"
 ---
 
-The Chief of Staff is the assistant every workspace comes with. It is not one of your coworkers: it works on the whole workspace, builds coworkers, briefs them, follows their runs and answers your questions about Rerun itself.
+import { Shot } from '/snippets/media.jsx'
+
+The Chief of Staff is the assistant every workspace comes with. It works like a coworker, with skills, knowledge, routines and apps of its own, and it reaches further than one: it works on the whole workspace, builds coworkers, briefs them, follows their runs and answers your questions about Rerun itself.
 
 <Note>
   The code and the API call the Chief of Staff the `foreman`. Same thing.
@@ -14,7 +16,7 @@ The Chief of Staff is the assistant every workspace comes with. It is not one of
 
 ### During onboarding
 
-The Chief of Staff is the first thing you talk to. Once you have told Rerun your website, your line of work and your role, it speaks first: what it understood of your company, and a starter team for your kind of business. See [Quickstart](/quickstart) for the whole path.
+The Chief of Staff is the first thing you talk to. Once you have told Rerun your line of work and your workspace is up, it speaks first: it asks for your company website, says what it understood of your company, and offers a starter team for your kind of business. Someone who picked **Personal use** or **Student** is not asked for a website. See [Quickstart](/quickstart) for the whole path.
 
 While it reads your website, it also fills the [Brain](/brain), the pages every coworker reads about your company.
 
@@ -26,7 +28,7 @@ It runs on your workspace's machine from its first words. If you switch to anoth
 
 ### On the board
 
-Once your team is built, the Chief of Staff waits in a corner of the board as an orb. On a wide screen it sits in a pill that reads **Ask your Chief of Staff**.
+Once your team is built, the Chief of Staff waits in a corner of the board as an orb. On a wide screen it sits in a pill that reads **Ask your Chief of Staff**, or **Ask** followed by its name once it has one.
 
 - Click the orb or the pill to open its chat.
 - Drag the orb to another corner to move it there.
@@ -35,30 +37,133 @@ Once your team is built, the Chief of Staff waits in a corner of the board as an
 
 When it needs you while its chat is closed, the orb shows a card: **Needs your answer** or **Needs your approval**, with **Answer** or **Review** to open it and **Later** to put it aside.
 
-In the **Simple** view of the workspace, the Chief of Staff sits at the top of the list of coworkers, under the line **Ask anything**. Click it and its chat takes the middle, laid out like a coworker's: **General** and the thread you are in as tabs, **+** for a new thread, and the speech bubble button for every conversation. On your phone, see [iPhone app](/iphone-app).
+In the **Classic** view of the workspace, the Chief of Staff sits at the top of the list of coworkers, with the last thing said in your conversations with it. Click it and its chat takes the middle, laid out like a coworker's: **General** and the threads you opened as tabs, **+** for a new one beside them, and the speech bubble button at the end of the bar for every conversation, with **Needs you** to keep the ones waiting on you. The open threads are the same on [all your devices](/concepts#session). When the page reloads, after an update for example, the chat comes back on the conversation you left on that device; one you picked since on another device is offered from **General** with **Continue**. To rename a thread, double-click its tab, or right-click the tab and pick **Rename**: the new name shows on every device. Closing one that still works asks first. In the speech bubble list, hover a thread to archive it, or open its **…** menu to rename, archive or delete it, as in a coworker's [Threads](/concepts#archive-and-delete-a-thread); the archived ones fold into **Archived** at the bottom, where **Restore** brings one back. **General** stays on top and is never archived; the **…** at the end of its line in that list clears it (see [Clear General](#clear-general)). The **…** menu of the Chief of Staff's tile opens a new conversation or its card. On your phone, see [iPhone and Android app](/iphone-app).
+
+<Shot src="/images/chief-of-staff/simple-view" alt="The classic view: the Chief of Staff and the coworkers grouped by Box on the left, the Chief of Staff chat in the middle" />
 
 ### In the control center
 
-Press <kbd>⌘</kbd> <kbd>F</kbd> (<kbd>Ctrl</kbd> <kbd>F</kbd> on Windows and Linux) to open the **Control center**: jump to a coworker, a setting or a conversation, or type a question and pick **Ask your Chief of Staff**. Press the shortcut again to close it.
+Press <kbd>⌘</kbd> <kbd>F</kbd> (<kbd>Ctrl</kbd> <kbd>F</kbd> on Windows and Linux) to open the **Control center**: jump to a coworker, a setting or a conversation (your conversations with the Chief of Staff included), or type a question and pick **Ask your Chief of Staff**. Press the shortcut again to close it.
+
+From two characters typed, it searches the whole workspace for the word: the coworkers (their name, description and soul), their skills and the Brain's, the shared files and each coworker's files, the Brain pages, the rows of every table and the titles of your conversations. A row of chips under the field gives the count for each source: **All** mixes them under **Best matches**, and <kbd>Tab</kbd> (<kbd>Shift</kbd> <kbd>Tab</kbd> back) moves to the next source. Each result shows the line where the word sits, highlighted; press <kbd>Enter</kbd> to open the file, skill, page, table or conversation it comes from. A coworker found by its name, handle or description opens its chat, one found by its soul alone opens its settings. You only find the coworkers of the Boxes you can open, and what the whole workspace shares. The search reads a file up to 1 MB, skips hidden files and folders, keeps the first matching line of each file and at most 20 results per source. When your machine does not answer, or the search takes too long, a line under the results says what could not be searched or that some results may be missing.
+
+### From your AI assistant
+
+An AI assistant connected to your workspace through the [Rerun API](/api/introduction), such as Claude Code, writes to the Chief of Staff with [`send_message`](/api/tools/runs#writing-to-the-chief-of-staff) and `agentId: "foreman"`. The conversation is yours alone, it shows up among your threads, and the Chief of Staff acts with your rights.
+
+## Its name
+
+The Chief of Staff can carry a name of your choosing. Early in a conversation it offers to take one, once per conversation: say the name and it keeps it. A workspace admin can also click its name on its card and type another one, or empty the field to give it back the name **Chief of Staff**.
+
+A name holds 1 to 24 letters, digits, spaces, dots, apostrophes or hyphens. It is the workspace's, not one member's: every member reads it in the list of coworkers, on its chat and its card, in the control center and the keyboard shortcuts. Only an admin renames it, in the chat or on the card.
+
+## Your instructions
+
+Tell the Chief of Staff once how you want it to address you or work with you, and it keeps to it in every one of your conversations: "stop calling me by my first name", "write to me formally", "keep your answers short". Ask it in its chat and it saves the request on its own, or write it yourself in **Your instructions**, in the **Settings** of its card, and click **Save changes**. What it saved from the chat shows there, for you to edit or clear. Any member saves their own there, admin or not.
+
+Your instructions are yours alone: every member of the workspace has their own, and nobody else reads them, neither in the settings nor in their conversations with it. They win over what it knows about you from your account, your first name included, and they also hold in what it writes to you on its own after a [check-in](#check-ins). They hold up to 2,000 characters and are kept on the workspace's machine, with the rest of what the Chief of Staff keeps. Your coworkers do not read them.
+
+On a workspace whose machine has not updated yet, the field is not there. Nor is it for the team of an organization that runs the workspace: they all write under the organization's name, so they could not keep instructions of their own.
 
 ## Its chat
 
 The chat opens as a column beside the board. From the **Move** menu of its header, pick **Dock left**, **Dock right** or **Float**, and drag its edge to resize it.
+
+<Shot src="/images/chief-of-staff/chat-column" alt="The board with three Boxes, Sales, Finance and Support, and the Chief of Staff chat docked on the right, proposing three coworkers" />
 
 It has two tabs:
 
 | Tab | What it shows |
 | --- | --- |
 | **Ask** | Your conversation with the Chief of Staff |
-| **Routines** | Every scheduled task of the workspace, grouped by when it runs next. From the menu of a routine, **Run now**, **Rename** or **Edit** it, or pause it with its switch |
+| **Card** | What the Chief of Staff keeps of its own, on the same screens as a coworker's card (see [Its card](#its-card)), then every scheduled task of the workspace, grouped by when it runs next. From the menu of a routine, **Run now**, **Rename** or **Edit** it, or pause it with its switch |
 
-In the **Simple** view the chat has no tabs: the routines sit in the column on the right, under the Chief of Staff's name. Open it with the panel button at the end of the chat's bar, the same one that opens a coworker's card, and it stays open as you go from one to the other. Click a routine to open its coworker on it.
+While it works, type `/btw` and a question in its message box to ask it something on the side, without stopping it nor adding to the conversation (see [Ask on the side](/concepts#ask-on-the-side)).
+
+In the **Classic** view the chat has no tabs: the card sits in the column on the right, under the Chief of Staff's name. Open it by clicking the orb at the start of the chat's bar, as you click a coworker to open its card, and it stays open as you go from one to the other. Click a routine to open its coworker on it.
+
+<Note>
+  On a workspace whose machine has not updated yet, the second tab still reads **Routines** and only lists the scheduled tasks of the workspace.
+</Note>
+
+### Its card
+
+The card opens the screens a coworker's card opens, on what the Chief of Staff keeps of its own:
+
+| On the card | What it holds |
+| --- | --- |
+| **Apps** | The apps of the library it works with, the entries of the [Vault](/vault) attached to it and its MCP servers, as on a coworker's **Apps** tab. An app connected here goes to the Vault, attached to the Chief of Staff. A [paid app](/billing#paid-apps) (LinkedIn Pro, WhatsApp Pro) is attached to it as to a coworker, and a new message wakes it up when you ask for it, in a thread like the run of one of its routines. An admin can also ask it to add or remove one itself: it declares the app, and you finish the sign-in here. Ask it to connect an app for a coworker (*connect my WhatsApp to Nova*) and the card in its chat connects the app to that coworker, a paid app's account picked or added right there. See [Apps](/agents/apps) |
+| **Skills** | The skills it follows. See [Skills](/agents/skills) |
+| **Knowledge** | What it remembers. See [Memory](/concepts#memory) |
+| **Routines** | Its own scheduled tasks and webhook triggers. See [Automations](/agents/automations) |
+| **Files** | The files of its own folder, and under **Published** the pages it published from them: it publishes a report or a page with a link, as a coworker does, and you publish one of its files from the same screen. See [Publishing a file](/agents/data#publishing-a-file) |
+| **Database** | The tables of its own database, and the views it saved on them. See [Data](/agents/data) |
+| **Check-ins** | When it next looks at the workspace, and its check-in settings. A workspace admin's. See [Check-ins](#check-ins) |
+| **Computer** | Its screen on the workspace's machine, as on a coworker's card |
+| **Activity** | Its runs, tokens, cost and errors over time, summed over every member's conversations. It lists no run: those are each member's own |
+| **Settings** | Its name, how long its answers are, **Your instructions** (see [Your instructions](#your-instructions)) and the notifications it sends you; **Capabilities** switches its tool families on and off. The ones that make it the Chief of Staff (the workspace tools, the cards, questions, approvals, secrets, app suggestions, the team, calling coworkers, notifications and quick replies) stay on |
+
+Its card has no **Share** and no **Delete**: the Chief of Staff is never shared nor deleted, and its own prompt is written by Rerun: what you can add to it is [your instructions](#your-instructions). On a workspace whose machine has not updated yet, **Activity** and **Settings** are not there.
+
+Every member of the workspace reads those screens. Changing its apps, skills, knowledge, routines and settings takes a workspace admin, except the model of its chat, which any member picks. As with a coworker, any member adds, edits and deletes its files, and starts one of its routines with **Run now**.
+
+Its skills and its knowledge belong to the workspace, not to one member: what it learns in your conversation, it knows in a teammate's.
+
+Like a coworker, it proposes to keep a way of working as a skill: a row above the field of its chat, with **Remember** to write the skill and **No**. Deciding takes a workspace admin. See [Skills](/agents/skills).
+
+A routine or a webhook trigger of its own runs with nobody in front of it, so it works there like a coworker (files, web, its apps, its database, the coworkers it can call) and creates or changes nothing in the workspace. Its routines are listed with the coworkers' in the list under the card, under the name **Chief of Staff**: click one to open it on the card's **Routines** screen.
+
+Each run of one of its routines or webhooks opens a thread in **General**, named after it, for the member who follows the Chief of Staff, which whoever scheduled the routine does, in its chat or on its card. When several members follow it, the thread goes to the one who joined the workspace first, and to the founder of the workspace when nobody follows it. What a run says reaches the member who holds the thread, the way a coworker's run reaches whoever started it: in their inbox, by email and on their phone, by their notification settings. A finished run stays in your inbox until its conversation has been on your screen. A thread waiting on you shows in **Needs you** with the Chief of Staff's orb, and its bell, on its card, or **Notifications** in your settings set what it sends you, as for a coworker.
+
+Your coworkers can call it too, as they call one another: ask a coworker to check something with the Chief of Staff, or write it in a routine. In a coworker's chat, type `@`: the Chief of Staff opens the list, and picking it writes `@foreman`, its handle whatever name you gave it. Called by a coworker, it works as a coworker would: it reads, searches and answers, and changes nothing on the workspace (no coworker created, no setting changed, nothing written to the Brain without your review). The conversation becomes a thread of the member the coworker was working for, or of the member who reads its routines when nobody was.
+
+When the next step is obvious, its answer ends on up to three short replies under the message: click one and it is sent as your own message, word for word. A reply that still needs something from you (a link, a name) is put in the field for you to finish instead.
+
+### Check-ins
+
+The Chief of Staff also wakes up on its own to look at your workspace: a check-in. During a check-in it only reads (your coworkers, their runs, its memory, the Brain, the shared files and the shared database) and decides whether something deserves your time. It creates, changes, sends and deletes nothing, and runs no command. When it has nothing to say, nobody hears about it.
+
+When it has something to say, it opens a thread in your **General**, named after what it found, and sends a notification to your phone if you have the [iPhone app](/iphone-app). The thread reads **Needs you** until you open it. Its message says what it saw and the one next step it suggests, with buttons under it: click one, or answer in your own words, and the work happens there, in the conversation, with you.
+
+It writes to the member a finding is about, when that member sees every Box of the workspace, and to the owner of the workspace otherwise: the thread carries everything the check-in read. It sends nothing to a member who muted the Chief of Staff or asked for no notification at all, and it does not bring up again what a recent check-in already told someone while nothing about it changed.
+
+When it tells you it will come back to something, it sets itself a routine that wakes it in a check-in at that time, listed with its other routines. Those routines wake it at most three times a day, one check-in at a time: one that comes due while another runs waits for it.
+
+Otherwise it takes a look at the workspace once a day, during the day where the person who started the workspace lives (between 9:00 and 18:00 for them):
+
+| When | What happens |
+| --- | --- |
+| The first 14 days of the workspace | A check-in every day |
+| Your coworkers' runs failed 3 times in a day, a question waits on someone, or an app needs to be signed in again | A check-in that day |
+| A week without a check-in | A check-in that day |
+| Something smaller (a coworker left idle for two weeks, a skill waiting for a decision, a feature never tried) | A check-in when Rerun judges it worth your time |
+| Nobody wrote in the workspace for 30 days | Nothing, until someone writes again |
+
+Never two of these daily looks within 20 hours. A check-in you start yourself, or one it promised, does not count.
+
+Check-ins are on for every workspace. A workspace admin opens them from the Chief of Staff's card: the **Check-ins** row says when it next looks, and opens a screen of their own:
+
+| On the screen | What it does |
+| --- | --- |
+| **Check in on its own** | Turns its check-ins on or off for the whole workspace. Off, it no longer wakes on its own, its promises included. Under it, **Next look** says when it next looks at the workspace |
+| **Check in now** | Starts a check-in right away. Its line reads **Checking in** in the list while it runs, then turns into what it concluded |
+| **Recent** | Its last twenty check-ins, newest first: the ones that wrote to someone under the title of their thread with what it found, the others as a quiet line, **Check-in did not finish** or **Check-in stopped** included |
+
+A check-in runs on the model picked in the Chief of Staff's chat, like everything else it does.
+
+On a self-hosted server whose operator turned them off, the switch reads **Switched off on this server**.
 
 ### General and threads
 
-Your main conversation is **General**. Click **New task** to open a thread for one job: it starts as **New task** until you write in it, and **Back to General** takes you back. The clock button, **Conversations**, lists General and every thread.
+Your main conversation is **General**. Click **New conversation** to open a thread: it starts as **New conversation** until you write in it, and **Back to General** takes you back. The clock button, **Conversations**, lists General and every thread, with the archived ones folded at the bottom (see [Archive and delete a thread](/concepts#archive-and-delete-a-thread)).
 
 A thread that waits on your answer or your approval shows **Needs you** on its line in General. Click the line to answer it right there, the way you answer a coworker's thread from its General (see [Human in the loop](/agents/human-in-the-loop)), or **Open conversation** to go to the thread.
+
+### Clear General
+
+Click a message in a conversation with the Chief of Staff to select it, then **Delete** (or <kbd>⌫</kbd>) removes it for good after asking, as in a coworker's chat (see [Edit, delete and copy a message](/concepts#edit-delete-and-copy-a-message)). **Copy** copies its text. The bar of a selected message has no Edit nor Copy link, and Regenerate stays in the row under an answer that is not selected.
+
+To empty **General** at once, open **Conversations**, then the **…** menu of **General** and pick **Clear conversation**. After you confirm, every message of General is deleted for good, on the workspace's machine too: the Chief of Staff no longer sees it, and your next message starts a new General. Your threads stay; delete them one by one from the same list. What the Chief of Staff already saved elsewhere stays too: its memory, [your instructions](#your-instructions) and the pages of the [Brain](/brain). **Clear conversation** waits while it is answering in General, and needs a machine updated since it shipped. Only your own General is cleared: your teammates keep theirs. The nightly [backups](/concepts#backups) of the machine still hold it until they expire.
 
 Each member of the workspace has their own conversations with the Chief of Staff. It acts with your own rights: a member who cannot manage a Box cannot have it change that Box either. See [Teams and workspaces](/teams).
 
@@ -76,20 +181,45 @@ Ask in plain words. The Chief of Staff does the work itself, then puts a row und
 | **Propose a team** | Lays out your Boxes by team, client or project and proposes the coworkers for each |
 | **Install a template** | Installs a free template from the library into a Box. For a paid template, it opens the template card so you buy it yourself. See [Templates](/templates/install) |
 | **Set up apps** | Finds the app in the library and attaches it, then leaves you a row to sign in from the coworker's **Apps** tab. It never asks for a password or a key in the chat. See [Apps](/agents/apps) |
+| **Manage the Vault** | Says what the [Vault](/vault) holds, whether each entry works and which coworkers have it, then lends an entry to a coworker or to every coworker, takes it back, or renames an account or a secret. It adds an app of the library or a custom MCP server, then opens the Vault on it for you to sign in or type the key, and does the same for an entry whose sign-in expired. A secret or an API key you want in the Vault, or a new one for an entry, is typed in its masked form: the value goes straight to the Vault and never enters the chat. Before deleting one, it names the coworkers that lose it and waits for your yes. It acts with your rights: what you cannot change in the Vault, it cannot either |
+| **Know your company** | Reads the website you give it, names the workspace after your company and fills the [Brain](/brain) from it. Admins only |
 | **Brief a coworker** | Sends it a task, follows the run and reports back |
-| **Schedule or trigger work** | Creates scheduled tasks and webhook triggers. See [Automations](/agents/automations) |
+| **Stop a coworker** | Stops the run of a coworker that is still working, right away, without deleting it, then says how it ended and which coworkers are still at work, such as the next one in a chain it had already handed work to. What the coworker did before it stopped stays done, and you can run it again. It stops only what you may stop yourself |
+| **Answer your inbox** | Answers the questions, approvals and skill proposals your coworkers left waiting on you, in your name, once you told it what to say. See [Answer your inbox](#answer-your-inbox) |
+| **Schedule or trigger work** | Creates scheduled tasks and webhook triggers, on a coworker or on itself. See [Automations](/agents/automations) |
+| **Keep data** | Stores what it collects in a database of its own and shows it as a table in the chat, whose button opens the table on its card. See [Data](/agents/data) |
+| **Connect an app to itself** | Searches the library and installs an app on itself, or shows you a card to sign in or enter a key. A key it needs outside the library is asked in a form whose value never enters the chat. See [Apps](/agents/apps) |
+| **Buy data** | Buys [paid data](/agents/configure#paid-data) on the Rerun credit once you approved the cost on its card, like a coworker |
+| **Flag something for you** | Sends you a notification about its conversation when something needs your eyes, by your notification settings. See [Choose what reaches you](/agents/human-in-the-loop#choose-what-reaches-you) |
+| **Work on its screen** | Opens a browser and apps on the machine's screen, which you watch in its chat, and hands you the browser when a page needs you |
 | **Explain a run** | Reads the run history of a coworker and says why something failed |
-| **Keep the Brain** | Writes a page when you tell it a fact, accepts or dismisses what your coworkers proposed once you decide, and opens a page for you. See [Brain](/brain) |
+| **Keep the Brain** | Writes a page when you tell it a fact, accepts or dismisses what your coworkers proposed once you decide, and opens a page for you. Moves a coworker's skill to the Brain and chooses who uses it ("give General Assistant Beck's estimating skill"), within what you may change. A workspace admin can also have it delete a skill of the Brain. See [Brain](/brain#skills) |
+| **Work on your computer** | Runs a command, reads or writes files, or starts a long job on a computer you linked, named with `#`, once you said yes. See [Computers](/computers) |
+| **Invite your team** | Asks you for the addresses, shows them back, and sends the invitations you confirm. Admins only. See [Teams and workspaces](/teams) |
 | **Open a setting** | Opens the right panel (billing, members, notifications, AI providers, API keys) for you to change it yourself |
+| **Run on your own plan** | Leaves a card to connect your Claude, ChatGPT, SuperGrok or OpenCode plan, or an API key, so your coworkers stop spending Rerun credit. See [Run your coworkers on your own plan](#run-your-coworkers-on-your-own-plan) |
 | **Answer a question about Rerun** | Searches these docs and answers with the link of the passage it used |
+| **Pass a request to the Rerun team** | On Rerun Cloud, when you ask for something Rerun cannot do yet or hit a bug of Rerun, says what works today and drafts a request you send, edit or skip. See [Human in the loop](/agents/human-in-the-loop#the-pauses) |
 
 It answers questions about Rerun from this documentation rather than from memory, so what you read here is what it tells you.
+
+### Answer your inbox
+
+Ask it what is waiting on you, to clear your inbox, or tell it what to answer ("say yes to the email approval, tell the writer to keep it casual"). It reads the cards your coworkers stopped on, in the Boxes you reach, and answers them in your name exactly as the [inbox](/agents/human-in-the-loop#notifications) would: the coworker gets back to work and the line leaves your inbox. Then it tells you, card by card, what it answered.
+
+- **Questions, approvals and skill proposals**: it answers the ones you gave it the answer to, or clearly decided already. When it is not sure, it asks you first instead of guessing.
+- **A spend** (paid data, Rerun credit): it asks for your yes in its chat before approving it.
+- **A key, an app to connect, an MCP sign-in, a browser takeover or access to a computer**: these stay with you. It tells you which coworker waits on which one.
+
+In the coworker's conversation, its answer sits beside the Chief of Staff's orb, signed with its name and yours, such as **Chief of Staff for Ada**, and the coworker knows the answer came through it. A [check-in](#check-ins) can tell you what waits on you, but it answers nothing on its own.
 
 ### What it does not do
 
 - It changes nothing inside the settings panels it opens: you set those yourself. The exception is the model a coworker runs on, which it can set.
-- It holds no app of the [Vault](/vault): apps go to coworkers.
-- It never asks for a secret in the chat.
+- It cannot be rewritten, duplicated or deleted, and it publishes no page. Only its name changes, see [Its name](#its-name).
+- It takes no [paid app](/billing#paid-apps): those connect to a coworker.
+- It never asks for a secret in the chat: a key goes through its form.
+- It never enters a key, signs in to an app or takes a browser in your name, and approves a spend only once you said yes in its chat.
 
 ## Getting started
 
@@ -99,14 +229,26 @@ New workspaces get a **Getting started** checklist in the bottom-left corner of 
 | --- | --- |
 | **Verify your phone number** | Only for an account whose signup asked for one |
 | **Create your first coworker** | A coworker is created in the workspace |
-| **Plug in your AI subscription** | Claude, ChatGPT, Gemini or your own API key is connected |
+| **Plug in your AI subscription** | A Claude, ChatGPT or SuperGrok subscription, or your own API key, is connected |
 | **Invite a teammate** | An invitation is sent, or a second member joins |
 | **Schedule a recurring task** | A coworker gets a scheduled task |
 | **Add a payment method** | A card is added. Nothing is charged today |
 
-Click a step to get it done: the phone opens your account, the payment method opens the card form, the AI subscription and the invitation open their settings panel, and the other steps send a request to the Chief of Staff, who walks you through.
+Click a step to get it done: the phone opens your account, the payment method opens the card form, the AI subscription and the invitation open their settings panel, and the other steps send a request to the Chief of Staff, who walks you through. Until the list is done or hidden, the Chief of Staff also offers its next step in its chat, one at a time, once it has answered what you asked.
 
 Click **Hide** to put the list away, and bring it back from **Getting started** in the **Help** menu.
+
+### Run your coworkers on your own plan
+
+Right after it creates your first coworker, before that coworker starts its setup, the Chief of Staff leaves a card under its answer. The card shows the Rerun credits you have left and one row per plan this workspace can use: **Claude Pro or Max**, **ChatGPT Plus or Pro**, **SuperGrok** and **OpenCode Go**. On your own plan, a run costs no credit.
+
+- **Connect** on a row opens [AI providers](/agents/configure#the-ai-providers-dialog) on that plan. Once it is connected, the card says so.
+- **Use an API key** opens AI providers on its list, where you add a key.
+- **Not now** folds the card. The Chief of Staff stops suggesting it, and offers it one more time only, when less than a fifth of your credit is left.
+
+The card shows in the web and desktop apps. In the mobile app, the Chief of Staff points you to AI providers instead.
+
+The card only lists what your workspace can run: Grok and OpenCode appear where the machine supports them, and a lifetime plan restricted from Claude does not see Claude. Without metered credit, a self-hosted install for example, the card shows no credit meter.
 
 ### The reward
 

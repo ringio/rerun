@@ -1,9 +1,11 @@
 'use client'
 
+import { ThisComputerSection } from '@/components/computers/ThisComputer'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Switch } from '@/components/ui/switch'
 import { ShortcutRecorder } from '@/components/account/ShortcutRecorder'
+import { LinkTargetField } from '@/components/desktop-shell/browser/LinkTargetField'
 import { desktopShell } from '@/lib/desktop-shell/client'
 import type { DesktopSettings, DesktopUpdateState, QuickAskShortcutKind } from '@rerun/contracts'
 import { Skeleton } from '@rerun/ui/primitives'
@@ -51,6 +53,7 @@ export function DesktopAppPanel() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-5">
+            {desktopShell('remoteComputer') && <ThisComputerSection />}
             {settings ? (
                 <>
                     <Field orientation="row" label={t('openAtLogin')} helperText={shell.platform === 'mac' ? t('openAtLoginMac') : t('openAtLoginOther')} htmlFor="desktop-open-at-login">
@@ -82,6 +85,12 @@ export function DesktopAppPanel() {
                             />
                         </Field>
                     )}
+                    {settings.coworkerDock !== undefined && (
+                        <Field orientation="row" label={t('coworkerDock')} helperText={t('coworkerDockHint')} htmlFor="desktop-coworker-dock">
+                            <Switch id="desktop-coworker-dock" checked={settings.coworkerDock} onCheckedChange={(coworkerDock) => void change({ coworkerDock })} />
+                        </Field>
+                    )}
+                    {settings.linkTarget !== undefined && <LinkTargetField value={settings.linkTarget} onChange={(linkTarget) => void change({ linkTarget })} />}
                     {shell.platform !== 'mac' && (
                         <Field orientation="row" label={t('closeToTray')} helperText={t('closeToTrayHint')} htmlFor="desktop-close-to-tray">
                             <Switch id="desktop-close-to-tray" checked={settings.closeToTray} onCheckedChange={(closeToTray) => void change({ closeToTray })} />

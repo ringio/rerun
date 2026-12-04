@@ -6,15 +6,19 @@ import { vi } from 'vitest'
 process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-browser-'))
 process.env.RERUN_API_KEY = ''
 
-type RouteHandler = (route: { request: () => { url: () => string; resourceType: () => string }; abort: (code?: string) => Promise<void>; continue: () => Promise<void> }) => Promise<void>
+type FakeFrame = { url: () => string; parentFrame: () => FakeFrame | null }
+type FakeRequest = { url: () => string; resourceType: () => string; method: () => string; isNavigationRequest: () => boolean; frame: () => FakeFrame }
+type RouteHandler = (route: { request: () => FakeRequest; abort: (code?: string) => Promise<void>; continue: () => Promise<void> }) => Promise<void>
 
 const dns = vi.hoisted(() => ({ lookups: [] as string[] }))
 
-// Hosts in these tests are made up: they resolve to a public address, except the ones named private.
+// Hosts in these tests are made up: they resolve to a public address, except internal.* (a private
+// network) and rebound.* (a public name pointing at the machine itself).
 vi.mock('node:dns/promises', () => ({
     lookup: async (host: string) => {
         dns.lookups.push(host)
-        return [{ address: host.startsWith('internal.') ? '10.0.0.7' : '93.184.216.34', family: 4 }]
+        const address = host.startsWith('internal.') ? '10.0.0.7' : host.startsWith('rebound.') ? '127.0.0.1' : '93.184.216.34'
+        return [{ address, family: 4 }]
     },
 }))
 
@@ -57,7 +61,7 @@ vi.mock('../virtual-display.js', () => ({
     },
 }))
 vi.mock('../../desktop/session.js', () => ({ desktopAvailable: () => pw.desktop }))
-vi.mock('../../desktop/takeover.js', () => ({ joinableBrowser: () => pw.joinable?.() ?? null }))
+vi.mock('../../desktop/takeover.js', () => ({ joinableBrowser: () => pw.joinable?.() ?? null, holdOpenBrowser: () => () => {} }))
 
 vi.mock('patchright', () => ({
     chromium: {
@@ -133,10 +137,13 @@ vi.mock('patchright', () => ({
     },
 }))
 
+const memory = vi.hoisted(() => ({ full: false }))
+vi.mock('../../runtime/resources/monitor.js', () => ({ memoryIsFull: () => memory.full }))
+
 const { beforeEach, describe, expect, it } = await import('vitest')
 const { HostBreaker, BLOCKED_SOURCE_PREFIX } = await import('../host-breaker.js')
 const { browserProfileDir, workspaceDir } = await import('../../config/paths.js')
-const { browserTools, launchContext, publicRequestsOnly } = await import('./browser.js')
+const { browserTools, launchContext, MEMORY_FULL_BROWSER, publicRequestsOnly } = await import('./browser.js')
 const { chromium } = await import('patchright')
 
 const agentId = 'browsing-agent'
@@ -156,10 +163,28 @@ function showing(body: string, html = '<html></html>'): View[] {
     return [{ html, body }]
 }
 
-async function decide(handler: RouteHandler, url: string, resourceType: string): Promise<string> {
+// frameless: the first request of a tab just opened, or a service worker's, whose frame() throws.
+type RequestShape = { method?: string; navigation?: boolean; from?: string; subFrame?: boolean; frameless?: boolean }
+
+function fakeRequest(url: string, resourceType: string, { method = 'GET', navigation = false, from = 'https://example.com/', subFrame = false, frameless = false }: RequestShape = {}): FakeRequest {
+    const mainFrame: FakeFrame = { url: () => from, parentFrame: () => null }
+    const frame: FakeFrame = subFrame ? { url: () => from, parentFrame: () => mainFrame } : mainFrame
+    return {
+        url: () => url,
+        resourceType: () => resourceType,
+        method: () => method,
+        isNavigationRequest: () => navigation,
+        frame: () => {
+            if (frameless) throw new Error('Frame for this navigation request is not available, because the request was issued before the frame is created.')
+            return frame
+        },
+    }
+}
+
+async function decide(handler: RouteHandler, url: string, resourceType: string, shape?: RequestShape): Promise<string> {
     let outcome = 'none'
     await handler({
-        request: () => ({ url: () => url, resourceType: () => resourceType }),
+        request: () => fakeRequest(url, resourceType, shape),
         abort: async code => {
             outcome = code ? `abort:${code}` : 'abort'
         },
@@ -227,10 +252,22 @@ describe('browser_navigate', () => {
         expect(pw.displayReleases).toBe(1)
     })
 
+    it('opens no new browser while the memory of the machine is full, and says what to do instead', async () => {
+        memory.full = true
+        try {
+            expect(await navigate(ctxWith(), { url: 'https://example.com/' })).toBe(MEMORY_FULL_BROWSER)
+            expect(pw.launches).toHaveLength(0)
+        } finally {
+            memory.full = false
+        }
+    })
+
     it('falls back to headless without a display', async () => {
         await navigate(ctxWith(), { url: 'https://example.com/' })
         expect(pw.launches[0].options).toMatchObject({ channel: 'chromium', headless: true })
-        expect(pw.launches[0].options).not.toHaveProperty('env')
+        expect(pw.launches[0].options.env).not.toHaveProperty('DISPLAY')
+        // The resource monitor reads whose browser holds the memory from its environment.
+        expect(pw.launches[0].options.env).toMatchObject({ RERUN_AGENT_ID: expect.any(String) })
     })
 
     it('blocks images, media and fonts unless a screenshot is wanted', async () => {
@@ -251,13 +288,26 @@ describe('browser_navigate', () => {
         expect(schema.safeParse({ url: 'https://example.com/', timeoutMs: 1000 }).success).toBe(true)
     })
 
-    it.each(['file:///etc/passwd', 'http://127.0.0.1:8080/', 'http://169.254.169.254/latest/meta-data/', 'http://internal.example/admin'])('refuses %s before opening a browser, as a result the model reads', async url => {
+    it.each(['file:///etc/passwd', 'http://10.0.0.5:8765/', 'http://169.254.169.254/latest/meta-data/', 'http://internal.example/admin', 'http://rebound.example:8765/'])('refuses %s before opening a browser, as a result the model reads', async url => {
         const out = await navigate(ctxWith(), { url })
-        expect(out).toMatch(/^Navigation refused: .* is not a public host \(.*\), only http and https URLs on public hosts are accepted\.$/)
+        expect(out).toMatch(/^Navigation refused: .* is not a public host \(.*\), only http and https URLs on public hosts or on this machine \(127\.0\.0\.1, localhost\) are accepted\.$/)
         expect(out).not.toContain('failed in this run')
         expect(pw.launches).toEqual([])
         expect(pw.gotos).toEqual([])
         expect(pw.displayHolds).toEqual([])
+    })
+
+    it.each(['http://127.0.0.1:8765/', 'http://localhost:8765/', 'http://[::1]:8765/'])('opens %s, an app the coworker runs on its own machine, to check it (RER-518)', async url => {
+        pw.page.views = showing('Run report')
+        expect(await navigate(ctxWith(), { url })).toBe(`[200] ${url}\n\nRun report`)
+        expect(pw.gotos.map(goto => goto.url)).toEqual([url])
+    })
+
+    it('still blocks the images of an app of the machine unless a screenshot is wanted', async () => {
+        const from = 'http://127.0.0.1:8765/'
+        await navigate(ctxWith(), { url: from })
+        expect(await decide(pw.routeHandler!, 'http://127.0.0.1:8765/logo.png', 'image', { from })).toBe('abort')
+        expect(await decide(pw.routeHandler!, 'http://127.0.0.1:8765/app.js', 'script', { from })).toBe('continue')
     })
 
     describe('requests of the browser', () => {
@@ -273,6 +323,21 @@ describe('browser_navigate', () => {
             await navigate(ctxWith(), { url: 'https://example.com/' })
             expect(await verdict('file:///etc/passwd', 'document')).toBe('abort:blockedbyclient')
             expect(await verdict('ftp://example.com/x', 'other')).toBe('abort:blockedbyclient')
+        })
+
+        it('lets the pages of an installed extension load, scripts, styles and fonts included (RER-633)', async () => {
+            const handler = publicRequestsOnly({ blockHeavyResources: true })
+            const extension = 'chrome-extension://jnakhhjmpmoohbjgfccbccfoifnmbdjd'
+            expect(await decide(handler, `${extension}/panel/index.html`, 'document')).toBe('continue')
+            expect(await decide(handler, `${extension}/assets/panel.js`, 'script', { from: `${extension}/panel/index.html` })).toBe('continue')
+            expect(await decide(handler, `${extension}/assets/brand.woff2`, 'font', { from: `${extension}/panel/index.html` })).toBe('continue')
+            expect(dns.lookups).toEqual([])
+        })
+
+        it('still judges what the page of an extension asks from the network', async () => {
+            const from = 'chrome-extension://abc/options.html'
+            expect(await decide(publicRequestsOnly(), 'http://10.0.0.5/', 'fetch', { from })).toBe('abort:blockedbyclient')
+            expect(await decide(publicRequestsOnly(), 'https://example.com/api', 'fetch', { from })).toBe('continue')
         })
 
         it('resolves each hostname once for the life of the browser', async () => {
@@ -295,6 +360,107 @@ describe('browser_navigate', () => {
             const handler = publicRequestsOnly({ blockHeavyResources: true })
             expect(await decide(handler, 'https://example.com/logo.png', 'image')).toBe('abort')
             expect(await decide(handler, 'http://[::1]/', 'document')).toBe('abort:blockedbyclient')
+        })
+    })
+
+    describe('the browser opens the apps of its own machine', () => {
+        const guard = () => publicRequestsOnly()
+        const opened = (url: string, from = 'about:blank') => decide(guard(), url, 'document', { navigation: true, from })
+
+        it('opens an app that listens on the loopback of the machine, typed in the address bar (RER-518)', async () => {
+            expect(await opened('http://127.0.0.1:8765/')).toBe('continue')
+            expect(await opened('http://localhost:8765/')).toBe('continue')
+            expect(await opened('http://[::1]:8765/')).toBe('continue')
+            expect(await opened('http://127.0.0.1:8765/', 'https://example.com/')).toBe('continue')
+        })
+
+        it('lets that app load its own assets and post its own forms', async () => {
+            const from = 'http://127.0.0.1:8765/'
+            expect(await decide(guard(), 'http://127.0.0.1:8765/app.js', 'script', { from })).toBe('continue')
+            expect(await decide(guard(), 'http://localhost:8765/api/runs', 'fetch', { from, method: 'POST' })).toBe('continue')
+            expect(await decide(guard(), 'http://127.0.0.1:8765/runs', 'document', { from, method: 'POST', navigation: true })).toBe('continue')
+        })
+
+        it('opens the app in a new tab, whose first request has no frame yet', async () => {
+            expect(await decide(guard(), 'http://127.0.0.1:8765/report', 'document', { navigation: true, frameless: true })).toBe('continue')
+            expect(await decide(guard(), 'http://127.0.0.1:8765/runs', 'document', { navigation: true, frameless: true, method: 'POST' })).toBe('abort:blockedbyclient')
+            expect(await decide(guard(), 'http://127.0.0.1:8765/api', 'fetch', { frameless: true })).toBe('abort:blockedbyclient')
+        })
+
+        it('keeps a page from the internet from fetching, loading, framing or posting to the machine', async () => {
+            const from = 'https://example.com/'
+            expect(await decide(guard(), 'http://127.0.0.1:3000/agents', 'fetch', { from })).toBe('abort:blockedbyclient')
+            expect(await decide(guard(), 'http://127.0.0.1:3000/x.js', 'script', { from })).toBe('abort:blockedbyclient')
+            expect(await decide(guard(), 'http://127.0.0.1:3000/', 'document', { from, navigation: true, subFrame: true })).toBe('abort:blockedbyclient')
+            expect(await decide(guard(), 'http://127.0.0.1:3000/agents', 'document', { from, navigation: true, method: 'POST' })).toBe('abort:blockedbyclient')
+        })
+
+        it('refuses a public name that resolves to the machine', async () => {
+            expect(await opened('http://rebound.example/')).toBe('abort:blockedbyclient')
+        })
+
+        it('keeps every other private network closed', async () => {
+            for (const url of ['http://10.0.0.5/', 'http://169.254.169.254/latest/meta-data/', 'http://192.168.1.1/', 'http://172.16.0.1/', 'http://internal.example/']) {
+                expect(await opened(url)).toBe('abort:blockedbyclient')
+            }
+        })
+    })
+
+    // A pinch on a phone during a takeover left a site at 250% in the coworker's profile, and its
+    // sign-in button two screens down on every visit after (RER-324).
+    describe('page zoom', () => {
+        const profileWith = (preferences: string) => {
+            const dir = mkdtempSync(resolve(tmpdir(), 'rerun-zoom-'))
+            mkdirSync(resolve(dir, 'Default'))
+            writeFileSync(resolve(dir, 'Default/Preferences'), preferences)
+            return dir
+        }
+        const preferencesOf = (dir: string) => readFileSync(resolve(dir, 'Default/Preferences'), 'utf8')
+
+        it('opens every site at 100% and keeps the rest of the profile', async () => {
+            const dir = profileWith(JSON.stringify({ partition: { per_host_zoom_levels: { x: { 'shop.example.com': { zoom_level: 5.02 } } }, other: 1 }, profile: { name: 'Coworker' } }))
+
+            await launchContext(dir, ':9', { viewport: null })
+
+            expect(JSON.parse(preferencesOf(dir))).toEqual({ partition: { other: 1 }, profile: { name: 'Coworker' } })
+            expect(pw.launches.at(-1)?.dir).toBe(dir)
+        })
+
+        it('leaves a profile without a zoom untouched', async () => {
+            const preferences = '{"partition": {"other": 1}}'
+            const dir = profileWith(preferences)
+
+            await launchContext(dir, ':9', { viewport: null })
+
+            expect(preferencesOf(dir)).toBe(preferences)
+        })
+
+        it('still launches on a new profile or an unreadable one', async () => {
+            const fresh = mkdtempSync(resolve(tmpdir(), 'rerun-zoom-'))
+            const broken = profileWith('{not json')
+
+            await launchContext(fresh, ':9', { viewport: null })
+            await launchContext(broken, ':9', { viewport: null })
+
+            expect(existsSync(resolve(fresh, 'Default/Preferences'))).toBe(false)
+            expect(preferencesOf(broken)).toBe('{not json')
+            expect(pw.launches.map(launch => launch.dir)).toEqual(expect.arrayContaining([fresh, broken]))
+        })
+    })
+
+    // A box has no GPU, and a Chromium window no longer falls back to software WebGL on its own: Figma
+    // answered "WebGL is unsupported" in the coworker's browser (RER-514).
+    describe('WebGL', () => {
+        const argsOfLastLaunch = () => pw.launches.at(-1)?.options.args
+
+        it('asks for software WebGL in a browser the coworker reads with', async () => {
+            await navigate(ctxWith(), { url: 'https://example.com/' })
+            expect(argsOfLastLaunch()).toContain('--enable-unsafe-swiftshader')
+        })
+
+        it('keeps it next to the options of the window a person shares', async () => {
+            await launchContext('some-profile', ':9', { viewport: null, args: ['--start-maximized'] })
+            expect(argsOfLastLaunch()).toEqual(['--enable-unsafe-swiftshader', '--start-maximized'])
         })
     })
 
@@ -490,7 +656,7 @@ describe('browser_navigate', () => {
         it('refuses a private host without opening a tab in that window', async () => {
             const context = await openWindow()
             pw.joinable = async () => context
-            expect(await navigate(ctxWith(), { url: 'http://127.0.0.1:3000/' })).toMatch(/^Navigation refused: 127\.0\.0\.1:3000 is not a public host/)
+            expect(await navigate(ctxWith(), { url: 'http://10.0.0.5:3000/' })).toMatch(/^Navigation refused: 10\.0\.0\.5:3000 is not a public host/)
             expect(pw.newPages).toBe(0)
             expect(pw.gotos).toEqual([])
         })

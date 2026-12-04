@@ -1,10 +1,12 @@
 import { ArchiveIcon, AudioWaveformIcon, BinaryIcon, Code2, FilmIcon, type LucideIcon } from '@/lib/icons'
 
-export type FilePreviewKind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'binary'
+export type FilePreviewKind = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'document' | 'binary'
 
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'ico', 'bmp'])
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac'])
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v'])
+// Office files are zip or OLE packages: read as text they draw as `PK…[Content_Types].xml` (RER-230).
+const DOCUMENT_EXTS = new Set(['xlsx', 'xlsm', 'xlsb', 'xls', 'docx', 'docm', 'doc', 'pptx', 'pptm', 'ppt', 'odt', 'ods', 'odp', 'pages', 'numbers'])
 const BINARY_EXTS = new Set(['zip', 'gz', 'tar', 'rar', '7z', 'exe', 'bin', 'dmg', 'iso', 'woff', 'woff2', 'ttf', 'otf', 'eot', 'parquet', 'sqlite', 'db', 'wasm', 'so', 'dylib', 'class', 'jar'])
 const ARCHIVE_EXTS = new Set(['zip', 'gz', 'tar', 'rar', '7z', 'dmg', 'iso', 'jar'])
 const CODE_EXTS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cpp', 'cs', 'php', 'swift', 'sh', 'bash', 'zsh', 'sql', 'json', 'yml', 'yaml', 'toml', 'html', 'css', 'scss'])
@@ -19,8 +21,34 @@ export function filePreviewKind(name: string): FilePreviewKind {
     if (ext === 'pdf') return 'pdf'
     if (AUDIO_EXTS.has(ext)) return 'audio'
     if (VIDEO_EXTS.has(ext)) return 'video'
+    if (DOCUMENT_EXTS.has(ext)) return 'document'
     if (BINARY_EXTS.has(ext)) return 'binary'
     return 'text'
+}
+
+export type TextPreviewFormat = 'html' | 'markdown' | 'plain'
+
+const HTML_EXTS = new Set(['html', 'htm'])
+const MARKDOWN_EXTS = new Set(['md', 'markdown'])
+
+// How a file read as text is drawn: a report a coworker wrote reads as a page, not as its source.
+export function textPreviewFormat(name: string): TextPreviewFormat {
+    const ext = fileExtension(name)
+    if (HTML_EXTS.has(ext)) return 'html'
+    if (MARKDOWN_EXTS.has(ext)) return 'markdown'
+    return 'plain'
+}
+
+const FRAMED_HTML_HEAD = '<meta name="referrer" content="no-referrer"><base href="about:srcdoc" target="_blank">'
+const IN_PAGE_LINK = /<a(?=\s[^>]*\bhref\s*=\s*["']?#)/gi
+
+// A report drawn in the preview's sandboxed frame: a link to another site opens in a new tab rather
+// than replacing the report with a page that refuses to be framed, while a table of contents still
+// scrolls the report. Without its own base, a srcdoc document resolves `#detail` against the app's
+// URL and loads the app inside the frame. A srcdoc document is never in quirks mode, so the tags
+// may come first.
+export function framedHtmlDocument(html: string): string {
+    return FRAMED_HTML_HEAD + html.replace(IN_PAGE_LINK, '<a target="_self"')
 }
 
 export function isArchive(name: string): boolean {

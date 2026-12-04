@@ -1,7 +1,8 @@
+import type { CoworkerLook } from '@rerun/contracts'
 import type { ReactNode } from 'react'
 import type { BadgeTone } from '../primitives/badge'
 import type { CanvasViewControlsPlacement } from '../CanvasViewControls'
-import type { ContainerHandle, ContainerSide } from './iso'
+import type { ContainerHandle, ContainerSide, PlacementRefusal } from './iso'
 
 // Types canoniques de l'isogrid. Le composant est *générique* : il ne connaît ni « agents » ni
 // « spaces », seulement des Tiles (tuiles posées sur la grille) et des Containers (régions
@@ -56,34 +57,19 @@ export type TileStyle = {
     // Something this tile is due to do, counted down above it where the hand and the lock sit. A
     // `badge` takes the spot when both are set.
     countdown?: TileCountdown
-    // What it finished that you have not opened yet. Shares the countdown's pill, before the delay,
-    // and the same rule: a `badge` takes the spot.
+    // What it finished that you have not opened yet. Shares the countdown's pill, before the delay.
+    // The lock takes the spot; the hand moves into the pill instead of hiding it.
     results?: TileResults
     // Draws the tile as a buddy: a thick rounded block with a face, its top in the agent's colour,
     // its name in a frosted label. `true` takes every trait from the tile id; an object pins some.
     buddy?: true | BuddyLook
 }
 
-export type BuddyEyes =
-    | 'pill'
-    | 'round'
-    | 'happy'
-    | 'googly'
-    | 'visor'
-    | 'sleepy'
-    | 'wink'
-    | 'pixel'
-    | 'star'
-    | 'heart'
-    | 'dot'
-    | 'brows'
-    | 'cyclops'
-    | 'shades'
-    | 'glasses'
-    | 'sparkle'
-    | 'line'
+export type BuddyEyes = CoworkerLook['eyes']
 
-export type BuddyMouth = 'none' | 'smile' | 'open' | 'cat' | 'flat'
+export type BuddyMouth = CoworkerLook['mouth']
+
+export type BuddyMaterial = NonNullable<CoworkerLook['material']>
 
 export type BuddyMood = 'idle' | 'working' | 'error' | 'waiting' | 'asleep'
 
@@ -92,8 +78,11 @@ export type BuddyMood = 'idle' | 'working' | 'error' | 'waiting' | 'asleep'
 export type BuddyLook = {
     eyes?: BuddyEyes
     mouth?: BuddyMouth
+    material?: BuddyMaterial
     // Hex colour the agent wears while it rests.
     color?: string
+    // Printed on the top of its block, on the board only.
+    sticker?: CoworkerLook['sticker']
     // Pins the mood. Left out, it is read from the tile's effects: an agent that is switched off or
     // offline has no effect to read it from, so its preset says it sleeps.
     mood?: BuddyMood
@@ -274,6 +263,10 @@ export type IsoCamera = { pan: { x: number; y: number }; zoom: number }
 // visible, pas sous le panneau.
 export type IsoFocusRequest = { tileId: string; nonce: number; insetRight?: number }
 
+// Ordre de vue venu de l'hôte (le clavier du board) : un zoom d'un cran, ou le cadrage d'un
+// container. `insetRight` a le même sens que dans IsoFocusRequest.
+export type IsoViewRequest = { nonce: number } & ({ kind: 'zoomIn' | 'zoomOut' } | { kind: 'fitContainer'; containerId: string; insetRight?: number })
+
 export type FrameInset = { left: number; right: number }
 
 export type IsoGridProps = {
@@ -346,6 +339,9 @@ export type IsoGridProps = {
     // que recenterSignal : un changement de `nonce` déclenche, la valeur au montage est ignorée. Une
     // tile absente ou non posée ne bouge rien.
     focusRequest?: IsoFocusRequest | null
+    // Zoome d'un cran comme les boutons de la pill, ou cadre un container entier, libellé debout
+    // compris. Même contrat que focusRequest ; un container absent ne bouge rien.
+    viewRequest?: IsoViewRequest | null
     mask?: string | false
     drawColor?: string
     canDraw?: boolean
@@ -354,6 +350,9 @@ export type IsoGridProps = {
     // dialog) ou non regardé (fenêtre sans focus) ; hors viewport et onglet caché, la grille se fige
     // déjà d'elle-même.
     paused?: boolean
+    // For a board whose tiles follow their coworkers' runs live: a buddy at rest closes its eyes.
+    // Left out by a scene, a capture or a preview, whose moods are staged.
+    closesEyesAtRest?: boolean
     // Pan/zoom au scroll (molette/trackpad) + pan/pinch tactile. Défaut: true (comportement app UI).
     // Mettre à false pour que la page scrolle normalement par-dessus la grille.
     scrollGestures?: boolean
@@ -372,6 +371,9 @@ export type IsoGridProps = {
     onTileSelect?: (id: string | null) => void
     onContainerSelect?: (id: string | null) => void
     onConfirmPlacement?: (pos: GridPosition) => void
+    // A placement tap or click outside every container, in a container that is not a target, or on
+    // a placed tile: nothing is placed, and the host says why.
+    onPlacementRefused?: (refusal: PlacementRefusal) => void
     // `containerId` is the container the tile landed in, which may not be the one it left.
     onTileMove?: (id: string, pos: GridPosition, containerId?: string) => void
     // A tile pulled while it is not draggable, or dropped in a `readOnly` container: it stays where

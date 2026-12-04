@@ -43,6 +43,7 @@ const { readEnvFile } = await import('../../lib/env-file.js')
 const { ensureRerunConnection } = await import('../../connections/store.js')
 const { unloadConnection } = await import('../../connections/registry.js')
 const { clearBoxDefault, readBoxDefault } = await import('../../connections/default.js')
+const { clearBoxBackups, readBoxBackups } = await import('../../connections/backups.js')
 const { readSchedule } = await import('../../schedules/loader.js')
 
 type Summary = { id: string; name: string; provider: string; models: string[]; connected: boolean }
@@ -87,6 +88,7 @@ beforeEach(async () => {
     opencodeLive.refreshed = 0
     unloadConnection(RERUN_CONNECTION_ID)
     await clearBoxDefault()
+    await clearBoxBackups()
     await rm(connectionsDir(), { recursive: true, force: true })
     await rm(agentsDir(), { recursive: true, force: true })
     await ensureRerunConnection()
@@ -379,6 +381,58 @@ describe('plan limits on the list', () => {
         expect(await planLimitsOf(claude.id)).toBeNull()
     })
 
+    // RER-133: Claude Desktop said 66% while Rerun still showed the 40% the last run had read, until
+    // the next Claude run ended. The list now reads a Claude plan that has not been read for a while.
+    it('catches up with Claude usage spent outside Rerun, with no run in between', async () => {
+        const { recordPlanLimits } = await import('../../connections/plan-limits.js')
+        const { pendingClaudePlanLimits } = await import('../../connections/claude-plan-limits.js')
+        const res = await post('/', {
+            name: 'Claude signed in',
+            provider: 'claude',
+            models: ['opus'],
+            keys: { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-secret', CLAUDE_CODE_OAUTH_REFRESH_TOKEN: 'sk-ant-ort-secret', CLAUDE_CODE_OAUTH_EXPIRES_AT: String(Date.now() + 24 * 3_600_000) },
+        })
+        const claude = (await res.json()) as Summary
+        vi.useFakeTimers({ now: Date.now() - 20 * 60_000, toFake: ['Date'] })
+        recordPlanLimits(claude.id, [{ kind: 'session', label: null, usedPercent: 40, resetsAt: null }])
+        vi.useRealTimers()
+
+        const realFetch = globalThis.fetch
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+            String(input) === 'https://api.anthropic.com/api/oauth/usage' ? new Response(JSON.stringify({ five_hour: { utilization: 66, resets_at: null } })) : realFetch(input, init)) as typeof fetch
+        try {
+            expect(await planLimitsOf(claude.id)).toMatchObject({ windows: [{ kind: 'session', usedPercent: 40 }] })
+            await pendingClaudePlanLimits(claude.id)
+            expect(await planLimitsOf(claude.id)).toMatchObject({ windows: [{ kind: 'session', usedPercent: 66 }] })
+        } finally {
+            globalThis.fetch = realFetch
+        }
+    })
+
+    it('shows the fresh Claude reading on the first list when the panel asks for it', async () => {
+        const { recordPlanLimits } = await import('../../connections/plan-limits.js')
+        const res = await post('/', {
+            name: 'Claude panel',
+            provider: 'claude',
+            models: ['opus'],
+            keys: { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-panel', CLAUDE_CODE_OAUTH_REFRESH_TOKEN: 'sk-ant-ort-panel', CLAUDE_CODE_OAUTH_EXPIRES_AT: String(Date.now() + 24 * 3_600_000) },
+        })
+        const claude = (await res.json()) as Summary
+        vi.useFakeTimers({ now: Date.now() - 20 * 60_000, toFake: ['Date'] })
+        recordPlanLimits(claude.id, [{ kind: 'session', label: null, usedPercent: 40, resetsAt: null }])
+        vi.useRealTimers()
+
+        const realFetch = globalThis.fetch
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+            String(input) === 'https://api.anthropic.com/api/oauth/usage' ? new Response(JSON.stringify({ five_hour: { utilization: 66, resets_at: null } })) : realFetch(input, init)) as typeof fetch
+        try {
+            const listed = (await (await connectionRoutes.request('/?fresh=1')).json()) as { connections: (Summary & { planLimits: unknown })[] }
+            expect(listed.connections.find(c => c.id === claude.id)?.planLimits).toMatchObject({ windows: [{ kind: 'session', usedPercent: 66 }] })
+        } finally {
+            globalThis.fetch = realFetch
+        }
+    })
+
     it('waits for the read a run left under way, so the list carries it', async () => {
         const { recordPlanLimits } = await import('../../connections/plan-limits.js')
         const claude = await createClaude()
@@ -420,5 +474,37 @@ describe('plan limits on the list', () => {
             pendingReads.delete(claude.id)
             vi.useRealTimers()
         }
+    })
+})
+
+describe('backup models', () => {
+    it('answers an empty list with the credit off on a box nobody configured', async () => {
+        const body = (await (await connectionRoutes.request('/')).json()) as { backups: unknown }
+        expect(body.backups).toEqual({ backups: [], rerunCreditLastResort: false })
+    })
+
+    it('keeps the order it was given and echoes it on the next list', async () => {
+        const created = await createClaude()
+        const next = { backups: [{ connectionId: created.id, model: 'sonnet' }, { connectionId: created.id, model: 'opus' }], rerunCreditLastResort: true }
+        expect((await put('/backups', next)).status).toBe(200)
+        const body = (await (await connectionRoutes.request('/')).json()) as { backups: unknown }
+        expect(body.backups).toEqual(next)
+    })
+
+    it('refuses the Rerun connection, a duplicate and a model the connection does not offer', async () => {
+        const created = await createClaude()
+        expect((await put('/backups', { backups: [{ connectionId: RERUN_CONNECTION_ID, model: 'rerun' }] })).status).toBe(400)
+        expect((await put('/backups', { backups: [{ connectionId: created.id, model: 'opus' }, { connectionId: created.id, model: 'opus' }] })).status).toBe(400)
+        expect((await put('/backups', { backups: [{ connectionId: created.id, model: 'haiku' }] })).status).toBe(400)
+        expect((await put('/backups', { backups: [{ connectionId: 'nope', model: 'opus' }] })).status).toBe(404)
+        expect(await readBoxBackups()).toEqual({ backups: [], rerunCreditLastResort: false })
+    })
+
+    it('drops the backups of a deleted connection and keeps the others', async () => {
+        const first = await createClaude('First')
+        const second = await createClaude('Second')
+        await put('/backups', { backups: [{ connectionId: first.id, model: 'opus' }, { connectionId: second.id, model: 'sonnet' }], rerunCreditLastResort: true })
+        expect((await connectionRoutes.request(`/${first.id}`, { method: 'DELETE' })).status).toBe(200)
+        expect(await readBoxBackups()).toEqual({ backups: [{ connectionId: second.id, model: 'sonnet' }], rerunCreditLastResort: true })
     })
 })

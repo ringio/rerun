@@ -1,6 +1,6 @@
 'use client'
 
-import { useReducedMotion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, type RefObject } from 'react'
 import { ChromeButton } from '@rerun/ui/chrome'
@@ -8,6 +8,7 @@ import { ChromeButton } from '@rerun/ui/chrome'
 import { Kbd } from '@/components/ui/kbd'
 import { usePageAttention } from '@/hooks/usePageAttention'
 import { MicIcon, SendIcon } from '@/lib/icons'
+import { useForemanName } from '@/hooks/useForemanName'
 
 import { useTypewriter } from './useTypewriter'
 
@@ -27,6 +28,7 @@ type ForemanPillFieldProps = {
     mod: string
     draft: string
     focused: boolean
+    hidden?: boolean
     onDraftChange: (draft: string) => void
     /** Has to be stable: it is also called when the field goes away. */
     onFocusChange: (focused: boolean) => void
@@ -35,12 +37,13 @@ type ForemanPillFieldProps = {
 }
 
 /** What is typed here is sent from here and answered above the ball. Only the ball opens the column. */
-export function ForemanPillField({ inputRef, mod, draft, focused, onDraftChange, onFocusChange, onEngage, onSubmit }: ForemanPillFieldProps) {
+export function ForemanPillField({ inputRef, mod, draft, focused, hidden = false, onDraftChange, onFocusChange, onEngage, onSubmit }: ForemanPillFieldProps) {
     const t = useTranslations('foreman.pill')
-    const reducedMotion = useReducedMotion()
+    const foremanName = useForemanName()
+    const reducedMotion = usePrefersReducedMotion()
     const prompts = useMemo(() => [t('prompts.lastNight'), t('prompts.failedRun'), t('prompts.newCoworker')], [t])
     const unattended = usePageAttention() !== 'focused'
-    const suggestion = useTypewriter(prompts, { paused: !!reducedMotion || focused, frozen: unattended })
+    const suggestion = useTypewriter(prompts, { paused: !!reducedMotion || focused, frozen: unattended || hidden })
     const writing = focused || draft.length > 0
 
     useEffect(() => {
@@ -78,12 +81,12 @@ export function ForemanPillField({ inputRef, mod, draft, focused, onDraftChange,
                         if (event.key === 'Escape') event.currentTarget.blur()
                     }}
                     placeholder={suggestion}
-                    aria-label={t('ask')}
+                    aria-label={t('ask', foremanName)}
                     autoComplete="off"
                     className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 />
                 {!writing && (
-                    <span aria-hidden className="flex shrink-0 items-center gap-1 pr-1">
+                    <span aria-hidden className="flex shrink-0 items-center gap-1 pe-1">
                         <Kbd className={KEY}>{mod}K</Kbd>
                         <Kbd className={KEY}>
                             <MicIcon className="size-2.5" />

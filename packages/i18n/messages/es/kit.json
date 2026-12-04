@@ -12,7 +12,10 @@
         },
         "alert": {
             "title": "Notificación",
-            "markAsRead": "Marcar como leído"
+            "markAsRead": "Marcar como leído",
+            "heldTitle": "Mensaje retenido",
+            "heldMessage": "Este mensaje parece contener órdenes colocadas para el coworker, así que no se ejecutó. Léelo arriba y ejecútalo solo si confías en quien lo envió.",
+            "runAnyway": "Ejecutar de todos modos"
         },
         "approval": {
             "title": "Se requiere aprobación: {label}",
@@ -58,6 +61,7 @@
             "placeholder": "Pega el valor",
             "whereToFind": "Dónde encontrarlo",
             "storageNote": "Se guarda en tu engine como variable del coworker. Nunca se envía al modelo.",
+            "vaultNote": "Guardado en el Vault de tu workspace. Nunca se envía al modelo.",
             "skip": "Omitir",
             "saving": "Guardando…",
             "save": "Guardar"
@@ -103,8 +107,8 @@
         "acceptAll": "Aceptar todo",
         "region": "Consentimiento de cookies",
         "title": "Cookies",
-        "short": "Usamos cookies de analítica. <policy>Política de cookies</policy>",
-        "long": "Usamos cookies de analítica para entender cómo se usa Rerun. Las cookies necesarias para iniciar sesión, hacer funcionar el chat de soporte y recordar tus preferencias siempre están activas. <policy>Política de cookies</policy>"
+        "short": "Usamos {ads, select, true {cookies de analítica y de publicidad} other {cookies de analítica}}. <policy>Política de cookies</policy>",
+        "long": "{ads, select, true {Usamos cookies de analítica y de publicidad para entender cómo se usa {brand} y medir nuestros anuncios.} other {Usamos cookies de analítica para entender cómo se usa {brand}.}} Las cookies necesarias para iniciar sesión, hacer funcionar el chat de soporte y recordar tus preferencias siempre están activas. <policy>Política de cookies</policy>"
     },
     "experts": {
         "wizard": {
@@ -211,6 +215,24 @@
         },
         "preview": {
             "hire": "Contratar"
+        },
+        "skills": {
+            "agentDesign": "Diseño de agentes",
+            "workflowAutomation": "Automatización de flujos de trabajo",
+            "ragKnowledgeBases": "RAG y bases de conocimiento",
+            "integrationsApis": "Integraciones y API",
+            "mcpServers": "Servidores MCP",
+            "promptEngineering": "Ingeniería de prompts",
+            "dataPipelines": "Pipelines de datos",
+            "chatbotsSupport": "Chatbots y soporte",
+            "voiceAgents": "Agentes de voz",
+            "leadGenOutreach": "Generación de leads y prospección",
+            "crmAutomation": "Automatización de CRM",
+            "webScraping": "Web scraping",
+            "ecommerceAutomation": "Automatización de e-commerce",
+            "analyticsReporting": "Analítica e informes",
+            "fineTuning": "Fine-tuning",
+            "noCodeAutomation": "Automatización no-code"
         }
     },
     "foreman": {
@@ -227,7 +249,8 @@
         "tabs": {
             "assistant": "Preguntar",
             "tasks": "Tareas",
-            "routines": "Rutinas"
+            "routines": "Rutinas",
+            "card": "Ficha"
         },
         "periods": {
             "running": "En curso",
@@ -263,7 +286,27 @@
         "search": "Escribe para buscar…",
         "noResults": "Sin resultados",
         "dropFile": "Suelta tu archivo aquí",
-        "remove": "Quitar {item}"
+        "remove": "Quitar {item}",
+        "colorPicker": {
+            "saturationBrightness": "Saturación y brillo",
+            "saturationBrightnessValue": "{saturation} % de saturación, {brightness} % de brillo",
+            "hue": "Tono",
+            "hex": "Color hexadecimal"
+        },
+        "combobox": {
+            "placeholder": "Elige una opción",
+            "placeholderMultiple": "Elige opciones",
+            "search": "Buscar…",
+            "empty": "No hay resultados",
+            "selected": "Seleccionados",
+            "remove": "Quitar {option}",
+            "reorder": "Reordenar {option}"
+        },
+        "filter": {
+            "search": "Buscar {label}…",
+            "empty": "Sin coincidencias",
+            "clear": "Borrar"
+        }
     },
     "primitives": {
         "loading": "Cargando",
@@ -273,7 +316,14 @@
             "previous": "Anterior: {label}",
             "next": "Siguiente: {label}",
             "goTo": "Ir a {label} {index}"
-        }
+        },
+        "intelligence": "Inteligencia: {tier, select, light {Ligera} balanced {Equilibrada} smart {Alta} other {Máxima}} ({power} de {max})",
+        "waveform": {
+            "live": "Onda de audio en directo",
+            "processing": "Procesando audio",
+            "idle": "Onda de audio inactiva"
+        },
+        "uploadProgress": "Progreso de la subida"
     },
     "monitoring": {
         "metrics": {
@@ -395,6 +445,7 @@
     "newAgent": {
         "create": "Crear {name}",
         "createCoworker": "Crear coworker",
+        "createShort": "Crear",
         "apps": "Apps",
         "pickedApps": "Apps: {apps}",
         "or": "O",
@@ -484,5 +535,17 @@
         },
         "approve": "Aprobar",
         "edit": "Editar"
+    },
+    "tour": {
+        "boxes": {
+            "marketing": "Marketing",
+            "sales": "Ventas",
+            "ops": "Operaciones"
+        },
+        "roles": {
+            "headOfGrowth": "Head of growth",
+            "accountExecutive": "Ejecutiva de cuentas",
+            "operationsSpecialist": "Especialista en operaciones"
+        }
     }
 }

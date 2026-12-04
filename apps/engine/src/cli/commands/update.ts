@@ -53,18 +53,22 @@ function patchrightCommand(layout: Layout, args: string[]): { command: string; a
     return { command: process.execPath, args: [resolve(layout.packageDir, 'node_modules', 'patchright', 'cli.js'), ...args], cwd: layout.packageDir }
 }
 
+// Every Playwright on the box shares ~/.cache/ms-playwright, and each `playwright install` deletes the
+// browsers no live link of `.links/` names. The engine's link points into its release folder, which
+// pruning removes two updates later: a coworker's own install then deleted the engine's Chromium
+// (RER-344). `install` rewrites that link to this release first, and downloads nothing already there.
 export async function installBrowser(layout: Layout): Promise<void> {
     if (await browserInstalled()) {
-        process.stdout.write('chromium already installed\n')
-        return
-    }
-    const deps = patchrightCommand(layout, ['install-deps', 'chromium'])
-    if (isRoot()) {
-        run(deps.command, deps.args, { cwd: deps.cwd })
-    } else if (canSudo()) {
-        run('sudo', ['-n', deps.command, ...deps.args], { cwd: deps.cwd })
+        process.stdout.write('chromium already installed: linking it to this release\n')
     } else {
-        process.stdout.write('no passwordless sudo available: skipping chromium system dependencies (the browser may fail to launch)\n')
+        const deps = patchrightCommand(layout, ['install-deps', 'chromium'])
+        if (isRoot()) {
+            run(deps.command, deps.args, { cwd: deps.cwd })
+        } else if (canSudo()) {
+            run('sudo', ['-n', deps.command, ...deps.args], { cwd: deps.cwd })
+        } else {
+            process.stdout.write('no passwordless sudo available: skipping chromium system dependencies (the browser may fail to launch)\n')
+        }
     }
     const install = patchrightCommand(layout, ['install', '--no-shell', 'chromium'])
     run(install.command, install.args, { cwd: install.cwd })
@@ -103,6 +107,36 @@ export function installDesktop(): void {
 export function installDesktopInBackground(): boolean {
     if (!desktopEnabled() || !desktopInstallable() || desktopInstalled()) return false
     spawn(process.execPath, [CLI_ENTRY, 'install-desktop'], { stdio: 'ignore', detached: true }).unref()
+    return true
+}
+
+// Debian ships python3 without pip, so a coworker's script could not add the library it needed
+// (RER-178). Kept in step with the list in the installer of the boxes (cloud/infra/engine/install.sh).
+const PIP_PACKAGES = ['python3-pip']
+
+const pipInstallable = (): boolean => process.platform === 'linux' && hasCommand('apt-get') && hasCommand('python3')
+
+export function installPip(): void {
+    if (!pipInstallable()) return
+    if (hasCommand('pip3')) {
+        process.stdout.write('pip already installed\n')
+        return
+    }
+    if (!isRoot() && !canSudo()) {
+        process.stdout.write('no passwordless sudo available: skipping pip\n')
+        return
+    }
+    try {
+        asRoot(['apt-get', 'update', '-qq'])
+        asRoot(['env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y', '-qq', '--no-install-recommends', ...PIP_PACKAGES])
+    } catch (err) {
+        continuing('pip install', err)
+    }
+}
+
+export function installPipInBackground(): boolean {
+    if (!pipInstallable() || hasCommand('pip3')) return false
+    spawn(process.execPath, [CLI_ENTRY, 'install-pip'], { stdio: 'ignore', detached: true }).unref()
     return true
 }
 
@@ -260,6 +294,11 @@ async function updateFromGit(layout: Layout, noRestart: boolean): Promise<void> 
             continuing('desktop install', err)
         }
     }
+    try {
+        run(process.execPath, [CLI_ENTRY, 'install-pip'], { cwd: root })
+    } catch (err) {
+        continuing('pip install', err)
+    }
 
     await prepareDataDir()
     process.stdout.write('migrated data dir\n')
@@ -352,10 +391,16 @@ async function updateFromArtifact(layout: Layout, artifact: Artifact, noRestart:
                 continuing('desktop install', err)
             }
         }
+        try {
+            run(process.execPath, [bin, 'install-pip'])
+        } catch (err) {
+            continuing('pip install', err)
+        }
 
         const previous = switchCurrent(root, target)
         process.stdout.write(`current -> releases/${artifact.commit}${previous ? ` (previous: ${basename(previous)})` : ''}\n`)
-        for (const path of installLayout(root)) process.stdout.write(`wrote ${path}\n`)
+        // The launcher and the units are the new release's: this process would write its own, older ones.
+        run(process.execPath, [bin, 'install-layout'])
         for (const name of pruneReleases(root)) process.stdout.write(`removed release ${name}\n`)
         try {
             for (const path of sweepRootCaches()) process.stdout.write(`removed cache ${path}\n`)

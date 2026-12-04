@@ -1,4 +1,5 @@
 import { attachmentDisplayName, parseAttachments } from './chat-attachments.js'
+import { parseQuote } from './chat-quote.js'
 import { stripVoiceMarker } from './voice.js'
 
 export const MESSAGE_PREVIEW_MAX = 200
@@ -36,23 +37,32 @@ function plainText(markdown: string): string {
     )
 }
 
-function clip(text: string): string {
-    if (text.length <= MESSAGE_PREVIEW_MAX) return text
-    const cut = text.slice(0, MESSAGE_PREVIEW_MAX - 1)
+// At most `max` characters, cut on a word when one ends past the middle, with an ellipsis.
+export function clipOnWord(text: string, max: number = MESSAGE_PREVIEW_MAX): string {
+    if (text.length <= max) return text
+    const cut = text.slice(0, max - 1)
     const space = cut.lastIndexOf(' ')
-    return `${(space > MESSAGE_PREVIEW_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}${ELLIPSIS}`
+    return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}${ELLIPSIS}`
+}
+
+// Markdown as one line of plain text of at most `max` characters, cut on a word.
+export function markdownExcerpt(markdown: string, max: number): string {
+    return clipOnWord(plainText(markdown.slice(0, PREVIEW_SOURCE_MAX)), max)
 }
 
 /**
  * A message as one readable line, for the list of coworkers: markdown, links and tables read as text,
- * a voice message as its transcript, files sent on their own as their names. Empty when nothing is
- * left to show, which leaves the previous line in place.
+ * a voice message as its transcript, files sent on their own as their names, a reply as its words
+ * rather than the passage it quotes. Empty when nothing is left to show, which leaves the previous
+ * line in place.
  */
 export function messagePreview(text: string): string {
-    const withoutVoice = stripVoiceMarker(text)
+    const quoted = parseQuote(text)
+    const withoutVoice = stripVoiceMarker(quoted ? quoted.text : text)
     const attached = parseAttachments(withoutVoice)
     const source = stripVoiceMarker(attached ? attached.text : withoutVoice)
     const body = plainText(source.slice(0, PREVIEW_SOURCE_MAX))
-    if (body) return clip(body)
-    return attached ? clip(attached.paths.map(attachmentDisplayName).join(', ')) : ''
+    if (body) return clipOnWord(body)
+    if (attached) return clipOnWord(attached.paths.map(attachmentDisplayName).join(', '))
+    return quoted ? clipOnWord(plainText(quoted.quote.text.slice(0, PREVIEW_SOURCE_MAX))) : ''
 }

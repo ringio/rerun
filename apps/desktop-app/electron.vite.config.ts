@@ -13,6 +13,8 @@ import { buildDefines } from './build-config'
 // set (lucide, MIT) from `apps/ui/cloud-oss`, whatever the checkout holds, so its binary carries no
 // licensed icon pack and builds from the desktop app's own dependencies.
 const ICONS = resolve(import.meta.dirname, '../ui/cloud-oss/ui-icons.ts')
+// The coworker's buddy on the banner of screen control may wear a sticker: lucide's, loaded one by one.
+const STICKER_ICONS = resolve(import.meta.dirname, '../ui/cloud-oss/sticker-icons.ts')
 const require = createRequire(import.meta.url)
 
 export default defineConfig(() => {
@@ -21,9 +23,13 @@ export default defineConfig(() => {
         main: {
             define,
             build: {
-                // `@rerun/contracts` is a workspace package: bundled, so the packaged app carries no
-                // node_modules beyond the updater.
-                externalizeDeps: { exclude: ['@rerun/contracts'] },
+                // `@rerun/contracts` is a workspace package and `ws` a pure JS library: bundled, so the
+                // packaged app carries no node_modules beyond the updater.
+                externalizeDeps: { exclude: ['@rerun/contracts', 'ws'] },
+                rolldownOptions: {
+                    // The computer's worker runs in a utilityProcess of its own (`out/main/worker.js`).
+                    input: { index: resolve(import.meta.dirname, 'src/main/index.ts'), worker: resolve(import.meta.dirname, 'src/worker/index.ts') },
+                },
             },
         },
         preload: {
@@ -42,9 +48,11 @@ export default defineConfig(() => {
             resolve: {
                 alias: [
                     { find: '@rerun/cloud/ui-icons', replacement: ICONS },
+                    { find: '@rerun/cloud/sticker-icons', replacement: STICKER_ICONS },
                     // What that file imports, resolved from here: a CI install of the shell alone has no
                     // apps/ui/node_modules to find them in.
                     { find: /^lucide-react$/, replacement: require.resolve('lucide-react') },
+                    { find: /^lucide-react\/dynamicIconImports$/, replacement: require.resolve('lucide-react/dynamicIconImports') },
                     { find: '@rerun/ui/primitives/spinner', replacement: require.resolve('@rerun/ui/primitives/spinner') },
                 ],
                 dedupe: ['react', 'react-dom'],
@@ -55,6 +63,7 @@ export default defineConfig(() => {
                         offline: resolve(import.meta.dirname, 'src/renderer/offline.html'),
                         find: resolve(import.meta.dirname, 'src/renderer/find.html'),
                         server: resolve(import.meta.dirname, 'src/renderer/server.html'),
+                        'screen-overlay': resolve(import.meta.dirname, 'src/renderer/screen-overlay.html'),
                     },
                 },
             },

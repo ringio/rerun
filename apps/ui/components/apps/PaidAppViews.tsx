@@ -19,7 +19,7 @@ import { useCatalogServices } from '@/hooks/useCatalogServices'
 import { useIsWorkspaceAdmin } from '@/supabase/session/SessionProvider'
 import { appInfo } from '@/lib/apps/catalog'
 import type { AppSlug } from '@/lib/apps/types'
-import { ArrowRightIcon, CheckIcon, ChevronLeftIcon, LogOutIcon, PlusIcon, UsersIcon } from '@/lib/icons'
+import { ArrowRightIcon, CheckIcon, LogOutIcon, PlusIcon, UsersIcon } from '@/lib/icons'
 import { serviceIconProps } from '@/lib/services/icons'
 import { cn } from '@/lib/utils'
 import { AppRerunLink } from './AppRerunLink'
@@ -35,7 +35,7 @@ export type AppPresentation = {
 
 type AppsTranslator = ReturnType<typeof useTranslations<'apps'>>
 
-export type AppCapability = 'linkedinMessages' | 'linkedinSearch' | 'linkedinReplies' | 'whatsappReplies' | 'whatsappMessages' | 'whatsappCareful'
+export type AppCapability = 'linkedinMessages' | 'linkedinSearch' | 'linkedinReplies' | 'whatsappReplies' | 'whatsappMessages' | 'whatsappCareful' | 'slackProfile' | 'slackThreads' | 'slackApprovals'
 
 function slotPriceLabel(t: AppsTranslator, overview: Pick<AppsOverview, 'slotPriceCents' | 'interval'>): string {
     return t(overview.interval === 'yearly' ? 'slotPrice.yearly' : 'slotPrice.monthly', { price: formatAmount(overview.slotPriceCents, 'usd') })
@@ -58,10 +58,16 @@ function slotTotal(overview: AppsOverview): number {
     return Math.max(overview.stripeSlots + (overview.subscriberTrialEndsAt ? 1 : 0), overview.connections.length)
 }
 
-// Why nothing new can be connected right now, if so.
-function blockedReason(t: AppsTranslator, overview: AppsOverview): string | undefined {
+function workspaceBlockedReason(t: AppsTranslator, overview: AppsOverview): string | undefined {
     if (!overview.subscribed) return t('blocked.notSubscribed')
     if (overview.paused) return t('blocked.paused')
+    return undefined
+}
+
+// Why nothing new can be connected right now, if so.
+function blockedReason(t: AppsTranslator, overview: AppsOverview): string | undefined {
+    const workspaceBlocked = workspaceBlockedReason(t, overview)
+    if (workspaceBlocked) return workspaceBlocked
     if (overview.allowance === 'buy_slot' && overview.workspaceTrialing) return t(overview.lifetime ? 'blocked.lifetimeTrialSlot' : 'blocked.trialSlot', { provider: appInfo(overview.slug).providerLabel })
     return undefined
 }
@@ -76,12 +82,16 @@ function slotsDescription(t: AppsTranslator, overview: AppsOverview, locale: str
 
 function offer(t: AppsTranslator, overview: AppsOverview, locale: string): { headline: string; detail: string } {
     const price = slotPriceLabel(t, overview)
-    if (overview.slotsCheckoutTrialDays > 0) return { headline: t('offer.subscriberTrial.headline', { days: overview.slotsCheckoutTrialDays }), detail: t('offer.lifetimeTrial.detail', { price }) }
-    if (overview.lifetime && overview.allowance === 'buy_slot') return { headline: t('offer.buySlot.headline', { price }), detail: t('offer.lifetimeSlot.detail') }
-    if (overview.allowance === 'subscriber_trial') return { headline: t('offer.subscriberTrial.headline', { days: TRIAL_DAYS }), detail: t('offer.subscriberTrial.detail', { price }) }
-    if (overview.allowance === 'workspace_trial_slot') return { headline: t('offer.workspaceTrial.headline'), detail: t('offer.workspaceTrial.detail', { price }) }
+    // A Slack Pro slot holds a coworker, not an account of someone's.
+    const perCoworker = overview.slug === 'slack'
+    const thenPrice = (plan: 'subscriberTrial' | 'workspaceTrial' | 'lifetimeTrial') => (perCoworker ? t(`offer.perCoworker.${plan}`, { price }) : t(`offer.${plan}.detail`, { price }))
+    const slotPrice = perCoworker ? t('offer.perCoworker.buySlot', { price }) : t('offer.buySlot.headline', { price })
+    if (overview.slotsCheckoutTrialDays > 0) return { headline: t('offer.subscriberTrial.headline', { days: overview.slotsCheckoutTrialDays }), detail: thenPrice('lifetimeTrial') }
+    if (overview.lifetime && overview.allowance === 'buy_slot') return { headline: slotPrice, detail: t('offer.lifetimeSlot.detail') }
+    if (overview.allowance === 'subscriber_trial') return { headline: t('offer.subscriberTrial.headline', { days: TRIAL_DAYS }), detail: thenPrice('subscriberTrial') }
+    if (overview.allowance === 'workspace_trial_slot') return { headline: t('offer.workspaceTrial.headline'), detail: thenPrice('workspaceTrial') }
     if (overview.allowance === 'free_slot') return { headline: t('offer.freeSlot.headline'), detail: freeSlotDetail(t, overview, locale) }
-    return { headline: t('offer.buySlot.headline', { price }), detail: t('offer.buySlot.detail') }
+    return { headline: slotPrice, detail: t('offer.buySlot.detail') }
 }
 
 function freeSlotDetail(t: AppsTranslator, overview: AppsOverview, locale: string): string {
@@ -204,10 +214,12 @@ type AccountsScreenProps = {
     onAddSlot: () => void
     // A lifetime workspace gives a slot back from here, having no billing dialog to do it in.
     onRemoveSlot: () => void
+    // An app whose number the team shares opens who answers on it.
+    onRouting?: (connection: AppConnectionView) => void
 }
 
 // Every account and every slot in one list: a slot is either an account or a dashed place for one.
-export function AccountsScreen({ overview, pending, onConnectStart, onReconnect, onDisconnect, onAddSlot, onRemoveSlot }: AccountsScreenProps) {
+export function AccountsScreen({ overview, pending, onConnectStart, onReconnect, onDisconnect, onAddSlot, onRemoveSlot, onRouting }: AccountsScreenProps) {
     const t = useTranslations('apps')
     const locale = useLocale()
     const { providerLabel } = appInfo(overview.slug)
@@ -216,6 +228,9 @@ export function AccountsScreen({ overview, pending, onConnectStart, onReconnect,
     const { reason: blocked, adminOnly: blockedForMember } = useBlockedReason(overview)
     const adminOnly = blockedForMember ? blocked : undefined
     const freeSlots = overview.allowance === 'buy_slot' ? 0 : Math.max(1, total - used)
+    const awaitingSlot = overview.connections.some(isAwaitingSlot)
+    // The trial's one-slot cap is for a new account: an account already connected may get its slot back.
+    const resumeBlocked = adminOnly ?? workspaceBlockedReason(t, overview)
 
     return (
         <>
@@ -227,7 +242,20 @@ export function AccountsScreen({ overview, pending, onConnectStart, onReconnect,
                 )}
                 <div className="space-y-1.5">
                     {overview.connections.map(connection => (
-                        <AccountRow key={connection.id} slug={overview.slug} connection={connection} busy={pending === connection.id} reconnectBlocked={overview.paused} adminOnly={adminOnly} lifetime={overview.lifetime} onReconnect={onReconnect} onDisconnect={onDisconnect} />
+                        <AccountRow
+                            key={connection.id}
+                            overview={overview}
+                            connection={connection}
+                            busy={pending === connection.id}
+                            slotPending={pending === 'slot'}
+                            reconnectBlocked={overview.paused}
+                            resumeBlocked={resumeBlocked}
+                            adminOnly={adminOnly}
+                            onReconnect={onReconnect}
+                            onDisconnect={onDisconnect}
+                            onAddSlot={onAddSlot}
+                            onRouting={onRouting}
+                        />
                     ))}
                     {Array.from({ length: freeSlots }, (_, index) => (
                         <OpenSlotRow
@@ -239,7 +267,7 @@ export function AccountsScreen({ overview, pending, onConnectStart, onReconnect,
                             giveBack={canGiveBack(overview, !!adminOnly) ? <GiveBackSlot overview={overview} pending={pending === 'slot'} onConfirm={onRemoveSlot} /> : null}
                         />
                     ))}
-                    {freeSlots === 0 && <AddSlotRow overview={overview} blocked={blocked} pending={pending === 'slot'} onAddSlot={onAddSlot} />}
+                    {freeSlots === 0 && !awaitingSlot && <AddSlotRow overview={overview} blocked={blocked} pending={pending === 'slot'} onAddSlot={onAddSlot} />}
                 </div>
             </PanelScroller>
             <footer className="border-t px-4 py-3 text-xs text-muted-foreground">
@@ -257,10 +285,11 @@ export function AccountsScreen({ overview, pending, onConnectStart, onReconnect,
 function freeSlotHint(t: AppsTranslator, overview: AppsOverview): string {
     if (overview.allowance === 'subscriber_trial') return t('accounts.freeSlotHint.subscriberTrial', { days: TRIAL_DAYS })
     if (overview.allowance === 'workspace_trial_slot') return t('accounts.freeSlotHint.workspaceTrial')
+    if (overview.slug === 'slack') return t('accounts.freeSlotHint.slack')
     return t('accounts.freeSlotHint.default', { provider: appInfo(overview.slug).providerLabel })
 }
 
-const OPEN_SLOT = 'flex w-full items-center gap-3 rounded-md border border-dashed p-3 text-left transition-colors hover:border-foreground/30 hover:bg-accent/20 disabled:pointer-events-none disabled:opacity-60'
+const OPEN_SLOT = 'flex w-full items-center gap-3 rounded-md border border-dashed p-3 text-start transition-colors hover:border-foreground/30 hover:bg-accent/20 disabled:pointer-events-none disabled:opacity-60'
 
 // A slot with nothing in it yet: what gets the dashed border instead of an account.
 function OpenSlotButton({ title, description, className, ...props }: ComponentProps<'button'> & { title: string; description: string }) {
@@ -313,7 +342,7 @@ function GiveBackSlot({ overview, pending, onConfirm }: { overview: AppsOverview
 
 function AddSlotRow({ overview, blocked, pending, onAddSlot }: { overview: AppsOverview; blocked?: string; pending: boolean; onAddSlot: () => void }) {
     const t = useTranslations('apps')
-    const title = t('accounts.addAnother')
+    const title = overview.slug === 'slack' ? t('accounts.addAnotherCoworker') : t('accounts.addAnother')
     const description = t(overview.lifetime ? 'accounts.addAnotherHintLifetime' : 'accounts.addAnotherHint', { price: slotPriceLabel(t, overview) })
     if (blocked) {
         return (
@@ -363,8 +392,9 @@ function AccountStatus({ connection }: { connection: AppConnectionView }) {
         )
     }
     if (connection.status === 'paused') {
+        // The Resume button beside it already says so, and a phone has no room for both.
         return (
-            <Badge size="xs" tone="orange" className="shrink-0">
+            <Badge size="xs" tone="orange" className={cn('shrink-0', isAwaitingSlot(connection) && 'max-sm:hidden')}>
                 {t('paused')}
             </Badge>
         )
@@ -376,34 +406,57 @@ function AccountStatus({ connection }: { connection: AppConnectionView }) {
     )
 }
 
+// Paused for want of a paid slot: buying one brings it back.
+function isAwaitingSlot(connection: AppConnectionView): boolean {
+    return connection.status === 'paused' && connection.pauseReason !== 'rate_limited'
+}
+
+// In Slack Pro a row is a coworker, named after itself: it says where the coworker stands in Slack.
+function slackSummary(t: AppsTranslator, connection: AppConnectionView): string | null {
+    if (connection.status === 'connected') return t('accounts.summary.slackIn')
+    if (connection.status === 'connecting') return t('accounts.summary.slackWaiting')
+    if (connection.status === 'needs_reconnect' && connection.pauseReason !== 'workspace_paused') return t('accounts.summary.slackRemoved')
+    return null
+}
+
 function accountSummary(t: AppsTranslator, slug: AppSlug, connection: AppConnectionView): string {
+    const slack = slug === 'slack' ? slackSummary(t, connection) : null
+    if (slack) return slack
     const provider = appInfo(slug).providerLabel
     if (connection.status === 'needs_reconnect') return connection.pauseReason === 'workspace_paused' ? t('accounts.summary.signedOutWhilePaused') : t('accounts.summary.signedOut', { provider })
-    if (connection.status === 'paused') return connection.pauseReason === 'rate_limited' ? t('accounts.summary.rateLimited', { provider }) : t('accounts.summary.unpaid')
+    if (isAwaitingSlot(connection)) return t('accounts.summary.unpaid')
+    if (connection.status === 'paused') return t('accounts.summary.rateLimited', { provider })
     if (connection.agents.length === 0) return t('accounts.summary.unused')
     return t('accounts.summary.usedBy', { names: connection.agents.map(agent => agent.name).join(', ') })
 }
 
 function AccountRow({
-    slug,
+    overview,
     connection,
     busy,
+    slotPending,
     reconnectBlocked,
+    resumeBlocked,
     adminOnly,
-    lifetime,
     onReconnect,
     onDisconnect,
+    onAddSlot,
+    onRouting,
 }: {
-    slug: AppSlug
+    overview: AppsOverview
     connection: AppConnectionView
-    lifetime: boolean
     busy: boolean
+    slotPending: boolean
     reconnectBlocked: boolean
+    resumeBlocked?: string
     adminOnly?: string
     onReconnect: (connection: AppConnectionView) => void
     onDisconnect: (connection: AppConnectionView) => void
+    onAddSlot: () => void
+    onRouting?: (connection: AppConnectionView) => void
 }) {
     const t = useTranslations('apps')
+    const { slug, lifetime } = overview
     const { providerLabel } = appInfo(slug)
     const name = connection.label ?? t('accounts.defaultName', { provider: providerLabel })
     return (
@@ -414,6 +467,20 @@ function AccountRow({
             actions={
                 <>
                     <AccountStatus connection={connection} />
+                    {isAwaitingSlot(connection) &&
+                        (resumeBlocked ? (
+                            <TooltipDisabledReason reason={resumeBlocked}>
+                                <Button size="xs" variant="outline" disabled>
+                                    {t('accounts.resume')}
+                                </Button>
+                            </TooltipDisabledReason>
+                        ) : (
+                            <AddSlotConfirm overview={overview} pending={slotPending} onAddSlot={onAddSlot}>
+                                <Button size="xs" variant="outline" loading={slotPending}>
+                                    {t('accounts.resume')}
+                                </Button>
+                            </AddSlotConfirm>
+                        ))}
                     {connection.status === 'needs_reconnect' && (
                         <TooltipDisabledReason reason={adminOnly}>
                             <Button size="xs" variant="outline" disabled={reconnectBlocked || !!adminOnly} loading={busy} onClick={() => onReconnect(connection)}>
@@ -421,6 +488,25 @@ function AccountRow({
                             </Button>
                         </TooltipDisabledReason>
                     )}
+                    {onRouting &&
+                        (adminOnly ? (
+                            <TooltipDisabledReason reason={adminOnly}>
+                                <Button size="icon-sm" variant="ghost" className="text-muted-foreground" disabled aria-label={t('accounts.routing', { name })}>
+                                    <UsersIcon />
+                                </Button>
+                            </TooltipDisabledReason>
+                        ) : (
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label={t('accounts.routing', { name })} onClick={() => onRouting(connection)}>
+                                            <UsersIcon />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>{t('accounts.routingTooltip')}</TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        ))}
                     {adminOnly ? (
                         <TooltipDisabledReason reason={adminOnly}>
                             <Button size="icon-sm" variant="ghost" className="text-muted-foreground" disabled aria-label={t('accounts.disconnectLabel', { name })}>
@@ -471,21 +557,6 @@ export function AccountsSkeleton() {
 }
 
 // The top of a drilled-in page, as in AI providers: back, the app, what this page does.
-export function AppPageHeader({ slug, title, hint, backLabel, onBack }: { slug: AppSlug; title: string; hint: ReactNode; backLabel: string; onBack: () => void }) {
-    return (
-        <div className="flex items-center gap-3 border-b px-3 py-2.5">
-            <Button aria-label={backLabel} variant="ghost" size="icon-sm" className="shrink-0" onClick={onBack}>
-                <ChevronLeftIcon className="size-4" />
-            </Button>
-            <AppIcon slug={slug} />
-            <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">{title}</span>
-                <span className="truncate text-[11px] text-muted-foreground">{hint}</span>
-            </div>
-        </div>
-    )
-}
-
 export function StepHero({ visual, title, children }: { visual: ReactNode; title: string; children: ReactNode }) {
     return (
         <div className="flex flex-col items-center text-center">
@@ -502,11 +573,11 @@ function ConnectedAppIcon({ slug }: { slug: AppSlug }) {
         <div role="img" aria-label={t('success.connectedIcon', { provider: appInfo(slug).providerLabel })} className="relative mb-5">
             <AppIcon slug={slug} size="xl" tone="green" />
             <span
-                className="absolute -right-2 -bottom-2 flex size-6 items-center justify-center rounded-full ring-4 ring-popover"
-                style={{ background: 'color-mix(in oklab, var(--color-emerald-500) 18%, var(--popover))' }}
+                className="absolute -end-2 -bottom-2 flex size-6 items-center justify-center rounded-full ring-4 ring-popover"
+                style={{ background: 'color-mix(in oklab, var(--success) 18%, var(--popover))' }}
             >
                 <BorderBeam pattern="ring" tone="green" glow animated={false} />
-                <CheckIcon className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <CheckIcon className="size-3.5 text-success" />
             </span>
         </div>
     )
@@ -518,7 +589,7 @@ export function SuccessScreen({ slug, label, onDone }: { slug: AppSlug; label: s
         <>
             <PanelScroller className="flex flex-col justify-center px-5 pb-6">
                 <StepHero visual={<ConnectedAppIcon slug={slug} />} title={t('title', { app: appInfo(slug).name })}>
-                    {t.rich('body', { label: label ?? t('yourAccount'), b: chunks => <span className="font-medium text-foreground">{chunks}</span> })}
+                    {t.rich(slug === 'slack' ? 'bodySlack' : 'body', { label: label ?? t('yourAccount'), b: chunks => <span className="font-medium text-foreground">{chunks}</span> })}
                 </StepHero>
             </PanelScroller>
             <footer className="flex justify-end border-t px-4 py-3">

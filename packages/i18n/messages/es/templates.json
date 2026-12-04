@@ -36,7 +36,7 @@
     },
     "creator": {
         "templateCount": "{count, plural, one {# plantilla} other {# plantillas}}",
-        "rerunTeam": "Equipo de Rerun",
+        "rerunTeam": "Equipo de {brand}",
         "verified": "Creador verificado"
     },
     "spotlight": {
@@ -63,6 +63,8 @@
     "detail": {
         "price": "Precio",
         "coworkers": "Coworkers",
+        "useCases": "Casos de uso",
+        "alsoDoes": "{coworker} también hace",
         "apps": "Apps",
         "setupTime": "Tiempo de configuración",
         "minutes": "{minutes} min",
@@ -89,26 +91,20 @@
             "placeholder": "Buscar plantillas",
             "clear": "Borrar búsqueda"
         },
+        "mode": {
+            "coworkers": "Coworkers",
+            "use-cases": "Casos de uso"
+        },
         "nav": {
             "discover": "Descubrir",
-            "forYou": "Para ti",
-            "all": "Todas",
-            "allTemplates": "Todas las plantillas",
-            "mine": "Mi biblioteca",
-            "stack": "Tus herramientas",
-            "popularApps": "Apps populares",
-            "categories": "Categorías"
+            "all": "Todos"
         },
         "heading": {
-            "count": "{count, plural, one {# plantilla} other {# plantillas}}",
+            "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+            "useCases": "{count, plural, one {# caso de uso} other {# casos de uso}}",
             "results": "Resultados para “{query}”",
             "discoverEmpty": "Las plantillas que crees aparecerán aquí.",
             "discover": "Coworkers listos para usar, creados por quienes los usan.",
-            "forYou": "Pensadas para tu sector y, primero, para las apps que usas.",
-            "mine": "Las plantillas de este workspace.",
-            "app": "App",
-            "appSubtitle": "{total} con {app}",
-            "thisApp": "esta app",
             "creator": "Creador"
         },
         "discover": {
@@ -121,7 +117,7 @@
             "featured": "Destacadas",
             "featuredSubtitle": "Configuraciones elegidas para ver primero.",
             "justAdded": "Recién añadidas",
-            "justAddedSubtitle": "Las últimas plantillas publicadas en Rerun."
+            "justAddedSubtitle": "Las últimas plantillas publicadas en {brand}."
         },
         "empty": {
             "filtered": "Ninguna plantilla coincide con estos filtros",
@@ -555,7 +551,8 @@
         "trialUsedBilledSeparately": "Ya usaste tu prueba gratis. Se factura hoy y esta plantilla se factura aparte.",
         "resubscribe": "Volver a suscribirte por {price}/mes",
         "lapsed": "Tu suscripción terminó. Los coworkers que instaló esta plantilla están desactivados.",
-        "billedTo": "Se factura a {workspace}. Tu plan de Rerun ya está activo.",
+        "billedTo": "Se factura a {workspace}. Tu plan de {brand} ya está activo.",
         "yours": "Tu plantilla, sin coste."
-    }
+    },
+    "boardAlt": "Tablero de coworkers de {title}"
 }

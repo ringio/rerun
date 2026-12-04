@@ -27,6 +27,27 @@ describe('phone helpers', () => {
         expect(searchCountries('alema', 'es').map(country => country.code)).toContain('DE')
         expect(searchCountries('alema', 'pt').map(country => country.code)).toContain('DE')
         expect(countryByCode('FR', 'de').name).toBe('Frankreich')
+        expect(countryByCode('DE', 'tr').name).toBe('Almanya')
+        expect(countryByCode('AC', 'tr').name).toBe('Ascension Adası')
+        expect(countryByCode('DE', 'ko').name).toBe('독일')
+        expect(countryByCode('AC', 'ko').name).toBe('어센션섬')
+        expect(countryByCode('DE', 'ro').name).toBe('Germania')
+        expect(countryByCode('AC', 'ro').name).toBe('Insula Ascension')
+        expect(countryByCode('DE', 'uk').name).toBe('Німеччина')
+        expect(countryByCode('AC', 'uk').name).toBe('Острів Вознесіння')
+        expect(countryByCode('DE', 'nl').name).toBe('Duitsland')
+        expect(countryByCode('BE', 'nl').name).toBe('België')
+        expect(countryByCode('AC', 'nl').name).toBe('Ascension')
+    })
+
+    it('names the countries in Traditional characters, the Taiwan way, for zh-TW', () => {
+        expect(countryByCode('AU', 'zh-TW').name).toBe('澳洲')
+        expect(countryByCode('IT', 'zh-TW').name).toBe('義大利')
+        expect(countryByCode('TW', 'zh-TW').name).toBe('台灣')
+        expect(countryByCode('AC', 'zh-TW').name).toBe('阿森松島')
+        expect(countryByCode('HK', 'zh-TW').name).toBe('香港')
+        expect(countryByCode('MO', 'zh-TW').name).toBe('澳門')
+        expect(countryByCode('AU', 'zh').name).toBe('澳大利亚')
     })
 
     it('names the countries the Brazilian way, not the European one the ISO table ships', () => {

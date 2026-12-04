@@ -25,7 +25,7 @@ export function TemplateTile({ template, selected = false, showStatus = false, o
     const { live, handlers } = useBoardOnHover(template.agents.length > 0)
     const { headline, subline } = templateHeadline(template)
 
-    const tileClassName = cn('group flex min-w-0 flex-col rounded-xl text-left outline-none', className)
+    const tileClassName = cn('group flex min-w-0 flex-col rounded-xl text-start outline-none', className)
 
     const content = (
         <>
@@ -40,26 +40,26 @@ export function TemplateTile({ template, selected = false, showStatus = false, o
                 {!selected && <BorderBeam pattern="ring" tone="neutral" angle={hashUnit(template.slug, 0) * 360} className="z-10 opacity-60 transition-opacity duration-200 group-hover:opacity-100" />}
                 <AnimatePresence>{live && <TemplateCardBoard agents={template.agents} connectors={template.connectors} />}</AnimatePresence>
                 {showStatus && template.status !== 'published' && (
-                    <span className="absolute top-2 left-2 flex rounded-full bg-background/70 backdrop-blur">
+                    <span className="absolute top-2 start-2 flex rounded-full bg-background/70 backdrop-blur">
                         <Badge size="xs" tone={templateStatusTone(template.status)} glow={false} className="font-medium">
                             {templateStatusLabel(template.status, tStatus)}
                         </Badge>
                     </span>
                 )}
-                <span className="absolute top-2 right-2 flex rounded-full bg-background/70 backdrop-blur empty:hidden">
+                <span className="absolute top-2 end-2 flex rounded-full bg-background/70 backdrop-blur empty:hidden">
                     <TemplatePriceBadge pricing={template.pricing} access={template.access} />
                 </span>
             </TemplateCardThumbnail>
 
             {/* One line each, so every card is the same height and none leaves a hole: the
                 agent's name says the job in a few words, the title spells it out under it. */}
-            <span className="mt-3 truncate px-0.5 text-base leading-tight font-semibold tracking-tight text-foreground">{headline}</span>
-            <span className="mt-1 truncate px-0.5 text-[13px] text-muted-foreground">{subline}</span>
+            <span dir="auto" className="mt-3 truncate px-0.5 text-base leading-tight font-semibold tracking-tight text-foreground rtl:text-right">{headline}</span>
+            <span dir="auto" className="mt-1 truncate px-0.5 text-[13px] text-muted-foreground rtl:text-right">{subline}</span>
 
             <span className="mt-2.5 flex items-center justify-between gap-3 px-0.5">
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                     <TemplateCreatorAvatar creator={template.creator} size={16} />
-                    <span className="truncate">{template.creator?.name ?? t('rerunTeam')}</span>
+                    <span dir="auto" className="truncate">{template.creator?.name ?? t('rerunTeam')}</span>
                 </span>
                 <TemplateConnectorLogos connectors={template.connectors} />
             </span>

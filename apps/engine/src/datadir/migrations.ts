@@ -3,8 +3,8 @@ import { chmod, lstat, mkdir, readdir, rename, writeFile } from 'node:fs/promise
 import { resolve } from 'node:path'
 import { migrate } from '../db/migrate.js'
 import { latestVersion } from '../db/ladder.js'
-import { foldAgentKeysIntoConnections } from '../connections/migrate.js'
-import { agentsDir, boxPlanPath, configPath, isPathSegment, mcpDir, mcpPackagesDir, vaultDir } from '../config/paths.js'
+import { foldAgentKeysIntoConnections, switchOnModels } from '../connections/migrate.js'
+import { agentsDir, boxBrandPath, boxPlanPath, brainSkillsDir, configPath, isPathSegment, mcpCredentialsDir, mcpDir, mcpPackagesDir, remoteComputersPath, remoteDir, vaultDir } from '../config/paths.js'
 import { logger } from '../lib/logger.js'
 import { adoptConnectors } from '../vault/adopt.js'
 
@@ -120,6 +120,66 @@ export const DATA_DIR_MIGRATIONS: DataDirMigration[] = [
         up: async () => {
             await mkdir(vaultDir(), { recursive: true, mode: 0o700 })
             await adoptConnectors()
+        },
+    },
+    {
+        // GPT-6.2 Astra and Sol (17/11/2026), switched on for the ChatGPT, OpenAI and OpenRouter
+        // connections that already exist, as a new connection has them. The ids are written out
+        // rather than read from today's defaults, so a data-dir restored later gets exactly these.
+        version: 7,
+        id: 'gpt-6-2-models',
+        up: async () => {
+            await switchOnModels({
+                codex: ['gpt-6.2-sol', 'gpt-6.2-astra'],
+                openai: ['gpt-6.2-astra', 'gpt-6.2-sol'],
+                openrouter: ['openai/gpt-6.2-astra', 'openai/gpt-6.2-sol'],
+            })
+        },
+    },
+    {
+        // The computers linked to the workspace and their rules, written empty. An engine from before
+        // this step never reads it; one after it fills it as computers connect.
+        version: 8,
+        id: 'remote-computers',
+        up: async () => {
+            await mkdir(remoteDir(), { recursive: true, mode: 0o700 })
+            await chmodRegular(remoteDir(), 0o700, 'dir')
+            if (existsSync(remoteComputersPath())) return
+            const tmp = `${remoteComputersPath()}.tmp`
+            await writeFile(tmp, `${JSON.stringify({ computers: [] }, null, 4)}\n`, { encoding: 'utf8', mode: 0o600 })
+            await rename(tmp, remoteComputersPath())
+        },
+    },
+    {
+        // The skills of the Brain, shared by every coworker of the box, created empty. An engine from
+        // before this step never reads it, so its coworkers keep exactly the skills of their own folder.
+        version: 9,
+        id: 'brain-skills',
+        up: async () => {
+            await mkdir(brainSkillsDir(), { recursive: true })
+        },
+    },
+    {
+        // The brand the machine runs under, Rerun until the hub says otherwise. An engine from before
+        // this step never reads it, and one after it keeps there what the hub answered last.
+        version: 10,
+        id: 'box-brand',
+        up: async () => {
+            const target = boxBrandPath()
+            if (existsSync(target)) return
+            const tmp = `${target}.tmp`
+            await writeFile(tmp, `${JSON.stringify({ name: 'Rerun', whiteLabel: false, supportEmail: null }, null, 4)}\n`, 'utf8')
+            await rename(tmp, target)
+        },
+    },
+    {
+        // The credential files of the MCP servers that read a variable as `${file:VAR}`, created
+        // empty and closed to anyone but the engine. An engine from before this step never reads it.
+        version: 11,
+        id: 'mcp-credentials',
+        up: async () => {
+            await mkdir(mcpCredentialsDir(), { recursive: true, mode: 0o700 })
+            await chmodRegular(mcpCredentialsDir(), 0o700, 'dir')
         },
     },
 ]

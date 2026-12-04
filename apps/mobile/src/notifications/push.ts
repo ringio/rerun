@@ -1,4 +1,4 @@
-import { ANDROID_PUSH_CHANNELS, pushDataSchema, type PushData } from '@rerun/contracts'
+import { ANDROID_PUSH_CHANNELS, mobileApi, pushDataSchema, type PushData } from '@rerun/contracts'
 import * as Application from 'expo-application'
 import Constants from 'expo-constants'
 import * as Device from 'expo-device'
@@ -7,10 +7,12 @@ import { AndroidImportance } from 'expo-notifications'
 import * as SecureStore from 'expo-secure-store'
 import { Platform } from 'react-native'
 
-import { api, appBuild } from '@/api/client'
+import { appBuild, hub } from '@/api/client'
 import { onCustomServer } from '@/config/environment'
 import { translatorFor } from '@/i18n/translator'
 import { clientPlatform } from '@/lib/client-platform'
+
+import { registerPushCategories } from './categories'
 
 type Caller = { accessToken: string; workspaceId: number }
 
@@ -79,16 +81,21 @@ async function expoPushToken(): Promise<string | null> {
     }
 }
 
+async function allowedPushToken(): Promise<string | null> {
+    const { status } = await Notifications.getPermissionsAsync()
+    return status === 'granted' ? expoPushToken() : null
+}
+
 // Registered on every launch once allowed: Expo can rotate the token, and the hub keeps the last
 // time it was seen. A simulator has no token to give.
 export async function registerDevice(caller: Caller): Promise<void> {
-    if (!pushAvailable || !Device.isDevice) return
+    if (!pushAvailable) return
+    await registerPushCategories()
+    if (!Device.isDevice) return
     await createAndroidChannels()
-    const { status } = await Notifications.getPermissionsAsync()
-    if (status !== 'granted') return
-    const token = await expoPushToken()
+    const token = await allowedPushToken()
     if (!token) return
-    await api('/api/v1/me/devices', { ...caller, method: 'POST', body: { token, platform: clientPlatform, appVersion: `${Application.nativeApplicationVersion ?? '0.0.0'} (${appBuild})` } })
+    await hub(mobileApi.registerDevice, { ...caller, body: { token, platform: clientPlatform, appVersion: `${Application.nativeApplicationVersion ?? '0.0.0'} (${appBuild})` } })
     registeredToken = token
 }
 
@@ -114,11 +121,23 @@ export async function turnOnPush(caller: Caller): Promise<Notifications.Permissi
     return status
 }
 
-// Signing out stops this phone ringing for that account.
-export async function unregisterDevice(caller: Caller): Promise<void> {
-    if (!registeredToken) return
-    await api('/api/v1/me/devices', { ...caller, method: 'DELETE', body: { token: registeredToken, platform: clientPlatform } })
-    registeredToken = null
+// The sign-out waits for Expo and the hub: one that does not answer must not keep the person signed in.
+const UNREGISTER_TIMEOUT_MS = 5_000
+
+// Signing out stops this phone ringing for that account. A token left behind kept the phone's next
+// account silent (RER-675), so the token is asked again when this launch never registered it.
+export async function unregisterDevice(caller: Pick<Caller, 'accessToken'>): Promise<void> {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), UNREGISTER_TIMEOUT_MS)
+    const givenUp = new Promise<null>(resolve => controller.signal.addEventListener('abort', () => resolve(null)))
+    try {
+        const token = registeredToken ?? (pushAvailable && Device.isDevice ? await Promise.race([allowedPushToken(), givenUp]) : null)
+        registeredToken = null
+        if (!token) return
+        await hub(mobileApi.unregisterDevice, { ...caller, signal: controller.signal, body: { token, platform: clientPlatform } })
+    } finally {
+        clearTimeout(timer)
+    }
 }
 
 // Android leaves the badge to the launcher: some show the count, some a dot, some nothing.

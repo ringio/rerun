@@ -34,13 +34,32 @@
             "sent": "Enviado a {agent}",
             "stale": "Esta solicitud ya tiene respuesta.",
             "openToAnswer": "Abre la conversación para responder.",
+            "answeredInConversation": "Esta se responde en la conversación.",
             "busy": "{agent} todavía está trabajando. Vuelve a intentarlo en un momento.",
             "failed": "Tu respuesta no se envió. Vuelve a intentarlo."
         },
+        "quickReply": {
+            "start": "Respuesta rápida",
+            "title": "Te necesitan",
+            "progress": "{position} / {total}",
+            "progressLabel": "Solicitud {position} de {total}",
+            "skip": "Omitir",
+            "waitingInConversation": "{agent} te espera en la conversación.",
+            "allCaughtUp": "Estás al día",
+            "passDone": "Ronda terminada",
+            "summary": "{which, select, both {{answered, plural, one {# respondida} other {# respondidas}} · {skipped, plural, one {# omitida} other {# omitidas}}} answered {{answered, plural, one {# respondida} other {# respondidas}}} skipped {{skipped, plural, one {# omitida} other {# omitidas}}} other {}}",
+            "stillWaiting": "Todavía te necesitan",
+            "backToInbox": "Volver a la bandeja de entrada",
+            "goThroughSkipped": "Revisar las omitidas"
+        },
         "markAll": {
-            "title": "¿Marcar todo como leído?",
-            "description": "{count, plural, one {# elemento saldrá} other {# elementos saldrán}} de esta lista. Las solicitudes que siguen esperando respuesta también se borran, sin responderse.",
-            "confirm": "Marcar todo como leído"
+            "label": "Marcar las notificaciones como leídas",
+            "markRead": "{count, plural, one {Marcar # notificación como leída} other {Marcar # notificaciones como leídas}}",
+            "nothingToMark": "No hay notificaciones que marcar",
+            "clearAll": "{count, plural, one {Borrar todo, incluida # solicitud} other {Borrar todo, incluidas # solicitudes}}",
+            "confirmTitle": "¿Borrar todas las notificaciones?",
+            "confirmDescription": "{count, plural, one {# solicitud pendiente sale de la bandeja de entrada sin respuesta, y tu coworker sigue esperando.} other {# solicitudes pendientes salen de la bandeja de entrada sin respuesta, y tus coworkers siguen esperando.}}",
+            "confirm": "Borrar todo"
         },
         "rowMenu": {
             "options": "Opciones de notificación",
@@ -58,7 +77,12 @@
             "followed": "Sigues las tareas programadas de {agentName}",
             "allActivity": "Recibes toda la actividad de {agentName}",
             "everything": "Recibes todas las ejecuciones del workspace",
-            "workspace": "Esto tiene que ver con tu workspace"
+            "workspace": "Esto tiene que ver con tu workspace",
+            "mentioned": "Te mencionaron"
+        },
+        "mention": {
+            "title": "{name} te mencionó",
+            "body": "En {agent} · {message}"
         }
     },
     "settings": {
@@ -76,7 +100,7 @@
             },
             "needed": {
                 "label": "Solo cuando me necesiten",
-                "detail": "Preguntas, aprobaciones y errores en mis ejecuciones. Una ejecución terminada no avisa."
+                "detail": "Preguntas, aprobaciones y errores en mis ejecuciones, y menciones. Una ejecución terminada no avisa."
             },
             "nothing": {
                 "label": "Nada",
@@ -119,7 +143,7 @@
             "title": "Cómo",
             "toast": {
                 "label": "Aviso en la app",
-                "description": "Aparece sobre tu bandeja de entrada mientras Rerun está abierto."
+                "description": "Aparece sobre tu bandeja de entrada mientras {brand} está abierto."
             },
             "sound": {
                 "label": "Sonido",
@@ -128,14 +152,14 @@
             },
             "email": {
                 "label": "Email",
-                "description": "Cuando te necesita mientras no estás. Un email por incidente, nunca uno por ejecución."
+                "description": "Cuando te necesita mientras no estás. Un email por incidente, nunca más de 3 al día."
             }
         },
         "accountEmails": {
             "title": "Emails de la cuenta",
             "billing": {
                 "label": "Prueba y facturación",
-                "description": "Recordatorios de la prueba y avisos de facturación de tu suscripción."
+                "description": "Recordatorios de la prueba, avisos de facturación y alertas cuando una cuenta de IA o tus créditos detienen a tus coworkers."
             },
             "product": {
                 "label": "Novedades del producto",
@@ -143,13 +167,78 @@
             }
         },
         "saveFailed": "No se pudieron guardar tus ajustes de notificaciones",
-        "networkError": "Error de red"
+        "networkError": "Error de red",
+        "alerts": {
+            "title": "Avísame si",
+            "detail": "Se cuenta sobre las ejecuciones que puedes ver.",
+            "kinds": {
+                "failures": {
+                    "label": "Fallan ejecuciones"
+                },
+                "routine": {
+                    "label": "Una rutina no se completa con éxito"
+                },
+                "approvals": {
+                    "label": "Hay aprobaciones esperando"
+                }
+            },
+            "windowNames": {
+                "1": "1 hora",
+                "24": "24 horas",
+                "168": "7 días"
+            },
+            "summary": {
+                "failures": "<b>{count, plural, one {Falla # ejecución} other {Fallan # ejecuciones}}</b> en <b>{window}</b>, para <b>{scope}</b>",
+                "routine": "<b>{count, plural, one {Una rutina falla} other {Una rutina falla # veces seguidas}}</b>, para <b>{scope}</b>",
+                "approvals": "Una aprobación espera más de <b>{wait}</b>, para <b>{scope}</b>"
+            },
+            "scope": {
+                "every": "Todos los coworkers",
+                "inSentence": "todos los coworkers",
+                "many": "{count, plural, one {# coworker} other {# coworkers}}"
+            },
+            "channel": {
+                "app": "En la app",
+                "email": "App y email",
+                "appInSentence": "en la app",
+                "emailInSentence": "en la app y por email"
+            },
+            "estimate": "{count, plural, =0 {No habría saltado en los últimos 7 días.} one {Habría saltado una vez en los últimos 7 días.} other {Habría saltado # veces en los últimos 7 días.}}",
+            "rules": {
+                "add": "Nueva alerta",
+                "toggle": "Activar o desactivar esta alerta",
+                "fired": "{count, plural, =0 {Sin avisos esta semana} one {Saltó una vez esta semana} other {Saltó # veces esta semana}}",
+                "startTitle": "Empieza con una",
+                "startDetail": "Elige una y luego ajústala.",
+                "use": "Usar esta alerta",
+                "limit": "Puedes configurar hasta {max} alertas. Elimina una para añadir otra."
+            },
+            "values": {
+                "failures": "{count, plural, one {# ejecución} other {# ejecuciones}}",
+                "routine": "{count, plural, one {una rutina falla} other {una rutina falla # veces seguidas}}",
+                "approvals": "{count, plural, =24 {1 día} =48 {2 días} one {# hora} other {# horas}}"
+            },
+            "sentence": {
+                "failures": "Avísame si <countToken></countToken> {count, plural, one {falla} other {fallan}} en <windowToken></windowToken>, para <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "routine": "Avísame si <countToken></countToken>, para <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "approvals": "Avísame si una aprobación espera más de <countToken></countToken>, para <scopeToken></scopeToken>, <channelToken></channelToken>."
+            },
+            "editor": {
+                "description": "Se guarda sobre la marcha.",
+                "back": "Alertas",
+                "delete": "Eliminar alerta",
+                "confirmTitle": "¿Eliminar esta alerta?",
+                "confirmDescription": "Dejarás de recibir avisos cuando ocurra."
+            },
+            "loadFailed": "No se pudieron cargar tus alertas.",
+            "retry": "Reintentar"
+        }
     },
     "emailPreferences": {
         "coworkerTitle": "Notificaciones de coworkers",
         "email": {
             "label": "Email",
-            "description": "Cuando un coworker te necesita o falla mientras no estás. Un email por incidente, nunca uno por ejecución."
+            "description": "Cuando un coworker te necesita o falla mientras no estás. Un email por incidente, nunca más de 3 al día."
         },
         "saveFailed": "No se pudieron guardar las preferencias",
         "saving": "Guardando…",
@@ -163,6 +252,13 @@
         "trialEndedDeclined": "Tu espacio gratuito de {provider} terminó y se rechazó la tarjeta, así que {account, select, none {la cuenta} other {{account}}} está en pausa. Añade un espacio en Facturación en menos de una semana para conservarla o se desconectará.",
         "rateLimited": "{provider} pidió a {account, select, none {una de tus cuentas} other {{account}}} que bajara el ritmo. Tus coworkers no la usarán durante 24 horas, para que la cuenta siga a salvo.",
         "signedOut": "{provider} cerró la sesión de {account, select, none {una de tus cuentas} other {{account}}}. Vuelve a conectarla desde Ajustes → Apps para que tus coworkers puedan usarla de nuevo.",
-        "budgetExhausted": "Tus créditos de Rerun de este mes se agotaron. Las ejecuciones programadas y activadas con modelos de Rerun están en pausa, y los coworkers no pueden comprar leads ni datos de SEO o redes sociales hasta que se reinicien o añadas créditos."
+        "budgetExhausted": "Tus créditos de {brand} de este mes se agotaron. Las ejecuciones programadas y activadas con modelos de {brand} están en pausa, y los coworkers no pueden comprar leads ni datos de SEO o redes sociales hasta que se reinicien o añadas créditos.",
+        "rerunCreditNotIncluded": "Tu plan no incluye créditos de {brand}, así que los coworkers no pueden funcionar con modelos de {brand} ni comprar leads o datos de SEO o redes sociales. Hazlos funcionar con tu propia IA en Proveedores de IA, o compra créditos de {brand}.",
+        "managedCreditOut": "Este workspace se quedó sin créditos. Contacta con {manager} para conseguir más: hasta entonces, las ejecuciones programadas y activadas están en pausa, y los coworkers no pueden comprar leads, datos de SEO ni de redes sociales.",
+        "managedCreditNotGiven": "{manager} no le dio créditos a este workspace, así que los coworkers no pueden funcionar con modelos de {manager} ni comprar leads o datos de SEO o redes sociales. Hazlos funcionar con tu propia IA en Proveedores de IA.",
+        "vaultLost": "{app} dejó de funcionar. Reconéctala en el Vault para que tus coworkers puedan volver a usarla.",
+        "runAlertFailures": "{count, plural, one {# ejecución falló} other {# ejecuciones fallaron}} en {hours, select, 1 {la última hora} 24 {las últimas 24 horas} other {los últimos 7 días}}{agent, select, none {} other {, en {agent}}}.",
+        "runAlertRoutine": "{count, plural, one {{routine} falló en {agent}.} other {{routine} falló # veces seguidas en {agent}.}}",
+        "runAlertApprovals": "{count, plural, one {Una solicitud lleva} other {# solicitudes llevan}} esperando más de {hours, plural, =24 {1 día} =48 {2 días} one {# hora} other {# horas}}{agent, select, none {} other {, en {agent}}}."
     }
 }

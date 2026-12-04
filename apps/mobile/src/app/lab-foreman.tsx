@@ -3,7 +3,7 @@ import type { UIMessage } from 'ai'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native'
-import Animated, { useAnimatedKeyboard, useAnimatedReaction, useAnimatedStyle, type AnimatedKeyboardInfo, type DerivedValue } from 'react-native-reanimated'
+import Animated, { useAnimatedKeyboard, useAnimatedReaction, type AnimatedKeyboardInfo, type DerivedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -22,14 +22,14 @@ import { SectionHeader } from '@/components/home/SectionHeader'
 import { EdgeFade } from '@/components/ui/EdgeFade'
 import { ProgressiveBlur } from '@/components/ui/ProgressiveBlur'
 import { statusLine } from '@/components/ui/status'
-import { useKeyboardHeight } from '@/lib/keyboard-height'
+import { LIFTS_BY_SLIDING, useKeyboardHeight, useKeyboardLift, useRaiseAtRest } from '@/lib/keyboard-height'
 import { coworkers, MOCK_VOICE_PEAKS, sessions } from '@/mocks/data'
 import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
 
 // Dev only: the Foreman's row on a Home of mock coworkers; a tap opens its chat in the given state.
-//   /lab-foreman?state=conversation   state: loading | empty | conversation | long | running | streaming | question | approval
-export type LabState = 'loading' | 'empty' | 'conversation' | 'long' | 'running' | 'streaming' | 'question' | 'approval'
+//   /lab-foreman?state=conversation   state: loading | empty | conversation | long | running | streaming | question | approval | cards
+export type LabState = 'loading' | 'empty' | 'conversation' | 'long' | 'running' | 'streaming' | 'question' | 'approval' | 'cards'
 
 const noop = () => {}
 const FOREMAN = { id: 'foreman', kind: 'foreman' as const, name: FOREMAN_DISPLAY_NAME, role: 'Your Chief of Staff', status: 'idle' as const }
@@ -58,6 +58,43 @@ const BEFORE_APPROVAL: UIMessage[] = [
     text('p2', 'assistant', 'Here is the draft:\n\n“Pricing should not need a calculator. From today, one plan, every feature, and you only pay for the seats you use.”\n\nIt is ready to go out on the Acme page.'),
 ]
 const APPROVAL = { approvals: [{ action: 'Publish the post on LinkedIn', detail: 'page: Acme\nwhen: today, 9:00' }] }
+// RER-625: what the Chief of Staff shows in its own thread, a board of a shared table and a file it wrote.
+const LAUNCH_PLAN = {
+    kind: 'table',
+    scope: 'shared',
+    table: 'Launch plan',
+    columns: ['task', 'owner', 'stage', 'due'],
+    rows: [
+        { task: 'Book the press call', owner: 'Maya', stage: 'todo', due: '2026-12-12' },
+        { task: 'Record the demo video', owner: 'Leo', stage: 'doing', due: '2026-12-10' },
+        { task: 'Write the launch email', owner: 'Maya', stage: 'done', due: '2026-12-08' },
+    ],
+    total: 3,
+    columnsTruncated: false,
+    layout: 'board',
+    fields: { title: 'task', subtitle: 'owner', badge: 'stage', date: 'due' },
+    tones: { todo: 'neutral', doing: 'yellow', done: 'green' },
+    groupBy: 'stage',
+    groups: [
+        { value: 'todo', total: 1 },
+        { value: 'doing', total: 1 },
+        { value: 'done', total: 1 },
+    ],
+    view: 'By stage',
+}
+const CARDS: UIMessage[] = [
+    text('c1', 'user', 'Where are we on the launch?'),
+    {
+        id: 'c2',
+        role: 'assistant',
+        parts: [
+            { type: 'dynamic-tool', toolName: 'mcp__rerun__card_table', toolCallId: 'ct1', state: 'output-available', input: { scope: 'shared', table: 'Launch plan', view: 'By stage' }, output: LAUNCH_PLAN },
+            { type: 'text', text: 'Here is the launch plan by stage. One task is still to do: the press call.' },
+            { type: 'dynamic-tool', toolName: 'mcp__rerun__card_file', toolCallId: 'cf1', state: 'output-available', input: {}, output: { kind: 'file', files: [{ path: 'launch/launch-brief.pdf', name: 'launch-brief.pdf', size: 184_320, scope: 'agent' }] } },
+            { type: 'text', text: 'And the brief I wrote this morning.' },
+        ],
+    } as UIMessage,
+]
 
 const byId = (id: string) => coworkers.find(coworker => coworker.id === id)!
 const latestOf = (id: string) => sessions.find(session => session.coworkerId === id)
@@ -125,24 +162,26 @@ function KeyboardProbe({ keyboard, lift }: { keyboard: AnimatedKeyboardInfo; lif
 }
 
 // The same layout as ConversationPane, fed by mock messages, lifted above the keyboard the same way.
-export function MockPane({ state, topInset = spacing.lg, seeThrough = true, coworkerName = FOREMAN_DISPLAY_NAME, probe = false }: { state: LabState; topInset?: number; seeThrough?: boolean; coworkerName?: string; probe?: boolean }) {
+export function MockPane({ state, topInset = spacing.lg, seeThrough = true, coworkerName = FOREMAN_DISPLAY_NAME, probe = false, onScreen = true }: { state: LabState; topInset?: number; seeThrough?: boolean; coworkerName?: string; probe?: boolean; onScreen?: boolean }) {
     const insets = useSafeAreaInsets()
     const [draft, setDraft] = useState('')
     const [footerHeight, setFooterHeight] = useState(0)
     const scroll = useRef<ScrollViewInstance>(null)
     const streamed = useStreamedReply(state === 'streaming')
     const loading = state === 'loading'
-    const messages = state === 'empty' || loading ? [] : state === 'approval' ? BEFORE_APPROVAL : state === 'conversation' ? CONVERSATION : state === 'long' ? LONG : state === 'streaming' ? [...RUNNING, ...(streamed.text ? [text('a3', 'assistant', streamed.text)] : [])] : RUNNING
+    const messages = state === 'empty' || loading ? [] : state === 'approval' ? BEFORE_APPROVAL : state === 'cards' ? CARDS : state === 'conversation' ? CONVERSATION : state === 'long' ? LONG : state === 'streaming' ? [...RUNNING, ...(streamed.text ? [text('a3', 'assistant', streamed.text)] : [])] : RUNNING
     const running = state === 'running' || (state === 'streaming' && !streamed.done)
     const blockShown = state === 'question' || state === 'approval'
     const keyboard = useAnimatedKeyboard()
     const keyboardHeight = useKeyboardHeight()
-    const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(keyboardHeight.height.value + spacing.sm, insets.bottom) }))
+    const empty = messages.length === 0 && !loading
+    const lift = useKeyboardLift(keyboardHeight.height, insets.bottom, !empty)
+    const keyboardRaise = useRaiseAtRest(insets.bottom)
     useKeyboardShown(() => scroll.current?.scrollToEnd({ animated: true }))
     return (
-        <Animated.View style={[{ flex: 1 }, lift]}>
+        <Animated.View style={[{ flex: 1, paddingBottom: LIFTS_BY_SLIDING ? insets.bottom : 0 }, lift]}>
             <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-                <ScrollView ref={scroll} style={StyleSheet.absoluteFill} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ flexGrow: 1, justifyContent: messages.length || loading ? 'flex-end' : 'center', paddingTop: topInset, paddingBottom: footerHeight + 32, paddingHorizontal: spacing.xl - 4 }}>
+                <ScrollView ref={scroll} style={StyleSheet.absoluteFill} contentInset={{ top: empty ? 0 : keyboardRaise }} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })} contentContainerStyle={{ flexGrow: 1, justifyContent: messages.length || loading ? 'flex-end' : 'center', paddingTop: topInset, paddingBottom: footerHeight + 32, paddingHorizontal: spacing.xl - 4 }}>
                     {loading && <ConversationSkeleton />}
                     {messages.length === 0 && !loading && <ForemanEmptyStateView model={teamEmptyStateOf({ agents: coworkers.map(coworker => ({ id: coworker.id, name: coworker.name, handle: null, status: coworker.status, disabledAt: null })), nextRoutine: null, firstName: 'Clément' })} onSend={noop} onPrefill={noop} />}
                     {messages.length > 0 && (
@@ -161,7 +200,7 @@ export function MockPane({ state, topInset = spacing.lg, seeThrough = true, cowo
                     {(state === 'conversation' || state === 'long') && !draft && <Suggestions items={SUGGESTIONS} onPick={noop} />}
                     {!blockShown && (
                         <View style={{ paddingHorizontal: spacing.md }}>
-                            <Composer value={draft} onChangeText={setDraft} onSend={noop} onStop={noop} running={running} placeholder={!messages.length ? 'What should we work on?' : seeThrough ? 'Ask your Chief of Staff anything' : `Message ${coworkerName}`} canAttach={!seeThrough} />
+                            <Composer value={draft} onChangeText={setDraft} onSend={noop} onStop={noop} running={running} placeholder={!messages.length ? 'What should we work on?' : seeThrough ? 'Ask your Chief of Staff anything' : `Message ${coworkerName}`} canAttach={!seeThrough} onScreen={onScreen} />
                         </View>
                     )}
                 </View>

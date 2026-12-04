@@ -28,15 +28,6 @@ export function withAppSlots(quantities: AddonQuantities, slots: AppSlots): Addo
     return { ...quantities, ...Object.fromEntries(APP_SLUGS.map(slug => [APP_ADDON_KEYS[slug], slots[slug]])) }
 }
 
-type BillingTranslator = ReturnType<typeof useTranslations<'billing'>>
-
-// " + 2 LinkedIn slots + 1 WhatsApp slot", for the lines that name a whole plan.
-export function appSlotsLabel(slots: AppSlots, t: BillingTranslator): string {
-    return APP_SLUGS.filter(slug => slots[slug] > 0)
-        .map(slug => t('apps.slotsSuffix', { count: slots[slug], provider: appInfo(slug).providerLabel }))
-        .join('')
-}
-
 // The accounts behind each app's slots: a slot only goes back once nothing fills it.
 export function useAppSlots(slugs: AppSlug[], skip = false): Partial<Record<AppSlug, AppSlotsState>> {
     const enabled = useEnabledPaidApps()
@@ -58,10 +49,14 @@ export function useAppSlots(slugs: AppSlug[], skip = false): Partial<Record<AppS
     return state
 }
 
-export type AppSlotsRow = { slug: AppSlug; value: number; current: number; slotsState: AppSlotsState; onOpen?: () => void }
+// `moreReason` keeps the + button off and says why, when one more slot cannot be bought from here.
+// `lockedReason` does it for both buttons, when the slots cannot be changed at all.
+export type AppSlotsRow = { slug: AppSlug; value: number; current: number; slotsState: AppSlotsState; moreReason?: string; lockedReason?: string; onOpen?: () => void }
 
 type AppsSectionProps = {
     rows: AppSlotsRow[]
+    // How the slots are billed, when not on the plan's own invoice.
+    description?: string
     interval: BillingInterval
     renewal: string
     disabled?: boolean
@@ -70,13 +65,13 @@ type AppsSectionProps = {
 
 // The paid apps of the workspace, billed on the plan but each shown as its own app: plain lines
 // under the plan and the credits, so they do not read as products of their own.
-export function AppsSection({ rows, interval, renewal, disabled = false, onChange }: AppsSectionProps) {
+export function AppsSection({ rows, description, interval, renewal, disabled = false, onChange }: AppsSectionProps) {
     const t = useTranslations('billing.apps')
     return (
         <section className="@container flex flex-col gap-3">
             <div className="flex flex-col gap-1">
                 <h3 className="text-2xl font-semibold tracking-tight">{t('title')}</h3>
-                <p className="text-sm text-muted-foreground">{t('description')}</p>
+                <p className="text-sm text-muted-foreground">{description ?? t('description')}</p>
             </div>
             {rows.map(row => (
                 <AppSlotsLine key={row.slug} row={row} interval={interval} renewal={renewal} disabled={disabled} onChange={value => onChange(row.slug, value)} />
@@ -88,7 +83,7 @@ export function AppsSection({ rows, interval, renewal, disabled = false, onChang
 function AppSlotsLine({ row, interval, renewal, disabled, onChange }: { row: AppSlotsRow; interval: BillingInterval; renewal: string; disabled: boolean; onChange: (value: number) => void }) {
     const locale = useLocale()
     const t = useTranslations('billing.apps')
-    const { slug, value, current, slotsState, onOpen } = row
+    const { slug, value, current, slotsState, moreReason, lockedReason, onOpen } = row
     const { name, providerLabel } = appInfo(slug)
     const slotPrice = PLAN_PRICES_CENTS[interval][APP_ADDON_KEYS[slug]]
     const per = interval === 'yearly' ? t('unit.yearly') : t('unit.monthly')
@@ -99,7 +94,9 @@ function AppSlotsLine({ row, interval, renewal, disabled, onChange }: { row: App
     const onlyTrialSlot = !!trialEndsAt && value === 0
     const lessReason = disabled
         ? undefined
-        : onlyTrialSlot
+        : lockedReason
+          ? lockedReason
+          : onlyTrialSlot
           ? t('lessReason.freeUntil', { date: trialUntil(trialEndsAt, locale) })
           : inUse === null
             ? t('lessReason.loading')
@@ -124,7 +121,7 @@ function AppSlotsLine({ row, interval, renewal, disabled, onChange }: { row: App
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center justify-between gap-3 pl-11 @md:justify-end @md:pl-0">
+                <div className="flex items-center justify-between gap-3 ps-11 @md:justify-end @md:ps-0">
                     <span className="text-sm tabular-nums">
                         {onlyTrialSlot ? (
                             t('free')
@@ -135,7 +132,7 @@ function AppSlotsLine({ row, interval, renewal, disabled, onChange }: { row: App
                             </>
                         )}
                     </span>
-                    <SlotStepper label={providerLabel} value={value + trialSlots} lessReason={lessReason} disabled={disabled} onChange={next => onChange(next - trialSlots)} />
+                    <SlotStepper label={providerLabel} value={value + trialSlots} lessReason={lessReason} moreReason={disabled ? undefined : (lockedReason ?? moreReason)} disabled={disabled} onChange={next => onChange(next - trialSlots)} />
                 </div>
             </div>
             <LeavingNote removed={removed} renewal={renewal} />
@@ -148,7 +145,7 @@ function AppName({ name, onOpen }: { name: string; onOpen?: () => void }) {
     return (
         <button type="button" onClick={onOpen} className="group flex items-center gap-1 truncate text-sm font-medium">
             {name}
-            <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
         </button>
     )
 }
@@ -189,7 +186,7 @@ function TrialSlotsCount({ value, inUse, trialEndsAt, price }: { value: number; 
     return t.rich('trial.withPaidInUse', { count: value, trial, n, inUse: () => <CountFlow value={inUse} /> })
 }
 
-function SlotStepper({ label, value, lessReason, disabled, onChange }: { label: string; value: number; lessReason?: string; disabled: boolean; onChange: (value: number) => void }) {
+function SlotStepper({ label, value, lessReason, moreReason, disabled, onChange }: { label: string; value: number; lessReason?: string; moreReason?: string; disabled: boolean; onChange: (value: number) => void }) {
     const t = useTranslations('billing.apps')
     return (
         <div className="flex shrink-0 items-center gap-2">
@@ -201,9 +198,11 @@ function SlotStepper({ label, value, lessReason, disabled, onChange }: { label: 
             <span className="min-w-6 text-center text-sm font-medium tabular-nums">
                 <CountFlow value={value} />
             </span>
-            <Button variant="outline" size="icon-sm" aria-label={t('moreAria', { provider: label })} disabled={disabled} onClick={() => onChange(value + 1)}>
-                <PlusIcon />
-            </Button>
+            <TooltipDisabledReason reason={moreReason}>
+                <Button variant="outline" size="icon-sm" aria-label={t('moreAria', { provider: label })} disabled={disabled || !!moreReason} onClick={() => onChange(value + 1)}>
+                    <PlusIcon />
+                </Button>
+            </TooltipDisabledReason>
         </div>
     )
 }

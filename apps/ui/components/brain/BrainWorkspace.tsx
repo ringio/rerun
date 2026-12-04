@@ -2,9 +2,11 @@
 
 import { useErrorText } from '@/hooks/useErrorText'
 import { listWorkspaceTablesAction } from '@/app/api/_actions/workspace-db.actions'
-import { deleteBrainPageAction, listBrainProposalsAction, loadBrainAction, readBrainPageAction, revertBrainPageAction, type BrainOverview } from '@/app/api/_actions/brain.actions'
+import { deleteBrainPageAction, listBrainFileMetaAction, listBrainProposalsAction, loadBrainAction, readBrainPageAction, revertBrainPageAction, setBrainFilesMetaAction, type BrainOverview } from '@/app/api/_actions/brain.actions'
+import { BrainBoxView } from '@/components/brain/BrainBoxView'
 import { BrainFileView, BrainFolderView } from '@/components/brain/BrainFiles'
-import { BrainNewPage } from '@/components/brain/BrainNewPage'
+import { BrainImportDialog } from '@/components/brain/BrainImportDialog'
+import { BrainNewPage, type BrainNewPageDraft } from '@/components/brain/BrainNewPage'
 import { BrainPage } from '@/components/brain/BrainPage'
 import { BrainPageHistory } from '@/components/brain/BrainPageHistory'
 import { PageColumn } from '@/components/brain/BrainPageParts'
@@ -12,6 +14,7 @@ import { BrainProposalsPanel } from '@/components/brain/BrainProposalsPanel'
 import { BrainPublishedView } from '@/components/brain/BrainPublishedView'
 import { BrainSeedForm } from '@/components/brain/BrainSeedForm'
 import { BrainSidebar } from '@/components/brain/BrainSidebar'
+import { BrainNewSkill, BrainShareSkill, BrainSkillMissing, BrainSkillPage, BrainSkillsList } from '@/components/brain/BrainSkills'
 import { BrainChromeContext, BrainTopBar } from '@/components/brain/BrainTopBar'
 import { selectionDepth, selectionKey, type BrainSelection } from '@/components/brain/selection'
 import { useSharedFilesTree } from '@/components/brain/useSharedFilesTree'
@@ -29,9 +32,12 @@ import { humanizeTableName } from '@/lib/data/table-name'
 import type { BrainPageDetail } from '@/lib/engine/client'
 import type { EngineDbTable } from '@/lib/engine/types'
 import type { UploadEntry } from '@/lib/files/upload'
+import { importedPaths, type ImportFile } from '@/lib/brain/import'
+import { allTags, EMPTY_FILING, type BrainFiling } from '@/lib/brain/items'
 import { BrainIcon, DatabaseIcon, RefreshCwIcon, TableIcon } from '@/lib/icons'
+import { invalidateAllAgentSkillSummaries } from '@/hooks/useAgentSkillSummaries'
 import { useBrainStore } from '@/stores/brain.store'
-import type { BrainPageSummary, BrainProposal } from '@rerun/contracts'
+import type { BrainFileMeta, BrainPageSummary, BrainProposal, BrainSkill } from '@rerun/contracts'
 import { useIsMobile } from '@rerun/ui/primitives/use-is-mobile'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -70,7 +76,7 @@ function PageSkeleton() {
     )
 }
 
-const toSummary = ({ slug, title, type, hash, updatedAt, updatedBy }: BrainPageDetail['page']): BrainPageSummary => ({ slug, title, type, hash, updatedAt, updatedBy })
+const toSummary = ({ slug, title, type, hash, updatedAt, updatedBy, tags, createdBy, spaceId }: BrainPageDetail['page']): BrainPageSummary => ({ slug, title, type, hash, updatedAt, updatedBy, tags, createdBy, spaceId })
 
 // The Brain as one workspace: a sidebar holding everything the company shares with its agents, and
 // whatever is selected in it, open in the main panel.
@@ -89,7 +95,17 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
     const [tablesError, setTablesError] = useState<string | null>(null)
     const [seeding, setSeeding] = useState(false)
     const [sidebarOpen, setSidebarOpen] = useState(false)
+    // Set while a new page is being written; null once it is created or left.
+    const [newPageDraft, setNewPageDraft] = useState<BrainNewPageDraft | null>(null)
     const [uploadDir, setUploadDir] = useState('')
+    // The Box the import files what comes in under; undefined while the import is closed.
+    const [importSpaceId, setImportSpaceId] = useState<string | null | undefined>(undefined)
+    // A fresh import each time it opens, without cutting its closing animation short.
+    const [importRun, setImportRun] = useState(0)
+    const openImport = useCallback((spaceId: string | null) => {
+        setImportSpaceId(spaceId)
+        setImportRun(run => run + 1)
+    }, [])
     const searchRef = useRef<HTMLInputElement>(null)
     const focusSearchOnOpenRef = useRef(false)
     const selectionRef = useRef(selection)
@@ -99,7 +115,12 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
     const files = useSharedFilesTree()
 
     const pages = useMemo(() => (overview?.available ? overview.pages : []), [overview])
+    const skills = useMemo(() => (overview?.available ? overview.skills : []), [overview])
+    const skillsAvailable = overview?.available ? overview.skillsAvailable : false
+    const audienceAvailable = overview?.available ? overview.audienceAvailable : false
     const titles = useMemo(() => new Map(pages.map(page => [page.slug, page.title])), [pages])
+    const filing = useMemo<BrainFiling>(() => (overview?.available ? { boxes: overview.boxes, coworkers: overview.coworkers, files: overview.files } : EMPTY_FILING), [overview])
+    const tagSuggestions = useMemo(() => allTags(pages, filing.files), [pages, filing.files])
 
     const reloadOverview = useCallback(async (): Promise<Overview> => {
         const next = await loadBrainAction().catch(() => UNREACHABLE)
@@ -140,11 +161,12 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
 
     const select = useCallback(
         (next: BrainSelection) => {
-            if (next.kind === 'page' && selectionRef.current?.kind === 'page' && selectionRef.current.slug === next.slug) {
+            if ((next.kind === 'page' || next.kind === 'new-page') && selectionKey(selectionRef.current) === selectionKey(next)) {
                 setSidebarOpen(false)
                 return
             }
             setSelection(next)
+            setNewPageDraft(next.kind === 'new-page' ? { title: '', type: 'note', spaceId: next.spaceId ?? null } : null)
             setSidebarOpen(false)
             if (next.kind === 'page') void loadPage(next.slug)
         },
@@ -225,11 +247,60 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
         return () => window.removeEventListener('keydown', onKey, true)
     }, [])
 
+    const savedSkill = useCallback((skill: BrainSkill) => {
+        invalidateAllAgentSkillSummaries()
+        setOverview(current => {
+            if (!current?.available) return current
+            const known = current.skills.some(item => item.slug === skill.slug)
+            const next = known ? current.skills.map(item => (item.slug === skill.slug ? skill : item)) : [...current.skills, skill].sort((a, b) => a.slug.localeCompare(b.slug))
+            return { ...current, skills: next }
+        })
+    }, [])
+
+    const createdSkill = useCallback(
+        (skill: BrainSkill) => {
+            savedSkill(skill)
+            select({ kind: 'skill', slug: skill.slug })
+        },
+        [savedSkill, select],
+    )
+
+    const deletedSkill = useCallback(
+        (slug: string) => {
+            invalidateAllAgentSkillSummaries()
+            setOverview(current => (current?.available ? { ...current, skills: current.skills.filter(item => item.slug !== slug) } : current))
+            select({ kind: 'skills' })
+        },
+        [select],
+    )
+
+    const openSkills = useCallback(() => select({ kind: 'skills' }), [select])
+
+    const filedFiles = useCallback((list: BrainFileMeta[]) => setOverview(current => (current?.available ? { ...current, files: list } : current)), [])
+
     const uploads = usePanelUploads({
         target: useMemo(() => ({ kind: 'shared' }) as const, []),
         currentPath: uploadDir,
-        onDirectoryChanged: path => void files.refresh(path),
+        onDirectoryChanged: path => {
+            void files.refresh(path)
+            void listBrainFileMetaAction().then(list => list && filedFiles(list))
+        },
     })
+
+    // A folder or a .zip lands outside the open directory, so nothing above reloads for it: the tree
+    // and the filing are read again once the whole batch is in.
+    const refreshFiles = files.refresh
+    const wasUploading = useRef(false)
+    useEffect(() => {
+        if (uploads.active) {
+            wasUploading.current = true
+            return
+        }
+        if (!wasUploading.current) return
+        wasUploading.current = false
+        void refreshFiles('')
+        void listBrainFileMetaAction().then(list => list && filedFiles(list))
+    }, [uploads.active, refreshFiles, filedFiles])
 
     const upload = useCallback(
         (entries: UploadEntry[], dir: string) => {
@@ -237,6 +308,18 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
             uploads.enqueue(entries, dir)
         },
         [uploads],
+    )
+
+    // The filing lands first: the files then show under their Box as they arrive. A filing the
+    // engine refuses still lets the files in, unfiled.
+    const importFiles = useCallback(
+        async (picked: ImportFile[], tags: string[], spaceId: string | null) => {
+            const filed = await setBrainFilesMetaAction({ paths: importedPaths(picked), tags, spaceId })
+            if (filed.ok) filedFiles(filed.value)
+            else toast.error(t('import.filingFailed'))
+            upload(picked.map(file => file.entry), '')
+        },
+        [filedFiles, upload, t],
     )
 
     const openPage = useCallback((slug: string) => select({ kind: 'page', slug }), [select])
@@ -257,6 +340,7 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
             savedPage(detail)
             setPageState({ slug: detail.page.slug, detail, missing: false, version: 1 })
             setSelection({ kind: 'page', slug: detail.page.slug })
+            setNewPageDraft(null)
             void reloadOverview()
         },
         [savedPage, reloadOverview],
@@ -430,6 +514,8 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
                         titles={titles}
                         files={files.knownFiles}
                         proposal={proposals?.find(proposal => proposal.slug === detail.page.slug && proposal.mode === 'edit') ?? null}
+                        filing={filing}
+                        tagSuggestions={tagSuggestions}
                         onOpenPage={openPage}
                         onOpenFile={openFile}
                         onReviewProposals={() => select({ kind: 'proposals' })}
@@ -455,15 +541,28 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
                 )
             }
             case 'new-page':
-                return <BrainNewPage pages={pages} titles={titles} files={files.knownFiles} onOpenPage={openPage} onOpenFile={openFile} onCreated={createdPage} />
+                return newPageDraft && <BrainNewPage draft={newPageDraft} boxes={filing.boxes} onDraftChange={setNewPageDraft} pages={pages} titles={titles} files={files.knownFiles} onOpenPage={openPage} onOpenFile={openFile} onCreated={createdPage} />
             case 'proposals':
                 return <BrainProposalsPanel proposals={available ? proposals : []} onDecided={proposalDecided} onOpenPage={openPage} />
             case 'published':
                 return <BrainPublishedView />
             case 'folder':
-                return <BrainFolderView path={selection.path} files={files} onSelect={select} onUpload={upload} />
+                return <BrainFolderView path={selection.path} files={files} onSelect={select} onUpload={upload} filing={filing} tagSuggestions={tagSuggestions} onFiled={filedFiles} />
             case 'file':
-                return <BrainFileView path={selection.path} files={files} onSelect={select} />
+                return <BrainFileView path={selection.path} files={files} onSelect={select} filing={filing} tagSuggestions={tagSuggestions} onFiled={filedFiles} />
+            case 'box':
+                return <BrainBoxView spaceId={selection.spaceId} pages={pages} filing={filing} onSelect={select} onImport={openImport} />
+            case 'skills':
+                return <BrainSkillsList skills={skills} filing={filing} onOpen={slug => select({ kind: 'skill', slug })} onShare={() => select({ kind: 'share-skill' })} onNew={() => select({ kind: 'new-skill' })} />
+            case 'skill': {
+                const skill = skills.find(item => item.slug === selection.slug)
+                if (!skill) return <BrainSkillMissing slug={selection.slug} onOpenList={openSkills} />
+                return <BrainSkillPage key={skill.slug} skill={skill} filing={filing} audienceAvailable={audienceAvailable} onOpenList={openSkills} onSaved={savedSkill} onDeleted={deletedSkill} />
+            }
+            case 'new-skill':
+                return <BrainNewSkill onOpenList={openSkills} onCreated={createdSkill} />
+            case 'share-skill':
+                return <BrainShareSkill skills={skills} filing={filing} audienceAvailable={audienceAvailable} onOpenList={openSkills} onShared={savedSkill} />
             case 'database':
                 if (!tables || tables.length > 0) return <PageSkeleton />
                 return (
@@ -511,15 +610,19 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
     const sidebar = overview ? (
         <BrainSidebar
             pages={pages}
+            skills={skills}
+            skillsAvailable={skillsAvailable}
             pagesAvailable={available}
             selection={selection}
             openProposals={proposals?.length ?? (overview.available ? overview.openProposals : 0)}
             publishedEnabled={publishedEnabled}
             files={files}
             tables={tables}
+            filing={filing}
+            newPageDraft={selection?.kind === 'new-page' ? newPageDraft : null}
             searchRef={searchRef}
             onSelect={select}
-            onUpload={upload}
+            onImport={openImport}
         />
     ) : (
         <div className="space-y-3 p-3">
@@ -553,7 +656,7 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
                             </SheetContent>
                         </Sheet>
                     ) : (
-                        <aside className="flex w-[248px] shrink-0 flex-col border-r border-border bg-muted/30">{sidebar}</aside>
+                        <aside className="flex w-[248px] shrink-0 flex-col border-e border-border bg-muted/30">{sidebar}</aside>
                     ))}
 
                 <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -561,6 +664,16 @@ export function BrainWorkspace({ request, publishedEnabled, onRequestConsumed, o
                         {renderMain()}
                     </PanelSteps>
                 </main>
+
+                <BrainImportDialog
+                    key={importRun}
+                    open={importSpaceId !== undefined}
+                    defaultSpaceId={importSpaceId ?? null}
+                    boxes={filing.boxes}
+                    suggestions={tagSuggestions}
+                    onOpenChange={open => !open && setImportSpaceId(undefined)}
+                    onImport={(picked, tags, spaceId) => void importFiles(picked, tags, spaceId)}
+                />
 
                 <UploadTray items={uploads.items} totalProgress={uploads.totalProgress} onCancel={uploads.cancel} onRetry={uploads.retry} onDismiss={uploads.active ? uploads.cancelAll : uploads.clearFinished} />
             </div>

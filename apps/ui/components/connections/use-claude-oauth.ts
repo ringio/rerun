@@ -2,6 +2,7 @@
 
 import { useErrorText, type Refusal } from '@/hooks/useErrorText'
 import { exchangeClaudeSubscriptionAction, startClaudeOAuthAction } from '@/app/api/_actions/workspace-connection.actions'
+import { openSignInPage } from '@/lib/desktop-shell/service-sign-in'
 import { trackAiConnectionFailed } from '@/lib/engine/ai-connection-analytics'
 import type { AiConnectionSurface } from '@rerun/analytics'
 import { claudeTokenIssue } from '@rerun/contracts'
@@ -38,6 +39,9 @@ export function useClaudeOAuth(onKeys: KeysHandler, surface: AiConnectionSurface
     const [error, setError] = useState<string | null>(null)
     const [opening, setOpening] = useState(false)
     const openingRef = useRef(false)
+    // Claude refuses a code for good once it expired or was exchanged, whatever sign-in is armed
+    // after: sent again, it only adds a failed attempt on the person's Claude account.
+    const refusedCodes = useRef(new Set<string>())
 
     const start = useCallback(async () => {
         if (openingRef.current) return
@@ -49,7 +53,7 @@ export function useClaudeOAuth(onKeys: KeysHandler, surface: AiConnectionSurface
         try {
             const { authorizeUrl, verifier, state } = await startClaudeOAuthAction()
             setPkce({ verifier, state })
-            window.open(authorizeUrl, '_blank', 'noopener,noreferrer')
+            openSignInPage(authorizeUrl)
         } catch {
             setError(t('startFailed'))
             trackAiConnectionFailed('claude', 'oauth', surface, 'start_failed')
@@ -103,9 +107,14 @@ export function useClaudeOAuth(onKeys: KeysHandler, surface: AiConnectionSurface
                 return saved
             }
 
+            if (refusedCodes.current.has(text)) {
+                setError(tErrors('claudeCodeRefused'))
+                return false
+            }
             setBusy(true)
             const exchanged = await exchangeClaudeSubscriptionAction(text, pkce.verifier, pkce.state).catch(() => ({ success: false as const, error: tCommon('somethingWentWrong') }))
             if (!exchanged.success) {
+                if ('code' in exchanged && exchanged.code === 'claudeCodeRefused') refusedCodes.current.add(text)
                 setBusy(false)
                 setError(errorText(exchanged))
                 trackAiConnectionFailed('claude', 'oauth', surface, 'oauth_exchange_failed', exchanged.error)

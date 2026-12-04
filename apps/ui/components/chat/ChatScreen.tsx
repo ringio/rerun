@@ -4,6 +4,7 @@ import { AnimatePresence } from 'motion/react'
 import { useCallback, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslations } from 'next-intl'
+import { FOREMAN_AGENT_ID } from '@rerun/contracts'
 
 import type { TakeoverRequestState } from '@/components/chat/TakeoverAsk'
 import { DesktopScreenLoader } from '@/components/desktop/DesktopScreenLoader'
@@ -12,6 +13,7 @@ import { FloatingScreen } from '@/components/desktop/FloatingScreen'
 import { ScreenCard } from '@/components/desktop/ScreenCard'
 import { ScreenFace } from '@/components/desktop/ScreenFace'
 import { ScreenMirror } from '@/components/desktop/ScreenMirror'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { useAgentScreen } from '@/hooks/useAgentScreen'
 import { useSeenInThread } from '@/hooks/useSeenInThread'
 import { type TakeoverAskInput, useTakeoverRequest } from '@/hooks/useTakeoverRequest'
@@ -37,8 +39,10 @@ type ChatScreenProps = {
 // The coworker's screen as the last block of the run that uses it, with the takeover it asks for.
 export function ChatScreen({ agentId, active, takeoverAsk, onTakeoverDone, onTakeoverSkip, ...block }: ChatScreenProps) {
     const takeover = useTakeoverRequest(agentId, takeoverAsk, onTakeoverDone, onTakeoverSkip)
-    const selected = useBoardStore(s => s.selectedAgentId === agentId)
-    if (!active || !selected) return block.fallback
+    // The Chief of Staff's thread is in its column, never in a coworker's sheet of the board.
+    const selected = useBoardStore(s => s.selectedAgentId === agentId) || agentId === FOREMAN_AGENT_ID
+    const computer = useWorkspaceFeature('computer')
+    if (!active || !selected || !computer) return block.fallback
     return <ScreenBlock agentId={agentId} takeover={takeover} {...block} />
 }
 

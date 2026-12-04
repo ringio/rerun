@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "Mutați",
+        "moveChat": "Mutați chatul",
+        "position": {
+            "dockLeft": "Fixat în stânga",
+            "dockRight": "Fixat în dreapta",
+            "float": "Flotant"
+        },
+        "newConversation": "Conversație nouă",
+        "conversations": "Conversații"
+    },
+    "threads": {
+        "general": "General",
+        "back": "Înapoi la General",
+        "untitled": "Conversație nouă"
+    },
+    "history": {
+        "title": "Conversații",
+        "close": "Închideți",
+        "empty": "Niciun fir deocamdată.",
+        "moreForGeneral": "Mai multe pentru General",
+        "clear": "Șterge conversația",
+        "clearEmpty": "Nu e nimic de șters deocamdată",
+        "clearBusy": "Așteptați să se termine răspunsul",
+        "clearOutdated": "Actualizați mașina acestui spațiu de lucru pentru a șterge General.",
+        "cleared": "General a fost șters",
+        "clearConfirm": {
+            "title": "Ștergeți General?",
+            "description": "Toate mesajele din General sunt șterse definitiv, pentru dvs. și pentru {named, select, yes {{name}} other {Chief of Staff}}. Firele dvs. rămân.",
+            "confirm": "Șterge"
+        }
+    },
+    "resize": "Redimensionați chatul",
+    "dock": {
+        "tooltip": "{named, select, yes {Căutați sau întrebați-l pe {name}} other {Căutați sau întrebați-l pe Chief of Staff}} <key>{shortcut}</key>",
+        "failedReply": "Ceva nu a funcționat de data aceasta."
+    },
+    "nudge": {
+        "approval": "Așteaptă aprobarea",
+        "question": "Așteaptă răspunsul",
+        "more": "+{count} în plus",
+        "review": "Verificați",
+        "answer": "Răspundeți",
+        "later": "Mai târziu"
+    },
+    "reply": {
+        "open": "Deschideți conversația",
+        "dismiss": "Închideți"
+    },
+    "voice": {
+        "listening": "Ascult · eliberați Space pentru a trimite",
+        "transcribing": "Se transcrie...",
+        "nothingHeard": "Nu s-a auzit nimic în această înregistrare.",
+        "sendFailed": "Mesajul vocal nu a putut fi trimis."
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "Ce a rulat azi-noapte?",
+            "failedRun": "De ce a eșuat acea rulare?",
+            "newCoworker": "Creați-mi un coworker nou"
+        },
+        "ask": "{named, select, yes {Întrebați-l pe {name}} other {Întrebați-l pe Chief of Staff}}",
+        "send": "Trimiteți"
+    },
+    "routines": {
+        "resumeFailed": "{name} nu a putut fi reluată",
+        "pauseFailed": "{name} nu a putut fi pusă pe pauză",
+        "renameFailed": "{name} nu a putut fi redenumită",
+        "runFailed": "{name} nu a putut fi rulată",
+        "started": "{name} a pornit",
+        "emptyTitle": "Nicio rutină deocamdată",
+        "emptyDescription": "Cereți unui coworker să facă ceva după un program (un raport zilnic, un rezumat săptămânal) și va apărea aici.",
+        "unknownCoworker": "Coworker necunoscut",
+        "options": "Opțiuni pentru {name}",
+        "rename": "Redenumiți",
+        "edit": "Editați",
+        "runNow": "Rulați acum"
+    },
+    "gettingStarted": {
+        "title": "Primii pași",
+        "hide": "Ascundeți",
+        "pillLabel": "Primii pași: {done} din {total} finalizați",
+        "steps": {
+            "phone": {
+                "title": "Verificați numărul de telefon",
+                "description": "Securizați-vă contul și primiți vești de la coworkeri pe WhatsApp sau prin SMS."
+            },
+            "first_agent": {
+                "title": "Creați primul coworker",
+                "description": "Un coleg care lucrează cât timp lipsiți."
+            },
+            "ai_provider": {
+                "title": "Conectați abonamentul AI",
+                "description": "Claude, ChatGPT, SuperGrok sau propria cheie API."
+            },
+            "invite": {
+                "title": "Invitați un coleg",
+                "description": "Partajați coworkerii cu persoanele cu care lucrați."
+            },
+            "schedule": {
+                "title": "Programați o sarcină recurentă",
+                "description": "Puneți unul dintre coworkeri pe pilot automat."
+            },
+            "payment_method": {
+                "title": "Adăugați o metodă de plată",
+                "description": "Coworkerii continuă să lucreze după perioada de probă. Nu se percepe nimic astăzi."
+            }
+        },
+        "reward": {
+            "grantedTitle": "{days, plural, one {# zi adăugată} few {# zile adăugate} other {# de zile adăugate}} la perioada de probă",
+            "grantedDescription": "Spațiul de lucru este gata. Bucurați-vă de timpul suplimentar.",
+            "claimingTitle": "Adăugăm {days, plural, one {# zi} few {# zile} other {# de zile}} la perioada de probă",
+            "claimingDescription": "Un moment.",
+            "doneTitle": "Spațiul de lucru este gata",
+            "doneDescription": "Coworkerii pot lucra acum singuri.",
+            "lockedTitle": "Primiți încă {days, plural, one {# zi} few {# zile} other {# de zile}} de probă gratuită",
+            "lockedDescription": "Finalizați cei {total} pași de mai sus. {remaining, plural, one {Mai rămâne #} few {Mai rămân #} other {Mai rămân #}}."
+        },
+        "prompts": {
+            "first_agent": "Ajutați-mă să creez primul meu coworker",
+            "ai_provider": "Ajutați-mă să conectez abonamentul Claude, ChatGPT sau SuperGrok, ori o cheie API",
+            "invite": "Ajutați-mă să invit un coleg în spațiul meu de lucru",
+            "schedule": "Programați o sarcină recurentă pentru unul dintre coworkerii mei"
+        }
+    },
+    "agentTabs": {
+        "chat": "Chat",
+        "actions": "De rezolvat",
+        "services": "Aplicații",
+        "mcp": "MCP",
+        "skills": "Skill-uri",
+        "data": "Bază de date",
+        "memories": "Cunoștințe",
+        "files": "Fișiere",
+        "published": "Publicate",
+        "scheduled": "Rutine",
+        "triggers": "Declanșatoare",
+        "tools": "Capabilități",
+        "monitoring": "Monitorizare",
+        "logs": "Jurnale",
+        "setup": "Instalare",
+        "settings": "Setări"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, one {# coworker} few {# coworkeri} other {# de coworkeri}}",
+        "working": "{count} lucrează acum"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {Bună, sunt {name}} other {Bună, sunt Chief of Staff}}",
+        "greetingNamed": "{named, select, yes {Bună, {firstName}, sunt {name}} other {Bună, {firstName}, sunt Chief of Staff}}",
+        "greetingWithTeam": "{greeting}. Iată echipa dumneavoastră.",
+        "emptySubtitle": "Nu aveți încă niciun coworker. Spuneți-mi o sarcină pe care ați delega-o și îl creez pe primul.",
+        "buildPrompt": "Creați-mi un coworker care ",
+        "buildFirst": {
+            "title": "Creați primul coworker",
+            "description": "Descrieți sarcina într-o propoziție"
+        },
+        "template": {
+            "title": "Porniți de la un șablon",
+            "description": "Coworkeri gata făcuți pentru tipul dumneavoastră de afacere",
+            "send": "Arătați-mi șabloane potrivite pentru afacerea mea"
+        },
+        "guide": {
+            "title": "Cum funcționează?",
+            "description": "Coworkeri, Boxes, rutine, în două minute",
+            "send": "Cum funcționează {brand}?"
+        },
+        "checkWorking": {
+            "title": "Ce face {name}?",
+            "description": "Lucrează acum",
+            "send": "Ce face {mention} chiar acum?"
+        },
+        "checkIdle": {
+            "title": "Ce a făcut {name} astăzi?",
+            "description": "Vedeți ultimele rulări",
+            "send": "Ce a făcut {mention} astăzi?"
+        },
+        "handOff": {
+            "title": "Dați o sarcină lui {name}",
+            "description": "Îi explic sarcina și o urmăresc până la capăt",
+            "prefill": "Cereți-i lui {mention} să "
+        },
+        "build": {
+            "title": "Creați un coworker nou",
+            "description": "Pentru o sarcină pe care nu o face încă nimeni din echipă"
+        }
+    },
+    "subscriptionCard": {
+        "title": "Rulați coworkerii pe propriul abonament",
+        "creditLeft": "{left} din {total} de credite rămase",
+        "ownPlan": "Cu abonamentul dumneavoastră, o rulare nu costă niciun credit",
+        "connect": "Conectați",
+        "apiKey": "Folosiți o cheie API",
+        "notNow": "Nu acum",
+        "connected": "{name} este conectat",
+        "connectedDetail": "Coworkerii rulează acum pe el.",
+        "declined": "Rămâneți deocamdată pe creditele {brand}",
+        "connectLater": "Conectați un abonament"
+    }
+}

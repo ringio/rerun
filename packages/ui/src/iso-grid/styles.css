@@ -287,6 +287,13 @@
     animation: iso-buddy-sweep 2.6s ease-in-out infinite;
 }
 
+/* A sticker icon on a buddy a few pixels wide. Both packs draw their line at 1/12 of their view box
+   (lucide 2 of 24, Nucleo 1.5 of 18), and a percentage is read against that view box: this doubles it
+   in either pack. A rule beats the stroke-width attribute each Nucleo path carries. */
+.iso-buddy-sticker-bold * {
+    stroke-width: 16.7%;
+}
+
 /* Un clignement, et rien d'autre : useBuddyBlinks pose data-blink sur le visage le temps de ces
    0,368 s, toutes les 4,6 s (les 8 % de fin de l'ancien cycle infini, mêmes courbes). Une animation
    infinie, même immobile, faisait produire une image au navigateur à chaque rafraîchissement. */
@@ -336,6 +343,12 @@
     .iso-buddy-sweep {
         animation: none;
     }
+}
+
+/* The app's Reduce motion switch (REDUCE_MOTION_ATTRIBUTE), the twin of the system setting above. */
+html[data-reduce-motion] :is(.iso-buddy-eyes, .iso-buddy-lids, .iso-buddy-pupils, .iso-buddy-sweep),
+html[data-reduce-motion] [data-buddy-alive] .iso-buddy-lids[data-blink] {
+    animation: none;
 }
 
 /* Sortie de la pastille de statut (TileStatusBubble) : le miroir d'agent-toast-in, qui la fait
@@ -620,6 +633,12 @@
     overflow: hidden;
     vertical-align: top;
 }
+/* Arabic, Hebrew and Chinese: their marks and strokes go past the one-em line of a Latin letter. */
+.iso-swap-tall {
+    height: 1.6em;
+    line-height: 1.6;
+    margin-block: -0.3em;
+}
 .iso-swap-letter-inner {
     display: flex;
     flex-direction: column;
@@ -648,8 +667,11 @@
     display: inline-block;
     width: 1em;
     height: 1em;
-    margin-left: 0.5em;
+    margin-inline-start: 0.5em;
     vertical-align: -0.1em;
+}
+.iso-cta-line[dir="rtl"] .iso-cta-arrow {
+    scale: -1 1;
 }
 .iso-cta-line-in {
     animation: iso-cta-roll-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -857,6 +879,22 @@
     .iso-cable-comet {
         display: none;
     }
+}
+
+html[data-reduce-motion] :is(.iso-placeholder-outline, .iso-placeholder-label, .iso-draw-preview-dash, .iso-space-dash-ghost, .iso-space-draw, .iso-space-draw-label, .iso-beam-run, .iso-link-current, .iso-add-mark) {
+    animation: none;
+}
+html[data-reduce-motion] .iso-space-draw {
+    stroke-dasharray: none;
+}
+html[data-reduce-motion] :is(.iso-space-shape, .iso-space-label, .iso-space-dash, .iso-resize-corner, .iso-resize-corner-hit, .iso-add-mark-glyph) {
+    transition: none;
+}
+html[data-reduce-motion] .iso-placeholder-label[data-over] {
+    scale: none;
+}
+html[data-reduce-motion] .iso-cable-comet {
+    display: none;
 }
 
 /* Appui tenu sur une prise tactile : l'anneau se referme sur le doigt pendant HOLD_TO_GRAB_MS.

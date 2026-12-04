@@ -1,3 +1,5 @@
+import { productText } from '../brand/brand.js'
+
 export class HttpError extends Error {
     status: number
     code?: string
@@ -13,6 +15,8 @@ export const notFound = (what: string) => new HttpError(404, `${what} not found`
 
 export const badRequest = (message: string) => new HttpError(400, message)
 
+export const conflict = (message: string) => new HttpError(409, message)
+
 export const unauthorized = (message = 'Unauthorized') => new HttpError(401, message)
 
 export const agentDisabled = () => new HttpError(403, 'This coworker is switched off and cannot run.')
@@ -25,4 +29,10 @@ export const coworkerBusy = () => new HttpError(409, 'Another run of this cowork
 
 export const subscriptionLimited = () => new HttpError(429, "This coworker's subscription has hit its usage limit; scheduled runs are paused until it resets.", 'subscription_limited')
 
-export const budgetExhausted = () => new HttpError(402, 'Rerun credits used up; automated runs on Rerun models are paused until they reset or you add credits.', 'budget_latched')
+export const budgetExhausted = () => new HttpError(402, productText('Rerun credits used up; automated runs on Rerun models are paused until they reset or you add credits.'), 'budget_latched')
+
+export const checkinsDisabled = () => new HttpError(403, 'The check-ins of the Chief of Staff are switched off on this box.', 'checkins_disabled')
+
+export const checkinBusy = () => new HttpError(409, 'The Chief of Staff is already checking in; this one waits for it to end.', 'checkin_busy')
+
+export const promiseCapReached = () => new HttpError(429, 'The Chief of Staff already came back to its own routines as often as it may today.', 'promise_cap')

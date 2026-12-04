@@ -1,7 +1,12 @@
+import { isWhiteLabel } from '@rerun/contracts'
+import { workspaceBrand } from '@/lib/brand/workspace'
 import { callerIp } from '@/lib/auth/caller-ip'
 import { isInlineSafeContentType, siteContentType, withUtf8Charset } from '@/lib/files/content-type'
 import { cookieTtlMs, openAccessTicket } from '@/lib/published/access-ticket'
 import { injectBadge } from '@/lib/published/badge'
+import { answerDataRequest } from '@/lib/published/data-api'
+import { injectDataClient } from '@/lib/published/data-client'
+import { parseDataGrants } from '@/lib/published/data-grants'
 import { claimPasswordTry, normalizedEmail, sendAccessCode, verifyAccessCode } from '@/lib/published/codes'
 import {
     accessCookieHeader,
@@ -19,7 +24,8 @@ import {
     type GateError,
     type PublishedEntry,
 } from '@/lib/published/gate'
-import { extractPublishedSlug, publishedSiteOrigin } from '@/lib/published/host'
+import { extractPublishedSlug, publishedSiteOrigin, rendersAsPage } from '@/lib/published/host'
+import { requestHost } from '@/lib/request-host'
 import { injectPreviewMeta } from '@/lib/published/meta'
 import { publishedOgImage } from '@/lib/published/og-image'
 import { verifyPassword } from '@/lib/published/password'
@@ -27,6 +33,7 @@ import { resolveSitePath, siteObjectKey } from '@/lib/published/site-path'
 import { PUBLISHED_BUCKET } from '@/lib/services/publish'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { getTranslations } from 'next-intl/server'
 
 // What `<slug>.rerun.site` serves, reached only through the host rewrite in proxy.ts: the site's
 // files once the visitor may open the link, and the reserved `/__rerun/` paths (the gate's forms,
@@ -45,8 +52,9 @@ const OG_CACHE_CONTROL = 'public, max-age=300'
 
 type Params = { params: Promise<{ slug: string; path?: string[] }> }
 
-function notFound(): Response {
-    return new Response('Not found', { status: 404, headers: { ...BASE_HEADERS, 'Cache-Control': 'no-store' } })
+async function notFound(): Promise<Response> {
+    const t = await getTranslations('publicPages.publishedSite')
+    return new Response(t('notFound'), { status: 404, headers: { ...BASE_HEADERS, 'Cache-Control': 'no-store' } })
 }
 
 function isStreamedMedia(contentType: string): boolean {
@@ -107,13 +115,14 @@ async function streamMedia(entry: PublishedEntry, request: Request, key: string,
 }
 
 async function previewMetaFor(entry: PublishedEntry, request: Request) {
-    const [brand, { data: agent }] = await Promise.all([
+    const [brand, { data: agent }, t] = await Promise.all([
         loadWorkspaceBrand(entry.workspace_id),
         selectMaybeSingle(createServiceRoleClient(), 'agents', ['name'] as const, { id: entry.agent_id }),
+        getTranslations('publicPages.publishedView'),
     ])
     return {
-        title: entry.title ?? 'Published page',
-        description: agent?.name ? `Published by ${agent.name} at ${brand.name}` : `Published at ${brand.name}`,
+        title: entry.title ?? t('untitled'),
+        description: agent?.name ? t('publishedBy', { agent: agent.name, workspace: brand.name }) : t('publishedByUnknown', { workspace: brand.name }),
         image: previewImageUrl(entry, originOf(entry.slug, request)),
         url: `${originOf(entry.slug, request)}/`,
     }
@@ -131,7 +140,9 @@ async function serveObject(entry: PublishedEntry, request: Request, key: string,
     const headers = { ...BASE_HEADERS, 'Content-Type': contentType, 'Cache-Control': cacheControl }
     if (!html) return new Response(blob.stream(), { headers })
 
-    let page = injectBadge(await blob.text(), entry.slug)
+    const source = await blob.text()
+    let page = isWhiteLabel(await workspaceBrand(entry.workspace_id)) ? source : injectBadge(source, entry.slug)
+    if (parseDataGrants(entry.data_tables).length > 0) page = injectDataClient(page)
     if (entry.access === 'public') page = injectPreviewMeta(page, await previewMetaFor(entry, request))
     return new Response(page, { headers })
 }
@@ -205,18 +216,21 @@ async function logoDataUrl(url: string | null): Promise<string | null> {
 
 async function serveOgImage(entry: PublishedEntry): Promise<Response> {
     const locked = entry.access !== 'public'
-    const [brand, { data: agent }, thumbnail] = await Promise.all([
+    const [brand, product, { data: agent }, thumbnail, t] = await Promise.all([
         loadWorkspaceBrand(entry.workspace_id),
+        workspaceBrand(entry.workspace_id),
         selectMaybeSingle(createServiceRoleClient(), 'agents', ['name'] as const, { id: entry.agent_id }),
         locked ? null : thumbnailDataUrl(entry.thumbnail_key),
+        getTranslations('publicPages.publishedView'),
     ])
     const image = await publishedOgImage({
         locked,
-        title: entry.title ?? 'Published page',
+        title: entry.title ?? t('untitled'),
         workspaceName: brand.name,
         workspaceIconUrl: await logoDataUrl(brand.iconUrl),
         coworkerName: agent?.name ?? null,
         thumbnailDataUrl: thumbnail,
+        unsigned: isWhiteLabel(product),
     })
     const headers = new Headers(image.headers)
     headers.set('Cache-Control', OG_CACHE_CONTROL)
@@ -273,12 +287,26 @@ async function checkCode(entry: PublishedEntry, request: Request): Promise<Respo
 // Reachable on the app host by its internal path too, where agent HTML must never run.
 async function resolve(request: Request, { params }: Params): Promise<{ entry: PublishedEntry | null; slug: string; path: string[] } | null> {
     const { slug, path = [] } = await params
-    if (extractPublishedSlug(request.headers.get('host')) !== slug) return null
+    if (extractPublishedSlug(requestHost(request.headers)) !== slug) return null
     return { entry: await loadPublished(slug), slug, path }
 }
 
 function reserved(path: string[]): string | null {
     return path[0] === '__rerun' ? path.slice(1).join('/') : null
+}
+
+function isDataPath(path: string[]): boolean {
+    return path[0] === '__rerun' && path[1] === 'data'
+}
+
+function mayOpenRequest(entry: PublishedEntry, request: Request): boolean {
+    return mayOpen(entry, readAccessCookie(request.headers.get('cookie'), isSecureRequest(request)))
+}
+
+// Only a page or a site runs the script that reads its tables: any other file has no data to serve.
+async function answerData(entry: PublishedEntry, request: Request, path: string[]): Promise<Response> {
+    if (!rendersAsPage(entry.kind, entry.content_type) || !mayOpenRequest(entry, request)) return notFound()
+    return answerDataRequest(entry, request, path.slice(2), originOf(entry.slug, request))
 }
 
 export async function GET(request: Request, context: Params): Promise<Response> {
@@ -292,8 +320,8 @@ export async function GET(request: Request, context: Params): Promise<Response> 
     if (action === 'og.png') return serveOgImage(entry)
     if (action === 'auth') return redeemTicket(entry, request)
 
-    const allowed = mayOpen(entry, readAccessCookie(request.headers.get('cookie'), isSecureRequest(request)))
-    if (!allowed) return notFound()
+    if (isDataPath(path)) return answerData(entry, request, path)
+    if (!mayOpenRequest(entry, request)) return notFound()
     if (action === 'raw') return serveRaw(entry, request)
     if (action !== null) return notFound()
     return serveContent(entry, request, path)
@@ -302,6 +330,7 @@ export async function GET(request: Request, context: Params): Promise<Response> 
 export async function POST(request: Request, context: Params): Promise<Response> {
     const target = await resolve(request, context)
     if (!target?.entry) return notFound()
+    if (isDataPath(target.path)) return answerData(target.entry, request, target.path)
     switch (reserved(target.path)) {
         case 'password':
             return checkPassword(target.entry, request)
@@ -312,4 +341,10 @@ export async function POST(request: Request, context: Params): Promise<Response>
         default:
             return notFound()
     }
+}
+
+export async function PATCH(request: Request, context: Params): Promise<Response> {
+    const target = await resolve(request, context)
+    if (!target?.entry || !isDataPath(target.path)) return notFound()
+    return answerData(target.entry, request, target.path)
 }

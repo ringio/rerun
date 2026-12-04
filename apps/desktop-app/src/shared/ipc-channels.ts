@@ -33,6 +33,36 @@ export const IPC = {
     localServerCancel: 'rerun-shell:local:server-cancel',
     localFind: 'rerun-shell:local:find',
     localFindClose: 'rerun-shell:local:find-close',
+    remoteComputerGetState: 'rerun-shell:remote-computer:get-state',
+    remoteComputerLink: 'rerun-shell:remote-computer:link',
+    remoteComputerUnlink: 'rerun-shell:remote-computer:unlink',
+    remoteComputerSetPaused: 'rerun-shell:remote-computer:set-paused',
+    remoteComputerChooseWorkDir: 'rerun-shell:remote-computer:choose-work-dir',
+    remoteComputerSetScreen: 'rerun-shell:remote-computer:set-screen',
+    remoteComputerOpenScreenPermission: 'rerun-shell:remote-computer:open-screen-permission',
+    localScreenStop: 'rerun-shell:local:screen-stop',
+    coworkerDockPublish: 'rerun-shell:coworker-dock:publish',
+    coworkerDockGet: 'rerun-shell:coworker-dock:get',
+    coworkerDockOpen: 'rerun-shell:coworker-dock:open',
+    coworkerDockCreate: 'rerun-shell:coworker-dock:create',
+    coworkerDockDrop: 'rerun-shell:coworker-dock:drop',
+    coworkerDockResize: 'rerun-shell:coworker-dock:resize',
+    coworkerDockSetCollapsed: 'rerun-shell:coworker-dock:set-collapsed',
+    coworkerDockShowMenu: 'rerun-shell:coworker-dock:show-menu',
+    coworkerDockReorder: 'rerun-shell:coworker-dock:reorder',
+    coworkerDockSetInteractive: 'rerun-shell:coworker-dock:set-interactive',
+    coworkerDockOpenNote: 'rerun-shell:coworker-dock:open-note',
+    coworkerDockMarkRead: 'rerun-shell:coworker-dock:mark-read',
+    coworkerDockSetRegions: 'rerun-shell:coworker-dock:set-regions',
+    coworkerDockSetFocusable: 'rerun-shell:coworker-dock:set-focusable',
+    coworkerDockOpenChat: 'rerun-shell:coworker-dock:open-chat',
+    browserAttach: 'rerun-shell:browser:attach',
+    browserSetBounds: 'rerun-shell:browser:set-bounds',
+    browserBack: 'rerun-shell:browser:back',
+    browserForward: 'rerun-shell:browser:forward',
+    browserReload: 'rerun-shell:browser:reload',
+    browserOpenInSystem: 'rerun-shell:browser:open-in-system',
+    browserClose: 'rerun-shell:browser:close',
 } as const
 
 export const IPC_EVENTS = {
@@ -46,6 +76,16 @@ export const IPC_EVENTS = {
     notificationClick: 'rerun-shell:event:notification-click',
     quickAskShortcut: 'rerun-shell:event:quick-ask-shortcut',
     quickAskHidden: 'rerun-shell:event:quick-ask-hidden',
+    remoteComputerState: 'rerun-shell:event:remote-computer-state',
+    screenOverlay: 'rerun-shell:event:screen-overlay',
+    coworkerDockView: 'rerun-shell:event:coworker-dock-view',
+    coworkerDockOpen: 'rerun-shell:event:coworker-dock-open',
+    coworkerDockCreate: 'rerun-shell:event:coworker-dock-create',
+    coworkerDockOpenNote: 'rerun-shell:event:coworker-dock-open-note',
+    coworkerDockMarkRead: 'rerun-shell:event:coworker-dock-mark-read',
+    coworkerDockOpenChat: 'rerun-shell:event:coworker-dock-open-chat',
+    browserOpen: 'rerun-shell:event:browser-open',
+    browserState: 'rerun-shell:event:browser-state',
 } as const
 
 export type AppBootstrap = {
@@ -66,3 +106,19 @@ export type FindResult = { active: number; total: number }
 export type ServerInfo = { current: string | null; defaultServer: string | null; canCancel: boolean }
 
 export type ServerConnectResult = { ok: true } | { ok: false; reason: 'invalid' | 'unreachable' | 'notRerun' | 'tooOld'; version?: string }
+
+// What the overlay of screen control draws while a coworker drives a window of this computer (main/remote-computer/screen).
+export type ScreenOverlayPhase = 'driving' | 'taken-back' | 'done'
+
+export type ScreenOverlayView = {
+    coworker: { id: string; name: string }
+    app: string
+    // The window on the screen, in points.
+    bounds: { x: number; y: number; width: number; height: number }
+    // Where the coworker last pointed, in points of the screen.
+    cursor: { x: number; y: number } | null
+    phase: ScreenOverlayPhase
+}
+
+// The view, with where the overlay window itself sits on the screen.
+export type ScreenOverlayMessage = ScreenOverlayView & { origin: { x: number; y: number } }

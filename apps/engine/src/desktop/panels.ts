@@ -8,6 +8,7 @@ export const DOCK_APPS: Array<{ app: DesktopApp; label: string; windowClass: str
 
 export const DOCK_WINDOW_NAME = 'rerun-dock'
 export const BAR_WINDOW_NAME = 'rerun-bar'
+export const BAR_HEIGHT = 32
 
 export const windowClassOf = (app: DesktopApp): string => DOCK_APPS.find(entry => entry.app === app)!.windowClass
 
@@ -64,7 +65,8 @@ function dockItem(iconsDir: string, { app, label, windowClass }: (typeof DOCK_AP
     ])
 }
 
-export function dockConfig(iconsDir: string): string {
+// `accent` lights the item being clicked: the color of the brand the screen wears.
+export function dockConfig(iconsDir: string, accent: string): string {
     return [
         lines([
             ['rounded', 18],
@@ -78,7 +80,7 @@ export function dockConfig(iconsDir: string): string {
             ['background_color', '#000000 0'],
             ['border_color', '#000000 0'],
             ['background_color_hover', '#ffffff 8'],
-            ['background_color_pressed', '#4d34f7 40'],
+            ['background_color_pressed', `${accent} 40`],
         ]),
         lines([
             ['panel_items', 'E'.repeat(DOCK_APPS.length)],
@@ -113,7 +115,7 @@ export function barConfig(): string {
         ]),
         lines([
             ['panel_items', 'EFC'],
-            ['panel_size', '100% 32'],
+            ['panel_size', `100% ${BAR_HEIGHT}`],
             ['panel_margin', '0 0'],
             ['panel_padding', '14 0 0'],
             ['panel_background_id', 1],

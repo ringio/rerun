@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { RERUN_MODELS, providerSchema, type Provider } from './agent.js'
 import { OPENCODE_DEFAULT_MODEL, isFreeOpencodeModel, providerModelSchema, type ProviderModel } from './opencode.js'
 import { OPENCODE_SNAPSHOT } from './opencode-snapshot.js'
+import { reasoningEffortSchema } from './reasoning-effort.js'
 
 // A named credential held by the box rather than by an agent. Agents point at one through
 // `config.connectionId`, so plugging a subscription once is enough for every agent on the box, and
@@ -53,7 +54,8 @@ export type PlanLimits = z.infer<typeof planLimitsSchema>
 // `model/list`, Claude Code's `supportedModels`). Codex answers for the account: an old binary has
 // never heard of a new model, a free plan is not offered a paid one, and `outdated` tells the two
 // apart (the binary is not the one this engine release pins). Claude Code only names its own picker,
-// a model it leaves out still runs, so its reading is kept for diagnosis and refuses nothing.
+// a model it leaves out still runs, so its reading is kept for diagnosis and refuses nothing. Grok
+// has no binary: its list is the account's, read off the subscription's own endpoint.
 export const cliModelsSchema = z.object({
     models: z.array(z.string()),
     version: z.string().nullable(),
@@ -65,9 +67,11 @@ export type CliModels = z.infer<typeof cliModelsSchema>
 // The 1M-context variants of a Claude model run on the same binary entry as the model itself.
 const cliModelKey = (id: string): string => id.replace(/\[1m\]$/, '')
 
+const ACCOUNT_LISTED_PROVIDERS: ReadonlySet<Provider> = new Set(['codex', 'grok'])
+
 // Without a reading nothing is refused: a probe that failed must never lock models that work.
 export function cliServesModel(provider: Provider, cliModels: CliModels | null | undefined, id: string): boolean {
-    if (provider !== 'codex' || !cliModels) return true
+    if (!ACCOUNT_LISTED_PROVIDERS.has(provider) || !cliModels) return true
     const key = cliModelKey(id)
     return cliModels.models.some(model => cliModelKey(model) === key)
 }
@@ -109,10 +113,22 @@ export type ConnectionSummary = z.infer<typeof connectionSummarySchema>
 export const boxDefaultModelSchema = z.object({ connectionId: z.string(), model: z.string() })
 export type BoxDefaultModel = z.infer<typeof boxDefaultModelSchema>
 
+export const MAX_BOX_BACKUPS = 5
+
+// Where a run goes when the subscription it runs on hits its usage limit, in order. The Rerun credit
+// is never one of them: spending it is its own switch, tried only once every listed plan is out.
+export const boxBackupsSchema = z.object({
+    backups: z.array(boxDefaultModelSchema).max(MAX_BOX_BACKUPS).default([]),
+    rerunCreditLastResort: z.boolean().default(false),
+})
+export type BoxBackups = z.infer<typeof boxBackupsSchema>
+export const NO_BOX_BACKUPS: BoxBackups = { backups: [], rerunCreditLastResort: false }
+
 export const connectionsListSchema = z.object({
     connections: z.array(connectionSummarySchema),
     // Defaulted rather than required: an engine older than box defaults answers a list without it.
     default: boxDefaultModelSchema.nullable().default(null),
+    backups: boxBackupsSchema.default(NO_BOX_BACKUPS),
 })
 export type ConnectionsList = z.infer<typeof connectionsListSchema>
 
@@ -174,6 +190,7 @@ export const CONNECTION_TOKEN_KEY: Record<z.infer<typeof providerSchema>, string
     opencode: 'OPENCODE_API_KEY',
     // Optional: a local server (Ollama, LM Studio) takes requests without one.
     custom: 'CUSTOM_API_KEY',
+    grok: 'GROK_OAUTH_TOKEN',
 }
 
 // What is wrong with a value about to be stored as a Claude subscription token, or null when it
@@ -201,11 +218,18 @@ export const CONNECTION_SATELLITE_KEYS: Record<z.infer<typeof providerSchema>, s
     openrouter: [],
     opencode: [],
     custom: [],
+    // `ACCOUNT_ID` is the `sub` of the xAI sign-in, `EXPIRES_AT` the access token's end in ms.
+    grok: ['GROK_OAUTH_REFRESH_TOKEN', 'GROK_OAUTH_ID_TOKEN', 'GROK_OAUTH_ACCOUNT_ID', 'GROK_OAUTH_EXPIRES_AT'],
 }
 
 // Every env var name that used to live on an agent and now belongs to a connection. What the boot
 // migration strips from each agent's `.env`, leaving MCP secrets and shell variables behind.
 export const CONNECTION_ENV_KEYS: string[] = [...Object.values(CONNECTION_TOKEN_KEY).filter(Boolean), ...Object.values(CONNECTION_SATELLITE_KEYS).flat()]
+
+// The models of a custom endpoint switched on when it is connected, the first ones it lists. A server
+// like Together lists hundreds: switching them all on would flood every model picker. The rest stay one
+// click away in the connection's hidden list.
+export const CUSTOM_MODELS_ON_AT_CONNECT = 10
 
 // What a freshly created connection offers before anyone curates it, and what the boot migration
 // seeds an imported credential with. The engine needs these ids without depending on the UI, so
@@ -248,14 +272,16 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
         'claude-haiku-5-5',
         'claude-haiku-4-5',
     ],
-    codex: ['gpt-6-sol', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
-    openai: ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini'],
+    codex: ['gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
+    openai: ['gpt-6-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini'],
     google: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     openrouter: [
         'anthropic/claude-fable-5.2',
         'anthropic/claude-fable-5.1',
         'anthropic/claude-opus-5.5',
         'anthropic/claude-sonnet-5.5',
+        'openai/gpt-6.2-astra',
+        'openai/gpt-6.2-sol',
         'openai/gpt-6-astra',
         'openai/gpt-6.1-sol',
         'openai/gpt-6-sol',
@@ -278,6 +304,9 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
     ],
     // Only the endpoint knows what it serves: the models arrive with the connection, read off it.
     custom: [],
+    // Grok Build's own list for the account (`GET /v1/models`), the fast variant after the model it
+    // speeds up: it spends the week's allowance twice as fast.
+    grok: ['grok-4.6', 'grok-4.7', 'grok-4.7-build-fast', 'grok-4.5'],
 }
 
 // How a connection names itself when nobody has yet: the boot migration builds "Claude (Theo)"
@@ -292,12 +321,22 @@ export const PROVIDER_LABELS: Record<z.infer<typeof providerSchema>, string> = {
     openrouter: 'OpenRouter',
     opencode: 'OpenCode',
     custom: 'Custom',
+    grok: 'Grok',
 }
 
 // The model the app's picker offers for one coworker, grouped and labelled by the hub with the web
 // picker's own rules (hidden, locked, tier order), so the two never drift.
 export const modelChoiceSchema = z.object({ connectionId: z.string(), model: z.string() })
 export type ModelChoice = z.infer<typeof modelChoiceSchema>
+
+// A model pinned on a coworker, with the reasoning effort picked for it. No effort (absent) leaves the
+// one already saved for that model, and moving to another model resets it to the provider's own.
+export const pinnedModelSchema = modelChoiceSchema.extend({ effort: reasoningEffortSchema.nullable().optional() })
+export type PinnedModel = z.infer<typeof pinnedModelSchema>
+
+// One window of a subscription's usage (or the Rerun credit), named and dated in words by the hub.
+export const planWindowViewSchema = z.object({ name: z.string(), usedPercent: z.number(), reset: z.string().nullable() })
+export type PlanWindowView = z.infer<typeof planWindowViewSchema>
 
 export const agentModelsSchema = z.object({
     groups: z.array(
@@ -307,10 +346,12 @@ export const agentModelsSchema = z.object({
             provider: providerSchema,
             models: z.array(z.object({ id: z.string(), label: z.string(), description: z.string().optional(), locked: z.boolean().optional() })),
             defaultModel: z.string(),
+            // Empty until the plan's usage has been read once.
+            planWindows: z.array(planWindowViewSchema).optional(),
         })
     ),
     // What the coworker pinned; null when it follows the box.
-    pinned: modelChoiceSchema.nullable(),
+    pinned: pinnedModelSchema.nullable(),
     // What it runs today, pin or box default; null on an engine too old to say.
     resolved: modelChoiceSchema.nullable(),
     boxDefault: modelChoiceSchema.nullable(),
@@ -318,7 +359,7 @@ export const agentModelsSchema = z.object({
 export type AgentModels = z.infer<typeof agentModelsSchema>
 
 // A pin, or both null to follow the box again.
-export const setAgentModelSchema = z.union([modelChoiceSchema, z.object({ connectionId: z.null(), model: z.null() })])
+export const setAgentModelSchema = z.union([pinnedModelSchema, z.object({ connectionId: z.null(), model: z.null() })])
 export type SetAgentModelInput = z.infer<typeof setAgentModelSchema>
 
 // The AI providers screen of the app, shaped by the hub with the web dialog's own rules (catalog,
@@ -345,7 +386,7 @@ export const aiConnectionViewSchema = z.object({
     models: z.array(z.object({ id: z.string(), label: z.string(), description: z.string().optional(), enabled: z.boolean(), locked: z.boolean() })),
     baseUrl: z.string(),
     extraModels: z.array(z.string()),
-    planWindows: z.array(z.object({ name: z.string(), usedPercent: z.number(), reset: z.string().nullable() })),
+    planWindows: z.array(planWindowViewSchema),
 })
 export type AiConnectionView = z.infer<typeof aiConnectionViewSchema>
 
@@ -417,3 +458,14 @@ export type CodexSignInPollInput = z.infer<typeof codexSignInPollInputSchema>
 
 export const codexSignInPollSchema = z.discriminatedUnion('status', [z.object({ status: z.literal('pending') }), z.object({ status: z.literal('connected'), connectionId: z.string() })])
 export type CodexSignInPoll = z.infer<typeof codexSignInPollSchema>
+
+// Grok signs in with a device code as well, and the hub answers in the same shapes: the code to type
+// with a sealed ticket, then pending until the connection is stored. The tokens never leave the hub.
+// `slowDown` is xAI asking for more room between polls (RFC 8628): whoever polls adds
+// `GROK_SLOW_DOWN_STEP_MS` to its interval, for this poll and every one after it.
+export const grokSignInStartSchema = codexSignInStartSchema
+export type GrokSignInStart = CodexSignInStart
+export const grokSignInPollInputSchema = codexSignInPollInputSchema
+export type GrokSignInPollInput = CodexSignInPollInput
+export const grokSignInPollSchema = z.discriminatedUnion('status', [z.object({ status: z.literal('pending'), slowDown: z.boolean().optional() }), z.object({ status: z.literal('connected'), connectionId: z.string() })])
+export type GrokSignInPoll = z.infer<typeof grokSignInPollSchema>

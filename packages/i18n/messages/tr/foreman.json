@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "Taşı",
+        "moveChat": "Sohbeti taşı",
+        "position": {
+            "dockLeft": "Sola sabitle",
+            "dockRight": "Sağa sabitle",
+            "float": "Serbest"
+        },
+        "newConversation": "Yeni konuşma",
+        "conversations": "Sohbetler"
+    },
+    "threads": {
+        "general": "Genel",
+        "back": "Genel'e dön",
+        "untitled": "Yeni konuşma"
+    },
+    "history": {
+        "title": "Sohbetler",
+        "close": "Kapat",
+        "empty": "Henüz konu yok.",
+        "moreForGeneral": "Genel için daha fazlası",
+        "clear": "Sohbeti temizle",
+        "clearEmpty": "Henüz temizlenecek bir şey yok",
+        "clearBusy": "Yanıtın bitmesini bekleyin",
+        "clearOutdated": "Genel'i temizlemek için bu çalışma alanının makinesini güncelleyin.",
+        "cleared": "Genel temizlendi",
+        "clearConfirm": {
+            "title": "Genel temizlensin mi?",
+            "description": "Genel'deki tüm mesajlar sizin ve {named, select, yes {{name}} other {Chief of Staff}} için kalıcı olarak silinir. Konularınız kalır.",
+            "confirm": "Temizle"
+        }
+    },
+    "resize": "Sohbeti boyutlandır",
+    "dock": {
+        "tooltip": "{named, select, yes {Arayın veya {name} ile konuşun} other {Arayın veya Chief of Staff'ınıza sorun}} <key>{shortcut}</key>",
+        "failedReply": "Bu sefer bir şeyler ters gitti."
+    },
+    "nudge": {
+        "approval": "Onayınız gerekiyor",
+        "question": "Yanıtınız gerekiyor",
+        "more": "+{count} tane daha",
+        "review": "İncele",
+        "answer": "Yanıtla",
+        "later": "Sonra"
+    },
+    "reply": {
+        "open": "Sohbeti aç",
+        "dismiss": "Kapat"
+    },
+    "voice": {
+        "listening": "Dinleniyor · göndermek için Space tuşunu bırakın",
+        "transcribing": "Yazıya dökülüyor...",
+        "nothingHeard": "Bu kayıtta hiçbir şey duyulamadı.",
+        "sendFailed": "Sesli mesajınız gönderilemedi."
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "Dün gece ne çalıştı?",
+            "failedRun": "Bu çalıştırma neden başarısız oldu?",
+            "newCoworker": "Bana yeni bir coworker oluştur"
+        },
+        "ask": "{named, select, yes {{name} ile konuşun} other {Chief of Staff'ınıza sorun}}",
+        "send": "Gönder"
+    },
+    "routines": {
+        "resumeFailed": "Sürdürülemedi: {name}",
+        "pauseFailed": "Duraklatılamadı: {name}",
+        "renameFailed": "Yeniden adlandırılamadı: {name}",
+        "runFailed": "Çalıştırılamadı: {name}",
+        "started": "{name} başladı",
+        "emptyTitle": "Henüz rutin yok",
+        "emptyDescription": "Bir coworker'dan bir işi belirli bir programla yapmasını isteyin (günlük bir rapor, haftalık bir özet), burada görünür.",
+        "unknownCoworker": "Bilinmeyen coworker",
+        "options": "Seçenekler: {name}",
+        "rename": "Yeniden adlandır",
+        "edit": "Düzenle",
+        "runNow": "Şimdi çalıştır"
+    },
+    "gettingStarted": {
+        "title": "Başlarken",
+        "hide": "Gizle",
+        "pillLabel": "Başlarken: {done} / {total} tamamlandı",
+        "steps": {
+            "phone": {
+                "title": "Telefon numaranızı doğrulayın",
+                "description": "Hesabınızı güvenceye alın ve coworker'larınızdan WhatsApp veya SMS ile haber alın."
+            },
+            "first_agent": {
+                "title": "İlk coworker'ınızı oluşturun",
+                "description": "Siz yokken çalışan bir ekip arkadaşı."
+            },
+            "ai_provider": {
+                "title": "Yapay zeka aboneliğinizi bağlayın",
+                "description": "Claude, ChatGPT, SuperGrok veya kendi API anahtarınız."
+            },
+            "invite": {
+                "title": "Bir ekip arkadaşı davet edin",
+                "description": "Coworker'larınızı birlikte çalıştığınız kişilerle paylaşın."
+            },
+            "schedule": {
+                "title": "Yinelenen bir görev planlayın",
+                "description": "Coworker'larınızdan birini otomatik pilota alın."
+            },
+            "payment_method": {
+                "title": "Ödeme yöntemi ekleyin",
+                "description": "Denemeniz bittiğinde coworker'larınız çalışmaya devam etsin. Bugün hiçbir ücret alınmaz."
+            }
+        },
+        "reward": {
+            "grantedTitle": "Denemenize {days} gün eklendi",
+            "grantedDescription": "Çalışma alanınız hazır. Ek sürenin tadını çıkarın.",
+            "claimingTitle": "Denemenize {days} gün ekleniyor",
+            "claimingDescription": "Bir saniye.",
+            "doneTitle": "Çalışma alanınız hazır",
+            "doneDescription": "Coworker'larınız artık kendi başlarına çalışabilir.",
+            "lockedTitle": "{days} gün daha ücretsiz deneme kazanın",
+            "lockedDescription": "Yukarıdaki {total} adımı tamamlayın. Kalan: {remaining}."
+        },
+        "prompts": {
+            "first_agent": "İlk coworker'ımı oluşturmama yardım et",
+            "ai_provider": "Claude, ChatGPT veya SuperGrok aboneliğimi ya da bir API anahtarını bağlamama yardım et",
+            "invite": "Çalışma alanıma bir ekip arkadaşı davet etmeme yardım et",
+            "schedule": "Coworker'larımdan biri için yinelenen bir görev planla"
+        }
+    },
+    "agentTabs": {
+        "chat": "Sohbet",
+        "actions": "Yapılacaklar",
+        "services": "Uygulamalar",
+        "mcp": "MCP",
+        "skills": "Skill'ler",
+        "data": "Veritabanı",
+        "memories": "Bilgi",
+        "files": "Dosyalar",
+        "published": "Yayınlananlar",
+        "scheduled": "Rutinler",
+        "triggers": "Tetikleyiciler",
+        "tools": "Yetenekler",
+        "monitoring": "İzleme",
+        "logs": "Günlükler",
+        "setup": "Kurulum",
+        "settings": "Ayarlar"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, one {# coworker} other {# coworker}}",
+        "working": "Şu anda {count} çalışıyor"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {Merhaba, ben {name}} other {Merhaba, ben Chief of Staff'ınızım}}",
+        "greetingNamed": "{named, select, yes {Merhaba {firstName}, ben {name}} other {Merhaba {firstName}, ben Chief of Staff'ınızım}}",
+        "greetingWithTeam": "{greeting}. İşte ekibiniz.",
+        "emptySubtitle": "Henüz coworker'ınız yok. Devretmek istediğiniz bir işi söyleyin, ilkini ben oluşturayım.",
+        "buildPrompt": "Bana şunu yapan bir coworker oluştur: ",
+        "buildFirst": {
+            "title": "İlk coworker'ımı oluştur",
+            "description": "İşi bir cümleyle anlatın"
+        },
+        "template": {
+            "title": "Bir şablonla başlayın",
+            "description": "İşletmenizin türüne göre hazır coworker'lar",
+            "send": "İşletmeme uyan şablonları göster"
+        },
+        "guide": {
+            "title": "Bu nasıl çalışıyor?",
+            "description": "İki dakikada coworker'lar, Boxes, rutinler",
+            "send": "{brand} nasıl çalışıyor?"
+        },
+        "checkWorking": {
+            "title": "{name} ne yapıyor?",
+            "description": "Şu anda çalışıyor",
+            "send": "{mention} şu anda ne yapıyor?"
+        },
+        "checkIdle": {
+            "title": "{name} bugün ne yaptı?",
+            "description": "Son çalıştırmalarına göz atın",
+            "send": "{mention} bugün ne yaptı?"
+        },
+        "handOff": {
+            "title": "Görev verin: {name}",
+            "description": "Ben aktarır, sonuna kadar izlerim",
+            "prefill": "{mention} şunu yapsın: "
+        },
+        "build": {
+            "title": "Yeni bir coworker oluşturun",
+            "description": "Ekipte henüz kimsenin yapmadığı bir iş için"
+        }
+    },
+    "subscriptionCard": {
+        "title": "Coworker'larınızı kendi planınızla çalıştırın",
+        "creditLeft": "{total} krediden {left} kaldı",
+        "ownPlan": "Planınızla bir çalıştırma kredi harcamaz",
+        "connect": "Bağla",
+        "apiKey": "API anahtarı kullan",
+        "notNow": "Şimdi değil",
+        "connected": "{name} bağlandı",
+        "connectedDetail": "Coworker'larınız artık onunla çalışıyor.",
+        "declined": "Şimdilik {brand} kredileriyle devam",
+        "connectLater": "Plan bağla"
+    }
+}

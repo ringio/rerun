@@ -1,4 +1,4 @@
-import { PAID_DATA_TOOL, SUB_RUN_TOOL_NAMES } from '@rerun/contracts'
+import { PAID_DATA_TOOL, stripUntrusted, SUB_RUN_STOPPED_BY_USER, SUB_RUN_TOOL_NAMES } from '@rerun/contracts'
 import { abortRun } from '../../runtime/run-control.js'
 import type { AgentRun } from '../../runtime/loop.js'
 import { BLOCKED_SOURCE_PREFIX, isFailureStatus } from '../host-breaker.js'
@@ -6,7 +6,7 @@ import { canonicalBridgeName } from './hitl.js'
 
 export const SUB_RUN_IDLE_TIMEOUT_MS = 15 * 60_000
 export const SUB_RUN_HEARTBEAT_MS = 30_000
-export const SUB_RUN_STOPPED_BY_USER = 'stopped by the user'
+export const SUB_RUN_STOPPED_WITH_CALLER = 'stopped along with the calling run'
 
 const PREVIEW_LENGTH = 600
 const RECENT_CALLS = 8
@@ -16,6 +16,7 @@ const STATUS_PREFIX = /^\[(\d{3})\]/
 const SECRET_IN_INPUT = /(bearer|token|key|secret|password)([=: ]+)\S+/gi
 const URL_TOOLS = new Set(['web_fetch', 'browser_navigate', 'download'])
 const SUB_RUN_TOOLS = new Set(Object.values(SUB_RUN_TOOL_NAMES))
+const STOP_REASONS = new Set([SUB_RUN_STOPPED_BY_USER, SUB_RUN_STOPPED_WITH_CALLER])
 
 export type SubRunCall = { tool: string; summary: string; startedAt: number; endedAt?: number; failed?: boolean }
 
@@ -73,7 +74,7 @@ function resultText(output: unknown): string {
 }
 
 export function isFailureResult(output: unknown): boolean {
-    const text = resultText(output).trimStart()
+    const text = stripUntrusted(resultText(output)).trimStart()
     if (FAILURE_MARKERS.some(marker => text.startsWith(marker))) return true
     const status = STATUS_PREFIX.exec(text)
     return status !== null && isFailureStatus(Number(status[1]))
@@ -100,8 +101,8 @@ export function beginSubRun(progress: SubRunProgress): void {
     progress.calls = []
 }
 
-export function endSubRun(progress: SubRunProgress, error?: string, status: 'error' | 'stopped' = 'error'): void {
-    progress.status = error === undefined ? 'done' : status
+export function endSubRun(progress: SubRunProgress, error?: string): void {
+    progress.status = error === undefined ? 'done' : STOP_REASONS.has(error) ? 'stopped' : 'error'
     progress.error = error
     progress.finishedAt = Date.now()
 }
@@ -155,7 +156,7 @@ type StreamPart = { type: string; text?: string; toolName?: string; toolCallId?:
  * already said comes back with the stop reason, so the caller keeps the partial work.
  */
 export async function followSubRun(
-    run: Pick<AgentRun, 'result' | 'runId'> & Partial<Pick<AgentRun, 'settled'>>,
+    run: Pick<AgentRun, 'result' | 'runId'> & Partial<Pick<AgentRun, 'settled' | 'attempt'>>,
     progress: SubRunProgress,
     { onChange, parentSignal, taskSignal, idleTimeoutMs = SUB_RUN_IDLE_TIMEOUT_MS }: FollowOptions,
 ): Promise<SubRunOutcome> {
@@ -174,14 +175,15 @@ export async function followSubRun(
         idleTimer = setTimeout(() => stop(`no activity for ${Math.round(idleTimeoutMs / 60_000)} min, sub-coworker stopped`), idleTimeoutMs)
         idleTimer.unref?.()
     }
-    const onParentAbort = () => stop('stopped along with the calling run')
+    const onParentAbort = () => stop(SUB_RUN_STOPPED_WITH_CALLER)
     const onTaskAbort = () => stop(SUB_RUN_STOPPED_BY_USER)
     if (parentSignal?.aborted) onParentAbort()
     else parentSignal?.addEventListener('abort', onParentAbort, { once: true })
     if (taskSignal?.aborted) onTaskAbort()
     else taskSignal?.addEventListener('abort', onTaskAbort, { once: true })
 
-    const iterator = (run.result.fullStream as AsyncIterable<StreamPart>)[Symbol.asyncIterator]()
+    let attempt = run
+    let iterator = (attempt.result.fullStream as AsyncIterable<StreamPart>)[Symbol.asyncIterator]()
     let text = ''
     let streamError: string | undefined
     armIdleTimer()
@@ -189,11 +191,26 @@ export async function followSubRun(
         while (true) {
             const next = await Promise.race([iterator.next(), stopped])
             if ('stopReason' in next) {
-                abortRun(run.runId)
+                await abortRun(run.runId)
                 await run.settled
                 return { text, stopReason: next.stopReason }
             }
-            if (next.done) break
+            if (next.done) {
+                // A sub-coworker whose subscription ran out carries on on a backup, in a stream of its own.
+                const ended = await Promise.race([attempt.attempt ?? Promise.resolve({ kind: 'done' as const }), stopped])
+                if ('kind' in ended && ended.kind === 'handover') {
+                    attempt = ended.next
+                    iterator = (attempt.result.fullStream as AsyncIterable<StreamPart>)[Symbol.asyncIterator]()
+                    streamError = undefined
+                    continue
+                }
+                if ('stopReason' in ended) {
+                    await abortRun(run.runId)
+                    await run.settled
+                    return { text, stopReason: ended.stopReason }
+                }
+                break
+            }
 
             const part = next.value
             progress.lastActivityAt = Date.now()

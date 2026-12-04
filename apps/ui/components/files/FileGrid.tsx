@@ -25,6 +25,7 @@ type FileGridProps = {
     onDelete: (name: string) => void
     onRename: (oldName: string, newName: string) => void
     onDownload: (name: string) => void
+    onDownloadFolder?: (name: string) => void
     // Publishing (agent files only): map of file or folder name (in the current dir) to its public
     // URL when published, plus publish/unpublish handlers. A published folder is served as a site.
     // Omitted for space/shared files.
@@ -47,6 +48,7 @@ export function FileGrid({
     onDelete,
     onRename,
     onDownload,
+    onDownloadFolder,
     publishedByName,
     onPublish,
     onUnpublish,
@@ -112,15 +114,21 @@ export function FileGrid({
                 </ContextMenuTrigger>
                 {menuEntry && (
                     <ContextMenuContent>
-                        <ContextMenuLabel className="max-w-56 truncate pl-7">{menuEntry.name}</ContextMenuLabel>
+                        <ContextMenuLabel className="max-w-56 truncate ps-7">{menuEntry.name}</ContextMenuLabel>
                         <ContextMenuSeparator />
-                        <ContextMenuItem className="pl-7" onSelect={() => (menuEntry.type === 'dir' ? onNavigate(menuEntry.name) : onSelectFile(menuEntry.name))}>
+                        <ContextMenuItem className="ps-7" onSelect={() => (menuEntry.type === 'dir' ? onNavigate(menuEntry.name) : onSelectFile(menuEntry.name))}>
                             {menuEntry.type === 'dir' ? t('grid.openFolder') : t('grid.open')}
                         </ContextMenuItem>
                         {menuEntry.type !== 'dir' && (
                             <ContextMenuItem onSelect={() => onDownload(menuEntry.name)}>
                                 <DownloadIcon className="size-4" />
                                 {t('grid.download')}
+                            </ContextMenuItem>
+                        )}
+                        {menuEntry.type === 'dir' && onDownloadFolder && (
+                            <ContextMenuItem onSelect={() => onDownloadFolder(menuEntry.name)}>
+                                <DownloadIcon className="size-4" />
+                                {t('grid.downloadZip')}
                             </ContextMenuItem>
                         )}
                         <ContextMenuItem onSelect={() => setRenaming(menuEntry.name)}>
@@ -130,7 +138,7 @@ export function FileGrid({
                         {(onPublish || menuUrl) && <ContextMenuSeparator />}
                         {menuUrl ? (
                             <>
-                                <ContextMenuLabel className="pl-7">{t('publish.publicLink')}</ContextMenuLabel>
+                                <ContextMenuLabel className="ps-7">{t('publish.publicLink')}</ContextMenuLabel>
                                 <ContextMenuItem onSelect={() => window.open(menuUrl, '_blank', 'noopener,noreferrer')}>
                                     <ExternalLinkIcon className="size-4" />
                                     {t('publish.openPublicLink')}
@@ -139,7 +147,7 @@ export function FileGrid({
                                     <CopyIcon className="size-4" />
                                     {t('publish.copyPublicLink')}
                                 </ContextMenuItem>
-                                <ContextMenuItem variant="destructive" className="pl-7" onSelect={() => setConfirming({ name: menuEntry.name, action: 'unshare' })}>
+                                <ContextMenuItem variant="destructive" className="ps-7" onSelect={() => setConfirming({ name: menuEntry.name, action: 'unshare' })}>
                                     {t('publish.unshare')}
                                 </ContextMenuItem>
                             </>

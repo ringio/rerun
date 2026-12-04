@@ -1,8 +1,12 @@
+import { after } from 'next/server'
+
 import { resolveAgentTargetForTrigger } from '@/app/api/_services/chat.service'
 import { fireTrigger } from '@/lib/engine/client'
 import type { EngineTriggerMethod } from '@/lib/engine/types'
 import { isPassiveVisit } from '@/lib/triggers/passive-visit'
 import { MAX_TRIGGER_BODY_BYTES, readBodyCapped } from '@/lib/triggers/webhook'
+import { emitCoworkerEvent } from '@/lib/webhooks/hub-events'
+import { conversationUrl } from '@/lib/webhooks/payload'
 
 // Public webhook endpoint. It is the front door of a trigger: it resolves the agent, forwards the
 // caller's payload to the space's engine, and answers immediately with the run id. The engine owns
@@ -23,7 +27,8 @@ async function handle(req: Request, ctx: Params): Promise<Response> {
     const { agentId, slug, token } = await ctx.params
     if (!SLUG_RE.test(slug) || !token) return notFound()
 
-    if (isPassiveVisit(req.headers)) {
+    // Link previews, prefetches and tabs only ever GET.
+    if (req.method === 'GET' && isPassiveVisit(req.headers)) {
         console.info(`[trigger] ${agentId}/${slug} not fired: passive visit from "${req.headers.get('user-agent') ?? 'unknown'}"`)
         return new Response(null, { status: 204 })
     }
@@ -51,12 +56,28 @@ async function handle(req: Request, ctx: Params): Promise<Response> {
             },
             AbortSignal.timeout(FIRE_TIMEOUT_MS),
         )
-        if (outcome.status === 405) {
+        if (!outcome.fired) {
+            // A held message answers like any accepted one, without the ids of its conversation.
+            if (outcome.held) return Response.json({ trigger: slug }, { status: 200 })
+            if (outcome.status !== 405) return notFound()
             const allow = outcome.allow ?? []
             return Response.json({ error: 'Method not allowed' }, { status: 405, headers: allow.length ? { Allow: allow.join(', ') } : undefined })
         }
-        if (outcome.status !== 202 || !outcome.runId) return notFound()
-        return Response.json({ runId: outcome.runId, sessionId: outcome.sessionId, trigger: slug }, { status: 202 })
+        const { runId, sessionId } = outcome
+        const { workspaceId } = target.conn
+        // Once fired: the engine verified the token, so this call really reached the trigger.
+        if (workspaceId)
+            after(() =>
+                emitCoworkerEvent(
+                    { workspaceId, engineAgentId: target.engineAgentId },
+                    {
+                        type: 'trigger.received',
+                        dedupKey: `trig:${runId}`,
+                        data: (origin, rowId) => ({ trigger: { slug, method: req.method, body_bytes: bodyBytes, run_id: runId, conversation_id: sessionId ?? null, url: sessionId ? conversationUrl(origin, rowId, sessionId) : null } }),
+                    },
+                ),
+            )
+        return Response.json({ runId: outcome.runId, sessionId: outcome.sessionId, trigger: slug }, { status: 200 })
     } catch (err) {
         console.error(`[trigger] ${agentId}/${slug} failed:`, err instanceof Error ? err.message : err)
         return notFound()

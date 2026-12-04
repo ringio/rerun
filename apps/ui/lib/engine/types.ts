@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { GettingStartedItem } from '@/lib/onboarding/getting-started'
 import {
+    engineSecretsHealthSchema,
+    machineResourcesSchema,
     toolsSchema,
     toolDescriptorSchema,
     toolFamilySchema,
@@ -69,6 +71,7 @@ import type {
     ConnectionsList,
     ConnectionUsage,
     BoxDefaultModel,
+    BoxBackups,
     CreateConnectionInput,
     UpdateConnectionInput,
     Schedule,
@@ -88,6 +91,8 @@ import type {
 export type EngineConnection = {
     baseUrl: string
     apiKey: string | null
+    // Whose machine it is, on a connection read for a workspace.
+    workspaceId?: number
 }
 
 export const engineToolsSchema = toolsSchema
@@ -110,6 +115,7 @@ export const engineSessionSchema = sessionSchema
 export const engineSessionsListSchema = sessionsListSchema
 export const engineMessageSchema = messageSchema
 export const engineMessagesListSchema = messagesListSchema
+export const engineDeletedMessagesSchema = z.object({ deletedIds: z.array(z.string()) })
 export const engineMemorySchema = memorySchema
 export const engineMemoriesListSchema = memoriesListSchema
 export const engineFileEntrySchema = fileEntrySchema
@@ -154,6 +160,8 @@ export type BoxConnection = ConnectionSummary
 export type BoxConnectionUsage = ConnectionUsage
 // The connection and model an agent runs on when it has picked none. Set once per box.
 export type BoxDefault = BoxDefaultModel
+// The models a run moves to, in order, when its subscription hits its usage limit.
+export type BoxBackupModels = BoxBackups
 export type BoxConnectionsList = ConnectionsList
 export type CreateBoxConnectionInput = CreateConnectionInput
 export type UpdateBoxConnectionInput = UpdateConnectionInput
@@ -168,6 +176,9 @@ export type EngineSkillWithSource = EngineSkill & { fromConnector: boolean }
 export type EngineSkillSummary = z.infer<typeof engineSkillSummarySchema>
 export type EngineSkillFilePayload = SkillFilePayload
 export type EngineSkillProposal = SkillProposal
+// The model a conversation is set to, carried by the accept of a skill proposal: the job writes on it
+// when the subscription the proposal was made on is out.
+export type EngineModelPick = { connectionId: string; model: string }
 export type EngineProvider = Provider
 export type EngineVerbosity = Verbosity
 export type EngineSchedule = Schedule
@@ -208,8 +219,14 @@ export const engineHealthSchema = z.object({
     // Absent on an engine that predates the data-dir migration ladder.
     dataVersion: z.number().optional(),
     dataVersionTarget: z.number().optional(),
+    // Absent on an engine that predates the resource monitor.
+    resources: machineResourcesSchema.omit({ top: true }).optional(),
+    // Absent on an engine that predates sealed credentials.
+    secrets: engineSecretsHealthSchema.optional(),
 })
 export type EngineHealth = z.infer<typeof engineHealthSchema>
+
+export const machineResourcesAnswerSchema = z.object({ resources: machineResourcesSchema.nullable() })
 
 export const engineUpdateResultSchema = z.object({
     started: z.boolean(),
@@ -294,10 +311,26 @@ export const GETTING_STARTED_EVENT_STEP: Partial<Record<EngineCreatedEvent['even
 export const engineCreatedEventSchema = z.object({
     event: z.enum(['agent.schedule.created', 'agent.trigger.created', 'box.connection.connected']),
     agentId: z.string().nullable().optional(),
+    // The provider of the account `box.connection.connected` names.
+    message: z.string().nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 export type EngineCreatedEvent = z.infer<typeof engineCreatedEventSchema>
 
 // A Vault entry whose token can no longer be refreshed. The entry itself now says `needs_auth`, which
 // is what the Vault and the coworkers using it show: the event only has to be taken, not stored.
-export const engineVaultSignedOutSchema = z.object({ event: z.literal('box.vault.signed_out') })
+export const engineVaultSignedOutSchema = z.object({ event: z.literal('box.vault.signed_out'), message: z.string().nullable().optional(), metadata: z.record(z.string(), z.unknown()).nullable().optional() })
+
+// What a box tells the hub only so the workspace's outgoing webhooks hear of it: a run that started,
+// a schedule that could not start, a change proposed to the Brain. Nothing is stored nor shown.
+export const engineWebhookEventSchema = z.object({
+    event: z.enum(['agent.run.started', 'agent.schedule.skipped', 'agent.brain.proposed']),
+    agentId: z.string().min(1),
+    sessionId: z.string().nullable().optional(),
+    runId: z.string().nullable().optional(),
+    message: z.string().max(16_000),
+    metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    title: z.string().max(200).nullable().optional(),
+    source: z.string().nullable().optional(),
+})
+export type EngineWebhookEvent = z.infer<typeof engineWebhookEventSchema>

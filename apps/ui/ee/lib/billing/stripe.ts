@@ -1,5 +1,5 @@
 import Stripe from 'stripe'
-import { ADDON_KEYS, BASE_PLAN, BILLING_INTERVALS, LIST_PRICE_ARM, PLAN_CURRENCY, PRICE_ARMS, ZERO_QUANTITIES, type AddonKey, type AddonQuantities, type BillingInterval, type PriceArm } from './plans'
+import { ADDON_KEYS, BILLING_INTERVALS, INCLUDED_MACHINE_SIZE, PAID_MACHINE_SIZES, PLAN_CURRENCY, ZERO_QUANTITIES, basePriceCents, compareMachineSizes, type AddonKey, type AddonQuantities, type BillingInterval, type MachineSize, type PaidMachineSize } from './plans'
 
 // A deployment that sells nothing has no key. The client still builds, so the routes that import it
 // load (Next evaluates them at build time), and a call it should never make fails on authentication.
@@ -14,19 +14,21 @@ type PlanPriceKey = 'base' | AddonKey
 // products/prices and prints these values). The prices carry metadata in Stripe; the
 // env mapping keeps the lookup cheap and avoids a round-trip on every checkout.
 const PRICE_ENV_NAMES: Record<BillingInterval, Record<PlanPriceKey, string>> = {
-    monthly: { base: 'STRIPE_PRICE_BASE', linkedin_slot: 'STRIPE_PRICE_LINKEDIN_SLOT', whatsapp_slot: 'STRIPE_PRICE_WHATSAPP_SLOT' },
+    monthly: { base: 'STRIPE_PRICE_BASE', linkedin_slot: 'STRIPE_PRICE_LINKEDIN_SLOT', whatsapp_slot: 'STRIPE_PRICE_WHATSAPP_SLOT', slack_slot: 'STRIPE_PRICE_SLACK_SLOT', storage_pack: 'STRIPE_PRICE_STORAGE_PACK' },
     yearly: {
         base: 'STRIPE_PRICE_BASE_YEARLY',
         linkedin_slot: 'STRIPE_PRICE_LINKEDIN_SLOT_YEARLY',
         whatsapp_slot: 'STRIPE_PRICE_WHATSAPP_SLOT_YEARLY',
+        slack_slot: 'STRIPE_PRICE_SLACK_SLOT_YEARLY',
+        storage_pack: 'STRIPE_PRICE_STORAGE_PACK_YEARLY',
     },
 }
 
-// The base plan has one price per arm of the price test. The list arm keeps the variables it had
-// before the test, so nothing moves for the subscriptions already on them.
-const BASE_PRICE_ENV_NAMES: Record<PriceArm, Record<BillingInterval, string>> = {
-    '49': { monthly: PRICE_ENV_NAMES.monthly.base, yearly: PRICE_ENV_NAMES.yearly.base },
-    '29': { monthly: 'STRIPE_PRICE_BASE_29', yearly: 'STRIPE_PRICE_BASE_29_YEARLY' },
+// One price per size above the included one: the machine is a single item of the subscription, whose
+// price is swapped when the size changes.
+const MACHINE_PRICE_ENV_NAMES: Record<BillingInterval, Record<PaidMachineSize, string>> = {
+    monthly: { medium: 'STRIPE_PRICE_MACHINE_MEDIUM', large: 'STRIPE_PRICE_MACHINE_LARGE' },
+    yearly: { medium: 'STRIPE_PRICE_MACHINE_MEDIUM_YEARLY', large: 'STRIPE_PRICE_MACHINE_LARGE_YEARLY' },
 }
 
 // Read on every call rather than captured at import, so a test can stub one variable.
@@ -34,8 +36,18 @@ function configuredPriceId(key: PlanPriceKey, interval: BillingInterval): string
     return process.env[PRICE_ENV_NAMES[interval][key]] || undefined
 }
 
-function configuredBasePriceId(arm: PriceArm, interval: BillingInterval): string | undefined {
-    return process.env[BASE_PRICE_ENV_NAMES[arm][interval]] || undefined
+// The base prices the plan sold at before the current one, comma-separated: $24 until September
+// 2026, then $49 a month or $468 a year until the price test settled on $29 in November 2026. Nobody
+// new is put on them, but the workspaces subscribed back then keep theirs and still get the plan.
+function legacyBasePriceIds(): string[] {
+    return (process.env.STRIPE_PRICE_BASE_LEGACY ?? '')
+        .split(',')
+        .map(id => id.trim())
+        .filter(Boolean)
+}
+
+function configuredMachinePriceId(size: PaidMachineSize, interval: BillingInterval): string | undefined {
+    return process.env[MACHINE_PRICE_ENV_NAMES[interval][size]] || undefined
 }
 
 function requirePriceId(key: PlanPriceKey, interval: BillingInterval): string {
@@ -44,14 +56,34 @@ function requirePriceId(key: PlanPriceKey, interval: BillingInterval): string {
     return id
 }
 
-export function basePriceId(interval: BillingInterval = 'monthly', arm: PriceArm = LIST_PRICE_ARM): string {
-    const id = configuredBasePriceId(arm, interval)
-    if (!id) throw new Error(`No Stripe price configured for the $${arm} base plan billed ${interval} (set ${BASE_PRICE_ENV_NAMES[arm][interval]})`)
-    return id
+export function basePriceId(interval: BillingInterval = 'monthly'): string {
+    return requirePriceId('base', interval)
 }
 
 export function priceIdForAddon(key: AddonKey, interval: BillingInterval = 'monthly'): string {
     return requirePriceId(key, interval)
+}
+
+export function machinePriceId(size: PaidMachineSize, interval: BillingInterval = 'monthly'): string {
+    const id = configuredMachinePriceId(size, interval)
+    if (!id) throw new Error(`No Stripe price configured for the ${size} machine billed ${interval} (set ${MACHINE_PRICE_ENV_NAMES[interval][size]})`)
+    return id
+}
+
+export function machineSizeForPriceId(priceId?: string | null): PaidMachineSize | undefined {
+    if (!priceId) return undefined
+    return PAID_MACHINE_SIZES.find(size => BILLING_INTERVALS.some(interval => configuredMachinePriceId(size, interval) === priceId))
+}
+
+// The machine item of a subscription and the size it pays for: none means the included size. A
+// subscription never carries two, but if one did, the larger is what it pays for.
+export function machineOfItems(items: Stripe.SubscriptionItem[]): { size: MachineSize; item: Stripe.SubscriptionItem | null } {
+    let found: { size: MachineSize; item: Stripe.SubscriptionItem | null } = { size: INCLUDED_MACHINE_SIZE, item: null }
+    for (const item of items) {
+        const size = machineSizeForPriceId(item.price?.id)
+        if (size && compareMachineSizes(size, found.size) > 0) found = { size, item }
+    }
+    return found
 }
 
 export function addonForPriceId(priceId?: string | null): AddonKey | undefined {
@@ -90,47 +122,46 @@ export function isLegacyPlanItemPriceId(priceId?: string | null): boolean {
 
 // The base plan's price. Read straight from the env rather than through basePriceId(): asking
 // "is this the base item?" must not throw when the variable is missing.
-//
-// STRIPE_PRICE_BASE_LEGACY is the $24 price the base plan sold at before $49. Nobody new is put on
-// it, but the workspaces subscribed back then stay on it for good and still get the whole plan.
 export function isBasePriceId(priceId?: string | null): boolean {
     if (!priceId) return false
-    return priceId === process.env.STRIPE_PRICE_BASE_LEGACY || PRICE_ARMS.some(arm => BILLING_INTERVALS.some(interval => configuredBasePriceId(arm, interval) === priceId))
+    return isLegacyBasePriceId(priceId) || BILLING_INTERVALS.some(interval => configuredPriceId('base', interval) === priceId)
+}
+
+export function isLegacyBasePriceId(priceId?: string | null): boolean {
+    return !!priceId && legacyBasePriceIds().includes(priceId)
 }
 
 export function isYearlyBasePriceId(priceId?: string | null): boolean {
-    return !!priceId && PRICE_ARMS.some(arm => configuredBasePriceId(arm, 'yearly') === priceId)
+    return !!priceId && configuredPriceId('base', 'yearly') === priceId
 }
 
-// The arm of the price test a subscription was sold on, read off its base item. Once a workspace
-// subscribes, this is what prices every later change, so a switch of interval or of packs keeps the
-// price it signed up at whatever happens to the test. A legacy base price belongs to no arm and
-// reads as the list price, which legacyBaseDiscountCents then brings back to what it bills.
-export function priceArmOfItems(items: Stripe.SubscriptionItem[]): PriceArm {
-    const priceId = items.find(item => isBasePriceId(item.price?.id))?.price?.id
-    return PRICE_ARMS.find(arm => BILLING_INTERVALS.some(interval => configuredBasePriceId(arm, interval) === priceId)) ?? LIST_PRICE_ARM
-}
-
-// Read off the base item: every item of a subscription bills on the same interval.
+// Read off the base item: every item of a subscription bills on the same interval. A legacy price
+// says its own interval.
 export function intervalOfItems(items: Stripe.SubscriptionItem[]): BillingInterval {
     const base = items.find(item => isBasePriceId(item.price?.id))
     if (isYearlyBasePriceId(base?.price?.id)) return 'yearly'
     return base?.price?.recurring?.interval === 'year' ? 'yearly' : 'monthly'
 }
 
-// What a workspace still on a legacy base price saves every month against the list price, so the
-// figures derived from the plan table can be brought back to what it is actually billed.
+// What a workspace still on a legacy base price saves on every invoice against the list price, so
+// the figures derived from the plan table can be brought back to what it is actually billed. Below
+// zero for a legacy price above the list price: a workspace still on $49 is billed $20 more.
 export function legacyBaseDiscountCents(items: Stripe.SubscriptionItem[]): number {
     const price = items.find(item => isBasePriceId(item.price?.id))?.price
-    if (!price || price.id !== process.env.STRIPE_PRICE_BASE_LEGACY || price.currency !== PLAN_CURRENCY || price.unit_amount == null) return 0
-    return Math.max(0, BASE_PLAN.priceCents - price.unit_amount)
+    if (!price || !isLegacyBasePriceId(price.id) || price.currency !== PLAN_CURRENCY || price.unit_amount == null) return 0
+    return basePriceCents(intervalOfItems(items)) - price.unit_amount
 }
 
-// A price belonging to the Rerun plan subscription: the base plan or one of its
-// add-ons. Anything else on the customer is a marketplace template purchase.
+// What the base item alone bills on every invoice, a legacy price included.
+export function baseItemCents(items: Stripe.SubscriptionItem[]): number {
+    return basePriceCents(intervalOfItems(items)) - legacyBaseDiscountCents(items)
+}
+
+// A price belonging to the Rerun plan subscription: the base plan, one of its add-ons or the size of
+// its machine. Anything else on the customer is a marketplace template purchase.
 export function isPlanPriceId(priceId?: string | null): boolean {
     if (!priceId) return false
-    return isBasePriceId(priceId) || !!addonForPriceId(priceId) || isLegacyPlanItemPriceId(priceId)
+    return isBasePriceId(priceId) || !!addonForPriceId(priceId) || !!machineSizeForPriceId(priceId) || isLegacyPlanItemPriceId(priceId)
 }
 
 // The one-time price of a credit pack, bought on its own and never renewed.

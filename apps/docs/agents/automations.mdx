@@ -3,7 +3,20 @@ title: "Automations"
 description: "Make a coworker run on a schedule, or on an event from another service."
 ---
 
+import { Shot } from '/snippets/media.jsx'
+
 A coworker that only answers when you write to it is a chatbot. Two things make it a worker: scheduled tasks and webhook triggers. Both live on the coworker's **Routines** screen: open the coworker card, then **Routines**, and pick the **Scheduled** or the **Triggers** tab.
+
+```mermaid
+flowchart LR
+  you([Your message]) --> run
+  schedule["Scheduled task<br/>a schedule or one date"] --> run
+  trigger["Webhook trigger<br/>a call to its URL"] --> run
+  wake["Wake event<br/>LinkedIn Pro, WhatsApp Pro"] --> run
+  run["Run"] --> done(["Done"])
+  run -.->|question or approval| needs["Needs you"]
+  needs -.->|your answer| run
+```
 
 Every automated run opens a thread of its own, so it never lands in the middle of your conversation. Open **Threads** from the pill at the top left of the coworker panel and filter on **Automations** to see them: a scheduled run opens with **Scheduled run** and the task's name (**Scheduled run · Daily digest**), a webhook run with **Webhook** and the trigger's name. Every run is also recorded on the **Activity** screen, in **Monitoring** and **Logs**.
 
@@ -12,6 +25,8 @@ Every automated run opens a thread of its own, so it never lands in the middle o
 A scheduled task is a schedule plus an instruction. When it fires, the coworker runs with no user message and follows that instruction, in a fresh thread each time.
 
 Click **New** on the **Scheduled** tab, or just ask the coworker to set it up.
+
+<Shot src="/images/agents/automations/scheduled-tasks" alt="The Scheduled tab of Lead Scout's Routines: Monday prospects, every Monday at 8:00 AM, switched on" />
 
 <ParamField path="Name" type="string">
   Also decides the slug the task is addressed by, so it cannot be changed afterwards.
@@ -22,32 +37,68 @@ Click **New** on the **Scheduled** tab, or just ask the coworker to set it up.
 </ParamField>
 
 <ParamField path="When" type="schedule">
-  Click it and type in **Describe the schedule**, for example `every weekday at 8am` or `tomorrow at 3pm`, then **Update schedule**. Rerun turns it into a 5-field cron expression, or into a date for a one-off, in the timezone of your browser.
+  Click it and type in **Describe the schedule**, for example `every weekday at 8am`, `every other Monday at 9am` or `tomorrow at 3pm`, then **Update schedule**. Rerun turns it into a 5-field cron expression, or into a date for a one-off, in the timezone of your browser.
+
+  A task every few weeks (`every other Monday`, `every 3 weeks on Friday`) runs only on its weeks: the coworker is not woken up the weeks in between. It starts on the week of its next run, or the week you name (`every other Monday starting December 14`), and keeps its weeks when you change its day or its time.
 </ParamField>
 
 <ParamField path="Timezone" type="string">
-  An IANA timezone, for example `Europe/Paris`. Left empty, the schedule follows the timezone of your workspace's machine.
+  An IANA timezone, for example `Europe/Paris`. A new routine starts in the [time zone of your workspace](/teams#time-zone) when it has one. Left empty, the schedule follows the timezone of your workspace's machine.
 </ParamField>
 
 <ParamField path="Model" type="string">
   **Coworker default**, or a model of its own. Useful when a nightly job should run on something cheaper than your daily driver.
+
+  A routine runs at the coworker's [reasoning effort](/agents/configure#reasoning-effort) while it runs the coworker's model. A routine or a webhook trigger can also keep a level of its own, set through the [API and the MCP tools](/api/tools/schedules#upsert_schedule) (`effort`); this form does not show it yet.
 </ParamField>
 
 <ParamField path="Task prompt" type="string">
   What the coworker does when it fires, written as if you were talking to it. This is the whole prompt for that run.
 </ParamField>
 
-Once the task exists, its editor also shows **Enabled**, to pause it without deleting it, **Notify me**, to get a [notification](/agents/human-in-the-loop#notifications) each time it finishes, and **History**, the runs it produced.
+Once the task exists, its editor also shows **Enabled**, to pause it without deleting it, **Notify me**, to get a [notification](/agents/human-in-the-loop#notifications) each time it finishes, and **History**, the runs it produced. To hear only when a task keeps failing, set an [alert](/agents/human-in-the-loop#alerts) instead.
 
-A one-off task fires once at its date, then switches itself off.
+A one-off task fires once at its date. Once its run succeeds, it deletes itself: the run stays in the coworker's threads. If the run fails, is stopped or ends on a question waiting for your answer, the task stays, switched off, so you can see what happened and run it again.
 
 The **Scheduled** tab lists the tasks by when they run next (**This morning**, **Tomorrow**, **This week**, **Later**…), the paused ones folded under **Paused**, the same list as the [Chief of Staff's routines](/chief-of-staff#its-chat). Each row has a switch to pause or resume the task, and a menu to **Rename**, **Edit** or **Run now**.
+
+A routine the Chief of Staff sets itself to come back to something wakes it in a [check-in](/chief-of-staff#check-ins) rather than in a run of its own: it only writes to you when it has something to say.
 
 <Tip>
   Test the prompt before putting it live. **Test Run** fires the task right away, works on a disabled task, and does not touch its schedule. From the API that is [`run_schedule_now`](/api/tools/schedules#run_schedule_now).
 </Tip>
 
 While a coworker installed from a template has not finished its setup, its scheduled tasks stay off and **Test Run** stays locked: **Test Run unlocks once the setup is finished.** Finish or skip the setup in the chat first.
+
+### Run a script without a model
+
+A scheduled task can also run a command as it is, with no model and no credit: a Python script every six hours, a backup every night. Under **Task prompt**, click **Run a command instead, without a model**: the prompt becomes a **Command** and the **Model** field goes away. **Write an instruction instead** brings the prompt back.
+
+<ParamField path="Runs on" type="string">
+  **Workspace machine**, the default, or one of your [linked computers](/computers). On a computer, the script runs only while that computer is online.
+</ParamField>
+
+<ParamField path="Command" type="string">
+  The shell command, for example `python3 scripts/sync_prices.py`. On the workspace machine it runs with the coworker's own variables and Vault secrets, like the commands the coworker runs itself.
+</ParamField>
+
+<ParamField path="Folder" type="string">
+  Where the command starts. On the workspace machine: `shared/` (the default) or a folder under it, the shared folder every coworker sees, or `workspace/` and a folder under it for the coworker's own files. On a linked computer: a folder of that computer, its working folder when left empty.
+</ParamField>
+
+<ParamField path="Stop after" type="string">
+  **1 min**, **5 min** (the default), **15 min** or **1 hour**. Past it, the command is stopped with everything it started, and the run fails with exit code `124`.
+</ParamField>
+
+<ParamField path="Notify only when it fails" type="boolean">
+  On by default: a run that ends with exit code `0` tells nobody, a failure or a stop at the limit sends a [notification](/agents/human-in-the-loop#notifications) with its exit code and the last line it printed. Turn it off to hear of every run.
+</ParamField>
+
+Each run keeps its exit code and the last 64,000 characters it printed. The editor of a script opens on its last run, with the last lines of its output; **History** lists every run with its exit code and duration, and a row opens on its whole output. **Run now** starts it right away. In the list, a script shows a terminal icon, where it runs, and how its last run ended (**Exit 0 in 3 min**, **Failed, exit 1**).
+
+On a linked computer, nobody is in the chat to approve the command: it runs only when the computer takes work **Without anyone in the chat** and its [approval mode](/computers#approvals) already lets the program through (**Always allow** it, or **Full access**). Otherwise, or when the computer is offline or paused, the run fails and says why.
+
+A coworker or the [Chief of Staff](/chief-of-staff) can set one up too when you ask: "run `python3 sync.py` every morning". A coworker sets up a command on the workspace machine only when its shell is on, and on a linked computer only when it reaches the linked computers; it can change the command later with the same checks. The Chief of Staff sets one up on a coworker you can manage. The script shows in the coworker's list like one you created.
 
 ### Continuity between runs
 
@@ -67,17 +118,21 @@ Write the **Trigger prompt** as if the event had already happened:
 
 The payload lands right after your prompt, so the coworker does not have to fetch anything.
 
+A payload that reads as orders planted for the coworker, rather than an event to handle, starts nothing: its thread opens with the message held, and you decide. See [Prompt injection](/prompt-injection#held-messages).
+
 **Accepted methods** are `GET`, `POST`, `PUT`, `PATCH` and `DELETE`. A new trigger accepts `POST` only, which is what most services send. Turn on `GET` for a service that can only call a plain URL: link previews and browser visits are ignored.
 
 <Warning>
   The URL is the credential: it carries a secret, and anyone holding it can start a run. Do not paste it into a shared document or a public repository. Copying it, previewing it in a chat or opening it in a browser starts nothing. If it leaks, click **Rotate the secret**: the current URL stops working right away, and you paste the new one wherever the trigger is called from.
 </Warning>
 
+<Shot src="/images/agents/automations/triggers" alt="The Triggers tab of Invoice Chaser's Routines, with the Stripe payment trigger" />
+
 Like a scheduled task, a trigger has **Enabled**, **Notify me** and **History**, and its list shows how many calls it received. See [Webhook triggers](/api/webhooks) for the full HTTP contract: methods, response codes, size limits and how link previews are filtered out.
 
 ### Wake on a reply
 
-On Rerun Cloud, a coworker that uses [LinkedIn Pro or WhatsApp Pro](/agents/apps#paid-apps) can start on its own when someone answers. Open the app in the coworker's **Apps** and choose under **Wake this coworker when**:
+On Rerun Cloud, a coworker that uses [LinkedIn Pro or WhatsApp Pro](/agents/apps#paid-apps) can start on its own when someone answers. Open the app in the coworker's **Apps**, tick the account and choose under **Wake this coworker when**. A coworker that uses several accounts has its own choices for each one, and each run says which account it comes from:
 
 | App | Event | When it fires |
 | --- | --- | --- |
@@ -86,7 +141,9 @@ On Rerun Cloud, a coworker that uses [LinkedIn Pro or WhatsApp Pro](/agents/apps
 | **LinkedIn Pro** | **An invitation is received** | Checked every few hours |
 | **WhatsApp Pro** | **A message arrives** | Right away |
 
-Rerun manages the trigger behind it (**LinkedIn events** or **WhatsApp messages**) on the **Triggers** tab. Turning every event off removes it.
+Rerun manages the trigger behind it (**LinkedIn events** or **WhatsApp messages**) on the **Triggers** tab, one per account: the next ones carry the account after that name, like **LinkedIn events (jane-doe)**. Turning every event of an account off removes its trigger and leaves the others.
+
+On a WhatsApp number the team shares, **Who answers** can send each sender to one coworker: a message then wakes only the coworker of the person who wrote, instead of every coworker with **A message arrives** on. See [One WhatsApp number for the team](/agents/apps#one-whatsapp-number-for-the-team).
 
 ### Which one to use
 

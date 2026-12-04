@@ -1,30 +1,46 @@
 'use server'
 
+import type { SupabaseClient } from '@supabase/supabase-js'
+
 import type { Database } from '@/app/api/database.types'
 import { AuthorizationError, requireAdminContext, requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { hasPendingCreatorTerms, isExpertAccount, requireSandboxWorkspaceId } from '@/app/api/_auth/expert'
 import { BASE_PLAN_SLUG, baseLimitsToColumns, SIGNUP_BUDGET_MICROS } from '@rerun/cloud/billing'
 import { grantRerunTopup } from '@rerun/cloud/billing.server'
-import { BLOB_ILLUSTRATIONS, getBlobByFile, randomBlob } from '@/lib/blobs/catalog'
-import { uploadPublicImage } from '@/lib/images/upload'
+import { BLOB_ILLUSTRATIONS, randomBlob } from '@/lib/blobs/catalog'
+import { requestHostScope } from '@/lib/brand/host-scope'
+import { isRerunHost } from '@/lib/brand/request-site'
+import { opensOnHost } from '@/lib/workspace/host-workspace'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { enterSandbox, ensureSandboxSpace } from '@/app/api/_services/sandbox.service'
-import { readFirstName } from '@/lib/naming/first-name'
+import { accountFirstName } from '@/lib/naming/account-first-name'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { WORKSPACE_NAME_MAX, workspaceNameFrom } from '@/lib/naming/workspace-name'
-import { fetchLogoBytes, rasterizeVectorLogo } from '@/lib/workspace/fetch-logo'
-import { LOGO_MAX_BYTES, logoLinkImageUrl, readLogoLink } from '@/lib/workspace/logo-input'
+import { readWorkspaceLogo } from '@/lib/workspace/read-logo'
 import { getServerSession } from '@/supabase/session/getServerSession'
-import { selectSingle } from '@/supabase/supabase-helpers'
+import { selectMaybeSingle, selectSingle } from '@/supabase/supabase-helpers'
 
 import { applyCoworkerLanguage } from '@/app/api/_services/coworker-language.service'
+import { applyAgentTimezone } from '@/app/api/_services/agent-timezone.service'
+import { validTimeZone } from '@rerun/contracts'
 import { isStableLocale } from '@rerun/i18n'
-import { failure } from '@/lib/i18n/action-error'
+import { AppError, failure, failureOf } from '@/lib/i18n/action-error'
 import type { ActionResult } from './space.actions'
+import { ensureForemanAgentRow } from '@/lib/foreman/agent-row'
+import { deletePersonalWorkspace, workspaceDeletionStatus, type WorkspaceDeletionStatus } from '@/app/api/_services/workspace-deletion.service'
 
 async function requireUserId(): Promise<string> {
     const { user } = await getServerSession()
     if (!user?.id) throw new AuthorizationError('notAuthenticated')
     return user.id
+}
+
+// A workspace another host opens answers like one they are not in.
+async function opensHere(supabase: SupabaseClient<Database>, workspaceId: number): Promise<boolean> {
+    const scope = await requestHostScope()
+    if (!scope) return true
+    const { data } = await selectMaybeSingle(supabase, 'workspaces', ['organization_id'] as const, { id: workspaceId })
+    return opensOnHost(scope, data?.organization_id ?? null)
 }
 
 // Sets the caller's active workspace. The active workspace is `users.workspace_id`,
@@ -36,6 +52,7 @@ export async function switchWorkspaceAction(workspaceId: number): Promise<Action
 
     const { data: membership } = await selectSingle(supabase, 'workspace_members', ['workspace_id'] as const, { user_id: userId, workspace_id: workspaceId })
     if (!membership) return failure('notMember')
+    if (!(await opensHere(supabase, workspaceId))) return failure('notMember')
 
     const { error } = await supabase.from('users').update<Database['public']['Tables']['users']['Update']>({ workspace_id: workspaceId }).eq('id', userId)
     if (error) return { ok: false, error: error.message }
@@ -62,79 +79,43 @@ export async function updateWorkspaceAction(formData: FormData): Promise<ActionR
 
     const locale = formData.get('locale')
     if (locale !== null && !isStableLocale(locale)) return failure('unknownLanguage')
+    const timezone = formData.get('timezone')
+    if (timezone !== null && (typeof timezone !== 'string' || !validTimeZone(timezone))) return failure('unknownTimeZone')
 
-    const logo = await readLogo(formData, workspace.id)
+    const logo = await readWorkspaceLogo(formData, workspace.id)
     if (!logo.ok) return logo
 
     const { error } = await supabase
         .from('workspaces')
-        .update<Database['public']['Tables']['workspaces']['Update']>({ name, ...(logo.iconUrl ? { icon_url: logo.iconUrl } : {}), ...(locale ? { locale } : {}) })
+        .update<Database['public']['Tables']['workspaces']['Update']>({ name, ...(logo.iconUrl ? { icon_url: logo.iconUrl } : {}), ...(locale ? { locale } : {}), ...(timezone ? { timezone } : {}) })
         .eq('id', workspace.id)
     if (error) return { ok: false, error: error.message }
     if (locale) await applyCoworkerLanguage(createServiceRoleClient(), workspace.id, locale)
+    if (timezone) await applyAgentTimezone(createServiceRoleClient(), workspace.id, timezone)
     return { ok: true }
-}
-
-const WORKSPACE_LOGOS_BUCKET = 'workspace-logos'
-const WORKSPACE_LOGO_MAX_SIZE = 256
-
-async function readLogo(formData: FormData, workspaceId: number): Promise<ActionResult<{ iconUrl?: string }>> {
-    const iconFile = formData.get('iconFile')
-    if (typeof iconFile === 'string' && iconFile) {
-        const icon = getBlobByFile(iconFile)
-        return icon ? { ok: true, iconUrl: icon.url } : failure('unknownIcon')
-    }
-
-    const logoFile = formData.get('logoFile')
-    if (logoFile instanceof File) {
-        if (!logoFile.type.startsWith('image/')) return failure('chooseImage')
-        if (logoFile.size > LOGO_MAX_BYTES) return failure('imageTooLarge', { max: LOGO_MAX_BYTES / (1024 * 1024) })
-        return rehostLogo(await logoFile.arrayBuffer(), workspaceId)
-    }
-
-    const logoLink = formData.get('logoLink')
-    if (typeof logoLink === 'string' && logoLink.trim()) {
-        const link = readLogoLink(logoLink)
-        if (!link) return failure('noLogoFound')
-        const fetched = await fetchLogoBytes(logoLinkImageUrl(link))
-        if (!fetched.ok) return fetched
-        return rehostLogo(fetched.bytes, workspaceId)
-    }
-
-    return { ok: true }
-}
-
-async function rehostLogo(bytes: ArrayBuffer | Uint8Array, workspaceId: number): Promise<ActionResult<{ iconUrl: string }>> {
-    try {
-        const raster = await rasterizeVectorLogo(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), WORKSPACE_LOGO_MAX_SIZE)
-        const iconUrl = await uploadPublicImage(createServiceRoleClient(), raster, WORKSPACE_LOGOS_BUCKET, String(workspaceId), { maxSize: WORKSPACE_LOGO_MAX_SIZE })
-        return { ok: true, iconUrl }
-    } catch {
-        return failure('imageUnreadable')
-    }
 }
 
 // Creates a new workspace owned by the caller, adds the owner membership, and
 // makes it the active workspace.
 export async function createWorkspaceAction(name: string, iconUrl?: string): Promise<ActionResult<{ workspaceId: number }>> {
     const userId = await requireUserId()
+    const { session, workspace: current } = await getServerSession()
+    // The organization opens the workspaces of its clients.
+    if (isManagedWorkspace(current) || !(await isRerunHost())) return failure('managedWorkspace')
     const icon = iconUrl ? BLOB_ILLUSTRATIONS.find(blob => blob.url === iconUrl) : undefined
     if (iconUrl && !icon) return failure('unknownIcon')
-    const { session, workspace: current } = await getServerSession()
     const supabase = createServiceRoleClient()
 
     const { data: workspace, error: workspaceError } = await supabase
         .from('workspaces')
         .insert<Database['public']['Tables']['workspaces']['Insert']>({
-            name: name.trim() || workspaceNameFrom({ firstName: readFirstName(session?.user_metadata) }),
+            name: name.trim() || workspaceNameFrom({ firstName: await accountFirstName(session) }),
             icon_url: icon?.url ?? randomBlob()?.url ?? null,
             plan: BASE_PLAN_SLUG,
             ...baseLimitsToColumns(),
             // No subscription behind this workspace yet, so no monthly budget either: the plan's
             // budget lands when the plan does. It starts on the signup allowance, granted below.
             rerun_budget_micros: 0,
-            // One person is quoted one price, whichever of their workspaces they stand in.
-            price_arm: current?.price_arm ?? null,
         })
         .select('id')
         .single()
@@ -149,6 +130,9 @@ export async function createWorkspaceAction(name: string, iconUrl?: string): Pro
         role: 'admin',
     })
     if (membershipError) return { ok: false, error: membershipError.message }
+
+    // Never blocks the workspace: a row missing here is written the first time it is needed.
+    await ensureForemanAgentRow(supabase, workspaceId).catch(err => console.error('[workspace] failed to write the Chief of Staff', err))
 
     // Without it the workspace starts at zero and its trial adds nothing: every Rerun model answers
     // "credits used up" on the first message, though none was ever used.
@@ -165,6 +149,7 @@ export async function createWorkspaceAction(name: string, iconUrl?: string): Pro
 export async function enterSandboxAction(): Promise<ActionResult<{ workspaceId: number }>> {
     const userId = await requireUserId()
 
+    if (!(await isRerunHost())) return failure('sandboxExpertOnly')
     if (!(await isExpertAccount(userId))) return failure('sandboxExpertOnly')
     // The creator flow claims the sandbox itself, before the conditions screen. Everywhere else the
     // wall holds: no switching into a sandbox whose program conditions are still unsigned.
@@ -179,4 +164,28 @@ export async function enterSandboxAction(): Promise<ActionResult<{ workspaceId: 
 export async function ensureSandboxSpaceAction(): Promise<ActionResult | { ok: false; error: string; locked: true }> {
     const workspaceId = await requireSandboxWorkspaceId()
     return (await ensureSandboxSpace(workspaceId)) ?? { ok: true }
+}
+
+// Why the open workspace cannot be deleted from its settings, if it cannot.
+export async function getWorkspaceDeletionStatusAction(): Promise<ActionResult<WorkspaceDeletionStatus>> {
+    try {
+        const { supabase, userId, role, workspace } = await requireWorkspaceContext()
+        return { ok: true, ...(await workspaceDeletionStatus({ supabase, userId, role, workspaceId: workspace.id })) }
+    } catch (err) {
+        return failureOf(err, 'generic')
+    }
+}
+
+// Deletes the open workspace once its name was typed. The caller already points at another one of
+// theirs when this answers: the tab only has to follow.
+export async function deleteWorkspaceAction(params: { confirmation: string }): Promise<ActionResult> {
+    try {
+        const { supabase, userId, role, workspace } = await requireWorkspaceContext()
+        await deletePersonalWorkspace({ supabase, userId, role, workspaceId: workspace.id }, params.confirmation)
+        return { ok: true }
+    } catch (err) {
+        if (err instanceof AppError) return failure(err.code, err.params)
+        console.error('[workspace] deletion failed', err)
+        return failure('deleteWorkspaceFailed')
+    }
 }

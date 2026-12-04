@@ -1,29 +1,78 @@
 import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { putConnectorToken } from '@/lib/vault/tokens'
-import { oauthPopupResponse } from '@/lib/oauth/popup-result'
-import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, decodeContext, engineClientSecret, exchangeCode } from '@/lib/mcp-oauth'
+import { oauthPopupResponse, popupFailureLabel, popupSuccessLabel } from '@/lib/oauth/popup-result'
+import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, type ExchangedToken, type OAuthContext, decodeContext, engineClientSecret, exchangeCode, oauthResource } from '@/lib/mcp-oauth'
+import type { McpTokenBundle } from '@/lib/engine/client'
 import { appReturnUrl } from '@/lib/oauth/app-return'
 import { callbackGrant } from '@/lib/oauth/mobile-ticket'
-import { parkSignIn } from '@/lib/oauth/pending-grant'
+import { returnToHost, type HostReturn } from '@/lib/oauth/host-sign-in'
+import { parkForHost, parkSignIn } from '@/lib/oauth/pending-grant'
 import { requireAgentWorkspaceId, requireLightSessionActor, workspaceActor } from '@/app/api/_auth/access'
 import { assertCanAdd, vaultContext } from '@/app/api/_services/vault.service'
-import { putVaultToken } from '@/lib/engine/vault-client'
+import { getVaultItem, patchVaultItem, putVaultToken } from '@/lib/engine/vault-client'
+import { AppError, refusal, refusalOf, type ActionRefusal } from '@/lib/i18n/action-error'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { DesktopShellChannel } from '@rerun/contracts'
 
-type CallbackResult = { ok: true; claim?: string } | { ok: false; error: string }
+type CallbackResult = { ok: true; claim?: string } | ({ ok: false } & ActionRefusal)
 
 // `serverName` lets a page holding several Connect buttons tell which server just finished, the
 // page then flips the registry entry it holds for it. It is absent when the context could not be
 // read, so every listener still hears that failure.
-function htmlResult(result: CallbackResult, serverName?: string): NextResponse {
+async function htmlResult(result: CallbackResult, serverName?: string): Promise<NextResponse> {
     const target = serverName ? { serverName } : {}
-    return oauthPopupResponse({
-        channel: 'mcp-oauth',
-        message: result.ok ? { type: 'mcp-oauth-success', ...target } : { type: 'mcp-oauth-error', ...target, error: result.error },
-        label: result.ok ? 'Connected. You can close this window.' : `Authorization failed: ${result.error}`,
-    })
+    if (result.ok) return oauthPopupResponse({ channel: 'mcp-oauth', message: { type: 'mcp-oauth-success', ...target }, label: await popupSuccessLabel() })
+    const { ok: _ok, ...failure } = result
+    return oauthPopupResponse({ channel: 'mcp-oauth', message: { type: 'mcp-oauth-error', ...target, ...failure }, label: await popupFailureLabel(failure) })
+}
+
+// `ctx.clientSecret` is only ever a dynamically registered client's, which belongs to that registration alone.
+function tokenBundle(ctx: OAuthContext, token: ExchangedToken): McpTokenBundle {
+    return {
+        accessToken: token.accessToken,
+        refreshToken: token.refreshToken,
+        expiresAt: token.expiresAt,
+        scope: token.scope,
+        tokenEndpoint: ctx.tokenEndpoint,
+        clientId: ctx.clientId,
+        clientSecret: ctx.clientSecret,
+        resource: oauthResource(ctx),
+        obtainedAt: Date.now(),
+    }
+}
+
+// The Vault entry a sign-in was for, from its own context or from the ticket of an organization's address.
+function vaultTargetOf(raw: string | undefined, host: HostReturn | undefined): { itemId: string; workspaceId: number } | null {
+    if (host) return host.target.flow === 'mcp' && host.target.vaultItem ? { itemId: host.target.vaultItem, workspaceId: host.workspaceId } : null
+    try {
+        return raw ? (decodeContext(raw).vault ?? null) : null
+    } catch {
+        return null
+    }
+}
+
+// The provider refused a scope a call of the entry was refused for (RER-710): it is forgotten, so the
+// next sign-in asks only for what the server lists and the entry can be connected again.
+async function forgetRefusedScopes(target: { itemId: string; workspaceId: number }): Promise<ActionRefusal | null> {
+    try {
+        const { conn } = await vaultContext(workspaceActor(target.workspaceId))
+        const item = await getVaultItem(conn, target.itemId)
+        if (!item.oauth?.extraScopes?.length) return null
+        await patchVaultItem(conn, item.id, { oauth: { serverName: item.oauth.serverName, url: item.oauth.url } })
+        return refusal('extraScopeRefused', { name: item.name })
+    } catch (err) {
+        console.warn('mcp oauth: the refused scopes of a Vault entry could not be forgotten', err)
+        return null
+    }
+}
+
+function hostReturnOf(raw: string): HostReturn | undefined {
+    try {
+        return decodeContext(raw).host
+    } catch {
+        return undefined
+    }
 }
 
 // OAuth redirect target on our own domain. Exchanges the code for tokens, writes the bundle
@@ -41,60 +90,61 @@ export async function GET(req: Request) {
     // The desktop app's channel, when it started the sign-in: where the browser goes back to.
     let desktop: DesktopShellChannel | undefined
     let serverName: string | undefined
+    const raw = state ? (await cookies()).get(OAUTH_COOKIE_PREFIX + state)?.value : undefined
+    const host = raw ? hostReturnOf(raw) : undefined
 
-    const finish = (result: CallbackResult): NextResponse => {
-        const res = mobile ? new NextResponse(null, { status: 302, headers: { Location: appReturnUrl(result, desktop) } }) : htmlResult(result, serverName)
+    const finish = async (result: CallbackResult): Promise<NextResponse> => {
+        const res = host
+            ? await returnToHost(host, result.ok ? { ok: true, claim: result.claim ?? '' } : result).catch(() => htmlResult({ ok: false, ...refusal('oauthSessionExpired') }, serverName))
+            : mobile
+              ? new NextResponse(null, { status: 302, headers: { Location: appReturnUrl(result, desktop) } })
+              : await htmlResult(result, serverName)
         if (state) res.cookies.delete({ name: OAUTH_COOKIE_PREFIX + state, path: OAUTH_COOKIE_PATH })
         return res
     }
 
-    if (providerError) return finish({ ok: false, error: providerError })
-    if (!code || !state) return finish({ ok: false, error: 'Missing code or state' })
+    if (providerError) {
+        const target = providerError === 'invalid_scope' ? vaultTargetOf(raw, host) : null
+        const refused = target ? await forgetRefusedScopes(target) : null
+        return finish(refused ? { ok: false, ...refused } : { ok: false, error: providerError })
+    }
+    if (!code || !state) return finish({ ok: false, ...refusal('missingCodeOrState') })
 
-    const raw = (await cookies()).get(OAUTH_COOKIE_PREFIX + state)?.value
-
-    if (!raw) return finish({ ok: false, error: 'Session expired, please retry' })
+    if (!raw) return finish({ ok: false, ...refusal('oauthSessionExpired') })
 
     try {
         const ctx = decodeContext(raw)
         mobile = ctx.mobileGrant !== undefined
         serverName = ctx.serverName
+        if (host) {
+            const token = tokenBundle(ctx, await exchangeCode(ctx, code))
+            return finish({ ok: true, claim: await parkForHost(host, { kind: 'mcp', serverName: ctx.serverName, mcpUrl: ctx.mcpUrl, token }) })
+        }
         if (ctx.vault) {
+            // From the desktop app, the sign-in ends in the system browser, which has no session: the
+            // token waits under the grant for the app to claim it with its own.
+            const vaultGrant = callbackGrant(ctx)
+            if (vaultGrant) {
+                desktop = vaultGrant.desktop
+                await parkSignIn(vaultGrant, { kind: 'mcp', serverName: ctx.serverName, mcpUrl: ctx.mcpUrl, token: tokenBundle(ctx, await exchangeCode(ctx, code)) })
+                return finish({ ok: true, claim: vaultGrant.jti })
+            }
             // The member who started it, still allowed to add to this workspace's Vault.
             const actor = await requireLightSessionActor()
-            if (actor.workspaceId !== ctx.vault.workspaceId) throw new Error('This sign-in belongs to another workspace')
+            if (actor.workspaceId !== ctx.vault.workspaceId) throw new AppError('signInOtherWorkspace')
             const vaultCtx = await vaultContext(actor)
             await assertCanAdd(actor)
             const token = await exchangeCode(ctx, code)
-            await putVaultToken(vaultCtx.conn, ctx.vault.itemId, ctx.serverName, {
-                accessToken: token.accessToken,
-                refreshToken: token.refreshToken,
-                expiresAt: token.expiresAt,
-                scope: token.scope,
-                tokenEndpoint: ctx.tokenEndpoint,
-                clientId: ctx.clientId,
-                clientSecret: engineClientSecret(ctx),
-                obtainedAt: Date.now(),
-            })
+            await putVaultToken(vaultCtx.conn, ctx.vault.itemId, ctx.serverName, { ...tokenBundle(ctx, token), clientSecret: engineClientSecret(ctx) })
             return finish({ ok: true })
         }
         const grant = callbackGrant(ctx)
         desktop = grant?.desktop
-        const workspaceId = grant?.workspaceId ?? (await requireAgentWorkspaceId(ctx.agentId))
+        const workspaceId = grant?.workspaceId ?? (await requireAgentWorkspaceId(ctx.agentId, 'manage', ctx.workspaceId))
         // The session passed `manage` on the coworker's Box just above, or the grant was minted for someone who did.
         const actor = workspaceActor(workspaceId)
-        const { conn, engineAgentId } = await resolveAgentTarget(ctx.agentId, actor, 'manage')
-        const token = await exchangeCode(ctx, code)
-        const bundle = {
-            accessToken: token.accessToken,
-            refreshToken: token.refreshToken,
-            expiresAt: token.expiresAt,
-            scope: token.scope,
-            tokenEndpoint: ctx.tokenEndpoint,
-            clientId: ctx.clientId,
-            clientSecret: ctx.clientSecret,
-            obtainedAt: Date.now(),
-        }
+        const { conn, engineAgentId } = await resolveAgentTarget(ctx.agentId, 'manage', actor)
+        const bundle = tokenBundle(ctx, await exchangeCode(ctx, code))
         if (grant) {
             await parkSignIn(grant, { kind: 'mcp', serverName: ctx.serverName, mcpUrl: ctx.mcpUrl, token: bundle })
             return finish({ ok: true, claim: grant.jti })
@@ -102,6 +152,6 @@ export async function GET(req: Request) {
         await putConnectorToken(conn, engineAgentId, ctx.serverName, { ...bundle, clientSecret: engineClientSecret(ctx) })
         return finish({ ok: true })
     } catch (err) {
-        return finish({ ok: false, error: err instanceof Error ? err.message : 'Authorization failed' })
+        return finish({ ok: false, ...refusalOf(err, 'authorizationFailed') })
     }
 }

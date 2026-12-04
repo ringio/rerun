@@ -9,6 +9,8 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipDisabledReason, TooltipLabeled } from '@/components/ui/tooltip'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
+import { WhatsNewCornerCard } from '@/components/changelog/WhatsNewCorner'
 import { GettingStartedPill } from '@/components/foreman/getting-started/GettingStartedPill'
 import { HelpButton } from '@/components/layout/HelpButton'
 import { WorkspaceInbox } from '@/components/notifications/WorkspaceInbox'
@@ -62,6 +64,7 @@ export const SimpleSidebar = memo(function SimpleSidebar({ onOpenCoworker, actio
     const openLibrary = useBuilderDialogsStore(s => s.openLibrary)
     const setNewBoxOpen = useBuilderDialogsStore(s => s.setNewBoxOpen)
     const { needsMachineReason } = useWorkspaceAccess()
+    const createCoworkers = useWorkspaceFeature('createCoworkers')
     const { user, workspace } = useSession()
     const workspaceId = workspace?.id ?? null
     const singleBoxReason = workspace?.is_sandbox ? tAccess('sandboxSingleBox') : undefined
@@ -95,27 +98,31 @@ export const SimpleSidebar = memo(function SimpleSidebar({ onOpenCoworker, actio
                 <WorkspaceInbox trigger="row" />
             </div>
 
-            <div className="flex items-center gap-1 pt-2 pr-3 pb-1 pl-5">
+            <div className="flex items-center gap-1 pt-2 pe-3 pb-1 ps-5">
                 <h2 className="text-xs font-medium text-muted-foreground">{t('label')}</h2>
                 <span className="flex-1" />
-                <TooltipDisabledReason reason={singleBoxReason}>
-                    <TooltipLabeled label={t('newBox')}>
-                        <Button variant="ghost" size="icon-sm" aria-label={t('newBox')} disabled={!!singleBoxReason} onClick={() => setNewBoxOpen(true)}>
-                            <BoxIcon className="size-4" />
-                        </Button>
-                    </TooltipLabeled>
-                </TooltipDisabledReason>
-                <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
-                    <TooltipLabeled label={tBuilder('newCoworker')}>
-                        <Button variant="ghost" size="icon-sm" aria-label={tBuilder('newCoworker')} disabled={!!needsMachineReason} onClick={openNewAgent}>
-                            <PlusIcon className="size-4" />
-                        </Button>
-                    </TooltipLabeled>
-                </TooltipDisabledReason>
+                {createCoworkers && (
+                    <>
+                        <TooltipDisabledReason reason={singleBoxReason}>
+                            <TooltipLabeled label={t('newBox')}>
+                                <Button variant="ghost" size="icon-sm" aria-label={t('newBox')} disabled={!!singleBoxReason} onClick={() => setNewBoxOpen(true)}>
+                                    <BoxIcon className="size-4" />
+                                </Button>
+                            </TooltipLabeled>
+                        </TooltipDisabledReason>
+                        <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
+                            <TooltipLabeled label={tBuilder('newCoworker')}>
+                                <Button variant="ghost" size="icon-sm" aria-label={tBuilder('newCoworker')} disabled={!!needsMachineReason} onClick={openNewAgent}>
+                                    <PlusIcon className="size-4" />
+                                </Button>
+                            </TooltipLabeled>
+                        </TooltipDisabledReason>
+                    </>
+                )}
             </div>
 
-            <nav ref={setListElement} aria-label={t('label')} className="min-h-0 flex-1 overflow-y-auto px-2" style={{ maskImage: listFade, WebkitMaskImage: listFade }}>
-                <div className="space-y-0.5 pb-2">
+            <nav ref={setListElement} aria-label={t('label')} className="me-2 min-h-0 flex-1 overflow-y-auto ps-2" style={{ maskImage: listFade, WebkitMaskImage: listFade }}>
+                <div className="space-y-1 pb-2">
                     <ForemanTile />
                     {!previewsLoaded ? (
                         <TileSkeletons />
@@ -124,20 +131,22 @@ export const SimpleSidebar = memo(function SimpleSidebar({ onOpenCoworker, actio
                             icon={UsersIcon}
                             title={t('empty')}
                             action={
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
-                                        <Button size="sm" disabled={!!needsMachineReason} onClick={openNewAgent}>
-                                            <CirclePlusIcon className="size-4" />
-                                            {tBuilder('newCoworker')}
-                                        </Button>
-                                    </TooltipDisabledReason>
-                                    <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
-                                        <Button size="sm" variant="outline" disabled={!!needsMachineReason} onClick={() => openLibrary()}>
-                                            <GridIcon className="size-4" />
-                                            {tBuilder('template')}
-                                        </Button>
-                                    </TooltipDisabledReason>
-                                </div>
+                                createCoworkers && (
+                                    <div className="flex flex-wrap justify-center gap-2">
+                                        <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
+                                            <Button size="sm" disabled={!!needsMachineReason} onClick={openNewAgent}>
+                                                <CirclePlusIcon className="size-4" />
+                                                {tBuilder('newCoworker')}
+                                            </Button>
+                                        </TooltipDisabledReason>
+                                        <TooltipDisabledReason reason={needsMachineReason ?? undefined}>
+                                            <Button size="sm" variant="outline" disabled={!!needsMachineReason} onClick={() => openLibrary()}>
+                                                <GridIcon className="size-4" />
+                                                {tBuilder('template')}
+                                            </Button>
+                                        </TooltipDisabledReason>
+                                    </div>
+                                )
                             }
                         />
                     ) : (
@@ -201,13 +210,16 @@ function SidebarFoot() {
 
     return (
         <div className="border-t border-border px-3 py-2">
+            <div className="pb-2 empty:hidden max-sm:hidden">
+                <WhatsNewCornerCard className="w-full" />
+            </div>
             {/* Empty once both have nothing to show, and then it takes no room. */}
             <div className="flex flex-wrap items-center gap-2 empty:hidden has-[>*]:pb-2">
                 <GettingStartedPill />
                 <UpgradePill />
             </div>
             <div className="flex items-center gap-1">
-                <button type="button" onClick={() => openAccount()} className="-ml-1 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-sm transition-colors hover:bg-accent">
+                <button type="button" onClick={() => openAccount()} className="-ms-1 flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-start text-sm transition-colors hover:bg-accent">
                     <CardAvatar src={profile?.avatarUrl} name={label} className="size-6 text-[10px]" />
                     <span className="truncate">{label}</span>
                 </button>
@@ -229,10 +241,10 @@ function SidebarFoot() {
 
 function TileSkeletons() {
     return (
-        <div aria-hidden className="space-y-0.5">
+        <div aria-hidden className="space-y-1">
             {Array.from({ length: TILE_SKELETONS }, (_, index) => (
-                <div key={index} className="flex items-center gap-2.5 px-2 py-2">
-                    <Skeleton className="size-8 shrink-0 rounded-md" />
+                <div key={index} className="flex items-center gap-3 px-2 py-2.5">
+                    <Skeleton className="size-9 shrink-0 rounded-md" />
                     <div className="min-w-0 flex-1 space-y-1.5">
                         <Skeleton className="h-3.5 w-24" />
                         <Skeleton className="h-3 w-40 max-w-full" />

@@ -1,11 +1,20 @@
 import { DEFAULT_LOCALE, type Locale } from '@rerun/i18n'
 import countries from 'i18n-iso-countries'
+import arabic from 'i18n-iso-countries/langs/ar.json'
 import german from 'i18n-iso-countries/langs/de.json'
 import english from 'i18n-iso-countries/langs/en.json'
 import spanish from 'i18n-iso-countries/langs/es.json'
 import french from 'i18n-iso-countries/langs/fr.json'
+import hebrew from 'i18n-iso-countries/langs/he.json'
+import korean from 'i18n-iso-countries/langs/ko.json'
+import dutch from 'i18n-iso-countries/langs/nl.json'
 import portuguese from 'i18n-iso-countries/langs/pt.json'
+import romanian from 'i18n-iso-countries/langs/ro.json'
+import turkish from 'i18n-iso-countries/langs/tr.json'
+import ukrainian from 'i18n-iso-countries/langs/uk.json'
+import chinese from 'i18n-iso-countries/langs/zh.json'
 import { getLocales } from 'expo-localization'
+import taiwanese from './countries-zh-TW.json'
 import { AsYouType, getCountries, getCountryCallingCode, getExampleNumber, parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/min'
 import mobileExamples from 'libphonenumber-js/mobile/examples'
 
@@ -14,6 +23,17 @@ countries.registerLocale(french)
 countries.registerLocale(spanish)
 countries.registerLocale(portuguese)
 countries.registerLocale(german)
+countries.registerLocale(turkish)
+countries.registerLocale(arabic)
+countries.registerLocale(chinese)
+// i18n-iso-countries only has the Simplified names: these come from the CLDR names of zh-TW.
+countries.registerLocale(taiwanese)
+countries.registerLocale(hebrew)
+countries.registerLocale(korean)
+countries.registerLocale(romanian)
+countries.registerLocale(ukrainian)
+// The Dutch list puts the official name first ("Bondsrepubliek Duitsland"): the picker shows the everyday one.
+countries.registerLocale({ locale: 'nl', countries: Object.fromEntries(Object.entries(dutch.countries).map(([code, names]) => [code, Array.isArray(names) ? names[1] : names])) })
 
 export type PhoneCountry = { code: CountryCode; name: string; callingCode: string; flag: string }
 
@@ -29,6 +49,15 @@ const MISSING_NAMES: Record<Locale, Partial<Record<CountryCode, string>>> = {
     es: { AC: 'Isla Ascensión', TA: 'Tristán de Acuña' },
     pt: { AC: 'Ilha de Ascensão', TA: 'Tristão da Cunha' },
     de: { AC: 'Ascension', TA: 'Tristan da Cunha' },
+    tr: { AC: 'Ascension Adası', TA: 'Tristan da Cunha' },
+    ar: { AC: 'جزيرة أسنشين', TA: 'تريستان دا كونا' },
+    zh: { AC: '阿森松岛', TA: '特里斯坦-达库尼亚' },
+    'zh-TW': { AC: '阿森松島', TA: '特里斯坦達庫尼亞群島' },
+    he: { AC: 'האי אסנשן', TA: 'טריסטן דה קונה' },
+    ko: { AC: '어센션섬', TA: '트리스탄다쿠냐' },
+    ro: { AC: 'Insula Ascension', TA: 'Tristan da Cunha' },
+    uk: { AC: 'Острів Вознесіння', TA: 'Тристан-да-Кунья' },
+    nl: { AC: 'Ascension', TA: 'Tristan da Cunha' },
 }
 
 // i18n-iso-countries only has European Portuguese: these are the names Brazil writes differently.

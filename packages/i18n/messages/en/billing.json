@@ -1,5 +1,8 @@
 {
     "_context": {
+        "plan.referrals.status.subscribed": "Badge on a referred friend who paid: both accounts got one free month.",
+        "plan.referrals.monthsOf": "{earned} free months earned out of the {cap} maximum, like \"2 of 12\".",
+        "plan.referrals.firstPayment": "Where the next invoice date would be: the free months are taken off the first invoice once the person subscribes.",
         "trialOffer.limitsDuringTrial": "{agents} is how many coworkers can run during the trial, {credits} the credit it comes with.",
         "trialOffer.chargeLine": "{price} is the monthly plan price like \"$49\", {date} a short date.",
         "trialOffer.cardlessLine": "{price} is the monthly plan price like \"$49\", {date} a short date.",
@@ -7,7 +10,6 @@
         "apps.lessReason.disconnectFirst": "Tooltip of a disabled minus button. {app} is the name of the app.",
         "apps.slots.lineMonthly": "The <slots> tag is replaced by the slot count sentence. {price} is a dollar amount.",
         "apps.slots.used": "The <used> tag is replaced by the number of slots in use, <n> by the number of slots bought ({total}).",
-        "apps.slotsSuffix": "Appended to \"Unlimited coworkers\" to name a whole plan, one per app. Keep the leading space and the plus sign. {provider} is a brand like LinkedIn.",
         "apps.trial.free": "{date} is a long date like \"November 12\". {price} is a price with its period, like \"$9/mo\".",
         "apps.trial.withPaid": "The <trial> tag is replaced by the free slot sentence, <n> by the number of paid slots.",
         "business.add": "Shown when no tax number is saved: opens the form to add one.",
@@ -55,6 +57,7 @@
         "layout.pill.underADayLeft": "Very short: less than one day left in the trial. The quotes escape the '<' sign.",
         "parts.backToPlan": "Back link to the plan pane of the billing dialog.",
         "parts.features.trial.credit": "{monthly} is the number of credits Pro gives every month.",
+        "checkout.pastInvoices": "Link shown to a workspace whose plan is over, opening the list of the invoices it was charged before.",
         "parts.interval.perMonth": "<amount></amount> is replaced by the animated price in dollars.",
         "parts.interval.perYear": "<amount></amount> is replaced by the animated price in dollars.",
         "parts.plan.billedYearly": "<amount></amount> is replaced by the yearly price in dollars.",
@@ -65,17 +68,11 @@
         "plan.billed.monthly": "A price per month. {price} is a dollar amount like \"$29\".",
         "plan.billed.yearly": "A price per year. {price} is a dollar amount like \"$276\".",
         "plan.change.changeToSlots": "Title. The <n> tag is replaced by the animated number of slots ({count}). {provider} is a brand like LinkedIn.",
-        "plan.change.monthlyFrom": "Value of a summary row. The <price> tag is replaced by the animated price per month.",
-        "plan.change.planLabel": "Names a whole plan. {slots} is empty or a list of paid app slots, like \" + 2 LinkedIn slots\".",
-        "plan.change.switchOn": "Button. {date} is the renewal date, or \"your renewal\".",
         "plan.invoices.status.open": "Status of an invoice that is not paid yet.",
         "plan.invoices.status.uncollectible": "Status of an invoice Stripe gave up collecting.",
         "plan.invoices.status.void": "Status of an invoice that was cancelled.",
         "plan.overview.creditsLeft": "{credits} is an already formatted number of Rerun credits, like \"1,250\" or \"<1\".",
-        "plan.overview.update": "Button next to the saved card: replace it with another card.",
         "plan.status.ends": "Badge of a plan that was cancelled. {date} is a short date like \"Nov 12\".",
-        "plan.status.monthlyFrom": "Badge of a yearly plan that switches to monthly billing on {date}.",
-        "plan.summary.monthlyRenews": "Under the plan name. {renewal} is a short date or \"your renewal\".",
         "plan.yourRenewal": "Stands in for the renewal date when it is unknown, inside sentences like \"until {renewal}\".",
         "postPayment.button.placeOne": "Button. Place = put the coworker on the workspace board.",
         "stripe.percentOff": "Discount of a promo code.",
@@ -92,7 +89,29 @@
         "perks.headlines.credits": "Short perk of the paid plan, in a row of checkmarks: the monthly credit allowance.",
         "perks.headlines.team": "Short perk of the paid plan, in a row of checkmarks: teammates can be invited.",
         "plan.credit.packCredits": "Under the number of packs: the credits they add, which never expire.",
-        "plan.credit.dueBeforeTax": "Label of a summary row: the amount due today, tax added on the Stripe page."
+        "plan.credit.dueBeforeTax": "Label of a summary row: the amount due today, tax added on the Stripe page.",
+        "lifetime.slots.freeThen": "{price} is a monthly price like \"$9/mo\".",
+        "lifetime.slots.oneOnCheckout": "Tooltip of a disabled plus button: the first app slot is paid alone on a Stripe page.",
+        "tiles.home.machine.title": "Tile title: the workspace's machine, the server its coworkers run on.",
+        "tiles.home.apps.slots": "{count} is the number of paid slots of an app, {amount} what they cost each billing period, like \"1 · $9\".",
+        "tiles.home.notice.trialTitle": "Banner during a free trial: {amount} is the first charge, {date} the day it is taken.",
+        "tiles.card.number": "A saved card: {network} is the card network, like Visa, {last4} its last four digits.",
+        "tiles.card.expires": "{date} is the card's expiry, like 04/30.",
+        "tiles.plan.perMonth": "The plan's price per month. <amount> is the animated price, <unit> the smaller text after it.",
+        "tiles.credits.addsCredits": "Under the credit packs stepper. <n> is the animated number of credits ({count}).",
+        "tiles.invoice.appSlots": "An app on an invoice: {app} is its name, like LinkedIn Pro, {count} its slots.",
+        "tiles.invoice.prorated": "{items} is the list of what the invoice charged for, like \"LinkedIn Pro\".",
+        "tiles.apps.addedLine": "A change of slots: {app} is the app's name, like LinkedIn Pro.",
+        "tiles.pages.card.description": "Under the title of the page where a card is added or replaced.",
+        "tiles.invoice.machine": "A machine size on an invoice. {size} is the name of the size: Small, Medium or Large.",
+        "machine.sizes.small": "Name of the smallest machine size a workspace runs on, included in the plan.",
+        "machine.extraMonthly": "What a machine size adds to the plan each month. {amount} is a dollar amount.",
+        "machine.specs.backups": "Backups the size advertises. {days} is 0 (none), 7 or 30.",
+        "machine.rows.change": "A resource before and after the change, like \"20 → 60 GB\". {unit} is GB or vCPU, never translated.",
+        "machine.rows.machine": "A machine size and its disk, like \"Medium, 60 GB\".",
+        "machine.cta.upgrade": "The <amount> tag is replaced by the dollar amount charged today.",
+        "machine.notes.move": "A smaller machine cannot shrink in place: the workspace is copied onto a fresh one at the renewal.",
+        "tiles.home.machine.specsUsed": "{used} and {disk} are gigabytes of disk, {memory} gigabytes of memory, {vcpus} processor cores."
     },
     "credits": "{count, plural, one {# credit} other {# credits}}",
     "plan": {
@@ -102,98 +121,69 @@
         },
         "yourRenewal": "your renewal",
         "status": {
-            "paymentFailed": "Payment failed",
-            "ends": "Ends {date}",
-            "ending": "Ending",
-            "monthlyFrom": "Monthly from {date}",
-            "active": "Active"
-        },
-        "summary": {
-            "monthlyRenews": "Unlimited coworkers · billed monthly · renews {renewal}",
-            "monthlyEnds": "Unlimited coworkers · billed monthly · ends {renewal}",
-            "yearlyRenews": "Unlimited coworkers · billed yearly · renews {renewal}",
-            "yearlyEnds": "Unlimited coworkers · billed yearly · ends {renewal}"
+            "ends": "Ends {date}"
         },
         "success": {
             "done": "Done",
-            "paymentReceivedTitle": "Payment received",
-            "paymentReceivedBody": "Your card is updated and Pro is active again.",
             "backOnTitle": "Pro is back on",
             "backOnBody": "Your plan renews on {date}."
         },
-        "cardUpdated": "Card updated",
         "acceptTerms": "Accept the terms first",
         "pleaseWait": "Please wait",
         "nextInvoice": "Next invoice",
         "overview": {
-            "keepYearlyFailed": "Could not keep your yearly plan",
-            "billed": "Billed",
-            "billedYearly": "Yearly, tax included",
-            "billedMonthly": "Monthly, tax included",
-            "from": "From {date}",
-            "monthlyPrice": "Monthly · {price}",
             "title": "Billing",
-            "update": "Update",
             "invoices": "Invoices",
             "viewAll": "View all",
             "creditUsage": "Credit usage",
-            "creditsLeft": "{credits} left",
-            "keepYearly": "Keep my yearly plan",
-            "switchHint": "Switch the billing to see the new price.",
-            "cancelPlan": "Cancel plan"
+            "creditsLeft": "{credits} left"
+        },
+        "referrals": {
+            "title": "Refer a friend",
+            "pitch": "When a friend subscribes with your link, you both get a month free.",
+            "linkLabel": "Your referral link",
+            "copy": "Copy",
+            "copied": "Copied",
+            "capped": "All {cap} months earned. Your link still gives friends a month.",
+            "freeMonths": "Free months",
+            "monthsOf": "{earned} of {cap}",
+            "progressLabel": "{earned} of {cap} free months earned",
+            "firstPayment": "Applied on your first payment",
+            "friends": "Friends",
+            "empty": "Friends who sign up with your link show up here.",
+            "more": "+{count} more",
+            "loadFailed": "Could not load your referrals.",
+            "status": {
+                "subscribed": "+1 month",
+                "trial": "Trial",
+                "signed_up": "Signed up",
+                "canceled": "Canceled"
+            }
         },
         "change": {
-            "planLabel": "Unlimited coworkers{slots}",
-            "switchScheduledTitle": "Switch scheduled",
-            "switchScheduledBody": "Your yearly plan runs to its end. Monthly billing starts on {date}.",
             "changeScheduledTitle": "Change scheduled",
-            "changeScheduledBody": "You keep {current} until {renewal}, then {next} at {price}.",
-            "planUpdatedTitle": "Plan updated",
-            "planUpdatedBodyMonthly": "{plan}, billed monthly. Your receipt is on its way by email.",
-            "planUpdatedBodyYearly": "{plan}, billed yearly. Your receipt is on its way by email.",
-            "switchToMonthly": "Switch to monthly",
             "changeToSlots": "Change to {count, plural, one {<n></n> {provider} slot} other {<n></n> {provider} slots}}",
             "changeAppSlots": "Change your app slots",
-            "switchToYearly": "Switch to yearly",
-            "proLineMonthly": "Pro · {plan}, monthly",
-            "proLineYearly": "Pro · {plan}, yearly",
-            "unusedTimeMonthly": "Unused time on your monthly plan",
-            "unusedTimeYearly": "Unused time on your yearly plan",
             "dueTodayTaxIncluded": "Due today, tax included",
             "from": "From {date}",
             "until": "Until {date}",
-            "monthlyFrom": "Monthly · <price></price>",
             "keepMyPlan": "Keep my plan",
             "confirmAndPay": "Confirm and pay",
-            "switchOn": "Switch on {date}",
             "scheduleFor": "Schedule for {date}",
-            "billedNowSlots": "Billed now for the new slots. Monthly billing starts on {date}.",
-            "slotsReady": "The new slots are ready as soon as the payment goes through.",
-            "yearlyStarts": "Your yearly plan starts as soon as the payment goes through.",
             "nothingToday": "Nothing is charged today."
         },
         "cancelPending": {
             "endOfPeriod": "the end of your period",
-            "resumeFailed": "Could not resume your plan",
-            "title": "Pro ends on {date}",
-            "body": "Your coworkers keep running until then. After that the workspace pauses and its data is saved for 90 days.",
-            "none": "None",
-            "resume": "Resume Pro",
-            "footnote": "Resuming keeps your plan and bills {price} on {date}."
+            "resumeFailed": "Could not resume your plan"
         },
         "card": {
-            "notSaved": "Your card could not be saved",
-            "title": "Update your card",
-            "save": "Save card",
-            "footnote": "Your next invoices are charged to this card."
+            "notSaved": "Your card could not be saved"
         },
         "pastDue": {
             "declinedOn": "Your {amount} payment on {date} was declined.",
-            "declined": "Your {amount} payment was declined.",
             "lastDeclined": "Your last payment was declined.",
             "paused": "Your workspace is paused and comes back as soon as it goes through.",
             "keepRunning": "Pay it now to keep your workspace running.",
-            "ctaAmount": "Update card and pay {amount}",
             "cta": "Update card and pay"
         },
         "invoices": {
@@ -210,7 +200,7 @@
         "credit": {
             "addedTitle": "Credits added",
             "addedBody": "{count, plural, one {# credit is} other {# credits are}} in your workspace. They never expire, and your coworkers pick up where they stopped.",
-            "title": "Buy Rerun credits",
+            "title": "Buy {brand} credits",
             "eachPack": "Each pack adds {count, plural, one {# credit} other {# credits}} for {price}, paid once. They never expire.",
             "packs": "{count, plural, one {# pack} other {# packs}}",
             "packCredits": "{count, plural, one {# credit} other {# credits}}, never expire",
@@ -223,10 +213,36 @@
             "checkoutFootnote": "You pay on a secure Stripe page, then come back here."
         }
     },
+    "lifetime": {
+        "badge": "Lifetime",
+        "title": "Rerun Lifetime",
+        "subtitle": "Unlimited coworkers · paid once, yours for good",
+        "appsDescription": "Extra superpowers for your coworkers, billed monthly apart from your lifetime deal.",
+        "overview": {
+            "deal": "Lifetime deal",
+            "paidOnce": "Paid once",
+            "apps": "Apps",
+            "aiProviders": "AI providers",
+            "machine": "Machine"
+        },
+        "slots": {
+            "oneOnCheckout": "One slot on the first payment, add more right after",
+            "oneDuringTrial": "One slot per app during the free trial",
+            "slotLine": "{count, plural, one {# {provider} slot} other {# {provider} slots}}",
+            "freeThen": "Free for {days} days, then {price}",
+            "monthlyBill": "Apps, monthly",
+            "billedToday": "Billed today for what is left of the month, then monthly with your other slots.",
+            "freeDuringTrial": "Free until your trial ends, then billed monthly.",
+            "continueToPayment": "Continue to payment",
+            "confirm": "Confirm",
+            "addedTitle": "Slots added",
+            "addedBody": "Connect an account in the app to put them to work.",
+            "scheduledBody": "The slots you gave back stay usable until {date}, then leave your bill."
+        }
+    },
     "apps": {
         "title": "Apps",
         "description": "Extra superpowers for your coworkers, on the same invoice as your plan.",
-        "slotsSuffix": "{count, plural, one { + # {provider} slot} other { + # {provider} slots}}",
         "unit": {
             "monthly": "/mo",
             "yearly": "/yr"
@@ -293,11 +309,6 @@
             "title": "Your plan could not be loaded",
             "description": "Stripe did not answer. Your subscription is untouched, try again in a moment.",
             "retry": "Retry"
-        },
-        "lifetime": {
-            "title": "Lifetime plan",
-            "description": "Paid once, yours for good. Unlimited coworkers and seats, running on your own AI.",
-            "connectAi": "Connect your AI"
         }
     },
     "postPayment": {
@@ -327,7 +338,7 @@
         "fallbackTitle": "your template",
         "readyOne": "You own \"{title}\". Ready to place its coworker?",
         "readyMany": "You own \"{title}\". Ready to place its {count} coworkers?",
-        "needsPlan": "You own \"{title}\". An active Rerun plan is required to install it.",
+        "needsPlan": "You own \"{title}\". An active {brand} plan is required to install it.",
         "finalizing": "Finalizing purchase",
         "close": "Close",
         "placeOne": "Place its coworker",
@@ -401,7 +412,7 @@
                 "footnote": "This ends your free trial today. To pay nothing today, keep your trial: Pro starts on {date} on its own."
             },
             "creditLocked": {
-                "title": "Rerun credits come with Pro",
+                "title": "{brand} credits come with Pro",
                 "titleCoworker": "Keep going with Pro",
                 "subtitle": "Your {trialCredits, number} trial credits are used up. Pro includes {credits, plural, one {# credit} other {# credits}} every month, and you can add more anytime.",
                 "subtitleCoworker": "{coworker} picks up where it stopped.",
@@ -439,6 +450,7 @@
             "trial": "Trial",
             "back": "Back"
         },
+        "pastInvoices": "Past invoices",
         "success": {
             "plan": "Plan",
             "planValue": "Pro · Unlimited coworkers",
@@ -484,8 +496,8 @@
             "updateFailed": "Your plan could not be updated",
             "stillUpdating": "Your plan is still updating",
             "pleaseWait": "Please wait",
-            "freeFor": "Rerun Pro, free for {days} days",
-            "subscribe": "Subscribe to Rerun Pro",
+            "freeFor": "{brand} Pro, free for {days} days",
+            "subscribe": "Subscribe to {brand} Pro",
             "dueToday": "due today",
             "perYear": "per year",
             "perMonth": "per month",
@@ -502,13 +514,20 @@
         "cardOnFile": {
             "back": "Your trial",
             "title": "Start Pro today",
-            "header": "End trial, start Rerun Pro",
+            "header": "End trial, start {brand} Pro",
             "tax": "Tax",
             "taxFromAddress": "Tax, from your address",
             "dueToday": "Due today",
             "change": "Change"
         },
         "cancelTrial": "Cancel trial",
+        "referral": {
+            "trial": "Trial",
+            "trialValue": "{days, plural, one {# day free} other {# days free}}",
+            "invitedBy": "Invited by {name}",
+            "invitedByFriend": "Invited by a friend",
+            "secondMonthFree": "2nd month free"
+        },
         "trial": {
             "title": "Your free trial",
             "included": "Included",
@@ -552,11 +571,16 @@
                 "agents": "<b>Unlimited coworkers</b> at work",
                 "teammates": "Invite <b>all your teammates</b>",
                 "credit": "<b>{credits, plural, one {# credit} other {# credits}} of AI usage</b> a month"
+            },
+            "lifetime": {
+                "ownAi": "Runs on <b>your own AI</b>",
+                "credit": "<b>{brand} credits</b> when you need them"
             }
         },
         "plan": {
             "title": "Pro plan",
             "freeTrialLine": "Free trial, then unlimited coworkers",
+            "freeTrialShort": "Free trial",
             "unlimited": "Unlimited coworkers",
             "billedYearly": "billed <amount></amount> yearly",
             "billedMonthly": "billed monthly",
@@ -573,7 +597,14 @@
             "remove": "Remove promo code"
         },
         "backToPlan": "Plan",
-        "terms": "I agree to the <terms>Terms</terms> and ask Rerun to start right away. If I am a consumer, my right of withdrawal ends once the service has started."
+        "terms": "I agree to the <terms>Terms</terms> and ask Rerun to start right away. If I am a consumer, my right of withdrawal ends once the service has started.",
+        "lifetime": {
+            "title": "Lifetime deal",
+            "line": "Unlimited coworkers · paid once",
+            "paidOnce": "Paid once",
+            "forGood": "yours for good"
+        },
+        "included": "What's included ({count})"
     },
     "stripe": {
         "orPayWithCard": "or pay with card",
@@ -654,7 +685,7 @@
         "reason": {
             "field": "What made you decide to leave?",
             "placeholder": "A sentence is plenty",
-            "comebackField": "Will you use Rerun again?",
+            "comebackField": "Will you use {brand} again?",
             "missingComment": "Tell us in a few words why you are leaving",
             "missingComeback": "Tell us if you'll be back",
             "required": "Tell us in a few words why you are leaving.",
@@ -698,7 +729,7 @@
             "runsThisMonth": "Runs this month",
             "agents": "{count, plural, one {# agent} other {# agents}}",
             "agentsCaption": "set up, connected and working",
-            "creditsCaption": "Rerun credits left",
+            "creditsCaption": "{brand} credits left",
             "runsSoFar": "Runs so far",
             "schedules": "Schedules"
         },
@@ -733,8 +764,8 @@
     },
     "usage": {
         "card": {
-            "title": "Rerun credits",
-            "subtitle": "Spent by your coworkers on Rerun models and paid data",
+            "title": "{brand} credits",
+            "subtitle": "Spent by your coworkers on {brand} models and paid data",
             "addCredits": "Add credits",
             "startProNow": "Start Pro now",
             "usedTrial": "Used · trial credits",
@@ -746,14 +777,14 @@
         "outOfCredits": {
             "trialTitle": "You're out of trial credits",
             "title": "You're out of credits",
-            "trialDescription": "Your coworkers can't use Rerun models or paid data. Pro comes with {count, plural, one {# credit} other {# credits}} every month.",
-            "description": "Your coworkers can't use Rerun models or paid data.",
-            "descriptionUntil": "Your coworkers can't use Rerun models or paid data until {date}."
+            "trialDescription": "Your coworkers can't use {brand} models or paid data. Pro comes with {count, plural, one {# credit} other {# credits}} every month.",
+            "description": "Your coworkers can't use {brand} models or paid data.",
+            "descriptionUntil": "Your coworkers can't use {brand} models or paid data until {date}."
         },
         "switch": {
             "label": "Allow spending",
-            "on": "Coworkers can use Rerun models and paid data.",
-            "off": "Paused. Coworkers can't use Rerun models or paid data."
+            "on": "Coworkers can use {brand} models and paid data.",
+            "off": "Paused. Coworkers can't use {brand} models or paid data."
         },
         "kind": {
             "ai": "AI models",
@@ -841,11 +872,6 @@
                     "volume": "Keyword volume checks",
                     "ideas": "Keyword idea lists",
                     "trends": "Trend charts"
-                }
-            },
-            "ai-search": {
-                "perplexity": {
-                    "answer": "Perplexity answers"
                 }
             },
             "web": {
@@ -950,6 +976,18 @@
                 "post": {
                     "detail": "Reddit posts"
                 }
+            },
+            "video": {
+                "generate": "Seconds of video",
+                "sound": {
+                    "generate": "Seconds of video with sound"
+                }
+            },
+            "music": {
+                "generate": "Music tracks"
+            },
+            "image": {
+                "generate": "Images"
             }
         }
     },
@@ -967,7 +1005,7 @@
             "noTrialCreditsLeft": "No trial credits left",
             "outOfCredits": "Out of credits",
             "left": "{figure} left",
-            "ariaUsed": "Rerun credits used"
+            "ariaUsed": "{brand} credits used"
         }
     },
     "creditsBar": {
@@ -986,5 +1024,414 @@
     "startPlan": {
         "trialFailed": "Could not start your trial",
         "trialStarted": "Trial started"
+    },
+    "tiles": {
+        "pages": {
+            "billing": "Billing",
+            "home": {
+                "title": "Billing",
+                "renews": "{brand} Pro · renews {date}",
+                "ends": "{brand} Pro · ends {date}",
+                "declined": "{brand} Pro · payment declined",
+                "trial": "Free trial · {count, plural, one {# day left} other {# days left}}"
+            },
+            "plan": {
+                "title": "Manage plan",
+                "description": "How you are billed, and what Pro includes.",
+                "trialTitle": "Start {brand} Pro",
+                "trialDescription": "End the trial today and keep everything you set up."
+            },
+            "credits": {
+                "title": "{brand} credits",
+                "description": "They pay for the {brand} models and paid data.",
+                "trialDescription": "Trial credits carry over once Pro starts."
+            },
+            "usage": {
+                "title": "Credit usage",
+                "description": "What your coworkers spent, and on what."
+            },
+            "machine": {
+                "title": "Machine",
+                "description": "One machine for the workspace, shared by every coworker."
+            },
+            "apps": {
+                "title": "Paid apps",
+                "description": "One slot per account your coworkers use."
+            },
+            "payment": {
+                "title": "Payment",
+                "description": "The card we charge, and what goes on your invoices."
+            },
+            "card": {
+                "replaceTitle": "Replace card",
+                "addTitle": "Add a card",
+                "payTitle": "Update card and pay",
+                "description": "Secured by Stripe. {brand} never sees your card."
+            },
+            "business": {
+                "title": "Business details",
+                "description": "Printed on every invoice from now on."
+            },
+            "invoices": {
+                "title": "Invoices",
+                "description": "Every charge, ready to download."
+            },
+            "referral": {
+                "title": "Refer a friend",
+                "description": "A friend pays for Pro, you both get a month free."
+            },
+            "cancel": {
+                "title": "Cancel {brand} Pro",
+                "trialTitle": "Cancel trial",
+                "description": "Here is what happens next."
+            }
+        },
+        "card": {
+            "number": "{network} •••• {last4}",
+            "expires": "Expires {date}",
+            "none": "No card on file"
+        },
+        "home": {
+            "notice": {
+                "lowTitle": "Only {count, plural, one {# credit} other {# credits}} left.",
+                "lowBody": "Coworkers on the {brand} models stop at zero.",
+                "addCredits": "Add credits",
+                "endsTitle": "Your plan ends on {date}.",
+                "trialEndsTitle": "Your trial ends on {date}.",
+                "endsBody": "Then the workspace pauses, saved for {days} days.",
+                "resumePro": "Resume Pro",
+                "resumeTrial": "Resume trial",
+                "trialResumedTitle": "Trial resumed",
+                "trialResumedBody": "Pro starts on its own on {date}.",
+                "trialTitle": "{amount} on {date}, nothing before.",
+                "trialBody": "We email you the day before."
+            },
+            "plan": {
+                "name": "{brand} Pro",
+                "manage": "Manage plan",
+                "startPro": "Start Pro now",
+                "badge": {
+                    "monthly": "Monthly",
+                    "yearly": "Yearly",
+                    "trial": "Trial",
+                    "declined": "Payment declined",
+                    "ends": "Ends {date}",
+                    "monthlyFrom": "Monthly from {date}"
+                },
+                "monthlyRenews": "{amount} a month · renews {date}",
+                "monthlyEnds": "{amount} a month · ends {date}",
+                "yearlyRenews": "{amount} a year · renews {date}",
+                "yearlyEnds": "{amount} a year · ends {date}",
+                "trialLine": "Free until {date}, then {amount} a month"
+            },
+            "credits": {
+                "title": "{brand} credits",
+                "add": "Add credits",
+                "seeUsage": "See usage",
+                "details": "Details",
+                "leftLabel": "Credits left",
+                "month": "{month} of {total} this month",
+                "monthAndPacks": "{month} of {total} this month · {packs} from packs",
+                "trialLine": "Trial credits, carried over once Pro starts",
+                "locked": {
+                    "pastDue": "Pay the declined invoice first.",
+                    "canceling": "Resume Pro to add credits."
+                }
+            },
+            "machine": {
+                "title": "Machine",
+                "change": "Change size",
+                "startPro": "Start Pro now",
+                "trialReason": "Machine sizes come with Pro. Start Pro now to pick one.",
+                "locked": {
+                    "pastDue": "Pay the declined invoice first.",
+                    "canceling": "Resume Pro to change the machine."
+                },
+                "from": "{size} from {date}",
+                "usage": {
+                    "disk": "Disk",
+                    "memory": "Memory",
+                    "cpu": "CPU",
+                    "used": "{used} of {total} GB",
+                    "total": "{total} GB",
+                    "vcpus": "{count} vCPU"
+                }
+            },
+            "apps": {
+                "title": "Paid apps",
+                "manage": "Manage slots",
+                "off": "Off",
+                "slots": "{count} · {amount}"
+            },
+            "payment": {
+                "title": "Payment",
+                "update": "Update",
+                "add": "Add card",
+                "noCard": "No card yet"
+            },
+            "history": "History",
+            "allInvoices": "All invoices",
+            "noInvoice": "No invoice yet.",
+            "noInvoiceTrial": "No invoice yet. The first one comes when Pro starts.",
+            "refer": "Refer a friend",
+            "referEarned": "Refer a friend · {count, plural, one {# month earned} other {# months earned}}",
+            "cancelPlan": "Cancel plan",
+            "cancelTrial": "Cancel trial"
+        },
+        "plan": {
+            "name": "{brand} Pro",
+            "billedMonthly": "Billed every month",
+            "billedYearly": "Billed <amount></amount> a year",
+            "perMonth": "<amount></amount><unit> / month</unit>",
+            "included": {
+                "coworkers": "Unlimited coworkers and seats",
+                "machine": "Your own private machine",
+                "credits": "{credits} {brand} credits every month",
+                "apps": "Every app of the library, your own AI or ours",
+                "api": "The {brand} API, unlimited runs"
+            },
+            "yearlySaves": "Yearly billing saves {amount} a year on the plan. App slots keep their price.",
+            "proMonthly": "{brand} Pro, monthly",
+            "proYearly": "{brand} Pro, yearly",
+            "appLine": "{app} × {count}",
+            "unusedMonth": "Unused part of this period",
+            "dueToday": "Due today, tax included",
+            "startPro": "End trial & start Pro now",
+            "switchYearly": "Switch to yearly",
+            "keepTrial": "Or keep the trial: Pro starts on its own on {date}.",
+            "yearStartsToday": "Your year starts today. The unused part of this period is taken off.",
+            "acceptTerms": "Accept the terms first",
+            "until": "Until {date}",
+            "from": "From {date}",
+            "yearlyAt": "Yearly · {amount}",
+            "monthlyAt": "{amount} a month",
+            "switchOn": "Switch on {date}",
+            "nothingToday": "Nothing to pay today. Your paid year runs to its end.",
+            "pendingSwitch": "Your billing turns monthly on {date}.",
+            "keepYearly": "Keep yearly billing",
+            "yourRenewal": "your renewal",
+            "locked": {
+                "pastDue": "Pay the declined invoice before you change your billing.",
+                "canceling": "Resume Pro before you change your billing."
+            },
+            "success": {
+                "proTitle": "Welcome to Pro",
+                "proBody": "Your trial ended and Pro starts today. Switched-off coworkers come back on.",
+                "yearlyTitle": "You are on yearly billing",
+                "yearlyBody": "Your year starts today and renews on {date}.",
+                "monthlyTitle": "Monthly from {date}",
+                "monthlyBody": "Your yearly plan runs to its end, then billing turns monthly.",
+                "keptYearlyTitle": "You stay on yearly billing",
+                "keptYearlyBody": "Your plan renews on {date}, yearly."
+            }
+        },
+        "credits": {
+            "leftLabel": "Credits left",
+            "ownAi": "Coworkers on your own AI spend none.",
+            "thisMonth": "This month",
+            "thisMonthResets": "This month, resets {date}",
+            "monthOf": "{left} of {total}",
+            "fromPacks": "From packs, never expire",
+            "packs": "Credit packs",
+            "packLine": "{count, plural, one {# credit} other {# credits}} for {price}, paid once",
+            "lessAria": "One pack less",
+            "moreAria": "One pack more",
+            "addsCredits": "+<n></n> {count, plural, one {credit} other {credits}}",
+            "seeUsage": "See usage",
+            "pay": "Pay <amount></amount>",
+            "payOnStripe": "Pay on Stripe",
+            "chargedOnce": "Charged once. The credits land right away.",
+            "checkoutFootnote": "You pay on a secure Stripe page, then come back here.",
+            "acceptTerms": "Accept the terms first",
+            "trialLeft": "Trial credits left, of {trial}. Pro adds {monthly} more every month.",
+            "packsAfterTrial": "Credit packs open once Pro starts.",
+            "startPro": "Start Pro now",
+            "locked": {
+                "pastDue": "Pay the declined invoice first.",
+                "canceling": "Resume Pro to add credits."
+            },
+            "success": {
+                "title": "{count, plural, one {# credit added} other {# credits added}}",
+                "body": "You now have {count, plural, one {# credit} other {# credits}}.",
+                "chargedTo": "Charged to {card}"
+            }
+        },
+        "usage": {
+            "lastDays": "Last {count, plural, one {day} other {# days}} · {credits} credits",
+            "byCoworker": "By coworker",
+            "empty": "Nothing spent yet this period."
+        },
+        "apps": {
+            "inUse": "{used} of {count, plural, one {# slot} other {# slots}} in use",
+            "noSlotMonthly": "No slot · {price} a month",
+            "noSlotYearly": "No slot · {price} a year",
+            "freeUntil": "One slot free until {date}",
+            "lessAria": "One {app} slot less",
+            "moreAria": "One {app} slot more",
+            "loading": "Checking the accounts in use…",
+            "disconnectFirst": "Disconnect a {app} account first.",
+            "trialOneSlot": "The trial runs one slot. Start Pro for more.",
+            "trialKeepsSlot": "Your trial slot stays until Pro starts.",
+            "connectHint": "Connect accounts from the app itself: each one fills a slot.",
+            "cantRemoveUsed": "A slot with an account in it can't be removed: disconnect the account first.",
+            "addedLine": "{app}, +{count, plural, one {# slot} other {# slots}}",
+            "removedLine": "{app}, -{count, plural, one {# slot} other {# slots}}",
+            "newTotal": "New total",
+            "dueToday": "Due today, for the rest of the period",
+            "dueTodayTrial": "Due today, during the trial",
+            "removedNote": "A removed slot stays on your plan until {date}.",
+            "addAndPay": "Add {count, plural, one {# slot} other {# slots}} · pay <amount></amount>",
+            "save": "Save",
+            "acceptTerms": "Accept the terms first",
+            "yourRenewal": "your renewal",
+            "locked": {
+                "pastDue": "Pay the declined invoice before you change your slots.",
+                "canceling": "Resume Pro before you change your slots."
+            },
+            "success": {
+                "title": "Slots updated",
+                "addedBody": "Connect the new account from the app to put the slot to work.",
+                "removedBody": "The slot leaves your plan on {date}."
+            }
+        },
+        "payment": {
+            "card": "Card",
+            "replace": "Replace",
+            "add": "Add",
+            "everyCharge": "Every charge goes to this card.",
+            "onInvoices": "On your invoices",
+            "edit": "Edit",
+            "company": "Company",
+            "country": "Country",
+            "taxId": "VAT number or tax ID",
+            "saveCard": "Save card",
+            "saveAndPay": "Save card and pay {amount}",
+            "cardFootnote": "Your next invoices are charged to this card.",
+            "invoiceOf": "{date} invoice",
+            "success": {
+                "cardTitle": "Card saved",
+                "cardBody": "Your next charges go to this card.",
+                "paidTitle": "Payment received",
+                "paidBody": "Your workspace is back to normal.",
+                "detailsTitle": "Details saved",
+                "numberRemovedTitle": "Number removed",
+                "detailsBody": "Your next invoices carry them."
+            }
+        },
+        "invoice": {
+            "plan": "{brand} Pro",
+            "machine": "{size} machine",
+            "storage": "{count, plural, one {Storage pack} other {Storage packs × #}}",
+            "appSlots": "{count, plural, one {{app}} other {{app} × #}}",
+            "creditPacks": "{count, plural, one {Credit pack} other {Credit packs × #}}",
+            "prorated": "{items} (prorated)",
+            "other": "Invoice",
+            "paid": "Paid",
+            "unpaid": "Unpaid",
+            "download": "Download invoice"
+        },
+        "invoices": {
+            "empty": "No invoice yet.",
+            "emptyTrial": "No invoice yet. The first one comes when Pro starts."
+        },
+        "referral": {
+            "monthsEarned": "Free months earned",
+            "takenOff": "Taken off your next Pro invoice."
+        },
+        "cancel": {
+            "periodEnd": "the end of your period",
+            "trial": {
+                "nothingCharged": "Nothing is charged.",
+                "keepRunning": "Your coworkers keep running until the trial ends, in {count, plural, one {# day} other {# days}}.",
+                "saved": "Then the workspace pauses and is saved for {days} days."
+            },
+            "paid": {
+                "keepRunning": "Your coworkers keep running until {date}.",
+                "pauses": "Then schedules stop and the workspace pauses.",
+                "saved": "Coworkers, memories, skills and files are saved for {days} days.",
+                "restart": "Restart Pro any time to pick up where you left."
+            },
+            "keep": "Keep my plan",
+            "cancelPlan": "Cancel plan",
+            "cancelTrial": "Cancel trial"
+        }
+    },
+    "onboardingTrial": {
+        "addCardFree": "Add a card, {amount} today",
+        "addCard": "Add a card"
+    },
+    "machine": {
+        "sizes": {
+            "small": "Small",
+            "medium": "Medium",
+            "large": "Large"
+        },
+        "current": "Current",
+        "included": "Included",
+        "extraMonthly": "+{amount} / month",
+        "extraYearly": "+{amount} / month, billed yearly",
+        "specs": {
+            "disk": "{gb} GB storage",
+            "memory": "{gb} GB memory",
+            "vcpus": "{count} vCPU",
+            "backups": "{days, plural, =0 {No backups} one {# day of backups} other {# days of backups}}"
+        },
+        "storage": {
+            "title": "Extra storage",
+            "line": "+{gb} GB for {amount} a month each",
+            "less": "One storage pack fewer",
+            "more": "One more storage pack",
+            "max": "{count} packs at most."
+        },
+        "trialReason": "Machine sizes come with Pro. Start Pro now to pick one.",
+        "lifetimeTrialReason": "Your app trial is still running. Pick a machine size once it ends.",
+        "startPro": "Start Pro now",
+        "locked": {
+            "pastDue": "Pay the declined invoice first.",
+            "canceling": "Resume Pro to change the machine."
+        },
+        "yourRenewal": "your renewal",
+        "tooFull": "Your machine holds {used} GB, too much for {size} GB.",
+        "acceptTerms": "Accept the terms first",
+        "nothingToday": "Nothing to pay today.",
+        "rows": {
+            "storage": "Storage",
+            "memory": "Memory",
+            "processor": "Processor",
+            "change": "{from} → {to} {unit}",
+            "dueToday": "Due today",
+            "until": "Until {date}",
+            "from": "From {date}",
+            "machine": "{size}, {disk} GB",
+            "monthly": "Every month",
+            "perMonth": "{amount} a month"
+        },
+        "notes": {
+            "restart": "Your machine restarts once, under a minute, as soon as no coworker is running. Files, coworkers and chats stay as they are.",
+            "diskLive": "The disk grows in place. Nothing restarts.",
+            "partLater": "What you give back stays until {date}.",
+            "move": "On {date} your workspace moves to a fresh machine of that size: a few minutes offline, and everything comes with it.",
+            "pending": "Your machine goes to {size} with {disk} GB on {date}. Pick the size you have today to keep it.",
+            "resizing": "Your machine is being resized. It is ready in a few minutes.",
+            "diskUsed": "Disk {used} of {total} GB used. A larger machine gives more room for files and more coworkers at once.",
+            "lifetimeCheckout": "Billed every month with your app slots, from today.",
+            "lifetimeProrated": "Billed today for the rest of the month, then every month with your app slots."
+        },
+        "cta": {
+            "upgrade": "Upgrade · pay <amount></amount>",
+            "upgradePlain": "Upgrade",
+            "keep": "Keep {size}",
+            "switchOn": "Switch on {date}",
+            "subscribe": "Subscribe · {amount} a month"
+        },
+        "success": {
+            "upTitle": "{size} machine on its way",
+            "upBody": "Your machine grows in the next few minutes.",
+            "keptTitle": "{size} machine kept",
+            "keptBody": "Nothing changes on your bill.",
+            "downTitle": "{size} machine from {date}",
+            "downBody": "You keep the larger machine until then."
+        },
+        "lifetimeTitle": "Machine"
     }
 }

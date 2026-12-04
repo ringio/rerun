@@ -1,4 +1,4 @@
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { chromium, type BrowserContext, type Page, type Response as PageResponse } from 'patchright'
 import { tool, type ToolSet } from 'ai'
@@ -9,11 +9,13 @@ import { detectBotWall, type BotWall } from '../bot-wall.js'
 import { holdDisplay, type DisplayHold } from '../virtual-display.js'
 import { offersTakeover } from './hitl.js'
 import { browserProfileDir } from '../../config/paths.js'
+import { memoryIsFull } from '../../runtime/resources/monitor.js'
+import { writeFileAtomic } from '../../lib/atomic-write.js'
 import { withKeyedLock } from '../../lib/lock.js'
-import { NonPublicHostError, assertPublicUrl, isHttpUrl, resolvesToPublicAddresses } from '../../lib/public-fetch.js'
-import { PUBLIC_HTTP_URL_MESSAGE, publicHttpUrl } from '../url.js'
+import { NonPublicHostError, isHttpUrl, resolvesToPublicAddresses } from '../../lib/public-fetch.js'
+import { assertOpenableUrl, isLoopbackSpelling, publicHttpUrl } from '../url.js'
 import type { RunContext } from '../../runtime/context.js'
-import { joinableBrowser } from '../../desktop/takeover.js'
+import { holdOpenBrowser, joinableBrowser } from '../../desktop/takeover.js'
 import { savePage } from './page-file.js'
 
 const TEXT_LIMIT = 50_000
@@ -29,6 +31,12 @@ const PROFILE_LOCK_FILES = ['SingletonLock', 'SingletonCookie', 'SingletonSocket
 // agent's profile by tens of MB on boxes whose disk is already short.
 const PROFILE_CACHE_DIRS = ['Default/Cache', 'Default/Code Cache', 'Default/GPUCache', 'Default/DawnWebGPUCache', 'Default/DawnGraphiteCache', 'Default/Service Worker/CacheStorage', 'BrowserMetrics']
 const PROFILE_IN_USE = /ProcessSingleton|profile appears to be in use/i
+// A Chromium window no longer falls back to software WebGL by itself (headless still does), and patchright
+// adds this switch on macOS only: on a box without a GPU, Figma and every WebGL app refused to open (RER-514).
+const SOFTWARE_WEBGL_ARG = '--enable-unsafe-swiftshader'
+// Served by an extension installed in the profile, never by the network: a web page only reaches the
+// files that extension exposes to it, as in any Chrome. Aborting them left the extension blank (RER-633).
+const EXTENSION_SCHEME = 'chrome-extension:'
 
 const CONSENT_SELECTORS = [
     '#L2AGLb',
@@ -44,9 +52,30 @@ const CONSENT_BUTTON_NAME = /^(accept all|accept|allow all|i agree|agree|tout ac
 type LaunchOptions = NonNullable<Parameters<typeof chromium.launchPersistentContext>[1]>
 type RouteHandler = Parameters<BrowserContext['route']>[1]
 type ContextGuards = { blockHeavyResources?: boolean }
+type PageRequest = ReturnType<Parameters<RouteHandler>[0]['request']>
+
+function requestingPage(request: PageRequest): { url: string; isMainFrame: boolean } | null {
+    try {
+        const frame = request.frame()
+        return { url: frame.url(), isMainFrame: frame.parentFrame() === null }
+    } catch {
+        return null
+    }
+}
+
+// An app running on the machine, opened in the tab, or anything that app asks for itself. A page
+// from the internet does not reach it with a fetch, an asset, a frame or a POST. It can still send
+// the tab there with a GET (a link, a script, a GET form): the route cannot tell it from the address bar.
+// The first request of a tab just opened (target="_blank", window.open) has no frame yet.
+function reachesLoopbackOnItsOwn(request: PageRequest): boolean {
+    const page = requestingPage(request)
+    if (!page) return request.isNavigationRequest() && request.method() === 'GET'
+    return isLoopbackSpelling(page.url) || (page.isMainFrame && request.isNavigationRequest() && request.method() === 'GET')
+}
 
 // Every request of the context, main document, redirect hop, sub-frame or asset, goes to a public
 // host over http(s), judged by where its name resolves. One verdict per hostname for the life of the context.
+// The apps of the machine itself are the exception: see reachesLoopbackOnItsOwn.
 export function publicRequestsOnly({ blockHeavyResources = false }: ContextGuards = {}): RouteHandler {
     const verdicts = new Map<string, Promise<boolean>>()
     const allowed = (hostname: string): Promise<boolean> => {
@@ -59,7 +88,10 @@ export function publicRequestsOnly({ blockHeavyResources = false }: ContextGuard
     return async route => {
         const request = route.request()
         const url = request.url()
-        if (!isHttpUrl(url) || !(await allowed(new URL(url).hostname))) return route.abort('blockedbyclient')
+        if (url.startsWith(EXTENSION_SCHEME)) return route.continue()
+        if (!isHttpUrl(url)) return route.abort('blockedbyclient')
+        const reachable = isLoopbackSpelling(url) ? reachesLoopbackOnItsOwn(request) : await allowed(new URL(url).hostname)
+        if (!reachable) return route.abort('blockedbyclient')
         if (blockHeavyResources && BLOCKED_RESOURCE_TYPES.has(request.resourceType())) return route.abort()
         return route.continue()
     }
@@ -77,14 +109,33 @@ async function launchPersistentContext(profileDir: string, options: LaunchOption
     }
 }
 
+// Chromium keeps a page zoom per site in the profile. A coworker never zooms a page on purpose: a zoom
+// comes from a person who pinched or Ctrl+scrolled during a takeover, and it pushed a site's sign-in
+// button off the screen for every visit that followed (RER-324). Each launch starts at 100%.
+async function clearPageZoom(profileDir: string): Promise<void> {
+    const file = resolve(profileDir, 'Default/Preferences')
+    let preferences: { partition?: unknown } | null
+    try {
+        preferences = JSON.parse(await readFile(file, 'utf8'))
+    } catch {
+        return
+    }
+    const partition = preferences?.partition
+    if (typeof partition !== 'object' || partition === null || !('per_host_zoom_levels' in partition)) return
+    delete partition.per_host_zoom_levels
+    await writeFileAtomic(file, JSON.stringify(preferences))
+}
+
 export async function launchContext(profileDir: string, display: string | null, extra: LaunchOptions = {}, guards: ContextGuards = {}): Promise<BrowserContext> {
     const options: LaunchOptions = {
         channel: 'chromium',
         headless: !display,
-        ...(display ? { env: { ...process.env, DISPLAY: display } } : {}),
         ...extra,
+        env: { ...process.env, ...(display ? { DISPLAY: display } : {}), ...extra.env },
+        args: [SOFTWARE_WEBGL_ARG, ...(extra.args ?? [])],
     }
     await mkdir(profileDir, { recursive: true })
+    await clearPageZoom(profileDir)
     const context = await launchPersistentContext(profileDir, options)
     await context.route('**/*', publicRequestsOnly(guards))
     return context
@@ -187,7 +238,7 @@ async function readPage(ctx: RunContext, page: Page, { url, screenshotPath, link
 }
 
 const navigationFailed = (e: unknown): HostAttempt => ({ text: `Navigation failed: ${(e as Error).message}`, failed: true })
-const navigationRefused = (e: NonPublicHostError, url: string): HostAttempt => ({ text: `Navigation refused: ${e.message} (${url}), ${PUBLIC_HTTP_URL_MESSAGE}.`, failed: false })
+const navigationRefused = (e: NonPublicHostError, url: string): HostAttempt => ({ text: `Navigation refused: ${e.message} (${url}), only http and https URLs on public hosts or on this machine (127.0.0.1, localhost) are accepted.`, failed: false })
 
 const originOf = (url: string): string | null => (URL.canParse(url) ? new URL(url).origin : null)
 const withoutHash = (url: string): string => Object.assign(new URL(url), { hash: '' }).href
@@ -206,12 +257,14 @@ async function readInOpenBrowser(ctx: RunContext, context: BrowserContext, visit
     }
 }
 
+export const MEMORY_FULL_BROWSER = 'No browser opened: the memory of the machine is full. Use web_fetch for this page, or wait for a running command or another browser to finish, then try again.'
+
 export function browserTools(ctx: RunContext): ToolSet {
     const id = ctx.agent.id
     const breaker = ctx.hostBreaker ?? new HostBreaker()
     return {
         browser_navigate: tool({
-            description: 'Open a URL in a real Chromium browser, wait for it to render (including JavaScript and bot-protection challenges, cookie banners accepted), and return the visible text, plus the links on the page when you ask for them. Cookies persist between your calls. Use this instead of web_fetch for pages that need JS to load or that block simple requests. Optionally save a screenshot into your workspace to inspect later with vision_analyze.',
+            description: 'Open a URL in a real Chromium browser, wait for it to render (including JavaScript and bot-protection challenges, cookie banners accepted), and return the visible text, plus the links on the page when you ask for them. Cookies persist between your calls. Use this instead of web_fetch for pages that need JS to load or that block simple requests. It also opens a web app you run on this machine (http://127.0.0.1:<port>, http://localhost:<port>), to check it works. Optionally save a screenshot into your workspace to inspect later with vision_analyze.',
             inputSchema: z.object({
                 url: publicHttpUrl,
                 screenshotPath: z.string().optional().describe('Workspace-relative path to save a full-page PNG screenshot'),
@@ -222,7 +275,7 @@ export function browserTools(ctx: RunContext): ToolSet {
                 const host = hostOf(visit.url)
                 return withHostBreaker(breaker, host ? [host] : [], async (): Promise<HostAttempt> => {
                     try {
-                        await assertPublicUrl(visit.url)
+                        await assertOpenableUrl(visit.url)
                     } catch (e) {
                         if (e instanceof NonPublicHostError) return navigationRefused(e, visit.url)
                         throw e
@@ -231,13 +284,23 @@ export function browserTools(ctx: RunContext): ToolSet {
                     // taken before a session opening right now can take it and be missed.
                     const joining = joinableBrowser(id)
                     const open = joining && (await joining)
-                    if (open) return readInOpenBrowser(ctx, open, visit)
+                    if (open) {
+                        // Held for the read: a window kept for the next turn could otherwise close under it.
+                        const release = holdOpenBrowser(id)
+                        try {
+                            return await readInOpenBrowser(ctx, open, visit)
+                        } finally {
+                            release()
+                        }
+                    }
+                    // A new browser on a machine whose memory is full would be the first thing the kernel kills.
+                    if (memoryIsFull()) return { text: MEMORY_FULL_BROWSER, failed: null }
                     return withKeyedLock(`browser:${id}`, async (): Promise<HostAttempt> => {
                         let context: BrowserContext | undefined
                         let screen: DisplayHold | undefined
                         try {
                             screen = await holdDisplay(id)
-                            context = await launchContext(browserProfileDir(id), screen.display, {}, { blockHeavyResources: !visit.screenshotPath })
+                            context = await launchContext(browserProfileDir(id), screen.display, { env: { RERUN_AGENT_ID: id, RERUN_RUN_CLASS: ctx.unattended ? 'background' : 'interactive' } }, { blockHeavyResources: !visit.screenshotPath })
                             return await readPage(ctx, context.pages()[0] ?? (await context.newPage()), visit)
                         } catch (e) {
                             return navigationFailed(e)

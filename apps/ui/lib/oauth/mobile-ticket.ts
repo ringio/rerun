@@ -1,5 +1,5 @@
 import type { DesktopShellChannel } from '@rerun/contracts'
-import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto'
 
 // The in-app browser carries neither the bearer token nor a Supabase session, so the sign-in entry
 // point authenticates with a capability instead: signed, two minutes, and scoped to one agent and
@@ -7,8 +7,9 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 // app claims with its own bearer afterwards, so a leaked ticket can only open a sign-in the user was
 // already being shown. `jti` names that row: a ticket is spent the moment its sign-in starts.
 // The service is either an account of a catalog app (`key`, its registry key: the bare slug or
-// `<slug>@<instanceId>`) or a server registered outside the catalog (`server`, its engine name).
-type ConnectSubject = { key: string; server?: undefined } | { server: string; key?: undefined }
+// `<slug>@<instanceId>`) or a server registered outside the catalog (`server`, its engine name), or
+// an entry of the workspace's Vault (`vaultItem`, with an empty `agentId`), which no coworker may hold yet.
+type ConnectSubject = { key: string; server?: undefined; vaultItem?: undefined } | { server: string; key?: undefined; vaultItem?: undefined } | { vaultItem: string; key?: undefined; server?: undefined }
 // `desktop` is the channel of the desktop app that asked, whose URL scheme the sign-in returns to;
 // absent, it returns to the iOS app.
 export type ConnectTicket = { kind: 'ticket'; jti: string; agentId: string; workspaceId: number; userId: string; exp: number; desktop?: DesktopShellChannel } & ConnectSubject
@@ -16,7 +17,7 @@ export type ConnectTicket = { kind: 'ticket'; jti: string; agentId: string; work
 // What the callback authorizes itself with, for the same reason: it runs in that session-less
 // browser too. It rides in the OAuth context cookie, which the browser holds, hence the signature.
 // It names the same row as the ticket, where the callback leaves what the provider handed over.
-export type CallbackGrant = { kind: 'grant'; jti: string; agentId: string; workspaceId: number; userId: string; exp: number; desktop?: DesktopShellChannel }
+export type CallbackGrant = { kind: 'grant'; jti: string; agentId: string; vaultItem?: string; workspaceId: number; userId: string; exp: number; desktop?: DesktopShellChannel }
 
 const TICKET_TTL_MS = 120_000
 // The provider's own screens (password, 2FA) sit between start and callback, so the grant lives
@@ -49,6 +50,40 @@ export function open<T extends { exp: number }>(raw: string | null | undefined, 
     return claims
 }
 
+// A ticket whose claims must not be read by whoever carries it: a device code is enough, before the
+// person approves, for anyone holding it to take the sign-in. Encrypted and authenticated with a key
+// of its own derived from the same secret, so it never opens as a signed ticket, nor one as it.
+const GCM_IV_BYTES = 12
+// Node takes a shorter tag than it writes unless told the length, and a 4-byte tag falls to guessing.
+const GCM_TAG_BYTES = 16
+
+function privateKey(): Buffer {
+    return createHash('sha256').update(`private-ticket:${secret()}`).digest()
+}
+
+export function sealPrivate(claims: Record<string, unknown>, ttlMs: number): string {
+    const iv = randomBytes(GCM_IV_BYTES)
+    const cipher = createCipheriv('aes-256-gcm', privateKey(), iv, { authTagLength: GCM_TAG_BYTES })
+    const body = Buffer.concat([cipher.update(JSON.stringify({ ...claims, exp: Date.now() + ttlMs }), 'utf8'), cipher.final()])
+    return [iv, cipher.getAuthTag(), body].map(part => part.toString('base64url')).join('.')
+}
+
+export function openPrivate<T extends { exp: number }>(raw: string | null | undefined, label: string): T {
+    if (!raw) throw new Error(`Missing ${label}`)
+    const [iv, tag, body] = raw.split('.').map(part => Buffer.from(part, 'base64url'))
+    if (iv?.length !== GCM_IV_BYTES || tag?.length !== GCM_TAG_BYTES || !body?.length) throw new Error(`Invalid ${label}`)
+    let claims: T
+    try {
+        const decipher = createDecipheriv('aes-256-gcm', privateKey(), iv, { authTagLength: GCM_TAG_BYTES })
+        decipher.setAuthTag(tag)
+        claims = JSON.parse(Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8')) as T
+    } catch {
+        throw new Error(`Invalid ${label}`)
+    }
+    if (claims.exp < Date.now()) throw new Error('Sign-in expired, please retry')
+    return claims
+}
+
 export function mintConnectTicket(ticket: { agentId: string; workspaceId: number; userId: string; desktop?: DesktopShellChannel } & ConnectSubject): string {
     return seal({ ...ticket, kind: 'ticket', jti: randomBytes(16).toString('base64url') }, TICKET_TTL_MS)
 }
@@ -65,9 +100,9 @@ export function mintCallbackGrant(grant: Omit<CallbackGrant, 'exp' | 'kind'>): s
 }
 
 // `undefined` is the web flow, where the agent names its workspace (requireAgentWorkspaceId).
-export function callbackGrant(ctx: { agentId: string; mobileGrant?: string }): CallbackGrant | undefined {
+export function callbackGrant(ctx: { agentId: string; mobileGrant?: string; vault?: { itemId: string } }): CallbackGrant | undefined {
     if (ctx.mobileGrant === undefined) return undefined
     const grant = open<CallbackGrant>(ctx.mobileGrant, 'sign-in grant')
-    if (grant.kind !== 'grant' || grant.agentId !== ctx.agentId) throw new Error('Invalid sign-in grant')
+    if (grant.kind !== 'grant' || grant.agentId !== ctx.agentId || grant.vaultItem !== ctx.vault?.itemId) throw new Error('Invalid sign-in grant')
     return grant
 }

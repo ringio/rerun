@@ -6,9 +6,13 @@
 //
 // Server-only. Import from route handlers.
 
-import type { ManagedOAuthConfig } from '@/lib/managed/types'
+import type { McpTokenBundle } from '@/lib/engine/client'
+import { AppError } from '@/lib/i18n/action-error'
+import type { ManagedOAuthConfig, ManagedProvider } from '@/lib/managed/types'
 import { base64url } from '@/lib/mcp-oauth'
 import { openContext, sealContext } from '@/lib/oauth/context-cookie'
+import type { HostReturn } from '@/lib/oauth/host-sign-in'
+import { requestOrigin } from '@/lib/request-host'
 import { createHash, randomBytes } from 'node:crypto'
 
 export const MANAGED_COOKIE_PREFIX = 'managed_oauth_'
@@ -24,9 +28,16 @@ export type ManagedOAuthContext = {
     provider: string
     serverName: string
     redirectUri: string
+    // The workspace of the tab that started the sign-in. The callback's popup names none, and the
+    // Chief of Staff has no row to name its own.
+    workspaceId?: number
     // Started from the iOS app: the callback redirects back into it instead of answering with the
     // popup page, and reads the workspace from this signed grant since that browser has no session.
     mobileGrant?: string
+    // The Vault entry being connected, with an empty `agentId` and its id as the `key`.
+    vault?: { itemId: string; workspaceId: number }
+    // Started on an organization's address, where the sign-in is finished.
+    host?: HostReturn
 }
 
 export function createPkceState(): { verifier: string; challenge: string; state: string } {
@@ -36,13 +47,7 @@ export function createPkceState(): { verifier: string; challenge: string; state:
     return { verifier, challenge, state }
 }
 
-export function appOrigin(req: Request): string {
-    const h = req.headers
-    const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000'
-    const local = host.startsWith('localhost') || host.startsWith('127.')
-    const proto = h.get('x-forwarded-proto') ?? (local ? 'http' : 'https')
-    return `${proto}://${host}`
-}
+export const appOrigin = (req: Request): string => requestOrigin(req.headers)
 
 // The redirect target, derived identically in /start and /callback so they always agree.
 // Must match a redirect URI registered on the provider's OAuth client.
@@ -92,6 +97,15 @@ export async function exchangeManagedCode(cfg: ManagedOAuthConfig, clientId: str
         expiresAt: typeof data.expires_in === 'number' ? Date.now() + data.expires_in * 1000 : undefined,
         scope: typeof data.scope === 'string' ? data.scope : undefined,
     }
+}
+
+// What the engine keeps to refresh the token by itself. The client secret is read here, at the last
+// moment, and never travels with the token before that.
+export function managedTokenBundle(provider: ManagedProvider, token: ManagedToken): McpTokenBundle {
+    const clientId = process.env[provider.oauth.clientIdEnv]
+    const clientSecret = process.env[provider.oauth.clientSecretEnv]
+    if (!clientId || !clientSecret) throw new AppError('providerNotConfigured', { provider: provider.label })
+    return { ...token, tokenEndpoint: provider.oauth.tokenEndpoint, clientId, clientSecret, obtainedAt: Date.now() }
 }
 
 export function encodeManagedContext(ctx: ManagedOAuthContext): string {

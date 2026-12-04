@@ -1,5 +1,6 @@
-import { keepVisible } from '@/app/api/_auth/access'
-import { getSpaceConnection } from '@/app/api/_services/space.service'
+import { assertAgentInWorkspace, isAdminActor, keepVisible, type Actor } from '@/app/api/_auth/access'
+import { recordAudit, type AuditAuthor } from '@/app/api/_services/audit.service'
+import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
 import type { Database } from '@/app/api/database.types'
 import { fetchRawFile, listFiles } from '@/lib/engine/client'
 import { siteContentType, withUtf8Charset } from '@/lib/files/content-type'
@@ -10,20 +11,24 @@ import {
     effectivePolicy,
     humanMayGrant,
     isPublishedAccess,
-    normalizeInvites,
     resolveCoworkerAccess,
     type AccessResolution,
-    type EffectivePolicy,
     type PublishedAccess,
+    type PublishPolicy,
 } from '@/lib/published/access'
 import { PUBLISHED_SLUG_TOKEN_LENGTH, publishedRawFileUrl, publishedSiteOrigin, rendersAsPage, slugPrefix, suffixedSlug } from '@/lib/published/host'
+import { SHARED_DATABASE, parseDataGrants } from '@/lib/published/data-grants'
+import { grantsForPage, publishedTables, type PageTableRequest } from '@/lib/published/page-tables'
+import { normalizeInvites } from '@/lib/published/invites'
 import { hashPassword } from '@/lib/published/password'
+import { AppError } from '@/lib/i18n/action-error'
 import { siteObjectKey } from '@/lib/published/site-path'
 import { htmlTitle } from '@/lib/published/title'
 import { hubBaseUrl } from '@/lib/services/hub'
 import type { PublishResult, PublishedFile } from '@/lib/services/types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectMaybeSingle, selectSingle } from '@/supabase/supabase-helpers'
+import { emitCoworkerEvent } from '@/lib/webhooks/hub-events'
 
 // File publishing. An agent publishes a file from its engine workspace; the bytes are copied
 // server-to-server (engine /raw → Supabase Storage), NEVER through the LLM context. A
@@ -38,6 +43,8 @@ const MAX_SITE_DEPTH = 8
 const MAX_SITE_BYTES = 50 * 1024 * 1024
 const SITE_UPLOAD_CONCURRENCY = 8
 const SITE_ENTRY = 'index.html'
+// Past the limits, the person who wanted the file still gets it: the Files tab streams it whole.
+const DOWNLOAD_INSTEAD = 'To get it anyway, download it from the Files tab: right-click > Download, or Download as ZIP for a folder. Downloads have none of these limits.'
 const THUMBNAIL_URL_TTL_SECONDS = 60 * 60
 
 type ServiceClient = ReturnType<typeof createServiceRoleClient>
@@ -46,23 +53,24 @@ type PublishedUpdate = Database['public']['Tables']['published_files']['Update']
 
 type AgentContext = {
     engineAgentId: string
-    spaceId: string
+    // Null for the Chief of Staff, who sits in no Box.
+    spaceId: string | null
     workspaceId: number
     conn: EngineConnection
 }
 
 // Resolve the calling agent (trusted: agentId comes from the Hub-authenticated x-rerun-agent
 // header) to its engine connection + the workspace/space ids used for keying and isolation.
-// Dedicated resolver on purpose: getAgentChatTarget doesn't expose workspace_id/space_id.
+// Dedicated resolver on purpose: resolveAgentTarget doesn't expose workspace_id/space_id.
 async function resolveAgent(agentId: string): Promise<AgentContext> {
     const supabase = createServiceRoleClient()
     const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'space_id', 'workspace_id'] as const, { id: agentId })
     if (!agent?.engine_agent_id) throw new Error('Coworker not configured or not found')
-    const conn = await getSpaceConnection(agent.space_id)
+    const conn = await getWorkspaceConnection(agent.workspace_id)
     return { engineAgentId: agent.engine_agent_id, spaceId: agent.space_id, workspaceId: agent.workspace_id, conn }
 }
 
-export async function workspacePublishPolicy(workspaceId: number): Promise<EffectivePolicy> {
+export async function workspacePublishPolicy(workspaceId: number): Promise<PublishPolicy> {
     const { data } = await selectMaybeSingle(createServiceRoleClient(), 'workspaces', ['publish_policy'] as const, { id: workspaceId })
     return effectivePolicy(data?.publish_policy)
 }
@@ -152,11 +160,11 @@ async function listSiteFiles(conn: EngineConnection, base: string, root: string)
                 await walk(entryRel, depth + 1)
                 continue
             }
-            if (entry.size > MAX_PUBLISH_BYTES) throw new Error(`File too large to publish: ${entryRel} (max ${MAX_PUBLISH_BYTES / 1024 / 1024} MB per file).`)
+            if (entry.size > MAX_PUBLISH_BYTES) throw new Error(`File too large to publish: ${entryRel} (max ${MAX_PUBLISH_BYTES / 1024 / 1024} MB per file). ${DOWNLOAD_INSTEAD}`)
             totalBytes += entry.size
             files.push(entryRel)
-            if (files.length > MAX_SITE_FILES) throw new Error(`Folder has too many files to publish (max ${MAX_SITE_FILES}).`)
-            if (totalBytes > MAX_SITE_BYTES) throw new Error(`Folder too large to publish (max ${MAX_SITE_BYTES / 1024 / 1024} MB in total).`)
+            if (files.length > MAX_SITE_FILES) throw new Error(`Folder has too many files to publish (max ${MAX_SITE_FILES}). ${DOWNLOAD_INSTEAD}`)
+            if (totalBytes > MAX_SITE_BYTES) throw new Error(`Folder too large to publish (max ${MAX_SITE_BYTES / 1024 / 1024} MB in total). ${DOWNLOAD_INSTEAD}`)
         }
     }
     await walk('', 0)
@@ -189,7 +197,7 @@ async function uploadFile(supabase: ServiceClient, conn: EngineConnection, base:
     const bytes = new Uint8Array(await res.arrayBuffer())
     if (bytes.byteLength === 0) throw new Error(`File is empty: ${path}`)
     if (bytes.byteLength > MAX_PUBLISH_BYTES) {
-        throw new Error(`File too large to publish (${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB; max ${MAX_PUBLISH_BYTES / 1024 / 1024} MB).`)
+        throw new Error(`File too large to publish (${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB; max ${MAX_PUBLISH_BYTES / 1024 / 1024} MB). ${DOWNLOAD_INSTEAD}`)
     }
     await uploadObject(supabase, storageKey, bytes, contentType)
     const title = decodedTitle(bytes, contentType, fileNameOf(path))
@@ -244,15 +252,15 @@ function currentAccess(row: AccessRow | null | undefined): AccessResolution | un
 async function accessFields(next: AccessResolution, input: AccessInput, existing?: AccessRow | null): Promise<AccessFields> {
     const invited = input.invite ? normalizeInvites(input.invite) : (existing?.invited ?? [])
     const passwordHash = input.password ? await hashPassword(input.password) : (existing?.password_hash ?? null)
-    if (next.access === 'invited' && invited.length === 0) throw new Error('Name at least one email or @domain to invite.')
-    if (next.access === 'password' && !passwordHash) throw new Error('Give a password for a password-protected link.')
+    if (next.access === 'invited' && invited.length === 0) throw new AppError('inviteSomeoneFirst')
+    if (next.access === 'password' && !passwordHash) throw new AppError('passwordRequiredForLink')
 
     const changed = !existing || existing.access !== next.access || !!input.password || !sameEntries(invited, existing.invited)
     const version = existing ? existing.access_version + (changed ? 1 : 0) : 1
     return { access: next.access, requested_access: next.requestedAccess, invited, password_hash: passwordHash, access_version: version }
 }
 
-export type PublishOptions = AccessInput & { access?: PublishedAccess }
+export type PublishOptions = AccessInput & { access?: PublishedAccess; tables?: readonly PageTableRequest[]; audit?: AuditAuthor }
 
 // Publish a workspace file, or a folder with an index.html served as a site. Re-publishing the same
 // path upserts in place and keeps the existing slug/URL (unless a new slug is given), and the access
@@ -269,9 +277,11 @@ export async function publishFile(agentId: string, path: string, customSlug?: st
     const { data: existing } = await selectMaybeSingle(
         supabase,
         'published_files',
-        ['slug', 'kind', 'storage_key', 'files', 'thumbnail_key', ...ACCESS_COLUMNS] as const,
+        ['slug', 'kind', 'storage_key', 'files', 'thumbnail_key', 'data_tables', ...ACCESS_COLUMNS] as const,
         { agent_id: agentId, source_path: cleanPath },
     )
+    // Checked before the upload, so a machine that cannot list its tables fails the publish early.
+    const requestedTables = options.tables ? await grantsForPage(conn, agentId, engineAgentId, options.tables) : null
 
     const policy = await workspacePublishPolicy(workspaceId)
     const resolution = resolveCoworkerAccess({ policy, requested: options.access, current: currentAccess(existing) })
@@ -286,6 +296,7 @@ export async function publishFile(agentId: string, path: string, customSlug?: st
     const uploaded = (await isDirectory(conn, base, cleanPath))
         ? await uploadSite(supabase, conn, base, cleanPath, `${workspaceId}/${slug}/site-${Date.now()}`)
         : await uploadFile(supabase, conn, base, cleanPath, storageKeyFor(workspaceId, slug, cleanPath))
+    const pageTables = publishedTables(rendersAsPage(uploaded.kind, uploaded.contentType), requestedTables, parseDataGrants(existing?.data_tables))
 
     const row: Database['public']['Tables']['published_files']['Insert'] = {
         workspace_id: workspaceId,
@@ -303,11 +314,22 @@ export async function publishFile(agentId: string, path: string, customSlug?: st
         thumbnail_key: null,
         updated_at: new Date().toISOString(),
         ...access,
+        ...(pageTables.changed ? { data_tables: pageTables.grants } : {}),
     }
     const { error: rowErr } = await supabase
         .from('published_files')
         .upsert<Database['public']['Tables']['published_files']['Insert']>(row, { onConflict: 'agent_id,source_path' })
     if (rowErr) throw new Error(`Failed to record published file: ${rowErr.message}`)
+
+    if (options.audit) void recordAudit(workspaceId, options.audit, { action: 'pagePublished', target: uploaded.title || cleanPath, after: url, about: { agentId } })
+
+    // A republish keeps its link: only the first one is news.
+    if (!existing)
+        void emitCoworkerEvent(agentId, {
+            type: 'published.created',
+            dedupKey: `pub:${slug}`,
+            data: () => ({ published: { slug, url, kind: uploaded.kind, title: uploaded.title, path: cleanPath, access: resolution.access } }),
+        })
 
     // Whatever the previous publish left behind and this one no longer points at, the old
     // thumbnail included: it showed the previous bytes.
@@ -329,22 +351,26 @@ export async function publishFile(agentId: string, path: string, customSlug?: st
         title: uploaded.title,
         access: resolution.access,
         requestedAccess: resolution.requestedAccess,
-        message: coworkerAccessMessage(options.access, resolution, access.invited ?? []),
+        dataTables: pageTables.grants.map(grant => ({ table: grant.table, database: grant.database === SHARED_DATABASE ? 'shared' : grant.database === agentId ? 'own' : 'another coworker', access: grant.grant })),
+        message: [coworkerAccessMessage(options.access, resolution, access.invited ?? []), pageTables.message].filter(Boolean).join(' '),
     }
 }
 
-async function removePublished(supabase: ServiceClient, row: PublishedObjects & { id: string }): Promise<void> {
+type RemovalRow = PublishedObjects & { id: string; workspace_id: number; agent_id: string; slug: string; source_path: string; title: string | null; public_url: string | null }
+
+async function removePublished(supabase: ServiceClient, row: RemovalRow, by: AuditAuthor): Promise<void> {
     await supabase.storage.from(PUBLISHED_BUCKET).remove(storageKeysOf(row)).catch(() => {})
     const { error } = await supabase.from('published_files').delete().eq('id', row.id)
     if (error) throw new Error(`Failed to unpublish: ${error.message}`)
+    void recordAudit(row.workspace_id, by, { action: 'pageUnpublished', target: row.title || row.source_path, before: row.public_url, about: { agentId: row.agent_id } })
 }
 
-const REMOVAL_COLUMNS = ['id', 'slug', 'source_path', 'kind', 'storage_key', 'files', 'thumbnail_key'] as const
+const REMOVAL_COLUMNS = ['id', 'workspace_id', 'agent_id', 'slug', 'source_path', 'title', 'public_url', 'kind', 'storage_key', 'files', 'thumbnail_key'] as const
 
 // Remove a published file: delete the Storage objects first (tolerate already-gone), then the
 // row — so the link stops working immediately afterwards. Scoped to the agent: an agent can
 // only unpublish its own files.
-export async function unpublishFile(agentId: string, ident: { path?: string; slug?: string }): Promise<{ status: 'unpublished'; slug: string; path: string }> {
+export async function unpublishFile(agentId: string, ident: { path?: string; slug?: string }, by: AuditAuthor): Promise<{ status: 'unpublished'; slug: string; path: string }> {
     const path = ident.path?.trim()
     const slug = ident.slug?.trim()
     if (!path && !slug) throw new Error('Provide either path or slug to unpublish')
@@ -352,18 +378,26 @@ export async function unpublishFile(agentId: string, ident: { path?: string; slu
     const supabase = createServiceRoleClient()
     const filters = slug ? { agent_id: agentId, slug } : { agent_id: agentId, source_path: path as string }
     const { data: rowData } = await selectMaybeSingle(supabase, 'published_files', REMOVAL_COLUMNS, filters)
-    if (!rowData) throw new Error(slug ? `No published file with slug: ${slug}` : `No published file for path: ${path}`)
+    if (!rowData) throw slug ? new AppError('publishedSlugNotFound', { slug }) : new AppError('publishedPathNotFound', { path: path as string })
 
-    await removePublished(supabase, rowData)
+    await removePublished(supabase, rowData, by)
     return { status: 'unpublished', slug: rowData.slug, path: rowData.source_path }
 }
 
+// A link is the coworker's that published it: reaching the link by its slug takes reaching that
+// coworker's Box, the way the coworker's Published tab does. An admin reaches them all.
+export async function assertPublishedLinkInReach(actor: Actor, slug: string): Promise<void> {
+    if (isAdminActor(actor)) return
+    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'published_files', ['agent_id'] as const, { workspace_id: actor.workspaceId, slug })
+    if (data) await assertAgentInWorkspace(data.agent_id, 'use', actor)
+}
+
 // A person may take down any link of their workspace, whichever coworker published it.
-export async function unpublishInWorkspace(workspaceId: number, slug: string): Promise<void> {
+export async function unpublishInWorkspace(workspaceId: number, slug: string, by: AuditAuthor): Promise<void> {
     const supabase = createServiceRoleClient()
     const { data: rowData } = await selectMaybeSingle(supabase, 'published_files', REMOVAL_COLUMNS, { workspace_id: workspaceId, slug })
-    if (!rowData) throw new Error('This link no longer exists')
-    await removePublished(supabase, rowData)
+    if (!rowData) throw new AppError('publishedLinkGone')
+    await removePublished(supabase, rowData, by)
 }
 
 export type AccessChange = AccessInput & { access: PublishedAccess }
@@ -373,17 +407,17 @@ export type AccessChange = AccessInput & { access: PublishedAccess }
 export async function updatePublishedAccess(workspaceId: number, slug: string, change: AccessChange): Promise<PublishedFile> {
     const supabase = createServiceRoleClient()
     const { data: row } = await selectMaybeSingle(supabase, 'published_files', ['id', ...ACCESS_COLUMNS] as const, { workspace_id: workspaceId, slug })
-    if (!row) throw new Error('This link no longer exists')
+    if (!row) throw new AppError('publishedLinkGone')
 
     const policy = await workspacePublishPolicy(workspaceId)
-    if (!humanMayGrant(policy, change.access)) throw new Error('Public links are turned off for this workspace.')
+    if (!humanMayGrant(policy, change.access)) throw new AppError('publicLinksOff')
 
     const fields = await accessFields({ access: change.access, requestedAccess: null }, change, row)
     const { error } = await supabase.from('published_files').update<PublishedUpdate>(fields).eq('id', row.id)
-    if (error) throw new Error(`Failed to update the link: ${error.message}`)
+    if (error) throw new AppError('updateLinkFailedBecause', { message: error.message })
 
     const updated = await getPublishedInWorkspace(workspaceId, slug)
-    if (!updated) throw new Error('This link no longer exists')
+    if (!updated) throw new AppError('publishedLinkGone')
     return updated
 }
 
@@ -394,7 +428,7 @@ export async function dismissAccessRequest(workspaceId: number, slug: string): P
         .update<PublishedUpdate>({ requested_access: null })
         .eq('workspace_id', workspaceId)
         .eq('slug', slug)
-    if (error) throw new Error(`Failed to update the link: ${error.message}`)
+    if (error) throw new AppError('updateLinkFailedBecause', { message: error.message })
 }
 
 // Turning public links off for the workspace closes the ones already open: they go back to the

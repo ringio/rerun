@@ -8,6 +8,8 @@ const english = englishTranslator('chatErrors')
 const french = createTranslator({ locale: 'fr', messages: await loadMessages('fr'), namespace: 'chatErrors' })
 const friendlyError = (message: string) => friendlyIn(message, english)
 const chatErrorTitle = (kind: ChatErrorKind, message: string) => titleIn(kind, message, english)
+// What a Claude plan without usage credits answers for a `[1m]` model (RER-485).
+const CLAUDE_1M_REFUSED = 'AI_APICallError: API Error: Usage credits required for 1M context · turn on usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message (they take effect in a new session)'
 
 describe('unwrapChatError', () => {
     it('reads the error field of a JSON envelope', () => {
@@ -33,6 +35,21 @@ describe('unwrapChatError', () => {
 
     it('preserves the budget marker for isBudgetExhausted', () => {
         expect(isBudgetExhausted(unwrapChatError('{"error":"rerun_budget_exhausted"}'))).toBe(true)
+    })
+})
+
+describe('machine errors', () => {
+    it('names the machine, not the model, when its memory or disk ran out or the engine measured it too busy', () => {
+        expect(classifyChatError('Command stopped: the memory of the machine is full (limit 6.8 GB).')).toBe('machine_memory')
+        expect(classifyChatError('spawn ENOMEM')).toBe('machine_memory')
+        expect(classifyChatError('The disk of the machine is full: nothing more can be saved until space is freed.')).toBe('machine_disk')
+        expect(classifyChatError('SQLITE_FULL: database or disk is full')).toBe('machine_disk')
+        expect(classifyChatError("ENOSPC: System limit for number of file watchers reached, watch '/home/rerun/app'")).toBe('generic')
+        expect(classifyChatError('The machine was too busy to finish this request in time: too much runs on it at once.')).toBe('machine_busy')
+        expect(classifyChatError('rerun-engine POST /agents/a1/chat failed: 503 {"error":"The credentials of this engine are sealed and the app has not handed their key yet.","code":"secrets_locked"}')).toBe('machine_starting')
+        expect(classifyChatError('Cannot connect to API: Headers Timeout Error')).toBe('generic')
+        expect(classifyChatError('TypeError: fetch failed (UND_ERR_BODY_TIMEOUT: Body Timeout Error)')).toBe('generic')
+        expect(classifyChatError('The provider is overloaded')).toBe('overloaded')
     })
 })
 
@@ -96,6 +113,27 @@ describe('classifyChatError', () => {
     it('recognises a request the model provider refused', () => {
         expect(classifyChatError('AI_APICallError: Provider returned error')).toBe('provider_error')
         expect(classifyChatError('ProviderRefusedError: Provider returned error: tools.0.custom.input_schema: invalid')).toBe('provider_error')
+    })
+
+    // A custom endpoint (xAI here) answering 402 for its own account: the notice reads the server's own
+    // sentence, and a "402" inside it (a team id) is not the Rerun credit.
+    it('tells a custom endpoint 402 apart from the Rerun credit', () => {
+        const spentAtXai = 'AI_APICallError: Custom endpoint refused the request: Your team 4021a7 has either used all available credits or reached its monthly spending limit.'
+        expect(classifyChatError(spentAtXai)).toBe('generic')
+        expect(friendlyError(spentAtXai)).toBe('Custom endpoint refused the request: Your team 4021a7 has either used all available credits or reached its monthly spending limit.')
+        expect(classifyChatError('AI_APICallError: Custom endpoint refused the request: Payment Required')).toBe('generic')
+        expect(classifyChatError('AI_APICallError: Payment Required')).toBe('budget')
+        expect(classifyChatError('rerun_budget_exhausted')).toBe('budget')
+    })
+
+    // RER-138: an OpenAI refusal quotes item ids in hex, and one of them held "402". The chat showed
+    // the Rerun credit notice to someone running on their own OpenAI key.
+    it('reads a 402 only as a status, never inside an id or a message index', () => {
+        const refusal = "ProviderRefusedError: Provider returned error: Item 'fc_033c4a0c6a47b33a006afbf402050887d289123a4d7a05bdf3' of type 'function_call' was provided without its required 'reasoning' item: 'rs_033c4a0c6a47b33a006afbf3fd0c0c87d29fd7d570d1efe98b'."
+        expect(classifyChatError(refusal)).toBe('provider_error')
+        expect(classifyChatError('ProviderRefusedError: Provider returned error: messages.402.content.0: text content blocks must be non-empty')).toBe('provider_error')
+        expect(classifyChatError('AI_APICallError: 402 Payment Required')).toBe('budget')
+        expect(classifyChatError('Engine error: the hub answered 402.')).toBe('budget')
     })
 
     // Anthropic refusing a signed thinking block the engine replayed against another tool list. It
@@ -183,6 +221,8 @@ describe('describeSubscriptionLimit', () => {
     // The sentences real boxes failed on, none of which the chat used to name.
     it('names a model the plan does not include', () => {
         expect(describeSubscriptionLimit('AI_APICallError: Fable 5.1 requires usage credits. Switch to another model to continue.')).toEqual({ plan: 'claude', scope: 'not_in_plan', modelName: 'Fable 5.1' })
+        expect(classifyChatError(CLAUDE_1M_REFUSED)).toBe('usage_limit')
+        expect(describeSubscriptionLimit(CLAUDE_1M_REFUSED)).toEqual({ plan: 'claude', scope: 'not_in_plan' })
         expect(describeSubscriptionLimit('Error: {"type":"error","status":400,"error":{"type":"invalid_request_error","message":"The \'gpt-6-astra\' model is not supported when using Codex with a ChatGPT account."}}')).toEqual({
             plan: 'chatgpt',
             scope: 'not_in_plan',
@@ -244,6 +284,35 @@ describe('describeSubscriptionLimit', () => {
         expect(isAnthropicKeyNotScoped('unauthorized', 'AI_APICallError: invalid x-api-key')).toBe(false)
     })
 
+    // What the engine stores for a Codex run whose ChatGPT workspace, not the Rerun one, cannot spend (RER-249).
+    it('names a ChatGPT workspace out of credits', () => {
+        for (const sentence of ['Your workspace is out of credits. Add credits to continue.', 'Your workspace is out of credits. Ask your workspace owner to refill in order to continue.']) {
+            const stored = `ChatGptWorkspaceError: ChatGPT workspace limit reached: ${sentence}`
+            expect(classifyChatError(stored)).toBe('usage_limit')
+            expect(describeSubscriptionLimit(stored)).toEqual({ plan: 'chatgpt', scope: 'credits' })
+            expect(chatErrorTitle('usage_limit', stored)).toBe('ChatGPT usage credits used up')
+            expect(friendlyError(stored)).toBe('Your ChatGPT workspace has no credits left. Add credits in ChatGPT or ask its owner to, or switch this coworker to another model.')
+        }
+    })
+
+    it('names a ChatGPT workspace at its spend cap', () => {
+        for (const sentence of ['You hit your spend cap set in your workspace. Increase your spend cap to continue.', 'You hit your spend cap set by the owner of your workspace. Ask an owner to increase your spend cap to continue.']) {
+            const stored = `ChatGptWorkspaceError: ChatGPT workspace limit reached: ${sentence}`
+            expect(classifyChatError(stored)).toBe('usage_limit')
+            expect(describeSubscriptionLimit(stored)).toEqual({ plan: 'chatgpt', scope: 'spend' })
+            expect(chatErrorTitle('usage_limit', stored)).toBe('ChatGPT spend limit reached')
+            expect(friendlyError(stored)).toBe('Your ChatGPT workspace has reached its spend cap. Its owner can raise it; switch this coworker to another model in the meantime.')
+        }
+    })
+
+    it('does not send an endpoint quoting Codex to ChatGPT, whatever its status', () => {
+        for (const message of ['AI_APICallError: Your workspace is out of credits. Add credits to continue.', 'Error: Custom endpoint refused the request: Your workspace is out of credits. Add credits to continue.', 'AI_APICallError: You hit your spend cap set in your workspace. Increase your spend cap to continue.']) {
+            expect(classifyChatError(message)).toBe('usage_limit')
+            expect(describeSubscriptionLimit(message).plan).toBeNull()
+            expect(chatErrorTitle('usage_limit', message)).toBe('Usage limit reached')
+        }
+    })
+
     it('does not send an OpenAI-compatible gateway out of credits to OpenAI', () => {
         for (const message of ['AI_APICallError: You have no credits remaining on this gateway.', 'Provider returned error: {"error":{"code":"insufficient_quota","message":"Quota used"}}']) {
             expect(classifyChatError(message)).toBe('usage_limit')
@@ -290,6 +359,82 @@ describe('OpenCode limits', () => {
     })
 })
 
+// What the engine writes in place of xAI's refusals, whose body names the account's team.
+describe('Grok limits', () => {
+    const weekly = 'AI_APICallError: Grok weekly limit reached · resets Nov 30, 2:53 PM UTC'
+    const noSubscription = 'AI_APICallError: No Grok subscription on this xAI account'
+    const notInPlan = 'AI_APICallError: Grok plan does not include `grok-4.7`'
+
+    it('reads the week spent as a usage limit of the Grok plan, with its reset', () => {
+        expect(classifyChatError(weekly)).toBe('usage_limit')
+        expect(describeSubscriptionLimit(weekly)).toEqual({ plan: 'grok', scope: 'weekly', resetsAt: 'Nov 30, 2:53 PM UTC' })
+        expect(chatErrorTitle('usage_limit', weekly)).toBe('Grok weekly limit reached')
+        expect(friendlyError(weekly)).toBe('Your Grok plan has reached its weekly limit. It resets Nov 30, 2:53 PM UTC; switch this coworker to another model until then.')
+    })
+
+    it('reads an account with no Grok plan as one to subscribe, never as a wait', () => {
+        expect(classifyChatError(noSubscription)).toBe('usage_limit')
+        expect(describeSubscriptionLimit(noSubscription)).toEqual({ plan: 'grok', scope: 'no_subscription' })
+        expect(chatErrorTitle('usage_limit', noSubscription)).toBe('No Grok subscription')
+        expect(friendlyError(noSubscription)).toBe('This xAI account has no Grok subscription that includes Grok Build. Subscribe on grok.com, or switch this coworker to another provider.')
+    })
+
+    it('names the model the Grok plan does not serve', () => {
+        expect(classifyChatError(notInPlan)).toBe('usage_limit')
+        expect(describeSubscriptionLimit(notInPlan)).toEqual({ plan: 'grok', scope: 'not_in_plan', modelName: 'Grok 4.7' })
+        expect(chatErrorTitle('usage_limit', notInPlan)).toBe("Grok 4.7 isn't in your Grok plan")
+    })
+
+    it('leaves a Grok model on OpenRouter to the generic rules', () => {
+        expect(describeSubscriptionLimit('Provider returned error: x-ai/grok-4.7 is overloaded').plan).not.toBe('grok')
+    })
+})
+
+// What OpenCode answers an account whose settings or plan turn a Go model away, as the engine stores it
+// (RER-139). The generic "switch to another model" sent people round every model of the catalog.
+describe('OpenCode account refusals', () => {
+    const region = 'ProviderRefusedError: Provider returned error: This OpenCode Go model is hosted outside Europe and the United States. Select Global at https://opencode.ai/console/org_X/settings/privacy#regions to use it.'
+    const training = 'ProviderRefusedError: Provider returned error: This OpenCode Go model trains on request data. Turn on "Allow paid endpoints that train on request data" at https://opencode.ai/console/org_X/settings/privacy#training to use it.'
+    const noGo = 'AI_APICallError: An active OpenCode Go subscription is required to use OpenCode Go models.'
+    const genericRefusal = 'The model provider refused this request, and sending it again will get the same answer. Switch to another model to keep going.'
+
+    it('names the privacy setting that blocks the model, and keeps the switch to another model', () => {
+        expect(classifyChatError(region)).toBe('provider_error')
+        expect(chatErrorTitle('provider_error', region)).toBe('Blocked by your OpenCode settings')
+        expect(friendlyError(region)).toBe('Your OpenCode account only allows models hosted in Europe and the United States. Select Global under Privacy in the OpenCode console, or pick another model.')
+        expect(chatErrorTitle('provider_error', training)).toBe('Blocked by your OpenCode settings')
+        expect(friendlyError(training)).toBe('Your OpenCode account turns away models that train on what they are sent. Allow them under Privacy in the OpenCode console, or pick another model.')
+    })
+
+    // OpenCode rewords its refusals, never the link to the setting (RER-699, Beam Contributor on 03/12).
+    it('still names the setting once OpenCode words the refusal differently', () => {
+        const reworded = 'ProviderRefusedError: Provider returned error: Every provider serving this model trains on request data. Turn on "Allow paid endpoints that train on request data" at https://opencode.ai/console/org_X/settings/privacy#training to use it.'
+        const freeModels = 'ProviderRefusedError: Provider returned error: Free models may train on request data. Turn on "Allow free endpoints that train on request data" at https://opencode.ai/console/org_X/settings/privacy#training to use them.'
+        const linkOnly = 'ProviderRefusedError: Provider returned error: Not available with your settings. See https://opencode.ai/console/org_X/settings/privacy#regions to use it.'
+        const otherHost = 'ProviderRefusedError: Provider returned error: Not available with your settings. See https://example.com/settings/privacy#training to use it.'
+        expect(chatErrorTitle('provider_error', reworded)).toBe('Blocked by your OpenCode settings')
+        expect(friendlyError(reworded)).toBe('Your OpenCode account turns away models that train on what they are sent. Allow them under Privacy in the OpenCode console, or pick another model.')
+        expect(chatErrorTitle('provider_error', freeModels)).toBe('Blocked by your OpenCode settings')
+        expect(friendlyError(freeModels)).toBe('Your OpenCode account turns away models that train on what they are sent. Allow them under Privacy in the OpenCode console, or pick another model.')
+        expect(chatErrorTitle('provider_error', linkOnly)).toBe('Blocked by your OpenCode settings')
+        expect(friendlyError(linkOnly)).toBe('Your OpenCode account only allows models hosted in Europe and the United States. Select Global under Privacy in the OpenCode console, or pick another model.')
+        expect(chatErrorTitle('provider_error', otherHost)).toBe('The model could not answer')
+    })
+
+    it('reads a key without Go as a plan that does not include the model, not as a retry', () => {
+        expect(classifyChatError(noGo)).toBe('usage_limit')
+        expect(describeSubscriptionLimit(noGo)).toEqual({ plan: 'opencode', scope: 'not_in_plan' })
+        expect(chatErrorTitle('usage_limit', noGo)).toBe('No OpenCode Go subscription')
+        expect(friendlyError(noGo)).toBe('This OpenCode key has no active Go subscription, so every Go model is refused, free ones included. Subscribe to OpenCode Go, or pick a Console model or another provider.')
+    })
+
+    it('leaves any other refusal on the generic copy', () => {
+        const other = 'ProviderRefusedError: Provider returned error: Upstream request failed: [invalid_request_error] Invalid request'
+        expect(chatErrorTitle('provider_error', other)).toBe('The model could not answer')
+        expect(friendlyError(other)).toBe(genericRefusal)
+    })
+})
+
 describe('chatErrorTitle', () => {
     const titleOf = (message: string) => chatErrorTitle(classifyChatError(message), message)
 
@@ -303,6 +448,7 @@ describe('chatErrorTitle', () => {
 
     it('names the model a plan does not include', () => {
         expect(titleOf('AI_APICallError: Fable 5.1 requires usage credits. Switch to another model to continue.')).toBe("Fable 5.1 isn't in your Claude plan")
+        expect(titleOf(CLAUDE_1M_REFUSED)).toBe('Model not in your Claude plan')
     })
 
     it('says the model could not answer when its provider refused the request', () => {

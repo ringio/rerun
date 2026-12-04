@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { NotificationKind } from '@/lib/engine/types'
 
 import { DEFAULT_NOTIFICATION_PREFS, taskKey, type NotificationPrefs } from './prefs'
-import { computeRecipients, deliveryFor, needsOwnerFollow, reasonFor, recipientReason, wantsIncidentEmail, wantsPush, wantsRecoveryEmail, type RoutedEvent } from './routing'
+import { computeRecipients, deliveryFor, inboxShowsFinishedRuns, needsOwnerFollow, reasonFor, recipientReason, wantsIncidentEmail, wantsPush, type RoutedEvent } from './routing'
 
 type Member = 'you' | 'maya' | 'tom' | 'sarah'
 type Seen = 'sound' | 'toast' | 'inbox' | 'email' | 'none'
@@ -14,7 +14,7 @@ const MEMBERS: Member[] = ['you', 'maya', 'tom', 'sarah']
 const PREFS: Record<Member, NotificationPrefs> = {
     you: DEFAULT_NOTIFICATION_PREFS,
     maya: { ...DEFAULT_NOTIFICATION_PREFS, coworkers: { 'blog-writer': { mode: 'default', follow: true } } },
-    tom: { ...DEFAULT_NOTIFICATION_PREFS, coworkers: { 'weekly-report': { mode: 'default', follow: true } } },
+    tom: { ...DEFAULT_NOTIFICATION_PREFS, email: true, coworkers: { 'weekly-report': { mode: 'default', follow: true } } },
     sarah: DEFAULT_NOTIFICATION_PREFS,
 }
 
@@ -156,15 +156,6 @@ describe('needsOwnerFollow', () => {
     })
 })
 
-describe('wantsRecoveryEmail', () => {
-    it('tells whoever was emailed that it works again, unless they have since opted out', () => {
-        expect(wantsRecoveryEmail(DEFAULT_NOTIFICATION_PREFS, 'weekly-report')).toBe(true)
-        expect(wantsRecoveryEmail({ ...DEFAULT_NOTIFICATION_PREFS, email: false }, 'weekly-report')).toBe(false)
-        expect(wantsRecoveryEmail({ ...DEFAULT_NOTIFICATION_PREFS, scope: 'nothing' }, 'weekly-report')).toBe(false)
-        expect(wantsRecoveryEmail({ ...DEFAULT_NOTIFICATION_PREFS, coworkers: { 'weekly-report': { mode: 'muted' } } }, 'weekly-report')).toBe(false)
-    })
-})
-
 describe('recipientReason', () => {
     it('lets a row stored before recipients existed reach everyone', () => {
         expect(recipientReason(null, 'you')).toBe('legacy')
@@ -189,5 +180,43 @@ describe('wantsPush', () => {
     it('lets a coworker set to all activity, and workspace news, through any scope', () => {
         expect(wantsPush(prefs({ scope: 'nothing', coworkers: { a1: { mode: 'everything' } } }), 'mine', 'done', 'a1')).toBe(true)
         expect(wantsPush(prefs({ scope: 'nothing' }), 'workspace', 'error', null)).toBe(true)
+    })
+})
+
+describe('a mention', () => {
+    const prefs = (patch: Partial<NotificationPrefs>): NotificationPrefs => ({ ...DEFAULT_NOTIFICATION_PREFS, ...patch })
+
+    it('rings through « Only what needs me » and a muted coworker, never through « Nothing »', () => {
+        expect(wantsPush(prefs({ scope: 'needed' }), 'mentioned', 'info', 'a1')).toBe(true)
+        expect(wantsPush(prefs({ coworkers: { a1: { mode: 'muted' } } }), 'mentioned', 'info', 'a1')).toBe(true)
+        expect(wantsPush(prefs({ scope: 'nothing' }), 'mentioned', 'info', 'a1')).toBe(false)
+    })
+
+    it('plays the sound in an open tab, and sends no email', () => {
+        expect(deliveryFor(prefs({}), 'mentioned', 'info', 'a1')).toBe('sound')
+        expect(deliveryFor(prefs({ sound: false }), 'mentioned', 'info', 'a1')).toBe('toast')
+        expect(wantsIncidentEmail(prefs({}), 'mentioned', 'info', 'a1')).toBe(false)
+    })
+
+    it('is read back from the row it is stored on', () => {
+        expect(recipientReason({ you: 'mentioned' }, 'you')).toBe('mentioned')
+    })
+})
+
+describe('inboxShowsFinishedRuns', () => {
+    const prefs = (patch: Partial<NotificationPrefs>): NotificationPrefs => ({ ...DEFAULT_NOTIFICATION_PREFS, ...patch })
+
+    it('keeps finished runs out of the inbox only under « Only when I am needed »', () => {
+        expect(inboxShowsFinishedRuns(prefs({ scope: 'everything' }), 'a1')).toBe(true)
+        expect(inboxShowsFinishedRuns(prefs({ scope: 'mine' }), 'a1')).toBe(true)
+        expect(inboxShowsFinishedRuns(prefs({ scope: 'needed' }), 'a1')).toBe(false)
+        expect(inboxShowsFinishedRuns(prefs({ scope: 'nothing' }), 'a1')).toBe(true)
+    })
+
+    it('lets the finished runs of a coworker set to all activity through, and no other', () => {
+        const needed = prefs({ scope: 'needed', coworkers: { a1: { mode: 'everything' }, a2: { mode: 'muted' } } })
+        expect(inboxShowsFinishedRuns(needed, 'a1')).toBe(true)
+        expect(inboxShowsFinishedRuns(needed, 'a2')).toBe(false)
+        expect(inboxShowsFinishedRuns(needed, null)).toBe(false)
     })
 })

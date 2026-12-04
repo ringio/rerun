@@ -3,6 +3,7 @@
 import { TemplateDetailPanel } from '@/components/templates/TemplateDetailPanel'
 import { TemplateDetailPanelSkeleton } from '@/components/templates/TemplateDetailPanelSkeleton'
 import { TemplateLibraryBrowser } from '@/components/templates/TemplateLibraryBrowser'
+import { TemplateUseCasePanel } from '@/components/templates/TemplateUseCasePanel'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useIsAdmin } from '@/hooks/useIsAdmin'
@@ -10,15 +11,17 @@ import { useLibraryCreators } from '@/hooks/useLibraryCreators'
 import { useLibraryTemplates } from '@/hooks/useLibraryTemplates'
 import { TooltipLabeled } from '@/components/ui/tooltip'
 import { ChevronLeftIcon, PanelRightCloseIcon } from '@/lib/icons'
+import { coworkerUseCases, type UseCase } from '@/lib/templates/use-cases'
 import { cn } from '@/lib/utils'
 import type { TemplateCategory } from '@rerun/contracts'
 import { useIsMobile } from '@rerun/ui/primitives'
 import { StepTransition } from '@rerun/ui/steps'
-import { useReducedMotion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 
-type LibrarySelection = { kind: 'template'; slug: string } | null
+// `useCaseId` is null on a coworker's own page.
+type LibrarySelection = { slug: string; useCaseId: string | null } | null
 
 // The app's recruiting surface: pick a template, then place its captured agents on the board one by
 // one. Confirming closes the library rather than reloading it — the rest happens on the grid, and
@@ -44,7 +47,7 @@ export function TemplateLibraryDialog({
 }) {
     const t = useTranslations('templates.library')
     const isAdmin = useIsAdmin()
-    const reduceMotion = useReducedMotion() ?? false
+    const reduceMotion = usePrefersReducedMotion()
 
     const templates = useLibraryTemplates(open)
     const directory = useLibraryCreators(open)
@@ -63,7 +66,14 @@ export function TemplateLibraryDialog({
 
     // Resolved against the full list, not the filtered one, so a filter change does not drop
     // the panel out from under the selection.
-    const selected = useMemo(() => (selection?.kind === 'template' ? ((templates ?? []).find(t => t.slug === selection.slug) ?? null) : null), [templates, selection])
+    const selected = useMemo(() => {
+        const template = selection && templates?.find(t => t.slug === selection.slug)
+        if (!template) return null
+        const useCase = coworkerUseCases(template)
+            .flatMap(coworker => coworker.useCases)
+            .find(candidate => candidate.id === selection.useCaseId)
+        return { template, useCase: useCase ?? null }
+    }, [templates, selection])
     // On the selection rather than on the resolved template: opening on an `initialSlug` while the
     // catalogue is still coming would otherwise land on the gallery and push the panel open a second
     // later, in front of a viewer who already picked.
@@ -85,7 +95,7 @@ export function TemplateLibraryDialog({
     if (open !== wasOpen) {
         setWasOpen(open)
         if (open) {
-            setSelection(initialSlug ? { kind: 'template', slug: initialSlug } : null)
+            setSelection(initialSlug ? { slug: initialSlug, useCaseId: null } : null)
             setView(initialSlug ? 'detail' : 'list')
             setOpenCount(count => count + 1)
             setNow(new Date())
@@ -106,6 +116,9 @@ export function TemplateLibraryDialog({
         setSelection(next)
         setView('detail')
     }
+
+    const selectTemplate = (slug: string) => select({ slug, useCaseId: null })
+    const selectUseCase = (useCase: UseCase) => select({ slug: useCase.template.slug, useCaseId: useCase.id })
 
     function collapseDetail() {
         setSelection(null)
@@ -146,7 +159,7 @@ export function TemplateLibraryDialog({
                         // whose two variants only sort by source order.
                         reduceMotion ? 'sm:transition-none' : 'sm:transition-[grid-template-columns]',
                         showDetail ? 'sm:grid-cols-[minmax(0,1fr)_420px]' : 'sm:grid-cols-[minmax(0,1fr)_0px]',
-                        view === 'detail' && 'max-sm:-translate-x-full',
+                        view === 'detail' && 'max-sm:-translate-x-full max-sm:rtl:translate-x-full',
                     )}
                 >
                     {/* inert rather than hidden: the panel off screen keeps its scroll position and
@@ -167,8 +180,10 @@ export function TemplateLibraryDialog({
                             isAdmin={isAdmin}
                             signals={signals}
                             now={now}
-                            selectedSlug={selection?.kind === 'template' ? selection.slug : null}
-                            onSelectTemplate={slug => select({ kind: 'template', slug })}
+                            selectedSlug={selection && !selection.useCaseId ? selection.slug : null}
+                            selectedUseCaseId={selection?.useCaseId ?? null}
+                            onSelectTemplate={selectTemplate}
+                            onSelectUseCase={selectUseCase}
                             onScratch={onCreateFromScratch}
                         />
                     </div>
@@ -180,12 +195,12 @@ export function TemplateLibraryDialog({
                     <div ref={detailRef} tabIndex={-1} inert={isMobile ? view === 'list' : !showDetail} className="flex w-full min-h-0 min-w-0 shrink-0 flex-col outline-none sm:w-auto sm:overflow-hidden">
                         {/* The border sits here and not on the clipper, which would keep a hairline
                             of it lit against the catalogue while the column is closed. */}
-                        <div className="relative flex w-full min-h-0 flex-1 flex-col border-l max-sm:border-l-0 sm:w-[420px] sm:bg-muted/20 sm:shadow-[inset_2px_0_4px_0_rgb(0_0_0/0.05)]">
+                        <div className="relative flex w-full min-h-0 flex-1 flex-col border-s max-sm:border-s-0 sm:w-[420px] sm:bg-muted/20 sm:shadow-[inset_2px_0_4px_0_rgb(0_0_0/0.05)]">
                             {/* Above the StepTransition, not inside the panels: it would have to be
                                 repeated in all three of them, and it would slide away with the step
                                 animation every time another template is picked. */}
                             <div className="flex shrink-0 items-center border-b px-2 py-1.5 sm:hidden">
-                                <Button type="button" variant="ghost" size="sm" className="gap-1.5 pl-1.5" onClick={() => setView('list')}>
+                                <Button type="button" variant="ghost" size="sm" className="gap-1.5 ps-1.5" onClick={() => setView('list')}>
                                     <ChevronLeftIcon className="size-4" />
                                     {t('templates')}
                                 </Button>
@@ -193,7 +208,7 @@ export function TemplateLibraryDialog({
 
                             {/* Folds the column away and leaves the library open, which the dialog's
                                 own close button does not. A phone has the bar above for that. */}
-                            <span className="absolute top-2 left-2 z-20 flex rounded-md bg-background/70 backdrop-blur max-sm:hidden">
+                            <span className="absolute top-2 start-2 z-20 flex rounded-md bg-background/70 backdrop-blur max-sm:hidden">
                                 <TooltipLabeled label={t('hideDetails')} side="bottom">
                                     <Button type="button" variant="ghost" size="icon-sm" aria-label={t('hideDetails')} onClick={collapseDetail}>
                                         <PanelRightCloseIcon />
@@ -201,9 +216,17 @@ export function TemplateLibraryDialog({
                                 </TooltipLabeled>
                             </span>
 
-                            <StepTransition stepKey={shown?.slug ?? 'empty'} direction={1} className="flex min-h-0 flex-1 flex-col">
-                                {shown ? (
-                                    <TemplateDetailPanel template={shown} showStatus={isAdmin || shown.isMine} onImported={() => onOpenChange(false)} />
+                            <StepTransition stepKey={shown ? `${shown.template.slug}:${shown.useCase?.id ?? ''}` : 'empty'} direction={1} className="flex min-h-0 flex-1 flex-col">
+                                {shown?.useCase ? (
+                                    <TemplateUseCasePanel
+                                        useCase={shown.useCase}
+                                        showStatus={isAdmin || shown.template.isMine}
+                                        onSelectUseCase={selectUseCase}
+                                        onSelectCoworker={() => selectTemplate(shown.template.slug)}
+                                        onImported={() => onOpenChange(false)}
+                                    />
+                                ) : shown ? (
+                                    <TemplateDetailPanel template={shown.template} showStatus={isAdmin || shown.template.isMine} onImported={() => onOpenChange(false)} onSelectUseCase={selectUseCase} />
                                 ) : (
                                     <TemplateDetailPanelSkeleton />
                                 )}

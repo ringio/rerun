@@ -42,6 +42,7 @@ const { agentConfigSchema } = await import('../../agents/types.js')
 const { writeAgentConfig } = await import('../../agents/config-write.js')
 const { getAgent } = await import('../../agents/registry.js')
 const { agentDir, configPath, soulPath, workspaceDir } = await import('../../config/paths.js')
+const { createVaultItem, deleteVaultItem } = await import('../../vault/store.js')
 
 const id = 'self-mcp-agent'
 const agentEnv = { LINEAR_KEY: 'k' }
@@ -198,7 +199,7 @@ describe('mcp_login', () => {
     it('reports a server that offers no device sign-in', async () => {
         await seedServers([{ name: 'linear', url: 'https://l.example/mcp' }])
         mocks.auth.discoverDeviceAuth.mockRejectedValue(new Error('this MCP server does not advertise a device-code OAuth flow'))
-        expect(await call('mcp_login', { name: 'linear' })).toBe('Could not start sign-in for "linear": this MCP server does not advertise a device-code OAuth flow')
+        expect(await call('mcp_login', { name: 'linear' })).toBe('Could not start sign-in for "linear": this MCP server does not advertise a device-code OAuth flow. Unless the user already skipped its Connect card, call request_mcp_sign_in with name "linear" and end your turn. If they did, tell them it can only be connected from that card or from the Apps panel of this coworker.')
         expect(mocks.auth.savePending).not.toHaveBeenCalled()
     })
 })
@@ -250,6 +251,26 @@ describe('mcp_login_complete', () => {
     })
 })
 
+const VAULT_NOTE = (name: string) => `"${name}" comes from the workspace's Vault and is shared with other coworkers. Ask the user to sign in to it from the Vault (workspace menu, Vault); you cannot sign it in yourself.`
+
+describe('request_mcp_sign_in', () => {
+    it('shows its card for a server of the coworker', async () => {
+        await seedServers([{ name: 'getmcp', url: 'https://g.example/mcp' }])
+        expect(await call('request_mcp_sign_in', { name: 'getmcp' })).toMatchObject({ status: 'delivered' })
+    })
+
+    it('refuses a server of the Vault, which its card could not sign in', async () => {
+        const item = await createVaultItem({ kind: 'mcp', name: 'Docs', agentIds: [id], mcpServers: [{ name: 'docs', url: 'https://d.example/mcp' }] })
+        try {
+            await expect(call('request_mcp_sign_in', { name: 'docs' })).rejects.toThrow(VAULT_NOTE('docs'))
+            expect(await call('mcp_login', { name: 'docs' })).toBe(VAULT_NOTE('docs'))
+        } finally {
+            await deleteVaultItem(item.id)
+        }
+        expect(await call('request_mcp_sign_in', { name: 'docs' })).toMatchObject({ status: 'delivered' })
+    })
+})
+
 describe('mcp_status', () => {
     it('says when no server is registered', async () => {
         expect(await call('mcp_status', {})).toBe('No MCP servers registered.')
@@ -261,6 +282,38 @@ describe('mcp_status', () => {
         mocks.probes.set('local', { ok: false, transport: 'stdio', toolNames: [], error: 'spawn npx ENOENT' })
         expect((await call('mcp_status', {})).split('\n')).toEqual(['connected linear (http): 2 tools — linear_a, linear_b', 'failed local (stdio): spawn npx ENOENT'])
         expect(mocks.probed.every(p => p.env === agentEnv)).toBe(true)
+    })
+
+    it('sends a server that asks for sign-in to the Connect card', async () => {
+        await seedServers([{ name: 'getmcp', url: 'https://g.example/mcp' }, { name: 'keyed', url: 'https://k.example/mcp', headers: { Authorization: 'Bearer ${KEY}' } }])
+        mocks.probes.set('getmcp', { ok: false, transport: 'http', toolNames: [], error: 'Streamable HTTP error: Error POSTing to endpoint: Missing OAuth access token (HTTP 401)' })
+        mocks.probes.set('keyed', { ok: false, transport: 'http', toolNames: [], error: 'Unauthorized (HTTP 401)' })
+        expect((await call('mcp_status', {})).split('\n')).toEqual([
+            'needs sign-in getmcp (http): call request_mcp_sign_in with name "getmcp" and end your turn',
+            'failed keyed (http): Unauthorized (HTTP 401)',
+        ])
+    })
+
+    it('sends a server of the Vault that asks for sign-in to the Vault, unless a key of its own is turned down', async () => {
+        const open = await createVaultItem({ kind: 'mcp', name: 'Docs', agentIds: [id], mcpServers: [{ name: 'docs', url: 'https://d.example/mcp' }] })
+        const keyed = await createVaultItem({ kind: 'mcp', name: 'Keyed', agentIds: [id], env: { VAULT_KEY: 'k' }, mcpServers: [{ name: 'keyed', url: 'https://k.example/mcp', headers: { Authorization: 'Bearer ${VAULT_KEY}' } }] })
+        try {
+            for (const name of ['docs', 'keyed']) mocks.probes.set(name, { ok: false, transport: 'http', toolNames: [], error: 'Unauthorized (HTTP 401)' })
+            expect((await call('mcp_status', {})).split('\n')).toEqual([`needs sign-in docs (http): ${VAULT_NOTE('docs')}`, 'failed keyed (http): Unauthorized (HTTP 401)'])
+        } finally {
+            await deleteVaultItem(open.id)
+            await deleteVaultItem(keyed.id)
+        }
+    })
+
+    it('sends a custom server of the Vault waiting on its sign-in to the Vault without dialing it', async () => {
+        const waiting = await createVaultItem({ kind: 'mcp', name: 'Canva', status: 'needs_auth', agentIds: [id], oauth: { serverName: 'canva', url: 'https://c.example/mcp' }, mcpServers: [{ name: 'canva', url: 'https://c.example/mcp' }] })
+        try {
+            expect(await call('mcp_status', {})).toBe(`needs sign-in canva (http): ${VAULT_NOTE('canva')}`)
+            expect(mocks.probed).toHaveLength(0)
+        } finally {
+            await deleteVaultItem(waiting.id)
+        }
     })
 
     it('names the tools the way the CLI of the run shows them', async () => {

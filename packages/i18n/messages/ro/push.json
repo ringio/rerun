@@ -1,0 +1,17 @@
+{
+    "states": {
+        "done": "Finalizat",
+        "error": "Eșuat",
+        "question": "Întrebare",
+        "approval": "Necesită aprobare",
+        "connector": "Necesită o aplicație",
+        "info": "Noutate"
+    },
+    "subtitle": "{source} · {state}",
+    "androidTitle": "{agent} · {subtitle}",
+    "fallbackAgent": "coworkerul dumneavoastră",
+    "mention": {
+        "title": "{name} v-a menționat",
+        "body": "În {agent}: {message}"
+    }
+}

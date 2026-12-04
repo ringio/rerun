@@ -1,6 +1,7 @@
 'use client'
 
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 
@@ -9,6 +10,7 @@ import { Gauge } from '@/components/ui/gauge'
 import { Icon } from '@/components/ui/icon'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { TooltipLabeled } from '@/components/ui/tooltip'
+import { useWorkspaceConnections } from '@/hooks/useWorkspaceConnections'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { ArrowRightIcon, CheckIcon, EyeOffIcon, TrophyIcon } from '@/lib/icons'
 import { doneCount, GETTING_STARTED_REWARD_DAYS, nextStep, stepsOf, type GettingStartedProgress, type GettingStartedReward as Reward, type GettingStartedStep } from '@/lib/onboarding/getting-started'
@@ -39,7 +41,7 @@ export function GettingStartedHeader({ progress, onHide, className }: { progress
             </span>
             {onHide && (
                 <TooltipLabeled label={t('hide')}>
-                    <Button variant="ghost" size="icon-sm" onClick={onHide} aria-label={t('hide')} className="-my-1 ml-auto text-muted-foreground">
+                    <Button variant="ghost" size="icon-sm" onClick={onHide} aria-label={t('hide')} className="-my-1 ms-auto text-muted-foreground">
                         <EyeOffIcon />
                     </Button>
                 </TooltipLabeled>
@@ -50,6 +52,9 @@ export function GettingStartedHeader({ progress, onHide, className }: { progress
 
 function StepRow({ step, done, highlighted, onStep }: { step: GettingStartedStep; done: boolean; highlighted: boolean; onStep: OnGettingStartedStep }) {
     const t = useTranslations('foreman.gettingStarted.steps')
+    // Grok shows until the machine is known not to run it.
+    const { grokOffered, loading } = useWorkspaceConnections()
+    const providers = step.providers?.filter(provider => provider !== 'grok' || grokOffered || loading)
     return (
         <li>
             <button
@@ -57,7 +62,7 @@ function StepRow({ step, done, highlighted, onStep }: { step: GettingStartedStep
                 disabled={done}
                 onClick={() => onStep(step)}
                 className={cn(
-                    'group flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-left transition-colors',
+                    'group flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-start transition-colors',
                     done ? 'cursor-default' : 'hover:bg-accent',
                     highlighted && 'bg-muted/60'
                 )}
@@ -66,9 +71,9 @@ function StepRow({ step, done, highlighted, onStep }: { step: GettingStartedStep
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={cn('truncate text-sm transition-colors duration-300', done ? 'text-muted-foreground line-through decoration-muted-foreground/60' : 'font-medium text-foreground')}>{t(`${step.id}.title`)}</span>
                     {!done && <span className="text-xs text-muted-foreground">{t(`${step.id}.description`)}</span>}
-                    {!done && step.providers && (
+                    {!done && providers && (
                         <span className="mt-1 flex items-center gap-1.5 text-muted-foreground">
-                            {step.providers.map(provider => (
+                            {providers.map(provider => (
                                 <ProviderIcon key={provider} provider={provider} className="size-3.5" />
                             ))}
                         </span>
@@ -92,7 +97,7 @@ export function GettingStartedList({ progress, onStep, className }: { progress: 
 }
 
 function Celebration({ title, description, className }: { title: string; description: string; className?: string }) {
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     return (
         <motion.div
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 6 }}

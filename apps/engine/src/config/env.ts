@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 const schema = z.object({
     RERUN_DATA_DIR: z.string().default(resolve(homedir(), '.rerun')),
     RERUN_PORT: z.coerce.number().int().positive().default(3000),
-    RERUN_HOST: z.string().default('0.0.0.0'),
+    RERUN_HOST: z.string().default('127.0.0.1'),
     RERUN_API_KEY: z.string().optional(),
     RERUN_HUB_BASE_URL: z.preprocess(v => (v === '' ? undefined : v), z.string().url().optional()),
     RERUN_LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
@@ -14,6 +14,10 @@ const schema = z.object({
     RERUN_CODEX_PATH: z.string().optional(),
     // `on` opens the desktop of the agents on this box ahead of the release, `off` keeps it shut after.
     RERUN_DESKTOP: z.string().optional(),
+    // `on` accepts linked computers on this box ahead of the release, `off` refuses them after.
+    RERUN_REMOTE_COMPUTERS: z.string().optional(),
+    // `off` stops every check-in of the Chief of Staff on this box, whatever its own switch says.
+    RERUN_FOREMAN_CHECKINS: z.string().optional(),
 })
 
 export type Env = z.infer<typeof schema>
@@ -38,11 +42,17 @@ export function setEnv(values: Partial<Pick<Env, 'RERUN_API_KEY' | 'RERUN_HUB_BA
     if (cached) cached = { ...cached, ...values }
 }
 
-// Until the desktop is released a box has no screen, no computer tools and installs none of its
-// packages. Flipping this opens it on every box at its next update.
-const DESKTOP_RELEASED = true
-
+// `RERUN_DESKTOP=off` keeps the screen, the computer tools and their packages off this box.
 export function desktopEnabled(): boolean {
-    const flag = env().RERUN_DESKTOP
-    return flag === 'on' || (DESKTOP_RELEASED && flag !== 'off')
+    return env().RERUN_DESKTOP !== 'off'
+}
+
+// `RERUN_REMOTE_COMPUTERS=off` refuses the computers' socket and offers no `remote_*` tool.
+export function remoteComputersEnabled(): boolean {
+    return env().RERUN_REMOTE_COMPUTERS !== 'off'
+}
+
+// The emergency stop of the Chief of Staff's check-ins, above the switch each workspace has.
+export function checkinsEnabled(): boolean {
+    return env().RERUN_FOREMAN_CHECKINS !== 'off'
 }

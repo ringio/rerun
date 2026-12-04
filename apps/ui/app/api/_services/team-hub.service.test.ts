@@ -42,7 +42,7 @@ describe('dispatchTeamHubTool', () => {
 
     it('checks the switch on the calling coworker', async () => {
         await dispatchTeamHubTool('auditor', WORKSPACE_ID, 'team_status', {})
-        expect(resolveAgentTarget).toHaveBeenCalledWith('auditor', expect.objectContaining({ workspaceId: WORKSPACE_ID }))
+        expect(resolveAgentTarget).toHaveBeenCalledWith('auditor', 'use', expect.objectContaining({ workspaceId: WORKSPACE_ID }))
         expect(getAgent).toHaveBeenCalledWith({ baseUrl: 'https://box', apiKey: 'k' }, 'engine-auditor')
     })
 
@@ -56,5 +56,17 @@ describe('dispatchTeamHubTool', () => {
         vi.mocked(dispatchAccountTool).mockResolvedValue({ triggers: [{ slug: 'stripe', name: 'Stripe', url: 'https://hub/t/secret', fireCount: 3 }] })
         expect(await dispatchTeamHubTool('auditor', WORKSPACE_ID, 'team_list_triggers', { agentId: 'a1' })).toEqual({ triggers: [{ slug: 'stripe', name: 'Stripe', fireCount: 3 }] })
         expect(dispatchAccountTool).toHaveBeenCalledWith(expect.anything(), 'list_triggers', { agentId: 'a1' })
+    })
+
+    it('reads the team for the Chief of Staff the way it does for a coworker', async () => {
+        expect(await dispatchTeamHubTool('foreman', WORKSPACE_ID, 'team_status', {})).toEqual({ ok: true })
+        expect(resolveAgentTarget).toHaveBeenCalledWith('foreman', 'use', expect.objectContaining({ workspaceId: WORKSPACE_ID }))
+    })
+
+    it('reads the team with the access of the member a Chief of Staff turn speaks for', async () => {
+        const member = { kind: 'user', userId: 'user-7', workspaceId: WORKSPACE_ID, role: 'member', boxScope: 'assigned' } as const
+        await dispatchTeamHubTool('foreman', WORKSPACE_ID, 'team_list_runs', { agentId: 'a1' }, member)
+        expect(resolveAgentTarget).toHaveBeenCalledWith('foreman', 'use', member)
+        expect(dispatchAccountTool).toHaveBeenCalledWith(member, 'list_runs', { agentId: 'a1' })
     })
 })

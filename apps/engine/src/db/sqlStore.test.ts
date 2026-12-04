@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 
@@ -6,7 +6,8 @@ const dataDir = mkdtempSync(resolve(tmpdir(), 'rerun-sqlstore-'))
 process.env.RERUN_DATA_DIR = dataDir
 
 const { describe, expect, it } = await import('vitest')
-const { openStore, listTables, readTableRows, groupTableRows, deleteTableRows, dropTable, executeStore, queryStore, assertNoAttach, assertNoSqlFileAccess, assertReadOnlySql, withBusyRetry } = await import('./sqlStore.js')
+const { createClient } = await import('@libsql/client')
+const { dropVectorIndex, openStore, listTables, readTableRows, groupTableRows, deleteTableRows, dropTable, executeStore, queryStore, assertNoAttach, assertNoSqlFileAccess, assertReadOnlySql, withBusyRetry, formatSchema } = await import('./sqlStore.js')
 const { getAgentDb, readAgentDbSchema } = await import('./agentDb.js')
 
 const AGENT = 'agent-data-test'
@@ -227,5 +228,56 @@ describe('agentDb adapter', () => {
         await getAgentDb(AGENT)
         const schema = await readAgentDbSchema(AGENT)
         expect(schema).toContain('contacts(name TEXT, email TEXT)')
+    })
+})
+
+describe('dropVectorIndex', () => {
+    async function fileWithHistory(name: string) {
+        const file = resolve(dataDir, `${name}.db`)
+        const client = createClient({ url: `file:${file}` })
+        await client.execute('PRAGMA journal_mode = WAL')
+        await client.executeMultiple(`
+CREATE TABLE tool_calls (id TEXT PRIMARY KEY, result_json TEXT);
+CREATE TABLE memories (id TEXT PRIMARY KEY, embedding F32_BLOB(1536));
+CREATE INDEX memories_vec_idx ON memories(libsql_vector_idx(embedding));
+`)
+        const payload = 'x'.repeat(100_000)
+        await client.batch(Array.from({ length: 40 }, (_, i) => ({ sql: 'INSERT INTO tool_calls VALUES (?, ?)', args: [`t${i}`, payload] })), 'write')
+        await client.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        return { client, size: () => statSync(file).size }
+    }
+
+    it('drops an index that was a small part of the file without rewriting the history around it', async () => {
+        const { client, size } = await fileWithHistory('history-heavy')
+        await client.execute('DELETE FROM tool_calls WHERE id = \'t0\'')
+        await client.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+        const before = size()
+
+        await dropVectorIndex(client, 'memories_vec_idx')
+        await dropVectorIndex(client, 'memories_vec_idx')
+
+        const left = await client.execute("SELECT name FROM sqlite_master WHERE name LIKE 'memories_vec_idx%'")
+        expect(left.rows).toEqual([])
+        expect(Number((await client.execute('PRAGMA freelist_count')).rows[0].freelist_count)).toBeGreaterThan(0)
+        expect(size()).toBe(before)
+        expect(Number((await client.execute('SELECT count(*) AS n FROM tool_calls')).rows[0].n)).toBe(39)
+        client.close()
+    })
+})
+
+describe('formatSchema', () => {
+    const tables = [
+        { name: 'deals', columns: [{ name: 'id', type: 'INTEGER', pk: true, notnull: false }, { name: 'stage', type: 'TEXT', pk: false, notnull: true }] },
+        { name: 'log', columns: [{ name: 'decision', type: 'TEXT', pk: false, notnull: false }] },
+    ]
+
+    it('leaves a schema within its budget as it is', () => {
+        const budget = { maxTables: 40, maxChars: 4000, columnsLeftOut: (n: number) => `${n} without columns` }
+        expect(formatSchema(tables, budget)).toBe(formatSchema(tables))
+        expect(formatSchema(tables)).toBe('deals(id INTEGER PK, stage TEXT NOT NULL)\nlog(decision TEXT)')
+    })
+
+    it('names a table that does not fit, even when no table fits whole', () => {
+        expect(formatSchema(tables, { maxChars: 10, annotate: name => ` by ${name}`, columnsLeftOut: n => `${n} without columns` })).toBe('2 without columns\ndeals by deals\nlog by log')
     })
 })

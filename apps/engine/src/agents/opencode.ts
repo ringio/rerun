@@ -2,12 +2,13 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModelMiddleware, wrapLanguageModel } from 'ai'
-import { CONNECTION_TOKEN_KEY, OPENCODE_CREDITS_USED_UP, OPENCODE_GO_LIMIT, OPENCODE_SESSION_HEADER, isFreeOpencodeModel, type OpencodeModel, type OpencodeWire, type PlanLimitWindow, type Provider } from '@rerun/contracts'
+import { CONNECTION_TOKEN_KEY, grokSeesImages, OPENCODE_CREDITS_USED_UP, OPENCODE_GO_LIMIT, OPENCODE_SESSION_HEADER, isFreeOpencodeModel, type OpencodeModel, type OpencodeWire, type PlanLimitWindow, type Provider } from '@rerun/contracts'
 import { forceOpencodeCatalogRefresh, opencodeModel } from '../connections/opencode-catalog.js'
 import { refreshOpencodePlanLimits } from '../connections/opencode-plan-limits.js'
 import { spentPlanWindow } from '../connections/plan-limits.js'
 import type { LoadedConnection } from '../connections/types.js'
 import { opencodeUserAgent } from '../runtime/build-info.js'
+import { refusalMessageOf, refusalResponse } from '../lib/refusal-body.js'
 import { googleToolSchemaMiddleware } from './google-tool-schema.js'
 import { openrouterStreamRetryMiddleware } from './openrouter-stream-retry.js'
 import { opencodeChatReasoningMiddleware } from './opencode-stream.js'
@@ -26,8 +27,14 @@ export function opencodeBehaviour(model: string): OpencodeBehaviour | undefined 
     return entry && BEHAVIOUR_OF_WIRE[entry.wire]
 }
 
-// The provider a model behaves like: itself, or for OpenCode the one its wire format belongs to.
+// The behaviours that speak the OpenAI chat format: a tool message is text only, and the model is
+// never sent its reasoning back.
+export const CHAT_FORMAT_PROVIDERS: ReadonlySet<Provider> = new Set(['rerun', 'openrouter', 'custom'])
+
+// The provider a model behaves like: itself, for OpenCode the one its wire format belongs to, and
+// for Grok OpenAI's, whose Responses API its subscription's proxy speaks.
 export function behaviourOf(provider: Provider, model: string): Provider {
+    if (provider === 'grok') return 'openai'
     if (provider !== 'opencode') return provider
     return opencodeBehaviour(model) ?? 'openrouter'
 }
@@ -38,6 +45,7 @@ export function behaviourOf(provider: Provider, model: string): Provider {
 // trusted with the images it is handed.
 export function modelSeesImages(provider: Provider, model: string, connection?: LoadedConnection | null): boolean {
     if (provider === 'custom') return connection?.config.vision === true
+    if (provider === 'grok') return grokSeesImages(model)
     if (provider !== 'opencode') return true
     return opencodeModel(model)?.images ?? true
 }
@@ -66,22 +74,10 @@ function goLimitMessage(window: PlanLimitWindow): string {
     return `${OPENCODE_GO_LIMIT}: ${WINDOW_NAME[window.kind]} window${reset}`
 }
 
-function messageOf(text: string): string {
-    try {
-        const body = JSON.parse(text) as { error?: { message?: unknown } | string; message?: unknown }
-        const message = typeof body.error === 'string' ? body.error : (body.error?.message ?? body.message)
-        if (typeof message === 'string' && message) return message
-    } catch {
-        // Not JSON: the text itself is the message.
-    }
-    return text.trim()
-}
-
 type RefusalContext = { connection: LoadedConnection | null; model: OpencodeModel }
 
 // OpenCode's refusals name neither the plan nor the window, and the chat classifies what it reads.
-// They are rewritten into the sentences `describeSubscriptionLimit` knows, in a body every one of
-// the three SDKs parses (`error.message` on all of them, `type` for Anthropic, `status` for Google).
+// They are rewritten into the sentences `describeSubscriptionLimit` knows.
 async function rewrittenRefusal(status: number, original: string, { connection, model }: RefusalContext): Promise<string | null> {
     if (status === 401) return `OpenCode key refused (401): ${original}`
     if (status === 402) return `${OPENCODE_CREDITS_USED_UP}: ${original}`
@@ -101,14 +97,8 @@ async function rewrittenRefusal(status: number, original: string, { connection, 
 async function withRewrittenRefusal(response: Response, context: RefusalContext): Promise<Response> {
     if (response.ok) return response
     const text = await response.text()
-    const message = await rewrittenRefusal(response.status, messageOf(text), context)
-    const headers = new Headers(response.headers)
-    headers.delete('content-length')
-    headers.delete('content-encoding')
-    if (!message) return new Response(text, { status: response.status, statusText: response.statusText, headers })
-    headers.set('content-type', 'application/json')
-    const body = { type: 'error', error: { type: 'opencode_error', message, code: response.status, status: 'OPENCODE_ERROR' } }
-    return new Response(JSON.stringify(body), { status: response.status, statusText: response.statusText, headers })
+    const message = await rewrittenRefusal(response.status, refusalMessageOf(text), context)
+    return refusalResponse(response, text, message, 'opencode')
 }
 
 /**

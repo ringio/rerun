@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeSupabase, writeMethodOf, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { sessionWithMembership } from '@/test/session-membership'
 
-const mocks = vi.hoisted(() => ({ getServerSession: vi.fn() }))
+const mocks = vi.hoisted(() => ({ getServerSession: vi.fn(), recordMemberBoxAccess: vi.fn(async () => {}) }))
 
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/app/api/_services/members.service', async importOriginal => ({ ...(await importOriginal<typeof import('@/app/api/_services/members.service')>()), recordMemberBoxAccess: mocks.recordMemberBoxAccess }))
 
 const { createServiceRoleClient } = await import('@/supabase/serviceRole')
 const { getSpaceAccessAction, grantSpaceAccessAction, listMemberAccessAction, revokeSpaceAccessAction, setSpaceVisibilityAction } = await import('./space-access.actions')
@@ -39,7 +41,7 @@ function database(rows: Record<string, Row[]>, emails: Record<string, string> = 
 }
 
 function member(userId: string, role: 'admin' | 'member' = 'member', boxScope: 'all' | 'assigned' = 'all', workspaceId = WORKSPACE_ID): Row {
-    return { user_id: userId, workspace_id: workspaceId, role, box_scope: boxScope }
+    return { user_id: userId, workspace_id: workspaceId, role, box_scope: boxScope, organization_staff: false }
 }
 
 function space(id: string, visibility: 'workspace' | 'restricted' = 'workspace', workspaceId = WORKSPACE_ID): Row {
@@ -52,12 +54,14 @@ function grant(spaceId: string, userId: string, access: 'use' | 'manage', grante
 
 beforeEach(() => {
     vi.clearAllMocks()
-    mocks.getServerSession.mockResolvedValue({
-        user: { id: ME, workspace_id: WORKSPACE_ID },
-        workspace: { id: WORKSPACE_ID, name: 'Acme', max_seats: null },
-        session: { id: ME, email: 'me@acme.test' },
-        workspaceRefused: false,
-    })
+    mocks.getServerSession.mockImplementation(
+        sessionWithMembership({
+            user: { id: ME, workspace_id: WORKSPACE_ID },
+            workspace: { id: WORKSPACE_ID, name: 'Acme', max_seats: null },
+            session: { id: ME, email: 'me@acme.test' },
+            workspaceRefused: false,
+        }),
+    )
 })
 
 describe('a member', () => {
@@ -160,6 +164,7 @@ describe('grantSpaceAccessAction', () => {
         await expect(grantSpaceAccessAction('box-1', ['user-2'], 'use')).resolves.toEqual({ ok: true })
 
         expect(db.writes('space_members')[0].payload).toEqual([{ space_id: 'box-1', user_id: 'user-2', workspace_id: WORKSPACE_ID, access: 'use', granted_by: 'user-2' }])
+        expect(mocks.recordMemberBoxAccess).toHaveBeenCalledExactlyOnceWith(WORKSPACE_ID, { kind: 'member', userId: ME }, 'user-2', expect.objectContaining({ before: 'Can manage', after: 'Can use' }))
     })
 
     it('refuses an admin, who already reaches every Box', async () => {
@@ -197,6 +202,7 @@ describe('revokeSpaceAccessAction', () => {
             ['space_id', 'box-1'],
             ['user_id', 'user-2'],
             ['workspace_id', WORKSPACE_ID],
+            ['access'],
         ])
     })
 
@@ -211,9 +217,9 @@ describe('revokeSpaceAccessAction', () => {
 describe('listMemberAccessAction', () => {
     const boxes = [space('open'), space('closed', 'restricted'), space('named', 'restricted'), space('managed')]
     const agents = [
-        { id: 'a1', workspace_id: WORKSPACE_ID, space_id: 'open' },
-        { id: 'a2', workspace_id: WORKSPACE_ID, space_id: 'open' },
-        { id: 'a3', workspace_id: WORKSPACE_ID, space_id: 'closed' },
+        { id: 'a1', workspace_id: WORKSPACE_ID, kind: 'coworker', space_id: 'open' },
+        { id: 'a2', workspace_id: WORKSPACE_ID, kind: 'coworker', space_id: 'open' },
+        { id: 'a3', workspace_id: WORKSPACE_ID, kind: 'coworker', space_id: 'closed' },
     ]
 
     it('gives an admin every Box of a member, with where each level comes from', async () => {

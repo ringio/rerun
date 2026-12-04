@@ -26,6 +26,7 @@
         "paid_data": "Bezahlte Daten",
         "paid_data_catalog": "Katalog bezahlter Daten",
         "paid_data_read": "Bezahlte Daten lesen",
+        "tool_result_read": "Vollständiges Ergebnis lesen",
         "download": "Herunterladen",
         "memory_write": "Im Gedächtnis speichern",
         "memory_recall": "Gedächtnis abrufen",
@@ -66,6 +67,9 @@
         "skill_update": "Skill aktualisieren",
         "skill_delete": "Skill löschen",
         "skill_propose": "Skill-Vorschlag",
+        "skill_brain_list": "Skills des Brain auflisten",
+        "skill_brain_join": "Skill des Brain nutzen",
+        "skill_share": "Skill im Brain teilen",
         "soul_update": "Persönlichkeit ändern",
         "verbosity_set": "Antwortlänge anpassen",
         "tool_install": "Tool installieren",
@@ -74,6 +78,7 @@
         "mcp_login_complete": "Anmeldung abschließen",
         "mcp_status": "Integrationsstatus",
         "mcp_search": "Tools suchen",
+        "tool_search": "Tools suchen",
         "card_table": "Tabelle anzeigen",
         "card_file": "Datei anzeigen",
         "image_generation": "Bild generieren",
@@ -100,17 +105,32 @@
         "get_skill": "Skill lesen",
         "upsert_skill": "Skill schreiben",
         "delete_skill": "Skill löschen",
+        "list_brain_skills": "Skills des Brain auflisten",
+        "share_skill_to_brain": "Skill im Brain teilen",
+        "set_brain_skill_audience": "Wählen, wer einen Skill nutzt",
+        "delete_brain_skill": "Skill des Brain löschen",
         "list_schedules": "Geplante Aufgaben auflisten",
         "upsert_schedule": "Aufgabe planen",
         "run_schedule_now": "Aufgabe jetzt ausführen",
         "delete_schedule": "Geplante Aufgabe löschen",
         "list_runs": "Ausführungen auflisten",
         "get_run": "Ausführung lesen",
+        "cancel_run": "Ausführung stoppen",
         "search_connectors": "Apps suchen",
         "list_agent_connectors": "Apps auflisten",
         "attach_connector": "App hinzufügen",
         "detach_connector": "App entfernen",
+        "list_vault": "Vault lesen",
+        "attach_vault_entry": "Aus dem Vault leihen",
+        "detach_vault_entry": "Aus dem Vault zurücknehmen",
+        "share_vault_entry": "Vault-Eintrag teilen",
+        "rename_vault_entry": "Vault-Eintrag umbenennen",
+        "delete_vault_entry": "Vault-Eintrag löschen",
+        "add_vault_entry": "Zum Vault hinzufügen",
+        "open_vault": "Vault öffnen",
         "send_message": "Coworker schreiben",
+        "list_pending_cards": "Posteingang lesen",
+        "answer_card": "Karte beantworten",
         "create_boxes": "Boxes erstellen",
         "build_team": "Team aufbauen",
         "write_agent": "Schreibt seine SOUL und Installation",
@@ -119,6 +139,7 @@
         "focus_agent": "Coworker öffnen",
         "show_agents": "Coworker anzeigen",
         "open_connector_setup": "App-Einrichtung öffnen",
+        "offer_subscription": "KI-Abo anbieten",
         "open_settings": "Einstellungen öffnen",
         "recenter_board": "Board zentrieren",
         "open_brain_page": "Brain öffnen",
@@ -126,6 +147,7 @@
         "search_docs": "Doku durchsuchen",
         "rerun_hub_search_docs": "Doku durchsuchen",
         "analyze_website": "Website lesen",
+        "save_company_website": "Firmenwebsite speichern",
         "save_profile": "Profil speichern",
         "save_needs": "Bedarf speichern",
         "list_templates": "Vorlagen durchsuchen",
@@ -151,7 +173,18 @@
         "request_takeover": "Hat dich gebeten, den Browser zu übernehmen",
         "request_spend": "Hat gefragt, Guthaben auszugeben",
         "notify_user": "Hat dich benachrichtigt",
-        "install_complete": "Hat die Einrichtung abgeschlossen"
+        "install_complete": "Hat die Einrichtung abgeschlossen",
+        "remote_computers": "Verknüpfte Computer angesehen",
+        "remote_exec": "{program, select, none {Befehl ausgeführt} other {{program} ausgeführt}} auf #{computer}",
+        "request_computer_access": "Um Nutzung von #{computer} gebeten",
+        "request_computer_link": "Um Verknüpfung deines Computers gebeten",
+        "remote_job": "Job auf #{computer} geprüft",
+        "remote_file_list": "Dateien auf #{computer} aufgelistet",
+        "remote_file_read": "Datei auf #{computer} gelesen",
+        "remote_file_write": "Datei auf #{computer} geschrieben",
+        "remote_transfer": "Datei mit #{computer} kopiert",
+        "remote_screen": "{action, select, look {#{computer} angesehen} click {Auf #{computer} geklickt} double_click {Auf #{computer} geklickt} right_click {Auf #{computer} geklickt} type {Auf #{computer} getippt} key {Tasten auf #{computer} gedrückt} scroll {Auf #{computer} gescrollt} done {Bildschirm von #{computer} zurückgegeben} other {Bildschirm von #{computer} genutzt}}",
+        "request_feature": "Hat eine Anfrage für das {brand}-Team verfasst"
     },
     "activities": {
         "shell_exec": "Führt einen Befehl aus",
@@ -197,20 +230,29 @@
         "skill_create": "Erstellt einen Skill",
         "skill_edit": "Bearbeitet einen Skill",
         "skill_update": "Aktualisiert einen Skill",
+        "skill_brain_join": "Holt einen Skill aus dem Brain",
+        "skill_share": "Teilt einen Skill im Brain",
         "mcp_search": "Sucht Tools",
+        "tool_search": "Sucht Tools",
         "rerun_hub_service_search": "Sucht Apps",
         "rerun_hub_service_install": "Installiert eine App",
         "list_agents": "Sieht sich das Team an",
         "create_agent": "Erstellt einen Coworker",
         "update_agent": "Aktualisiert einen Coworker",
         "send_message": "Schreibt einem Coworker",
+        "list_pending_cards": "Liest deinen Posteingang",
+        "answer_card": "Beantwortet eine Karte",
         "build_team": "Baut das Team auf",
         "search_docs": "Durchsucht die Doku",
         "rerun_hub_search_docs": "Durchsucht die Doku",
         "analyze_website": "Liest die Website",
+        "save_company_website": "Liest die Firmenwebsite",
         "list_templates": "Durchsucht Vorlagen",
         "propose_plan": "Schreibt den Plan",
-        "install_template": "Installiert eine Vorlage"
+        "install_template": "Installiert eine Vorlage",
+        "remote_computers": "Sieht sich verknüpfte Computer an",
+        "remote_exec": "{program, select, none {Führt einen Befehl aus} other {Führt {program} aus}} auf #{computer}",
+        "remote_screen": "{action, select, look {Sieht sich #{computer} an} type {Tippt auf #{computer}} done {Gibt den Bildschirm von #{computer} zurück} other {Nutzt den Bildschirm von #{computer}}}"
     },
     "paidData": {
         "people": {
@@ -247,11 +289,6 @@
                 "volume": "Prüft Suchvolumen",
                 "ideas": "Findet Keyword-Ideen",
                 "trends": "Liest Google Trends"
-            }
-        },
-        "ai-search": {
-            "perplexity": {
-                "answer": "Fragt Perplexity"
             }
         },
         "web": {
@@ -356,6 +393,18 @@
             "post": {
                 "detail": "Liest Reddit"
             }
+        },
+        "video": {
+            "generate": "Erstellt ein Video",
+            "sound": {
+                "generate": "Erstellt ein Video mit Ton"
+            }
+        },
+        "music": {
+            "generate": "Erstellt Musik"
+        },
+        "image": {
+            "generate": "Erstellt ein Bild"
         }
     },
     "errors": {

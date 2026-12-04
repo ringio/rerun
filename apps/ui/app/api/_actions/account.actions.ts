@@ -15,11 +15,12 @@ import { PROFILE_NAME_MAX } from '@/lib/auth/user-profile'
 import { normalizeEmail } from '@/lib/email'
 import { uploadPublicImage } from '@/lib/images/upload'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { getServerSession } from '@/supabase/session/getServerSession'
+import { getAuthUser } from '@/supabase/session/getServerSession'
 import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
 import type { Database } from '@/app/api/database.types'
 import { isStableLocale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, PSEUDO_LOCALE, type Locale } from '@rerun/i18n'
 import { failure, failureOf } from '@/lib/i18n/action-error'
+import { requestHost } from '@/lib/request-host'
 import type { ActionResult } from './space.actions'
 
 const USER_AVATARS_BUCKET = 'user-avatars'
@@ -27,9 +28,9 @@ const AVATAR_MAX_SIZE = 512
 const AVATAR_MAX_BYTES = 8 * 1024 * 1024
 
 async function requireAccount(): Promise<User> {
-    const { session } = await getServerSession()
-    if (!session || session.is_anonymous) throw new AuthorizationError('signInToEditAccount')
-    return session
+    const account = await getAuthUser()
+    if (!account || account.is_anonymous) throw new AuthorizationError('signInToEditAccount')
+    return account
 }
 
 // Supabase merges the keys it is handed into the stored metadata, so only what changes is sent.
@@ -56,9 +57,9 @@ export async function updateMyNameAction(params: { name: string }): Promise<Acti
     }
 }
 
-// Saved on the account for the emails and notifications it receives, and mirrored in a cookie so
-// this device reads it without a query. The cookie sits on `.rerun.build`, where the landing reads it
-// too. `null` goes back to following the browser.
+// Saved on the account, which the app, the emails and the notifications read, and mirrored in a cookie
+// on `.rerun.build` for the pages that open without a session (the landing, the sign-in). `null` goes
+// back to following the browser.
 export async function updateMyLocaleAction(params: { locale: Locale | typeof PSEUDO_LOCALE | null }): Promise<ActionResult> {
     try {
         const account = await requireAccount()
@@ -76,7 +77,7 @@ export async function updateMyLocaleAction(params: { locale: Locale | typeof PSE
         }
 
         const cookieStore = await cookies()
-        const host = ((await headers()).get('host') ?? '').split(':')[0]
+        const host = (requestHost(await headers()) ?? '').split(':')[0]
         const domain = host.endsWith('rerun.build') ? '.rerun.build' : undefined
         if (locale === null) cookieStore.set(LOCALE_COOKIE, '', { path: '/', maxAge: 0, domain })
         else cookieStore.set(LOCALE_COOKIE, locale, { path: '/', maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: 'lax', domain })

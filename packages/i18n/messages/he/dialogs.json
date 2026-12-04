@@ -1,0 +1,1047 @@
+{
+    "account": {
+        "emailChangeNeedsCurrentAddress": "עדיין צריך לאשר את השינוי הזה מהכתובת הנוכחית שלך.",
+        "emailUpdated": "האימייל עודכן",
+        "phoneUpdated": "מספר הטלפון עודכן",
+        "connectFailed": "לא ניתן לחבר את {provider}. כדאי לנסות שוב.",
+        "disconnectFailed": "לא ניתן לנתק את {provider}. כדאי לנסות שוב.",
+        "onlySignInMethod": "{provider} היא שיטת ההתחברות היחידה שמחוברת לחשבון הזה.",
+        "disconnected": "{provider} נותק",
+        "changeEmail": "לשנות אימייל",
+        "addEmail": "להוסיף אימייל",
+        "changePhone": "לשנות מספר טלפון",
+        "addPhone": "להוסיף מספר טלפון",
+        "googleNeedsBrowser": "יש לפתוח את {brand} בדפדפן כדי לחבר את Google."
+    },
+    "members": {
+        "title": "חברים",
+        "description": "מנהלים מנהלים את החיוב, החברים וההגדרות. חברים משתמשים בעמיתים.",
+        "adminOnly": "רק מנהל יכול לנהל חברים",
+        "seatsFullOne": "סביבת העבודה שלך מוגבלת למושב אחד.",
+        "seatsFull": "סביבת העבודה שלך מוגבלת ל{count, plural, one {מושב אחד} two {שני מושבים} other {־# מושבים}}.",
+        "fallbackLabel": "חבר",
+        "nowAdmin": "{name} הוא עכשיו מנהל",
+        "nowMember": "{name} הוא עכשיו חבר",
+        "removed": "{name} הוסר מסביבת העבודה",
+        "unknownUser": "משתמש לא ידוע",
+        "lastAdmin": "סביבת העבודה צריכה לפחות מנהל אחד",
+        "you": "אתה",
+        "adminBadge": "מנהל",
+        "manage": "לנהל את {email}",
+        "makeAdmin": "להפוך למנהל",
+        "makeMember": "להפוך לחבר",
+        "remove": "להסיר",
+        "removeConfirm": {
+            "title": "להסיר את {email}?",
+            "description": "הגישה שלו לסביבת העבודה הזו ולכל מה שבה תיחסם מיד. אפשר להזמין אותו שוב בהמשך."
+        },
+        "revokeConfirm": {
+            "title": "לבטל את ההזמנה של {email}?",
+            "description": "קישור ההזמנה שלו יפסיק לעבוד. אפשר לשלוח קישור חדש בכל עת.",
+            "confirm": "לבטל"
+        },
+        "invite": {
+            "assignLater": "שיוך בהמשך",
+            "pending": "ממתין",
+            "revoke": "לבטל את ההזמנה",
+            "linkHint": "יש לשלוח את הקישור הזה אל {email}. הוא עובד רק עבורו, פעם אחת.",
+            "copyLink": "להעתיק את קישור ההזמנה",
+            "emailLabel": "להזמין באימייל",
+            "emailPlaceholder": "teammate@{domain}",
+            "boxes": "Boxes",
+            "submit": "להזמין",
+            "sent": "ההזמנה נשלחה אל {email}"
+        },
+        "scope": {
+            "all": {
+                "label": "כל ה-Boxes",
+                "description": "כל Box שפתוח לסביבת העבודה"
+            },
+            "assigned": {
+                "label": "אף אחד, שיוך בהמשך",
+                "description": "רק ה-Boxes שתיתן לו"
+            }
+        },
+        "boxes": {
+            "title": "ה-Boxes של {person}",
+            "adminsSeeAll": "למנהלים יש גישה לכל Box",
+            "sharedField": "Boxes שמשותפים עם סביבת העבודה",
+            "sharedAll": "משתמש בכל Box שפתוח לכולם",
+            "sharedAssigned": "משתמש רק ב-Boxes שמופיעים למטה",
+            "limit": {
+                "title": "להגביל את {person} ל-Boxes שצוינו?",
+                "confirm": "להגביל"
+            },
+            "group": "Boxes",
+            "empty": "עדיין אין Box",
+            "everyone": {
+                "label": "כולם",
+                "description": "יכול להשתמש בו, ה-Box פתוח לסביבת העבודה"
+            },
+            "coworkers": "{count, plural, one {עמית אחד} two {שני עמיתים} other {# עמיתים}}",
+            "coworkersRestricted": "{count, plural, one {עמית אחד} two {שני עמיתים} other {# עמיתים}} · רק אנשים שנבחרו",
+            "accessTo": "גישה אל {box}",
+            "restrictBox": "להגביל את ה-Box הזה",
+            "restrict": {
+                "title": "להגביל את {box}?",
+                "description": "רק ל-{person}, לאנשים שכבר מופיעים בו ולמנהלים תישאר גישה.",
+                "confirm": "להגביל"
+            },
+            "removeAccess": {
+                "title": "להסיר את הגישה אל {box}?",
+                "confirm": "להסיר"
+            }
+        },
+        "descriptionManaged": "מנהלים מנהלים את החברים וההגדרות. החברים עובדים עם העמיתים."
+    },
+    "createWorkspace": {
+        "nameRequired": "חובה להזין שם",
+        "invitesFailed": "סביבת העבודה נוצרה, אבל לא ניתן היה לשלוח {count, plural, one {הזמנה אחת} two {שתי הזמנות} other {# הזמנות}}. יש לשדרג את המינוי כדי להזמין חברי צוות.",
+        "steps": {
+            "name": {
+                "title": "לתת שם לסביבת העבודה",
+                "description": "סביבת עבודה מקבצת את ה-Boxes, העמיתים והצוות שלך. אפשר לשנות את השם בהמשך."
+            },
+            "icon": {
+                "title": "לבחור אייקון",
+                "description": "לבחור איור לסביבת העבודה שלך. אפשר לשנות אותו בהמשך."
+            },
+            "team": {
+                "title": "להזמין את הצוות",
+                "description": "להוסיף חברי צוות כדי לשתף פעולה בסביבת העבודה הזו."
+            }
+        },
+        "name": "שם",
+        "namePlaceholder": "לדוגמה: Acme בע״מ",
+        "email": "אימייל",
+        "emailPlaceholder": "teammate@{domain}",
+        "emailHint": "חברי הצוות יקבלו הזמנה באימייל כשתיצור את סביבת העבודה. כדי להזמין צריך מינוי Team או Scale.",
+        "add": "להוסיף",
+        "removeMember": "להסיר את {email}",
+        "open": "לפתוח את סביבת העבודה",
+        "back": "חזרה",
+        "continue": "להמשיך",
+        "creating": "יוצר",
+        "create": "ליצור סביבת עבודה",
+        "preview": {
+            "you": "אתה",
+            "namePlaceholder": "שם סביבת העבודה",
+            "solo": "יחיד",
+            "members": "חברים",
+            "owner": "בעלים"
+        }
+    },
+    "deleteAccount": {
+        "title": "למחוק את החשבון שלך?",
+        "description": "תנותק ולא תוכל להתחבר שוב לחשבון הזה. סביבות עבודה שרק אתה חבר בהן ייעצרו לצמיתות. אי אפשר לבטל את הפעולה.",
+        "typeToConfirm": "יש להקליד <strong>{word}</strong> לאישור.",
+        "confirm": "למחוק"
+    },
+    "deleteBox": {
+        "title": "למחוק את ה-Box?",
+        "holdsCoworkers": "ב-Box הזה עדיין {count, plural, one {יש עמית אחד. קודם יש להעביר אותו ל-Box אחר או למחוק אותו.} two {יש שני עמיתים. קודם יש להעביר אותם ל-Box אחר או למחוק אותם.} other {יש # עמיתים. קודם יש להעביר אותם ל-Box אחר או למחוק אותם.}}",
+        "description": "אי אפשר לבטל את הפעולה. ה-Box יוסר לצמיתות.",
+        "typeToConfirm": "יש להקליד <strong>{name}</strong> לאישור.",
+        "confirm": "למחוק"
+    },
+    "claimBox": {
+        "title": "Box חדש",
+        "description": "לתת שם ל-Box, או לבחור שם מוצע.",
+        "boxFirst": {
+            "heading": "קודם ליצור Box",
+            "description": "העמית החדש שלך ייכנס אליו, ואתה תנהל אותו."
+        }
+    },
+    "boxExplainer": {
+        "title": "מה זה Box?",
+        "points": {
+            "room": {
+                "label": "חדר בסביבת העבודה",
+                "description": "אחד לכל צוות, לכל לקוח או לכל פרויקט."
+            },
+            "home": {
+                "label": "בית לעמיתים רבים",
+                "description": "העמיתים חיים ועובדים בו זה לצד זה."
+            },
+            "shared": {
+                "label": "שום דבר לא סגור",
+                "description": "כל העמיתים חולקים את הקבצים והנתונים של סביבת העבודה."
+            },
+            "free": {
+                "label": "בחינם ומיידי",
+                "description": "ליצור כמה שהעבודה צריכה."
+            }
+        }
+    },
+    "phoneVerification": {
+        "title": "עוד שלב אחד",
+        "subtitle": "להוסיף את מספר הטלפון שלך."
+    },
+    "boxAccess": {
+        "title": "גישה אל {box}",
+        "description": "הגישה חלה על כל העמיתים ב-Box הזה",
+        "unnamedBox": "Box ללא שם",
+        "visibilityField": "מי יכול להשתמש ב-Box הזה",
+        "visibility": {
+            "workspace": "כל מי שבסביבת העבודה",
+            "restricted": "רק אנשים שנבחרו"
+        },
+        "people": "אנשים",
+        "addPeople": "להוסיף אנשים",
+        "emptyRestricted": "כרגע רק מנהלים יכולים להשתמש ב-Box הזה.",
+        "emptyOpen": "אפשר לציין אנשים כדי לאפשר להם לנהל את ה-Box הזה.",
+        "restrict": {
+            "title": "להגביל את {box}?",
+            "descriptionWithPeople": "רק לאנשים שמופיעים כאן ולמנהלים תישאר גישה.",
+            "descriptionEmpty": "רק למנהלים תישאר גישה עד שתוסיף אנשים.",
+            "confirm": "להגביל"
+        },
+        "admin": "מנהל",
+        "createdBox": "יצר את ה-Box הזה",
+        "accessOf": "הגישה של {person}",
+        "remove": {
+            "title": "להסיר את {person}?",
+            "confirm": "להסיר",
+            "ariaLabel": "להסיר את {person}"
+        },
+        "add": {
+            "title": "להוסיף אנשים",
+            "peopleField": "אנשים",
+            "placeholder": "לבחור חברי צוות",
+            "search": "לחפש לפי שם או אימייל",
+            "empty": "לא נשאר אף אחד להוסיף",
+            "accessField": "גישה",
+            "submit": "להוסיף",
+            "submitMany": "{count, plural, one {להוסיף אדם אחד} two {להוסיף שני אנשים} other {להוסיף # אנשים}}"
+        },
+        "levels": {
+            "none": {
+                "label": "ללא גישה",
+                "description": "לא רואה את ה-Box הזה"
+            },
+            "use": {
+                "label": "יכול להשתמש",
+                "description": "לשוחח עם העמיתים שלו ולראות את העבודה שלהם"
+            },
+            "manage": {
+                "label": "יכול לנהל",
+                "description": "גם לערוך, להעביר ולמחוק עמיתים"
+            }
+        },
+        "teammate": "חבר צוות",
+        "adminOnly": "רק מנהל יכול לשנות מי ניגש ל-Box",
+        "adminsAlways": "למנהלים תמיד יש גישה",
+        "manageReason": "רק מנהל או מי שמנהל את ה-Box הזה יכול לשנות את זה",
+        "outcome": {
+            "admin": "למנהלים נשארת גישה לכל Box; זה רק מסיר את השורה.",
+            "restricted": "הוא יאבד מיד את הגישה ל-Box הזה ולעמיתים שלו.",
+            "manage": "הוא יפסיק לנהל את ה-Box הזה. ה-Box נשאר פתוח לכל מי שבסביבת העבודה.",
+            "use": "הגישה האישית שלו מוסרת. ה-Box נשאר פתוח לכל מי שבסביבת העבודה.",
+            "scope": "יישארו לו רק ה-Boxes שמופיעים למטה. כל Box שפתוח לכולם ייצא מיד מהישג ידו.",
+            "level": "הוא יאבד מיד את הגישה ל-Box הזה ולעמיתים שלו."
+        }
+    },
+    "newBox": {
+        "heading": "לתת שם ל-Box החדש",
+        "description": "Box הוא שם על הלוח שלך, מקום למיין בו את העמיתים לפי מחלקה.",
+        "creating": "יוצר…",
+        "createNamed": "ליצור את {name}",
+        "create": "ליצור Box",
+        "nameLabel": "שם ה-Box",
+        "failed": "יצירת ה-Box נכשלה",
+        "placeholderName": "שיווק",
+        "suggestedNames": {
+            "clients": "לקוחות",
+            "marketing": "שיווק",
+            "newBusiness": "עסקים חדשים",
+            "operations": "תפעול",
+            "finance": "כספים",
+            "personal": "אישי",
+            "store": "חנות",
+            "customerCare": "שירות לקוחות",
+            "supplyChain": "שרשרת אספקה",
+            "product": "מוצר",
+            "engineering": "פיתוח",
+            "support": "תמיכה",
+            "sales": "מכירות",
+            "accounts": "הנהלת חשבונות",
+            "recruiting": "גיוס",
+            "listings": "מודעות",
+            "legal": "משפטי",
+            "compliance": "ציות",
+            "content": "תוכן",
+            "business": "עסקים",
+            "community": "קהילה",
+            "sponsors": "ספונסרים",
+            "work": "עבודה",
+            "projects": "פרויקטים",
+            "admin": "אדמיניסטרציה",
+            "ops": "אופרציה"
+        }
+    },
+    "renameBox": {
+        "title": "לשנות את שם ה-Box",
+        "description": "השם שמופיע על הלוח. שום דבר אחר לא תלוי בו.",
+        "nameLabel": "שם",
+        "placeholder": "Box ללא שם",
+        "submit": "לשנות שם",
+        "nameRequired": "חובה להזין שם",
+        "nameTooLong": "עד {max} תווים"
+    },
+    "newAgent": {
+        "title": "עמית חדש",
+        "description": "לתאר את התפקיד, או להתחיל מהצעה או מתבנית.",
+        "headingNamed": "מה {name} צריך לעשות?",
+        "heading": "מה העמית החדש שלך צריך לעשות?",
+        "suggestionsForBox": "או להתחיל מאחד שנבחר עבור {boxName}",
+        "model": "מודל: {model}"
+    },
+    "renameAgent": {
+        "title": "לשנות את שם העמית",
+        "description": "השם שמוצג על הלוח ובשיחות. ה-@handle שלו מתעדכן בהתאם.",
+        "nameLabel": "שם",
+        "submit": "לשנות שם",
+        "nameRequired": "חובה להזין שם",
+        "nameTooLong": "עד {max} תווים"
+    },
+    "deleteAgent": {
+        "title": "למחוק את העמית הזה?",
+        "description": "פעולה זו תמחק לצמיתות את העמית ואת הנתונים שלו במנוע. אי אפשר לבטל את הפעולה.",
+        "typeToConfirm": "יש להקליד <b>{name}</b> לאישור.",
+        "confirm": "למחוק"
+    },
+    "importAgent": {
+        "title": "לייבא עמית",
+        "description": "הסוכן שלך עובר לכאן בעצמו, עם המיומנויות, המשימות והזיכרון שלו.",
+        "connectorUrl": "כתובת המחבר",
+        "copyConnectorUrl": "להעתיק את כתובת המחבר",
+        "pasteIn": "להדביק ב-{source}",
+        "expires": "תוקף של 24 שעות.",
+        "copyPrompt": "להעתיק את הפרומפט",
+        "otherSource": "אחר",
+        "grokConnectorStep": "להוסיף את הכתובת ב-grok.com/connectors כמחבר מותאם אישית, ואז להדביק את הפרומפט."
+    },
+    "agentShare": {
+        "unavailable": "קישור השיתוף הזה כבר לא זמין",
+        "titleNamed": "להוסיף את {name}",
+        "title": "להוסיף את העמית הזה",
+        "description": "לבדוק מה העמית הזה עושה, ואז למקם אותו על הלוח שלך.",
+        "sentBy": "{name} שלח לך עותק של העמית הזה. הוא יפעל על ה-Box שלך.",
+        "sentBySomeone": "מישהו שלח לך עותק של העמית הזה. הוא יפעל על ה-Box שלך."
+    },
+    "templateDeepLink": {
+        "unavailable": "קישור התבנית הזה כבר לא זמין",
+        "titleNamed": "להתקין את \"{title}\"",
+        "title": "להתקין את התבנית הזו",
+        "description": "לבדוק מה התבנית הזו מתקינה, ואז למקם את העמיתים שלה על הלוח שלך."
+    },
+    "createTemplate": {
+        "defaultDescription": "ליצור טיוטת תבנית מה-Sandbox שלך. צוות Rerun בודק אותה לפני שהיא עולה לאוויר.",
+        "title": "תבנית חדשה",
+        "doneLabel": "לפתוח את התבנית",
+        "titleField": "כותרת",
+        "titlePlaceholder": "לדוגמה: נציג פיתוח מכירות יוצאות",
+        "helperWithSlug": "{length}/{limit} · /templates/{slug}",
+        "helperEmpty": "{length}/{limit} · הכתובת הציבורית נגזרת מהכותרת.",
+        "titleRequired": "חובה להזין כותרת",
+        "continue": "להמשיך"
+    },
+    "expertProfile": {
+        "title": "הפרופיל הציבורי שלך",
+        "submit": "לשמור ולפרסם",
+        "submitting": "שומר…",
+        "saved": "הפרופיל הציבורי שלך עודכן."
+    },
+    "apiKeys": {
+        "title": "מפתחות API",
+        "description": "לחבר את Claude Code או כל לקוח MCP לסביבת העבודה הזו.",
+        "connectSection": "לחבר לקוח",
+        "keysSection": "מפתחות",
+        "docsLink": "מפתחות API",
+        "newKey": {
+            "open": "מפתח חדש",
+            "title": "מפתח חדש",
+            "description": "יש לתת לו שם ולהגדיר את הגישה שלו.",
+            "name": "שם",
+            "namePlaceholder": "Claude Code, MacBook",
+            "type": "סוג",
+            "create": "ליצור מפתח",
+            "grantsNothing": "יש לתת למפתח קריאה או כתיבה בקבוצה אחת לפחות."
+        },
+        "types": {
+            "read_only": {
+                "label": "קריאה בלבד",
+                "summary": "מציג, קורא ומחפש. כל שינוי נדחה."
+            },
+            "full": {
+                "label": "גישה מלאה",
+                "summary": "כל מה שאפשר לעשות, כולל מחיקת עמיתים."
+            },
+            "custom": {
+                "label": "מותאם אישית",
+                "summary": "הבחירה שלך, קבוצה אחר קבוצה."
+            },
+            "import": {
+                "label": "ייבוא"
+            }
+        },
+        "groups": {
+            "coworkers": "עמיתים",
+            "conversations": "שיחות",
+            "memory": "זיכרון וקבצים",
+            "databases": "מסדי נתונים",
+            "automations": "אוטומציות",
+            "vault": "Vault ואפליקציות"
+        },
+        "levels": {
+            "none": "ללא",
+            "read": "קריאה",
+            "write": "כתיבה"
+        },
+        "revoked": "{name} בוטל",
+        "adminOnly": "רק מנהל יכול לנהל מפתחות API",
+        "empty": "עדיין אין מפתח. יש להתייחס למפתח כמו לסיסמה: הוא פועל עם הגישה שלך.",
+        "lastUsed": "שימוש אחרון {time}",
+        "neverUsed": "לא היה בשימוש",
+        "revokeThisKey": "לבטל את המפתח הזה",
+        "created": {
+            "warning": "יש להעתיק את המפתח עכשיו. הוא לא יוצג שוב.",
+            "copyKey": "להעתיק את המפתח",
+            "dismiss": "העתקתי אותו"
+        },
+        "revoke": {
+            "title": "לבטל את המפתח הזה?",
+            "description": "{name} יפסיק לעבוד מיד, וכל מה שפועל עליו יאבד את הגישה לסביבת העבודה. אי אפשר לשחזר את המפתח, אבל אפשר ליצור מפתח אחר.",
+            "descriptionUnnamed": "המפתח הזה יפסיק לעבוד מיד, וכל מה שפועל עליו יאבד את הגישה לסביבת העבודה. אי אפשר לשחזר את המפתח, אבל אפשר ליצור מפתח אחר.",
+            "confirm": "לבטל"
+        }
+    },
+    "webhooks": {
+        "title": "וובהוקים",
+        "description": "לשלוח אירועי הרצה ואישור לכלים שלך.",
+        "adminOnly": "רק מנהל יכול לנהל וובהוקים",
+        "endpointsSection": "נקודות קצה",
+        "emptyTitle": "עדיין אין וובהוק",
+        "emptyDescription": "לקבל POST בשרת שלך, ב-Slack או בטלפון כשהרצה מסתיימת או כשעמית צריך אותך.",
+        "docsLink": "איך וובהוקים עובדים",
+        "health": {
+            "ok": "תקין",
+            "failing": "נכשל",
+            "never": "עדיין אין שליחות",
+            "paused": "מושהה"
+        },
+        "rowSummary": "{host} · {count, plural, one {אירוע אחד} two {שני אירועים} other {# אירועים}} · {coworkers}",
+        "toggle": "לשלוח אל {name}",
+        "paused": "{name} מושהה",
+        "resumed": "{name} פעיל",
+        "new": {
+            "open": "וובהוק חדש",
+            "title": "וובהוק חדש",
+            "description": "{brand} שולח את האירועים שבחרת ל-URL שלך.",
+            "name": "שם",
+            "namePlaceholder": "התראות תפעול",
+            "url": "URL",
+            "urlPlaceholder": "https://example.com/rerun",
+            "urlHelp": "כשהתשובה אינה 2xx, {brand} מנסה {attempts} פעמים במשך שעתיים.",
+            "create": "ליצור וובהוק",
+            "created": "{name} נוצר"
+        },
+        "detail": {
+            "secretSection": "סוד חתימה",
+            "secretHelp": "יש לבדוק איתו את הכותרת {header}, כמו שבודקים את זו של Stripe.",
+            "showSecret": "להציג את הסוד",
+            "hideSecret": "להסתיר את הסוד",
+            "copySecret": "להעתיק את הסוד",
+            "secretCopied": "הסוד הועתק",
+            "rotate": "להחליף",
+            "deliveriesSection": "שליחות אחרונות",
+            "sendTest": "לשלוח בדיקה",
+            "testSent": "אירוע הבדיקה נשלח",
+            "noDeliveries": "עדיין לא נשלח כלום. אפשר לשלוח אירוע בדיקה כדי לראות אותו כאן.",
+            "retryIn": "{code} · ניסיון חוזר {when}",
+            "timedOut": "תם הזמן",
+            "pending": "בשליחה",
+            "attempt": "ניסיון {attempt} מתוך {max}",
+            "answeredIn": "ניסיון {attempt} מתוך {max} · נענה תוך {ms} ms",
+            "nextAttempt": "הניסיון הבא {when}",
+            "redeliver": "לשלוח שוב",
+            "redelivered": "נשלח שוב",
+            "testEvent": "אירוע בדיקה",
+            "coworkersSection": "עמיתים",
+            "eventsSection": "אירועים",
+            "delete": "למחוק",
+            "save": "לשמור",
+            "saved": "הוובהוק נשמר"
+        },
+        "delete": {
+            "title": "למחוק את הוובהוק הזה?",
+            "description": "{name} יפסיק לקבל אירועים, ויומן השליחות שלו יימחק איתו.",
+            "confirm": "למחוק",
+            "done": "{name} נמחק"
+        },
+        "rotate": {
+            "title": "להחליף את סוד החתימה?",
+            "description": "הסוד הנוכחי יפסיק לעבוד מיד. יש לעדכן את השרת שלך בסוד החדש.",
+            "confirm": "להחליף",
+            "done": "הסוד החדש מוכן"
+        },
+        "coworkers": {
+            "all": "כל העמיתים",
+            "search": "לחפש עמיתים",
+            "empty": "לא נמצא עמית"
+        },
+        "events": {
+            "selectAll": "לבחור הכול",
+            "selectedCount": "{count} מתוך {total} נבחרו",
+            "search": "לחפש אירועים",
+            "noMatch": "אין אירוע שתואם את “{query}”.",
+            "groupSelected": "{count} נבחרו",
+            "groupCount": "{count, plural, one {אירוע אחד} two {שני אירועים} other {# אירועים}}",
+            "selectGroup": "לבחור את כל האירועים בקבוצה: {group}",
+            "needsOne": "יש לבחור אירוע אחד לפחות",
+            "groups": {
+                "run": "הרצות",
+                "message": "הודעות",
+                "approval": "אישורים",
+                "question": "שאלות",
+                "access": "התחברויות וחיבורים",
+                "spend": "הוצאות",
+                "computer": "מחשב",
+                "skill": "מיומנויות",
+                "brain": "Brain",
+                "routine": "תזמונים וטריגרים",
+                "coworker": "עמיתים",
+                "workspace": "סביבת העבודה"
+            },
+            "summaries": {
+                "run_started": "מתרחש כשעמית מתחיל הרצה, מאדם, מתזמון, מטריגר, מה-API או מעמית אחר.",
+                "run_completed": "מתרחש כשהרצה מסתיימת עם התשובה שלה.",
+                "run_failed": "מתרחש כשהרצה נעצרת בגלל שגיאה.",
+                "run_cancelled": "מתרחש כשמישהו עוצר הרצה לפני שהסתיימה.",
+                "run_skipped": "מתרחש כשהרצה מתוזמנת לא מתחילה, כי לסביבת העבודה נגמר הקרדיט או שהיא חרגה ממגבלת המינוי.",
+                "conversation_created": "מתרחש כשנפתחת שיחה חדשה עם עמית.",
+                "message_created": "מתרחש כשעמית מפרסם הודעה בשיחה.",
+                "mention_created": "מתרחש כשעמית או חבר צוות מזכירים חבר.",
+                "approval_requested": "מתרחש כשעמית ממתין לאישור לפני שהוא פועל.",
+                "approval_approved": "מתרחש כשמישהו מאשר את הבקשה.",
+                "approval_refused": "מתרחש כשמישהו דוחה את הבקשה.",
+                "question_asked": "מתרחש כשעמית שואל אדם משהו לפני שהוא ממשיך.",
+                "question_answered": "מתרחש כשמישהו עונה על השאלה.",
+                "credential_requested": "מתרחש כשעמית צריך פרטי התחברות או מפתח כדי להמשיך.",
+                "credential_provided": "מתרחש כשמישהו מספק את פרטי ההתחברות או את המפתח.",
+                "connection_requested": "מתרחש כשעמית מבקש לחבר אפליקציה או שרת MCP.",
+                "connection_connected": "מתרחש כשאפליקציה או שרת MCP מתחברים.",
+                "connection_expired": "מתרחש כשחיבור מפסיק לעבוד וצריך להתחבר מחדש.",
+                "spend_requested": "מתרחש כשעמית מבקש להוציא כסף או קרדיט בתשלום.",
+                "spend_answered": "מתרחש כשמישהו מאשר או דוחה את ההוצאה.",
+                "credit_low": "מתרחש כשהקרדיט של סביבת העבודה יורד מתחת לחמישית מהקרדיט החודשי.",
+                "credit_exhausted": "מתרחש כשהקרדיט של סביבת העבודה נגמר וההרצות מושהות.",
+                "takeover_requested": "מתרחש כשעמית מבקש מאדם להשתלט על המחשב שלו.",
+                "takeover_ended": "מתרחש כשהאדם מחזיר את המחשב.",
+                "skill_proposal_created": "מתרחש כשעמית מציע מיומנות חדשה או שינוי במיומנות קיימת.",
+                "skill_proposal_accepted": "מתרחש כשמישהו מקבל את ההצעה והמיומנות מוחלת.",
+                "skill_proposal_dismissed": "מתרחש כשמישהו דוחה את ההצעה.",
+                "brain_proposal_created": "מתרחש כשעמית מציע להוסיף או לערוך עמוד ב-Brain.",
+                "brain_proposal_accepted": "מתרחש כשמישהו מקבל את השינוי.",
+                "brain_proposal_dismissed": "מתרחש כשמישהו דוחה את השינוי.",
+                "published_created": "מתרחש כשעמית מפרסם עמוד או קובץ בקישור ציבורי.",
+                "schedule_fired": "מתרחש כשמגיע מועד של תזמון והוא מעיר את העמית שלו.",
+                "trigger_received": "מתרחש כשוובהוק נכנס מגיע לטריגר.",
+                "coworker_created": "מתרחש כשעמית מצטרף לסביבת העבודה, בין שנבנה מאפס ובין שהותקן מתבנית.",
+                "coworker_updated": "מתרחש כשהשם, המודל, הנשמה או ה-Box שלו משתנים.",
+                "coworker_paused": "מתרחש כשעמית מכובה.",
+                "coworker_resumed": "מתרחש כשעמית מופעל מחדש.",
+                "coworker_deleted": "מתרחש כשעמית מוסר.",
+                "member_joined": "מתרחש כשמישהו מצטרף לסביבת העבודה.",
+                "member_removed": "מתרחש כשחבר עוזב או מוסר.",
+                "machine_alert": "מתרחש כשהדיסק של המכונה מתמלא מעבר ל-80% או ל-95%.",
+                "machine_recovered": "מתרחש כשהדיסק של המכונה חוזר אל מתחת לסף ההתראה."
+            }
+        }
+    },
+    "copy": {
+        "snippet": "להעתיק את {label}",
+        "fullGuide": "מדריך התקנה מלא"
+    },
+    "servers": {
+        "title": "שרתים",
+        "description": "המכונה שעליה העמיתים שלך פועלים. אחת לכל סביבת עבודה.",
+        "connected": "מחובר",
+        "unreachable": "לא זמין",
+        "runningSummary": "{address} · {count, plural, one {עמית אחד פועל} two {שני עמיתים פועלים} other {# עמיתים פועלים}}",
+        "runningSummaryWithCommit": "{address} · {count, plural, one {עמית אחד פועל} two {שני עמיתים פועלים} other {# עמיתים פועלים}} · {commit}",
+        "unreachableSummary": "{address} · האפליקציה לא מצליחה להגיע אליו כרגע",
+        "thisWorkspace": "השרת של סביבת העבודה הזו",
+        "remove": "להסיר",
+        "manualSection": "להזין שרת ידנית",
+        "address": "כתובת",
+        "apiKey": "מפתח API",
+        "apiKeyPlaceholder": "RERUN_API_KEY של המנוע",
+        "back": "חזרה",
+        "connect": "לחבר",
+        "addSection": "להוסיף שרת",
+        "addIntro": "העמיתים שלך פועלים על מכונה בבעלותך. יש להריץ עליה את הפקודה הזו, כש-Docker מותקן. היא מתחברת לבד.",
+        "publicAddress": "הכתובת שבה האפליקציה מגיעה אליו (לא חובה)",
+        "copyCommand": "להעתיק את הפקודה",
+        "waiting": "ממתין לשרת. הפקודה עובדת פעם אחת, במשך 15 דקות.",
+        "enterManually": "להזין כתובת ומפתח",
+        "add": "להוסיף שרת",
+        "removed": "השרת הוסר",
+        "confirmRemove": {
+            "title": "להסיר את השרת הזה?",
+            "description": "העמיתים שלך יפסיקו לענות עד שיחובר שרת שוב. כל מה שהם יודעים נשאר על המכונה: אפשר לחבר אותה שוב כדי להחזיר אותם.",
+            "confirm": "להסיר"
+        }
+    },
+    "aiProviders": {
+        "title": "ספקי AI",
+        "description": "המינויים ומפתחות ה-API שעליהם העמיתים שלך פועלים."
+    },
+    "knowledgeBase": {
+        "title": "Brain",
+        "description": "מה שכל עמית בסביבת העבודה הזו יודע על החברה שלך, והקבצים והטבלאות שהם חולקים."
+    },
+    "clearMemories": {
+        "title": "למחוק את כל הזיכרונות?",
+        "description": "פעולה זו מוחקת לצמיתות את כל הזיכרונות של העמית הזה. אי אפשר לבטל את הפעולה.",
+        "confirm": "למחוק הכול"
+    },
+    "deleteTable": {
+        "title": "למחוק את הטבלה “{table}”?",
+        "description": "פעולה זו מוחקת לצמיתות את כל הטבלה ואת כל השורות שלה. אי אפשר לבטל את הפעולה.",
+        "confirm": "למחוק"
+    },
+    "purgeTable": {
+        "title": "לרוקן את הטבלה “{table}”?",
+        "description": "פעולה זו מוחקת כל שורה בטבלה, כולל שורות שמוסתרות בחיפוש הנוכחי. הטבלה והעמודות שלה נשארות. אי אפשר לבטל את הפעולה.",
+        "confirm": "לרוקן"
+    },
+    "notifications": {
+        "title": "התראות",
+        "tabs": {
+            "coworkers": "עמיתים",
+            "alerts": "התרעות",
+            "account": "חשבון"
+        },
+        "descriptions": {
+            "coworkers": "על מה שווה להפריע לך. נשמר תוך כדי.",
+            "alerts": "לדעת מתי הרצות נכשלות או אישורים מצטברים.",
+            "account": "לבחור אילו אימיילים של החשבון לקבל."
+        },
+        "pickCoworker": "לבחור עמית"
+    },
+    "notificationPermission": {
+        "title": "לקבל התראה כשהעמית שלך מסיים?",
+        "description": "הוא ממשיך לפעול גם אחרי שתסגור את הלשונית הזו. נודיע לך כשהוא צריך אותך.",
+        "enable": "להפעיל התראות",
+        "later": "לא עכשיו"
+    },
+    "confirm": {
+        "confirm": "למחוק"
+    },
+    "closeRunningTab": {
+        "title": "לסגור את השיחה הזו?",
+        "description": "הסוכן עדיין עובד על השיחה הזו. סגירת הלשונית לא תעצור את ההרצה: היא תמשיך לפעול ברקע.",
+        "confirm": "לסגור"
+    },
+    "shortcuts": {
+        "title": "קיצורי מקלדת",
+        "description": "לנוע מהר יותר ב-{brand} עם הקיצורים האלה.",
+        "groups": {
+            "general": "כללי",
+            "chat": "צ׳אט",
+            "files": "קבצים",
+            "board": "לוח"
+        },
+        "actions": {
+            "controlCenter": "לפתוח את מרכז הבקרה",
+            "askRerun": "{named, select, yes {לשאול את {name}, מחוץ לצ׳אט} other {לשאול את ה-Chief of Staff שלך, מחוץ לצ׳אט}}",
+            "holdToTalk": "{named, select, yes {ללחוץ ממושכות כדי לדבר עם {name}} other {ללחוץ ממושכות כדי לדבר עם ה-Chief of Staff שלך}}",
+            "searchInPage": "לחפש בדף",
+            "newConversation": "שיחה חדשה",
+            "closeTab": "לסגור את הלשונית הפעילה",
+            "sendMessage": "לשלוח הודעה",
+            "newLine": "שורה חדשה",
+            "selectMessage": "לבחור הודעה",
+            "editMessage": "לערוך את ההודעה שנבחרה",
+            "regenerateReply": "ליצור מחדש את התשובה שנבחרה",
+            "quoteSelection": "להשיב לטקסט שנבחר",
+            "copyMessage": "להעתיק את ההודעה שנבחרה",
+            "copyMessageLink": "להעתיק קישור להודעה שנבחרה",
+            "deleteMessage": "למחוק את ההודעה שנבחרה",
+            "deselectMessage": "לנקות את הבחירה",
+            "previousFile": "הקובץ הקודם",
+            "nextFile": "הקובץ הבא",
+            "zoomIn": "להגדיל",
+            "zoomOut": "להקטין",
+            "fitBoard": "להציג את כל הלוח",
+            "fitBox": "להציג את Box 1 עד 9"
+        }
+    },
+    "viewSettings": {
+        "layoutDescriptions": {
+            "table": "להשוות ערכים בין עמודות.",
+            "list": "שורות שמזוהות לפי שם: אנשים, חברות, הודעות.",
+            "gallery": "שורות שמזוהות לפי תמונה: מוצרים, מודעות.",
+            "board": "שורות שעוברות בין סטטוסים: משפך, משימות."
+        },
+        "editTitle": "לערוך תצוגה",
+        "newTitle": "תצוגה חדשה",
+        "description": "תצוגה של <mono>{table}</mono>. כל מי שפותח את הטבלה הזו רואה אותה, והעמית יכול להציג אותה בצ׳אט.",
+        "name": "שם",
+        "namePlaceholder": "לדוגמה: משפך מכירות",
+        "layout": "פריסה",
+        "columns": "עמודות",
+        "columnsHint": "עמודות שלא סומנו נשארות בטבלה, רק מוסתרות מהתצוגה הזו.",
+        "groupBy": "קיבוץ לפי",
+        "roles": {
+            "title": "כותרת",
+            "subtitle": "כותרת משנה",
+            "image": "תמונה",
+            "badge": "תג",
+            "value": "ערך",
+            "date": "תאריך"
+        },
+        "pictureShape": "צורת התמונה",
+        "shapes": {
+            "square": "ריבוע",
+            "landscape": "לרוחב",
+            "portrait": "לאורך"
+        },
+        "sortBy": "מיון לפי",
+        "insertionOrder": "סדר ההוספה",
+        "ascending": "בסדר עולה",
+        "descending": "בסדר יורד",
+        "formats": "פורמטים",
+        "formatsHint": "איך כל ערך מוצג: מחיר, תאריך, דירוג, סטטוס.",
+        "formatOf": "הפורמט של {column}",
+        "plainFormat": "רגיל",
+        "colors": "צבעים",
+        "colorsBoardHint": "העמודות שמופיעות כאן באות ראשונות, בסדר הזה.",
+        "emptyValue": "ריק",
+        "colorOf": "הצבע של {value}",
+        "colorOfEmpty": "הצבע של ערכים ריקים",
+        "automaticColor": "אוטומטי",
+        "create": "ליצור תצוגה",
+        "none": "ללא",
+        "pickColumn": "לבחור עמודה",
+        "preview": "תצוגה מקדימה",
+        "nameRequired": "לתת שם לתצוגה",
+        "titleColumnRequired": "לבחור את העמודה שלפיה נקרא כל פריט",
+        "groupByRequired": "לבחור את העמודה שהערכים שלה הופכים לעמודות"
+    },
+    "engineWaitlist": {
+        "title": "אנחנו בתפוסה מלאה כרגע",
+        "subtitle": "יותר מדי צוותים הצטרפו היום וכל המכונות תפוסות. אתה ברשימת ההמתנה: התשובות שלך נשמרו, והדף הזה ייפתח לבד ברגע שתתפנה מכונה.",
+        "signedInAs": "מחובר בתור <b>{email}</b>",
+        "signOut": "להתנתק"
+    },
+    "sandboxReactivation": {
+        "title": "לבקש הפעלה מחדש",
+        "description": "ה-Sandbox שלך יחזור ברגע שנאשר את הבקשה.",
+        "asideTitle": "למה ה-Sandbox שלי הועבר לארכיון?",
+        "points": {
+            "archived": {
+                "label": "הועבר לארכיון אחרי 30 ימים ללא שימוש",
+                "description": "Sandbox מחזיק מכונה פועלת, ולכן Sandbox שאף אחד לא פותח מחזיר אותה."
+            },
+            "kept": {
+                "label": "שום דבר לא נזרק",
+                "description": "העמיתים שלך, הזיכרון שלהם והקבצים שלהם נשמרים עם הארכיון."
+            },
+            "reviewed": {
+                "label": "אנחנו בודקים כל בקשה",
+                "description": "ספר לנו מה אתה בונה ונחזיר את ה-Sandbox שלך."
+            },
+            "restored": {
+                "label": "חוזר בדיוק כפי שהשארת אותו",
+                "description": "אחרי האישור, השחזור לוקח כמה דקות."
+            }
+        },
+        "noteLabel": "מה אתה מתכנן לבנות?",
+        "noteHint": "משפט או שניים מספיקים.",
+        "submit": "לשלוח בקשה",
+        "failed": "לא ניתן לשלוח את הבקשה שלך. כדאי לנסות שוב."
+    },
+    "paidApp": {
+        "slotAdded": "המקום נוסף למינוי שלך.",
+        "slotAddedTrial": "המקום נוסף, {price} במהלך תקופת הניסיון.",
+        "slotRemoved": "המקום הוחזר. אפשר להשתמש בו עד החידוש הבא."
+    },
+    "linkedinPro": {
+        "description": "חשבונות ה-LinkedIn שאיתם העמיתים שלך פועלים.",
+        "connectDescription": "לחבר את חשבון ה-LinkedIn שאיתו העמיתים שלך פועלים.",
+        "approvalNotSeen": "LinkedIn עדיין לא קיבלה את האישור. יש ללחוץ על Yes באפליקציה, ואז לנסות שוב.",
+        "codeResent": "קוד חדש בדרך.",
+        "connect": {
+            "title": "לחבר את LinkedIn",
+            "reconnectTitle": "לחבר מחדש את LinkedIn"
+        },
+        "checkpoint": {
+            "title": "לאשר שזה אתה",
+            "hint": "LinkedIn מבקשת שלב נוסף"
+        }
+    },
+    "whatsappPro": {
+        "description": "מספרי ה-WhatsApp שאיתם העמיתים שלך פועלים.",
+        "connectDescription": "לקשר את מספר ה-WhatsApp שאיתו העמיתים שלך פועלים.",
+        "connect": {
+            "title": "לקשר את WhatsApp",
+            "reconnectTitle": "לקשר שוב את WhatsApp"
+        },
+        "link": {
+            "title": "לקשר את הטלפון",
+            "hint": "WhatsApp מוסיפה את {brand} כמכשיר מקושר"
+        },
+        "routing": {
+            "title": "מי עונה",
+            "description": "כל שולח אל {account} מעיר את העמית שלו",
+            "senders": "שולחים",
+            "coworkerOf": "העמית שעונה לאיש הקשר {name}",
+            "remove": "להסיר את {name}",
+            "addSender": "להוסיף שולח",
+            "number": "מספר",
+            "invalidNumber": "יש לבדוק את המספר עם קידומת המדינה.",
+            "name": "שם",
+            "namePlaceholder": "מי כותב ממנו",
+            "answeredBy": "עונה",
+            "pickCoworker": "לבחור עמית",
+            "coworkerMissing": "יש לבחור את העמית שעונה לאיש הקשר.",
+            "cancel": "ביטול",
+            "add": "להוסיף",
+            "anyoneElse": "כל השאר",
+            "unlistedTitle": "מספר שלא מופיע ברשימה למעלה",
+            "unlistedHint": "לקוחות, ספקים, כל מי שחדש",
+            "everyone": "כל העמיתים במספר הזה",
+            "nobody": "אף אחד, להתעלם"
+        }
+    },
+    "subscriptionOffer": {
+        "title": "להריץ את העמיתים שלך על מינוי Claude או ChatGPT",
+        "titleWithoutClaude": "להריץ את העמיתים שלך על מינוי ChatGPT או מפתח API",
+        "back": "חזרה",
+        "connect": "לחבר",
+        "or": "או",
+        "useApiKey": "להשתמש במפתח API",
+        "plans": {
+            "claude": "Claude Pro או Max",
+            "codex": "ChatGPT Plus או Pro",
+            "grok": "SuperGrok"
+        },
+        "decline": {
+            "cloud": "אני מעדיף להישאר עם הקרדיטים של {brand}",
+            "selfHosted": "אני מעדיף להישאר עם OpenRouter"
+        },
+        "offer": {
+            "title": "{brand} עובדת טוב יותר עם מינוי Claude או ChatGPT שלך",
+            "description": "מחברים אותו, והעמיתים שלך פועלים על המינוי שאתה כבר משלם עליו.",
+            "titleWithoutClaude": "העמיתים שלך פועלים על ה-AI שלך",
+            "descriptionWithoutClaude": "מחברים את מינוי ה-ChatGPT שלך או מפתח API, והעמיתים שלך פועלים עליו."
+        },
+        "arguments": {
+            "ownPlan": {
+                "label": "כל אחד מביא את שלו",
+                "description": "כל חבר צוות מחבר את המינוי שהוא משלם עליו. בלי להעביר חשבון מיד ליד."
+            },
+            "password": {
+                "label": "{brand} אף פעם לא רואה את הסיסמה שלך",
+                "description": "אתם מאשרים את זה בדף של הספק שלכם עצמו, ובשום מקום אחר."
+            },
+            "unplug": {
+                "label": "לנתק מתי שרוצים",
+                "descriptionCloud": "מנתקים בלחיצה אחת, והעמיתים שלך חוזרים לקרדיטים של {brand}.",
+                "descriptionSelfHosted": "מנתקים בלחיצה אחת, והעמיתים שלך חוזרים למפתח ה-OpenRouter שלך."
+            }
+        },
+        "board": {
+            "title": "כל עמית על חיבור משלך",
+            "description": "שני מינויים ומפתח API, זה לצד זה על אותו לוח.",
+            "crew": {
+                "sales": "מכירות",
+                "customer_support": "שירות לקוחות",
+                "accounting": "הנהלת חשבונות"
+            }
+        },
+        "plan": {
+            "title": "לחבר את מינוי ה-{name} שלך",
+            "linked": "העמיתים שלך פועלים על {name}",
+            "switching": "העמיתים שלך עוברים ל-{name}"
+        },
+        "key": {
+            "title": "להשתמש במפתח API",
+            "detail": "העמיתים שלך פועלים על המפתח שלך, בחיוב לפי טוקן אצל הספק שלו.",
+            "opencodeTitle": "לחבר את OpenCode",
+            "opencodeDetail": "להדביק את מפתח ה-OpenCode שלך: מודלי Go פועלים על המינוי שלך, ומודלי Console על הקרדיטים שלך.",
+            "field": "מפתח API",
+            "placeholder": "להדביק את המפתח שלך",
+            "add": "להוסיף מפתח",
+            "connecting": "מתחבר…",
+            "failed": "הוספת המפתח נכשלה",
+            "somethingWentWrong": "משהו השתבש. כדאי לנסות שוב."
+        },
+        "connected": {
+            "title": "{name} מחובר",
+            "planDetail": "העמיתים שלך פועלים עכשיו על מינוי ה-{name} שלך.",
+            "opencodeDetail": "העמיתים שלך פועלים עכשיו על מינוי ה-OpenCode Go שלך.",
+            "keyDetail": "העמיתים שלך פועלים עכשיו על המפתח הזה.",
+            "done": "סיום"
+        }
+    },
+    "boxPicker": {
+        "title": "לבחור Box",
+        "description": "העמית החדש מצטרף אליו, במקום פנוי.",
+        "coworkers": "{count, plural, =0 {עדיין אין עמיתים} one {עמית אחד} two {שני עמיתים} other {# עמיתים}}"
+    },
+    "mcpConnect": {
+        "otherClient": "אחר",
+        "labels": {
+            "terminal": "טרמינל",
+            "shellProfile": "פרופיל ה-Shell",
+            "coworkerPanel": "חלונית העמית, MCP, חדש",
+            "serverUrl": "כתובת השרת",
+            "header": "כותרת HTTP",
+            "stdioClients": "לקוחות שמדברים רק stdio"
+        },
+        "hints": {
+            "codexCliOnly": "Codex CLI. באפליקציית ChatGPT, יש להוסיף מחבר עם כתובת השרת בלבד: הוא מתחבר בעצמו.",
+            "coworkerReach": "נותן לאחד העמיתים שלך את אותה גישה לסביבת העבודה הזו כמו ללקוח חיצוני.",
+            "urlOnly": "יש להוסיף מחבר מותאם אישית עם הכתובת הזו בלבד. הוא יבקש להתחבר, ואז לבחור את סביבת העבודה ואת ההרשאות."
+        }
+    },
+    "headerBar": {
+        "back": "חזרה",
+        "backTo": "חזרה ל-{page}"
+    },
+    "slackPro": {
+        "description": "העמיתים שלך ב-Slack שלך, כל אחד בשם שלו.",
+        "connectedTo": "מחובר ל-{team}.",
+        "tokenMissing": "כדי להוסיף, לשנות שם או להסיר עמיתים, יש להדביק טוקן Slack חדש. מי שכבר ב-Slack ממשיך לעבוד.",
+        "tokenRenew": "להדביק טוקן",
+        "allowed": "{name} נמצא ב-Slack.",
+        "notAllowed": "העמית לא נוסף ל-Slack.",
+        "token": {
+            "title": "לחבר את ה-Slack שלך",
+            "description": "פעם אחת לכל Slack, על ידי אדמין שלו.",
+            "renew": "העמיתים שלך נמצאים ב-{team}. טוקן חדש משאיר אותם שם.",
+            "stepOpen": "יש לפתוח את הגדרות האפליקציות של Slack, כשאתה מחובר ל-Slack שלך.",
+            "stepGenerate": "למטה, תחת Your App Configuration Tokens, יש ללחוץ על Generate Token ולבחור את ה-Slack שלך.",
+            "stepPaste": "יש להעתיק את ה-Refresh Token (או את שני הטוקנים) ולהדביק אותו למטה.",
+            "label": "טוקן Slack",
+            "helper": "נשמר מוצפן. הוא רק יוצר, מעדכן ומסיר את האפליקציות של העמיתים שלך.",
+            "freePlan": "ב-Slack חינמי יש מקום ל-10 אפליקציות, כולל אלה של Slack עצמו: צריך לספור אחת לכל עמית.",
+            "save": "לחבר את Slack",
+            "saved": "Slack מחובר."
+        },
+        "pick": {
+            "title": "להוסיף עמית ל-Slack",
+            "description": "הוא מצטרף ל-Slack שלך כאפליקציה נפרדת.",
+            "empty": "כל העמיתים בסביבת העבודה הזו כבר ב-Slack.",
+            "creating": "יוצר…",
+            "freePlan": "כל אחד ב-Slack שלך יכול לתייג את העמית או לשלוח לו הודעה ישירה."
+        },
+        "allow": {
+            "header": "לאשר ב-Slack",
+            "description": "לחיצה אחת ב-Slack, והעמית בפנים.",
+            "title": "לאשר את {name} ב-Slack",
+            "hint": "Slack מבקש ממי שמוסיף אפליקציה לאשר אותה. יש ללחוץ על Allow בדף שנפתח.",
+            "open": "לפתוח את Slack",
+            "waiting": "הדף הזה ימשיך מעצמו ברגע ש-{name} יאושר. אם ה-Slack שלך דורש אישור אדמין לאפליקציות, הוא ימתין לאישור."
+        }
+    },
+    "deleteWorkspace": {
+        "title": "למחוק את {name}?",
+        "description": "אי אפשר לבטל את הפעולה הזו.",
+        "consequences": {
+            "erased": "העמיתים, הקבצים והשיחות שלה יימחקו.",
+            "members": "החברים בה יאבדו את הגישה.",
+            "stays": "החשבון שלך וסביבות העבודה האחרות שלך נשארים."
+        },
+        "lifetime": "המינוי לכל החיים נמחק איתה. אי אפשר להעביר אותו לסביבת עבודה אחרת.",
+        "type": "יש להקליד <strong></strong> כדי לאשר.",
+        "confirm": "למחוק את סביבת העבודה"
+    },
+    "auditLog": {
+        "title": "יומן ביקורת",
+        "description": "מי שינה מה בסביבת העבודה הזו, ומתי.",
+        "rerun": "{brand}",
+        "coworker": "עמית",
+        "truncated": "מוצגים רק {limit, number} האירועים האחרונים, כאן ובקובץ הייצוא.",
+        "filters": {
+            "who": "מי",
+            "type": "סוג",
+            "box": "Box",
+            "noBox": "כל סביבת העבודה",
+            "search": "חיפוש אירועים",
+            "export": "ייצוא CSV",
+            "remove": "להסיר מסנן",
+            "clearAll": "לנקות הכול",
+            "shown": "{shown} מתוך {total, plural, one {אירוע אחד} two {# אירועים} other {# אירועים}}"
+        },
+        "categories": {
+            "access": "גישה",
+            "approval": "אישורים",
+            "publish": "פרסום",
+            "vault": "Vault",
+            "soul": "נשמה"
+        },
+        "table": {
+            "title": "אירועים",
+            "when": "מתי",
+            "who": "מי",
+            "what": "מה",
+            "box": "Box",
+            "from": "מקור",
+            "more": "להציג עוד {count}",
+            "none": "אין אירוע שמתאים למסננים האלה"
+        },
+        "sources": {
+            "app": "אפליקציית {brand}",
+            "api": "API",
+            "mobile": "אפליקציית מובייל",
+            "run": "הרצה של עמית"
+        },
+        "detail": {
+            "what": "פעולה",
+            "who": "בוצע על ידי",
+            "when": "תאריך",
+            "change": "שינוי",
+            "box": "Box",
+            "source": "מקור",
+            "noBox": "כל סביבת העבודה"
+        },
+        "empty": {
+            "title": "עדיין לא נרשם דבר",
+            "description": "שינויי תפקידים, אישורים, פרסומים ושינויים ב-Vault יופיעו כאן."
+        },
+        "error": {
+            "noEngine": {
+                "title": "עדיין אין מכונה",
+                "description": "יומן הביקורת יוצג ברגע שהמכונה של סביבת העבודה תריץ את העמית הראשון שלה."
+            },
+            "unreachable": {
+                "title": "יומן הביקורת לא זמין כרגע",
+                "description": "המכונה של סביבת העבודה לא הגיבה. אפשר לפתוח אותו שוב בעוד רגע."
+            },
+            "outdated": {
+                "title": "יומן הביקורת דורש מכונה עדכנית יותר",
+                "description": "המכונה של סביבת העבודה מריצה גרסה ישנה יותר. היומן יתחיל ברגע שהיא תתעדכן."
+            }
+        },
+        "actions": {
+            "memberInvited": "הזמין את {target}",
+            "inviteRevoked": "ביטל את ההזמנה של {target}",
+            "memberRemoved": "הסיר את {target} מסביבת העבודה",
+            "roleChanged": "שינה את התפקיד של {target} מ-{before} ל-{after}",
+            "boxAccessChanged": "שינה לאילו Boxes של {target} יש גישה",
+            "boxVisibilityChanged": "שינה מי יכול לפתוח את ה-Box {target}",
+            "actionApproved": "אישר את {target}",
+            "actionDenied": "דחה את {target}",
+            "pagePublished": "פרסם את {target}",
+            "pageUnpublished": "ביטל את הפרסום של {target}",
+            "vaultAppAdded": "הוסיף את {target} ל-Vault",
+            "vaultAppRemoved": "הסיר את {target} מה-Vault",
+            "vaultAccessChanged": "שינה מי יכול להשתמש ב-{target}",
+            "soulChanged": "ערך את הנשמה של {target}"
+        }
+    }
+}

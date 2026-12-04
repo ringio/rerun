@@ -68,12 +68,13 @@ function withAndroidDevClient(config: ConfigContext['config']): ConfigContext['c
 // Store builds leave it unset. Such a team cannot sign the push capability either, so its builds leave
 // the notifications plugin out: the app runs, it just never gets a push token.
 const personalTeam = process.env.RERUN_PERSONAL_TEAM === '1'
+const paidTeam = process.env.RERUN_PAID_TEAM === '1'
 
 // The languages iOS and Android offer in the app's own settings, and the permission prompts in each of
 // them. The English prompts of app.json stay the default for any other language. Android only lists an
 // app under its per-app language setting once the app declares them (localeConfig), and switches the
 // language in place rather than restarting the screen.
-const APP_LANGUAGES = ['en', 'fr', 'es', 'pt-BR', 'de'] as const
+const APP_LANGUAGES = ['en', 'fr', 'es', 'pt-BR', 'de', 'tr', 'ar', 'zh-Hans', 'zh-Hant', 'he', 'ko', 'ro', 'uk', 'nl'] as const
 
 function withLanguages(config: ConfigContext['config']): ConfigContext['config'] {
     return {
@@ -84,18 +85,38 @@ function withLanguages(config: ConfigContext['config']): ConfigContext['config']
     }
 }
 
+// Passkeys work on a domain that names the app in its apple-app-site-association (iOS) and
+// assetlinks.json (Android), both served by the hub: Rerun Cloud's builds list its hubs in
+// EXPO_PUBLIC_PASSKEY_DOMAINS, read again at runtime by src/auth/second-step.ts.
+function withPasskeyDomains(config: ConfigContext['config']): ConfigContext['config'] {
+    const domains = (process.env.EXPO_PUBLIC_PASSKEY_DOMAINS ?? '')
+        .split(',')
+        .map((domain: string) => domain.trim())
+        .filter(Boolean)
+    if (domains.length === 0) return config
+    const associatedDomains = [...(config.ios?.associatedDomains ?? []), ...domains.map((domain: string) => `webcredentials:${domain}`)]
+    return { ...config, ios: { ...config.ios, associatedDomains } }
+}
+
+const PERSONAL_TEAM_DROPS: ReadonlySet<string | undefined> = new Set(['expo-notifications', 'expo-widgets', './plugins/with-notification-service'])
+
 export default ({ config: base }: ConfigContext): ExpoConfig => {
     assertStoreBuildHasHub()
-    const config = withGoogleServices(withAndroidDevClient(withLanguages(withEasProject(base))))
+    const config = withPasskeyDomains(withGoogleServices(withAndroidDevClient(withLanguages(withEasProject(base)))))
     if (!personalTeam) return config as ExpoConfig
 
     return {
         ...config,
         name: config.name!,
         slug: config.slug!,
-        plugins: config.plugins?.filter(plugin => (Array.isArray(plugin) ? plugin[0] : plugin) !== 'expo-notifications'),
+        // A free Apple ID gets neither push, nor the communication notifications that carry a portrait, nor
+        // an app group, which the widgets share their data through.
+        // A paid one (RERUN_PAID_TEAM=1) keeps both, to try them on a phone.
+        plugins: paidTeam ? config.plugins : config.plugins?.filter(plugin => !PERSONAL_TEAM_DROPS.has(Array.isArray(plugin) ? plugin[0] : plugin)),
         ios: {
             ...config.ios,
+            // Associated domains need a paid team too: a free one signs no passkey either.
+            associatedDomains: paidTeam ? config.ios?.associatedDomains : undefined,
             bundleIdentifier: process.env.RERUN_IOS_BUNDLE_ID ?? `${config.ios?.bundleIdentifier}.dev`,
         },
     }

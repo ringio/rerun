@@ -47,13 +47,6 @@ vi.mock('@/app/api/_services/workspace-engine.service', () => ({
     ensureWorkspaceEngine: (...args: unknown[]) => ensureWorkspaceEngine(...args),
     getWorkspaceConnection: async () => conn,
 }))
-let opencodeEnabled = false
-vi.mock('@/lib/features', async importOriginal => ({
-    ...(await importOriginal<typeof import('@/lib/features')>()),
-    get OPENCODE_ENABLED() {
-        return opencodeEnabled
-    },
-}))
 let cloud = true
 vi.mock('@rerun/cloud/edition', () => ({
     get RERUN_CLOUD() {
@@ -63,6 +56,7 @@ vi.mock('@rerun/cloud/edition', () => ({
 const engine = {
     supportsOpencode: vi.fn(),
     supportsCustomProvider: vi.fn(),
+    supportsGrok: vi.fn(),
     probeCustomEndpoint: vi.fn(),
     listConnections: vi.fn(),
     createConnection: vi.fn(),
@@ -77,6 +71,7 @@ vi.mock('@/lib/engine/client', async importOriginal => ({
     listConnections: (...args: unknown[]) => engine.listConnections(...args),
     supportsOpencode: (...args: unknown[]) => engine.supportsOpencode(...args),
     supportsCustomProvider: (...args: unknown[]) => engine.supportsCustomProvider(...args),
+    supportsGrok: (...args: unknown[]) => engine.supportsGrok(...args),
     probeCustomEndpoint: (...args: unknown[]) => engine.probeCustomEndpoint(...args),
     createConnection: (...args: unknown[]) => engine.createConnection(...args),
     patchConnection: (...args: unknown[]) => engine.patchConnection(...args),
@@ -125,9 +120,10 @@ beforeEach(() => {
     engine.listConnections.mockResolvedValue({ connections: [claude, rerun], default: null })
     engine.createConnection.mockImplementation(async (_conn: unknown, params: { name: string; provider: string }) => connection({ id: 'cnx-new', ...params }))
     providerKeyProblem.mockResolvedValue(null)
-    opencodeEnabled = false
     engine.supportsOpencode.mockResolvedValue(true)
     engine.supportsCustomProvider.mockResolvedValue(false)
+    engine.supportsGrok.mockResolvedValue(false)
+    engine.probeCustomEndpoint.mockImplementation(async (_conn: unknown, input: { baseUrl: string; model?: string }) => ({ baseUrl: input.baseUrl, models: [{ id: input.model ?? 'qwen3:4b', contextWindow: null }], problem: null, detail: null }))
     cloud = true
     vi.unstubAllEnvs()
     vi.stubEnv('MOBILE_OAUTH_TICKET_SECRET', 'test-secret')
@@ -181,19 +177,15 @@ describe('OpenCode', () => {
     const addable = async (headers: Record<string, string> = {}) => ((await (await send(list.GET, 'GET', '', undefined, {}, headers)).json()) as { addable: { provider: string }[] }).addable.map(entry => entry.provider)
     const iosBuild = (build: number) => ({ 'x-rerun-client': `ios/1.4.0 (${build})` })
 
-    it('is offered only behind its flag, and only on a machine whose engine runs it', async () => {
+    it('is offered only on a machine whose engine runs it', async () => {
         vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
-        expect(await addable(iosBuild(40))).not.toContain('opencode')
-        opencodeEnabled = true
         expect(await addable(iosBuild(40))).toEqual(['claude', 'codex', 'opencode', 'anthropic', 'openai', 'google', 'openrouter'])
         engine.supportsOpencode.mockResolvedValue(false)
         expect(await addable(iosBuild(40))).not.toContain('opencode')
     })
 
-    it('refuses to create one with the flag off, or on an engine that predates it', async () => {
+    it('refuses to create one on an engine that predates it', async () => {
         const create = () => send(list.POST, 'POST', '', { provider: 'opencode', apiKey: 'oc_sk_key' })
-        expect((await (await create()).json()).error).toBe('OpenCode is not available yet.')
-        opencodeEnabled = true
         engine.supportsOpencode.mockResolvedValue(false)
         expect((await (await create()).json()).error).toContain('next update of this machine')
         engine.supportsOpencode.mockResolvedValue(true)
@@ -203,7 +195,6 @@ describe('OpenCode', () => {
 
     // An iOS build that predates OpenCode parses the provider strictly and would drop the whole list.
     it('stays out of the list an older iOS build reads, or one that sends no header', async () => {
-        opencodeEnabled = true
         engine.listConnections.mockResolvedValue({ connections: [rerun, opencode], default: { connectionId: 'cnx-oc', model: 'go/deepseek-v4-pro' } })
         vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
         const ids = async (headers: Record<string, string>) => ((await (await send(list.GET, 'GET', '', undefined, {}, headers)).json()) as { connections: { id: string }[] }).connections.map(entry => entry.id)
@@ -227,12 +218,38 @@ describe('custom endpoints', () => {
         expect(await addable({ 'x-rerun-client': 'ios/1.4.0 (49)' })).not.toContain('custom')
     })
 
+    it('are offered with OpenCode to a workspace whose machine is not claimed yet, since plugging one in claims it', async () => {
+        vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
+        vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '50')
+        findWorkspaceEngine.mockResolvedValue(null)
+        expect(await addable({ 'x-rerun-client': 'ios/1.5.0 (50)' })).toEqual(['claude', 'codex', 'opencode', 'anthropic', 'openai', 'google', 'openrouter', 'custom'])
+    })
+
+    it('are offered with OpenCode in the web list of a workspace whose machine is not claimed yet', async () => {
+        const { listAiConnectionsWithOffers } = await import('@/app/api/_services/ai-connection.service')
+        findWorkspaceEngine.mockResolvedValue(null)
+        expect(await listAiConnectionsWithOffers(1)).toMatchObject({ connections: [], default: null, opencodeOffered: true, customOffered: true })
+        expect(engine.listConnections).not.toHaveBeenCalled()
+    })
+
     it('take no key, and keep the models the endpoint listed', async () => {
         cloud = false
         engine.supportsCustomProvider.mockResolvedValue(true)
         expect(await (await create({ baseUrl: 'https://llm.acme.com/v1', models: ['qwen3:4b'] })).json()).toEqual({ connectionId: 'cnx-new' })
         expect(engine.createConnection).toHaveBeenLastCalledWith(conn, expect.objectContaining({ name: 'Custom', provider: 'custom', baseUrl: 'https://llm.acme.com/v1', models: ['qwen3:4b'], keys: {} }))
         expect(providerKeyProblem).toHaveBeenCalledWith('custom', {}, 'https://llm.acme.com/v1')
+        expect(engine.probeCustomEndpoint).toHaveBeenCalledWith(conn, { baseUrl: 'https://llm.acme.com/v1', apiKey: undefined, model: 'qwen3:4b' })
+    })
+
+    // The app sends only the address: an endpoint that answers nothing is refused, never added with no model.
+    it('are refused when the machine cannot reach them, in words the app shows', async () => {
+        cloud = false
+        engine.supportsCustomProvider.mockResolvedValue(true)
+        engine.probeCustomEndpoint.mockResolvedValue({ baseUrl: 'https://llm.acme.com/v1', models: [], problem: 'unreachable', detail: 'ECONNREFUSED' })
+        const refused = await create({ baseUrl: 'https://llm.acme.com/v1' })
+        expect(refused.status).toBe(400)
+        expect(await refused.json()).toEqual({ error: 'Could not reach llm.acme.com. Check the server is running and reachable from the engine.', code: 'customUnreachableLocal', params: { host: 'llm.acme.com' } })
+        expect(engine.createConnection).not.toHaveBeenCalled()
     })
 
     it('need an address, and an engine that knows them', async () => {
@@ -250,7 +267,7 @@ describe('custom endpoints', () => {
         engine.supportsCustomProvider.mockResolvedValue(true)
         const refused = await create({ baseUrl: 'http://192.168.1.20:11434/v1' })
         expect(refused.status).toBe(400)
-        expect(await refused.json()).toEqual({ error: 'The base URL must be a public web address.' })
+        expect(await refused.json()).toEqual({ error: 'The base URL must be a public web address.', code: 'baseUrlNotPublic' })
         cloud = false
         expect(await (await create({ baseUrl: 'http://192.168.1.20:11434/v1' })).json()).toEqual({ connectionId: 'cnx-new' })
     })
@@ -277,7 +294,7 @@ describe('POST /api/v1/ai-connections', () => {
         providerKeyProblem.mockResolvedValue({ code: 'providerKeyRejected', params: { provider: 'Anthropic' } })
         const refused = await send(list.POST, 'POST', '', { provider: 'anthropic', apiKey: 'sk-ant-api03-bad' })
         expect(refused.status).toBe(400)
-        expect(await refused.json()).toEqual({ error: 'Anthropic turned this key down. Check it was copied in full and is still active.' })
+        expect(await refused.json()).toEqual({ error: 'Anthropic turned this key down. Check it was copied in full and is still active.', code: 'providerKeyRejected', params: { provider: 'Anthropic' } })
         expect(engine.createConnection).not.toHaveBeenCalled()
     })
 

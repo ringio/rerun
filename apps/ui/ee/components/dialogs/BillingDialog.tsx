@@ -4,33 +4,37 @@ import { track } from '@rerun/analytics/client'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { getSubscriptionStateAction } from '@/ee/actions/billing.actions'
+import { getLifetimeBillingStateAction, getSubscriptionStateAction } from '@/ee/actions/billing.actions'
 import type { SubscriptionState } from '@/ee/services/billing.service'
+import type { LifetimeBillingState } from '@/ee/services/lifetime-addons.service'
+import { useWorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess'
 import { checkoutRouteFor, trialOffer, type CheckoutRoute } from '@/ee/lib/billing/checkout-variant'
-import { CreditCardIcon, RefreshCwIcon, TicketIcon } from '@/lib/icons'
-import { isSubscriptionEntitled } from '@/ee/lib/billing/entitlement'
+import { CreditCardIcon, FileTextIcon, RefreshCwIcon } from '@/lib/icons'
+import { isSubscriptionEntitled, offersPastInvoices } from '@/ee/lib/billing/entitlement'
+import { isChargedInvoice } from '@/ee/lib/billing/invoice-items'
 import { useCreditCheckoutReturn } from '@/ee/lib/billing/useCreditCheckoutReturn'
 import { isLifetimePlan } from '@/ee/lib/billing/plans'
-import { useBillingStore } from '@/stores/billing.store'
+import { AGENT_LIMIT_TRIGGER, useBillingStore, type BillingHighlight } from '@/stores/billing.store'
 import { hasPendingStart, useOnboardingStore } from '@/stores/onboarding.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
-import { usePaidAppsStore } from '@/stores/paid-apps.store'
-import { AppIcon } from '@/components/apps/PaidAppViews'
-import { useEnabledPaidApps } from '@/components/layout/FeatureFlagsProvider'
-import { appInfo } from '@/lib/apps/catalog'
-import { isAppSlug, type AppSlug } from '@/lib/apps/types'
 import { useSession } from '@/supabase/session/SessionProvider'
 
 import { BillingDialogShell } from './billing/BillingDialogShell'
 import { CheckoutDialog } from './billing/CheckoutDialog'
 import { CreditPane, type CreditPurchased } from './billing/CreditPane'
+import { useInvoices } from './billing/InvoicesPane'
+import { ManagedCreditDialog } from './billing/ManagedCreditDialog'
 import { SuccessPanel } from './billing/parts'
-import { PlanDialog } from './billing/PlanDialog'
+import { BillingTilesDialog, BillingTilesSkeleton } from './billing/tiles/BillingTilesDialog'
+import { LifetimeTilesDialog } from './billing/tiles/LifetimeTilesDialog'
+import { InvoicesPanel } from './billing/tiles/PaymentPanels'
+import { TilesFrame } from './billing/tiles/TilesFrame'
+import type { View } from './billing/tiles/views'
 import { CancelSubscriptionDialog } from './cancel-subscription/CancelSubscriptionDialog'
 
 // What the dialog shows, decided when it opens and held until it closes: a payment rewrites the
@@ -38,20 +42,33 @@ import { CancelSubscriptionDialog } from './cancel-subscription/CancelSubscripti
 // dialog under the user's eyes.
 type Resolved = { kind: 'loading' } | { kind: 'checkout'; route: CheckoutRoute } | { kind: 'plan' } | { kind: 'lifetime' } | { kind: 'credit' } | { kind: 'error' }
 
-// Every openBilling() lands here. Two dialogs: the checkout, which sells a plan (or ends a trial),
-// and the plan dialog, which manages one that is paid. Rerun credit is sold to every workspace: one
-// with no paid plan to manage buys it from a dialog of its own.
+// Opened from a button about credit or referrals, the dialog starts on that page.
+const HIGHLIGHT_VIEW: Partial<Record<BillingHighlight, View>> = { credit_pack: 'credits', referrals: 'referral', machine: 'machine', storage_pack: 'machine' }
+
+// Every openBilling() lands here. Two dialogs: the checkout, which sells a plan, and the billing
+// tiles, which manage one that is paid or on a card trial. Rerun credit is sold to every workspace:
+// one with no paid plan to manage buys it from a dialog of its own.
 export function BillingDialog() {
     const { workspace, role } = useSession()
+    const manager = useWorkspaceManager()
+    const managed = manager !== null
     const { open, highlightAddon, trigger, setOpen } = useBillingStore()
     const { access } = useWorkspaceAccess()
     const parked = useOnboardingStore(s => hasPendingStart(s))
     const [state, setState] = useState<SubscriptionState | null>(null)
+    const [lifetimeState, setLifetimeState] = useState<LifetimeBillingState | null>(null)
     const [resolved, setResolved] = useState<Resolved>({ kind: 'loading' })
     const [cancelOpen, setCancelOpen] = useState(false)
+    // Decided at opening too: the checkout creates the Stripe customer of a workspace that had none,
+    // and the link would then pop in on a list with nothing to download.
+    const [pastInvoicesOffered, setPastInvoicesOffered] = useState(false)
+    const [invoicesOpen, setInvoicesOpen] = useState(false)
     useCreditCheckoutReturn()
 
     const entitled = isSubscriptionEntitled(workspace?.subscription_status)
+    // A trial waits for its card to know whether it lands on the tiles or on the checkout. A lifetime
+    // deal always opens its tiles.
+    const tilesCertain = isLifetimePlan(workspace) || (entitled && workspace?.subscription_status !== 'trialing')
 
     // `offer` is forced once the server refused a trial the browser thought was still there.
     const resolve = useCallback(
@@ -79,18 +96,27 @@ export function BillingDialog() {
         return result
     }, [])
 
+    const loadLifetimeState = useCallback(async () => {
+        const result = await getLifetimeBillingStateAction()
+        if (result.ok) setLifetimeState(result.state)
+        return result
+    }, [])
+
     // An entitled workspace whose Stripe read failed is not one without a plan: deciding on nothing
     // would offer a paying customer to subscribe.
     const decide = useCallback(async () => {
-        // Paid once, outside Stripe: there is nothing to sell, and a Pro subscription would overwrite
-        // the plan, so cancelling it later would take the lifetime access away.
+        // Paid once, outside Stripe: no plan to sell, since a Pro subscription would overwrite the
+        // lifetime one and cancelling it later would take the lifetime access away. Credit and app
+        // slots are still sold, apart from the plan.
         if (isLifetimePlan(workspace)) {
-            const kind = highlightAddon === 'credit_pack' ? 'credit' : 'lifetime'
-            setResolved({ kind })
-            track('paywall_viewed', { trigger: trigger ?? 'manual', addon_shown: highlightAddon ?? undefined, variant: kind })
+            setResolved({ kind: 'loading' })
+            const read = await loadLifetimeState()
+            setResolved({ kind: read.ok ? 'lifetime' : 'error' })
+            track('paywall_viewed', { trigger: trigger ?? 'manual', addon_shown: highlightAddon ?? undefined, variant: 'lifetime' })
             return
         }
         setResolved({ kind: 'loading' })
+        setPastInvoicesOffered(offersPastInvoices(workspace))
         const read = entitled ? await loadState() : null
         if (read && !read.ok) {
             setResolved({ kind: 'error' })
@@ -100,7 +126,7 @@ export function BillingDialog() {
         const credit = !!route && highlightAddon === 'credit_pack'
         if (credit) setResolved({ kind: 'credit' })
         track('paywall_viewed', { trigger: trigger ?? 'manual', addon_shown: highlightAddon ?? undefined, variant: credit ? 'credit' : (route?.variant ?? 'plan') })
-    }, [workspace, entitled, loadState, resolve, trigger, highlightAddon])
+    }, [workspace, entitled, loadState, loadLifetimeState, resolve, trigger, highlightAddon])
 
     const opened = useRef(false)
     useEffect(() => {
@@ -108,38 +134,49 @@ export function BillingDialog() {
             opened.current = false
             return
         }
-        if (opened.current || !workspace || role !== 'admin') return
+        if (opened.current || managed || !workspace || role !== 'admin') return
         opened.current = true
         void decide()
-    }, [open, workspace, role, decide])
+    }, [open, managed, workspace, role, decide])
 
     const reload = useCallback(async () => {
         await loadState()
     }, [loadState])
 
     const close = () => setOpen(false)
+    const changeOpen = (next: boolean) => {
+        if (!next) setInvoicesOpen(false)
+        setOpen(next)
+    }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            {role === 'member' ? (
+        <Dialog open={open} onOpenChange={changeOpen}>
+            {manager ? (
+                <ManagedCreditDialog manager={manager} canPause={role === 'admin'} />
+            ) : role === 'member' ? (
                 <AdminOnlyShell onClose={close} />
             ) : resolved.kind === 'loading' ? (
-                <LoadingShell />
-            ) : resolved.kind === 'lifetime' ? (
-                <LifetimeShell
+                tilesCertain ? <BillingTilesSkeleton /> : <LoadingShell />
+            ) : resolved.kind === 'lifetime' && lifetimeState ? (
+                <LifetimeTilesDialog
+                    state={lifetimeState}
+                    highlightAddon={highlightAddon}
+                    onChanged={async () => {
+                        await loadLifetimeState()
+                    }}
                     onConnectAi={() => {
                         close()
                         useWorkspaceSettingsStore.getState().openAiProviders()
-                    }}
-                    onOpenApp={slug => {
-                        close()
-                        usePaidAppsStore.getState().openApp(slug)
                     }}
                 />
             ) : resolved.kind === 'credit' ? (
                 <CreditPurchaseShell onClose={close} />
             ) : resolved.kind === 'error' ? (
                 <ErrorShell onRetry={() => void decide()} />
+            ) : resolved.kind === 'checkout' && resolved.route.variant === 'trial_card' && state ? (
+                <BillingTilesDialog state={state} initialView={trigger === AGENT_LIMIT_TRIGGER ? 'plan' : 'home'} onChanged={reload} />
+            ) : resolved.kind === 'checkout' && invoicesOpen ? (
+                <PastInvoicesShell onBack={() => setInvoicesOpen(false)} />
             ) : resolved.kind === 'checkout' ? (
                 <CheckoutDialog
                     key={`${resolved.route.variant}:${resolved.route.payment}`}
@@ -149,11 +186,12 @@ export function BillingDialog() {
                     onCancelTrial={() => setCancelOpen(true)}
                     onChanged={() => void reload()}
                     onTrialRefused={() => resolve(state, 'paid')}
+                    onOpenInvoices={pastInvoicesOffered ? () => setInvoicesOpen(true) : undefined}
                 />
             ) : state ? (
-                <PlanDialog state={state} highlightAddon={highlightAddon} onClose={close} onCancel={() => setCancelOpen(true)} onChanged={reload} />
+                <BillingTilesDialog state={state} initialView={(highlightAddon && HIGHLIGHT_VIEW[highlightAddon]) || 'home'} onChanged={reload} />
             ) : (
-                <LoadingShell />
+                <BillingTilesSkeleton />
             )}
             <CancelSubscriptionDialog open={cancelOpen} onOpenChange={setCancelOpen} onChanged={() => void reload()} />
         </Dialog>
@@ -202,37 +240,16 @@ function CreditPurchaseShell({ onClose }: { onClose: () => void }) {
     )
 }
 
-// The paid apps are not part of the lifetime plan: they are bought apart, from their own dialog.
-function LifetimeShell({ onConnectAi, onOpenApp }: { onConnectAi: () => void; onOpenApp: (slug: AppSlug) => void }) {
-    const t = useTranslations('billing.dialog')
-    // Without cloud/, @rerun/cloud/apps types a slug as a plain string.
-    const apps = useEnabledPaidApps().filter(isAppSlug)
+// The invoices of a plan that is over, reached from the checkout and back to it. Read only once
+// opened: server actions run one at a time, and a read at the checkout's opening would hold back its
+// payment form.
+function PastInvoicesShell({ onBack }: { onBack: () => void }) {
+    const t = useTranslations('billing')
+    const invoices = useInvoices()
     return (
-        <DialogContent aria-describedby={undefined} className="bg-popover sm:max-w-md">
-            <DialogTitle className="sr-only">{t('title')}</DialogTitle>
-            <EmptyState
-                icon={TicketIcon}
-                title={t('lifetime.title')}
-                description={t('lifetime.description')}
-                action={
-                    <div className="flex flex-col items-center gap-3">
-                        <Button size="sm" variant="outline" onClick={onConnectAi}>
-                            {t('lifetime.connectAi')}
-                        </Button>
-                        {apps.length > 0 && (
-                            <div className="flex flex-wrap justify-center gap-1">
-                                {apps.map(slug => (
-                                    <Button key={slug} size="sm" variant="ghost" onClick={() => onOpenApp(slug)}>
-                                        <AppIcon slug={slug} size="xs" />
-                                        {appInfo(slug).name}
-                                    </Button>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                }
-            />
-        </DialogContent>
+        <TilesFrame header={{ key: 'invoices', icon: FileTextIcon, title: t('tiles.pages.invoices.title'), description: t('tiles.pages.invoices.description'), backLabel: t('dialog.title'), onBack }} stepKey="invoices" depth={1}>
+            <InvoicesPanel state={{ status: 'canceled' }} data={{ invoices: invoices?.filter(isChargedInvoice) ?? null }} />
+        </TilesFrame>
     )
 }
 

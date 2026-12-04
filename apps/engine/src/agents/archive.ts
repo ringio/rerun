@@ -6,6 +6,7 @@ import type { Readable } from 'node:stream'
 import { create } from 'tar'
 import {
     CONNECTION_ENV_KEYS,
+    mcpPlaceholderNames,
     parseServiceRegistryKey,
     scanPathForSecrets,
     scanTextForSecrets,
@@ -41,9 +42,9 @@ export const ARCHIVE_ROOTS = ['SOUL.md', 'INSTALL.md', 'config.json', '.env', 's
 const SKIP_DIRS = new Set(['node_modules', '.git', '__pycache__', '.venv', 'venv', '.next', 'dist', '.cache', '.pytest_cache', '.turbo'])
 
 // Archived memories are the ones the decay sweep already retired; `listMemoryFiles` hides them
-// from the agent too. Paid answers are data the workspace bought (emails, phones), and saved pages
-// what it read, not behaviour.
-const SKIP_PATHS = new Set(['memory/archive', 'workspace/.rerun/paid-data', 'workspace/.rerun/pages'])
+// from the agent too. Paid answers are data the workspace bought (emails, phones), saved pages and
+// cut tool results what it read, not behaviour.
+const SKIP_PATHS = new Set(['memory/archive', 'workspace/.rerun/paid-data', 'workspace/.rerun/pages', 'workspace/.rerun/tool-results'])
 // Which skills a Vault item wrote names the box's items: an archive carries those skills as the
 // coworker's own. A duplicate keeps it, or the copy would take them for its own and keep them forever.
 const ARCHIVE_SKIP_FILES = new Set([`skills/${VAULT_SKILLS_MARKER}`])
@@ -157,8 +158,9 @@ export function scrubConfig(config: AgentConfig, agentId?: string): { config: Ag
     // left alone because the capture review reads them off the plan, not because the copy runs on
     // them: the import drops all three and starts the copy on the receiving box's default.
     // Letting a coworker spend credit without asking is a choice its owner made for their own
-    // workspace, never one a copy carries to someone else's.
-    return { config: { ...config, mcpServers, connectionId: null, paidDataAlwaysAllow: false }, strippedKeys }
+    // workspace, never one a copy carries to someone else's. A pinned display names a screen of
+    // this machine.
+    return { config: { ...config, mcpServers, connectionId: null, paidDataAlwaysAllow: false, pinnedDisplay: null }, strippedKeys }
 }
 
 // The copy holds each connector's shape but neither its secrets nor its tokens, so leaving an
@@ -195,7 +197,7 @@ function placeholdersIn(config: AgentConfig): string[] {
     for (const server of config.mcpServers) {
         values.push(server.command ?? '', server.url ?? '', ...server.args, ...Object.values(server.env), ...Object.values(server.headers))
     }
-    return values.flatMap(value => [...value.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map(match => match[1]))
+    return values.flatMap(mcpPlaceholderNames)
 }
 
 export function requiredEnvKeys(agent: LoadedAgent): string[] {

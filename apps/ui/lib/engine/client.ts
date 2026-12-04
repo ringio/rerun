@@ -1,6 +1,8 @@
 import {
     ENGINE_CAPABILITY_DESKTOP,
+    heldRunResultSchema,
     ENGINE_CAPABILITY_OPENCODE,
+    ENGINE_CAPABILITY_GROK,
     ENGINE_CAPABILITY_CUSTOM,
     customProbeResultSchema,
     desktopStatusSchema,
@@ -11,9 +13,41 @@ import {
     type DesktopStatus,
     type TakeoverResult,
     ENGINE_CAPABILITY_FILES_STREAM,
+    ENGINE_CAPABILITY_FILES_ZIP,
+    ENGINE_CAPABILITY_FOREMAN_CHECKINS,
+    ENGINE_CAPABILITY_FOREMAN_AGENT,
+    ENGINE_CAPABILITY_FOREMAN_COWORKER,
     ENGINE_CAPABILITY_FOREMAN_FILES,
+    ENGINE_CAPABILITY_MESSAGE_EDIT,
+    ENGINE_CAPABILITY_MESSAGE_PAGE,
+    MESSAGE_NOT_FOUND,
+    ENGINE_CAPABILITY_SESSION_ARCHIVE,
+    ENGINE_CAPABILITY_SIDE_QUESTION,
+    sideQuestionErrorOf,
+    sideQuestionReplySchema,
+    type SideQuestionError,
+    type SideQuestionRequest,
+    FOREMAN_AGENT_ID,
+    checkinStartedSchema,
+    foremanCheckinsSchema,
+    type ForemanCheckins,
     ENGINE_CAPABILITY_SCHEDULE_RENAME,
+    ENGINE_CAPABILITY_SCRIPT_ROUTINES,
+    ENGINE_CAPABILITY_SCHEDULE_WEEKS,
     ENGINE_CAPABILITY_VAULT,
+    ENGINE_CAPABILITY_MCP_FILE_SECRETS,
+    ENGINE_CAPABILITY_MEMORY_UPDATE,
+    ENGINE_CAPABILITY_MEMBER_INSTRUCTIONS,
+    ENGINE_CAPABILITY_DEEP_EFFORT,
+    ENGINE_CAPABILITY_AUTOMATION_EFFORT,
+    commonReasoningEffort,
+    ENGINE_CAPABILITY_BRAIN_SEARCH,
+    ENGINE_CAPABILITY_BRAIN_SKILL_AUDIENCE,
+    ENGINE_CAPABILITY_VAULT_INSTANCE,
+    ENGINE_CAPABILITY_VAULT_RENAME,
+    ENGINE_CAPABILITY_FOREMAN_VAULT,
+    ENGINE_CAPABILITY_REMOTE_COMPUTERS,
+    ENGINE_CAPABILITY_SERVICE_TARGET,
     engineDbGroupsSchema,
     engineRowUpdateResultSchema,
     engineTableViewSchema,
@@ -25,6 +59,7 @@ import {
     type RowFilter,
     type TableView,
     type TableViewInput,
+    type ViewColumnWidth,
     agentArchivePlanSchema,
     agentDuplicateResultSchema,
     agentImportResultSchema,
@@ -33,15 +68,28 @@ import {
     type AgentImportResult,
     type ForemanBrief,
     type MessageAuthor,
+    type ReasoningEffort,
     brainPageResponseSchema,
     brainPagesListSchema,
+    brainSearchResultSchema,
+    brainSkillSchema,
+    brainSkillsListSchema,
+    type BrainSkill,
+    type BrainSkillAudience,
+    type BrainSkillCreate,
+    type BrainSkillUpdate,
     brainProposalCountSchema,
     brainProposalResponseSchema,
     brainProposalsListSchema,
     brainRevisionContentSchema,
     brainSeedResultSchema,
+    brainFilesMetaListSchema,
+    type BrainFileMeta,
+    type BrainFilesMetaWrite,
+    type BrainItemMetaPatch,
     type BrainPage,
     type BrainPageSummary,
+    type BrainSearchResult,
     type BrainPageWrite,
     type BrainProposal,
     type BrainProposalAccept,
@@ -49,14 +97,28 @@ import {
     type BrainRevision,
     type BrainSeedPage,
     type BrainSeedResult,
+    workspaceSearchResultSchema,
+    type WorkspaceSearchResult,
+    usageRunsResponseSchema,
+    type UsageRunsQuery,
+    auditEventsResponseSchema,
+    type AuditEventInput,
+    type AuditEventsResponse,
+    type UsageRunsResponse,
+    type ScheduleKind,
+    type ScheduleScript,
+    memberInstructionsSchema,
+    type MachineResources,
 } from '@rerun/contracts'
 import { isNetworkFailure } from '@/lib/net/network-error'
+import { forgetMachineAt } from '@/lib/engine/engine-memory'
 import {
     type EngineAgentConfigPatch,
     type EngineMcpServer,
     type EngineAgentDetail,
     type EngineConnection,
     type BoxConnection,
+    type BoxBackupModels,
     type BoxConnectionsList,
     type BoxConnectionUsage,
     type BoxDefault,
@@ -80,6 +142,7 @@ import {
     type EngineSkillSummary,
     type EngineSkillFilePayload,
     type EngineSkillProposal,
+    type EngineModelPick,
     type EngineToolFamily,
     type EngineHealth,
     type EngineUpdateResult,
@@ -91,6 +154,7 @@ import {
     engineStatsResponseSchema,
     engineUsageSchema,
     engineHealthSchema,
+    machineResourcesAnswerSchema,
     engineDoctorSchema,
     type EngineDoctor,
     engineUploadResultSchema,
@@ -118,6 +182,7 @@ import {
     engineFileEntriesListSchema,
     engineMemoriesListSchema,
     engineMessagesListSchema,
+    engineDeletedMessagesSchema,
     engineRunDetailSchema,
     engineRunsListSchema,
     engineRunStepsListSchema,
@@ -134,6 +199,7 @@ import {
     engineSkillProposalSchema,
     engineSkillProposalsListSchema,
 } from './types'
+import { pageOfMessages, type EngineMessagePage, type MessagePageQuery } from './message-page'
 
 const CHAT_TIMEOUT_MS = Number(process.env.ENGINE_CHAT_TIMEOUT_MS) || 60 * 60 * 1000
 
@@ -176,9 +242,30 @@ async function fetchEngine(url: string, init: RequestInit): Promise<Response> {
     try {
         return await fetch(url, init)
     } catch (err) {
-        if (isNetworkFailure(err)) throw new EngineUnreachableError(err)
+        if (isNetworkFailure(err)) {
+            forgetMachineAt(url)
+            throw new EngineUnreachableError(err)
+        }
         throw err
     }
+}
+
+// The JSON body an engine answered a refusal with, out of the message `request` throws.
+export function engineErrorBody(err: unknown): unknown {
+    const message = err instanceof Error ? err.message : ''
+    const body = /failed: \d+ (\{[\s\S]*\})$/.exec(message)?.[1]
+    if (!body) return null
+    try {
+        return JSON.parse(body) as unknown
+    } catch {
+        return null
+    }
+}
+
+// The `{ error }` an engine answers a refusal it can explain with.
+export function engineRefusal(err: unknown): string | null {
+    const parsed = engineErrorBody(err) as { error?: unknown } | null
+    return typeof parsed?.error === 'string' && parsed.error ? parsed.error : null
 }
 
 export async function request<T>(conn: EngineConnection, path: string, init: RequestInit, parse: (data: unknown) => T): Promise<T> {
@@ -197,8 +284,10 @@ export async function request<T>(conn: EngineConnection, path: string, init: Req
 // The AI provider credentials a box holds. Values are never returned by any of these: the engine
 // answers with key names and a `connected` flag, so a credential only ever travels inbound.
 
-export async function listConnections(conn: EngineConnection, init: RequestInit = {}): Promise<BoxConnectionsList> {
-    return request(conn, '/connections', { ...init, method: 'GET' }, d => boxConnectionsListSchema.parse(d))
+// `fresh` waits (5 s at most) for the plan usage readings the list starts, for the screen that
+// shows them. An engine that predates it ignores it and answers with what it holds.
+export async function listConnections(conn: EngineConnection, init: RequestInit = {}, { fresh = false }: { fresh?: boolean } = {}): Promise<BoxConnectionsList> {
+    return request(conn, fresh ? '/connections?fresh=1' : '/connections', { ...init, method: 'GET' }, d => boxConnectionsListSchema.parse(d))
 }
 
 // The pair every agent that picked no model of its own runs on. `null` clears it.
@@ -210,15 +299,23 @@ export async function setBoxDefault(conn: EngineConnection, pick: BoxDefault | n
     await request(conn, '/connections/default', { method: 'PUT', body: JSON.stringify(pick) }, () => undefined)
 }
 
-export async function createConnection(conn: EngineConnection, params: CreateBoxConnectionInput): Promise<BoxConnection> {
-    return request(conn, '/connections', { method: 'POST', body: JSON.stringify(params) }, d => boxConnectionSchema.parse(d))
+// The whole list at once: its order is the setting.
+export async function setBoxBackups(conn: EngineConnection, next: BoxBackupModels): Promise<void> {
+    await request(conn, '/connections/backups', { method: 'PUT', body: JSON.stringify(next) }, () => undefined)
 }
 
-// A custom endpoint's new address is read for its models before the engine answers, 10 s at worst.
-const PATCH_CONNECTION_TIMEOUT_MS = 20_000
+// The engine stores a connection, then reads what it serves before it answers: a subscription's own
+// models and limits, a custom endpoint's catalog at its new address. 10 s at worst.
+const CONNECTION_WRITE_TIMEOUT_MS = 20_000
 
+export async function createConnection(conn: EngineConnection, params: CreateBoxConnectionInput): Promise<BoxConnection> {
+    return request(conn, '/connections', { method: 'POST', body: JSON.stringify(params), signal: AbortSignal.timeout(CONNECTION_WRITE_TIMEOUT_MS) }, d => boxConnectionSchema.parse(d))
+}
+
+// A new address on a custom endpoint is probed by the engine before it is kept.
 export async function patchConnection(conn: EngineConnection, id: string, patch: UpdateBoxConnectionInput): Promise<BoxConnection> {
-    return request(conn, `/connections/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch), signal: AbortSignal.timeout(PATCH_CONNECTION_TIMEOUT_MS) }, d => boxConnectionSchema.parse(d))
+    const timeout = patch.baseUrl ? PROBE_TIMEOUT_MS : CONNECTION_WRITE_TIMEOUT_MS
+    return request(conn, `/connections/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch), signal: AbortSignal.timeout(timeout) }, d => boxConnectionSchema.parse(d))
 }
 
 // The probe tries the address as typed and, for a loopback one, the Docker host after it; asking a
@@ -230,7 +327,7 @@ export async function probeCustomEndpoint(conn: EngineConnection, input: CustomP
 }
 
 export async function updateConnectionKeys(conn: EngineConnection, id: string, body: { set?: Record<string, string>; remove?: string[] }): Promise<string[]> {
-    return request(conn, `/connections/${encodeURIComponent(id)}/keys`, { method: 'PATCH', body: JSON.stringify(body) }, d => engineAgentKeysListSchema.parse(d).keys)
+    return request(conn, `/connections/${encodeURIComponent(id)}/keys`, { method: 'PATCH', body: JSON.stringify(body), signal: AbortSignal.timeout(CONNECTION_WRITE_TIMEOUT_MS) }, d => engineAgentKeysListSchema.parse(d).keys)
 }
 
 export async function getConnectionUsage(conn: EngineConnection, id: string): Promise<BoxConnectionUsage> {
@@ -249,7 +346,16 @@ export async function deleteConnection(conn: EngineConnection, id: string): Prom
 // so a partial tools / selfImprovement is completed from the engine's own defaults. That is what
 // lets a template say "shell off" without freezing today's value of every other flag.
 export async function createAgent(conn: EngineConnection, params: { config: EngineAgentConfigPatch & { name: string }; soul?: string; install?: string; keys?: Record<string, string> }): Promise<EngineAgentDetail> {
-    return request(conn, '/agents', { method: 'POST', body: JSON.stringify(params) }, d => engineAgentDetailSchema.parse(d))
+    const body = { ...params, config: await withEffortForEngine(conn, params.config) }
+    return request(conn, '/agents', { method: 'POST', body: JSON.stringify(body) }, d => engineAgentDetailSchema.parse(d))
+}
+
+// A box older than ENGINE_CAPABILITY_DEEP_EFFORT refuses an effort past `high`, in an agent's config as
+// on a chat turn: it gets `high`. Only a deep level costs the look at the box's capabilities.
+async function withEffortForEngine<T extends { effort?: ReasoningEffort | null }>(conn: EngineConnection, body: T): Promise<T> {
+    const { effort } = body
+    if (!effort || commonReasoningEffort(effort) === effort) return body
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_DEEP_EFFORT) ? body : { ...body, effort: commonReasoningEffort(effort) }
 }
 
 export async function getAgent(conn: EngineConnection, id: string): Promise<EngineAgentDetail> {
@@ -272,7 +378,7 @@ export async function updateAgentKeys(conn: EngineConnection, id: string, body: 
 }
 
 export async function patchAgent(conn: EngineConnection, id: string, patch: EngineAgentConfigPatch & { soul?: string; install?: string }): Promise<EngineAgentDetail> {
-    return request(conn, `/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) }, d => engineAgentDetailSchema.parse(d))
+    return request(conn, `/agents/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(await withEffortForEngine(conn, patch)) }, d => engineAgentDetailSchema.parse(d))
 }
 
 // Switches on the schedules and webhooks a captured agent arrived with. The engine does it by
@@ -299,6 +405,7 @@ export type McpTokenBundle = {
     tokenEndpoint?: string
     clientId?: string
     clientSecret?: string
+    resource?: string
     obtainedAt?: number
 }
 
@@ -336,9 +443,12 @@ export const agentDataBase = (agentId: string) => `/agents/${encodeURIComponent(
 
 export const agentFilesBase = (agentId: string) => `/agents/${encodeURIComponent(agentId)}/files`
 export const SPACE_DATA_BASE = '/shared/data'
+export const SHARED_FILES_BASE = '/shared/files'
 
-export async function listDbTables(conn: EngineConnection, base: string): Promise<EngineDbTable[]> {
-    return request(conn, `${base}/tables`, { method: 'GET' }, d => engineDbTablesListSchema.parse(d).tables)
+// `counts` asks for the rows of every table, which the engine counts one by one: only for a screen
+// that shows them. An engine that predates it answers without.
+export async function listDbTables(conn: EngineConnection, base: string, { counts = false }: { counts?: boolean } = {}): Promise<EngineDbTable[]> {
+    return request(conn, `${base}/tables${counts ? '?counts=1' : ''}`, { method: 'GET' }, d => engineDbTablesListSchema.parse(d).tables)
 }
 
 export async function queryDb(conn: EngineConnection, base: string, params: DbQueryInput): Promise<DbQueryResult> {
@@ -361,6 +471,15 @@ export async function readDbTableRows(conn: EngineConnection, base: string, tabl
     return request(conn, `${base}/tables/${encodeURIComponent(table)}/rows?${qs.toString()}`, { method: 'GET' }, d => engineDbRowsSchema.parse(d))
 }
 
+// Past the fail-fast budget: the search reads every file of the machine, and the engine stops it at 1.5 s.
+const SEARCH_TIMEOUT_MS = 8_000
+
+export async function searchWorkspace(conn: EngineConnection, q: string, agentIds: string[], signal?: AbortSignal): Promise<WorkspaceSearchResult> {
+    const timeout = AbortSignal.timeout(SEARCH_TIMEOUT_MS)
+    const qs = new URLSearchParams({ q, agents: agentIds.join(',') })
+    return request(conn, `/search?${qs.toString()}`, { method: 'GET', signal: signal ? AbortSignal.any([signal, timeout]) : timeout }, d => workspaceSearchResultSchema.parse(d))
+}
+
 export type ReadDbTableGroupsParams = { groupBy: string; sum?: string; q?: string; where?: RowFilter[] }
 
 export async function readDbTableGroups(conn: EngineConnection, base: string, table: string, params: ReadDbTableGroupsParams): Promise<EngineDbGroup[]> {
@@ -374,6 +493,10 @@ export async function readDbTableGroups(conn: EngineConnection, base: string, ta
 export async function updateDbTableRow(conn: EngineConnection, base: string, table: string, rowid: number | string, values: Record<string, string | number | boolean | null>): Promise<Record<string, unknown>> {
     const path = `${base}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(String(rowid))}`
     return request(conn, path, { method: 'PATCH', body: JSON.stringify({ values }) }, d => engineRowUpdateResultSchema.parse(d).row)
+}
+
+export async function insertDbTableRow(conn: EngineConnection, base: string, table: string, values: Record<string, string | number | boolean | null>): Promise<Record<string, unknown>> {
+    return request(conn, `${base}/tables/${encodeURIComponent(table)}/rows`, { method: 'POST', body: JSON.stringify({ values }) }, d => engineRowUpdateResultSchema.parse(d).row)
 }
 
 // Where each row's paid data came from. The engine matches the values themselves, so the table the
@@ -391,6 +514,11 @@ export async function listTableViews(conn: EngineConnection, base: string, table
 export async function saveTableView(conn: EngineConnection, base: string, table: string, input: TableViewInput, id?: string): Promise<TableView> {
     const path = `${base}/tables/${encodeURIComponent(table)}/views${id ? `/${encodeURIComponent(id)}` : ''}`
     return request(conn, path, { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) }, d => engineTableViewSchema.parse(d).view)
+}
+
+export async function setTableViewWidth(conn: EngineConnection, base: string, table: string, id: string, body: ViewColumnWidth): Promise<TableView> {
+    const path = `${base}/tables/${encodeURIComponent(table)}/views/${encodeURIComponent(id)}/widths`
+    return request(conn, path, { method: 'PATCH', body: JSON.stringify(body) }, d => engineTableViewSchema.parse(d).view)
 }
 
 export async function deleteTableView(conn: EngineConnection, base: string, table: string, id: string): Promise<void> {
@@ -493,17 +621,67 @@ export async function getSessionMessages(conn: EngineConnection, agentId: string
     return engineMessagesListSchema.parse(await res.json()).messages
 }
 
+// A page of a conversation. An engine that predates paging answers the whole of it, which is cut here
+// the same way: the caller gets the same page either way. Null when `before` or `from` is gone; any
+// other refusal throws, so a failed read is never taken for a conversation with nothing in it.
+export async function getSessionMessagePage(conn: EngineConnection, agentId: string, sessionId: string, query: MessagePageQuery): Promise<EngineMessagePage | null> {
+    if (!(await supportsMessagePaging(conn))) return pageOfMessages(await getSessionMessages(conn, agentId, sessionId), query)
+    const params = new URLSearchParams('from' in query ? { from: query.from } : { turns: String(query.turns), ...(query.before && { before: query.before }) })
+    const path = `/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}/messages?${params}`
+    const res = await fetchEngine(`${conn.baseUrl}${path}`, { headers: buildHeaders(conn) })
+    if (!res.ok) {
+        const body = await res.text().catch(() => '')
+        if (res.status === 404 && body.includes(`"${MESSAGE_NOT_FOUND}"`)) return null
+        throw new EngineRequestError(`rerun-engine GET ${path} failed: ${res.status} ${body}`, res.status)
+    }
+    const page = engineMessagesListSchema.parse(await res.json())
+    return { messages: page.messages, olderCursor: page.olderCursor ?? null }
+}
+
+// The ids of the rows that went: a reply takes its tool calls and their results with it.
+export async function deleteSessionMessage(conn: EngineConnection, agentId: string, sessionId: string, messageId: string): Promise<string[]> {
+    return request(conn, `/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }, d => engineDeletedMessagesSchema.parse(d).deletedIds)
+}
+
+// An archived session refuses every run until it is restored; archiving stops the one in flight.
+export async function setSessionArchived(conn: EngineConnection, agentId: string, sessionId: string, archived: boolean): Promise<void> {
+    await request(conn, `/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}`, { method: 'PATCH', body: JSON.stringify({ archived }) }, () => undefined)
+}
+
+export async function deleteSession(conn: EngineConnection, agentId: string, sessionId: string): Promise<void> {
+    await request(conn, `/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' }, () => undefined)
+}
+
 // --- Chat (SSE, AI-SDK UI message stream protocol) ---
 
 // Returns the raw fetch Response so the caller can read the `x-session-id`
 // header and pipe the SSE body straight through to the browser.
-export async function chat(conn: EngineConnection, agentId: string, params: { sessionId?: string; message: string; connectionId?: string; model?: string; source?: SessionSource; foreman?: ForemanBrief; author?: MessageAuthor; install?: boolean; userLanguage?: string; callableAgentIds?: string[] }): Promise<Response> {
+// `teamRequests` comes from `offersTeamRequests` on the server: this module also lands in the browser
+// bundle, so it cannot read a workspace's brand itself.
+export async function chat(conn: EngineConnection, agentId: string, params: { sessionId?: string; message: string; connectionId?: string; model?: string; effort?: ReasoningEffort | null; source?: SessionSource; foreman?: ForemanBrief; author?: MessageAuthor; install?: boolean; userLanguage?: string; callableAgentIds?: string[]; teamRequests?: boolean; replaceFrom?: string; privateSetup?: boolean }): Promise<Response> {
     return fetchEngine(`${conn.baseUrl}/agents/${encodeURIComponent(agentId)}/chat`, {
         method: 'POST',
         headers: buildHeaders(conn),
-        body: JSON.stringify(params),
+        body: JSON.stringify(await withEffortForEngine(conn, params)),
         signal: AbortSignal.timeout(CHAT_TIMEOUT_MS),
     })
+}
+
+// A slow model reading a long conversation still answers well within it; the engine gives up at three minutes.
+const SIDE_QUESTION_TIMEOUT_MS = 4 * 60 * 1000
+
+export type SideQuestionResult = { answer: string } | { error: SideQuestionError; status: number }
+
+export async function askSideQuestion(conn: EngineConnection, agentId: string, body: SideQuestionRequest): Promise<SideQuestionResult> {
+    const res = await fetchEngine(`${conn.baseUrl}/agents/${encodeURIComponent(agentId)}/side-question`, {
+        method: 'POST',
+        headers: buildHeaders(conn),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(SIDE_QUESTION_TIMEOUT_MS),
+    })
+    const data = (await res.json().catch(() => null)) as { code?: unknown } | null
+    if (res.ok) return sideQuestionReplySchema.parse(data)
+    return { error: sideQuestionErrorOf(data?.code), status: res.status }
 }
 
 // Re-attaches to an in-progress run's stream by run id. The engine replays what
@@ -533,6 +711,10 @@ export async function recallMemories(conn: EngineConnection, agentId: string, pa
 
 export async function clearMemories(conn: EngineConnection, agentId: string): Promise<void> {
     await request(conn, `/agents/${encodeURIComponent(agentId)}/memories`, { method: 'DELETE' }, () => null)
+}
+
+export async function updateMemory(conn: EngineConnection, agentId: string, memoryId: string, content: string): Promise<void> {
+    await request(conn, `/agents/${encodeURIComponent(agentId)}/memories/${encodeURIComponent(memoryId)}`, { method: 'PATCH', body: JSON.stringify({ content }) }, () => null)
 }
 
 export async function deleteMemory(conn: EngineConnection, agentId: string, memoryId: string): Promise<void> {
@@ -661,8 +843,37 @@ export async function supportsStreamedUploads(conn: EngineConnection): Promise<b
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FILES_STREAM)
 }
 
+export async function supportsFolderZip(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FILES_ZIP)
+}
+
+export async function supportsMessageEdit(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_MESSAGE_EDIT)
+}
+
+export async function supportsMessagePaging(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_MESSAGE_PAGE)
+}
+
+export async function supportsSessionArchive(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SESSION_ARCHIVE)
+}
+
+export async function supportsSideQuestion(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SIDE_QUESTION)
+}
+
 export async function supportsForemanFiles(conn: EngineConnection): Promise<boolean> {
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FOREMAN_FILES)
+}
+
+// The box's foreman keeps memories, skills, routines and connectors of its own, and serves them.
+export async function supportsForemanCoworker(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FOREMAN_COWORKER)
+}
+
+export async function supportsForemanAgent(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FOREMAN_AGENT)
 }
 
 export async function supportsDesktop(conn: EngineConnection): Promise<boolean> {
@@ -673,6 +884,10 @@ export async function supportsOpencode(conn: EngineConnection): Promise<boolean>
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_OPENCODE)
 }
 
+export async function supportsGrok(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_GROK)
+}
+
 export async function supportsCustomProvider(conn: EngineConnection): Promise<boolean> {
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_CUSTOM)
 }
@@ -681,9 +896,88 @@ export async function supportsScheduleRename(conn: EngineConnection): Promise<bo
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SCHEDULE_RENAME)
 }
 
+export async function supportsMemoryUpdate(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_MEMORY_UPDATE)
+}
+
+export async function supportsMemberInstructions(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_MEMBER_INSTRUCTIONS)
+}
+
+export async function supportsBrainSearch(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_BRAIN_SEARCH)
+}
+
+export async function supportsBrainSkillAudience(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_BRAIN_SKILL_AUDIENCE)
+}
+
+export async function supportsScriptRoutines(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SCRIPT_ROUTINES)
+}
+
+export async function supportsScheduleWeeks(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SCHEDULE_WEEKS)
+}
+
+export async function supportsAutomationEffort(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_AUTOMATION_EFFORT)
+}
+
+// The box writes a `${file:VAR}` of an MCP server to a file and hands the server its path.
+export async function supportsMcpFileSecrets(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_MCP_FILE_SECRETS)
+}
+
 // The box keeps the workspace's Vault. Without it, every connector stays in its coworker's folder.
 export async function supportsVault(conn: EngineConnection): Promise<boolean> {
     return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_VAULT)
+}
+
+// A Vault item keeps the name a person gave it apart from the label its sign-ins write.
+export async function supportsVaultRename(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_VAULT_RENAME)
+}
+
+// An account added before its app took several accounts can move to an instance of its own.
+export async function supportsVaultInstance(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_VAULT_INSTANCE)
+}
+
+// The Chief of Staff manages the Vault, and its brief may carry more than 64 tools.
+export async function supportsForemanVault(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FOREMAN_VAULT)
+}
+
+// The Chief of Staff's suggest_service keeps the coworker its card connects the apps to.
+export async function supportsServiceTarget(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_SERVICE_TARGET)
+}
+
+// The Chief of Staff wakes on its own, and its settings and log answer under /checkins.
+export async function supportsForemanCheckins(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_FOREMAN_CHECKINS)
+}
+
+// What one member asked the Chief of Staff to keep in every one of their conversations.
+export async function readMemberInstructions(conn: EngineConnection, memberId: string): Promise<string | null> {
+    return request(conn, `/members/${encodeURIComponent(memberId)}/instructions`, { method: 'GET' }, d => memberInstructionsSchema.parse(d).instructions)
+}
+
+export async function saveMemberInstructions(conn: EngineConnection, memberId: string, instructions: string | null): Promise<string | null> {
+    return request(conn, `/members/${encodeURIComponent(memberId)}/instructions`, { method: 'PUT', body: JSON.stringify({ instructions }) }, d => memberInstructionsSchema.parse(d).instructions)
+}
+
+export async function getForemanCheckins(conn: EngineConnection): Promise<ForemanCheckins> {
+    return request(conn, `/agents/${FOREMAN_AGENT_ID}/checkins`, { method: 'GET' }, d => foremanCheckinsSchema.parse(d))
+}
+
+export async function runForemanCheckin(conn: EngineConnection): Promise<{ runId: string; sessionId: string }> {
+    return request(conn, `/agents/${FOREMAN_AGENT_ID}/checkins/run`, { method: 'POST' }, d => checkinStartedSchema.parse(d))
+}
+
+export async function supportsRemoteComputers(conn: EngineConnection): Promise<boolean> {
+    return (await engineCapabilities(conn)).has(ENGINE_CAPABILITY_REMOTE_COMPUTERS)
 }
 
 // --- Desktop ---
@@ -722,6 +1016,13 @@ export async function fetchRawFile(conn: EngineConnection, base: string, path: s
     return fetchEngine(`${conn.baseUrl}${base}/raw?path=${encodeURIComponent(path)}`, { method: 'GET', headers })
 }
 
+// A folder as one ZIP, streamed like a raw file: the archive is built while it is sent. The browser's
+// signal goes along, so a cancelled download stops the engine reading the disk.
+export async function fetchFolderZip(conn: EngineConnection, base: string, path: string, signal?: AbortSignal): Promise<Response> {
+    const headers: Record<string, string> = conn.apiKey ? { Authorization: `Bearer ${conn.apiKey}` } : {}
+    return fetchEngine(`${conn.baseUrl}${base}/zip?path=${encodeURIComponent(path)}`, { method: 'GET', headers, signal })
+}
+
 // --- Skills ---
 
 export async function listSkills(conn: EngineConnection, agentId: string): Promise<EngineSkill[]> {
@@ -758,6 +1059,15 @@ export function skillFilesBase(agentId: string, slug: string): string {
     return `/agents/${encodeURIComponent(agentId)}/skills/${encodeURIComponent(slug)}/files`
 }
 
+// The bytes of a picture the engine keeps for a while (a capture of a linked computer's window), null
+// once it dropped it.
+export async function fetchEngineBytes(conn: EngineConnection, path: string): Promise<ArrayBuffer | null> {
+    const res = await fetchEngine(`${conn.baseUrl}${path}`, { method: 'GET', headers: buildHeaders(conn), signal: AbortSignal.timeout(8_000) })
+    if (res.status === 404) return null
+    if (!res.ok) throw new EngineRequestError(`rerun-engine GET ${path} failed: ${res.status}`, res.status)
+    return res.arrayBuffer()
+}
+
 export async function fetchSkillArchive(conn: EngineConnection, agentId: string, slug: string): Promise<ArrayBuffer> {
     const res = await fetchEngine(`${conn.baseUrl}/agents/${encodeURIComponent(agentId)}/skills/${encodeURIComponent(slug)}/archive`, { method: 'GET', headers: buildHeaders(conn) })
     if (!res.ok) throw new Error(`Failed to download skill ${slug}: ${res.status}`)
@@ -778,16 +1088,17 @@ export async function listSkillProposals(conn: EngineConnection, agentId: string
 
 // The engine answers before the writing job is done, so the caller reads the outcome by listing
 // again rather than from this response.
-export async function decideSkillProposal(conn: EngineConnection, agentId: string, proposalId: string, decision: 'accept' | 'dismiss'): Promise<EngineSkillProposal> {
-    return request(conn, `/agents/${encodeURIComponent(agentId)}/skill-proposals/${encodeURIComponent(proposalId)}/${decision}`, { method: 'POST' }, d => engineSkillProposalSchema.parse((d as { proposal: unknown }).proposal))
+export async function decideSkillProposal(conn: EngineConnection, agentId: string, proposalId: string, decision: 'accept' | 'dismiss', model?: EngineModelPick): Promise<EngineSkillProposal> {
+    return request(conn, `/agents/${encodeURIComponent(agentId)}/skill-proposals/${encodeURIComponent(proposalId)}/${decision}`, { method: 'POST', ...(model ? { body: JSON.stringify(model) } : {}) }, d => engineSkillProposalSchema.parse((d as { proposal: unknown }).proposal))
 }
 
 // --- Schedules (cron / one-shot) ---
 
 // A null model means "whatever the agent runs", which is itself the Box default when the agent
 // picked nothing. A routine only freezes a pair when someone chose one.
-export type ScheduleCreateParams = { name: string; description?: string; body: string; cron?: string; runAt?: string; timezone?: string; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null }
-export type ScheduleUpdateParams = { name?: string; description?: string; body?: string; cron?: string; runAt?: string; timezone?: string; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null }
+// A script routine runs `body` as a shell command, with no model: `script` says where and how.
+export type ScheduleCreateParams = { name: string; description?: string; body: string; cron?: string; runAt?: string; timezone?: string; everyWeeks?: number | null; weeksFrom?: string; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null; effort?: ReasoningEffort | null; kind?: ScheduleKind; script?: ScheduleScript | null }
+export type ScheduleUpdateParams = { name?: string; description?: string; body?: string; cron?: string; runAt?: string; timezone?: string; everyWeeks?: number | null; weeksFrom?: string; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null; effort?: ReasoningEffort | null; kind?: ScheduleKind; script?: ScheduleScript | null }
 
 export async function listSchedules(conn: EngineConnection, agentId: string, init: RequestInit = {}): Promise<EngineSchedule[]> {
     return request(conn, `/agents/${encodeURIComponent(agentId)}/schedules`, { ...init, method: 'GET' }, d => engineSchedulesListSchema.parse(d).schedules)
@@ -806,7 +1117,7 @@ export async function updateSchedule(conn: EngineConnection, agentId: string, sl
 }
 
 export async function runScheduleNow(conn: EngineConnection, agentId: string, slug: string): Promise<{ runId: string; sessionId: string }> {
-    return request(conn, `/agents/${encodeURIComponent(agentId)}/schedules/${encodeURIComponent(slug)}/run`, { method: 'POST' }, d => d as { runId: string; sessionId: string })
+    return request(conn, `/agents/${encodeURIComponent(agentId)}/schedules/${encodeURIComponent(slug)}/run`, { method: 'POST' }, d => checkinStartedSchema.parse(d))
 }
 
 export async function deleteSchedule(conn: EngineConnection, agentId: string, slug: string): Promise<void> {
@@ -819,10 +1130,11 @@ export async function deleteSchedule(conn: EngineConnection, agentId: string, sl
 
 // --- Triggers (public webhook URLs) ---
 
-export type TriggerCreateParams = { name: string; description?: string; body: string; methods?: EngineTriggerMethod[]; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null }
-export type TriggerUpdateParams = { description?: string; body?: string; methods?: EngineTriggerMethod[]; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null }
+export type TriggerCreateParams = { name: string; description?: string; body: string; methods?: EngineTriggerMethod[]; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null; effort?: ReasoningEffort | null }
+export type TriggerUpdateParams = { description?: string; body?: string; methods?: EngineTriggerMethod[]; enabled?: boolean; connectionId?: string | null; provider?: EngineProvider | null; model?: string | null; effort?: ReasoningEffort | null }
 export type TriggerFirePayload = { token: string; method: EngineTriggerMethod; query: string; contentType: string; body: string; bodyBytes: number }
-export type TriggerFireOutcome = { status: number; runId?: string; sessionId?: string; allow?: EngineTriggerMethod[] }
+// `held`: the screening read the payload as orders planted for the coworker, and nothing was run.
+export type TriggerFireOutcome = { fired: true; status: number; runId: string; sessionId?: string } | { fired: false; status: number; allow?: EngineTriggerMethod[]; held?: boolean; sessionId?: string }
 
 export async function listTriggers(conn: EngineConnection, agentId: string): Promise<EngineTrigger[]> {
     return request(conn, `/agents/${encodeURIComponent(agentId)}/triggers`, { method: 'GET' }, d => engineTriggersListSchema.parse(d).triggers)
@@ -861,14 +1173,34 @@ export async function fireTrigger(conn: EngineConnection, agentId: string, slug:
         body: JSON.stringify(payload),
         signal: signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     })
-    const data = (await res.json().catch(() => ({}))) as { runId?: string; sessionId?: string; allow?: EngineTriggerMethod[] }
-    return { status: res.status, runId: data.runId, sessionId: data.sessionId, allow: data.allow }
+    const data = (await res.json().catch(() => ({}))) as { runId?: string | null; sessionId?: string | null; allow?: EngineTriggerMethod[]; held?: boolean }
+    // The engine answers 202 to a fired trigger. A 200 counts too, so the engine can move to it later
+    // without breaking a hub that is already deployed: the hub ships before the fleet updates.
+    const accepted = res.status === 200 || res.status === 202
+    if (accepted && data.held === true) return { fired: false, status: res.status, held: true, sessionId: data.sessionId ?? undefined }
+    if (accepted && data.runId) return { fired: true, status: res.status, runId: data.runId, sessionId: data.sessionId ?? undefined }
+    return { fired: false, status: res.status, allow: data.allow }
+}
+
+// Runs the message the screening held in a conversation, as its trigger would have run it.
+export async function runHeldMessage(conn: EngineConnection, agentId: string, sessionId: string): Promise<{ runId: string }> {
+    return request(conn, `/agents/${encodeURIComponent(agentId)}/sessions/${encodeURIComponent(sessionId)}/held/run`, { method: 'POST' }, d => heldRunResultSchema.parse(d))
 }
 
 // --- Health & self-update ---
 
 export async function getEngineHealth(conn: EngineConnection): Promise<EngineHealth> {
     return request(conn, '/health', { method: 'GET', signal: AbortSignal.timeout(5000) }, d => engineHealthSchema.parse(d))
+}
+
+// The last sample of the machine with the coworkers that hold the most memory, which /health leaves
+// out because it answers without the key. Null on an engine that predates the route, or that cannot
+// read its machine.
+export async function getMachineResources(conn: EngineConnection): Promise<MachineResources | null> {
+    const res = await fetchEngine(`${conn.baseUrl}/resources`, { headers: buildHeaders(conn), signal: AbortSignal.timeout(5000) })
+    if (res.status === 404) return null
+    if (!res.ok) throw new Error(`rerun-engine GET /resources failed: ${res.status}`)
+    return machineResourcesAnswerSchema.parse(await res.json()).resources
 }
 
 // Null on an engine that predates the route: the caller judges it on /health alone then.
@@ -889,15 +1221,16 @@ export async function requestEngineUpdate(conn: EngineConnection, force = false,
 
 // --- Runs (execution history) ---
 
-export type RunFilter = { limit?: number; sessionId?: string; status?: EngineRun['status'] }
+export type RunFilter = { limit?: number; sessionId?: string; status?: EngineRun['status']; triggerSlug?: string }
 
 // An engine that predates `session` / `status` ignores them and returns its most recent runs, so
 // callers keep filtering what comes back.
-export async function listRuns(conn: EngineConnection, agentId: string, { limit, sessionId, status }: RunFilter = {}): Promise<EngineRun[]> {
+export async function listRuns(conn: EngineConnection, agentId: string, { limit, sessionId, status, triggerSlug }: RunFilter = {}): Promise<EngineRun[]> {
     const params = new URLSearchParams()
     if (limit) params.set('limit', String(limit))
     if (sessionId) params.set('session', sessionId)
     if (status) params.set('status', status)
+    if (triggerSlug) params.set('triggerSlug', triggerSlug)
     const qs = params.size > 0 ? `?${params}` : ''
     return request(conn, `/agents/${encodeURIComponent(agentId)}/runs${qs}`, { method: 'GET' }, d => engineRunsListSchema.parse(d).runs)
 }
@@ -917,6 +1250,22 @@ export async function getRunTools(conn: EngineConnection, agentId: string, runId
 export async function getAgentUsage(conn: EngineConnection, agentId: string, range?: string): Promise<EngineUsageBucket[]> {
     const qs = range ? `?range=${encodeURIComponent(range)}` : ''
     return request(conn, `/agents/${encodeURIComponent(agentId)}/usage${qs}`, { method: 'GET' }, d => engineUsageSchema.parse(d).buckets)
+}
+
+// Every run of the machine's coworkers in a window, for the usage dashboard. `engineAgentIds` narrows
+// it to the coworkers a member reaches, before the engine caps the list.
+export async function listUsageRuns(conn: EngineConnection, query: UsageRunsQuery, engineAgentIds?: string[]): Promise<UsageRunsResponse> {
+    const qs = new URLSearchParams({ from: query.from, to: query.to, ...(query.since ? { since: query.since } : {}), ...(engineAgentIds ? { agents: engineAgentIds.join(',') } : {}) })
+    return request(conn, `/usage/runs?${qs}`, { method: 'GET' }, d => usageRunsResponseSchema.parse(d))
+}
+
+// One line of the workspace's audit log, written where the action happened.
+export async function recordAuditEvent(conn: EngineConnection, event: AuditEventInput): Promise<void> {
+    await request(conn, '/audit/events', { method: 'POST', body: JSON.stringify(event) }, () => undefined)
+}
+
+export async function listAuditEvents(conn: EngineConnection, range: { from: string; to: string }): Promise<AuditEventsResponse> {
+    return request(conn, `/audit/events?${new URLSearchParams(range)}`, { method: 'GET' }, d => auditEventsResponseSchema.parse(d))
 }
 
 export async function getAgentStats(conn: EngineConnection, agentId: string, query: EngineStatsQuery): Promise<EngineStatsPoint[]> {
@@ -948,12 +1297,68 @@ export async function listBrainPages(conn: EngineConnection): Promise<BrainPageS
     return request(conn, '/brain/pages', { method: 'GET' }, d => brainPagesListSchema.parse(d).pages)
 }
 
+export async function searchBrain(conn: EngineConnection, params: { query: string; limit: number; tags: string[]; spaceId?: string }): Promise<BrainSearchResult> {
+    const qs = new URLSearchParams({ q: params.query, limit: String(params.limit) })
+    if (params.tags.length > 0) qs.set('tags', params.tags.join(','))
+    if (params.spaceId) qs.set('spaceId', params.spaceId)
+    return request(conn, `/brain/search?${qs.toString()}`, { method: 'GET' }, d => brainSearchResultSchema.parse(d))
+}
+
 export async function readBrainPage(conn: EngineConnection, slug: string): Promise<BrainPageDetail> {
     return request(conn, `/brain/pages/${encodeURIComponent(slug)}`, { method: 'GET' }, d => brainPageResponseSchema.parse(d))
 }
 
 export async function writeBrainPage(conn: EngineConnection, slug: string, body: BrainPageWrite): Promise<BrainPageDetail> {
     return request(conn, `/brain/pages/${encodeURIComponent(slug)}`, { method: 'PUT', body: JSON.stringify(body) }, d => brainPageResponseSchema.parse(d))
+}
+
+export async function setBrainPageMeta(conn: EngineConnection, slug: string, patch: BrainItemMetaPatch): Promise<BrainPageDetail> {
+    return request(conn, `/brain/pages/${encodeURIComponent(slug)}/meta`, { method: 'PATCH', body: JSON.stringify(patch) }, d => brainPageResponseSchema.parse(d))
+}
+
+// The skills of the Brain, each used by its audience. A box that predates them answers 404.
+export async function listBrainSkills(conn: EngineConnection): Promise<BrainSkill[]> {
+    return request(conn, '/brain/skills', { method: 'GET' }, d => brainSkillsListSchema.parse(d).skills)
+}
+
+export async function readBrainSkill(conn: EngineConnection, slug: string): Promise<BrainSkill> {
+    return request(conn, `/brain/skills/${encodeURIComponent(slug)}`, { method: 'GET' }, d => brainSkillSchema.parse(d))
+}
+
+export async function createBrainSkill(conn: EngineConnection, input: BrainSkillCreate): Promise<BrainSkill> {
+    return request(conn, '/brain/skills', { method: 'POST', body: JSON.stringify(input) }, d => brainSkillSchema.parse(d))
+}
+
+export async function updateBrainSkill(conn: EngineConnection, slug: string, patch: BrainSkillUpdate): Promise<BrainSkill> {
+    return request(conn, `/brain/skills/${encodeURIComponent(slug)}`, { method: 'PATCH', body: JSON.stringify(patch) }, d => brainSkillSchema.parse(d))
+}
+
+export async function deleteBrainSkill(conn: EngineConnection, slug: string): Promise<void> {
+    await request(conn, `/brain/skills/${encodeURIComponent(slug)}`, { method: 'DELETE' }, () => null)
+}
+
+// Moves the coworker's own skill into the Brain: it leaves the coworker's folder. Without an audience
+// it goes to the whole workspace; one is only sent to a box that has the capability.
+export async function shareSkillToBrain(conn: EngineConnection, engineAgentId: string, slug: string, author: string, audience?: BrainSkillAudience): Promise<BrainSkill> {
+    return request(conn, '/brain/skills/share', { method: 'POST', body: JSON.stringify({ agentId: engineAgentId, slug, author, audience }) }, d => brainSkillSchema.parse(d))
+}
+
+// Audience ids are the engine's: engine agent ids and space ids.
+export async function setBrainSkillAudience(conn: EngineConnection, slug: string, audience: BrainSkillAudience): Promise<BrainSkill> {
+    return request(conn, `/brain/skills/${encodeURIComponent(slug)}/audience`, { method: 'PUT', body: JSON.stringify({ audience }) }, d => brainSkillSchema.parse(d))
+}
+
+// How the Brain files the shared folder: tags, who added each file and its Box.
+export async function listBrainFileMeta(conn: EngineConnection): Promise<BrainFileMeta[]> {
+    return request(conn, '/brain/files/meta', { method: 'GET' }, d => brainFilesMetaListSchema.parse(d).files)
+}
+
+export async function setBrainFileMeta(conn: EngineConnection, body: BrainFilesMetaWrite): Promise<BrainFileMeta[]> {
+    return request(conn, '/brain/files/meta', { method: 'PUT', body: JSON.stringify(body) }, d => brainFilesMetaListSchema.parse(d).files)
+}
+
+export async function setBrainAgentBoxes(conn: EngineConnection, boxes: Record<string, string | null>): Promise<void> {
+    await request(conn, '/brain/agent-boxes', { method: 'PUT', body: JSON.stringify({ boxes }) }, () => undefined)
 }
 
 export async function deleteBrainPage(conn: EngineConnection, slug: string): Promise<void> {

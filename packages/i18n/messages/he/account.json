@@ -1,0 +1,205 @@
+{
+    "title": "חשבון",
+    "tabs": {
+        "profile": {
+            "label": "פרופיל",
+            "description": "התמונה והשם שלך, כפי שחברי הצוות רואים אותם."
+        },
+        "signIn": {
+            "label": "התחברות",
+            "description": "הדרכים שבהן אפשר להתחבר לחשבון הזה."
+        },
+        "security": {
+            "label": "אבטחה",
+            "description": "אימות דו-שלבי, מפתחות גישה והמקומות שבהם אתה מחובר."
+        },
+        "language": {
+            "label": "שפה",
+            "description": "השפה שבה {brand} פונה אליך."
+        },
+        "display": {
+            "label": "תצוגה",
+            "description": "איך {brand} נראה במכשיר הזה."
+        },
+        "desktop": {
+            "label": "אפליקציית מחשב",
+            "description": "איך אפליקציית Rerun מתנהגת במחשב הזה."
+        },
+        "delete": {
+            "label": "מחיקת החשבון",
+            "description": "לסגור את חשבון ה-{brand} שלך לצמיתות."
+        }
+    },
+    "language": {
+        "field": "שפה",
+        "automatic": "אוטומטי",
+        "automaticHint": "לפי הדפדפן שלך: {language}.",
+        "failed": "לא ניתן לשנות את השפה. כדאי לנסות שוב."
+    },
+    "display": {
+        "theme": "ערכת נושא",
+        "chatTextSize": "גודל הטקסט בצ'אט",
+        "chatTextSizeHint": "רק ההודעות בצ'אט משנות את הגודל.",
+        "small": "קטן",
+        "default": "ברירת מחדל",
+        "large": "גדול",
+        "reduceMotion": "הפחתת תנועה",
+        "reduceMotionHint": "רק במכשיר הזה",
+        "reduceMotionSystem": "המערכת שלך כבר מפחיתה תנועה"
+    },
+    "profile": {
+        "photo": "תמונה",
+        "photoHelp": "מוצגת לחברי הצוות, ליד ההודעות והסמן שלך.",
+        "dropPhoto": "לשחרר את התמונה כאן",
+        "changePhoto": "להחליף תמונה",
+        "uploadPhoto": "להעלות תמונה",
+        "removePhoto": "להסיר",
+        "name": "שם",
+        "namePlaceholder": "לדוגמה: עדה לאבלייס",
+        "save": "לשמור",
+        "notAnImage": "יש לבחור קובץ תמונה.",
+        "nameUpdated": "השם עודכן",
+        "failed": "משהו השתבש. כדאי לנסות שוב."
+    },
+    "signIn": {
+        "email": {
+            "title": "אימייל",
+            "empty": "לא מחובר. אפשר להוסיף כתובת כדי להתחבר עם קוד שנשלח לתיבת הדואר."
+        },
+        "phone": {
+            "title": "טלפון",
+            "empty": "לא מחובר. אפשר להוסיף מספר כדי להתחבר עם קוד ב-WhatsApp או ב-SMS.",
+            "otherAccount": "המספר הזה מחבר לחשבון {brand} אחר. אפשר לשנות אותו כדי להתחבר כאן בטלפון."
+        },
+        "change": "לשנות",
+        "add": "להוסיף",
+        "connect": "לחבר",
+        "disconnect": "לנתק",
+        "connected": "מחובר",
+        "notConnected": "לא מחובר.",
+        "onlyMethod": "{provider} היא שיטת ההתחברות היחידה שמחוברת לחשבון הזה.",
+        "disconnectTitle": "לנתק את {provider}?",
+        "disconnectDescription": "לא תוכל עוד להתחבר לחשבון הזה עם {provider}. שאר שיטות ההתחברות שלך ימשיכו לעבוד.",
+        "linkError": {
+            "identityTaken": "חשבון ה-{provider} הזה כבר מחבר לחשבון {brand} אחר.",
+            "denied": "{provider} לא חובר.",
+            "failed": "לא ניתן לחבר את {provider}. כדאי לנסות שוב."
+        }
+    },
+    "delete": {
+        "consequences": {
+            "shared": {
+                "title": "סביבות עבודה משותפות",
+                "description": "תצא מכל סביבת עבודה שאתה חולק עם חברי צוות. הם שומרים אותה, עם העמיתים והקבצים שלה."
+            },
+            "own": {
+                "title": "סביבות העבודה שלך",
+                "description": "סביבת עבודה שרק אתה חבר בה נעצרת לצמיתות: העמיתים שלה מושבתים והמכונה שלה נמחקת עם הקבצים."
+            },
+            "signIn": {
+                "title": "התחברות",
+                "description": "תנותק מכל המכשירים. האימייל, חשבון ה-Google ומספר הטלפון שלך משתחררים, כך שתוכל להירשם שוב בהמשך."
+            }
+        },
+        "blocker": {
+            "current": "המינוי שלה עדיין מתחדש. יש לבטל אותו מדף החיוב לפני מחיקת החשבון.",
+            "other": "המינוי שלה עדיין מתחדש. יש לעבור לסביבת העבודה הזו ולבטל אותו מדף החיוב לפני מחיקת החשבון.",
+            "openBilling": "לפתוח את החיוב"
+        },
+        "submit": "למחוק את החשבון",
+        "failed": "לא ניתן למחוק את החשבון שלך."
+    },
+    "security": {
+        "twoStep": "אימות דו-שלבי",
+        "hint": "שלב נוסף אחרי ההתחברות.",
+        "on": "פעיל",
+        "remove": "להסיר",
+        "app": {
+            "title": "אפליקציית אימות",
+            "description": "קוד בן 6 ספרות מהאפליקציה.",
+            "added": "נוספה ב-{date}",
+            "setUp": "להגדיר",
+            "removeTitle": "להסיר את אפליקציית האימות?",
+            "removeDescription": "ההתחברות כבר לא תבקש את הקוד שלה."
+        },
+        "passkeys": {
+            "title": "מפתחות גישה",
+            "description": "Touch ID, Face ID או מפתח אבטחה.",
+            "add": "להוסיף",
+            "addInBrowser": "צריך להוסיף מפתח גישה מהדפדפן: לאפליקציה הזו אין גישה ל-Touch ID או ל-Windows Hello.",
+            "notHere": "מפתחות גישה אינם זמינים בכתובת הזו.",
+            "rename": "לשנות שם",
+            "used": "נוסף ב-{added} · שימוש אחרון {used}",
+            "neverUsed": "נוסף ב-{added} · לא נעשה בו שימוש",
+            "removeTitle": "להסיר את {name}?",
+            "removeDescription": "מפתח הגישה הזה כבר לא יפתח את החשבון שלך.",
+            "failed": "מפתח הגישה לא נוסף. כדאי לנסות שוב."
+        },
+        "lastMethod": "זו השיטה האחרונה שלך: האימות הדו-שלבי יכובה, וקודי הגיבוי שלך יפסיקו לעבוד.",
+        "backup": {
+            "title": "קודי גיבוי",
+            "description": "נותרו {left, number} מתוך {total, number}.",
+            "newCodes": "קודים חדשים",
+            "newTitle": "ליצור קודי גיבוי חדשים?",
+            "newDescription": "הקודים ששמרת יפסיקו לעבוד."
+        },
+        "sessions": {
+            "title": "איפה אתה מחובר",
+            "thisDevice": "המכשיר הזה",
+            "signOut": "להתנתק",
+            "signOutOthers": "להתנתק מכל שאר המכשירים",
+            "signOutOthersTitle": "להתנתק מכל שאר המכשירים?",
+            "signOutOthersDescription": "כל דפדפן ואפליקציה אחרים שמחוברים לחשבון הזה יצטרכו להתחבר מחדש.",
+            "signedOut": "נותקת",
+            "activeNow": "פעיל עכשיו",
+            "device": {
+                "browserOn": "{browser} ב-{os}",
+                "browser": "{browser}",
+                "browserOnOs": "דפדפן ב-{os}",
+                "desktopOn": "{brand} למחשב ב-{os}",
+                "desktop": "{brand} למחשב",
+                "ios": "{brand} ל-iPhone",
+                "android": "{brand} ל-Android",
+                "unknown": "מכשיר לא מוכר"
+            }
+        },
+        "setup": {
+            "app": {
+                "title": "להגדיר אפליקציית אימות",
+                "scan": "אפשר לסרוק עם האפליקציה שלך, או להקליד את המפתח.",
+                "copyKey": "להעתיק את המפתח",
+                "keyCopied": "המפתח הועתק",
+                "codeLabel": "הקוד בן 6 הספרות שהאפליקציה מציגה",
+                "confirm": "לאשר",
+                "wrong": "הקוד הזה לא תואם. כדאי לבדוק את השעה בטלפון ולנסות את הקוד הבא.",
+                "qrAlt": "קוד QR לסריקה עם אפליקציית האימות"
+            },
+            "codes": {
+                "title": "לשמור את קודי הגיבוי",
+                "intro": "אם הטלפון ומפתחות הגישה שלך יאבדו, כל קוד יפתח את החשבון שלך פעם אחת. הקודים לא יוצגו שוב.",
+                "copy": "להעתיק",
+                "download": "להוריד",
+                "saved": "שמרתי אותם",
+                "copied": "הקודים הועתקו",
+                "fileHeading": "קודי גיבוי של {brand} עבור {account}. כל קוד פותח את החשבון שלך פעם אחת."
+            },
+            "passkey": {
+                "title": "לתת שם למפתח הגישה",
+                "renameTitle": "לשנות את שם מפתח הגישה",
+                "added": "מפתח הגישה נוסף",
+                "hint": "כדאי לתת לו שם שתזהה ברשימה.",
+                "save": "לשמור"
+            }
+        },
+        "passkeyNames": {
+            "mac": "Mac (Touch ID)",
+            "iphone": "iPhone (Face ID)",
+            "ipad": "iPad",
+            "windows": "Windows Hello",
+            "android": "Android",
+            "chromebook": "Chromebook",
+            "securityKey": "מפתח אבטחה",
+            "passkey": "מפתח גישה"
+        }
+    }
+}

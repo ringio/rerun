@@ -1,9 +1,11 @@
 'use client'
 
-import { createAiConnectionAction, deleteAiConnectionAction, listAiConnectionsAction, refreshAiConnectionsAction, setDefaultModelAction, updateAiConnectionAction, updateAiConnectionKeysAction } from '@/app/api/_actions/workspace-connection.actions'
+import type { AiConnectionsList } from '@/app/api/_services/ai-connection.service'
+import { createAiConnectionAction, deleteAiConnectionAction, listAiConnectionsAction, refreshAiConnectionsAction, setBackupModelsAction, setDefaultModelAction, updateAiConnectionAction, updateAiConnectionKeysAction } from '@/app/api/_actions/workspace-connection.actions'
 import { invalidateLoadedAgentContexts } from '@/hooks/useAgentContext'
 import { connectionMethod, trackAiConnectionConnected, trackAiConnectionFailed } from '@/lib/engine/ai-connection-analytics'
-import type { BoxConnection, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
+import type { BoxBackupModels, BoxConnection, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
+import { NO_BOX_BACKUPS, type Provider } from '@rerun/contracts'
 import type { AiConnectionSurface } from '@rerun/analytics'
 import { track } from '@rerun/analytics/client'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
@@ -19,10 +21,10 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 // Mutations update the shared list from the connection the engine echoes back, so a rename or a
 // model toggle lands without a second round-trip.
 
-type ConnectionsState = { connections: BoxConnection[]; boxDefault: BoxDefault | null; opencodeOffered: boolean; customOffered: boolean; loaded: boolean }
+type ConnectionsState = { connections: BoxConnection[]; boxDefault: BoxDefault | null; backups: BoxBackupModels; opencodeOffered: boolean; customOffered: boolean; grokOffered: boolean; loaded: boolean }
 
 // A shared constant, since useSyncExternalStore compares snapshots by reference.
-const EMPTY: ConnectionsState = { connections: [], boxDefault: null, opencodeOffered: false, customOffered: false, loaded: false }
+const EMPTY: ConnectionsState = { connections: [], boxDefault: null, backups: NO_BOX_BACKUPS, opencodeOffered: false, customOffered: false, grokOffered: false, loaded: false }
 
 let snapshot: ConnectionsState = EMPTY
 const listeners = new Set<() => void>()
@@ -40,19 +42,42 @@ function subscribe(listener: () => void) {
     }
 }
 
-// Deduped: every mounted picker asks on mount, and they must add up to one request.
-function fetchList(): Promise<void> {
-    if (inflight) return inflight
-    inflight = listAiConnectionsAction()
-        .then(list => setState({ connections: list.connections, boxDefault: list.default, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, loaded: true }))
+// The fresh list waits for today's plan usage, so it goes through a route: a Server Action would hold
+// every later action of the tab behind it. One the route cannot serve falls back on the plain list.
+async function readFreshList(): Promise<AiConnectionsList> {
+    const res = await fetch('/api/ai-connections', { cache: 'no-store' }).catch(() => null)
+    return res?.ok ? ((await res.json()) as AiConnectionsList) : listAiConnectionsAction()
+}
+
+// Deduped: every mounted picker asks on mount, and they must add up to one request. A `fresh` ask
+// (the AI providers panel opening) is never folded into a plain one: it is the read that waits for
+// today's plan usage. A list asked for before the one already shown is dropped, so a plain one sent
+// first cannot answer last with the older reading.
+let lastAsked = 0
+let lastLanded = 0
+
+function fetchList({ fresh = false }: { fresh?: boolean } = {}): Promise<void> {
+    if (inflight && !fresh) return inflight
+    const asked = ++lastAsked
+    const task: Promise<void> = (fresh ? readFreshList() : listAiConnectionsAction())
+        .then(list => {
+            if (asked < lastLanded) return
+            lastLanded = asked
+            setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, loaded: true })
+        })
         .catch(() => {})
         .finally(() => {
-            inflight = null
+            if (inflight === task) inflight = null
         })
-    return inflight
+    inflight = task
+    return task
 }
 
 let refreshing: Promise<void> | null = null
+
+// A reorder is a few clicks in a row, each writing the whole list: they go out one after the other,
+// so the last click is the list the engine keeps.
+let backupsWrite: Promise<unknown> = Promise.resolve()
 
 // A plan's limits move with every run, and the engine reads them as the run ends: a chat calls
 // this when one finishes so the rings of its model pill follow. A read that fails leaves the list
@@ -63,7 +88,7 @@ export function refreshWorkspaceConnections(): Promise<void> {
     refreshing = (async () => {
         if (inflight) await inflight
         const list = await refreshAiConnectionsAction()
-        if (list) setState({ connections: list.connections, boxDefault: list.default, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, loaded: true })
+        if (list) setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, loaded: true })
     })().finally(() => {
         refreshing = null
     })
@@ -82,7 +107,7 @@ export function useWorkspaceConnections({ revalidate = false }: { revalidate?: b
     )
 
     useEffect(() => {
-        if (revalidate || !snapshot.loaded) void fetchList()
+        if (revalidate || !snapshot.loaded) void fetchList({ fresh: revalidate })
     }, [revalidate])
 
     const refresh = useCallback(() => fetchList(), [])
@@ -146,6 +171,17 @@ export function useWorkspaceConnections({ revalidate = false }: { revalidate?: b
         [refreshAndReresolve]
     )
 
+    // A sign-in the hub stored itself (Grok): nothing to send, only the list to read again, since the
+    // engine may have adopted it as the default and every agent re-reads what it runs on.
+    const signedIn = useCallback(
+        async (connectionId: string, provider: Provider, surface: AiConnectionSurface): Promise<BoxConnection | null> => {
+            trackAiConnectionConnected(provider, {}, surface)
+            await refreshAndReresolve()
+            return snapshot.connections.find(connection => connection.id === connectionId) ?? null
+        },
+        [refreshAndReresolve]
+    )
+
     // Refetches rather than only dropping the row: the engine releases every agent and automation
     // that named the connection, and clears the default when this was the one holding it.
     const remove = useCallback(
@@ -173,5 +209,16 @@ export function useWorkspaceConnections({ revalidate = false }: { revalidate?: b
         return result
     }, [])
 
-    return { connections: state.connections, boxDefault: state.boxDefault, opencodeOffered: state.opencodeOffered, customOffered: state.customOffered, loading: !state.loaded, refresh, create, update, updateKeys, remove, setDefault }
+    // Optimistic too: a reorder that waits for the round-trip makes the rows jump back and forth.
+    const setBackups = useCallback(async (next: BoxBackupModels) => {
+        const previous = snapshot.backups
+        setState({ backups: next })
+        const write = backupsWrite.then(() => setBackupModelsAction(next))
+        backupsWrite = write.catch(() => {})
+        const result = await write
+        if (!result.success && snapshot.backups === next) setState({ backups: previous })
+        return result
+    }, [])
+
+    return { connections: state.connections, boxDefault: state.boxDefault, backups: state.backups, setBackups, opencodeOffered: state.opencodeOffered, customOffered: state.customOffered, grokOffered: state.grokOffered, loading: !state.loaded, refresh, create, update, updateKeys, signedIn, remove, setDefault }
 }

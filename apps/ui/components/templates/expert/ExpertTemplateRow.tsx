@@ -15,7 +15,7 @@ export function ExpertTemplateRow({ template, selected, onSelect }: { template: 
             type="button"
             onClick={onSelect}
             aria-current={selected}
-            className={cn('flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-colors', selected ? 'bg-muted' : 'hover:bg-muted/50')}
+            className={cn('flex w-full items-center gap-3 border-b border-border px-4 py-3 text-start transition-colors', selected ? 'bg-muted' : 'hover:bg-muted/50')}
         >
             {template.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -24,7 +24,7 @@ export function ExpertTemplateRow({ template, selected, onSelect }: { template: 
                 <div className="h-9 w-14 shrink-0 rounded border border-dashed border-border" />
             )}
             <div className="flex min-w-0 flex-col gap-1">
-                <span className="truncate text-sm font-medium">{template.title}</span>
+                <span dir="auto" className="truncate text-sm font-medium rtl:text-right">{template.title}</span>
                 <div className="flex items-center gap-1.5">
                     <Badge size="xs" tone={templateStatusTone(template.status)} glow={false} className="font-medium">
                         {templateStatusLabel(template.status, tStatus)}

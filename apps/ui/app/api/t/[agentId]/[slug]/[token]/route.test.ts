@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resolveAgentTargetForTrigger } from '@/app/api/_services/chat.service'
 import { fireTrigger } from '@/lib/engine/client'
+import { emitCoworkerEvent } from '@/lib/webhooks/hub-events'
 import { MAX_TRIGGER_BODY_BYTES } from '@/lib/triggers/webhook'
 import { GET, HEAD, OPTIONS, POST } from './route'
 
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTargetForTrigger: vi.fn() }))
 vi.mock('@/lib/engine/client', () => ({ fireTrigger: vi.fn() }))
+vi.mock('@/lib/webhooks/hub-events', () => ({ emitCoworkerEvent: vi.fn() }))
+vi.mock('next/server', () => ({ after: (task: () => unknown) => task() }))
 
-const target = { engineAgentId: 'engine-agent', conn: { baseUrl: 'https://engine.test', apiKey: 'box-key' } }
+const target = { engineAgentId: 'engine-agent', conn: { baseUrl: 'https://engine.test', apiKey: 'box-key', workspaceId: 1 } }
 
 function context(params: Partial<{ agentId: string; slug: string; token: string }> = {}) {
     return { params: Promise.resolve({ agentId: 'agent-1', slug: 'new-lead', token: 'secret-token', ...params }) }
@@ -24,14 +27,15 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
         vi.spyOn(console, 'info').mockImplementation(() => {})
         vi.spyOn(console, 'error').mockImplementation(() => {})
         vi.mocked(resolveAgentTargetForTrigger).mockResolvedValue(target)
-        vi.mocked(fireTrigger).mockResolvedValue({ status: 202, runId: 'run-1', sessionId: 'session-1' })
+        vi.mocked(fireTrigger).mockResolvedValue({ status: 200, fired: true, runId: 'run-1', sessionId: 'session-1' })
     })
 
     it('forwards the caller request to the engine and answers with the run id', async () => {
         const response = await POST(request({ body: '{"email":"a@b.c"}', headers: { 'content-type': 'application/json' } }, '?source=form'), context())
 
-        expect(response.status).toBe(202)
+        expect(response.status).toBe(200)
         expect(await response.json()).toEqual({ runId: 'run-1', sessionId: 'session-1', trigger: 'new-lead' })
+        expect(emitCoworkerEvent).toHaveBeenCalledOnce()
         expect(fireTrigger).toHaveBeenCalledWith(
             target.conn,
             'engine-agent',
@@ -68,6 +72,13 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
         expect(fireTrigger).not.toHaveBeenCalled()
     })
 
+    it.each(['Mattermost-Bot/1.1', 'Slackbot 1.0 (+https://api.slack.com/robots)'])('fires a POST from %s, a server that calls itself a bot', async userAgent => {
+        const response = await POST(request({ body: '{"text":"marathon test"}', headers: { 'user-agent': userAgent, 'content-type': 'application/json' } }), context())
+
+        expect(response.status).toBe(200)
+        expect(fireTrigger).toHaveBeenCalledOnce()
+    })
+
     it('refuses a body over the size limit with 413 before resolving the agent', async () => {
         const response = await POST(request({ body: 'x'.repeat(MAX_TRIGGER_BODY_BYTES + 1) }), context())
 
@@ -85,7 +96,7 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
     it('accepts a body exactly at the size limit', async () => {
         const response = await POST(request({ body: 'x'.repeat(MAX_TRIGGER_BODY_BYTES) }), context())
 
-        expect(response.status).toBe(202)
+        expect(response.status).toBe(200)
     })
 
     it('refuses a declared Content-Length over the size limit before reading the body', async () => {
@@ -127,7 +138,7 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
     })
 
     it('relays the methods the trigger accepts in the Allow header when the engine answers 405', async () => {
-        vi.mocked(fireTrigger).mockResolvedValue({ status: 405, allow: ['POST', 'PUT'] })
+        vi.mocked(fireTrigger).mockResolvedValue({ status: 405, fired: false, allow: ['POST', 'PUT'] })
 
         const response = await GET(request({ method: 'GET' }), context())
 
@@ -136,7 +147,7 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
     })
 
     it('answers 405 without an Allow header when the engine names no method', async () => {
-        vi.mocked(fireTrigger).mockResolvedValue({ status: 405 })
+        vi.mocked(fireTrigger).mockResolvedValue({ status: 405, fired: false })
 
         const response = await GET(request({ method: 'GET' }), context())
 
@@ -145,7 +156,7 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
     })
 
     it.each([401, 403, 404, 500])('hides an engine %i behind an opaque 404', async status => {
-        vi.mocked(fireTrigger).mockResolvedValue({ status })
+        vi.mocked(fireTrigger).mockResolvedValue({ status, fired: false })
 
         const response = await POST(request(), context())
 
@@ -154,11 +165,21 @@ describe('/api/t/[agentId]/[slug]/[token]', () => {
     })
 
     it('answers 404 when the engine accepts the call without a run id', async () => {
-        vi.mocked(fireTrigger).mockResolvedValue({ status: 202 })
+        vi.mocked(fireTrigger).mockResolvedValue({ status: 200, fired: false })
 
         const response = await POST(request(), context())
 
         expect(response.status).toBe(404)
+        expect(emitCoworkerEvent).not.toHaveBeenCalled()
+    })
+
+    it('answers a held message as an accepted call, without the ids of its conversation', async () => {
+        vi.mocked(fireTrigger).mockResolvedValue({ fired: false, status: 202, sessionId: 'session-1', held: true })
+
+        const response = await POST(request(), context())
+
+        expect(response.status).toBe(200)
+        expect(await response.json()).toEqual({ trigger: expect.any(String) })
     })
 
     it('hides an engine failure behind an opaque 404', async () => {

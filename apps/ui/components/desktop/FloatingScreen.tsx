@@ -1,6 +1,7 @@
 'use client'
 
-import { animate, motion, useDragControls, useMotionValue, useReducedMotion } from 'motion/react'
+import { animate, motion, useDragControls, useMotionValue } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useTranslations } from 'next-intl'
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
@@ -54,7 +55,7 @@ type FloatingScreenProps = {
 // along that edge only: let go, it lands on the nearer side and stays there. Its inner bottom corner resizes it.
 export function FloatingScreen({ takeControlLabel, children, onTakeControl, className }: FloatingScreenProps) {
     const t = useTranslations('desktop.screen')
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     const dragControls = useDragControls()
     const trackRef = useRef<HTMLDivElement>(null)
     const [side, setSide] = useState<ScreenSide>(loadSide)
@@ -138,7 +139,7 @@ export function FloatingScreen({ takeControlLabel, children, onTakeControl, clas
                 animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                 exit={{ opacity: 0, scale: 0.9, filter: 'blur(6px)' }}
                 transition={{ duration: 0.28, ease: ENTER_EASE }}
-                className="group pointer-events-auto absolute top-0 left-0 flex aspect-video cursor-grab touch-none overflow-hidden rounded-lg shadow-xl ring-1 ring-border active:cursor-grabbing"
+                className="group pointer-events-auto absolute top-0 start-0 flex aspect-video cursor-grab touch-none overflow-hidden rounded-lg shadow-xl ring-1 ring-border active:cursor-grabbing"
             >
                 {children}
                 <TakeControlOverlay label={takeControlLabel} onClick={takeControlUnlessDragged} />

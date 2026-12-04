@@ -7,10 +7,12 @@ import { PanelSteps } from '@/components/ui/panel-steps'
 import { SkillFileEditor } from '@/components/agent/skills/SkillFileEditor'
 import { SkillFilesSection } from '@/components/agent/skills/SkillFilesSection'
 import { useCanManageAgent } from '@/hooks/useBoxAccess'
+import { useBoxManageReason } from '@/hooks/useBoxManageReason'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MarkdownTextarea } from '@/components/ui/markdown-textarea'
+import { downloadBlob } from '@/lib/files/download-blob'
 import { DownloadIcon } from '@/lib/icons'
 import { SkeletonRows } from '@/components/ui/skeleton'
 import { useTranslations } from 'next-intl'
@@ -27,10 +29,10 @@ type SkillEditorProps = {
 export function SkillEditor({ agentId, slug, readOnly: readOnlyProp, onDone, onBack }: SkillEditorProps) {
     const t = useTranslations('agent.skillEditor')
     const errorText = useErrorText()
-    const tShared = useTranslations('agent.modelsShared')
+    const boxManageReason = useBoxManageReason(agentId)
     const isEdit = !!slug
     const canManage = useCanManageAgent(agentId)
-    const manageReason = canManage ? undefined : tShared('boxManageReason')
+    const manageReason = canManage ? undefined : boxManageReason
     const readOnly = readOnlyProp || !canManage
     const [loading, setLoading] = useState(isEdit)
     const [name, setName] = useState('')
@@ -161,13 +163,4 @@ export function SkillEditor({ agentId, slug, readOnly: readOnlyProp, onDone, onB
             </PanelEditorShell>
         </PanelSteps>
     )
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    a.click()
-    URL.revokeObjectURL(url)
 }

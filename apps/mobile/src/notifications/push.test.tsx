@@ -8,10 +8,11 @@ import appJson from '../../app.json'
 import { brand } from '@/theme/tokens'
 
 import { askForPushOnce, pushAvailable, registerDevice, setConversationOnScreen, turnOnPush, unregisterDevice } from './push'
-import { OpenPushTarget, usePushTarget } from './PushRouting'
+import { OpenPushTarget, usePushTarget, useShortcutTarget } from './PushRouting'
+import { holdShortcut } from './shortcut-link'
 
 const mockApi = jest.fn().mockResolvedValue(undefined)
-jest.mock('@/api/client', () => ({ api: (...args: unknown[]) => mockApi(...args), appBuild: 7 }))
+jest.mock('@/api/client', () => ({ hub: jest.requireActual('@/api/client').createHubClient((...args: unknown[]) => mockApi(...args)), appBuild: 7 }))
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0' }))
 const RERUN_CLOUD_CONFIG = { extra: { eas: { projectId: 'project-1' } }, android: { googleServicesFile: './google-services.json' } }
 // Read through a global: push.ts reads the config while the test file is still importing it.
@@ -36,6 +37,7 @@ const mockSetChannel = jest.fn(async (id: string, _channel: unknown) => {
     mockCalls.push(`channel:${id}`)
     return null
 })
+const mockSetCategory = jest.fn(async (..._args: unknown[]) => null)
 const mockPushToken = jest.fn(async () => ({ data: 'ExponentPushToken[abc]' }))
 let mockLastResponse: unknown = null
 jest.mock('expo-notifications', () => ({
@@ -47,6 +49,7 @@ jest.mock('expo-notifications', () => ({
     getExpoPushTokenAsync: () => mockPushToken(),
     setBadgeCountAsync: jest.fn(),
     useLastNotificationResponse: () => mockLastResponse,
+    setNotificationCategoryAsync: (...args: unknown[]) => mockSetCategory(...args),
 }))
 const mockPush = jest.fn((..._args: unknown[]) => void mockCalls.push('navigate'))
 jest.mock('expo-router', () => ({ router: { push: (...args: unknown[]) => mockPush(...args) } }))
@@ -57,8 +60,15 @@ const mockSwitchWorkspace = jest.fn(async (workspaceId: number) => void mockCall
 jest.mock('@/auth/AuthProvider', () => ({ useAuth: () => ({ me: { workspace: { id: mockAuth.workspaceId } }, switchWorkspace: mockSwitchWorkspace }) }))
 
 function Routing({ shellShown = true }: { shellShown?: boolean }) {
-    const { href, opened } = usePushTarget()
-    return shellShown ? <OpenPushTarget href={href} onOpened={opened} /> : null
+    const push = usePushTarget()
+    const shortcut = useShortcutTarget()
+    if (!shellShown) return null
+    return (
+        <>
+            <OpenPushTarget href={push.href} onOpened={push.opened} />
+            <OpenPushTarget href={shortcut.href} onOpened={shortcut.opened} />
+        </>
+    )
 }
 
 const settle = () => act(async () => await new Promise(resolve => setTimeout(resolve, 0)))
@@ -82,6 +92,7 @@ beforeEach(() => {
     mockAuth.workspaceId = 18259
 })
 afterEach(() => {
+    jest.useRealTimers()
     view?.unmount()
     view = null
 })
@@ -154,10 +165,43 @@ describe('push registration', () => {
         expect(mockApi).not.toHaveBeenCalled()
     })
 
+    it('registers the buttons under a push, simulator included, worded in the current language', async () => {
+        mockSetCategory.mockClear()
+        mockDevice.isDevice = false
+        await registerDevice(caller)
+        const categories = Object.fromEntries(mockSetCategory.mock.calls.map(([id, actions]) => [id, (actions as { identifier: string; buttonTitle: string; options: { opensAppToForeground: boolean; isAuthenticationRequired: boolean } }[]).map(action => `${action.identifier}:${action.buttonTitle}`)]))
+        expect(categories).toEqual({ 'rerun.approval': ['approve:Approve', 'deny:Deny', 'open:Open'], 'rerun.question': ['reply:Answer', 'open:Open'], 'rerun.reply': ['reply:Reply'] })
+        const approve = (mockSetCategory.mock.calls.find(([id]) => id === 'rerun.approval')![1] as { options: object }[])[0]
+        expect(approve.options).toMatchObject({ opensAppToForeground: Platform.OS === 'android', isAuthenticationRequired: true })
+    })
+
     it('drops the token on sign-out', async () => {
         await registerDevice(caller)
-        await unregisterDevice(caller)
-        expect(mockApi).toHaveBeenLastCalledWith('/api/v1/me/devices', { ...caller, method: 'DELETE', body: { token: 'ExponentPushToken[abc]', platform: Platform.OS } })
+        await unregisterDevice({ accessToken: 'jwt' })
+        expect(mockApi).toHaveBeenLastCalledWith('/api/v1/me/devices', expect.objectContaining({ accessToken: 'jwt', method: 'DELETE', body: { token: 'ExponentPushToken[abc]', platform: Platform.OS } }))
+    })
+
+    // RER-675: a launch whose registration failed or never ran left the token to the account signing
+    // out, and the phone's next account never got a push.
+    it('drops the token on sign-out even when this launch never registered it', async () => {
+        await unregisterDevice({ accessToken: 'jwt' })
+        expect(mockApi).toHaveBeenCalledTimes(1)
+        expect(mockApi).toHaveBeenCalledWith('/api/v1/me/devices', expect.objectContaining({ accessToken: 'jwt', method: 'DELETE', body: { token: 'ExponentPushToken[abc]', platform: Platform.OS } }))
+    })
+
+    it('asks nothing of the hub on sign-out from a phone that never allowed pushes', async () => {
+        mockPermissions.status = 'denied'
+        await unregisterDevice({ accessToken: 'jwt' })
+        expect(mockApi).not.toHaveBeenCalled()
+    })
+
+    it('gives up on a token Expo never hands back, so the sign-out still ends', async () => {
+        jest.useFakeTimers()
+        mockPushToken.mockReturnValueOnce(new Promise(() => {}))
+        const unregistering = unregisterDevice({ accessToken: 'jwt' })
+        await jest.advanceTimersByTimeAsync(5_000)
+        await expect(unregistering).resolves.toBeUndefined()
+        expect(mockApi).not.toHaveBeenCalled()
     })
 })
 
@@ -177,6 +221,13 @@ describe('push display and taps', () => {
         await settle()
         expect(mockPush).toHaveBeenCalledTimes(1)
         expect(mockPush).toHaveBeenCalledWith({ pathname: '/chat/[id]', params: { id: 'conv-2', to: 'a1' } })
+    })
+
+    it('opens nothing for a button that answers in place', async () => {
+        mockPush.mockClear()
+        mockLastResponse = { actionIdentifier: 'approve', notification: notification({ agentId: 'a1', conversationId: 'conv-11', kind: 'approval' }, 'n18') }
+        await renderRouting()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('opens a push from the Foreman on its own chat page', async () => {
@@ -246,6 +297,69 @@ describe('a tapped push from another workspace', () => {
         await renderRouting({ shellShown: false })
         await moveTo(7)
         expect(mockPush).not.toHaveBeenCalled()
+    })
+})
+
+describe('a tapped shortcut of a coworker', () => {
+    const GENERAL = { pathname: '/chat/[id]', params: { id: 'general', to: 'a1' } }
+    const tap = (workspaceId: number) => act(async () => void holdShortcut(`rerun://chat/general?to=a1&workspace=${workspaceId}`))
+
+    beforeEach(() => {
+        mockLastResponse = null
+    })
+
+    it('opens in the workspace the phone is on, without switching, each time it is tapped', async () => {
+        await renderRouting()
+        await tap(18259)
+        await settle()
+        await tap(18259)
+        await settle()
+        expect(mockCalls).toEqual(['navigate', 'navigate'])
+        expect(mockPush).toHaveBeenLastCalledWith(GENERAL)
+    })
+
+    it('switches to its workspace first, whether it launched the app or found it open', async () => {
+        await tap(1)
+        await renderRouting()
+        expect(mockCalls).toEqual(['switch:1'])
+        await moveTo(1)
+        expect(mockCalls).toEqual(['switch:1', 'navigate'])
+        expect(mockPush).toHaveBeenCalledWith(GENERAL)
+        await tap(7)
+        await settle()
+        expect(mockCalls).toEqual(['switch:1', 'navigate', 'switch:7'])
+        await moveTo(7)
+        expect(mockCalls).toEqual(['switch:1', 'navigate', 'switch:7', 'navigate'])
+    })
+
+    it('does not take the phone back once it has opened, when the person moves on', async () => {
+        await renderRouting()
+        await tap(1)
+        await moveTo(1)
+        await moveTo(7)
+        expect(mockCalls).toEqual(['switch:1', 'navigate'])
+    })
+
+    it('stays where it is when the switch is refused, and gives the shortcut up for good', async () => {
+        mockSwitchWorkspace.mockRejectedValueOnce(new Error('HTTP 403'))
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+        await renderRouting()
+        await tap(1)
+        await settle()
+        await moveTo(1)
+        expect(mockPush).not.toHaveBeenCalled()
+        warn.mockRestore()
+    })
+
+    it('holds back no push while it waits behind a workspace with no plan, nor opens under another one', async () => {
+        await renderRouting({ shellShown: false })
+        await tap(1)
+        mockLastResponse = { notification: notification({ workspaceId: 18259, agentId: 'a2', conversationId: 'conv-12', kind: 'question' }, 'n19') }
+        await moveTo(18259)
+        expect(mockPush.mock.calls).toEqual([[{ pathname: '/chat/[id]', params: { id: 'conv-12', to: 'a2' } }]])
+        await moveTo(1)
+        expect(mockPush).toHaveBeenLastCalledWith(GENERAL)
+        expect(mockPush).toHaveBeenCalledTimes(2)
     })
 })
 

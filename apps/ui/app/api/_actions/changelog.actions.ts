@@ -3,6 +3,7 @@
 import type { Database } from '@/app/api/database.types'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
 
 // Le menu rouvre les dernières annonces, pas l'historique : le reste se lit sur la page publique.
 const MAX_ENTRIES = 10
@@ -16,6 +17,9 @@ export type ChangelogEntryView = {
     imageDarkUrl: string | null
     imageAlt: string | null
     imageFill: boolean
+    /** The 16:9 banner alone, for the corner card: the dialog visual above is a 5:6 portrait. */
+    bannerUrl: string | null
+    bannerDarkUrl: string | null
     publishedAt: string
     unread: boolean
 }
@@ -28,6 +32,7 @@ const EMPTY: ChangelogFeed = { entries: [], seenAt: null }
 // serves both.
 export async function listChangelogAction(): Promise<ChangelogFeed> {
     const { supabase, userId, workspace } = await requireWorkspaceContext()
+    if (isManagedWorkspace(workspace)) return EMPTY
 
     // La vraie porte est ici. `requireWorkspaceContext` rend un client service role, donc la RLS ne
     // filtre rien : un compte pas encore inscrit ou pas encore sorti de l'onboarding n'a rien à
@@ -61,6 +66,8 @@ export async function listChangelogAction(): Promise<ChangelogFeed> {
                       imageDarkUrl: entry.dialog_image_url ? entry.dialog_image_dark_url : entry.image_dark_url,
                       imageAlt: entry.image_alt,
                       imageFill: entry.dialog_image_url !== null,
+                      bannerUrl: entry.image_url,
+                      bannerDarkUrl: entry.image_dark_url,
                       publishedAt: entry.published_at,
                       unread: Date.parse(entry.published_at) > seen,
                   },

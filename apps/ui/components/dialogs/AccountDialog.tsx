@@ -1,7 +1,7 @@
 'use client'
 
 import { DialogHeaderBar } from '@/components/dialogs/DialogHeaderBar'
-import { UserRoundIcon } from '@/lib/icons'
+import { MailIcon, PhoneIcon, UserRoundIcon } from '@/lib/icons'
 import { useErrorText } from '@/hooks/useErrorText'
 import { resendLiveSignInCode } from '@/app/(authflow)/(onboarding)/auth/actions'
 import {
@@ -17,18 +17,20 @@ import {
 } from '@/app/api/_actions/account.actions'
 import type { ActionResult } from '@/app/api/_actions/space.actions'
 import { AccountTabs, useAccountTabText } from '@/components/account/AccountTabs'
+import { AccountSubPageProvider, useAccountSubPage, type AccountSubPage } from '@/components/account/account-sub-page'
 import { DeleteAccountPanel } from '@/components/account/DeleteAccountPanel'
 import { LanguagePanel } from '@/components/account/LanguagePanel'
 import { useLanguageChoice } from '@/components/account/useLanguageChoice'
 import { ProfilePanel } from '@/components/account/ProfilePanel'
+import { SecurityTab } from '@/components/account/SecurityTab'
 import { SignInMethodsPanel } from '@/components/account/SignInMethodsPanel'
 import { EmailCodeForm } from '@/components/auth/EmailCodeForm'
+import { useBrand } from '@/components/brand/BrandProvider'
 import { DIALOG_TABS_CONTENT } from '@/components/dialogs/DialogTabs'
-import { useLanguagePacksEnabled } from '@/components/layout/FeatureFlagsProvider'
 import { PHONE_ENABLED } from '@rerun/cloud/phone'
 import { PhoneChangeForm } from '@rerun/cloud/phone.client'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
-import { PanelEditorBody, PanelEditorHeader, PanelEditorShell } from '@/components/ui/panel-editor'
+import { PanelEditorBody, PanelEditorShell } from '@/components/ui/panel-editor'
 import { PanelSteps } from '@/components/ui/panel-steps'
 import type { AccountDeletionBlocker } from '@/lib/auth/account-deletion'
 import { forgetLinkIntent, rememberLinkIntent } from '@/lib/auth/link-intent'
@@ -41,9 +43,11 @@ import { useAccountStore, type AccountTab } from '@/stores/account.store'
 import { useBillingStore } from '@/stores/billing.store'
 import { createClient } from '@/supabase/client'
 import { useSession } from '@/supabase/session/SessionProvider'
+import { isWhiteLabel } from '@rerun/contracts'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { DesktopAppPanel } from '@/components/account/DesktopAppPanel'
+import { DisplayPanel } from '@/components/account/DisplayPanel'
 import { desktopShell } from '@/lib/desktop-shell/client'
 import { toast } from 'sonner'
 
@@ -91,6 +95,7 @@ function SignInTab() {
     const t = useTranslations('dialogs.account')
     const errorText = useErrorText()
     const { refreshPhoneStep } = useSession()
+    const emailOnly = isWhiteLabel(useBrand())
     const [methods, setMethods] = useState<SignInMethods | null>(null)
     const [step, setStep] = useState<SignInStep>(() => useAccountStore.getState().signInStart)
     const [busyProvider, setBusyProvider] = useState<OAuthProvider | null>(null)
@@ -177,11 +182,18 @@ function SignInTab() {
         }
     }
 
+    useAccountSubPage(
+        step === 'email'
+            ? { key: 'email', icon: MailIcon, title: methods?.email ? t('changeEmail') : t('addEmail'), description: methods?.email ?? undefined, onBack: () => setStep('list') }
+            : step === 'phone' && !emailOnly
+              ? { key: 'phone', icon: PhoneIcon, title: methods?.phone ? t('changePhone') : t('addPhone'), description: methods?.phone?.number, onBack: () => setStep('list') }
+              : null
+    )
+
     if (step === 'email') {
         return (
             <PanelSteps stepKey="email" depth={1}>
                 <PanelEditorShell>
-                    <PanelEditorHeader title={methods?.email ? t('changeEmail') : t('addEmail')} onBack={() => setStep('list')} />
                     <PanelEditorBody>
                         <div className="mx-auto w-full max-w-sm py-4">
                             <EmailCodeForm purpose="change" sendCode={sendEmailCode} verifyCode={verifyEmailCode} />
@@ -192,11 +204,10 @@ function SignInTab() {
         )
     }
 
-    if (step === 'phone') {
+    if (step === 'phone' && !emailOnly) {
         return (
             <PanelSteps stepKey="phone" depth={1}>
                 <PanelEditorShell>
-                    <PanelEditorHeader title={methods?.phone ? t('changePhone') : t('addPhone')} onBack={() => setStep('list')} />
                     <PanelEditorBody>
                         <div className="mx-auto w-full max-w-sm py-4">
                             <PhoneChangeForm onChanged={onPhoneChanged} />
@@ -214,7 +225,8 @@ function SignInTab() {
                 unavailableReasons={inAppBrowser ? { google: t('googleNeedsBrowser') } : undefined}
                 busyProvider={busyProvider}
                 onChangeEmail={() => setStep('email')}
-                onChangePhone={PHONE_ENABLED ? () => setStep('phone') : undefined}
+                onChangePhone={PHONE_ENABLED && !emailOnly ? () => setStep('phone') : undefined}
+                emailOnly={emailOnly}
                 onConnect={connectProvider}
                 onDisconnect={disconnectProvider}
             />
@@ -263,7 +275,9 @@ function LanguageTab() {
 const TAB_CONTENT: Record<AccountTab, () => ReactNode> = {
     profile: ProfileTab,
     'sign-in': SignInTab,
+    security: SecurityTab,
     language: LanguageTab,
+    display: DisplayPanel,
     desktop: DesktopAppPanel,
     delete: DeleteAccountTab,
 }
@@ -271,25 +285,22 @@ const TAB_CONTENT: Record<AccountTab, () => ReactNode> = {
 export function AccountDialog() {
     const { open, tab: requestedTab, setOpen, setTab } = useAccountStore()
     const t = useTranslations('account')
-    const showLanguage = useLanguagePacksEnabled()
     const showDesktop = useSyncExternalStore(noSubscription, () => desktopShell('settings') !== null, () => false)
-    const tab = (requestedTab === 'language' && !showLanguage) || (requestedTab === 'desktop' && !showDesktop) ? 'profile' : requestedTab
-    const { description } = useAccountTabText(tab)
+    const tab = requestedTab === 'desktop' && !showDesktop ? 'profile' : requestedTab
+    const { label, description } = useAccountTabText(tab)
     const TabContent = TAB_CONTENT[tab]
+    const [subPage, setSubPage] = useState<AccountSubPage | null>(null)
+    const header = subPage
+        ? { icon: subPage.icon, title: subPage.title, description: subPage.description, onBack: subPage.onBack, backLabel: label }
+        : { icon: UserRoundIcon, title: t('title'), description }
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className={DIALOG_TABS_CONTENT}>
-                <AccountTabs
-                    tab={tab}
-                    onTabChange={setTab}
-                    showLanguage={showLanguage}
-                    showDesktop={showDesktop}
-                    header={
-                        <DialogHeaderBar icon={UserRoundIcon} title={t('title')} description={description} />
-                    }
-                >
-                    <TabContent />
+                <AccountTabs tab={tab} onTabChange={setTab} showLanguage showDesktop={showDesktop} header={<DialogHeaderBar {...header} page={{ key: subPage ? `${tab}:${subPage.key}` : 'account', depth: subPage ? 1 : 0 }} />}>
+                    <AccountSubPageProvider value={setSubPage}>
+                        <TabContent />
+                    </AccountSubPageProvider>
                 </AccountTabs>
             </DialogContent>
         </Dialog>

@@ -1,0 +1,855 @@
+{
+    "nav": {
+        "label": "ארגון",
+        "workspaces": "סביבות עבודה",
+        "access": "גישה",
+        "models": "מודלים",
+        "credit": "קרדיט",
+        "team": "צוות",
+        "brand": "מותג",
+        "domains": "דומיינים",
+        "api": "API",
+        "back": "חזרה לאפליקציה",
+        "reserve": "{amount} <hint>במאגר</hint>",
+        "account": "החשבון שלך",
+        "switch": "{name}, להחליף סביבת עבודה",
+        "alerts": "{count, plural, one {דבר אחד מחכה לך} two {# דברים מחכים לך} other {# דברים מחכים לך}}",
+        "billing": "חיובים",
+        "offer": "White label"
+    },
+    "suspended": {
+        "title": "הארגון הזה מושעה",
+        "description": "סביבות העבודה שלו עצורות. רק בעלים יכול עדיין לשלם ולבטל מפתחות API."
+    },
+    "blocked": {
+        "suspended": "הארגון הזה מושעה",
+        "ownerOnly": "רק בעלים יכול לעשות זאת"
+    },
+    "roles": {
+        "owner": "בעלים",
+        "admin": "מנהל",
+        "member": "חבר"
+    },
+    "status": {
+        "active": "פעילה",
+        "archived": "בארכיון",
+        "archiving": "בארכוב",
+        "restoring": "בשחזור",
+        "provisioning": "בהקמה",
+        "outOfCredit": "הקרדיט נגמר",
+        "suspended": "מושעה",
+        "waitingAdmin": "ממתינה למנהל שלה"
+    },
+    "workspaces": {
+        "title": "סביבות עבודה",
+        "count": "{count} מתוך {max}",
+        "new": "סביבת עבודה חדשה",
+        "limitReached": "הארגון שלך מוגבל ל{max, plural, one {סביבת עבודה אחת} two {# סביבות עבודה} other {# סביבות עבודה}}",
+        "search": "חיפוש סביבות עבודה",
+        "noMatch": "אין סביבת עבודה שמתאימה ל“{query}”",
+        "showMore": "להציג עוד",
+        "board": "{count, plural, one {הלוח של {name}, עמית אחד} two {הלוח של {name}, # עמיתים} other {הלוח של {name}, # עמיתים}}",
+        "credit": "{count, plural, one {{amount} קרדיט, {runway}} two {{amount} קרדיטים, {runway}} other {{amount} קרדיטים, {runway}}}",
+        "unnamed": "סביבת עבודה ללא שם",
+        "ownAi": "AI משלהם · לא ניתן קרדיט"
+    },
+    "create": {
+        "title": "סביבת עבודה חדשה",
+        "question": "בשביל מי היא?",
+        "close": "לסגור",
+        "logo": "להעלות לוגו",
+        "name": "לקוח",
+        "namePlaceholder": "Acme",
+        "nameTooLong": "{max} תווים לכל היותר",
+        "email": "המנהל שלו",
+        "emailPlaceholder": "you@company.com",
+        "emailInvalid": "יש להזין כתובת אימייל תקינה",
+        "logoTooLarge": "התמונה הזו גדולה מ-8MB",
+        "credit": "קרדיט להתחלה",
+        "noCredit": "ללא",
+        "submit": "ליצור ולהזמין",
+        "mailTo": "אל {email}",
+        "mailTitle": "אימייל ההזמנה",
+        "done": {
+            "title": "{name} מוכנה.",
+            "description": "ההזמנה נשלחה אל {email}. הקישור הזה עושה אותו דבר:",
+            "sent": "ההזמנה נשלחה אל {email}.",
+            "copyLink": "להעתיק את קישור ההזמנה",
+            "creditFailed": "לא ניתן היה להוסיף את הקרדיט. אפשר להוסיף אותו מסביבת העבודה.",
+            "open": "לצפות בסביבת העבודה"
+        },
+        "addPlace": {
+            "title": "אתה משתמש ב{count, plural, one {סביבת עבודה אחת} two {# סביבות עבודה} other {# סביבות עבודה}}",
+            "description": "אפשר להוסיף אחת עכשיו: היא מחויבת היום באופן יחסי, וכל סביבת עבודה מקבלת את המחיר של הסכום החדש.",
+            "add": "להוסיף סביבת עבודה ב-{amount} נוספים לחודש"
+        },
+        "noCreditHint": "ללא: העמיתים שלהם רצים על Claude או ChatGPT משלהם."
+    },
+    "detail": {
+        "open": "לפתוח",
+        "more": "עוד",
+        "notReady": "סביבת העבודה הזו עדיין לא מוכנה",
+        "archived": "יש לשחזר קודם את סביבת העבודה הזו",
+        "people": "אנשים",
+        "usage": "שימוש",
+        "status": "סטטוס",
+        "machine": "מכונה",
+        "admin": "מנהל",
+        "noAdmin": "עדיין אין",
+        "paused": "העמיתים מושהים",
+        "noCredit": "עדיין אין קרדיט",
+        "unspent": "עדיין לא נוצל",
+        "daysLeft": "{days, plural, =0 {נשאר פחות מיום} one {נשאר בערך יום אחד} two {נשארו בערך יומיים} other {נשארו בערך # ימים}}",
+        "ownAi": "לא ניתן קרדיט: העמיתים שלהם רצים על AI משלהם."
+    },
+    "people": {
+        "you": "אתה",
+        "unknown": "משתמש לא מוכר",
+        "invite": "להזמין",
+        "role": "התפקיד של {name}",
+        "remove": "להסיר את {name}",
+        "pending": "הוזמן",
+        "revoke": "לבטל את ההזמנה של {email}",
+        "lastAdmin": "בסביבת עבודה נשאר לפחות מנהל אחד",
+        "lastOwner": "בארגון נשאר לפחות בעלים אחד",
+        "self": "בעלים אחר יכול לשנות את התפקיד שלך",
+        "empty": "עדיין אף אחד לא הצטרף",
+        "removeConfirm": {
+            "title": "להסיר את {name}?",
+            "workspace": "הגישה שלו לסביבת העבודה הזו תוסר.",
+            "team": "הגישה שלו למסוף הזה ולכל סביבות העבודה תוסר.",
+            "confirm": "להסיר"
+        },
+        "revokeConfirm": {
+            "title": "לבטל את ההזמנה?",
+            "description": "הקישור שנשלח אל {email} יפסיק לעבוד.",
+            "confirm": "לבטל הזמנה",
+            "keep": "להשאיר"
+        },
+        "resent": "ההזמנה נשלחה אל {email}",
+        "linkCopied": "הקישור הועתק"
+    },
+    "invite": {
+        "workspaceTitle": "הזמנה אל {name}",
+        "description": "הם יקבלו הזמנה באימייל.",
+        "email": "אימייל",
+        "emailPlaceholder": "you@company.com",
+        "role": "תפקיד",
+        "submit": "לשלוח הזמנה",
+        "linkHint": "יש לשלוח את הקישור הזה אל {email}.",
+        "copyLink": "להעתיק את קישור ההזמנה",
+        "done": "סיום",
+        "roles": {
+            "workspaceAdmin": "מנהל את סביבת העבודה ואת החברים בה",
+            "workspaceMember": "עובד עם העמיתים"
+        },
+        "teamPlaceholder": "colleague@company.com"
+    },
+    "usage": {
+        "empty": "עדיין לא הוצא דבר"
+    },
+    "machine": {
+        "states": {
+            "running": "פועלת",
+            "stopped": "עצורה",
+            "error": "שגיאה",
+            "archiving": "בארכוב",
+            "archived": "בארכיון",
+            "restoring": "בשחזור",
+            "none": "לא הופעלה"
+        },
+        "notStarted": "מתחילה עם העמית הראשון",
+        "restart": "להפעיל מחדש",
+        "restartConfirm": {
+            "title": "להפעיל מחדש את המכונה?",
+            "description": "העמיתים יפסיקו את מה שהם עושים לכדקה.",
+            "confirm": "להפעיל מחדש"
+        },
+        "restarting": "המכונה מופעלת מחדש",
+        "summary": "{state}, דיסק {percent}%"
+    },
+    "danger": {
+        "archive": "לארכב",
+        "archiveConfirm": {
+            "title": "לארכב את {name}?",
+            "description": "החברים בה יאבדו גישה והעמיתים שלה יעצרו עד שתשחזר אותה.",
+            "confirm": "לארכב"
+        },
+        "restore": "לשחזר",
+        "delete": "למחוק",
+        "deleteConfirm": {
+            "title": "למחוק את סביבת העבודה הזו?",
+            "description": "העמיתים, הקבצים והשיחות שלה יימחקו לצמיתות. הקרדיט שנתת לה ולא נוצל יחזור למאגר שלך.",
+            "confirm": "למחוק"
+        },
+        "busy": "יש להמתין עד שזה יסתיים",
+        "deleted": "{name} נמחקה"
+    },
+    "credit": {
+        "title": "קרדיט",
+        "reserve": "במאגר",
+        "add": "להוסיף קרדיט",
+        "takeBack": "להחזיר",
+        "reserveEmpty": "המאגר ריק",
+        "workspaceEmpty": "לא נשאר קרדיט בסביבת העבודה הזו",
+        "nothingToTakeBack": "לא נשאר קרדיט באף סביבת עבודה",
+        "noWorkspace": "יש ליצור קודם סביבת עבודה",
+        "history": "היסטוריה",
+        "loadMore": "להציג עוד",
+        "kinds": {
+            "purchase": "קרדיט שנרכש",
+            "adjustment": "התאמה",
+            "allocation": "נוסף אל {workspace}",
+            "take_back": "הוחזר מ-{workspace}"
+        },
+        "deletedWorkspace": "סביבת עבודה שנמחקה",
+        "reversed": "לא עבר",
+        "reversal": "חזר למאגר",
+        "empty": {
+            "title": "עדיין אין תנועות",
+            "description": "כאן יופיע הקרדיט שאתה קונה, מעניק ומחזיר."
+        },
+        "dialog": {
+            "allocateTitle": "להוסיף קרדיט",
+            "allocateDescription": "מהמאגר שלך אל סביבת עבודה.",
+            "takeBackTitle": "להחזיר קרדיט",
+            "takeBackDescription": "מסביבת עבודה אל המאגר שלך.",
+            "workspace": "סביבת עבודה",
+            "workspacePlaceholder": "לבחור סביבת עבודה",
+            "workspaceSearch": "חיפוש סביבות עבודה",
+            "amount": "קרדיטים",
+            "reserve": "מאגר",
+            "change": "{before} → {after}",
+            "tooMuchReserve": "במאגר שלך יש {count, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}}",
+            "tooMuchWorkspace": "נשארו להחזרה {count, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}}",
+            "allocate": "להוסיף {count, plural, =0 {קרדיט} one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}}",
+            "takeBack": "להחזיר {count, plural, =0 {קרדיט} one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}}"
+        },
+        "tookLess": "{count, plural, =0 {לא נשאר קרדיט להחזרה} one {נשאר רק קרדיט אחד להחזרה} two {נשארו רק # קרדיטים להחזרה} other {נשארו רק # קרדיטים להחזרה}}",
+        "withClients": "אצל לקוחות",
+        "inReserve": "{amount} במאגר",
+        "leftInReserve": "נשארו {amount} במאגר",
+        "becomes": "← {amount}",
+        "amountLabel": "קרדיט להוספה",
+        "more": "עוד",
+        "columns": {
+            "workspace": "סביבת עבודה",
+            "lasts": "יספיק ל",
+            "has": "יש לה",
+            "give": "להעניק",
+            "then": "אחר כך"
+        },
+        "hasAndLasts": "{amount}, {runway}",
+        "give": "קרדיט עבור {name}",
+        "giveAll": "{count, plural, one {להעניק קרדיט אחד} two {להעניק # קרדיטים} other {להעניק # קרדיטים}}",
+        "clear": "לנקות",
+        "tooMuch": "יותר ממה שיש במאגר",
+        "notGiven": "{count, plural, one {סביבת עבודה אחת לא קיבלה את הקרדיט שלה} two {# סביבות עבודה לא קיבלו את הקרדיט שלהן} other {# סביבות עבודה לא קיבלו את הקרדיט שלהן}}",
+        "buy": {
+            "action": "רכישת קרדיט",
+            "title": "רכישת קרדיט",
+            "description": "הוא נכנס למאגר שלך, ואז מחלקים אותו.",
+            "credits": "{count, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}}",
+            "other": "סכום אחר",
+            "from": "החל מ-{price}",
+            "amountLabel": "סכום בדולרים",
+            "goesToReserve": "נכנס למאגר שלך",
+            "dueToday": "לתשלום היום, לפני מס",
+            "footnote": "תשלום חד-פעמי. הקרדיט לא פג לעולם.",
+            "cancel": "ביטול",
+            "pay": "תשלום {price} ב-Stripe",
+            "atLeast": "לפחות {price}",
+            "atMost": "לכל היותר {price}",
+            "emptyTitle": "המאגר שלך ריק",
+            "emptyBody": "יש לרכוש קרדיט ואז לתת אותו לסביבות העבודה שלך.",
+            "first": "יש לרכוש קרדיט קודם",
+            "forWorkspace": "המאגר שלך ריק. יש לרכוש קרדיט כדי לתת חלק ממנו ל-{workspace}.",
+            "addedTitle": "הקרדיט נוסף למאגר שלך",
+            "addedBody": "{count, plural, one {קרדיט אחד מוכן לחלוקה.} two {# קרדיטים מוכנים לחלוקה.} other {# קרדיטים מוכנים לחלוקה.}}"
+        }
+    },
+    "team": {
+        "title": "צוות",
+        "hint": "הלקוחות אף פעם לא רואים אותם",
+        "invited": "הוזמנו",
+        "members": "חברים"
+    },
+    "brand": {
+        "title": "מותג",
+        "name": "שם",
+        "nameInvalid": "1 עד 40 תווים, בלי {list}",
+        "icon": "אייקון",
+        "iconHint": "ריבועי, 512 פיקסלים או יותר, עם רקע משלו.",
+        "iconUpload": "להעלות אייקון",
+        "iconReplace": "להחליף",
+        "iconProblems": {
+            "type": "יש להשתמש בתמונת PNG, JPEG או WebP",
+            "notSquare": "התמונה הזו היא {width} × {height} פיקסלים: היא חייבת להיות ריבועית",
+            "tooSmall": "רוחב התמונה הזו הוא {width} פיקסלים: נדרשים 512 או יותר",
+            "tooLarge": "התמונה הזו גדולה מ-8MB",
+            "unreadable": "לא ניתן היה לקרוא את התמונה הזו"
+        },
+        "color": "צבע",
+        "colorPicker": "לבחור צבע",
+        "colorClear": "בלי צבע",
+        "colorHint": "מותאם כדי שיישאר קריא. בלעדיו האפליקציה בשחור לבן.",
+        "colorInvalid": "יש להשתמש בצבע hex, כמו #1668E3",
+        "guarded": "הצבע הזה כבר מציין {status, select, error {שגיאה} waiting {עמית שמחכה לתשובה} other {עמית בעבודה}}, ולכן רק בועת הצ׳אט לובשת אותו.",
+        "support": "אימייל תמיכה",
+        "supportPlaceholder": "support@company.com",
+        "supportHint": "לשם הלקוחות שלך כותבים כדי לקבל עזרה.",
+        "emailInvalid": "יש להזין כתובת אימייל תקינה",
+        "docs": "מרכז עזרה",
+        "terms": "תנאים",
+        "privacy": "מדיניות פרטיות",
+        "paymentPage": "דף תשלום",
+        "paymentPageHint": "פורטל הלקוחות שלך ב-Stripe, או כל דף שבו הלקוחות שלך משלמים.",
+        "urlInvalid": "יש להשתמש בכתובת מלאה שמתחילה ב-https://",
+        "unsaved": "שינויים שלא נשמרו",
+        "discard": "לבטל",
+        "leave": {
+            "title": "לעזוב בלי לשמור?",
+            "description": "השינויים במותג יאבדו.",
+            "confirm": "לעזוב",
+            "stay": "להישאר"
+        },
+        "identity": "זהות",
+        "contact": "יצירת קשר",
+        "legal": "מידע משפטי",
+        "billing": "חיוב",
+        "compare": {
+            "light": "בהיר",
+            "dark": "כהה",
+            "handle": "הזזת הקו בין העיצוב הבהיר לכהה",
+            "handleValue": "{light}% בהיר, {dark}% כהה"
+        }
+    },
+    "domains": {
+        "title": "דומיינים",
+        "copyAddress": "להעתיק את הכתובת",
+        "add": "להוסיף דומיין",
+        "status": {
+            "active": "פעיל"
+        },
+        "record": {
+            "type": "סוג",
+            "priority": "עדיפות {priority}",
+            "name": "שם",
+            "value": "ערך",
+            "copyName": "להעתיק את השם",
+            "copyValue": "להעתיק את הערך"
+        },
+        "checkedAt": "בדיקה אחרונה: {time}",
+        "check": "לבדוק עכשיו",
+        "remove": "להסיר",
+        "removeConfirm": {
+            "title": "להסיר את {hostname}?",
+            "description": "הלקוחות שלך לא יוכלו עוד להיכנס משם. כתובת ברירת המחדל ממשיכה לעבוד.",
+            "confirm": "להסיר"
+        },
+        "dialog": {
+            "title": "להוסיף דומיין",
+            "description": "תת-דומיין של דומיין שבבעלותך.",
+            "hostname": "דומיין",
+            "invalid": "יש להזין דומיין, כמו app.acme.com",
+            "apex": "יש להשתמש בתת-דומיין, כמו app.{hostname}",
+            "submit": "להוסיף דומיין"
+        },
+        "problems": {
+            "noRecord": "עדיין אין רשומה שמצביעה לכאן.",
+            "elsewhere": "הדומיין הזה מצביע למקום אחר.",
+            "noToken": "רשומת ה-TXT חסרה.",
+            "taken": "מישהו אחר הוכיח קודם את הבעלות על הדומיין הזה.",
+            "lookupFailed": "ה-DNS של הדומיין הזה לא ענה. ננסה שוב."
+        },
+        "signInAt": "הלקוחות שלך נכנסים דרך",
+        "moving": "בתהליך מעבר אל {hostname}",
+        "lost": "{hostname} כבר לא מצביע לכאן",
+        "included": "כלול",
+        "alsoAnswers": "עונה גם",
+        "more": "עוד על {hostname}",
+        "steps": {
+            "records": "יש להוסיף את הרשומות האלה במקום שבו קנית את הדומיין",
+            "seen": "אנחנו רואים שהוא מצביע לכאן",
+            "https": "הוא נפתח ב-HTTPS"
+        },
+        "email": {
+            "title": "אימיילים",
+            "add": "שימוש בדומיין שלך",
+            "shared": "כתובת משותפת",
+            "own": "הדומיין שלך",
+            "unavailable": "דומיינים לשליחה אינם זמינים כאן.",
+            "moving": "שליחה מ-{domain}",
+            "steps": {
+                "verified": "האימיילים שלך נשלחים מ-{address}"
+            },
+            "removeDescription": "האימיילים שלך יישלחו שוב מהכתובת המשותפת.",
+            "problems": {
+                "records": "הרשומות עדיין לא קיימות, או שאינן נכונות. יש לבדוק אותן ולנסות שוב.",
+                "removed": "הדומיין הזה כבר לא מוגדר לשליחה. יש להסיר אותו ולהוסיף אותו מחדש."
+            },
+            "dialog": {
+                "title": "שליחת אימיילים מהדומיין שלך",
+                "description": "הלקוחות שלך יקבלו מהדומיין הזה קודי כניסה, הזמנות והתראות.",
+                "domain": "דומיין",
+                "invalid": "יש להזין דומיין, כמו mail.acme.com",
+                "apex": "יש להשתמש בתת-דומיין, כמו mail.{hostname}",
+                "submit": "הוספת דומיין"
+            }
+        }
+    },
+    "api": {
+        "title": "API",
+        "hint": "לנהל את סביבות העבודה של הלקוחות שלך מהקוד",
+        "reference": "תיעוד ה-API",
+        "connect": {
+            "title": "חיבור",
+            "rest": "REST API",
+            "mcp": "שרת MCP",
+            "claudeCode": "Claude Code",
+            "curl": "בקשה ראשונה",
+            "copyRest": "להעתיק את הכתובת של ה-REST API",
+            "copyMcp": "להעתיק את הכתובת של שרת ה-MCP",
+            "copyClaudeCode": "להעתיק את הפקודה של Claude Code",
+            "copyCurl": "להעתיק את פקודת ה-curl"
+        },
+        "keys": {
+            "title": "מפתחות",
+            "create": "ליצור מפתח",
+            "empty": "עדיין אין מפתח. אפשר ליצור אחד כדי לקרוא ל-API.",
+            "access": {
+                "read": "קריאה בלבד",
+                "write": "קריאה וכתיבה"
+            },
+            "createdBy": "נוצר על ידי {email}",
+            "lastUsed": "שימוש אחרון {time}",
+            "neverUsed": "לא היה בשימוש",
+            "expires": "בתוקף עד {date}",
+            "noExpiry": "ללא תפוגה",
+            "revoke": "לבטל את {name}",
+            "revokeConfirm": {
+                "title": "לבטל את {name}?",
+                "description": "כל מה שקורא ל-API עם המפתח הזה יפסיק לעבוד מיד.",
+                "confirm": "לבטל"
+            }
+        },
+        "dialog": {
+            "title": "יצירת מפתח",
+            "description": "לסקריפט, לאינטגרציה או לסוכן AI",
+            "name": "שם",
+            "namePlaceholder": "Zapier, backend, Claude…",
+            "access": "גישה",
+            "read": {
+                "label": "קריאה בלבד",
+                "summary": "הצגת רשימות וקריאה"
+            },
+            "write": {
+                "label": "קריאה וכתיבה",
+                "summary": "גם יצירה, שינוי ומחיקה"
+            },
+            "expiry": "תפוגה",
+            "never": "אף פעם",
+            "days": "{days, plural, one {בעוד יום אחד} two {בעוד יומיים} other {בעוד # ימים}}",
+            "submit": "ליצור מפתח",
+            "created": {
+                "title": "יש להעתיק את המפתח",
+                "description": "הוא לא יוצג שוב",
+                "warning": "יש לשמור אותו עכשיו במקום בטוח. אחרי שהחלון הזה ייסגר, אף אחד לא יוכל לקרוא אותו שוב.",
+                "key": "מפתח",
+                "copyKey": "להעתיק את המפתח",
+                "claudeCode": "Claude Code",
+                "copyClaudeCode": "להעתיק את הפקודה של Claude Code",
+                "done": "סיום"
+            }
+        }
+    },
+    "failed": {
+        "title": "לא ניתן היה לטעון את הדף הזה",
+        "retry": "לנסות שוב"
+    },
+    "missing": {
+        "title": "סביבת העבודה לא נמצאה",
+        "description": "היא נמחקה, או שהיא שייכת למישהו אחר.",
+        "back": "כל סביבות העבודה"
+    },
+    "join": {
+        "metaTitle": "הזמנה לצוות",
+        "title": "הוזמנת לצוות של {organization}",
+        "signIn": "יש להיכנס או ליצור חשבון עם {email} כדי להצטרף.",
+        "expired": "תוקף ההזמנה פג. יש לבקש מבעלים בצוות לשלוח הזמנה חדשה.",
+        "failed": "לא ניתן היה להצטרף לצוות"
+    },
+    "runway": {
+        "empty": "נגמר",
+        "unused": "לא בשימוש",
+        "days": "{days, plural, one {יום אחד} two {יומיים} other {# ימים}}",
+        "long": "יותר מ-99 ימים",
+        "ownAi": "AI משלהם"
+    },
+    "alerts": {
+        "outOfCredit": "הקרדיט נגמר, העמיתים מושהים",
+        "machine": "כדאי לבדוק את המכונה",
+        "disk": "הדיסק מלא ב-{percent}%",
+        "invite": "ממתינים ל-{email}",
+        "inviteExpired": "תוקף ההזמנה של {email} פג",
+        "lowCredit": "{days, plural, =0 {קרדיט לפחות מיום} one {קרדיט לעוד יום אחד} two {קרדיט לעוד יומיים} other {קרדיט לעוד # ימים}}",
+        "actions": {
+            "addCredit": "להוסיף קרדיט",
+            "seeMachine": "לצפות במכונה",
+            "resend": "לשלוח שוב הזמנה"
+        }
+    },
+    "firstVisit": {
+        "title": "{name} כמעט נפתח.",
+        "done": "בוצע",
+        "start": "להתחיל",
+        "optional": "אופציונלי",
+        "steps": {
+            "brand": "להגדיר את המותג שלך",
+            "domain": "לחבר את הדומיין שלך",
+            "emailDomain": "שליחת אימיילים מהדומיין שלך",
+            "workspace": "ליצור את סביבת העבודה הראשונה שלך",
+            "team": "להזמין את הצוות שלך"
+        }
+    },
+    "setup": {
+        "title": "עלייה לאוויר",
+        "progress": "{done} מתוך {total}",
+        "done": "בוצע",
+        "created": "סביבת העבודה נוצרה",
+        "credit": "נוספו {amount} קרדיטים",
+        "creditMissing": "הוספת קרדיט",
+        "adminJoins": "הצטרפות של {email}",
+        "adminExpired": "תוקף ההזמנה של {email} פג",
+        "adminJoined": "המנהל שלה הצטרף",
+        "adminMissing": "הצטרפות המנהל שלה",
+        "coworker": "גיוס העמית הראשון",
+        "copyLink": "להעתיק קישור",
+        "resend": "לשלוח שוב",
+        "invite": "להזמין"
+    },
+    "preview": {
+        "titles": {
+            "app": "תצוגה מקדימה של האפליקציה",
+            "auth": "תצוגה מקדימה של דף הכניסה"
+        },
+        "admin": "מנהל",
+        "search": "חיפוש",
+        "inbox": "תיבת דואר",
+        "chief": "Chief of Staff",
+        "credits": "קרדיטים",
+        "creditsLeft": "נשארו {amount}",
+        "tier": "מאוזן",
+        "composer": "לשלוח הודעה...",
+        "attach": "לצרף קובץ",
+        "ask": "תמצא 100 סוכנויות אינטרנט בליון, תכניס אותן ל-`leads` ותגיד לי מה בולט. באותו פורמט כמו https://example.com/report",
+        "tool": "מחפש באינטרנט",
+        "toolSummary": "40 דפים נקראו",
+        "answer": "מצאתי **100 סוכנויות אינטרנט בליון**, לכולן אימייל ציבורי ליצירת קשר.\n\n- ב-38 מהן יש פחות מ-10 אנשים\n- 7 מהן מגייסות עכשיו",
+        "question": "למי לכתוב קודם?",
+        "optionSmall": "38 הצוותים הקטנים",
+        "optionHiring": "7 הסוכנויות שמגייסות",
+        "lines": {
+            "chief": "עדכון הבוקר הושלם.",
+            "nova": "הטיוטה מוכנה: 900 מילים, שלושה חלקים.",
+            "ledger": "חשבוניות אוקטובר",
+            "pulse": "לאשר את הלידים מליון",
+            "echo": "לסנכרן את ה-CRM",
+            "vega": "ארבעה לידים חדשים השבוע."
+        },
+        "signIn": "כניסה אל {name}"
+    },
+    "start": {
+        "title": "White label",
+        "close": "לסגור",
+        "question": "לפתוח את הארגון שלך",
+        "lead": "מכרו עמיתי AI ללקוחות שלכם, תחת המותג שלכם.",
+        "name": "שם הארגון",
+        "namePlaceholder": "Nordlys Studio",
+        "nameInvalid": "להשתמש ב-1 עד {max} תווים, בלי '{' '}' < > # או |.",
+        "slug": "כתובת",
+        "slugHelper": "אפשר לחבר דומיין משלכם בהמשך.",
+        "slugStates": {
+            "available": "זמינה",
+            "taken": "כבר תפוסה",
+            "reserved": "הכתובת הזאת שמורה",
+            "invalid": "3 עד 40 אותיות קטנות באנגלית, ספרות ומקפים בודדים"
+        },
+        "workspaces": "סביבות עבודה של לקוחות",
+        "workspacesValue": "{count, plural, one {# סביבת עבודה} two {# סביבות עבודה} other {# סביבות עבודה}}",
+        "fewer": "סביבת עבודה אחת פחות",
+        "more": "סביבת עבודה אחת נוספת",
+        "moreThanMax": "צריכים יותר מ-{max}? <call>דברו עם הצוות שלנו</call>.",
+        "terms": "אני מסכים ל<terms>תנאי השימוש</terms> ול<partner>תנאי השותפים של White Label</partner> בשם העסק שלי.",
+        "submit": "להמשיך לתשלום",
+        "missing": {
+            "name": "לתת שם לארגון",
+            "slug": "לבחור כתובת זמינה",
+            "terms": "לאשר את התנאים"
+        },
+        "canceled": {
+            "title": "התשלום בוטל",
+            "description": "לא חויב דבר. הבחירות שלך עדיין כאן."
+        },
+        "signedInAs": "מחובר בתור {email}",
+        "summary": {
+            "title": "התוכנית שלך",
+            "perWorkspace": "לכל סביבת עבודה",
+            "perMonth": "/ חודש",
+            "save": "<percent></percent> הנחה",
+            "saved": "חוסכים <amount></amount> בחודש",
+            "line": "{count, plural, one {<n></n> סביבת עבודה} two {<n></n> סביבות עבודה} other {<n></n> סביבות עבודה}} × <price></price>",
+            "total": "סך הכול לחודש",
+            "terms": "חיוב חודשי בדולר אמריקאי, לא כולל מסים. החודש הראשון מחויב היום, אפשר לבטל בכל עת.",
+            "included": {
+                "brand": "הלוגו שלך, הצבע שלך והדומיין שלך",
+                "clients": "סביבת עבודה ומכונה פרטית לכל לקוח",
+                "team": "הצוות שלך בכל סביבת עבודה של לקוח, בלי שהם יראו אותו",
+                "credit": "קרדיט למודלים נרכש בנפרד, החל מ-$20"
+            }
+        },
+        "owned": {
+            "title": "כבר יש לך את {name}",
+            "description": "אפשר להרחיב אותו מהקונסולה שלו: עוד סביבות עבודה, קרדיט ללקוחות שלך, המותג והצוות שלך.",
+            "open": "לפתוח את הקונסולה"
+        }
+    },
+    "startDone": {
+        "title": "פותחים את הארגון שלך",
+        "pending": "התשלום שלך עבר. הארגון שלך ייפתח בעוד כמה שניות.",
+        "slow": {
+            "title": "זה לוקח יותר זמן מהרגיל",
+            "description": "התשלום שלך בטוח והארגון שלך ייפתח מעצמו. נשלח לך מייל כשהוא יהיה מוכן, או <contact>כתבו לנו</contact>."
+        },
+        "failed": {
+            "title": "אי אפשר לבדוק את הארגון שלך כרגע",
+            "description": "התשלום שלך בטוח. אפשר לרענן את הדף בעוד רגע, או <contact>לכתוב לנו</contact>."
+        },
+        "canceled": {
+            "title": "התשלום בוטל",
+            "description": "לא חויב דבר.",
+            "back": "חזרה לטופס"
+        }
+    },
+    "billing": {
+        "title": "חיובים",
+        "plan": "White label",
+        "payment": "תשלום",
+        "status": {
+            "active": "פעיל",
+            "past_due": "תשלום לא שולם",
+            "canceling": "בוטל",
+            "ended": "הסתיים"
+        },
+        "seats": "{count, plural, one {סביבת עבודה אחת של לקוח} two {# סביבות עבודה של לקוחות} other {# סביבות עבודה של לקוחות}}",
+        "running": "{count, plural, =0 {עדיין אין פעילות} one {אחת פעילה} two {# פעילות} other {# פעילות}}, לא כולל אלה שבארכיון",
+        "change": "לשנות",
+        "monthly": "{amount} לחודש",
+        "perWorkspace": "{amount} לכל סביבת עבודה, לא כולל מסים",
+        "renews": "מתחדש ב-{date}",
+        "pastDue": "התשלום האחרון שלך נכשל",
+        "endsOn": "מסתיים ב-{date}",
+        "deletedOn": "יימחק ב-{date}",
+        "cancelHint": "כדי לבטל, לפתוח את כרטיס וחשבוניות. הלקוחות שלך שומרים על הגישה עד סוף החודש ששולם.",
+        "cancelingHint": "סביבות העבודה של הלקוחות שלך נעצרות ביום הזה, ונמחקות 90 יום אחר כך.",
+        "endedHint": "סביבות העבודה של הלקוחות שלך עצורות ובארכיון עד היום הזה.",
+        "pastDueHint": "ננסה שוב בימים הקרובים. כדאי לעדכן את הכרטיס כדי שסביבות העבודה של הלקוחות שלך ימשיכו לפעול.",
+        "settleFirst": "קודם להסדיר את התשלום שנכשל",
+        "endedFirst": "קודם להירשם שוב",
+        "card": "{cardBrand} שמסתיים ב-{last4}",
+        "noCard": "אין כרטיס שמור",
+        "portalHint": "הכרטיס שלך, החשבוניות, פרטי החיוב והביטול.",
+        "portal": "כרטיס וחשבוניות",
+        "keepLead": "המנוי שלך מסתיים ב-{date}.",
+        "keep": "לשמור על המנוי שלי",
+        "renewLead": "להחזיר את סביבות העבודה שלך לפני {date}: {count, plural, one {סביבת עבודה אחת} two {# סביבות עבודה} other {# סביבות עבודה}} תמורת {amount} לחודש.",
+        "renew": "להירשם שוב",
+        "manual": {
+            "title": "מחויב על ידי הצוות שלנו",
+            "description": "הארגון שלך מחויב על ידי הצוות שלנו. כדי לשנות את התוכנית, לכתוב אל <email></email>."
+        }
+    },
+    "seats": {
+        "title": "סביבות עבודה של לקוחות",
+        "description": "כולם משלמים את המחיר שהסכום הכולל מגיע אליו.",
+        "count": "סביבות עבודה שאתה משלם עליהן",
+        "fewer": "סביבת עבודה אחת פחות",
+        "more": "סביבת עבודה אחת נוספת",
+        "floor": "יש לך {count} סביבות עבודה: כדי לרדת, צריך להעביר חלק מהן לארכיון.",
+        "perWorkspace": "לכל סביבת עבודה",
+        "monthly": "לחודש, לא כולל מסים",
+        "up": "{amount} מחויבים היום עבור שאר החודש, ואחר כך המחיר החדש מדי חודש.",
+        "down": "מספר סביבות העבודה שלך יורד כבר היום. המחיר החדש מתחיל ב-{date}: {amount} לחודש. לא יוחזר כסף על החודש הנוכחי.",
+        "quoting": "מחשב את המחיר…",
+        "quoteFailed": "אי אפשר היה לחשב את המחיר. כדאי לנסות שוב.",
+        "unchanged": "לבחור מספר אחר",
+        "max": "יותר מ-{max}? <call>לדבר עם הצוות שלנו</call>.",
+        "pay": "לשלם {amount}",
+        "confirm": "לאשר"
+    },
+    "billingNotice": {
+        "past_due": {
+            "title": "התשלום האחרון שלך נכשל",
+            "description": "כדאי לעדכן את הכרטיס או לשלם את החשבונית כדי שסביבות העבודה של הלקוחות שלך ימשיכו לפעול.",
+            "action": "לתקן את התשלום"
+        },
+        "canceling": {
+            "title": "המנוי שלך מסתיים ב-{date}",
+            "description": "סביבות העבודה של הלקוחות שלך נעצרות ביום הזה.",
+            "action": "לשמור עליו"
+        },
+        "ended": {
+            "title": "המנוי שלך הסתיים",
+            "description": "סביבות העבודה של הלקוחות שלך בארכיון, ויימחקו ב-{date}.",
+            "action": "להירשם שוב"
+        }
+    },
+    "access": {
+        "title": "גישה",
+        "hint": "מה הלקוחות שלך יכולים לעשות בסביבות העבודה שלהם. כל סביבת עבודה פועלת לפי ברירות המחדל האלה, אלא אם משנים את ההגדרות שלה.",
+        "unsaved": "שינויים שלא נשמרו",
+        "discard": "לבטל",
+        "presets": {
+            "label": "נקודת התחלה",
+            "full": "גישה מלאה",
+            "standard": "רגיל",
+            "useOnly": "שימוש בלבד"
+        },
+        "coworkerConfig": {
+            "title": "עמיתים",
+            "label": "הגדרת עמיתים",
+            "description": "הנחיות, מיומנויות, זיכרון וכלים",
+            "edit": "עריכה",
+            "view": "צפייה",
+            "hidden": "מוסתר"
+        },
+        "groups": {
+            "workspace": "סביבת העבודה",
+            "coworkers": "בנייה",
+            "sharing": "שיתוף ומפתחים"
+        },
+        "features": {
+            "billing": {
+                "label": "חיוב",
+                "description": "קישור לחיוב ומד קרדיט"
+            },
+            "aiProviders": {
+                "label": "ספקי AI",
+                "description": "מודלים ומינויים משלהם"
+            },
+            "modelPicker": {
+                "label": "בחירת מודל",
+                "description": "בחירת המודל של עמית או של צ'אט"
+            },
+            "inviteMembers": {
+                "label": "הזמנת אנשים",
+                "description": "הוספת חברים לסביבת העבודה"
+            },
+            "brain": {
+                "label": "Brain",
+                "description": "ידע החברה וקבצים משותפים"
+            },
+            "vault": {
+                "label": "Vault",
+                "description": "מפתחות ואפליקציות שהעמיתים חולקים"
+            },
+            "usage": {
+                "label": "שימוש",
+                "description": "הוצאות ופעילות"
+            },
+            "auditLog": {
+                "label": "יומן ביקורת",
+                "description": "מי עשה מה בסביבת העבודה"
+            },
+            "createCoworkers": {
+                "label": "יצירת עמיתים",
+                "description": "הוספה, התקנה ומחיקה של עמיתים ו-Boxes"
+            },
+            "computer": {
+                "label": "מחשב",
+                "description": "המסך, הקבצים והטרמינל של עמית"
+            },
+            "connectApps": {
+                "label": "אפליקציות",
+                "description": "חיבור אפליקציות, שירותים ושרתי MCP"
+            },
+            "routines": {
+                "label": "שגרות",
+                "description": "משימות מתוזמנות וטריגרים"
+            },
+            "shareLinks": {
+                "label": "קישורי שיתוף",
+                "description": "שיתוף עמית באמצעות קישור"
+            },
+            "publish": {
+                "label": "דפים שפורסמו",
+                "description": "פרסום קבצים כדפי אינטרנט"
+            },
+            "apiKeys": {
+                "label": "מפתחות API",
+                "description": "מפתחות API וגישת MCP"
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "description": "שליחת אירועים לכלים אחרים"
+            }
+        },
+        "lockedByConfig": "כבוי כל עוד הגדרת העמיתים מוסתרת",
+        "detail": {
+            "useDefaults": "להשתמש בברירות המחדל שלך",
+            "useDefaultsHint": "נקבעות בדף <link>גישה</link>"
+        },
+        "leave": {
+            "title": "לעזוב בלי לשמור?",
+            "description": "השינויים בגישה יאבדו.",
+            "confirm": "לעזוב",
+            "stay": "להישאר"
+        }
+    },
+    "models": {
+        "title": "מודלים",
+        "hint": "מאיפה העמיתים בסביבות העבודה שלך מקבלים את המודלים שלהם.",
+        "source": {
+            "title": "אמצעי תשלום",
+            "rerunCredit": {
+                "label": "הקרדיט שלך",
+                "summary": "הקרדיט שאתה מחלק משלם על כל המודלים"
+            },
+            "ownKey": {
+                "label": "מפתח OpenRouter שלך",
+                "summary": "המפתח שלך משלם על המודלים, הקרדיט רק על נתונים בתשלום"
+            }
+        },
+        "key": {
+            "title": "מפתח OpenRouter",
+            "label": "מפתח",
+            "replace": "מפתח חדש",
+            "current": "מפתח שמסתיים ב-{hint}",
+            "helper": "נבדק מול OpenRouter ונשמר מוצפן. הוא אף פעם לא מגיע ללקוחות שלך.",
+            "save": "לשמור מפתח",
+            "remove": "להסיר מפתח",
+            "removeConfirm": {
+                "title": "להסיר את מפתח ה-OpenRouter שלך?",
+                "description": "כל סביבות העבודה חוזרות לקרדיט שלך. סביבת עבודה בלי קרדיט נעצרת."
+            }
+        },
+        "keyError": {
+            "refused": "OpenRouter דחה את המפתח שלך: העמיתים של הלקוחות שלך הופסקו. יש להדביק מפתח חדש.",
+            "outOfFunds": "נגמרה היתרה במפתח OpenRouter שלך: העמיתים של הלקוחות שלך מושבתים עד שתוסיף יתרה."
+        },
+        "tiers": {
+            "title": "מודלים",
+            "hint": "מודל OpenRouter שמאחורי כל רמה שהלקוחות שלך בוחרים. אם משאירים ריק, מודל ברירת המחדל נשאר.",
+            "fast": "מהיר",
+            "balanced": "מאוזן",
+            "smart": "חכם"
+        },
+        "cap": {
+            "title": "תקרה חודשית",
+            "label": "לכל סביבת עבודה, בדולרים",
+            "helper": "סביבת עבודה שמוציאה סכום כזה מהמפתח שלך בחודש קלנדרי נעצרת עד החודש הבא.",
+            "none": "ללא תקרה",
+            "invalid": "יש להזין סכום גדול מ-0"
+        }
+    }
+}

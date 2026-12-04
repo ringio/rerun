@@ -1,6 +1,9 @@
+import { vaultAccountLabel } from '@rerun/contracts'
+
 import type { LoadedAgent, McpServer } from '../agents/types.js'
 import type { ConnectorServerState } from '../services/registry.js'
-import { vaultItemsForAgent } from './store.js'
+import { logger } from '../lib/logger.js'
+import { updateVaultOAuth, vaultItemsForAgent } from './store.js'
 import type { LoadedVaultItem } from './types.js'
 
 // A server a run got from the Vault rather than from the coworker's own config. The tag only lives
@@ -9,16 +12,9 @@ export type AgentMcpServer = McpServer & { vaultItemId?: string }
 
 type VaultHolder = Pick<LoadedAgent, 'id' | 'config'> & { hubAgentId?: string }
 
-// The coworker whose Vault a run draws on: itself, or the coworker a delegate works for. The
-// foreman installs connectors for others and holds none of them.
-export function vaultAgentId(agent: VaultHolder): string | null {
-    if (agent.config.kind === 'foreman') return null
-    return agent.hubAgentId ?? agent.id
-}
-
+// A run draws on its own coworker's Vault, and a delegate on the one of the coworker it works for.
 export function attachedVaultItems(agent: VaultHolder): LoadedVaultItem[] {
-    const id = vaultAgentId(agent)
-    return id ? vaultItemsForAgent(id) : []
+    return vaultItemsForAgent(agent.hubAgentId ?? agent.id)
 }
 
 // The variables of every attached item, for the coworker's shell. They win over the coworker's own
@@ -36,17 +32,73 @@ export function agentMcpServers(agent: VaultHolder): AgentMcpServer[] {
     return [...fromVault, ...agent.config.mcpServers.filter(server => !taken.has(server.name))]
 }
 
-// Where the setup of each Vault server stands, in the shape a coworker's own connectors report it.
-// A catalog app always says; a custom server only once it waits on something, otherwise its
-// headers or its token tell the model how it signs in.
+// A server of the workspace's Vault is signed in from the Vault, once for every coworker using it: a
+// device sign-in would land in this coworker's folder, where nothing reads it, and the Connect card
+// of the chat only knows the coworker's own servers.
+export function vaultServerNote(name: string, agent: VaultHolder): string | null {
+    const server = agentMcpServers(agent).find(candidate => candidate.name === name && candidate.vaultItemId)
+    return server ? `"${name}" comes from the workspace's Vault and is shared with other coworkers. Ask the user to sign in to it from the Vault (workspace menu, Vault); you cannot sign it in yourself.` : null
+}
+
+// A custom server of the Vault waiting on its sign-in, never made or refused since: no catalog app
+// stands behind it to suggest, only the Vault signs it in.
+export function vaultServerSignedOut(name: string, agent: VaultHolder): boolean {
+    return attachedVaultItems(agent).some(item => item.config.kind !== 'service' && item.config.status === 'needs_auth' && item.config.mcpServers.some(server => server.name === name))
+}
+
+// A scope as RFC 6749 spells it, and a bound on how many a third-party challenge can make us ask for.
+const SCOPE_TOKEN = /^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/
+const MAX_EXTRA_SCOPES = 20
+
+// A server of the Vault signed in with fewer scopes than a call needs: the scopes it named are asked
+// again at its next sign-in, and the Vault shows them until then. The item stays active, its reads go on.
+// False when no OAuth entry of the Vault signs this server in, or the scopes could not be written: the
+// coworker is then not sent to the Vault.
+export async function recordMissingScopes(vaultOwnerId: string, serverName: string, scopes: string[]): Promise<boolean> {
+    const named = scopes.filter(scope => SCOPE_TOKEN.test(scope))
+    if (named.length === 0) return false
+    try {
+        const item = vaultItemsForAgent(vaultOwnerId).find(candidate => candidate.config.oauth?.serverName === serverName)
+        if (!item) return false
+        let asked = false
+        const held = await updateVaultOAuth(item.id, oauth => {
+            const extraScopes = [...new Set([...(oauth.extraScopes ?? []), ...named])].slice(0, MAX_EXTRA_SCOPES)
+            const missingScopes = [...new Set([...(oauth.missingScopes ?? []), ...named])].filter(scope => extraScopes.includes(scope))
+            asked = named.every(scope => extraScopes.includes(scope))
+            if (extraScopes.length === oauth.extraScopes?.length && missingScopes.length === oauth.missingScopes?.length) return null
+            return { ...oauth, extraScopes, missingScopes }
+        })
+        return held && asked
+    } catch (err) {
+        logger.warn({ server: serverName, err: String(err) }, 'vault item could not record the scopes a call asked for')
+        return false
+    }
+}
+
+// A new sign-in settles the scopes it granted. One that names none is taken to grant them all: a call
+// still refused records them again. GitHub separates the scopes it granted with commas.
+export async function settleMissingScopes(itemId: string, serverName: string, grantedScope: string | undefined): Promise<void> {
+    const granted = grantedScope ? new Set(grantedScope.split(/[\s,]+/)) : null
+    await updateVaultOAuth(itemId, oauth => {
+        if (!oauth.missingScopes || oauth.serverName !== serverName) return null
+        const missingScopes = granted ? oauth.missingScopes.filter(scope => !granted.has(scope)) : []
+        if (missingScopes.length === oauth.missingScopes.length) return null
+        const { missingScopes: _settled, ...rest } = oauth
+        return missingScopes.length > 0 ? { ...rest, missingScopes } : rest
+    })
+}
+
+// Where the setup of each catalog app of the Vault stands, in the shape a coworker's own connectors
+// report it. A custom server is left to its headers, its token or vaultServerSignedOut.
 export function vaultServerStates(agent: VaultHolder): Map<string, ConnectorServerState> {
     const states = new Map<string, ConnectorServerState>()
     for (const item of attachedVaultItems(agent)) {
-        if (item.config.kind !== 'service' && item.config.status === 'active') continue
+        if (item.config.kind !== 'service') continue
+        const label = vaultAccountLabel(item.config)
         const state: ConnectorServerState = {
             key: `vault:${item.id}`,
             slug: item.config.slug ?? item.config.name,
-            ...(item.config.label ? { label: item.config.label } : {}),
+            ...(label ? { label } : {}),
             status: item.config.status,
             isDefault: !item.config.instanceId,
         }

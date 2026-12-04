@@ -67,7 +67,7 @@
         "title": "Search",
         "back": "Back",
         "placeholder": "Search coworkers and conversations",
-        "askRerun": "Ask your Chief of Staff",
+        "askRerun": "{named, select, yes {Ask {name}} other {Ask your Chief of Staff}}",
         "quotedAsk": "“{query}”",
         "coworkers": "Coworkers",
         "conversations": "Conversations",
@@ -80,9 +80,13 @@
         "bellLabel": "Notifications, {count}",
         "close": "Close",
         "settings": "Notification settings",
-        "markAllRead": "Mark all as read",
-        "markAllTitle": "Mark everything as read?",
-        "markAllMessage": "{count, plural, one {# item} other {# items}} will leave this list. Requests still waiting on an answer are cleared too, without being answered.",
+        "markLabel": "Mark notifications as read",
+        "markRead": "{count, plural, one {Mark # notification as read} other {Mark # notifications as read}}",
+        "nothingToMark": "No notification to mark",
+        "clearAll": "{count, plural, one {Clear all, including # request} other {Clear all, including # requests}}",
+        "clearAllTitle": "Clear all notifications?",
+        "clearAllMessage": "{count, plural, one {# waiting request leaves the inbox without an answer, and your coworker keeps waiting on it.} other {# waiting requests leave the inbox without an answer, and your coworkers keep waiting on them.}}",
+        "clearAllConfirm": "Clear all",
         "cancel": "Cancel",
         "running": "{count, plural, one {# task running} other {# tasks running}}",
         "loadFailed": "We could not load your notifications.",
@@ -118,7 +122,31 @@
             "muted": "{name} is muted.",
             "settings": "Notification settings",
             "cancel": "Cancel"
+        },
+        "mention": {
+            "title": "{name} mentioned you",
+            "detail": "In {agent}: {message}"
         }
+    },
+    "widgets": {
+        "headline": {
+            "both": "{waiting, plural, one {# needs you} other {# need you}} · {working} at work",
+            "waiting": "{waiting, plural, one {# needs you} other {# need you}}",
+            "working": "{working} at work",
+            "none": "All done",
+            "stopped": "{done, plural, =0 {} other {# done · }}{stopped} stopped"
+        },
+        "crew": "Crew",
+        "needsYou": "Needs you",
+        "atWork": "at work",
+        "allDone": "all done",
+        "you": "You",
+        "stopped": "Stopped",
+        "done": "Done",
+        "review": "Review",
+        "minutes": "{count}m",
+        "asks": "{name} asks",
+        "othersAtWork": "+{count} at work"
     },
     "_context": {
         "title": "Large title of the Home: the list of the workspace's coworkers. The native launch screen draws the same word.",
@@ -134,6 +162,38 @@
         "section.label": "VoiceOver label of a collapsible section header: its name and how many rows it holds.",
         "account.leaveServerTitle": "{host} is the web address of the Rerun server the app is connected to.",
         "account.leaveServer": "Destructive button of the dialog that leaves a self-hosted server.",
-        "line.you": "Status line under a coworker's name: the last message of its conversation, written by the person reading. {message} is that message, cut to one line."
+        "line.you": "Status line under a coworker's name: the last message of its conversation, written by the person reading. {message} is that message, cut to one line.",
+        "widgets.headline.both": "Home screen and lock screen widget: how many coworkers wait on the person, then how many are working. Short, it sits above the clock.",
+        "widgets.needsYou": "Small solid chip on a widget, in capitals: a coworker waits on the person. Two words at most.",
+        "widgets.minutes": "How long a coworker has been working, very short, e.g. 12m.",
+        "widgets.asks": "Lock screen widget title: {name} is a coworker that waits on the person.",
+        "search.askRerun": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "inbox.markLabel": "Label of the button that opens the menu below.",
+        "inbox.markRead": "Menu item: marks the notifications that only inform. {count} is how many of them there are.",
+        "inbox.clearAll": "Menu item: empties the inbox. {count} is how many requests still wait for an answer among what leaves.",
+        "inbox.clearAllMessage": "{count} is how many requests still wait for an answer."
+    },
+    "machine": {
+        "saturated": {
+            "title": "Your machine is saturated",
+            "body": "It is too busy to answer: too much runs on it at once. It catches up on its own once the load drops."
+        },
+        "memory": {
+            "title": "Your machine’s memory is full",
+            "body": "Commands are stopped when the {limit} GB the coworkers share run out. Close the browsers they no longer need, or give them smaller steps."
+        },
+        "cpu": {
+            "title": "Your machine runs at full capacity",
+            "body": "Every processor is busy: the coworkers run slower, and people who write keep the priority."
+        },
+        "diskFull": {
+            "title": "Your machine’s disk is nearly full"
+        },
+        "diskFilling": {
+            "title": "Your machine’s disk is {percent} full"
+        },
+        "disk": {
+            "body": "{used} of {total} GB used. Delete the files the coworkers no longer need."
+        }
     }
 }

@@ -66,7 +66,23 @@
             "taken": "{keys} wird von einer anderen App verwendet"
         },
         "quickAskVoice": "Schnellfrage per Sprache",
-        "quickAskVoiceOn": "Sprich aus jeder App mit deinem Chief of Staff."
+        "quickAskVoiceOn": "Sprich aus jeder App mit deinem Chief of Staff.",
+        "coworkerDock": "Coworker-Dock",
+        "coworkerDockHint": "Deine Coworker am Bildschirmrand, über allen Apps.",
+        "links": "Links öffnen",
+        "linksHint": "Wo sich ein Link aus einem Chat öffnet. Die Anmeldung bei einer App läuft immer über deinen Browser.",
+        "linksInApp": "In Rerun",
+        "linksInBrowser": "In deinem Browser"
+    },
+    "browser": {
+        "back": "Zurück",
+        "forward": "Vorwärts",
+        "reload": "Neu laden",
+        "copyLink": "Link kopieren",
+        "openInBrowser": "Im Browser öffnen",
+        "close": "Schließen",
+        "secure": "Sichere Verbindung",
+        "notSecure": "Nicht sicher"
     },
     "openInApp": {
         "title": "Diese Seite in {app} öffnen?",
@@ -90,5 +106,31 @@
     },
     "server": {
         "otherServer": "Anderen Rerun-Server nutzen"
+    },
+    "coworkerDock": {
+        "newCoworker": "Neuer Coworker",
+        "move": "Verschieben",
+        "show": "Coworker anzeigen",
+        "resize": "Größe ändern",
+        "allNotifications": "Alle Benachrichtigungen",
+        "allCoworkers": "Alle Coworker",
+        "nothingWaiting": "Nichts wartet auf dich.",
+        "openInRerun": "In Rerun öffnen",
+        "replyTo": "{name} antworten",
+        "send": "Senden",
+        "markRead": "Als gelesen markieren",
+        "dismiss": "Ausblenden",
+        "said": "<who>{name}</who> <verb>{status, select, awaiting_question {fragt} awaiting_approval {braucht dein Okay} done {ist fertig} error {kommt nicht weiter} other {braucht dich}}</verb>",
+        "chats": "Chats",
+        "newChat": "Neuer Chat",
+        "general": "Allgemein",
+        "messageTo": "Nachricht an {name}",
+        "askAnything": "Frag {name}, was du willst",
+        "noChats": "Noch keine Chats",
+        "notesWaiting": "{count, plural, one {# Notiz wartet auf dich} other {# Notizen warten auf dich}}",
+        "notifications": "Benachrichtigungen",
+        "typing": "Schreibt",
+        "waitingAbove": "{count, plural, one {# Coworker wartet oben auf dich} other {# Coworker warten oben auf dich}}",
+        "waitingBelow": "{count, plural, one {# Coworker wartet unten auf dich} other {# Coworker warten unten auf dich}}"
     }
 }

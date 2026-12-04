@@ -1,20 +1,25 @@
 'use server'
 
+import { brandSignature } from '@/app/api/_auth/signature'
 import { accountLabel } from '@/lib/auth/placeholder-email'
 import { actorFromContext, keepVisible, manageableSpaceIds } from '@/app/api/_auth/access'
 import { requireAdminContext, requireWorkspaceContext, type WorkspaceContext } from '@/app/api/_auth/ownership'
 import type { Database } from '@/app/api/database.types'
-import { getAppOrigin } from '@/lib/app-origin'
+import { appOriginOf } from '@/lib/app-origin'
+import { getBrand } from '@/lib/brand/server'
 import { isWorkspaceApiEntitled } from '@rerun/cloud/billing'
-import { apiKeyPrefix, generateApiKey, hashApiKey } from '@/lib/mcp/api-keys'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
+import { apiKeyPrefix, generateApiKey, hashApiKey, issueApiKey } from '@/lib/mcp/api-keys'
 import { mcpAccountUrl } from '@/lib/mcp/connect'
 import { IMPORT_KEY_TTL_MS } from '@/lib/mcp/import-scope'
+import type { ApiKeyAccess } from '@/lib/mcp/key-access'
 import { buildImportPrompt } from '@/lib/agent-import/prompt'
 import { importSource, isImportSourceId, type ImportSourceId } from '@/lib/agent-import/sources'
-import { selectAll, selectCount, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { selectAll, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
 
 import { AppError, failure, failureOf, type ErrorCode } from '@/lib/i18n/action-error'
 import type { ActionResult } from './space.actions'
+import { requireFeatureContext } from '@/lib/workspace/features.server'
 
 // A key acts as the whole workspace, so only an admin issues or revokes one; every member sees the
 // list. The subscription is gated too, trial included. A sandbox, which has no subscription at
@@ -22,19 +27,26 @@ import type { ActionResult } from './space.actions'
 
 const API_KEYS_ADMIN_ONLY = 'adminOnlyApiKeys' satisfies ErrorCode
 
-const MAX_ACTIVE_KEYS = 20
-const MAX_NAME_LENGTH = 60
-
 // key_hash stays out: nothing on the client has any use for it.
-const API_KEY_COLUMNS = ['id', 'name', 'key_prefix', 'created_by', 'last_used_at', 'created_at', 'expires_at'] as const
+const API_KEY_COLUMNS = ['id', 'name', 'key_prefix', 'created_by', 'last_used_at', 'created_at', 'expires_at', 'scope'] as const
+
+export type ApiKeyType = 'read_only' | 'full' | 'custom' | 'import'
 
 export type ApiKeyView = {
     id: string
     name: string
     keyPrefix: string
+    type: ApiKeyType
     createdBy: string | null
     lastUsedAt: string | null
     createdAt: string
+}
+
+function typeOfScope(scope: string): ApiKeyType {
+    if (scope === 'read_only') return 'read_only'
+    if (scope === 'custom') return 'custom'
+    if (scope === 'agent_import') return 'import'
+    return 'full'
 }
 
 // The key id comes from the client, so ownership is proven before anything is written: without
@@ -46,6 +58,7 @@ async function assertKeyInWorkspace(ctx: WorkspaceContext, id: string): Promise<
 
 export async function listApiKeysAction(): Promise<ActionResult<{ keys: ApiKeyView[]; mcpUrl: string; entitled: boolean }>> {
     try {
+        await requireFeatureContext('apiKeys')
         const ctx = await requireWorkspaceContext()
         // A revoked key is dead and cannot come back, so it only adds noise here. The row stays in
         // the database for the admin view, which is where its history is still worth something.
@@ -63,6 +76,7 @@ export async function listApiKeysAction(): Promise<ActionResult<{ keys: ApiKeyVi
             id: k.id,
             name: k.name,
             keyPrefix: k.key_prefix,
+            type: typeOfScope(k.scope),
             createdBy: k.created_by,
             lastUsedAt: k.last_used_at,
             createdAt: k.created_at,
@@ -70,40 +84,26 @@ export async function listApiKeysAction(): Promise<ActionResult<{ keys: ApiKeyVi
 
         // Resolved on the server: in dev each Conductor workspace runs on its own port, so a
         // constant would hand out a command pointing at another app, or at nothing.
-        return { ok: true, keys, mcpUrl: mcpAccountUrl(await getAppOrigin()), entitled: isWorkspaceApiEntitled(ctx.workspace) }
+        return { ok: true, keys, mcpUrl: mcpAccountUrl(await appOriginOf(ctx.workspace.id)), entitled: isWorkspaceApiEntitled(ctx.workspace) }
     } catch (err) {
         return failureOf(err, 'loadApiKeysFailed')
     }
 }
 
-// The full key exists here and in the response, never again: the database only keeps its hash.
-export async function createApiKeyAction(rawName: string): Promise<ActionResult<{ key: string }>> {
+export async function createApiKeyAction(rawName: string, access: ApiKeyAccess): Promise<ActionResult<{ key: string }>> {
     try {
+        await requireFeatureContext('apiKeys')
         const ctx = await requireAdminContext(API_KEYS_ADMIN_ONLY)
         if (!isWorkspaceApiEntitled(ctx.workspace)) {
-            return failure('apiNeedsSubscription')
+            return failure(isManagedWorkspace(ctx.workspace) ? 'managedWorkspacePaused' : 'apiNeedsSubscription')
         }
-
-        const name = rawName.trim()
-        if (!name) return failure('keyNameRequired')
-        if (name.length > MAX_NAME_LENGTH) return failure('nameTooLongDot', { max: MAX_NAME_LENGTH })
-
-        const { data: activeCount } = await selectCount(ctx.supabase, 'api_keys', { workspace_id: ctx.workspace.id, revoked_at: { isNull: true }, scope: 'account' })
-        if ((activeCount ?? 0) >= MAX_ACTIVE_KEYS) {
-            return failure('tooManyActiveKeys', { max: MAX_ACTIVE_KEYS })
-        }
-
-        const key = generateApiKey()
-        const { error } = await ctx.supabase.from('api_keys').insert<Database['public']['Tables']['api_keys']['Insert']>({
-            workspace_id: ctx.workspace.id,
-            name,
-            key_prefix: apiKeyPrefix(key),
-            key_hash: hashApiKey(key),
-            created_by: accountLabel(ctx.authUser.email),
-            created_by_user_id: ctx.userId,
+        const { key } = await issueApiKey({
+            workspaceId: ctx.workspace.id,
+            userId: ctx.userId,
+            createdBy: (await brandSignature(ctx))?.name ?? accountLabel(ctx.authUser.email),
+            name: rawName,
+            access,
         })
-        if (error) return { ok: false, error: error.message }
-
         return { ok: true, key }
     } catch (err) {
         return failureOf(err, 'createKeyFailed')
@@ -114,10 +114,11 @@ export async function createApiKeyAction(rawName: string): Promise<ActionResult<
 // member trying several sources should never be told to revoke a real key first.
 export async function createImportKeyAction(sourceId: ImportSourceId, requestedSpaceId: string | null = null): Promise<ActionResult<{ connectorUrl: string; prompt: string; expiresAt: string }>> {
     try {
+        await requireFeatureContext('createCoworkers')
         if (!isImportSourceId(sourceId)) return failure('unknownSource')
         const ctx = await requireWorkspaceContext()
         if (!isWorkspaceApiEntitled(ctx.workspace)) {
-            return failure('importNeedsSubscription')
+            return failure(isManagedWorkspace(ctx.workspace) ? 'managedWorkspacePaused' : 'importNeedsSubscription')
         }
 
         const spaceId = await importDestination(ctx, requestedSpaceId)
@@ -128,15 +129,15 @@ export async function createImportKeyAction(sourceId: ImportSourceId, requestedS
             name: `Import · ${importSource(sourceId).label}`,
             key_prefix: apiKeyPrefix(key),
             key_hash: hashApiKey(key),
-            created_by: accountLabel(ctx.authUser.email),
+            created_by: (await brandSignature(ctx))?.name ?? accountLabel(ctx.authUser.email),
             created_by_user_id: ctx.userId,
             scope: 'agent_import',
             expires_at: expiresAt,
         })
         if (error) return { ok: false, error: error.message }
 
-        const connectorUrl = `${mcpAccountUrl(await getAppOrigin())}/${key}`
-        return { ok: true, connectorUrl, prompt: buildImportPrompt(sourceId, connectorUrl, spaceId), expiresAt }
+        const connectorUrl = `${mcpAccountUrl(await appOriginOf(ctx.workspace.id))}/${key}`
+        return { ok: true, connectorUrl, prompt: buildImportPrompt(sourceId, connectorUrl, spaceId, (await getBrand()).name), expiresAt }
     } catch (err) {
         return failureOf(err, 'prepareImportFailed')
     }
@@ -156,6 +157,7 @@ async function importDestination(ctx: WorkspaceContext, requested: string | null
 
 export async function revokeApiKeyAction(id: string): Promise<ActionResult> {
     try {
+        await requireFeatureContext('apiKeys')
         const ctx = await requireAdminContext(API_KEYS_ADMIN_ONLY)
         await assertKeyInWorkspace(ctx, id)
 

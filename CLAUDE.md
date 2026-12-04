@@ -43,6 +43,31 @@ Every design and every UI implementation is responsive from the first version, n
 
 When a design is proposed (mockup, preview, screenshot), it shows the small-screen version too.
 
+# Colours come from the theme
+
+A colour that says how something went is a token of `packages/ui/src/theme.css`, never a Tailwind
+hue: `success` (done, saved, live), `warning` (a warning, a degraded service), `info` (a question, an
+engine waiting), `attention` (a coworker waiting for a human), `destructive` (an error, an unread dot).
+Rerun's colours are `brand`, `brand-text` and `brand-tint`.
+
+- `text-success`, `bg-warning/10 border-warning/20`: one class for both themes, no `dark:` pair.
+- A palette that says nothing about a state (categories, avatars, stars, syntax) stays as it is and
+  is listed in `DECORATIVE` of `apps/ui/lib/status-palette.test.ts`, which fails on any other hue.
+
+# Where a UI component lives
+
+`@rerun/ui` (`packages/ui`) is the kit of every app: the web app, the desktop app, the landing and
+the admin.
+
+- A generic component (a primitive, a menu, a form control, a skeleton) is born in `packages/ui/src`
+  (`primitives`, `forms`…) and exported from its `index.ts`. Before writing one, look there and in
+  `apps/ui/components/ui`.
+- `apps/ui/components/ui/*.tsx` holds one-line re-exports of the kit, plus the few components that
+  need the app itself (a store, uploads, the docs): the app imports `@/components/ui/x` either way.
+- The package never imports `next/*` nor next-intl: its text goes through `useKitTranslations`.
+- A component of the kit is shown in the gallery (`/render/kit` of the admin, `/brand/ui` of the
+  landing), and two components never do the same job under two names.
+
 # Dialogs share one header
 
 Every dialog of `apps/ui` opens on the same header: `DialogHeaderBar`
@@ -60,16 +85,42 @@ description and a line under it, with the same padding in every frame. A wizard 
 
 Follow the `create-dialog` skill.
 
+# A design is written where it ships
+
+The design of a new screen, dialog, panel or component is written from the start as the real
+component in `apps/ui/components/<domain>/`, with the kit and the app's own components: its 2 or 3
+variants are props or sibling files, the ones not chosen are deleted once the design is validated, and
+the build carries on with that same component.
+
+- Its lab page (`cloud/apps/admin/app/render/lab/<topic>/`, private) stays thin: it imports the
+  component and only holds fixtures, states and the theme toggle.
+- A change to a screen that already exists is made in that screen, without a lab, and shown with
+  `pnpm verify:ui`.
+- Never start from an existing lab, and never redraw in markup an element the app already has.
+  Details in `apps/ui/AGENTS.md` ("Labs et UI kit").
+
 # Verify in the app before calling it done
 
 Rerun has paying customers: a change that shows anywhere (a screen, a dialog, a button, a flow, an
 API route the UI calls, the mobile app) is not done until it has been seen working in the running
-app. Tests and the typecheck are not enough. Follow the `verify-in-app` skill without being asked:
+app. Tests and the typecheck are not enough. How much to run follows the size of the change:
 
-- run it on the local stack only (`pnpm db:start`, `pnpm cloud env:local`), never on production
-- `pnpm verify:ui` signs in, captures every width in both themes and reports console errors,
-  failed requests and load timings; a scenario in `.context/verify/` clicks the path that changed
-- look at every capture, fix what the change broke, run it again
+- **Nothing to run** (a question, docs, a comment, agent configuration): no test, no environment.
+- **Small** (a label, a style, a local fix): the test or the lint of the files it touches, and a single
+  capture of the screen if it shows. Never small: the database, an API, the contracts, the engine, auth,
+  billing, the mobile or desktop app, dependencies, a new screen, dialog or flow, a component several screens share.
+- **Real** (everything else, and any doubt): the whole `verify-in-app` skill, without being asked.
+
+Whatever the size, it runs on the local stack only, never on production. For a real change:
+
+- start the local stack (`pnpm db:start`, `pnpm cloud env:local`)
+- `pnpm verify:ui` signs in, captures the screens and reports console errors, failed requests and load
+  timings; a scenario in `.context/verify/` clicks the path that changed
+- while building and fixing, one width and one theme (the ones at risk); every width in both themes
+  once, when everything is green, and again only if a review fix touched what shows
+- look at every capture, fix what the change broke, run the targeted check again
+- three failures of the machine in a row (port taken, `EMFILE`, a lock, the database down): stop and
+  say so with the output, instead of a fourth run
 - the final message shows the captures, what was clicked, the errors found, and says plainly what
   could not be tested
 
@@ -87,10 +138,21 @@ until the documentation says what the code now does. Follow the `update-docs` sk
 - every number, default and limit written in a page is read from the code
 - the pull request description lists the pages it changed, or says why none needed to
 
+# A feature ships on, never behind a flag
+
+Rerun has no feature flags: no `*_RELEASED` constant, no early access for admins or email domains,
+no build variable that switches a feature on. A feature that is not ready to be seen stays on its
+branch or its stack until it is.
+
+- What really decides whether something shows (the plan, a capability of the engine, a role, the
+  desktop shell) is a condition of the product, written where it applies, never a flag.
+- A self-hosted install may turn a feature off with a documented setting (`RERUN_DESKTOP=off`); the
+  default is on.
+
 # i18n
 
 Rerun ships language packs (`packages/i18n`, see its README). The source is English; French, Spanish,
-Portuguese and German (`SUPPORTED_LOCALES` in `packages/i18n/src/locales.ts`) are generated by
+Portuguese, German and Turkish (`SUPPORTED_LOCALES` in `packages/i18n/src/locales.ts`) are generated by
 `pnpm i18n:translate` and committed.
 
 - A string a person sees goes through `t()` from next-intl, never written inline in JSX, a toast or a
@@ -138,6 +200,46 @@ A spread payload (`.insert({ ...row })`) escapes excess-property checking, so pi
 
 Before finishing any feature touching Supabase, grep your own diff for `.from('` and check nothing reads raw and every write carries its generic.
 
+## A table with row level security holds two-step sessions back
+
+Every `public` table that enables row level security also gets the restrictive `two_step_required`
+policy of `supabase/migrations/20261126120100_two_step_required_policies.sql`, copied as it is: an
+account with two-step verification reads nothing until its session has been through its second step.
+A `security definer` function that `authenticated` may call reads past every policy, so it carries the
+same condition (`20261126120200_two_step_required_functions.sql`), or reads through a function that does.
+`apps/ui/lib/auth/two-step/rls.test.ts` fails on a table or a function that lacks it.
+
+# The mobile API never breaks a shipped build
+
+A build of the app keeps the schemas it was compiled with for as long as it stays installed, while the hub
+runs the latest ones. Every call of the app is an entry of `mobileApi` (`packages/contracts/src/mobile-api.ts`),
+and `apps/mobile/api-contract` holds what each shipped build reads. Follow the `mobile-api-change` skill.
+
+- The app reaches the hub only through the registry: `hub(mobileApi.x, …)` or `hubPath(mobileApi.x, …)`, never
+  a path written by hand. A route of `/api/v1` the app calls is `apiRoute(mobileApi.x, { auth }, …)`, and every
+  entry has a contract test that reads a real answer of its route (`expectContract`).
+- Add, never take away: a response keeps every field, type and value a shipped build reads, a request never
+  requires what an older build does not send. A new enum value or a new kind of part goes only to the builds
+  that know it: answer by build (`x-rerun-client`, `apps/ui/app/api/v1/_lib/legacy-client.ts`).
+- After a change to the registry: `pnpm build:contracts && pnpm mobile:contract`, and commit `current.json`.
+  `pnpm mobile:contract:check` must pass; a file of `shipped/` is never edited to make it pass.
+- A build is retired only once nobody runs it (`app_build_days`): raise `MOBILE_IOS_MIN_BUILD` or
+  `MOBILE_ANDROID_MIN_BUILD` first, then delete its snapshot and the adaptations no build left needs.
+
+# A Box is not a machine
+
+One workspace = one engine = one machine (a VPS on Rerun Cloud). A Box (`spaces`, `space` in the code and
+the API) is only a logical and visual grouping of coworkers: a rectangle on the board, who may reach its
+coworkers, where the Brain files what they add. It has no process, disk, key or data of its own.
+
+- The engine is resolved from the workspace (`findWorkspaceEngine`), never from a `space_id`. Health,
+  updates, backups, archives, capacity and billing are per workspace.
+- A Box isolates no data: every coworker of the workspace shares the machine, the shared folder and the
+  shared database. Never propose a Box as an isolation boundary.
+- In new code and copy, say "Box" for the group and "engine" or "machine" for what runs it. Older names
+  keep the former meaning (`box_index`, `engine_box_metrics`, `boxes_archived_at`, `boxDefaultModel`,
+  `box-0NN`): there, a lowercase box is the machine of one workspace.
+
 # Engine data-dir migrations
 
 An engine data-dir can be archived and restored weeks later onto a newer engine. Anything that changes what the engine keeps on disk (a file, a folder, a SQLite schema) is a new numbered step at the end of its ladder: `DATA_DIR_MIGRATIONS` in `apps/engine/src/datadir/migrations.ts`, `SYSTEM_DB_MIGRATIONS`, `SHARED_DB_MIGRATIONS` or `BRAIN_DB_MIGRATIONS` (`apps/engine/src/db/`).
@@ -164,6 +266,9 @@ of `apps/ui/vitest.config.ts` for the tests. A checkout without `cloud/` builds 
   source build never switches them on: its `@rerun/cloud/billing` sells nothing.
 - A test of public code that checks Rerun Cloud's behaviour pins the `@rerun/cloud/*` module it reads
   (`vi.mock`), so it passes with and without `cloud/`.
+- The typecheck of the app (`pnpm --filter rerun ts-check`, also run by `pnpm typecheck`) typechecks
+  `cloud/` too when it is there (`cloud/scripts/check.sh`). Run it, never a bare `tsc --noEmit`: a
+  public change that breaks the code built on top of it fails there, not on a production build.
 
 # Commits and pull requests
 
@@ -197,6 +302,11 @@ reviewable and trackable.
   (`gh pr view <n> --json baseRefName`). Merged while it still targets the branch below, it lands in
   that branch instead of the base (#85 and #86, 11/11/2026). The repository deletes a merged branch,
   so GitHub retargets the next pull request on its own.
+- A rebase on `dev` rechecks only what it moved: the typecheck (`pnpm --filter rerun ts-check`)
+  always, the tests of the touched packages when a file of the pull request also changed on `dev`,
+  `i18n:check` and `mobile:contract:check` when their files moved, and the targeted `verify:ui` of a
+  screen only when a conflict was resolved in a file that shows. Never the whole battery again at
+  merge time: the change was verified before ("Push + merge" in the `create-pr` skill).
 
 # Security fixes
 

@@ -36,7 +36,7 @@
     },
     "creator": {
         "templateCount": "{count, plural, one {# Vorlage} other {# Vorlagen}}",
-        "rerunTeam": "Rerun-Team",
+        "rerunTeam": "{brand}-Team",
         "verified": "Verifizierter Creator"
     },
     "spotlight": {
@@ -63,6 +63,8 @@
     "detail": {
         "price": "Preis",
         "coworkers": "Coworker",
+        "useCases": "Anwendungsfälle",
+        "alsoDoes": "{coworker} kann auch",
         "apps": "Apps",
         "setupTime": "Einrichtungszeit",
         "minutes": "{minutes} Min.",
@@ -89,26 +91,20 @@
             "placeholder": "Vorlagen suchen",
             "clear": "Suche löschen"
         },
+        "mode": {
+            "coworkers": "Coworker",
+            "use-cases": "Anwendungsfälle"
+        },
         "nav": {
             "discover": "Entdecken",
-            "forYou": "Für dich",
-            "all": "Alle",
-            "allTemplates": "Alle Vorlagen",
-            "mine": "Meine Bibliothek",
-            "stack": "Deine Tools",
-            "popularApps": "Beliebte Apps",
-            "categories": "Kategorien"
+            "all": "Alle"
         },
         "heading": {
-            "count": "{count, plural, one {# Vorlage} other {# Vorlagen}}",
+            "coworkers": "{count, plural, one {# Coworker} other {# Coworker}}",
+            "useCases": "{count, plural, one {# Anwendungsfall} other {# Anwendungsfälle}}",
             "results": "Ergebnisse für „{query}“",
             "discoverEmpty": "Die Vorlagen, die du erstellst, landen hier.",
             "discover": "Fertige Coworker, gebaut von Leuten, die sie selbst nutzen.",
-            "forYou": "Passend zu deiner Branche und den Apps, die du zuerst nutzt.",
-            "mine": "Die Vorlagen, die diesem Workspace gehören.",
-            "app": "App",
-            "appSubtitle": "{total} mit {app}",
-            "thisApp": "dieser App",
             "creator": "Creator"
         },
         "discover": {
@@ -121,7 +117,7 @@
             "featured": "Empfohlen",
             "featuredSubtitle": "Handverlesene Setups, die einen ersten Blick wert sind.",
             "justAdded": "Neu hinzugefügt",
-            "justAddedSubtitle": "Die neuesten auf Rerun veröffentlichten Vorlagen."
+            "justAddedSubtitle": "Die neuesten auf {brand} veröffentlichten Vorlagen."
         },
         "empty": {
             "filtered": "Keine Vorlage passt zu diesen Filtern",
@@ -555,7 +551,8 @@
         "trialUsedBilledSeparately": "Dein kostenloser Test ist schon genutzt. Heute abgerechnet; diese Vorlage wird separat abgerechnet.",
         "resubscribe": "Für {price}/Monat erneut abonnieren",
         "lapsed": "Dein Abo ist beendet. Die Coworker, die diese Vorlage installiert hat, sind deaktiviert.",
-        "billedTo": "Abgerechnet an {workspace}. Dein Rerun-Tarif ist bereits aktiv.",
+        "billedTo": "Abgerechnet an {workspace}. Dein {brand}-Tarif ist bereits aktiv.",
         "yours": "Deine Vorlage, kostenlos."
-    }
+    },
+    "boardAlt": "Coworker-Board von {title}"
 }

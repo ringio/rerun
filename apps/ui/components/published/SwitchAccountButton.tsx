@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { dropWebPush } from '@/lib/notifications/web-push'
 import { createClient } from '@/supabase/client'
 
 export function SwitchAccountButton({ returnTo }: { returnTo: string }) {
@@ -11,7 +12,8 @@ export function SwitchAccountButton({ returnTo }: { returnTo: string }) {
 
     const switchAccount = async () => {
         setLoading(true)
-        await createClient().auth.signOut()
+        await dropWebPush()
+        await createClient().auth.signOut({ scope: 'local' })
         window.location.href = `/auth?next=${encodeURIComponent(returnTo)}`
     }
 

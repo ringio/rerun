@@ -1,7 +1,7 @@
 import type { Me } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 
-import { cachedBoard, cachedMe, clearLocalCache, loadCoworkerDetail, loadTranscript, readCoworkerDetails, readCoworkerScreen, readTranscript, sameTranscript, saveCoworkerScreen, saveTranscript } from './local-cache'
+import { cachedBoard, cachedForeman, cachedMe, clearLocalCache, loadCoworkerDetail, loadTranscript, loadTranscriptPage, readCoworkerDetails, readCoworkerScreen, readTranscript, sameTranscript, saveCoworkerScreen, saveTranscript } from './local-cache'
 
 // The cache folder as a map of file name to its text, written in order.
 const mockDisk = new Map<string, { text: string; writtenAt: number }>()
@@ -57,7 +57,7 @@ describe('chat cache', () => {
     it('hands back the transcript kept for a conversation, and nothing for another workspace', () => {
         saveTranscript(7, 's1', [message('a')])
 
-        expect(readTranscript(7, 's1')).toEqual([message('a')])
+        expect(readTranscript(7, 's1')?.messages).toEqual([message('a')])
         expect(readTranscript(8, 's1')).toBeNull()
     })
 
@@ -65,8 +65,8 @@ describe('chat cache', () => {
         saveTranscript(7, 's1', Array.from({ length: 250 }, (_, index) => message(`m${index}`)))
 
         const kept = readTranscript(7, 's1')
-        expect(kept).toHaveLength(200)
-        expect(kept?.[0].id).toBe('m50')
+        expect(kept?.messages).toHaveLength(200)
+        expect(kept?.messages[0].id).toBe('m50')
     })
 
     it('lets the least recently opened conversations go first', () => {
@@ -77,21 +77,62 @@ describe('chat cache', () => {
     })
 
     it('reads a conversation once while a read is on its way, and keeps the answer', async () => {
-        const fetchMessages = jest.fn(async () => [message('a')])
+        const fetchMessages = jest.fn(async () => ({ messages: [message('a')], etag: '"v1"', updatedAt: '2026-11-19T08:00:00Z' }))
 
         const [first, second] = await Promise.all([loadTranscript(7, 's1', fetchMessages), loadTranscript(7, 's1', fetchMessages)])
 
         expect(fetchMessages).toHaveBeenCalledTimes(1)
         expect(first).toBe(second)
-        expect(readTranscript(7, 's1')).toEqual([message('a')])
+        expect(readTranscript(7, 's1')).toEqual({ messages: [message('a')], etag: '"v1"', updatedAt: '2026-11-19T08:00:00Z', olderLeft: false })
+    })
+
+    // The hub reads the conversation again, the body stays there: the copy on the phone is the transcript.
+    it('names the transcript it keeps to the hub, and keeps it when the hub says it has not changed', async () => {
+        saveTranscript(7, 's1', [message('a')], { etag: '"v1"', updatedAt: '2026-11-19T08:00:00Z' })
+        const fetchMessages = jest.fn(async () => ({ messages: null, etag: '"v1"', updatedAt: '2026-11-19T08:05:00Z' }))
+
+        const loaded = await loadTranscript(7, 's1', fetchMessages)
+
+        expect(fetchMessages).toHaveBeenCalledWith('"v1"')
+        expect(loaded).toEqual({ messages: [message('a')], unchanged: true, updatedAt: '2026-11-19T08:05:00Z', replaced: true, olderLeft: false })
+        expect(readTranscript(7, 's1')?.updatedAt).toBe('2026-11-19T08:05:00Z')
+    })
+
+    it('names nothing for a transcript cut to its end, nor for one kept by an older app', async () => {
+        saveTranscript(7, 's1', Array.from({ length: 250 }, (_, index) => message(`m${index}`)), { etag: '"v1"', updatedAt: null })
+        expect(readTranscript(7, 's1')?.etag).toBeNull()
+
+        mockDisk.set('transcript-7-s2.json', { text: JSON.stringify({ v: 1, value: [message('a')] }), writtenAt: 1 })
+        expect(readTranscript(7, 's2')).toEqual({ messages: [message('a')], etag: null, updatedAt: null, olderLeft: null })
+    })
+
+    it('reads a page at a time: what follows the last message of the user it kept, the turns above it left as they were', async () => {
+        const reply = (id: string): UIMessage => ({ id, role: 'assistant', parts: [{ type: 'text', text: id }] })
+        saveTranscript(7, 's1', [message('engine-u1'), reply('engine-a1')], { updatedAt: null, olderLeft: true })
+        const readPage = jest.fn(async () => ({ messages: [message('engine-u1'), reply('engine-a1b'), message('engine-u2')], olderCursor: 'engine-u1', from: 'engine-u1', updatedAt: '2026-11-19T08:05:00Z' }))
+
+        const loaded = await loadTranscriptPage(7, 's1', readPage)
+
+        expect(readPage).toHaveBeenCalledWith({ from: 'engine-u1' })
+        expect(loaded).toEqual({ messages: [message('engine-u1'), reply('engine-a1b'), message('engine-u2')], unchanged: false, updatedAt: '2026-11-19T08:05:00Z', replaced: false, olderLeft: true })
+        expect(readTranscript(7, 's1')?.olderLeft).toBe(true)
+    })
+
+    it('opens on the last turns of a conversation it kept nothing of', async () => {
+        const readPage = jest.fn(async (_query: { from?: string; turns?: number }) => ({ messages: [message('engine-u1')], olderCursor: null, from: null, updatedAt: null }))
+
+        const loaded = await loadTranscriptPage(7, 's1', readPage, 30)
+
+        expect(readPage).toHaveBeenCalledWith({ turns: 30 })
+        expect(loaded).toMatchObject({ replaced: true, olderLeft: false })
     })
 
     it('drops a read that lands after a sign-out', async () => {
-        let answer: (messages: UIMessage[]) => void = () => {}
+        let answer: (read: { messages: UIMessage[]; etag: null; updatedAt: null }) => void = () => {}
         const loading = loadTranscript(7, 's1', () => new Promise(resolve => (answer = resolve)))
 
         clearLocalCache()
-        answer([message('a')])
+        answer({ messages: [message('a')], etag: null, updatedAt: null })
         await loading
 
         expect(readTranscript(7, 's1')).toBeNull()
@@ -118,6 +159,14 @@ describe('chat cache', () => {
 
         expect(cachedMe('u1').read()).toBeNull()
         expect(cachedBoard(7).read()).toBeNull()
+    })
+
+    it("keeps the name of the Chief of Staff, and reads a file an older app wrote without it", () => {
+        mockDisk.set('foreman-7.json', { text: JSON.stringify({ v: 1, value: { surface: 'engine', last: null } }), writtenAt: 1 })
+        mockDisk.set('foreman-8.json', { text: JSON.stringify({ v: 1, value: { surface: 'engine', last: { sessionId: 's1', title: 'Invoices' }, name: 'Max' } }), writtenAt: 1 })
+
+        expect(cachedForeman(7).read()).toEqual({ surface: 'engine', last: null })
+        expect(cachedForeman(8).read()).toEqual({ surface: 'engine', last: { sessionId: 's1', title: 'Invoices' }, name: 'Max' })
     })
 
     it('never lets a burst of transcripts push the home off the phone', () => {

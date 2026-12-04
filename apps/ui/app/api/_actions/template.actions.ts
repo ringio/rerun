@@ -2,19 +2,22 @@
 
 import { isPublicStatus, type TemplateStatus } from '@rerun/contracts'
 import { z } from 'zod'
-import { assertAdminUser, getAdminEmail } from '@/lib/auth/admin'
+import { getAdminEmail } from '@/lib/auth/admin'
 import { assertSpaceAccess } from '@/app/api/_auth/access'
 import { getServerSession } from '@/supabase/session/getServerSession'
 import { loadServiceCatalog, type CatalogEntry } from '@/lib/templates/catalog'
-import { hasTemplateEntitlement, templateAccessByWorkspace } from '@/lib/templates/entitlement'
+import { templateAccessByWorkspace } from '@/lib/templates/entitlement'
 import { loadCreatorDirectory, loadLibraryCreators } from '@/lib/templates/library-creators'
 import { LIBRARY_COLUMNS, toLibraryTemplates, type LibraryCreator, type LibraryRow, type LibraryTemplate } from '@/lib/templates/library'
 import { installTemplate, type TemplateInstallOutcome } from '@/lib/templates/install'
+import { assertTemplateInstallable } from '@/lib/templates/install-guard'
 import type { GridPosition } from '@/lib/board/types'
-import { AppError, failureOf, type ActionFailure } from '@/lib/i18n/action-error'
+import { failureOf, type ActionFailure } from '@/lib/i18n/action-error'
 import { createClient } from '@/supabase/server'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
+import { requireFeatureContext } from '@/lib/workspace/features.server'
 
 // The library is the app's recruiting surface, so everyone reads it: a visitor gets what is
 // published and flagged for the library, an author also gets their own work whatever its status,
@@ -27,7 +30,7 @@ import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
 // until they ask for a status, which is the client-side Status filter's job.
 export async function listLibraryTemplatesAction(): Promise<LibraryTemplate[]> {
     const isAdmin = (await getAdminEmail()) !== null
-    const { user } = await getServerSession()
+    const { user, workspace } = await getServerSession()
     const supabase = createServiceRoleClient()
     const order = { column: 'published_at', ascending: false } as const
 
@@ -49,7 +52,8 @@ export async function listLibraryTemplatesAction(): Promise<LibraryTemplate[]> {
     for (const row of [...((listed.data ?? []) as LibraryRow[]), ...((mine.data ?? []) as LibraryRow[])]) byId.set(row.id, row)
     const rows = [...byId.values()]
     const creators = await loadLibraryCreators(supabase, rows.flatMap(row => (row.creator_id ? [row.creator_id] : [])))
-    return toLibraryTemplates(rows, user?.id, access, creators)
+    const templates = toLibraryTemplates(rows, user?.id, access, creators)
+    return isManagedWorkspace(workspace) ? templates.filter(template => template.owned) : templates
 }
 
 // The creators the library introduces on Discover. Published fiches are public, but the read goes
@@ -76,7 +80,7 @@ export async function getSharedTemplateAction(slug: string): Promise<LibraryTemp
     const parsed = z.string().trim().min(1).max(200).safeParse(slug)
     if (!parsed.success) return null
     const isAdmin = (await getAdminEmail()) !== null
-    const { user } = await getServerSession()
+    const { user, workspace } = await getServerSession()
     const supabase = createServiceRoleClient()
     const { data } = await selectMaybeSingle(supabase, 'templates', LIBRARY_COLUMNS, { slug: parsed.data })
     if (!data) return null
@@ -85,7 +89,8 @@ export async function getSharedTemplateAction(slug: string): Promise<LibraryTemp
     if (!isAdmin && !isMine && !isPublicStatus(row.status as TemplateStatus)) return null
 
     const [access, creators] = await Promise.all([user?.workspace_id ? templateAccessByWorkspace(supabase, user.workspace_id) : new Map(), loadLibraryCreators(supabase, row.creator_id ? [row.creator_id] : [])])
-    return toLibraryTemplates([row], user?.id, access, creators)[0] ?? null
+    const template = toLibraryTemplates([row], user?.id, access, creators)[0] ?? null
+    return isManagedWorkspace(workspace) && !template?.owned ? null : template
 }
 
 // The anchors are where the user dropped each agent, in the template's own install order. They are
@@ -105,32 +110,14 @@ export type InstallTemplateResult = ({ ok: true } & TemplateInstallOutcome) | Ac
 // since a shared link makes this reachable by anyone, not just the admin library.
 export async function installTemplateAction(input: { slug: string; spaceId: string; positions?: GridPosition[]; again?: boolean }): Promise<InstallTemplateResult> {
     try {
+        await requireFeatureContext('createCoworkers')
         const { slug, spaceId, positions, again } = installInputSchema.parse(input)
         const { actor } = await assertSpaceAccess(spaceId, 'manage')
         const workspace_id = actor.workspaceId
         const supabase = createServiceRoleClient()
 
-        const { data: template } = await selectMaybeSingle(supabase, 'templates', ['id', 'status', 'creator_id', 'pricing_model'] as const, { slug })
-        if (!template) throw new AppError('templateSlugNotFound', { slug })
-
-        // A live template installs for any member of the workspace; anything not yet public is a
-        // preview, reserved for the admin and the author who is testing their own submission.
-        // Unlike the rest of the app, entitlement is also checked here: this action lands paid
-        // compute from an unauthenticated deep link, so UI-only gating would mean calling the
-        // action by hand is enough to skip the paywall.
-        if (!isPublicStatus(template.status as TemplateStatus)) {
-            const { user } = await getServerSession()
-            if (!user?.id || template.creator_id !== user.id) await assertAdminUser()
-        } else if ((await getAdminEmail()) === null) {
-            const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['subscription_status'] as const, { id: workspace_id })
-            const status = workspace?.subscription_status
-            if (status !== 'active' && status !== 'trialing') throw new AppError('noActivePlan')
-
-            // The plan gate stays first: buying a template unlocks the template, not the compute
-            // it needs to run.
-            const { user } = await getServerSession()
-            if (!(await hasTemplateEntitlement(supabase, workspace_id, template, user?.id))) throw new AppError('templateNeedsPurchase')
-        }
+        const [{ user }, adminEmail] = await Promise.all([getServerSession(), getAdminEmail()])
+        await assertTemplateInstallable(supabase, slug, { workspaceId: workspace_id, userId: user?.id ?? null, isPlatformAdmin: adminEmail !== null })
 
         const outcome = await installTemplate(supabase, slug, { workspaceId: workspace_id, spaceId, actor, positions, again })
         return { ok: true, ...outcome }

@@ -1,6 +1,7 @@
 'use client'
 
 import { TextShimmer } from '@rerun/ui'
+import { useUiDirection } from '@rerun/ui/locale'
 import { AgentBuddy } from '@rerun/ui/iso-grid'
 import { ScrollFade } from '@rerun/ui/primitives'
 import { AnimatePresence, motion } from 'motion/react'
@@ -30,6 +31,7 @@ function usedTools(items: StepGroupItem[]): ToolIconProps[] {
 
 function ToolStack({ items }: { items: StepGroupItem[] }) {
     const tools = usedTools(items)
+    const enterFrom = useUiDirection() === 'rtl' ? -6 : 6
     const shown = tools.slice(-MAX_STACKED)
     const hidden = tools.length - shown.length
     return (
@@ -39,17 +41,17 @@ function ToolStack({ items }: { items: StepGroupItem[] }) {
                     <motion.span
                         key={hidden + i}
                         layout
-                        initial={{ opacity: 0, x: 6 }}
+                        initial={{ opacity: 0, x: enterFrom }}
                         animate={{ opacity: 1, x: 0 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.25, ease: EASE }}
-                        className={cn('flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground ring-2 ring-background', i > 0 && '-ml-1')}
+                        className={cn('flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground ring-2 ring-background', i > 0 && '-ms-1')}
                     >
                         <StepGlyph iconProps={iconProps} className="size-3" />
                     </motion.span>
                 ))}
             </AnimatePresence>
-            {hidden > 0 && <span className="ml-1 font-mono text-[11px] tabular-nums text-muted-foreground">+{hidden}</span>}
+            {hidden > 0 && <span className="ms-1 font-mono text-[11px] tabular-nums text-muted-foreground">+{hidden}</span>}
         </span>
     )
 }
@@ -88,12 +90,12 @@ export function StepGroup({ items, agentId }: { items: StepGroupItem[]; agentId?
                     aria-expanded={open}
                     aria-label={failed > 0 ? t('countWithFailures', { count: items.length, failed }) : count}
                     onClick={() => setOpen(!open)}
-                    className="flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 pr-2 pl-1 transition-colors hover:bg-muted/70"
+                    className="flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 pe-2 ps-1 transition-colors hover:bg-muted/70"
                 >
                     <ToolStack items={items} />
                     <span className="tabular-nums">{live ? items.length : count}</span>
-                    {failed > 0 && <span className="text-red-500">{t('failed', { failed })}</span>}
-                    <ChevronRightIcon className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} />
+                    {failed > 0 && <span className="text-destructive">{t('failed', { failed })}</span>}
+                    <ChevronRightIcon className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90 rtl:-rotate-90')} />
                 </button>
             </div>
             <AnimatePresence initial={false}>

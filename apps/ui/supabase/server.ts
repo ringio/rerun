@@ -2,8 +2,9 @@ import type { Database } from '@/app/api/database.types'
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createTokenClient } from '@supabase/supabase-js'
 import { cookies, headers } from 'next/headers'
+import { callerUserAgent } from '@/lib/auth/two-step/devices'
 import { readQueryWorkspace } from '@/lib/workspace/query-workspace'
-import { WORKSPACE_HEADER } from '@/lib/workspace/workspace-header'
+import { PAGE_HEADER, WORKSPACE_HEADER } from '@/lib/workspace/workspace-header'
 
 const BEARER_PREFIX = 'Bearer '
 
@@ -32,6 +33,15 @@ export async function getRequestWorkspaceId(): Promise<number | null> {
     }
 }
 
+// Whether a page is being rendered, as opposed to a call it makes or a provider coming back.
+export async function isPageRequest(): Promise<boolean> {
+    try {
+        return (await headers()).get(PAGE_HEADER) !== null
+    } catch {
+        return false
+    }
+}
+
 // For a route that signs someone in from the app: there is no cookie to read or write, and the session
 // it opens goes back in the response instead of being kept.
 export function createSessionlessClient() {
@@ -40,11 +50,21 @@ export function createSessionlessClient() {
     })
 }
 
+// The caller's own browser or app, so a session the hub opens for them (the OAuth callback, the desktop
+// hand-off) is listed under it in "Where you're signed in" rather than as the server.
+async function requestUserAgent(): Promise<Record<string, string>> {
+    try {
+        return callerUserAgent(await headers())
+    } catch {
+        return {}
+    }
+}
+
 export async function createClient() {
-    const accessToken = await getRequestAccessToken()
+    const [accessToken, userAgent] = await Promise.all([getRequestAccessToken(), requestUserAgent()])
     if (accessToken) {
         return createTokenClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-            global: { headers: { Authorization: `${BEARER_PREFIX}${accessToken}` } },
+            global: { headers: { ...userAgent, Authorization: `${BEARER_PREFIX}${accessToken}` } },
             auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         })
     }
@@ -52,6 +72,7 @@ export async function createClient() {
     const cookieStore = await cookies()
 
     return createServerClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+        global: { headers: userAgent },
         cookies: {
             getAll() {
                 return cookieStore.getAll()

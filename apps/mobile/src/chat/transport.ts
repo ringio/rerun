@@ -1,3 +1,4 @@
+import { hubPath, mobileApi } from '@rerun/contracts'
 import { DefaultChatTransport, isTextUIPart, type HttpChatTransportInitOptions, type UIMessage, type UIMessageChunk } from 'ai'
 import { fetch as expoFetch } from 'expo/fetch'
 import type { RefObject } from 'react'
@@ -17,6 +18,8 @@ export type ChatLink = {
     runRef: RefObject<string | null>
     callerRef: RefObject<ChatCaller | null>
     onSessionRef: RefObject<(sessionId: string) => void>
+    // Told the run a send started, for what waits behind the run in flight to wait behind this one.
+    onRunRef?: RefObject<(runId: string) => void>
     // The message a stream let go on the way out left on screen, for the next replay to land on.
     resumeOntoRef: RefObject<string | null>
     // Set when the last reconnect could not reach the hub at all, for the hook to fall back on the transcript.
@@ -83,7 +86,10 @@ export function createChatTransport(link: ChatLink) {
         const sessionId = init?.method === 'POST' && !link.sessionRef.current ? link.endpoints.bornSessionOf(response as unknown as Response) : null
         const runId = response.headers.get('X-Run-Id')
         if (sessionId) link.onSessionRef.current(sessionId)
-        if (runId) link.runRef.current = runId
+        if (runId) {
+            link.runRef.current = runId
+            link.onRunRef?.current(runId)
+        }
         return response
     }) as unknown as typeof globalThis.fetch
 
@@ -92,7 +98,8 @@ export function createChatTransport(link: ChatLink) {
         headers,
         fetch: streamingFetch,
         // `queued` tells the hub the text waited behind a run: it retries the engine instead of dropping it.
-        prepareSendMessagesRequest: ({ messages, body }) => ({ body: { ...link.endpoints.sendBody(link.sessionRef.current, lastUserText(messages)), ...(body?.queued === true && { queued: true }) } }),
-        prepareReconnectToStreamRequest: () => ({ api: `${environment.apiUrl}/api/chat/resume?agentId=${encodeURIComponent(link.endpoints.agentId)}&runId=${encodeURIComponent(link.runRef.current ?? '')}`, headers: headers() }),
+        // `replaceFrom`: the message this one replaces in the engine, with everything after it (an edit, a reply asked again).
+        prepareSendMessagesRequest: ({ messages, body }) => ({ body: { ...link.endpoints.sendBody(link.sessionRef.current, lastUserText(messages)), ...(body?.queued === true && { queued: true }), ...(typeof body?.replaceFrom === 'string' && { replaceFrom: body.replaceFrom }) } }),
+        prepareReconnectToStreamRequest: () => ({ api: `${environment.apiUrl}${hubPath(mobileApi.resumeChat, {}, { agentId: link.endpoints.agentId, runId: link.runRef.current ?? '' })}`, headers: headers() }),
     })
 }

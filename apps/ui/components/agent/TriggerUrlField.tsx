@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { CheckIcon, CopyIcon, Loader2Icon, RotateCwIcon } from '@/lib/icons'
+import { triggerPath } from '@/lib/triggers/trigger-path'
+import { useSession } from '@/supabase/session/SessionProvider'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 
@@ -15,7 +17,7 @@ import { useEffect, useState } from 'react'
 // React reports as a hydration mismatch and repairs by throwing the subtree away. The origin is
 // picked up after mount instead, so both sides start from the same relative path.
 function useTriggerUrl(agentId: string, slug: string, token: string): string {
-    const path = `/api/t/${agentId}/${slug}/${token}`
+    const path = triggerPath(agentId, useSession().workspace?.id ?? 0, slug, token)
     const [origin, setOrigin] = useState('')
     useEffect(() => setOrigin(window.location.origin), [])
     return `${origin}${path}`
@@ -68,7 +70,7 @@ export function TriggerUrlField({ agentId, slug, token, rotating, onRotate, rota
             <div className="flex items-center gap-1.5">
                 <code className="flex h-8 min-w-0 flex-1 items-center truncate rounded-md border border-input bg-muted/40 px-3 font-mono text-xs">{url}</code>
                 <Button size="icon-sm" variant="outline" aria-label={t('copy')} onClick={copy}>
-                    {copied ? <CheckIcon className="size-3.5 text-emerald-500" /> : <CopyIcon className="size-3.5" />}
+                    {copied ? <CheckIcon className="size-3.5 text-success" /> : <CopyIcon className="size-3.5" />}
                 </Button>
                 <TooltipDisabledReason reason={rotateDisabledReason}>
                     <ConfirmDialog

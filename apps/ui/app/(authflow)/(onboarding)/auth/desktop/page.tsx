@@ -1,9 +1,11 @@
 import { isPkceChallenge } from '@/app/api/_services/desktop-auth.service'
-import { OnboardingDialog, OnboardingHeading } from '@/components/onboarding/OnboardingDialog'
+import { OnboardingHeading, OnboardingPage, OnboardingStepLayout } from '@/components/onboarding/OnboardingPage'
+import { LazyShowcase } from '@/components/onboarding/panels/LazyPanels'
 import { createClient } from '@/supabase/server'
 import { isDesktopShellChannel, type DesktopSignInProvider } from '@rerun/contracts'
 import { getTranslations } from 'next-intl/server'
 import { DesktopHandoff } from './DesktopHandoff'
+import { readSettledUser } from '@/lib/auth/two-step/gate'
 
 const STATE_PATTERN = /^[A-Za-z0-9_-]{16,128}$/
 
@@ -16,13 +18,13 @@ export default async function DesktopAuthPage({ searchParams }: { searchParams: 
     const t = await getTranslations('desktopShell.handoff')
     if (!isPkceChallenge(challenge) || !state || !STATE_PATTERN.test(state) || !isDesktopShellChannel(channel)) {
         return (
-            <OnboardingDialog stepKey="invalid">
-                <OnboardingHeading title={t('invalidTitle')} subtitle={t('invalidBody')} />
-            </OnboardingDialog>
+            <OnboardingPage stepKey="invalid" panel={<LazyShowcase />}>
+                <OnboardingStepLayout heading={<OnboardingHeading title={t('invalidTitle')} subtitle={t('invalidBody')} />} />
+            </OnboardingPage>
         )
     }
-    const { data } = await (await createClient()).auth.getUser()
-    const user = data.user && !data.user.is_anonymous ? data.user : null
+    const settled = await readSettledUser(await createClient())
+    const user = settled && !settled.is_anonymous ? settled : null
     const signInProvider: DesktopSignInProvider | null = provider === 'google' || provider === 'apple' ? provider : null
     return <DesktopHandoff challenge={challenge} state={state} channel={channel} provider={signInProvider} account={user ? (user.email ?? user.phone ?? '') : null} />
 }

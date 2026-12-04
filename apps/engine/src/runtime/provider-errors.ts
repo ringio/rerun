@@ -1,5 +1,5 @@
 import { APICallError, LoadAPIKeyError, RetryError } from 'ai'
-import { ANTHROPIC_KEY_NOT_SCOPED, CONTEXT_WINDOW, MODEL_NOT_IN_PLAN, OPENAI_API_CREDITS_USED_UP, PROVIDER_OVERLOADED, stripErrorPrefix, SUBSCRIPTION_LIMIT, type Provider } from '@rerun/contracts'
+import { ANTHROPIC_KEY_NOT_SCOPED, CHATGPT_SPEND_CAP, CHATGPT_WORKSPACE_CREDITS, CHATGPT_WORKSPACE_LIMIT, CONTEXT_WINDOW, MODEL_NOT_IN_PLAN, OPENAI_API_CREDITS_USED_UP, PROVIDER_OVERLOADED, stripErrorPrefix, SUBSCRIPTION_LIMIT, type Provider } from '@rerun/contracts'
 import { isRerunBudgetError, RERUN_BUDGET_ERROR_CODE } from './budget-latch.js'
 
 export const RUN_ERROR_CODES = {
@@ -94,6 +94,15 @@ export function unreachableEndpointError(baseUrl: string | undefined, error: unk
     return new CustomEndpointUnreachableError(hostOf(baseUrl), code)
 }
 
+// undici gave up waiting for a model: for its headers, or for the next piece of its body. The SDK
+// keeps undici's words in the message or in the cause ("Cannot connect to API: Headers Timeout Error").
+const FETCH_TIMED_OUT = /headers timeout|body timeout|UND_ERR_(?:HEADERS|BODY)_TIMEOUT/i
+
+export function isFetchTimeout(error: unknown): boolean {
+    const cause = RetryError.isInstance(error) ? error.lastError : error
+    return FETCH_TIMED_OUT.test(errorText(cause)) || FETCH_TIMED_OUT.test(errorText((cause as { cause?: unknown })?.cause))
+}
+
 function hostOf(baseUrl: string | undefined): string {
     if (!baseUrl) return 'its address'
     try {
@@ -138,17 +147,18 @@ function parseJson(text: string): unknown {
 
 // OpenRouter answers a refusal with its own "Provider returned error" and puts what the model provider
 // said in `error.metadata.raw`, often a JSON body of its own. The SDK's parsed `data` drops `metadata`,
-// so it is read from the raw response body.
+// so it is read from the raw response body. Mistral puts its `message` at the root of the body, where
+// the SDK does not look either.
 export function upstreamReason(error: unknown): string | null {
     if (!APICallError.isInstance(error) || !error.responseBody) return null
-    const body = parseJson(error.responseBody) as { error?: { message?: unknown; metadata?: { raw?: unknown } } } | null
+    const body = parseJson(error.responseBody) as { error?: { message?: unknown; metadata?: { raw?: unknown } }; message?: unknown } | null
     const raw = body?.error?.metadata?.raw
     if (typeof raw === 'string') {
         const nested = parseJson(raw) as { message?: unknown; error?: { message?: unknown } } | null
         const message = nested?.message ?? nested?.error?.message
         return typeof message === 'string' ? message : raw
     }
-    const message = body?.error?.message
+    const message = body?.error?.message ?? body?.message
     return typeof message === 'string' && message !== error.message ? message : null
 }
 
@@ -188,6 +198,23 @@ export function openAiCreditsError(provider: Provider, error: unknown): OpenAiCr
     if (providerErrorCodeOf(error) !== 'insufficient_quota' && !/no credits remaining/i.test(errorText(error))) return null
     const cause = RetryError.isInstance(error) ? error.lastError : error
     return new OpenAiCreditsError(stripErrorPrefix(errorMessageOf(cause)))
+}
+
+// A ChatGPT workspace, billed by a Codex sign-in, out of credits or at its spend cap. Stored under
+// the sentence the chat names ChatGPT by: Codex only says "workspace", which reads as Rerun's own.
+class ChatGptWorkspaceError extends Error {
+    constructor(reason: string) {
+        super(`${CHATGPT_WORKSPACE_LIMIT}: ${reason}`)
+        this.name = 'ChatGptWorkspaceError'
+    }
+}
+
+export function chatGptWorkspaceError(provider: Provider, error: unknown): ChatGptWorkspaceError | null {
+    if (provider !== 'codex') return null
+    const text = errorText(error)
+    if (!CHATGPT_WORKSPACE_CREDITS.test(text) && !CHATGPT_SPEND_CAP.test(text)) return null
+    const cause = RetryError.isInstance(error) ? error.lastError : error
+    return new ChatGptWorkspaceError(stripErrorPrefix(errorMessageOf(cause)))
 }
 
 function apiCallErrorCode(error: unknown): RunErrorCode | null {

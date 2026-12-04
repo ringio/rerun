@@ -30,7 +30,7 @@ function WorkspaceFileLink({ children, className, path }: WorkspaceFileLinkProps
     return (
         <button
             type="button"
-            className={cn('wrap-anywhere appearance-none text-left font-medium text-primary underline', className)}
+            className={cn('wrap-anywhere appearance-none text-start font-medium text-primary underline', className)}
             data-streamdown="link"
             title={t('openFile', { path })}
             onClick={() => openAgentFile(agentId, path)}
@@ -47,7 +47,7 @@ type MentionTokenProps = {
 }
 
 function MentionToken({ children, kind }: MentionTokenProps) {
-    return <span className={cn('font-medium', kind === 'agent' || kind === 'skill' ? MENTION_TOKEN_CLASSES[kind] : undefined)}>{children}</span>
+    return <span className={cn('font-medium', kind && Object.hasOwn(MENTION_TOKEN_CLASSES, kind) ? MENTION_TOKEN_CLASSES[kind as ComposerMention['kind']] : undefined)}>{children}</span>
 }
 
 type LinkTokenProps = {

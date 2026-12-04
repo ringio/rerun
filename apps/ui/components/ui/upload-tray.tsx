@@ -7,7 +7,8 @@ import type { UploadItem } from '@/hooks/useFileUploads'
 import { CheckIcon, ChevronDownIcon, RefreshCwIcon, XIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { Stripes } from '@rerun/ui/primitives'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useLocale, useTranslations } from 'next-intl'
 import { useId, useState } from 'react'
 
@@ -71,7 +72,7 @@ export function UploadTray({ items, totalProgress, onCancel, onRetry, onDismiss 
     const [expanded, setExpanded] = useState(false)
     // `null` = personne n'a touché au chevron, le tray suit la règle automatique.
     const [open, setOpen] = useState<boolean | null>(null)
-    const reduceMotion = useReducedMotion()
+    const reduceMotion = usePrefersReducedMotion()
     const listId = useId()
 
     if (items.length === 0) return null
@@ -96,8 +97,8 @@ export function UploadTray({ items, totalProgress, onCancel, onRetry, onDismiss 
             <div className="relative overflow-hidden">
                 <Stripes />
                 <div className="relative flex items-center gap-2 px-3 py-2">
-                    <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} aria-controls={listId} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-                        <ChevronDownIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out', !isOpen && '-rotate-90')} />
+                    <button type="button" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen} aria-controls={listId} className="flex min-w-0 flex-1 items-center gap-1.5 text-start">
+                        <ChevronDownIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-out', !isOpen && '-rotate-90 rtl:rotate-90')} />
                         <span className="min-w-0 flex-1 truncate text-xs font-medium">{heading}</span>
                     </button>
                     {!settled && (
@@ -136,7 +137,7 @@ export function UploadTray({ items, totalProgress, onCancel, onRetry, onDismiss 
                                 <UploadRow key={item.id} item={item} onCancel={onCancel} onRetry={onRetry} />
                             ))}
                             {hidden > 0 && (
-                                <button type="button" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-left text-[10px] text-muted-foreground transition-colors hover:text-foreground">
+                                <button type="button" onClick={() => setExpanded(true)} className="w-full px-3 py-1.5 text-start text-[10px] text-muted-foreground transition-colors hover:text-foreground">
                                     {t('more', { count: hidden })}
                                 </button>
                             )}

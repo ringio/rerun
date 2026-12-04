@@ -7,6 +7,12 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-schedules-'))
 process.env.RERUN_API_KEY = ''
 process.env.RERUN_HUB_BASE_URL = ''
 
+const computers = vi.hoisted(() => ({ views: [{ id: 'c1', handle: 'synology', name: 'Synology' }] as unknown[] }))
+vi.mock('../../remote/registry.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../remote/registry.js')>()),
+    listComputerViews: async () => computers.views,
+}))
+
 const fired = vi.hoisted(() => [] as { agentId: string; slug: string; opts: unknown }[])
 
 vi.mock('../../runtime/scheduler.js', async importOriginal => ({
@@ -49,6 +55,36 @@ async function patch(slug: string, body: Record<string, unknown>): Promise<Sched
 beforeAll(async () => {
     await mkdir(agentDir(id), { recursive: true })
     await writeAgentConfig(id, agentConfigSchema.parse({ name: 'schedules' }))
+})
+
+describe('the zone of a new schedule', () => {
+    it('takes the workspace time zone when none is given, and keeps its own otherwise', async () => {
+        await writeAgentConfig(id, agentConfigSchema.parse({ name: 'schedules', timezone: 'Asia/Kolkata' }))
+        await reloadAgent(id)
+        try {
+            expect((await create({ name: 'Zone default', body: 'Report', cron: '0 9 * * *' })).timezone).toBe('Asia/Kolkata')
+            expect((await create({ name: 'Zone own', body: 'Report', cron: '0 9 * * *', timezone: 'Europe/Paris' })).timezone).toBe('Europe/Paris')
+            expect((await patch('zone-own', { body: 'Report again' })).timezone).toBe('Europe/Paris')
+        } finally {
+            await send('DELETE', '/zone-default')
+            await send('DELETE', '/zone-own')
+            await writeAgentConfig(id, agentConfigSchema.parse({ name: 'schedules' }))
+            await reloadAgent(id)
+        }
+    })
+
+    it('leaves a routine written again under its name in its own zone', async () => {
+        await create({ name: 'Zone kept', body: 'Report', cron: '0 9 * * *' })
+        await writeAgentConfig(id, agentConfigSchema.parse({ name: 'schedules', timezone: 'Asia/Kolkata' }))
+        await reloadAgent(id)
+        try {
+            expect((await create({ name: 'Zone kept', body: 'Report v2', cron: '0 9 * * *' })).timezone).toBeNull()
+        } finally {
+            await send('DELETE', '/zone-kept')
+            await writeAgentConfig(id, agentConfigSchema.parse({ name: 'schedules' }))
+            await reloadAgent(id)
+        }
+    })
 })
 
 describe('creating a schedule', () => {
@@ -119,6 +155,23 @@ describe('PATCH a schedule', () => {
         expect(await (await send('GET', '/unpin-me')).json()).toMatchObject({ connectionId: null, provider: null, model: null })
     })
 
+    it('sets an effort of its own, keeps it when it is left out, and clears it with null', async () => {
+        await create({ name: 'Think hard', body: 'x', cron: '0 9 * * *', connectionId: 'cnx', provider: 'anthropic', model: 'claude-opus-4-8', effort: 'high' })
+        expect(await patch('think-hard', { body: 'y' })).toMatchObject({ effort: 'high', body: 'y' })
+        expect(await patch('think-hard', { effort: null })).toMatchObject({ effort: null })
+    })
+
+    it('refuses an effort on a script, and a level nobody offers', async () => {
+        expect((await send('POST', '', { name: 'Script effort', body: 'ls', cron: '0 9 * * *', kind: 'script', effort: 'high' })).status).toBe(400)
+        expect((await send('POST', '', { name: 'Odd effort', body: 'x', cron: '0 9 * * *', effort: 'enormous' })).status).toBe(400)
+    })
+
+    it('refuses an effort on a script it already has, and still takes null', async () => {
+        await create({ name: 'Nightly ls', body: 'ls', cron: '0 2 * * *', kind: 'script' })
+        expect((await send('PATCH', '/nightly-ls', { effort: 'high' })).status).toBe(400)
+        expect(await patch('nightly-ls', { effort: null })).toMatchObject({ effort: null })
+    })
+
     it('swaps the cron and the body', async () => {
         await create({ name: 'Retime me', body: 'old', cron: '0 9 * * *' })
         expect(await patch('retime-me', { cron: '30 18 * * 1-5', body: 'new' })).toMatchObject({ cron: '30 18 * * 1-5', body: 'new' })
@@ -157,6 +210,49 @@ describe('PATCH a schedule', () => {
     it('keeps the cron when a runAt is added', async () => {
         await create({ name: 'Both timings', body: 'x', cron: '0 9 * * *' })
         expect(await patch('both-timings', { runAt: '2030-01-01T09:00:00.000Z' })).toMatchObject({ cron: '0 9 * * *', runAt: '2030-01-01T09:00:00.000Z' })
+    })
+})
+
+describe('a schedule every N weeks', () => {
+    it('creates one, then goes back to every week', async () => {
+        const created = await create({ name: 'Fortnight', body: 'Report.', cron: '0 9 * * 1', timezone: 'Europe/Paris', everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(created).toMatchObject({ everyWeeks: 2, weeksFrom: '2026-12-14' })
+        expect(await patch('fortnight', { everyWeeks: 1 })).toMatchObject({ everyWeeks: null, weeksFrom: null })
+    })
+
+    it('refuses a cadence it cannot keep', async () => {
+        for (const body of [
+            { name: 'Bad zero', body: 'x', cron: '0 9 * * 1', everyWeeks: 0 },
+            { name: 'Bad many', body: 'x', cron: '0 9 * * 1', everyWeeks: 53 },
+            { name: 'Bad date', body: 'x', cron: '0 9 * * 1', everyWeeks: 2, weeksFrom: '2026-02-30' },
+            { name: 'Bad once', body: 'x', runAt: '2026-12-20T09:00:00.000Z', everyWeeks: 2 },
+        ]) {
+            expect((await send('POST', '', body)).status).toBe(400)
+        }
+        await create({ name: 'Once more', body: 'x', runAt: '2026-12-20T09:00:00.000Z' })
+        expect((await send('PATCH', '/once-more', { everyWeeks: 2 })).status).toBe(400)
+    })
+})
+
+describe('a script on a linked computer', () => {
+    const script = (runsOn: string) => ({ runsOn, folder: '', timeoutSec: 300, notify: 'failures' })
+
+    it('names its computer by #handle, name or id, and keeps the id', async () => {
+        const created = (await create({ name: 'Nas backup', body: 'python3 backup.py', cron: '0 2 * * *', kind: 'script', script: script('#synology') })) as Schedule & { script: { runsOn: string } }
+        expect(created.script.runsOn).toBe('c1')
+        expect(((await patch('nas-backup', { script: script('Synology') })) as Schedule & { script: { runsOn: string } }).script.runsOn).toBe('c1')
+    })
+
+    it('refuses a computer nobody linked', async () => {
+        expect((await send('POST', '', { name: 'Studio', body: 'python3 x.py', cron: '0 2 * * *', kind: 'script', script: script('#studio') })).status).toBe(400)
+    })
+
+    it('keeps a computer unlinked since, when the routine already ran there', async () => {
+        await create({ name: 'Old nas', body: 'python3 x.py', cron: '0 2 * * *', kind: 'script', script: script('c1') })
+        computers.views = []
+        expect((await send('PATCH', '/old-nas', { name: 'Old NAS', script: script('c1') })).status).toBe(200)
+        expect((await send('PATCH', '/old-nas', { script: script('#studio') })).status).toBe(400)
+        computers.views = [{ id: 'c1', handle: 'synology', name: 'Synology' }]
     })
 })
 

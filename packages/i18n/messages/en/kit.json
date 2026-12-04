@@ -17,8 +17,8 @@
         "chat.table.more": "Under a kanban column: how many more cards are not shown.",
         "chat.table.rating": "Accessible label of a 5-star rating.",
         "canvas.recenter": "Tooltip of the button that brings the board back to its default view.",
-        "consent.short": "Mobile cookie banner. <policy> wraps a link to the cookie policy page.",
-        "consent.long": "Desktop cookie banner. <policy> wraps a link to the cookie policy page.",
+        "consent.short": "Mobile cookie banner. <policy> wraps a link to the cookie policy page. {ads} is true where an advertising pixel (Meta) also loads.",
+        "consent.long": "Desktop cookie banner. <policy> wraps a link to the cookie policy page. {ads} is true where an advertising pixel (Meta) also loads.",
         "experts.wizard.step": "Small label above the title of each step of the profile wizard.",
         "experts.preview.hire": "Button on an expert's public profile to hire them.",
         "experts.card.status": "Label on a holographic profile card, followed by the profile type (Studio, Freelancer).",
@@ -74,7 +74,19 @@
         "isoGrid.status.restoring": "Status of a coworker while its paused workspace is being brought back.",
         "isoGrid.untitledBox": "Name shown on a Box (a group of coworkers on the board) that has no name.",
         "isoGrid.tileAria": "Screen reader label of a coworker block on the board. {name} is the coworker, {state} its status word, {toHandle} how many conversations wait on the user, {results} how many finished results are unread.",
-        "newAgent.appsPicker.categories": "Filter chips over a list of apps a coworker can use: the kind of app."
+        "newAgent.appsPicker.categories": "Filter chips over a list of apps a coworker can use: the kind of app.",
+        "tour.boxes.marketing": "Name of a Box (a group of coworkers for one part of a business) drawn on the board of the product tour. Short: it is written on the board.",
+        "tour.boxes.sales": "Name of a Box drawn on the board of the product tour. Short.",
+        "tour.boxes.ops": "Name of a Box drawn on the board of the product tour: operations, back office. Short.",
+        "tour.roles.headOfGrowth": "Job title under the name of an invented teammate (Théo) on a cursor badge of the product tour. Short.",
+        "tour.roles.accountExecutive": "Job title of an invented salesperson (Sofia) on a cursor badge of the product tour. Short.",
+        "tour.roles.operationsSpecialist": "Job title of an invented teammate (Noah) on a cursor badge of the product tour. Short.",
+        "experts.skills.agentDesign": "Skills an AI automation expert offers, picked in their marketplace profile. Keep technical terms (RAG, MCP, API, CRM) as they are.",
+        "forms.combobox.selected": "Heading of the group listing the options already picked.",
+        "forms.combobox.reorder": "Screen reader label of the handle that drags an option to change its order. {option} is the option.",
+        "forms.filter.search": "Placeholder of the search field of a filter. {label} is the name of the filter in lower case, such as 'status'.",
+        "primitives.intelligence": "Tooltip and screen reader label of the brain icon rating how capable an AI model is, on a scale of {max}. {tier} names the level: light, balanced, smart or smartest.",
+        "primitives.waveform.idle": "Screen reader label of a flat audio waveform while nothing is recorded."
     },
     "close": "Close",
     "chat": {
@@ -89,7 +101,10 @@
         },
         "alert": {
             "title": "Notification",
-            "markAsRead": "Mark as read"
+            "markAsRead": "Mark as read",
+            "heldTitle": "Message held",
+            "heldMessage": "This message reads as orders planted for the coworker, so it was not run. Read it above, and run it only if you trust who sent it.",
+            "runAnyway": "Run anyway"
         },
         "approval": {
             "title": "Approval required: {label}",
@@ -135,6 +150,7 @@
             "placeholder": "Paste the value",
             "whereToFind": "Where to find it",
             "storageNote": "Stored on your engine as a coworker variable. Never sent to the model.",
+            "vaultNote": "Saved in your workspace's Vault. Never sent to the model.",
             "skip": "Skip",
             "saving": "Saving…",
             "save": "Save"
@@ -180,8 +196,8 @@
         "acceptAll": "Accept all",
         "region": "Cookie consent",
         "title": "Cookies",
-        "short": "We use analytics cookies. <policy>Cookie policy</policy>",
-        "long": "We use analytics cookies to understand how Rerun is used. Cookies needed to sign you in, run the support chat and remember your preferences are always on. <policy>Cookie policy</policy>"
+        "short": "We use {ads, select, true {analytics and advertising cookies} other {analytics cookies}}. <policy>Cookie policy</policy>",
+        "long": "{ads, select, true {We use analytics and advertising cookies to understand how {brand} is used and to measure our ads.} other {We use analytics cookies to understand how {brand} is used.}} Cookies needed to sign you in, run the support chat and remember your preferences are always on. <policy>Cookie policy</policy>"
     },
     "experts": {
         "wizard": {
@@ -288,6 +304,24 @@
         },
         "preview": {
             "hire": "Hire"
+        },
+        "skills": {
+            "agentDesign": "Agent Design",
+            "workflowAutomation": "Workflow Automation",
+            "ragKnowledgeBases": "RAG & Knowledge Bases",
+            "integrationsApis": "Integrations & APIs",
+            "mcpServers": "MCP Servers",
+            "promptEngineering": "Prompt Engineering",
+            "dataPipelines": "Data Pipelines",
+            "chatbotsSupport": "Chatbots & Support",
+            "voiceAgents": "Voice Agents",
+            "leadGenOutreach": "Lead Gen & Outreach",
+            "crmAutomation": "CRM Automation",
+            "webScraping": "Web Scraping",
+            "ecommerceAutomation": "E-commerce Automation",
+            "analyticsReporting": "Analytics & Reporting",
+            "fineTuning": "Fine-tuning",
+            "noCodeAutomation": "No-code Automation"
         }
     },
     "foreman": {
@@ -304,7 +338,8 @@
         "tabs": {
             "assistant": "Ask",
             "tasks": "Tasks",
-            "routines": "Routines"
+            "routines": "Routines",
+            "card": "Card"
         },
         "periods": {
             "running": "Running",
@@ -340,7 +375,27 @@
         "search": "Type to search…",
         "noResults": "No results",
         "dropFile": "Drop your file here",
-        "remove": "Remove {item}"
+        "remove": "Remove {item}",
+        "colorPicker": {
+            "saturationBrightness": "Saturation and brightness",
+            "saturationBrightnessValue": "{saturation}% saturation, {brightness}% brightness",
+            "hue": "Hue",
+            "hex": "Hex color"
+        },
+        "combobox": {
+            "placeholder": "Select an option",
+            "placeholderMultiple": "Select options",
+            "search": "Search…",
+            "empty": "No results found",
+            "selected": "Selected",
+            "remove": "Remove {option}",
+            "reorder": "Reorder {option}"
+        },
+        "filter": {
+            "search": "Search {label}…",
+            "empty": "No match",
+            "clear": "Clear"
+        }
     },
     "primitives": {
         "loading": "Loading",
@@ -350,7 +405,14 @@
             "previous": "Previous {label}",
             "next": "Next {label}",
             "goTo": "Go to {label} {index}"
-        }
+        },
+        "intelligence": "Intelligence: {tier, select, light {Light} balanced {Balanced} smart {Smart} other {Smartest}} ({power} of {max})",
+        "waveform": {
+            "live": "Live audio waveform",
+            "processing": "Processing audio",
+            "idle": "Audio waveform idle"
+        },
+        "uploadProgress": "Upload progress"
     },
     "monitoring": {
         "metrics": {
@@ -472,6 +534,7 @@
     "newAgent": {
         "create": "Create {name}",
         "createCoworker": "Create coworker",
+        "createShort": "Create",
         "apps": "Apps",
         "pickedApps": "Apps: {apps}",
         "or": "Or",
@@ -561,5 +624,17 @@
         },
         "approve": "Approve",
         "edit": "Edit"
+    },
+    "tour": {
+        "boxes": {
+            "marketing": "Marketing",
+            "sales": "Sales",
+            "ops": "Ops"
+        },
+        "roles": {
+            "headOfGrowth": "Head of growth",
+            "accountExecutive": "Account executive",
+            "operationsSpecialist": "Operations specialist"
+        }
     }
 }

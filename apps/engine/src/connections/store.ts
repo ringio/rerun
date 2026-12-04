@@ -15,14 +15,19 @@ import { readEnvFile, serializeEnv, writeEnvFile } from '../lib/env-file.js'
 import { badRequest } from '../lib/errors.js'
 import { newId, nowIso } from '../lib/ids.js'
 import { forgetCredentialRejected } from './credential-rejections.js'
-import { connectionExists } from './loader.js'
+import { connectionExists, loadConnectionFromDisk } from './loader.js'
 import { withConnectionLock } from './lock.js'
 import { forgetCliModels } from './cli-models.js'
 import { forgetPlanLimits } from './plan-limits.js'
 import { forgetOpencodePlanLimitsAttempt } from './opencode-plan-limits.js'
+import { forgetClaudePlanLimitsAttempt } from './claude-plan-limits.js'
 import { forgetCustomCatalog } from './custom-catalog.js'
+import { forgetGrokTokenState, revokeGrokTokens } from './grok-token.js'
+import { forgetGrokPlanLimitsAttempt } from './grok-plan-limits.js'
+import { forgetGrokModelsAttempt } from './grok-models.js'
 import { getConnection, reloadConnection, unloadConnection } from './registry.js'
 import type { LoadedConnection } from './types.js'
+import { productText } from '../brand/brand.js'
 
 async function writeConfig(id: string, config: ConnectionConfig): Promise<void> {
     const target = connectionConfigPath(id)
@@ -58,10 +63,10 @@ export async function createConnection(input: CreateConnectionInput, id = newId(
 }
 
 export async function patchConnection(id: string, patch: UpdateConnectionInput): Promise<LoadedConnection> {
-    if (id === RERUN_CONNECTION_ID && patch.name !== undefined) throw badRequest('The Rerun connection cannot be renamed')
+    if (id === RERUN_CONNECTION_ID && patch.name !== undefined) throw badRequest(productText('The Rerun connection cannot be renamed'))
     // Rerun Balanced is the one model a box always has, so switching every model off can never
     // leave it with nothing to run on.
-    if (id === RERUN_CONNECTION_ID && patch.models && !patch.models.includes(RERUN_MODEL)) throw badRequest('Rerun Balanced cannot be switched off')
+    if (id === RERUN_CONNECTION_ID && patch.models && !patch.models.includes(RERUN_MODEL)) throw badRequest(productText('Rerun Balanced cannot be switched off'))
     return withConnectionLock(id, async () => {
         const current = await getConnection(id)
         const next = connectionConfigSchema.parse({ ...current.config, ...patch })
@@ -73,7 +78,7 @@ export async function patchConnection(id: string, patch: UpdateConnectionInput):
 }
 
 export async function updateConnectionKeys(id: string, { set, remove }: UpdateConnectionKeysInput): Promise<string[]> {
-    if (id === RERUN_CONNECTION_ID) throw badRequest('The Rerun connection is keyless')
+    if (id === RERUN_CONNECTION_ID) throw badRequest(productText('The Rerun connection is keyless'))
     return withConnectionLock(id, async () => {
         const path = connectionEnvPath(id)
         const next = await readEnvFile(path)
@@ -84,8 +89,12 @@ export async function updateConnectionKeys(id: string, { set, remove }: UpdateCo
         forgetPlanLimits(id)
         forgetCliModels(id)
         forgetOpencodePlanLimitsAttempt(id)
+        forgetClaudePlanLimitsAttempt(id)
         forgetCustomCatalog(id)
         forgetCredentialRejected(id)
+        forgetGrokTokenState(id)
+        forgetGrokPlanLimitsAttempt(id)
+        forgetGrokModelsAttempt(id)
         await reloadConnection(id)
         return Object.keys(next).sort()
     })
@@ -94,18 +103,36 @@ export async function updateConnectionKeys(id: string, { set, remove }: UpdateCo
 // Exported because a delete releases everything pointing at the connection before it removes it,
 // and detaching a fleet of agents only to refuse the delete afterwards would be worse than either.
 export function assertConnectionDeletable(id: string): void {
-    if (id === RERUN_CONNECTION_ID) throw badRequest('The Rerun connection cannot be deleted')
+    if (id === RERUN_CONNECTION_ID) throw badRequest(productText('The Rerun connection cannot be deleted'))
 }
 
+// A connection that cannot be read any more has nothing left to hand back.
+async function grokSignInOf(id: string): Promise<Record<string, string> | null> {
+    const connection = await loadConnectionFromDisk(id).catch(() => null)
+    return connection?.config.provider === 'grok' ? connection.env : null
+}
+
+// Read under the connection's lock: a refresh in flight writes its new lineage first, and that
+// lineage is the one handed back, never one already spent. The revocation itself is not waited for:
+// xAI out of reach must not hold the delete, nor the answer to whoever asked for it.
 export async function deleteConnection(id: string): Promise<void> {
     assertConnectionDeletable(id)
+    const grokSignIn = await withConnectionLock(id, async () => {
+        const signIn = await grokSignInOf(id)
+        await rm(connectionDir(id), { recursive: true, force: true })
+        return signIn
+    })
+    if (grokSignIn) void revokeGrokTokens(grokSignIn)
     unloadConnection(id)
     forgetPlanLimits(id)
     forgetCliModels(id)
     forgetOpencodePlanLimitsAttempt(id)
+    forgetClaudePlanLimitsAttempt(id)
     forgetCustomCatalog(id)
     forgetCredentialRejected(id)
-    await rm(connectionDir(id), { recursive: true, force: true })
+    forgetGrokTokenState(id)
+    forgetGrokPlanLimitsAttempt(id)
+    forgetGrokModelsAttempt(id)
 }
 
 // The keyless connection every box carries. Provisioned on boot rather than special-cased at read

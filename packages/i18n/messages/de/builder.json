@@ -1,5 +1,6 @@
 {
     "contextMenu": {
+        "newCoworker": "Neuer Coworker",
         "openChat": "Chat öffnen",
         "rename": "Umbenennen",
         "settings": "Einstellungen",
@@ -15,8 +16,8 @@
         "thisCoworker": "dieser Coworker"
     },
     "toolbar": {
-        "placementPrompt": "Tippe auf ein Feld, um {name} zu platzieren",
-        "placementPromptDefault": "Tippe auf ein Feld, um deinen Coworker zu platzieren",
+        "placementPrompt": "Platziere {name} in einer Box",
+        "placementPromptDefault": "Platziere deinen Coworker in einer Box",
         "placementProgress": "Coworker {current} von {total}",
         "newCoworker": "Neuer Coworker",
         "template": "Vorlage",
@@ -33,7 +34,12 @@
         "settingUpTemplate": "{title} wird eingerichtet…",
         "settingUpCoworker": "Dein Coworker wird eingerichtet…",
         "installTemplate": "Klicke, um {title} zu installieren",
-        "addBoxOnSide": "Box auf dieser Seite hinzufügen"
+        "addBoxOnSide": "Box auf dieser Seite hinzufügen",
+        "numberedBox": "{number} · {name}",
+        "keys": {
+            "wholeBoard": "Ganzes Board",
+            "noBox": "Keine Box {number}"
+        }
     },
     "discoveries": {
         "statusDigging": "Wir lernen {name} kennen",
@@ -117,6 +123,7 @@
         "createdInactive": "„{name}“ wurde erstellt, ist aber inaktiv",
         "createdInactiveHint": "Dein Plan hat keinen freien Coworker-Platz. Aktiviere ihn im Coworker-Panel.",
         "addFailed": "Coworker konnte nicht hinzugefügt werden",
+        "lookFailed": "Das Aussehen dieses Coworkers konnte nicht geändert werden",
         "duplicateFailed": "Coworker konnte nicht dupliziert werden",
         "importFailed": "Vorlage konnte nicht importiert werden",
         "importInterrupted": "Der Import wurde unterbrochen",
@@ -127,6 +134,9 @@
         "checkConnection": "Prüfe deine Verbindung und versuch es erneut.",
         "shareLinkGone": "Dieser Freigabelink ist nicht mehr verfügbar",
         "prepareBoxFailed": "Deine Box konnte nicht vorbereitet werden",
-        "startCoworkerFailed": "Dein Coworker konnte nicht gestartet werden"
+        "startCoworkerFailed": "Dein Coworker konnte nicht gestartet werden",
+        "placeOutsideBox": "Tippe auf ein freies Feld in einer Box",
+        "placeOnTakenSpot": "Dieses Feld ist belegt. Tippe auf ein freies.",
+        "placeInBox": "Tippe auf ein freies Feld in {box}"
     }
 }

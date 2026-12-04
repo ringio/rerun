@@ -1,11 +1,12 @@
 'use server'
 
-import { assertAgentInWorkspace, isAdminActor, requireLightSessionActor, visibleAgentIds } from '@/app/api/_auth/access'
+import { assertAgentInWorkspace, requireLightSessionActor, visibleAgentIds, type Actor } from '@/app/api/_auth/access'
 import { requireAdminContext, requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import type { Database } from '@/app/api/database.types'
 import { EMAIL_DELIVERY } from '@rerun/cloud/email'
-import { isPublishPolicy, isPublishedAccess, shownPolicy, type PublishPolicy } from '@/lib/published/access'
+import { effectivePolicy, isPublishPolicy, isPublishedAccess, type PublishPolicy } from '@/lib/published/access'
 import {
+    assertPublishedLinkInReach,
     closePublicLinks,
     countPublicLinks,
     dismissAccessRequest,
@@ -17,21 +18,24 @@ import {
     updatePublishedAccess,
     type AccessChange,
 } from '@/lib/services/publish'
+import { auditByOfCaller } from '@/app/api/_services/audit.service'
 import { publishWithThumbnail } from '@/lib/services/publish-thumbnail'
+import { getPageData, updatePageData, type PageData } from '@/lib/services/published-data'
+import type { DataGrant } from '@/lib/published/data-grants'
 import type { PublishedFile } from '@/lib/services/types'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { failure, failureOf, refusalOf, type ActionRefusal } from '@/lib/i18n/action-error'
 import type { ActionResult } from './space.actions'
+import { requireFeatureContext } from '@/lib/workspace/features.server'
 
-// A link is the coworker's that published it: reaching the link by its slug takes reaching that
-// coworker's Box, the way the coworker's Published tab does. An admin reaches them all.
-async function reachablePublishedWorkspaceId(slug: string): Promise<number> {
+async function reachablePublishedLink(slug: string): Promise<{ workspaceId: number; actor: Actor }> {
     const actor = await requireLightSessionActor()
-    if (isAdminActor(actor)) return actor.workspaceId
-    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'published_files', ['agent_id'] as const, { workspace_id: actor.workspaceId, slug })
-    if (data) await assertAgentInWorkspace(data.agent_id, 'use', actor)
-    return actor.workspaceId
+    await assertPublishedLinkInReach(actor, slug)
+    return { workspaceId: actor.workspaceId, actor }
+}
+
+async function reachablePublishedWorkspaceId(slug: string): Promise<number> {
+    return (await reachablePublishedLink(slug)).workspaceId
 }
 
 // Files an agent has published (see lib/services/publish.ts). Read by the Files tab
@@ -39,8 +43,9 @@ async function reachablePublishedWorkspaceId(slug: string): Promise<number> {
 // coworker's Published tab.
 export async function listPublishedAction(agentId: string): Promise<PublishedFile[]> {
     try {
-        await assertAgentInWorkspace(agentId)
-        const { files } = await listPublished(agentId)
+        await requireFeatureContext('publish')
+        const agent = await assertAgentInWorkspace(agentId)
+        const { files } = await listPublished(agent.id)
         return files
     } catch {
         return []
@@ -49,6 +54,7 @@ export async function listPublishedAction(agentId: string): Promise<PublishedFil
 
 export async function listWorkspacePublishedAction(): Promise<PublishedFile[]> {
     try {
+        await requireFeatureContext('publish')
         const actor = await requireLightSessionActor()
         return await listWorkspacePublished(actor.workspaceId, await visibleAgentIds(actor))
     } catch {
@@ -68,8 +74,9 @@ export async function getPublishedAction(slug: string): Promise<PublishedFile | 
 // gives a new link, and the share dialog opens right after to change it.
 export async function publishFileAction(agentId: string, path: string): Promise<{ success: boolean; url?: string; slug?: string } & Partial<ActionRefusal>> {
     try {
-        await assertAgentInWorkspace(agentId)
-        const result = await publishWithThumbnail(agentId, path)
+        await requireFeatureContext('publish')
+        const agent = await assertAgentInWorkspace(agentId)
+        const result = await publishWithThumbnail(agent.id, path, undefined, { audit: auditByOfCaller(undefined) })
         return { success: true, url: result.url, slug: result.slug }
     } catch (err) {
         return { success: false, ...refusalOf(err, 'publishFailed') }
@@ -79,8 +86,9 @@ export async function publishFileAction(agentId: string, path: string): Promise<
 // Revoke a published file by its slug: deletes the copy and makes its URL stop working.
 export async function unpublishFileAction(agentId: string, slug: string): Promise<{ success: boolean } & Partial<ActionRefusal>> {
     try {
-        await assertAgentInWorkspace(agentId)
-        await unpublishFile(agentId, { slug })
+        await requireFeatureContext('publish')
+        const agent = await assertAgentInWorkspace(agentId)
+        await unpublishFile(agent.id, { slug }, auditByOfCaller(undefined))
         return { success: true }
     } catch (err) {
         return { success: false, ...refusalOf(err, 'unpublishFailed') }
@@ -89,7 +97,8 @@ export async function unpublishFileAction(agentId: string, slug: string): Promis
 
 export async function unpublishLinkAction(slug: string): Promise<ActionResult> {
     try {
-        await unpublishInWorkspace(await reachablePublishedWorkspaceId(slug), slug)
+        await requireFeatureContext('publish')
+        await unpublishInWorkspace(await reachablePublishedWorkspaceId(slug), slug, auditByOfCaller(undefined))
         return { ok: true }
     } catch (err) {
         return failureOf(err, 'unpublishFailed')
@@ -98,6 +107,7 @@ export async function unpublishLinkAction(slug: string): Promise<ActionResult> {
 
 export async function updatePublishedAccessAction(slug: string, change: AccessChange): Promise<ActionResult<{ file: PublishedFile }>> {
     try {
+        await requireFeatureContext('publish')
         if (!isPublishedAccess(change.access)) return failure('unknownAccess')
         if (change.access === 'invited' && !EMAIL_DELIVERY) return failure('noEmailForInvites')
         const file = await updatePublishedAccess(await reachablePublishedWorkspaceId(slug), slug, change)
@@ -107,8 +117,30 @@ export async function updatePublishedAccessAction(slug: string, change: AccessCh
     }
 }
 
+// The tables a page reads live, and the others of the machine the person may open to it.
+export async function getPublishedDataAction(slug: string): Promise<ActionResult<{ data: PageData }>> {
+    try {
+        await requireFeatureContext('publish')
+        const { workspaceId, actor } = await reachablePublishedLink(slug)
+        return { ok: true, data: await getPageData(workspaceId, slug, await visibleAgentIds(actor)) }
+    } catch (err) {
+        return failureOf(err, 'workspaceMachineUnreachable')
+    }
+}
+
+export async function updatePublishedDataAction(slug: string, grants: DataGrant[]): Promise<ActionResult<{ data: PageData }>> {
+    try {
+        await requireFeatureContext('publish')
+        const { workspaceId, actor } = await reachablePublishedLink(slug)
+        return { ok: true, data: await updatePageData(workspaceId, slug, grants, await visibleAgentIds(actor)) }
+    } catch (err) {
+        return failureOf(err, 'updateLinkFailed')
+    }
+}
+
 export async function dismissAccessRequestAction(slug: string): Promise<ActionResult> {
     try {
+        await requireFeatureContext('publish')
         await dismissAccessRequest(await reachablePublishedWorkspaceId(slug), slug)
         return { ok: true }
     } catch (err) {
@@ -125,7 +157,7 @@ export async function getPublishSettingsAction(): Promise<PublishSettings | null
             selectMaybeSingle(supabase, 'workspaces', ['publish_policy'] as const, { id: workspace.id }),
             countPublicLinks(workspace.id),
         ])
-        return { policy: shownPolicy(data?.publish_policy), publicLinks, invitesAvailable: EMAIL_DELIVERY }
+        return { policy: effectivePolicy(data?.publish_policy), publicLinks, invitesAvailable: EMAIL_DELIVERY }
     } catch {
         return null
     }
@@ -134,6 +166,7 @@ export async function getPublishSettingsAction(): Promise<PublishSettings | null
 // An admin's to change. "Nothing goes public" closes the links already public on the way.
 export async function updatePublishPolicyAction(policy: PublishPolicy): Promise<ActionResult<{ closed: number }>> {
     try {
+        await requireFeatureContext('publish')
         if (!isPublishPolicy(policy)) return failure('unknownPolicy')
         const { workspace, supabase } = await requireAdminContext('adminOnlyPublishing')
         const { error } = await supabase

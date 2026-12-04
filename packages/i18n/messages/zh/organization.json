@@ -1,0 +1,855 @@
+{
+    "nav": {
+        "label": "组织",
+        "workspaces": "工作区",
+        "access": "访问权限",
+        "models": "模型",
+        "credit": "积分",
+        "team": "团队",
+        "brand": "品牌",
+        "domains": "域名",
+        "api": "API",
+        "back": "返回应用",
+        "reserve": "{amount} <hint>储备积分</hint>",
+        "account": "您的账号",
+        "switch": "{name}，切换工作区",
+        "alerts": "{count, plural, other {# 项需要您处理}}",
+        "billing": "账单",
+        "offer": "白标"
+    },
+    "suspended": {
+        "title": "此组织已被暂停",
+        "description": "其工作区已停止。只有所有者仍可付款和撤销 API 密钥。"
+    },
+    "blocked": {
+        "suspended": "此组织已被暂停",
+        "ownerOnly": "只有所有者可以执行此操作"
+    },
+    "roles": {
+        "owner": "所有者",
+        "admin": "管理员",
+        "member": "成员"
+    },
+    "status": {
+        "active": "已上线",
+        "archived": "已归档",
+        "archiving": "归档中",
+        "restoring": "恢复中",
+        "provisioning": "设置中",
+        "outOfCredit": "积分不足",
+        "suspended": "已暂停",
+        "waitingAdmin": "等待其管理员"
+    },
+    "workspaces": {
+        "title": "工作区",
+        "count": "{count} / {max}",
+        "new": "新建工作区",
+        "limitReached": "{max, plural, other {您的组织最多可有 # 个工作区}}",
+        "search": "搜索工作区",
+        "noMatch": "没有符合“{query}”的工作区",
+        "showMore": "显示更多",
+        "board": "{count, plural, other {{name} 的看板，# 位同事}}",
+        "credit": "{count, plural, other {{amount} 积分，{runway}}}",
+        "unnamed": "未命名工作区",
+        "ownAi": "自有 AI · 未分配积分"
+    },
+    "create": {
+        "title": "新建工作区",
+        "question": "为谁创建？",
+        "close": "关闭",
+        "logo": "上传标志",
+        "name": "客户",
+        "namePlaceholder": "Acme",
+        "nameTooLong": "最多 {max} 个字符",
+        "email": "其管理员",
+        "emailPlaceholder": "you@company.com",
+        "emailInvalid": "请输入有效的邮箱地址",
+        "logoTooLarge": "此图片超过 8 MB",
+        "credit": "初始积分",
+        "noCredit": "无",
+        "submit": "创建并邀请",
+        "mailTo": "收件人：{email}",
+        "mailTitle": "邀请邮件",
+        "done": {
+            "title": "{name} 已就绪。",
+            "description": "邀请已发送至 {email}。此链接同样有效：",
+            "sent": "邀请已发送至 {email}。",
+            "copyLink": "复制邀请链接",
+            "creditFailed": "无法添加积分。请在工作区中添加。",
+            "open": "查看工作区"
+        },
+        "addPlace": {
+            "title": "您正在使用 {count, plural, other {# 个工作区}}",
+            "description": "现在添加一个：今天按比例收费，所有工作区都按新总数的价格计费。",
+            "add": "添加一个工作区，每月多付 {amount}"
+        },
+        "noCreditHint": "无：他们的同事使用自己的 Claude 或 ChatGPT 运行。"
+    },
+    "detail": {
+        "open": "打开",
+        "more": "更多",
+        "notReady": "此工作区尚未就绪",
+        "archived": "请先恢复此工作区",
+        "people": "人员",
+        "usage": "用量",
+        "status": "状态",
+        "machine": "机器",
+        "admin": "管理员",
+        "noAdmin": "暂无",
+        "paused": "同事已暂停",
+        "noCredit": "还没有积分",
+        "unspent": "尚未消费",
+        "daysLeft": "{days, plural, =0 {剩余不到一天} other {约剩 # 天}}",
+        "ownAi": "未分配积分：他们的同事使用自己的 AI 运行。"
+    },
+    "people": {
+        "you": "您",
+        "unknown": "未知用户",
+        "invite": "邀请",
+        "role": "{name} 的角色",
+        "remove": "移除 {name}",
+        "pending": "已邀请",
+        "revoke": "取消对 {email} 的邀请",
+        "lastAdmin": "工作区至少保留一名管理员",
+        "lastOwner": "组织至少保留一名所有者",
+        "self": "需由其他所有者更改您的角色",
+        "empty": "还没有人加入",
+        "removeConfirm": {
+            "title": "移除 {name}？",
+            "workspace": "对方将失去此工作区的访问权限。",
+            "team": "对方将失去此控制台和所有工作区的访问权限。",
+            "confirm": "移除"
+        },
+        "revokeConfirm": {
+            "title": "取消邀请？",
+            "description": "发给 {email} 的链接将失效。",
+            "confirm": "取消邀请",
+            "keep": "保留"
+        },
+        "resent": "已向 {email} 发送邀请",
+        "linkCopied": "链接已复制"
+    },
+    "invite": {
+        "workspaceTitle": "邀请加入 {name}",
+        "description": "对方将通过邮件收到邀请。",
+        "email": "邮箱",
+        "emailPlaceholder": "you@company.com",
+        "role": "角色",
+        "submit": "发送邀请",
+        "linkHint": "请把此链接发给 {email}。",
+        "copyLink": "复制邀请链接",
+        "done": "完成",
+        "roles": {
+            "workspaceAdmin": "管理工作区及其成员",
+            "workspaceMember": "与同事一起工作"
+        },
+        "teamPlaceholder": "colleague@company.com"
+    },
+    "usage": {
+        "empty": "还没有消费"
+    },
+    "machine": {
+        "states": {
+            "running": "运行中",
+            "stopped": "已停止",
+            "error": "错误",
+            "archiving": "归档中",
+            "archived": "已归档",
+            "restoring": "恢复中",
+            "none": "未启动"
+        },
+        "notStarted": "首位同事加入时启动",
+        "restart": "重启",
+        "restartConfirm": {
+            "title": "重启机器？",
+            "description": "同事将暂停当前工作约一分钟。",
+            "confirm": "重启"
+        },
+        "restarting": "机器正在重启",
+        "summary": "{state}，磁盘 {percent}%"
+    },
+    "danger": {
+        "archive": "归档",
+        "archiveConfirm": {
+            "title": "归档 {name}？",
+            "description": "其成员将失去访问权限，同事将停止，直到您恢复。",
+            "confirm": "归档"
+        },
+        "restore": "恢复",
+        "delete": "删除",
+        "deleteConfirm": {
+            "title": "删除此工作区？",
+            "description": "其同事、文件和对话将被永久清除。您给它且尚未用完的积分会回到您的储备。",
+            "confirm": "删除"
+        },
+        "busy": "请等待完成",
+        "deleted": "{name} 已删除"
+    },
+    "credit": {
+        "title": "积分",
+        "reserve": "储备",
+        "add": "添加积分",
+        "takeBack": "收回",
+        "reserveEmpty": "储备为空",
+        "workspaceEmpty": "此工作区没有剩余积分",
+        "nothingToTakeBack": "没有工作区有剩余积分",
+        "noWorkspace": "请先创建工作区",
+        "history": "历史",
+        "loadMore": "显示更多",
+        "kinds": {
+            "purchase": "已购积分",
+            "adjustment": "调整",
+            "allocation": "已添加到 {workspace}",
+            "take_back": "已从 {workspace} 收回"
+        },
+        "deletedWorkspace": "已删除的工作区",
+        "reversed": "未成功",
+        "reversal": "已退回储备",
+        "empty": {
+            "title": "还没有变动",
+            "description": "您购买、分配和收回的积分会显示在这里。"
+        },
+        "dialog": {
+            "allocateTitle": "添加积分",
+            "allocateDescription": "从您的储备到工作区。",
+            "takeBackTitle": "收回积分",
+            "takeBackDescription": "从工作区回到您的储备。",
+            "workspace": "工作区",
+            "workspacePlaceholder": "选择工作区",
+            "workspaceSearch": "搜索工作区",
+            "amount": "积分",
+            "reserve": "储备",
+            "change": "{before} → {after}",
+            "tooMuchReserve": "您的储备有 {count, plural, other {# 积分}}",
+            "tooMuchWorkspace": "可收回 {count, plural, other {# 积分}}",
+            "allocate": "添加 {count, plural, =0 {积分} other {# 积分}}",
+            "takeBack": "收回 {count, plural, =0 {积分} other {# 积分}}"
+        },
+        "tookLess": "{count, plural, =0 {没有可收回的积分} other {仅有 # 积分可收回}}",
+        "withClients": "客户持有",
+        "inReserve": "储备 {amount}",
+        "leftInReserve": "储备剩余 {amount}",
+        "becomes": "→ {amount}",
+        "amountLabel": "要添加的积分",
+        "more": "更多",
+        "columns": {
+            "workspace": "工作区",
+            "lasts": "可用时长",
+            "has": "现有",
+            "give": "分配",
+            "then": "之后"
+        },
+        "hasAndLasts": "{amount}，{runway}",
+        "give": "给 {name} 的积分",
+        "giveAll": "{count, plural, other {分配 # 积分}}",
+        "clear": "清除",
+        "tooMuch": "超出储备",
+        "notGiven": "{count, plural, other {# 个工作区未收到积分}}",
+        "buy": {
+            "action": "购买积分",
+            "title": "购买积分",
+            "description": "积分先进入您的储备，再由您分配。",
+            "credits": "{count, plural, other {# 积分}}",
+            "other": "其他",
+            "from": "{price} 起",
+            "amountLabel": "金额（美元）",
+            "goesToReserve": "进入您的储备",
+            "dueToday": "今日应付（税前）",
+            "footnote": "一次性付款。积分永不过期。",
+            "cancel": "取消",
+            "pay": "在 Stripe 上支付 {price}",
+            "atLeast": "至少 {price}",
+            "atMost": "最多 {price}",
+            "emptyTitle": "您的储备为空",
+            "emptyBody": "购买积分，然后分配给您的工作区。",
+            "first": "请先购买积分",
+            "forWorkspace": "您的储备为空。购买积分后即可分配给 {workspace}。",
+            "addedTitle": "积分已加入您的储备",
+            "addedBody": "{count, plural, other {# 积分可供分配。}}"
+        }
+    },
+    "team": {
+        "title": "团队",
+        "hint": "客户看不到他们",
+        "invited": "已邀请",
+        "members": "成员"
+    },
+    "brand": {
+        "title": "品牌",
+        "name": "名称",
+        "nameInvalid": "1 到 40 个字符，不含 {list}",
+        "icon": "图标",
+        "iconHint": "正方形，512 px 或更大，自带背景。",
+        "iconUpload": "上传图标",
+        "iconReplace": "替换",
+        "iconProblems": {
+            "type": "请使用 PNG、JPEG 或 WebP 图片",
+            "notSquare": "此图片为 {width} × {height} px：必须是正方形",
+            "tooSmall": "此图片宽 {width} px：需要 512 px 或更大",
+            "tooLarge": "此图片超过 8 MB",
+            "unreadable": "无法读取此图片"
+        },
+        "color": "颜色",
+        "colorPicker": "选择颜色",
+        "colorClear": "无颜色",
+        "colorHint": "已调整以保证可读。不设置时，应用为黑白。",
+        "colorInvalid": "请使用十六进制颜色，例如 #1668E3",
+        "guarded": "此颜色已表示{status, select, error {错误} waiting {同事在等待回复} other {同事正在工作}}，因此只用于聊天气泡。",
+        "support": "支持邮箱",
+        "supportPlaceholder": "support@company.com",
+        "supportHint": "您的客户求助时联系的地址。",
+        "emailInvalid": "请输入有效的邮箱地址",
+        "docs": "帮助中心",
+        "terms": "条款",
+        "privacy": "隐私政策",
+        "paymentPage": "付款页面",
+        "paymentPageHint": "您的 Stripe 客户门户，或客户付款的任意页面。",
+        "urlInvalid": "请使用完整地址，以 https:// 开头",
+        "unsaved": "有未保存的更改",
+        "discard": "放弃",
+        "leave": {
+            "title": "不保存就离开？",
+            "description": "您对品牌的更改将丢失。",
+            "confirm": "离开",
+            "stay": "留下"
+        },
+        "identity": "标识",
+        "contact": "联系方式",
+        "legal": "法律",
+        "billing": "账单",
+        "compare": {
+            "light": "浅色",
+            "dark": "深色",
+            "handle": "移动浅色与深色主题之间的分隔线",
+            "handleValue": "浅色 {light}%,深色 {dark}%"
+        }
+    },
+    "domains": {
+        "title": "域名",
+        "copyAddress": "复制地址",
+        "add": "添加域名",
+        "status": {
+            "active": "已上线"
+        },
+        "record": {
+            "type": "类型",
+            "priority": "优先级 {priority}",
+            "name": "名称",
+            "value": "值",
+            "copyName": "复制名称",
+            "copyValue": "复制值"
+        },
+        "checkedAt": "上次检查：{time}",
+        "check": "立即检查",
+        "remove": "移除",
+        "removeConfirm": {
+            "title": "移除 {hostname}？",
+            "description": "您的客户将无法再从那里登录。默认地址仍可使用。",
+            "confirm": "移除"
+        },
+        "dialog": {
+            "title": "添加域名",
+            "description": "您所拥有域名的子域名。",
+            "hostname": "域名",
+            "invalid": "请输入域名，例如 app.acme.com",
+            "apex": "请使用子域名，例如 app.{hostname}",
+            "submit": "添加域名"
+        },
+        "problems": {
+            "noRecord": "还没有记录指向这里。",
+            "elsewhere": "此域名指向了别处。",
+            "noToken": "缺少 TXT 记录。",
+            "taken": "其他人已先验证了此域名。",
+            "lookupFailed": "此域名的 DNS 没有响应。我们会再试一次。"
+        },
+        "signInAt": "您的客户登录地址",
+        "moving": "正在迁移到 {hostname}",
+        "lost": "{hostname} 已不再指向这里",
+        "included": "已包含",
+        "alsoAnswers": "其他可用地址",
+        "more": "{hostname} 的更多信息",
+        "steps": {
+            "records": "在您购买域名的地方添加这些记录",
+            "seen": "我们检测到它指向这里",
+            "https": "可通过 HTTPS 打开"
+        },
+        "email": {
+            "title": "邮件",
+            "add": "使用您的域名",
+            "shared": "共享地址",
+            "own": "您的域名",
+            "unavailable": "此处不支持发件域名。",
+            "moving": "从 {domain} 发送",
+            "steps": {
+                "verified": "您的邮件从 {address} 发出"
+            },
+            "removeDescription": "您的邮件将重新从共享地址发出。",
+            "problems": {
+                "records": "记录尚未生效或不正确。请检查后重试。",
+                "removed": "此域名已不再设置为发件域名。请移除后重新添加。"
+            },
+            "dialog": {
+                "title": "从您的域名发送邮件",
+                "description": "您的客户将从此域名收到登录验证码、邀请和提醒。",
+                "domain": "域名",
+                "invalid": "请输入域名，例如 mail.acme.com",
+                "apex": "请使用子域名，例如 mail.{hostname}",
+                "submit": "添加域名"
+            }
+        }
+    },
+    "api": {
+        "title": "API",
+        "hint": "通过代码管理您客户的工作区",
+        "reference": "API 参考",
+        "connect": {
+            "title": "连接",
+            "rest": "REST API",
+            "mcp": "MCP 服务器",
+            "claudeCode": "Claude Code",
+            "curl": "第一个请求",
+            "copyRest": "复制 REST API 地址",
+            "copyMcp": "复制 MCP 服务器地址",
+            "copyClaudeCode": "复制 Claude Code 命令",
+            "copyCurl": "复制 curl 命令"
+        },
+        "keys": {
+            "title": "密钥",
+            "create": "创建密钥",
+            "empty": "还没有密钥。创建一个即可调用 API。",
+            "access": {
+                "read": "只读",
+                "write": "读写"
+            },
+            "createdBy": "创建者：{email}",
+            "lastUsed": "使用于 {time}",
+            "neverUsed": "从未使用",
+            "expires": "{date} 到期",
+            "noExpiry": "永不过期",
+            "revoke": "撤销 {name}",
+            "revokeConfirm": {
+                "title": "撤销 {name}？",
+                "description": "所有使用此密钥调用 API 的程序都会立即停止工作。",
+                "confirm": "撤销"
+            }
+        },
+        "dialog": {
+            "title": "创建密钥",
+            "description": "用于脚本、集成或 AI 智能体",
+            "name": "名称",
+            "namePlaceholder": "Zapier、后端、Claude…",
+            "access": "权限",
+            "read": {
+                "label": "只读",
+                "summary": "列出和读取"
+            },
+            "write": {
+                "label": "读写",
+                "summary": "还可以创建、修改和删除"
+            },
+            "expiry": "到期",
+            "never": "永不",
+            "days": "{days, plural, other {# 天后}}",
+            "submit": "创建密钥",
+            "created": {
+                "title": "复制您的密钥",
+                "description": "它不会再次显示",
+                "warning": "请立即将其保存到安全的地方。关闭此窗口后，任何人都无法再读取它。",
+                "key": "密钥",
+                "copyKey": "复制密钥",
+                "claudeCode": "Claude Code",
+                "copyClaudeCode": "复制 Claude Code 命令",
+                "done": "完成"
+            }
+        }
+    },
+    "failed": {
+        "title": "无法加载此页面",
+        "retry": "重试"
+    },
+    "missing": {
+        "title": "未找到工作区",
+        "description": "它已被删除，或属于其他人。",
+        "back": "所有工作区"
+    },
+    "join": {
+        "metaTitle": "团队邀请",
+        "title": "您被邀请加入 {organization} 的团队",
+        "signIn": "请使用 {email} 登录或创建账户以加入。",
+        "expired": "此邀请已过期。请让团队所有者重新发送。",
+        "failed": "无法加入团队"
+    },
+    "runway": {
+        "empty": "已用完",
+        "unused": "未使用",
+        "days": "{days, plural, other {# 天}}",
+        "long": "99+ 天",
+        "ownAi": "自有 AI"
+    },
+    "alerts": {
+        "outOfCredit": "积分不足，同事已暂停",
+        "machine": "机器需要检查",
+        "disk": "磁盘已用 {percent}%",
+        "invite": "等待 {email}",
+        "inviteExpired": "对 {email} 的邀请已过期",
+        "lowCredit": "{days, plural, =0 {积分不够用一天} other {积分还够用 # 天}}",
+        "actions": {
+            "addCredit": "添加积分",
+            "seeMachine": "查看机器",
+            "resend": "重发邀请"
+        }
+    },
+    "firstVisit": {
+        "title": "{name} 即将开放。",
+        "done": "已完成",
+        "start": "开始",
+        "optional": "可选",
+        "steps": {
+            "brand": "设置您的品牌",
+            "domain": "连接您的域名",
+            "emailDomain": "从您的域名发送邮件",
+            "workspace": "创建您的首个工作区",
+            "team": "邀请您的团队"
+        }
+    },
+    "setup": {
+        "title": "上线",
+        "progress": "{done} / {total}",
+        "done": "已完成",
+        "created": "工作区已创建",
+        "credit": "已添加 {amount} 积分",
+        "creditMissing": "添加积分",
+        "adminJoins": "{email} 加入",
+        "adminExpired": "对 {email} 的邀请已过期",
+        "adminJoined": "其管理员已加入",
+        "adminMissing": "其管理员加入",
+        "coworker": "聘用首位同事",
+        "copyLink": "复制链接",
+        "resend": "重发",
+        "invite": "邀请"
+    },
+    "preview": {
+        "titles": {
+            "app": "应用预览",
+            "auth": "登录页面预览"
+        },
+        "admin": "管理员",
+        "search": "搜索",
+        "inbox": "收件箱",
+        "chief": "Chief of Staff",
+        "credits": "积分",
+        "creditsLeft": "剩余 {amount}",
+        "tier": "均衡",
+        "composer": "发送消息...",
+        "attach": "添加文件",
+        "ask": "找出里昂的 100 家网页设计公司，放入 `leads`，并告诉我有哪些突出之处。格式参照 https://example.com/report",
+        "tool": "正在搜索网页",
+        "toolSummary": "已读取 40 个网页",
+        "answer": "我找到了**里昂的 100 家网页设计公司**，全部都有公开的联系邮箱。\n\n- 38 家不足 10 人\n- 7 家目前正在招聘",
+        "question": "我应该先联系谁？",
+        "optionSmall": "38 个小团队",
+        "optionHiring": "7 家正在招聘的公司",
+        "lines": {
+            "chief": "早间例行查看已完成。",
+            "nova": "草稿已就绪：900 字，三个部分。",
+            "ledger": "十月发票",
+            "pulse": "批准里昂的潜在客户",
+            "echo": "同步 CRM",
+            "vega": "本周有四位新的潜在客户。"
+        },
+        "signIn": "登录 {name}"
+    },
+    "start": {
+        "title": "白标",
+        "close": "关闭",
+        "question": "开通您的组织",
+        "lead": "以您自己的品牌向客户转售 AI 同事。",
+        "name": "组织名称",
+        "namePlaceholder": "Nordlys Studio",
+        "nameInvalid": "请使用 1 至 {max} 个字符，不含 '{' '}' < > # 或 |。",
+        "slug": "地址",
+        "slugHelper": "之后可连接您自己的域名。",
+        "slugStates": {
+            "available": "可用",
+            "taken": "已被占用",
+            "reserved": "此地址已被保留",
+            "invalid": "3 至 40 个小写字母、数字和单个短横线"
+        },
+        "workspaces": "客户工作区",
+        "workspacesValue": "{count, plural, other {# 个工作区}}",
+        "fewer": "减少一个工作区",
+        "more": "增加一个工作区",
+        "moreThanMax": "需要超过 {max} 个？<call>联系我们的团队</call>。",
+        "terms": "我代表我的企业接受<terms>服务条款</terms>和<partner>白标合作伙伴条款</partner>。",
+        "submit": "继续付款",
+        "missing": {
+            "name": "请为您的组织命名",
+            "slug": "请选择一个可用的地址",
+            "terms": "请接受条款"
+        },
+        "canceled": {
+            "title": "付款已取消",
+            "description": "未扣任何款项。您的选择仍然保留。"
+        },
+        "signedInAs": "已登录为 {email}",
+        "summary": {
+            "title": "您的方案",
+            "perWorkspace": "每个工作区",
+            "perMonth": "/ 月",
+            "save": "优惠 <percent></percent>",
+            "saved": "每月节省 <amount></amount>",
+            "line": "{count, plural, other {<n></n> 个工作区}} × <price></price>",
+            "total": "每月合计",
+            "terms": "以美元按月计费，不含税。首月费用今天扣款，可随时取消。",
+            "included": {
+                "brand": "您的标志、您的品牌色和您自己的域名",
+                "clients": "每个客户一个工作区和一台专属机器",
+                "team": "您的团队可进入每个客户工作区，客户看不到",
+                "credit": "模型积分单独购买，$20 起"
+            }
+        },
+        "owned": {
+            "title": "您已经在运营 {name}",
+            "description": "在其控制台中扩容：更多工作区、为客户购买积分、管理您的品牌和团队。",
+            "open": "打开控制台"
+        }
+    },
+    "startDone": {
+        "title": "正在开通您的组织",
+        "pending": "您的付款已成功。您的组织将在几秒钟内开通。",
+        "slow": {
+            "title": "耗时比平时更长",
+            "description": "您的付款是安全的，您的组织会自动开通。开通后我们会发邮件通知您，您也可以<contact>联系我们</contact>。"
+        },
+        "failed": {
+            "title": "暂时无法检查您的组织",
+            "description": "您的付款是安全的。请稍后刷新此页面，或<contact>联系我们</contact>。"
+        },
+        "canceled": {
+            "title": "付款已取消",
+            "description": "未扣任何款项。",
+            "back": "返回表单"
+        }
+    },
+    "billing": {
+        "title": "账单",
+        "plan": "白标",
+        "payment": "付款",
+        "status": {
+            "active": "生效中",
+            "past_due": "待付款",
+            "canceling": "已取消",
+            "ended": "已结束"
+        },
+        "seats": "{count, plural, other {# 个客户工作区}}",
+        "running": "{count, plural, =0 {暂无运行中} other {# 个运行中}}，不含已归档",
+        "change": "更改",
+        "monthly": "每月 {amount}",
+        "perWorkspace": "每个工作区 {amount}，不含税",
+        "renews": "将于 {date} 续订",
+        "pastDue": "您上一次付款失败",
+        "endsOn": "将于 {date} 结束",
+        "deletedOn": "将于 {date} 删除",
+        "cancelHint": "如需取消，请打开“银行卡和账单”。您的客户可使用至已付费月份结束。",
+        "cancelingHint": "您的客户工作区将在当天停止，90 天后删除。",
+        "endedHint": "您的客户工作区已停止并归档，保留至当天。",
+        "pastDueHint": "我们会在接下来几天再次尝试。请更新您的银行卡，以保持客户工作区正常运行。",
+        "settleFirst": "请先结清失败的付款",
+        "endedFirst": "请先重新订阅",
+        "card": "{cardBrand} 尾号 {last4}",
+        "noCard": "未绑定银行卡",
+        "portalHint": "您的银行卡、账单、账单信息和取消订阅。",
+        "portal": "银行卡和账单",
+        "keepLead": "您的订阅将于 {date} 结束。",
+        "keep": "保留我的订阅",
+        "renewLead": "请在 {date} 前恢复您的工作区：{count, plural, other {# 个工作区}}，每月 {amount}。",
+        "renew": "重新订阅",
+        "manual": {
+            "title": "由我们的团队开具账单",
+            "description": "您的组织由我们的团队开具账单。如需更改方案，请写信至 <email></email>。"
+        }
+    },
+    "seats": {
+        "title": "客户工作区",
+        "description": "所有工作区都按总数对应的价格计费。",
+        "count": "您付费的工作区数量",
+        "fewer": "减少一个工作区",
+        "more": "增加一个工作区",
+        "floor": "您正在运行 {count} 个工作区：请先归档部分工作区再降低数量。",
+        "perWorkspace": "每个工作区",
+        "monthly": "每月，不含税",
+        "up": "今天按本月剩余时间扣取 {amount}，之后每月按新价格计费。",
+        "down": "工作区数量今天起减少。新价格自 {date} 起生效：每月 {amount}。本月费用不予退还。",
+        "quoting": "正在计算价格…",
+        "quoteFailed": "无法计算价格。请重试。",
+        "unchanged": "请选择其他数量",
+        "max": "超过 {max} 个？<call>联系我们的团队</call>。",
+        "pay": "支付 {amount}",
+        "confirm": "确认"
+    },
+    "billingNotice": {
+        "past_due": {
+            "title": "您上一次付款失败",
+            "description": "请更新银行卡或支付账单，以保持您的客户工作区正常运行。",
+            "action": "处理付款"
+        },
+        "canceling": {
+            "title": "您的订阅将于 {date} 结束",
+            "description": "您的客户工作区将在当天停止。",
+            "action": "保留订阅"
+        },
+        "ended": {
+            "title": "您的订阅已结束",
+            "description": "您的客户工作区已归档，并将于 {date} 删除。",
+            "action": "重新订阅"
+        }
+    },
+    "access": {
+        "title": "访问权限",
+        "hint": "您的客户可以在其工作区中做什么。除非您单独更改，每个工作区都沿用这些默认设置。",
+        "unsaved": "有未保存的更改",
+        "discard": "放弃",
+        "presets": {
+            "label": "起始方案",
+            "full": "完全访问",
+            "standard": "标准",
+            "useOnly": "仅使用"
+        },
+        "coworkerConfig": {
+            "title": "同事",
+            "label": "同事配置",
+            "description": "指令、技能、记忆和工具",
+            "edit": "编辑",
+            "view": "查看",
+            "hidden": "隐藏"
+        },
+        "groups": {
+            "workspace": "工作区",
+            "coworkers": "组建团队",
+            "sharing": "分享与开发者"
+        },
+        "features": {
+            "billing": {
+                "label": "账单",
+                "description": "账单链接和积分余量"
+            },
+            "aiProviders": {
+                "label": "AI 提供商",
+                "description": "自己的模型和订阅"
+            },
+            "modelPicker": {
+                "label": "模型选择",
+                "description": "为同事或对话选择模型"
+            },
+            "inviteMembers": {
+                "label": "邀请成员",
+                "description": "向工作区添加成员"
+            },
+            "brain": {
+                "label": "Brain",
+                "description": "公司知识和共享文件"
+            },
+            "vault": {
+                "label": "Vault",
+                "description": "同事共享的密钥和应用"
+            },
+            "usage": {
+                "label": "用量",
+                "description": "支出和活动"
+            },
+            "auditLog": {
+                "label": "审计日志",
+                "description": "谁在工作区里做了什么"
+            },
+            "createCoworkers": {
+                "label": "创建同事",
+                "description": "添加、安装和删除同事及 Boxes"
+            },
+            "computer": {
+                "label": "电脑",
+                "description": "同事的屏幕、文件和终端"
+            },
+            "connectApps": {
+                "label": "应用",
+                "description": "连接应用、服务和 MCP 服务器"
+            },
+            "routines": {
+                "label": "例行任务",
+                "description": "定时任务和触发器"
+            },
+            "shareLinks": {
+                "label": "分享链接",
+                "description": "通过链接分享同事"
+            },
+            "publish": {
+                "label": "已发布页面",
+                "description": "将文件发布为网页"
+            },
+            "apiKeys": {
+                "label": "API 密钥",
+                "description": "API 密钥和 MCP 访问"
+            },
+            "webhooks": {
+                "label": "Webhook",
+                "description": "向其他工具发送事件"
+            }
+        },
+        "lockedByConfig": "同事配置隐藏时不可用",
+        "detail": {
+            "useDefaults": "使用您的默认设置",
+            "useDefaultsHint": "在<link>访问权限</link>页面设置"
+        },
+        "leave": {
+            "title": "不保存就离开？",
+            "description": "您对访问权限的更改将丢失。",
+            "confirm": "离开",
+            "stay": "留下"
+        }
+    },
+    "models": {
+        "title": "模型",
+        "hint": "您各工作区的同事从哪里获取模型。",
+        "source": {
+            "title": "付费方式",
+            "rerunCredit": {
+                "label": "您的积分",
+                "summary": "您分配的积分支付所有模型费用"
+            },
+            "ownKey": {
+                "label": "您的 OpenRouter 密钥",
+                "summary": "您的密钥支付模型费用，积分仅用于付费数据"
+            }
+        },
+        "key": {
+            "title": "OpenRouter 密钥",
+            "label": "密钥",
+            "replace": "新密钥",
+            "current": "密钥尾号 {hint}",
+            "helper": "经 OpenRouter 验证后加密保存，绝不会传给您的客户。",
+            "save": "保存密钥",
+            "remove": "删除密钥",
+            "removeConfirm": {
+                "title": "删除您的 OpenRouter 密钥？",
+                "description": "所有工作区将改回使用您的积分。没有积分的工作区会停止工作。"
+            }
+        },
+        "keyError": {
+            "refused": "OpenRouter 拒绝了您的密钥：您客户的同事已停止工作。请粘贴新的密钥。",
+            "outOfFunds": "您的 OpenRouter 密钥余额已用完：在您充值之前，您客户的同事将停止工作。"
+        },
+        "tiers": {
+            "title": "模型",
+            "hint": "客户所选各档位背后的 OpenRouter 模型。留空则沿用默认模型。",
+            "fast": "快速",
+            "balanced": "均衡",
+            "smart": "智能"
+        },
+        "cap": {
+            "title": "每月上限",
+            "label": "每个工作区，以美元计",
+            "helper": "工作区在一个自然月内用您的密钥花费达到此金额后，将停止工作至下个月。",
+            "none": "无上限",
+            "invalid": "请输入大于 0 的金额"
+        }
+    }
+}

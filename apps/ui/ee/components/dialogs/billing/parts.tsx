@@ -1,7 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { AMOUNT_LOCALE, amountFormat, formatAmount } from '@rerun/contracts'
 import { BorderBeam } from '@rerun/ui'
@@ -10,6 +10,7 @@ import { Badge, useScrollFade, type BadgeTone } from '@rerun/ui/primitives'
 import NumberFlow from '@number-flow/react'
 import { AnimatePresence, motion } from 'motion/react'
 
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Field } from '@/components/ui/field'
@@ -17,9 +18,10 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
-import { BASE_PLAN_CREDITS, DEFAULT_PRICE_ARM, PLAN_CURRENCY, TRIAL_ACTIVE_AGENTS, TRIAL_CREDITS, TRIAL_DAYS, ZERO_QUANTITIES, perMonthCents, planPriceCents, yearlyDiscountPercent, type BillingInterval, type PriceArm } from '@/ee/lib/billing/plans'
-import { ArrowLeft, BrainIcon, CheckIcon, CoinsIcon, CpuIcon, CreditCardIcon, Loader2Icon, Package, Repeat, TriangleAlertIcon, UserPlus, XIcon, ZapIcon, type LucideIcon } from '@/lib/icons'
+import { BASE_PLAN_CREDITS, PLAN_CURRENCY, TRIAL_ACTIVE_AGENTS, TRIAL_CREDITS, TRIAL_DAYS, ZERO_QUANTITIES, perMonthCents, planPriceCents, yearlyDiscountPercent, type BillingInterval } from '@/ee/lib/billing/plans'
+import { ArrowLeft, BrainIcon, CheckIcon, ChevronDownIcon, CoinsIcon, CpuIcon, CreditCardIcon, KeyIcon, Loader2Icon, Package, Repeat, TriangleAlertIcon, UserPlus, XIcon, ZapIcon, type LucideIcon } from '@/lib/icons'
 import { TESTIMONIALS, testimonialCopy } from '@rerun/cloud/testimonials'
+import { useTimedRotation } from '@/hooks/useTimedRotation'
 import { landingUrl } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -114,8 +116,20 @@ const RICH_STRONG = { b: (chunks: ReactNode) => <span className="font-medium tex
 
 // On a free trial the lines that differ from Pro say the trial's own limits first: the card sits under
 // a subtitle quoting them, and Pro's figures alone would read as what the trial gives.
-function features(t: ReturnType<typeof useTranslations<'billing.parts.features'>>, freeTrial: boolean): { id: string; icon: LucideIcon; text: ReactNode }[] {
-    if (freeTrial) {
+type FeatureVariant = 'pro' | 'trial' | 'lifetime'
+
+function features(t: ReturnType<typeof useTranslations<'billing.parts.features'>>, variant: FeatureVariant): { id: string; icon: LucideIcon; text: ReactNode }[] {
+    if (variant === 'lifetime') {
+        return [
+            { id: 'agents', icon: CpuIcon, text: t.rich('pro.agents', RICH_STRONG) },
+            { id: 'teammates', icon: UserPlus, text: t.rich('pro.teammates', RICH_STRONG) },
+            { id: 'runs', icon: Repeat, text: t.rich('runs', RICH_STRONG) },
+            { id: 'ownAi', icon: KeyIcon, text: t.rich('lifetime.ownAi', RICH_STRONG) },
+            { id: 'credit', icon: CoinsIcon, text: t.rich('lifetime.credit', RICH_STRONG) },
+            { id: 'autopilot', icon: ZapIcon, text: t.rich('autopilot', RICH_STRONG) },
+        ]
+    }
+    if (variant === 'trial') {
         return [
             { id: 'agents', icon: CpuIcon, text: t.rich('trial.agents', { ...RICH_STRONG, count: TRIAL_ACTIVE_AGENTS }) },
             { id: 'teammates', icon: UserPlus, text: t.rich('trial.teammates', RICH_STRONG) },
@@ -135,11 +149,30 @@ function features(t: ReturnType<typeof useTranslations<'billing.parts.features'>
     ]
 }
 
-function FeatureGrid({ freeTrial = false }: { freeTrial?: boolean }) {
+// `compact` is the plan in a narrow column: two columns from `sm`, and under it the list folds behind
+// a line that says how much it holds.
+function FeatureGrid({ variant, compact = false }: { variant: FeatureVariant; compact?: boolean }) {
     const t = useTranslations('billing.parts.features')
+    const tParts = useTranslations('billing.parts')
+    const [open, setOpen] = useState(false)
+    const list = features(t, variant)
     return (
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 lg:grid-cols-2">
-            {features(t, freeTrial).map(feature => (
+        <>
+            {compact && (
+                <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-my-1 flex items-center justify-between rounded-lg py-1 text-sm text-muted-foreground sm:hidden">
+                    {tParts('included', { count: list.length })}
+                    <ChevronDownIcon className={cn('size-4 transition-transform', open && 'rotate-180')} />
+                </button>
+            )}
+            <FeatureList list={list} className={compact ? cn('grid-cols-1 sm:grid sm:grid-cols-2', open ? 'grid' : 'hidden') : 'grid grid-cols-1 lg:grid-cols-2'} />
+        </>
+    )
+}
+
+function FeatureList({ list, className }: { list: ReturnType<typeof features>; className: string }) {
+    return (
+        <ul className={cn('gap-x-6 gap-y-2.5', className)}>
+            {list.map(feature => (
                 <li key={feature.id} className="flex items-center gap-3 text-sm text-muted-foreground">
                     <Icon size="sm" icon={feature.icon} />
                     <span>{feature.text}</span>
@@ -152,28 +185,33 @@ function FeatureGrid({ freeTrial = false }: { freeTrial?: boolean }) {
 // The plan: its name and billing on the left, the price per month on the right. `discountCents` is
 // what comes off each invoice for a workspace grandfathered on a legacy price or holding a permanent
 // promo. `freeTrial` prices the card at what the trial costs, the plan's price struck beside it.
-// `priceArm` is the price this workspace is sold the base plan at.
-export function PlanCard({ interval, priceArm = DEFAULT_PRICE_ARM, discountCents = 0, freeTrial = false }: { interval: BillingInterval; priceArm?: PriceArm; discountCents?: number; freeTrial?: boolean }) {
+// `compact` keeps the name and the price on one line, the name's line cut short, for a column
+// narrower than the dialog's.
+export function PlanCard({ interval, discountCents = 0, freeTrial = false, compact = false }: { interval: BillingInterval; discountCents?: number; freeTrial?: boolean; compact?: boolean }) {
     const t = useTranslations('billing.parts.plan')
     const quantities = ZERO_QUANTITIES
-    const periodCents = Math.max(0, planPriceCents(quantities, interval, priceArm) - discountCents)
+    const periodCents = Math.max(0, planPriceCents(quantities, interval) - discountCents)
     const monthCents = interval === 'yearly' ? Math.round(periodCents / 12) : periodCents
     const struckListPrice = freeTrial || interval === 'yearly' || discountCents > 0
     const billing = interval === 'yearly' ? t.rich('billedYearly', { amount: () => <UsdFlow cents={periodCents} /> }) : t('billedMonthly')
     return (
         <div className="relative flex flex-col gap-5 rounded-2xl bg-background/60 p-5 ring-1 ring-border sm:p-6">
             <BorderBeam />
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-                <div className="flex min-w-0 items-center gap-4">
+            <div className={cn('flex justify-between gap-x-4', compact ? 'items-center' : 'flex-wrap items-start gap-y-3')}>
+                <div className={cn('flex min-w-0 items-center gap-4', compact && 'flex-1')}>
                     <Icon size="lg" icon={Package} />
                     <div className="min-w-0">
-                        <p className="text-lg font-medium">{t('title')}</p>
-                        <p className="text-sm text-muted-foreground">
-                            {freeTrial ? t('freeTrialLine') : t('unlimited')} · {billing}
-                        </p>
+                        <p className={cn('text-lg font-medium', compact && 'truncate')}>{t('title')}</p>
+                        {compact ? (
+                            <p className="text-sm text-muted-foreground">{freeTrial ? t('freeTrialShort') : t('unlimited')}</p>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                {freeTrial ? t('freeTrialLine') : t('unlimited')} · {billing}
+                            </p>
+                        )}
                     </div>
                 </div>
-                <div className="ml-auto min-w-0 text-right">
+                <div className={cn('min-w-0 text-end', compact ? 'shrink-0' : 'ms-auto')}>
                     <p className="flex items-baseline justify-end gap-2">
                         <span className="text-2xl font-semibold sm:text-3xl tracking-tight tabular-nums">
                             <UsdFlow cents={freeTrial ? 0 : monthCents} />
@@ -181,14 +219,14 @@ export function PlanCard({ interval, priceArm = DEFAULT_PRICE_ARM, discountCents
                         {struckListPrice && (
                             // A drawn strike: `line-through` does not reach NumberFlow's inline-block digits.
                             <span className="relative text-base text-muted-foreground tabular-nums after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-current">
-                                <UsdFlow cents={perMonthCents(quantities, 'monthly', priceArm)} />
+                                <UsdFlow cents={perMonthCents(quantities, 'monthly')} />
                             </span>
                         )}
                     </p>
                     <p className="text-sm text-muted-foreground">{freeTrial ? t('forDays', { days: TRIAL_DAYS }) : t('perMonth')}</p>
                 </div>
             </div>
-            <FeatureGrid freeTrial={freeTrial} />
+            <FeatureGrid variant={freeTrial ? 'trial' : 'pro'} compact={compact} />
         </div>
     )
 }
@@ -204,24 +242,7 @@ export function TestimonialStrip() {
 function TestimonialRotation() {
     const t = useTranslations('billing.parts')
     const locale = useLocale()
-    const [index, setIndex] = useState(0)
-    const [elapsed, setElapsed] = useState(0)
-
-    useEffect(() => {
-        const startedAt = performance.now()
-        const timer = setInterval(() => {
-            const percent = ((performance.now() - startedAt) / ROTATE_MS) * 100
-            if (percent < 100) return setElapsed(percent)
-            setElapsed(0)
-            setIndex(current => (current + 1) % TESTIMONIALS.length)
-        }, 100)
-        return () => clearInterval(timer)
-    }, [index])
-
-    const show = (next: number) => {
-        setElapsed(0)
-        setIndex(next)
-    }
+    const { index, elapsed, show } = useTimedRotation(TESTIMONIALS.length, ROTATE_MS)
 
     const testimonial = TESTIMONIALS[index]
     const copy = testimonialCopy(testimonial, locale)
@@ -237,16 +258,16 @@ function TestimonialRotation() {
             </div>
             <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={testimonial.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }} className="flex flex-col gap-4">
-                    <blockquote className="line-clamp-2 min-h-12 text-[15px] leading-6">{t('quoted', { quote: copy.quote })}</blockquote>
+                    <blockquote dir="auto" className="line-clamp-2 min-h-12 text-[15px] leading-6">{t('quoted', { quote: copy.quote })}</blockquote>
                     <figcaption className="flex items-center gap-2.5 text-sm">
                         <ExpertAvatar initials={initialsFromName(testimonial.author)} src={testimonial.avatar} alt={testimonial.author} rounded="rounded-full" className="size-7 shrink-0 text-[10px]" />
                         <span className="font-medium">{testimonial.author}</span>
                         <span className="truncate text-muted-foreground">· {copy.role}</span>
                         {testimonial.companyLogo ? (
                             // eslint-disable-next-line @next/next/no-img-element -- a company mark bundled with the testimonial, sized by CSS
-                            <img src={testimonial.companyLogo} alt={testimonial.company} className="ml-auto size-5 object-contain" />
+                            <img src={testimonial.companyLogo} alt={testimonial.company} className="ms-auto size-5 object-contain" />
                         ) : (
-                            <span className="ml-auto shrink-0 text-xs font-medium text-muted-foreground">{testimonial.company}</span>
+                            <span className="ms-auto shrink-0 text-xs font-medium text-muted-foreground">{testimonial.company}</span>
                         )}
                     </figcaption>
                 </motion.div>
@@ -277,7 +298,7 @@ export function SummaryRows({ rows }: { rows: SummaryRow[] }) {
             {rows.map(row => (
                 <div key={row.label} className="flex items-baseline justify-between gap-4 px-4 py-3 text-sm">
                     <dt className={cn(row.strong ? 'font-medium' : 'text-muted-foreground')}>{row.label}</dt>
-                    <dd className={cn('text-right tabular-nums', row.strong && 'font-medium', row.muted && 'text-muted-foreground')}>{row.value}</dd>
+                    <dd className={cn('text-end tabular-nums', row.strong && 'font-medium', row.muted && 'text-muted-foreground')}>{row.value}</dd>
                 </div>
             ))}
         </dl>
@@ -413,7 +434,7 @@ export function PayFooter({
     error,
     children,
 }: {
-    cta: string
+    cta: ReactNode
     footnote?: ReactNode
     onClick?: () => void
     loading?: boolean
@@ -441,13 +462,13 @@ export function SuccessPanel({ title, body, rows, cta, onDone, loading }: { titl
     return (
         <div className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center">
-                <span className="flex size-14 items-center justify-center rounded-full bg-green-500/15 text-green-500 ring-1 ring-green-500/30">
+                <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success ring-1 ring-success/30">
                     <CheckIcon className="size-6" />
                 </span>
                 <h3 className="text-2xl font-semibold tracking-tight">{title}</h3>
                 <p className="max-w-xs text-sm text-muted-foreground">{body}</p>
                 {rows && (
-                    <div className="mt-2 w-full text-left">
+                    <div className="mt-2 w-full text-start">
                         <SummaryRows rows={rows} />
                     </div>
                 )}
@@ -459,10 +480,10 @@ export function SuccessPanel({ title, body, rows, cta, onDone, loading }: { titl
 
 export function Notice({ tone, children }: { tone: 'warning' | 'danger'; children: ReactNode }) {
     return (
-        <div className={cn('flex gap-3 rounded-xl p-4 text-sm ring-1', tone === 'danger' ? 'bg-destructive/10 ring-destructive/30' : 'bg-orange-400/10 ring-orange-400/30')}>
-            <TriangleAlertIcon className={cn('mt-0.5 size-4 shrink-0', tone === 'danger' ? 'text-destructive' : 'text-orange-400')} />
-            <p>{children}</p>
-        </div>
+        <Alert variant={tone} stripes className="rounded-xl px-4 py-3">
+            <TriangleAlertIcon />
+            <AlertDescription>{children}</AlertDescription>
+        </Alert>
     )
 }
 

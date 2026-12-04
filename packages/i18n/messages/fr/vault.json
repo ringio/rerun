@@ -17,12 +17,65 @@
         "usedByMore": "{names} et {count, plural, one {# autre} other {# autres}}"
     },
     "status": {
+        "connected": "Connectée",
         "needsAuth": "Déconnectée",
+        "signInRequired": "Connexion requise",
         "needsConfig": "À configurer"
     },
+    "health": {
+        "title": "Connexion",
+        "test": "Tester la connexion",
+        "testAgain": "Tester à nouveau",
+        "testing": "Test en cours…",
+        "stage": {
+            "saved": "Enregistrée",
+            "authorized": "Autorisée",
+            "connected": "Connectée",
+            "operational": "Opérationnelle"
+        },
+        "running": {
+            "authorized": "Vérification de la clé…",
+            "connected": "Connexion au serveur…",
+            "operational": "Liste des outils…"
+        },
+        "badge": {
+            "operational": "Opérationnelle",
+            "connected": "Connectée",
+            "noTools": "Aucun outil",
+            "notTested": "Non testée",
+            "noAnswer": "Sans réponse",
+            "failing": "En échec"
+        },
+        "key": "Clé",
+        "tools": "{count, plural, one {# outil} other {# outils}}",
+        "coworkers": "{count, plural, =0 {aucun coworker} one {# coworker} other {# coworkers}}",
+        "block": {
+            "notSetUp": "Pas encore configurée.",
+            "signedOut": "Déconnectée {when}. Ses coworkers ne peuvent pas l'utiliser tant que quelqu'un ne s'est pas reconnecté.",
+            "neverTested": "Jamais testée. Lancez un test pour voir si ses coworkers peuvent l'utiliser.",
+            "noTools": "Son serveur répond mais n'expose aucun outil : les coworkers n'ont rien à appeler.",
+            "noCoworker": "Elle fonctionne, mais aucun coworker ne l'utilise encore."
+        },
+        "rawError": "Réponse du serveur",
+        "testedAgo": "Testée {when}",
+        "passedAgo": "Réussie {when}",
+        "signIn": {
+            "rejected": {
+                "title": "{name} a refusé la connexion.",
+                "detail": "Reconnectez-le pour vous connecter à nouveau."
+            },
+            "forbidden": {
+                "detail": "Cette connexion ne peut pas lire votre compte {name}."
+            },
+            "outage": {
+                "detail": "Connexion conservée. Réessayez dans une minute."
+            }
+        }
+    },
     "detail": {
-        "back": "Retour au Vault",
         "signedOut": "Déconnectée : ses coworkers ne peuvent plus utiliser {name} tant que personne ne se reconnecte.",
+        "signInRequired": "Connectez-vous à {name} pour que ses coworkers puissent l'utiliser.",
+        "moreScopes": "Un coworker a besoin {count, plural, one {d'une autorisation} other {de # autorisations}} que {name} n'a pas accordée{count, plural, one {} other {s}}. Connectez-le à nouveau pour {count, plural, one {l'autoriser} other {les autoriser}}.",
         "notSetUp": "{name} n'est pas encore configurée.",
         "reconnect": "Reconnecter",
         "everyone": "Tous les coworkers",
@@ -31,7 +84,11 @@
         "noCoworkers": "Aucun coworker dans ce workspace pour l'instant.",
         "hiddenCoworkers": "{count, plural, one {# coworker} other {# coworkers}} dans des Boxes que vous ne voyez pas",
         "variables": "Variables",
-        "reconnectFromCoworker": "Reconnectez-la depuis l'onglet Apps d'un coworker qui l'utilise."
+        "rename": "Renommer le compte",
+        "accountName": "Nom du compte",
+        "namePlaceholder": "Nommez ce compte",
+        "renameSecret": "Renommer le secret",
+        "secretName": "Nom du secret"
     },
     "delete": {
         "button": "Supprimer",
@@ -45,7 +102,8 @@
         "adminOnly": "Seul un admin peut faire cela",
         "manageBox": "Vous ne gérez pas la Box de ce coworker",
         "manageAny": "Gérez une Box pour ajouter au Vault",
-        "paidAppEveryone": "Une app payante s'attache coworker par coworker"
+        "paidAppEveryone": "Une app payante s'attache coworker par coworker",
+        "updateBox": "La machine de votre workspace pourra renommer les comptes après sa prochaine mise à jour"
     },
     "addPage": {
         "title": "Ajouter au Vault",
@@ -73,12 +131,17 @@
         "targetHint": "Une adresse https, ou la commande que la machine lance.",
         "header": "En-tête",
         "headerValue": "Valeur",
-        "add": "Ajouter le serveur"
+        "variable": "Variable",
+        "add": "Ajouter le serveur",
+        "addServers": "Ajouter {count} serveurs",
+        "incomplete": "Donnez à chaque serveur un nom et une adresse ou une commande",
+        "partlyAdded": "{count, plural, one {# serveur ajouté, le suivant a échoué : {reason}} other {# serveurs ajoutés, le suivant a échoué : {reason}}}"
     },
     "paid": {
-        "badge": "Payant",
-        "managedInApp": "Sa connexion, son slot et sa facture se gèrent dans la fenêtre {provider} du menu Apps.",
+        "managedInApp": "Son slot et sa facture se gèrent dans la fenêtre {provider} du menu Apps.",
         "paused": "En pause",
-        "connecting": "Connexion"
+        "connecting": "Connexion",
+        "disconnectDescription": "Ses coworkers perdent leurs outils {provider} immédiatement. Son slot reste sur votre plan, prêt pour un autre compte.",
+        "disconnected": "{name} déconnecté"
     }
 }

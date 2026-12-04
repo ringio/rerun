@@ -1,31 +1,33 @@
 'use client'
 
 import { InboxSurface as SharedInboxSurface, type InboxAnnouncement, type InboxEntry, type InboxSurfaceProps, type RowMenuProps } from '@rerun/ui/inbox'
+import { Button } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { InboxDetailCard } from '@/components/notifications/InboxDetailCard'
+import { InboxClearAllDialog, InboxMarkAllMenu } from '@/components/notifications/InboxMarkAllMenu'
 import { InboxPeekCard } from '@/components/notifications/InboxPeekCard'
+import { InboxQuickReply } from '@/components/notifications/InboxQuickReply'
 import { InboxRowMenu } from '@/components/notifications/InboxRowMenu'
-import { useAttentionSessions, type AttentionSession } from '@/hooks/useAttentionSessions'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { useInboxAnnouncer } from '@/hooks/useInboxAnnouncer'
+import { inboxCount, useInboxItems, type InboxItem } from '@/hooks/useInboxItems'
 import { useInboxPeek, type InboxPeekTarget } from '@/hooks/useInboxPeek'
+import { hasQuickReply } from '@/hooks/useQuickReplyPass'
 import { useTabSignals } from '@/hooks/useTabSignals'
-import { useUnseenGroups } from '@/hooks/useUnseenGroups'
-import type { SessionStatus } from '@/lib/board/types'
 import { PEEK_STATUSES } from '@/lib/chat/pending-request-peek'
+import { ArrowRight } from '@/lib/icons'
 import type { AnnouncedNotification } from '@/lib/notifications/announcement'
 import { openConversationFromNotification } from '@/lib/notifications/open-conversation'
+import { markInboxItemRead, openForemanConversation, openInboxItem, openMention } from '@/lib/notifications/open-inbox-item'
+import { openRunAlert } from '@/lib/notifications/open-run-alert'
 import { reasonSentence } from '@/lib/notifications/reason-copy'
 import { useBoardStore } from '@/stores/board.store'
 import { useForemanStore } from '@/stores/foreman.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
-import { useUnseenRunsStore } from '@/stores/unseen-runs.store'
-
-// A `done` row is one finished conversation, or every unseen run of one scheduled task, so it
-// carries the sessions it stands for.
-export type InboxItem = Omit<AttentionSession, 'status'> & { status: SessionStatus | 'done'; agentName: string; count?: number; sessionIds?: string[]; latestSessionId?: string }
+import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
+import { firstNameOf, FOREMAN_AGENT_ID } from '@rerun/contracts'
 
 // Declared once, outside the inbox: a component reference the memoised rows can compare, where a render function would hand them a new element on every pass.
 function InboxItemMenu({ item, onOpenChange }: RowMenuProps<InboxItem>) {
@@ -34,52 +36,26 @@ function InboxItemMenu({ item, onOpenChange }: RowMenuProps<InboxItem>) {
 
 type Peek = { entry: InboxEntry; target: InboxPeekTarget; engineRunId: string | null }
 
-type View = null | 'hub' | { notification: AnnouncedNotification } | { peek: Peek }
+type View = null | 'hub' | 'quickReply' | { notification: AnnouncedNotification } | { peek: Peek }
 
 /** Every agent's « To handle » list in one place: a pill in the board's bottom-left corner, or a row at the top of the Simple view's list. */
 export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' }) {
     const t = useTranslations('notifications.inbox')
     const tReasons = useTranslations('notifications.inbox.reasons')
+    const tMentionCopy = useTranslations('notifications.inbox.mention')
     const onEngine = useForemanStore(state => state.surface === 'engine')
     const agents = useBoardStore(s => s.agents)
     const hydrated = useBoardStore(s => s.hydrated)
-    const setSessionStatus = useBoardStore(s => s.setSessionStatus)
-    const markSessionsHandled = useBoardStore(s => s.markSessionsHandled)
-    const sessions = useAttentionSessions()
+    const vault = useWorkspaceFeature('vault')
+    const { items, sessions } = useInboxItems()
     // Until its notification is read, a row may well be someone else's: it waits rather than flashes.
     const reasonsLoaded = sessions.every(s => s.reason !== undefined)
 
-    const unseen = useUnseenGroups()
     const liveSessions = useBoardStore(s => s.sessions)
 
-    const items = useMemo<InboxItem[]>(() => {
-        const names = new Map(agents.map(a => [a.id, a.name]))
-        const attention = sessions.flatMap(s => {
-            const agentName = names.get(s.agentId)
-            return agentName && s.reason ? [{ ...s, agentName }] : []
-        })
-        const done = unseen.flatMap(group => {
-            const agentName = names.get(group.agentId)
-            if (!agentName) return []
-            return [{
-                id: `done:${group.key}`,
-                agentId: group.agentId,
-                agentName,
-                engineSessionId: null,
-                status: 'done' as const,
-                title: group.label,
-                message: group.scheduled ? null : group.message,
-                updatedAt: new Date(group.at).toISOString(),
-                count: group.count,
-                sessionIds: group.sessionIds,
-                latestSessionId: group.latestSessionId,
-            }]
-        })
-        return [...attention, ...done]
-    }, [sessions, agents, unseen])
 
     const shown = onEngine
-    useTabSignals(shown ? items.reduce((sum, item) => sum + (item.count ?? 1), 0) : 0)
+    useTabSignals(shown ? inboxCount(items) : 0)
 
     const running = useMemo(() => {
         const known = new Set(agents.map(a => a.id))
@@ -116,15 +92,16 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
     )
     const entryOf = useCallback(
         (notification: AnnouncedNotification): InboxEntry => ({
+            ...(notification.mention && { actor: { name: notification.mention.authorName, avatarUrl: items.find(item => item.mention?.id === notification.mention?.id)?.actor?.avatarUrl ?? null } }),
             id: notification.id,
             agentId: notification.agentId ?? '',
-            agentName: agents.find(a => a.id === notification.agentId)?.name ?? t('unknownCoworker'),
+            agentName: notification.vaultEntry?.app ?? notification.runAlert?.name ?? agents.find(a => a.id === notification.agentId)?.name ?? t('unknownCoworker'),
             status: notification.status,
-            title: rowOf(notification)?.title ?? '',
+            title: notification.mention ? tMentionCopy('title', { name: firstNameOf(notification.mention.authorName) }) : (rowOf(notification)?.title ?? ''),
             message: notification.headline,
             updatedAt: notification.createdAt,
         }),
-        [agents, rowOf, t]
+        [agents, rowOf, t, tMentionCopy, items]
     )
 
     const announcement = useMemo<InboxAnnouncement | null>(
@@ -135,11 +112,23 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
         if (!current) return
         const { notification } = current
         if (current.bundled > 1) return show('hub')
+        if (notification.mention) {
+            show(null)
+            return openMention(notification.mention)
+        }
+        if (notification.vaultEntry && vault) {
+            show(null)
+            return useWorkspaceSettingsStore.getState().openVault(notification.vaultEntry.itemId)
+        }
+        if (notification.runAlert) {
+            show(null)
+            return openRunAlert(notification.runAlert)
+        }
         if (notification.agentId && PEEK_STATUSES.has(notification.status)) {
             return show({ peek: { entry: entryOf(notification), target: { agentId: notification.agentId, sessionId: rowOf(notification)?.id ?? null, engineSessionId: notification.engineSessionId }, engineRunId: notification.engineRunId } })
         }
         show({ notification })
-    }, [current, show, entryOf, rowOf])
+    }, [current, show, entryOf, rowOf, vault])
 
     const openItem = useCallback((item: InboxItem) => {
         if (PEEK_STATUSES.has(item.status) && !item.sessionIds) {
@@ -147,48 +136,49 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
             return
         }
         setView(null)
-        const board = useBoardStore.getState()
-        board.focusAgentOnBoard(item.agentId, 'chat')
-        board.setPendingOpenSession({ agentId: item.agentId, sessionId: item.latestSessionId ?? item.id, runId: null })
-        // The conversation opened marks itself read; the other runs of the same task go with it.
-        if (item.sessionIds) void useUnseenRunsStore.getState().markSeen(item.sessionIds)
+        openInboxItem(item)
     }, [])
     const openPeekConversation = useCallback((peek: Peek) => {
         setView(null)
         const { agentId, sessionId, engineSessionId } = peek.target
+        if (agentId === FOREMAN_AGENT_ID && sessionId) return openForemanConversation(sessionId)
         if (!sessionId) return void openConversationFromNotification({ agentId, engineSessionId, engineRunId: peek.engineRunId })
         const board = useBoardStore.getState()
         board.focusAgentOnBoard(agentId, 'chat')
         board.setPendingOpenSession({ agentId, sessionId, runId: peek.engineRunId })
     }, [])
-    const markRead = useCallback(
-        (item: InboxItem) => {
-            if (item.sessionIds) void useUnseenRunsStore.getState().markSeen(item.sessionIds)
-            else setSessionStatus(item.id, 'idle')
-        },
-        [setSessionStatus]
+    const openItemConversation = useCallback(
+        (item: InboxItem) => openPeekConversation({ entry: item, target: { agentId: item.agentId, sessionId: item.id, engineSessionId: item.engineSessionId }, engineRunId: null }),
+        [openPeekConversation]
     )
-    const markAllRead = useCallback(() => {
-        markSessionsHandled(items.filter(i => !i.sessionIds).map(i => i.id))
-        void useUnseenRunsStore.getState().markAllSeen()
-    }, [markSessionsHandled, items])
+    const canQuickReply = useMemo(() => hasQuickReply(items), [items])
     const openSettings = useCallback(() => {
         setView(null)
         useNotificationsStore.getState().openNotifications()
     }, [])
     const [rowMenuOpen, setRowMenuOpen] = useState(false)
-    const rowReason = useCallback((item: InboxItem) => (item.reason && item.reason !== 'legacy' ? reasonSentence(item.reason, item.agentName, tReasons) : null), [tReasons])
+    const rowReason = useCallback(
+        (item: InboxItem) => {
+            if (!item.reason || item.reason === 'legacy') return null
+            return reasonSentence(item.reason, item.agentName, tReasons)
+        },
+        [tReasons]
+    )
 
     if (!shown) return null
 
-    const peeking = view !== null && view !== 'hub' && 'peek' in view
+    const quickReplying = view === 'quickReply'
+    const peeking = quickReplying || (view !== null && view !== 'hub' && 'peek' in view)
     // The peek card holds a widget and the thread around it: wider than the plain detail, never wider
     // than the board it sits on, which the chat column narrows on a tablet.
     const detailClassName = peeking ? (trigger === 'row' ? 'w-[min(26rem,calc(100vw-1.5rem))]' : 'w-[min(420px,calc(100cqw-2rem))]') : trigger === 'row' ? 'w-[min(22rem,calc(100vw-1.5rem))]' : undefined
 
     let detail: ReactNode = null
     let detailKey: string | undefined
-    if (view !== null && view !== 'hub' && 'peek' in view) {
+    if (view === 'quickReply') {
+        detailKey = 'quick-reply'
+        detail = <InboxQuickReply items={items} anchor={trigger === 'row' ? 'top' : 'bottom'} onBack={() => setView('hub')} onClose={() => setView(null)} onOpenConversation={openItemConversation} />
+    } else if (view !== null && view !== 'hub' && 'peek' in view) {
         const { peek } = view
         detailKey = peek.entry.id
         detail = (
@@ -204,7 +194,7 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
     } else if (view !== null && view !== 'hub') {
         const { notification } = view
         const row = rowOf(notification)
-        const { agentId, engineSessionId, engineRunId } = notification
+        const { agentId, engineSessionId, engineRunId, scriptSlug } = notification
         detailKey = notification.id
         detail = (
             <InboxDetailCard
@@ -218,14 +208,14 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
                     agentId
                         ? () => {
                               setView(null)
-                              void openConversationFromNotification({ agentId, engineSessionId, engineRunId })
+                              void openConversationFromNotification({ agentId, engineSessionId, engineRunId, scriptSlug })
                           }
                         : undefined
                 }
                 onMarkRead={
                     row
                         ? () => {
-                              markRead(row)
+                              markInboxItemRead(row)
                               setView(null)
                           }
                         : undefined
@@ -242,8 +232,7 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
             onOpenChange={open => show(open ? 'hub' : null)}
             pulse={pulse}
             onOpenItem={openItem}
-            onMarkRead={markRead}
-            onMarkAllRead={markAllRead}
+            onMarkRead={markInboxItemRead}
             onOpenSettings={openSettings}
             announcement={announcement}
             onAnnouncementClick={openAnnouncement}
@@ -257,29 +246,35 @@ export function WorkspaceInbox({ trigger = 'pill' }: { trigger?: 'pill' | 'row' 
             detailKey={detailKey}
             trigger={trigger}
             detailClassName={detailClassName}
+            footerAction={
+                canQuickReply ? (
+                    <Button size="xs" variant="outline" onClick={() => setView('quickReply')} className="rounded-full">
+                        {t('quickReply.start')}
+                        <ArrowRight className="size-3" />
+                    </Button>
+                ) : null
+            }
             // Dropped from the top of the list, the card may reach over the chat, never past the window.
-            {...(trigger === 'row' && { resizable: false, listMaxHeight: 'min(28rem, calc(100dvh - 14rem))', cardClassName: 'w-[min(24rem,calc(100vw-1.5rem))]' })}
+            // Risen from the board's corner, never wider than the board, which the chat column narrows on a tablet.
+            {...(trigger === 'row' ? { resizable: false, listMaxHeight: 'min(28rem, calc(100dvh - 14rem))', cardClassName: 'w-[min(24rem,calc(100vw-1.5rem))]' } : { cardClassName: 'w-[min(24rem,calc(100cqw-2rem))]' })}
         />
     )
 }
 
-/** The shared surface, with « Mark all as read » asking first: the app's confirm dialog cannot live in `@rerun/ui`. */
-export function InboxSurface({ items, onMarkAllRead, keepOpen = false, ...props }: InboxSurfaceProps<InboxItem>) {
-    const t = useTranslations('notifications.inbox.markAll')
-    const [confirmOpen, setConfirmOpen] = useState(false)
+/** The shared surface, with the app's menu behind the double check: menus and confirm dialogs cannot live in `@rerun/ui`. */
+export function InboxSurface({ items, keepOpen = false, ...props }: Omit<InboxSurfaceProps<InboxItem>, 'onMarkAllRead' | 'markAllControl'>) {
+    const [markAllMenuOpen, setMarkAllMenuOpen] = useState(false)
+    const [clearing, setClearing] = useState<InboxItem[] | null>(null)
 
     return (
         <>
-            <SharedInboxSurface {...props} items={items} keepOpen={keepOpen || confirmOpen} onMarkAllRead={() => setConfirmOpen(true)} />
-            <ConfirmDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                title={t('title')}
-                description={t('description', { count: items.length })}
-                confirmLabel={t('confirm')}
-                confirmVariant="default"
-                onConfirm={onMarkAllRead}
+            <SharedInboxSurface
+                {...props}
+                items={items}
+                keepOpen={keepOpen || markAllMenuOpen || clearing !== null}
+                markAllControl={<InboxMarkAllMenu items={items} onOpenChange={setMarkAllMenuOpen} onClearAll={setClearing} />}
             />
+            <InboxClearAllDialog items={clearing} onClose={() => setClearing(null)} />
         </>
     )
 }

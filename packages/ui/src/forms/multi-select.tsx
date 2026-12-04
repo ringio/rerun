@@ -10,6 +10,8 @@ import { useKitTranslations } from '../locale'
 
 interface MultiSelectProps {
     options: readonly string[]
+    // What the reader sees for a value, when the stored values are not the words to show.
+    optionLabel?: (option: string) => string
     value: string[]
     onChange: (value: string[]) => void
     label?: string
@@ -19,7 +21,7 @@ interface MultiSelectProps {
     disabled?: boolean
 }
 
-export function MultiSelect({ options, value, onChange, label, optional, helperText, placeholder, disabled }: MultiSelectProps) {
+export function MultiSelect({ options, optionLabel = option => option, value, onChange, label, optional, helperText, placeholder, disabled }: MultiSelectProps) {
     const t = useKitTranslations()
     const [open, setOpen] = React.useState(false)
     const [query, setQuery] = React.useState('')
@@ -32,7 +34,7 @@ export function MultiSelect({ options, value, onChange, label, optional, helperT
         onChange(value.filter(item => item !== option))
     }
 
-    const filtered = options.filter(option => option.toLowerCase().includes(query.trim().toLowerCase()))
+    const filtered = options.filter(option => optionLabel(option).toLowerCase().includes(query.trim().toLowerCase()))
 
     return (
         <Field label={label} optional={optional} helperText={helperText}>
@@ -49,7 +51,7 @@ export function MultiSelect({ options, value, onChange, label, optional, helperT
                         type="button"
                         disabled={disabled}
                         className={cn(
-                            'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5 text-left outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50',
+                            'flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border border-input bg-background px-2 py-1.5 text-start outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50',
                         )}
                     >
                         {value.length === 0 ? (
@@ -57,11 +59,11 @@ export function MultiSelect({ options, value, onChange, label, optional, helperT
                         ) : (
                             value.map(item => (
                                 <span key={item} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
-                                    {item}
+                                    {optionLabel(item)}
                                     <span
                                         role="button"
                                         tabIndex={-1}
-                                        aria-label={t('forms.remove', { item })}
+                                        aria-label={t('forms.remove', { item: optionLabel(item) })}
                                         onClick={event => {
                                             event.stopPropagation()
                                             remove(item)
@@ -73,7 +75,7 @@ export function MultiSelect({ options, value, onChange, label, optional, helperT
                                 </span>
                             ))
                         )}
-                        <ChevronDown className={cn('ml-auto size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+                        <ChevronDown className={cn('ms-auto size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
                     </button>
                 </PopoverPrimitive.Trigger>
 
@@ -106,11 +108,11 @@ export function MultiSelect({ options, value, onChange, label, optional, helperT
                                             type="button"
                                             onClick={() => toggle(option)}
                                             className={cn(
-                                                'flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm transition-colors',
+                                                'flex w-full items-center justify-between rounded-md px-2.5 py-2 text-start text-sm transition-colors',
                                                 selected ? 'text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                                             )}
                                         >
-                                            {option}
+                                            {optionLabel(option)}
                                             {selected && <Check className="size-4 text-primary" />}
                                         </button>
                                     )

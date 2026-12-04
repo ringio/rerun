@@ -1,14 +1,15 @@
 'use client'
 
+import { useBrand } from '@/components/brand/BrandProvider'
 import { TooltipLabeled } from '@/components/ui/tooltip'
-import { isCreditUsedUp, planLimitTone, planWindowPercent, tightestPlanWindow, type PlanLimitTone, type RerunCredit } from '@/lib/engine/ai-sources'
+import { creditGatesModels, isCreditUsedUp, planLimitTone, planWindowPercent, tightestPlanWindow, type PlanLimitTone, type RerunCredit } from '@/lib/engine/ai-sources'
 import { shortRelativeTime, shortUntil } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { PlanLimitWindow } from '@rerun/contracts'
 import { shortDate } from '@rerun/i18n/format'
 import { useLocale, useTranslations } from 'next-intl'
 
-const TONE_CLASS: Record<PlanLimitTone, string> = { brand: 'text-muted-foreground', warning: 'text-amber-500', destructive: 'text-destructive' }
+const TONE_CLASS: Record<PlanLimitTone, string> = { brand: 'text-muted-foreground', warning: 'text-warning', destructive: 'text-destructive' }
 
 // The badge counts down without a preposition ("5m", "3h"). shortRelativeTime reads that compact form
 // for a past moment, so it is handed a "now" mirrored on the other side of the reset.
@@ -54,8 +55,11 @@ export function usePlanWindowsSummary() {
 
 export function useRerunCreditDetail() {
     const t = useTranslations('agent.planLimitHint')
+    const tManaged = useTranslations('managed.credit')
+    const { name: manager } = useBrand()
     const locale = useLocale()
     return (credit: RerunCredit) => {
+        if (credit.managed) return isCreditUsedUp(credit) ? tManaged('usedUp', { manager }) : tManaged('usage', { percent: credit.percent })
         const date = credit.resetAt ? shortDate(credit.resetAt, locale) : null
         if (isCreditUsedUp(credit)) return date ? t('credit.usedUpOn', { date }) : t('credit.usedUpNextMonth')
         return date ? t('credit.usageOn', { percent: credit.percent, date }) : t('credit.usageNextMonth', { percent: credit.percent })
@@ -71,7 +75,7 @@ export function PlanLimitHint({ windows, provider }: { windows: PlanLimitWindow[
 
     return (
         <TooltipLabeled label={<PlanLimitDetail windows={windows} provider={provider} />} side="right">
-            <span className={cn('ml-auto shrink-0 pl-2 font-normal tabular-nums', TONE_CLASS[planLimitTone(tightest.usedPercent)])}>
+            <span className={cn('ms-auto shrink-0 ps-2 font-normal tabular-nums', TONE_CLASS[planLimitTone(tightest.usedPercent)])}>
                 {planWindowPercent(tightest)}
                 {tightest.resetsAt ? ` · ${compactUntil(tightest.resetsAt, locale)}` : ''}
             </span>
@@ -84,21 +88,31 @@ export function PlanLimitHint({ windows, provider }: { windows: PlanLimitWindow[
 export function RerunCreditHint({ credit }: { credit: RerunCredit }) {
     const t = useTranslations('agent.planLimitHint')
     const tShared = useTranslations('agent.modelsShared')
+    const tManaged = useTranslations('managed.credit')
+    const { name: manager } = useBrand()
     const locale = useLocale()
     const creditDetail = useRerunCreditDetail()
 
-    if (credit.paused) {
+    if (!creditGatesModels(credit)) return null
+    if (credit.none) {
         return (
-            <TooltipLabeled label={tShared('creditPaused')} side="right">
-                <span className="ml-auto shrink-0 pl-2 font-normal text-muted-foreground">{t('paused')}</span>
+            <TooltipLabeled label={credit.managed ? tManaged('notGiven', { manager }) : tShared('creditNotIncluded')} side="right">
+                <span className="ms-auto shrink-0 ps-2 font-normal text-muted-foreground">{t('notIncluded')}</span>
             </TooltipLabeled>
         )
     }
-    if (credit.budgetMicros <= 0) return null
+    if (credit.paused) {
+        return (
+            <TooltipLabeled label={tShared('creditPaused')} side="right">
+                <span className="ms-auto shrink-0 ps-2 font-normal text-muted-foreground">{t('paused')}</span>
+            </TooltipLabeled>
+        )
+    }
+    if (credit.budgetMicros <= 0 && !credit.managed) return null
 
     return (
         <TooltipLabeled label={creditDetail(credit)} side="right">
-            <span className={cn('ml-auto shrink-0 pl-2 font-normal tabular-nums', TONE_CLASS[planLimitTone(credit.percent)])}>
+            <span className={cn('ms-auto shrink-0 ps-2 font-normal tabular-nums', TONE_CLASS[planLimitTone(credit.percent)])}>
                 {credit.percent}%{credit.resetAt ? ` · ${compactUntil(credit.resetAt, locale)}` : ''}
             </span>
         </TooltipLabeled>

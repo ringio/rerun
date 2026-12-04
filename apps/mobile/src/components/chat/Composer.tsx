@@ -1,6 +1,6 @@
-import { type SkillSummary } from '@rerun/contracts'
+import { SIDE_QUESTION_COMMAND, type SkillSummary } from '@rerun/contracts'
 import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
-import { Text, TextInput, View, type TextInputInstance } from 'react-native'
+import { StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native'
 import { useTranslations } from 'use-intl'
 
 import { addHardwareReturnListener, addPasteImagesListener } from '@/chat/composer-paste'
@@ -9,6 +9,7 @@ import { GlassSurface } from '@/components/ui/GlassSurface'
 import * as Haptics from '@/lib/haptics'
 import type { Coworker } from '@/mocks/data'
 import type { Model } from '@/mocks/models'
+import { noteRender } from '@/perf/renders'
 import { useTheme } from '@/theme/theme'
 import { fonts, radius, spacing } from '@/theme/tokens'
 
@@ -16,7 +17,7 @@ import { AttachmentStrip } from './AttachmentStrip'
 import { imageAttachment, type ComposerAttachment } from './attachments'
 import { AttachMenu, CONTROL, ModelChip, RoundButton, TargetPicker } from './ComposerControls'
 import { MentionSuggestions } from './MentionSuggestions'
-import { insertAtCaret, insertMention, mentionItems, mentionQueryAt, type MentionAgent, type MentionItem } from './mentions'
+import { insertAtCaret, insertMention, insertTrigger, MENTION_TRIGGERS, mentionItems, mentionQueryAt, pickable, type MentionAgent, type MentionComputer, type MentionItem, type MentionPeople, type MentionTrigger } from './mentions'
 import { useAttachmentPicker } from './useAttachmentPicker'
 import { useVoiceMessage, type VoiceSender } from './useVoiceMessage'
 import { VoiceRecorderBar } from './VoiceRecorderBar'
@@ -37,20 +38,38 @@ type ComposerProps = {
     // Left out until the conversation can carry them: no model chip, no attachments, no voice messages.
     model?: Model
     onOpenModel?: () => void
+    // The coworker the model chip confirms a saved pick for.
+    modelOf?: { agentId: string; name: string }
     canAttach?: boolean
     voice?: VoiceSender
     target?: { coworker: Coworker; choices: Coworker[]; onPick: (id: string) => void }
-    // What `/` and `@` offer, as on the web: none of either leaves its menu shut.
-    skills?: SkillSummary[]
-    mentionAgents?: MentionAgent[]
+    // What `@`, `/` and `#` offer, as on the web: with none, a bare symbol says so. `null` while a list
+    // is not read yet, or could not be: the symbol then says what it does, not that nothing is there.
+    skills?: SkillSummary[] | null
+    mentionAgents?: MentionAgent[] | null
+    mentionComputers?: MentionComputer[] | null
+    // The teammates `@` offers under the coworkers, with the Box that decides who sees the conversation.
+    mentionPeople?: MentionPeople | null
+    // The symbols this composer serves: the Chief of Staff has no skill, so no `/`.
+    triggers?: readonly MentionTrigger[]
     autoFocus?: boolean
+    // False while its page waits beside the one on screen. iOS draws no glass on a view set up off
+    // screen, and never draws it later: the glass is laid again each time the composer comes on screen.
+    onScreen?: boolean
+    // The web's `/btw`: from the + menu or typed at the start of the field, the composer asks on the side.
+    side?: { mode: boolean; enter: () => void }
     ref?: Ref<ComposerHandle>
 }
 
+const SIDE_QUESTION_PREFIX = new RegExp(`^/${SIDE_QUESTION_COMMAND}\\s`)
+
 // A pill at rest, a card once in use (focused, holding text or attachments, or listening).
-export function Composer({ value, onChangeText, attachments = [], onAttachmentsChange = () => {}, onSend, onStop, running, placeholder, model, onOpenModel, canAttach = true, voice, target, skills = [], mentionAgents = [], autoFocus, ref }: ComposerProps) {
+export function Composer({ value, onChangeText, attachments = [], onAttachmentsChange = () => {}, onSend, onStop, running, placeholder, model, onOpenModel, modelOf, canAttach = true, voice, target, skills = [], mentionAgents = [], mentionComputers = [], mentionPeople = null, triggers = MENTION_TRIGGERS, autoFocus, onScreen = true, side, ref }: ComposerProps) {
+    noteRender('Composer')
     const theme = useTheme()
     const glass = useGlassStyle()
+    const [arrivals, setArrivals] = useState({ onScreen, count: 0 })
+    if (arrivals.onScreen !== onScreen) setArrivals({ onScreen, count: arrivals.count + (onScreen ? 1 : 0) })
     const [focused, setFocused] = useState(Boolean(autoFocus))
     const input = useRef<TextInputInstance>(null)
     useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), [])
@@ -67,14 +86,26 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     const canSend = hasText || attachments.length > 0
     const inputText = { paddingHorizontal: expanded ? spacing.xs : canAttach ? 0 : spacing.sm, paddingVertical: (CONTROL - LINE_HEIGHT) / 2, fontFamily: fonts.regular, fontSize: 16, lineHeight: LINE_HEIGHT } as const
 
-    const mention = focused && !recording ? mentionQueryAt(value, Math.min(caret, value.length)) : null
-    const suggestions = mention ? mentionItems(mention, mentionAgents, skills) : []
+    const mention = focused && !recording ? mentionQueryAt(value, Math.min(caret, value.length), triggers) : null
+    const suggestions = mention ? mentionItems(mention, mentionAgents ?? [], skills ?? [], mentionComputers ?? [], mentionPeople?.members.filter(member => member.id !== mentionPeople.selfId)) : []
+    const listRead = (mention?.trigger === '/' ? skills : mention?.trigger === '#' ? mentionComputers : mentionAgents) !== null
+    const suggestionsShown = mention !== null && (suggestions.length > 0 || mention.query === '')
 
     useEffect(() => {
         if (pendingCaret.current === null) return
         input.current?.setSelection(pendingCaret.current, pendingCaret.current)
         pendingCaret.current = null
     }, [value])
+
+    const changeText = (text: string) => {
+        if (side && !side.mode && SIDE_QUESTION_PREFIX.test(text)) {
+            side.enter()
+            onChangeText(text.replace(SIDE_QUESTION_PREFIX, ''))
+            return
+        }
+        onChangeText(text)
+    }
+    const onSide = side && !side.mode ? side.enter : undefined
 
     const write = (next: { text: string; caret: number }) => {
         pendingCaret.current = next.caret
@@ -83,9 +114,14 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     }
 
     const pickMention = (item: MentionItem) => {
-        if (!mention) return
+        if (!mention || !pickable(item)) return
         Haptics.selectionAsync()
         write(insertMention(value, Math.min(caret, value.length), mention, item))
+    }
+
+    const pickCommand = (trigger: MentionTrigger) => {
+        write(insertTrigger(value, Math.min(caret, value.length), trigger))
+        input.current?.focus()
     }
 
     const pickSkill = (slug: string) => {
@@ -101,7 +137,8 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     }, [focused, canAttach])
 
     const onHardwareReturn = useEffectEvent(() => {
-        if (mention && suggestions.length > 0) pickMention(suggestions[0])
+        const first = mention ? suggestions.find(pickable) : undefined
+        if (first) pickMention(first)
         else if (canSend) onSend()
     })
     useEffect(() => {
@@ -144,8 +181,10 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
 
     return (
         <View style={{ gap: spacing.sm }}>
-            {mention && suggestions.length > 0 && <MentionSuggestions trigger={mention.trigger} items={suggestions} onPick={pickMention} />}
-            <GlassSurface key={theme.scheme} colorScheme={theme.scheme} glassEffectStyle={glass} style={{ borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous', paddingHorizontal: expanded ? spacing.md : spacing.sm, paddingTop: expanded ? spacing.md : spacing.sm, paddingBottom: spacing.sm, gap: spacing.sm }}>
+            {mention && suggestionsShown && <MentionSuggestions trigger={mention.trigger} items={suggestions} listRead={listRead} people={mention.trigger === '@' ? mentionPeople : null} onPick={pickMention} />}
+            {/* The glass sits behind the composer rather than around it: laid again, it leaves the field and its focus alone. */}
+            <View style={{ borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous', paddingHorizontal: expanded ? spacing.md : spacing.sm, paddingTop: expanded ? spacing.md : spacing.sm, paddingBottom: spacing.sm, gap: spacing.sm }}>
+                <GlassSurface key={`${theme.scheme}:${arrivals.count}`} testID="composer-glass" pointerEvents="none" colorScheme={theme.scheme} glassEffectStyle={glass} style={[StyleSheet.absoluteFill, { borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous' }]} />
                 {expanded && target && (
                     <View style={{ paddingHorizontal: spacing.xs }}>
                         <TargetPicker target={target.coworker} choices={target.choices} onPick={target.onPick} />
@@ -153,7 +192,7 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
                 )}
                 {expanded && attachments.length > 0 && <AttachmentStrip attachments={attachments} onRemove={uri => onAttachmentsChange(attachments.filter(attachment => attachment.uri !== uri))} />}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                    {!expanded && canAttach && <AttachMenu onPhotos={pickPhotos} onCamera={takePhoto} onFiles={pickFiles} skills={skills} onSkill={pickSkill} />}
+                    {!expanded && canAttach && <AttachMenu onPhotos={pickPhotos} onCamera={takePhoto} onFiles={pickFiles} skills={skills ?? []} onSkill={pickSkill} commands={{ triggers, onPick: pickCommand }} onSide={onSide} />}
                     {recorder.status === 'idle' ? (
                         <View style={{ flex: 1 }}>
                             {/* A multiline input wraps its placeholder: this one stays on a single line, cut short. */}
@@ -162,7 +201,7 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
                                     {placeholder}
                                 </Text>
                             )}
-                            <TextInput ref={input} value={value} onChangeText={onChangeText} onSelectionChange={event => setCaret(event.nativeEvent.selection.end)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} autoFocus={autoFocus} multiline accessibilityLabel={placeholder} testID="composer-input" style={[inputText, { minHeight: expanded ? 44 : CONTROL, maxHeight: 132, color: theme.foreground }]} />
+                            <TextInput ref={input} value={value} onChangeText={changeText} onSelectionChange={event => setCaret(event.nativeEvent.selection.end)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} autoFocus={autoFocus} multiline accessibilityLabel={placeholder} testID="composer-input" style={[inputText, { minHeight: expanded ? 44 : CONTROL, maxHeight: 132, color: theme.foreground }]} />
                         </View>
                     ) : (
                         <VoiceRecorderBar status={recorder.status} error={recorder.error} getLiveState={recorder.getLiveState} />
@@ -179,15 +218,15 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
                             </>
                         ) : (
                             <>
-                                {canAttach && <AttachMenu onPhotos={pickPhotos} onCamera={takePhoto} onFiles={pickFiles} skills={skills} onSkill={pickSkill} />}
+                                {canAttach && <AttachMenu onPhotos={pickPhotos} onCamera={takePhoto} onFiles={pickFiles} skills={skills ?? []} onSkill={pickSkill} commands={{ triggers, onPick: pickCommand }} onSide={onSide} />}
                                 <View style={{ flex: 1 }} />
-                                {model && onOpenModel && <ModelChip model={model} onPress={onOpenModel} />}
+                                {model && onOpenModel && <ModelChip model={model} onPress={onOpenModel} confirmation={modelOf} />}
                                 {actions}
                             </>
                         )}
                     </View>
                 )}
-            </GlassSurface>
+            </View>
         </View>
     )
 }

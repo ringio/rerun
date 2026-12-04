@@ -4,7 +4,7 @@ import { NoticeActions, type NoticeAction } from '@/components/chat/NoticeAction
 import { Icon } from '@/components/ui/icon'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { BorderBeam } from '@rerun/ui'
-import { AlertTriangleIcon, GaugeIcon, MessagePlusIcon, MessageSquareIcon, PlugIcon, RotateCwIcon, ScrollTextIcon, ServerIcon, SquareIcon, UnplugIcon } from '@/lib/icons'
+import { AlertTriangleIcon, ArchiveIcon, GaugeIcon, InboxIcon, MessagePlusIcon, MessageSquareIcon, PlugIcon, RotateCwIcon, ScrollTextIcon, ServerIcon, SquareIcon, UnplugIcon } from '@/lib/icons'
 import { chatErrorTitle, describeSubscriptionLimit, friendlyError, isAnthropicKeyNotScoped, type ChatErrorCopy, type ChatErrorKind } from '@/lib/chat-error'
 import { useTranslations } from 'next-intl'
 import type { ComponentType } from 'react'
@@ -15,6 +15,9 @@ const ClaudeGlyph = ({ className }: { className?: string }) => <ProviderIcon pro
 const AnthropicGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="anthropic" className={className} />
 const OpenAIGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="openai" className={className} />
 const OpencodeGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="opencode" className={className} />
+const GrokGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="grok" className={className} />
+
+const PLAN_GLYPHS = { claude: ClaudeGlyph, anthropic: AnthropicGlyph, opencode: OpencodeGlyph, grok: GrokGlyph, chatgpt: OpenAIGlyph, openai: OpenAIGlyph } as const
 
 const ICONS: Record<NoticeKind, ComponentType<{ className?: string }>> = {
     usage_limit: GaugeIcon,
@@ -26,6 +29,11 @@ const ICONS: Record<NoticeKind, ComponentType<{ className?: string }>> = {
     interrupted: RotateCwIcon,
     run_in_flight: RotateCwIcon,
     session_gone: MessageSquareIcon,
+    session_archived: ArchiveIcon,
+    machine_memory: ServerIcon,
+    machine_disk: ServerIcon,
+    machine_busy: ServerIcon,
+    machine_starting: ServerIcon,
     generic: AlertTriangleIcon,
 }
 
@@ -38,13 +46,13 @@ function header(kind: NoticeKind, message: string, fallbackTitle: string, tError
     if (kind !== 'usage_limit') return { title, icon: ICONS[kind] }
     const plan = describeSubscriptionLimit(message).plan
     if (!plan) return { title, icon: ICONS.usage_limit }
-    return { title, icon: plan === 'claude' ? ClaudeGlyph : plan === 'anthropic' ? AnthropicGlyph : plan === 'opencode' ? OpencodeGlyph : OpenAIGlyph }
+    return { title, icon: PLAN_GLYPHS[plan] }
 }
 
 // The dead end this replaces: a raw provider stack, or "A run is already in flight on this
 // conversation." with nothing to click. Every kind here says what happened and, where there is one,
 // offers the move that fixes it.
-export function ProviderErrorNotice({ kind, message, onSwitchModel, onOpenConnections, onReconnect, onStopRun, onContinue, onRetry, onNewConversation }: { kind: NoticeKind; message: string; onSwitchModel?: () => void; onOpenConnections?: () => void; onReconnect?: () => void; onStopRun?: () => void; onContinue?: () => void; onRetry?: () => void; onNewConversation?: () => void }) {
+export function ProviderErrorNotice({ kind, message, onSwitchModel, switchDisabledReason, onOpenConnections, onReconnect, onStopRun, onContinue, onRetry, onNewConversation, onRestore }: { kind: NoticeKind; message: string; onSwitchModel?: () => void; switchDisabledReason?: string; onOpenConnections?: () => void; onReconnect?: () => void; onStopRun?: () => void; onContinue?: () => void; onRetry?: () => void; onNewConversation?: () => void; onRestore?: () => void }) {
     const t = useTranslations('chat.providerError')
     const tErrors = useTranslations('chatErrors')
     const { title, icon } = header(kind, message, t('fallbackTitle'), tErrors)
@@ -70,6 +78,16 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, onOpenConnec
             onClick: onNewConversation,
         })
     }
+    if (kind === 'session_archived' && onRestore) {
+        actions.push({
+            key: 'restore',
+            leading: <Icon icon={InboxIcon} size="sm" />,
+            title: t('restore.title'),
+            cta: t('restore.cta'),
+            description: t('restore.description'),
+            onClick: onRestore,
+        })
+    }
     if (kind === 'interrupted' && onContinue) {
         actions.push({
             key: 'continue',
@@ -81,8 +99,10 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, onOpenConnec
         })
     }
     // A refusal repeats on every send, so only a transient failure is offered a retry. A rejected
-    // thinking replay is the engine's, and a fresh run does not carry it.
-    if ((kind === 'overloaded' || kind === 'generic' || kind === 'thinking_replay') && onRetry) {
+    // thinking replay is the engine's, and a fresh run does not carry it. A busy machine or a full
+    // memory clears up as the load drops, a machine that restarts is back in a moment; a full disk
+    // stays full until someone frees it.
+    if ((kind === 'overloaded' || kind === 'generic' || kind === 'thinking_replay' || kind === 'machine_busy' || kind === 'machine_starting' || kind === 'machine_memory') && onRetry) {
         actions.push({
             key: 'retry',
             leading: <Icon icon={RotateCwIcon} size="sm" />,
@@ -100,6 +120,7 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, onOpenConnec
             title: t('switch.title'),
             cta: t('switch.cta'),
             description: onSwitchModel ? t('switch.descriptionModel') : t('switch.descriptionConnection'),
+            disabledReason: switchDisabledReason,
             onClick: switchModel,
         })
     }
@@ -118,7 +139,7 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, onOpenConnec
         <div className="relative mb-2 space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4">
             <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />
             <div className="flex items-center gap-2.5 text-sm">
-                <Icon size="sm" tone="red" icon={icon} className="bg-red-500/10 text-foreground" />
+                <Icon size="sm" tone="red" icon={icon} className="bg-destructive/10 text-foreground" />
                 <span className="font-medium">{title}</span>
             </div>
             <p className="text-sm">{kind === 'run_in_flight' ? t('runInFlight') : friendlyError(message, tErrors)}</p>

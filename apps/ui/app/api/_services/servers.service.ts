@@ -3,8 +3,9 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import type { Database } from '@/app/api/database.types'
 import { attachCustomEngine, findWorkspaceEngine } from '@/app/api/_services/workspace-engine.service'
+import { forgetMachine } from '@/lib/engine/engine-memory'
 import { buildBaseUrl } from '@/lib/engine/base-url'
-import { getEngineHealth, listConnections } from '@/lib/engine/client'
+import { EngineRequestError, getEngineHealth, listConnections } from '@/lib/engine/client'
 import type { EngineHealth } from '@/lib/engine/types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
@@ -53,10 +54,26 @@ async function checkReachable(baseUrl: string, apiKey: string): Promise<EngineHe
     }
     try {
         await listConnections(conn, { signal: AbortSignal.timeout(5000) })
-    } catch {
-        throw new ServerPairingError('serverRefusedKey', 422, { url: baseUrl })
+    } catch (err) {
+        // The key passed (a wrong one answers 401 first): the engine only waits for the key of its
+        // credentials, which it gets once it is attached to the workspace.
+        const waitsForItsKey = err instanceof EngineRequestError && err.status === 503 && health.secrets?.state === 'locked'
+        if (!waitsForItsKey) throw new ServerPairingError('serverRefusedKey', 422, { url: baseUrl })
     }
+    if (await answersAnyKey(baseUrl)) throw new ServerPairingError('serverOpenWithoutKey', 422, { url: baseUrl })
     return health
+}
+
+// An engine started without a key takes whatever key it is handed: proven by one it cannot know. Only
+// a 401 proves the key is checked: an engine without a key whose credentials are sealed answers 503.
+async function answersAnyKey(baseUrl: string): Promise<boolean> {
+    try {
+        await listConnections({ baseUrl, apiKey: randomBytes(32).toString('hex') }, { signal: AbortSignal.timeout(5000) })
+        return true
+    } catch (err) {
+        if (!(err instanceof EngineRequestError)) throw new ServerPairingError('serverUnreachable', 422, { url: baseUrl })
+        return err.status !== 401
+    }
 }
 
 // The address an engine is reached at: what it says when it says one, else where its request came
@@ -128,4 +145,5 @@ export async function detachWorkspaceServer(workspaceId: number): Promise<void> 
     if (engine.managed) throw new ServerPairingError('machineBelongsToCloud', 403)
     const { error } = await createServiceRoleClient().from('engine_pool').delete().eq('id', engine.instanceId)
     if (error) throw new Error(error.message)
+    forgetMachine(workspaceId)
 }

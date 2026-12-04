@@ -1,3 +1,4 @@
+import type { CoworkerLook } from './coworker-look.js'
 import type { QuickAskShortcutKind } from './desktop-shell-shortcut.js'
 
 // The contract between the Rerun desktop app (`apps/desktop-app`, an Electron shell that loads the web
@@ -13,7 +14,7 @@ export type DesktopShellPlatform = (typeof DESKTOP_SHELL_PLATFORMS)[number]
 export const DESKTOP_SHELL_CHANNELS = ['stable', 'staging', 'dev'] as const
 export type DesktopShellChannel = (typeof DESKTOP_SHELL_CHANNELS)[number]
 
-export const DESKTOP_SHELL_CAPABILITIES = ['window', 'find', 'links', 'update', 'auth', 'downloads', 'oauth', 'notifications', 'badge', 'settings', 'locale', 'quickAsk', 'server', 'quickAskShortcut', 'quickAskVoice', 'quickAskVoiceShortcut'] as const
+export const DESKTOP_SHELL_CAPABILITIES = ['window', 'find', 'links', 'update', 'auth', 'downloads', 'oauth', 'notifications', 'badge', 'settings', 'locale', 'quickAsk', 'server', 'quickAskShortcut', 'quickAskVoice', 'quickAskVoiceShortcut', 'remoteComputer', 'coworkerDock', 'coworkerDockArrange', 'coworkerDockNotes', 'coworkerDockChat', 'remoteScreen', 'browser'] as const
 export type DesktopShellCapability = (typeof DESKTOP_SHELL_CAPABILITIES)[number]
 
 // Appended to the browser's User-Agent by the shell: `RerunDesktop/0.1.0 (mac; stable)`. The server
@@ -114,7 +115,22 @@ export type DesktopSettings = {
     quickAskShortcut?: string | null
     // The shortcut that opens Quick ask listening, or null when off. `quickAskVoiceShortcut` capability.
     quickAskVoiceShortcut?: string | null
+    // The coworker dock on the edge of the screen. `coworkerDock` capability.
+    coworkerDock?: boolean
+    // Where a link to another site opens. `browser` capability.
+    linkTarget?: DesktopLinkTarget
 }
+
+// `app`: Rerun's own browser, over the window. `browser`: the system's browser, where the person is
+// signed in to their services (the default, as on the phone).
+export type DesktopLinkTarget = 'app' | 'browser'
+
+// The page Rerun's browser shows, sent again on every change. `open` false: it closed on its own
+// (Escape in the page, the page heading back to Rerun).
+export type DesktopBrowserState = { open: boolean; url: string; title?: string; favicon?: string; loading: boolean; canGoBack: boolean; canGoForward: boolean }
+
+// Where the page sits, in CSS pixels of the window's page.
+export type DesktopBrowserBounds = { x: number; y: number; width: number; height: number }
 
 // `taken`: the system or another app holds the keys, the previous shortcut stays. `invalid`: not a
 // shortcut the shell accepts (see `quickAskAccelerator`).
@@ -126,6 +142,102 @@ export const QUICK_ASK_PATH = '/quick-ask'
 // Electron's accelerator syntax: ⌘⇧Space on macOS, Ctrl+Shift+Space elsewhere. The shortcut every
 // shell shipped with; a person can now change it (`DesktopSettings.quickAskShortcut`).
 export const QUICK_ASK_SHORTCUT = 'CommandOrControl+Shift+Space'
+
+// The page the coworker dock window shows: a rail on the edge of the screen, one buddy per coworker.
+export const COWORKER_DOCK_PATH = '/coworker-dock'
+
+export const COWORKER_DOCK_MOODS = ['idle', 'working', 'error', 'waiting', 'asleep'] as const
+export type CoworkerDockMood = (typeof COWORKER_DOCK_MOODS)[number]
+
+// `pending` counts what the coworker has for the person (an unread answer, a question, an approval),
+// the same items the badge of the app icon adds up. `look`: the one the person gave it, left out when
+// its buddy keeps the one hashed from its id; a shell that predates it drops it.
+export type CoworkerDockCoworker = { id: string; name: string; mood: CoworkerDockMood; pending: number; look?: CoworkerLook }
+
+// The Chief of Staff's entry among the coworkers, first unless the person moved it. A shell without
+// `coworkerDockArrange` shows it like any other, and its click comes back through `onOpen`.
+export const COWORKER_DOCK_FOREMAN_ID = 'chief-of-staff'
+
+// One line of the inbox of the app, shown on the dock (`coworkerDockNotes` capability). `status` is a
+// session status or `done`, a run the person has not seen. `text`: what the coworker said or asks.
+// `sessionId`: the conversation the dock reads and answers; null when only the engine's id is known.
+// `count`: the runs of one scheduled task folded into a `done` note.
+export type CoworkerDockNote = {
+    id: string
+    agentId: string
+    status: string
+    title: string
+    text: string | null
+    updatedAt: string | null
+    sessionId: string | null
+    engineSessionId: string | null
+    count?: number
+}
+
+export const COWORKER_DOCK_MAX_NOTES = 50
+
+// Published by the main window; null once it shows no workspace (signed out, another page) or a
+// workspace without coworkers. `createBlockedReason`: why "+" is disabled (a paused workspace), as
+// the main window says it. `workspaceKey`: the workspace shown, under which the shell keeps the order
+// and the hidden coworkers the person chose (`coworkerDockArrange` capability), and which the dock's
+// own requests name. `notes`: kept by the shells with `coworkerDockNotes` only.
+export type CoworkerDockState = { coworkers: CoworkerDockCoworker[]; createBlockedReason?: string | null; workspaceKey?: string; notes?: CoworkerDockNote[] } | null
+
+export type CoworkerDockRect = { x: number; y: number; width: number; height: number }
+
+export type CoworkerDockEdge = 'left' | 'right'
+
+// The shortest the rail gets when its edge is dragged: the grip, one coworker and the "+".
+export const COWORKER_DOCK_MIN_HEIGHT = 120
+
+// What the dock window draws: the coworkers, in the order the person chose and without the ones they
+// hid (`coworkerDockArrange`), and where the person put the rail. `y` is the middle of
+// the rail, from 0 (top of the screen) to 1 (bottom). `maxHeight`: how tall the person let the rail
+// grow, in pixels, before its coworkers scroll; null, it grows with them up to the screen.
+export type CoworkerDockView = { state: CoworkerDockState; edge: CoworkerDockEdge; y: number; collapsed: boolean; maxHeight: number | null }
+
+// This computer as the app sees it: the workspaces it is linked to and how each link is doing.
+export type DesktopRemoteLinkStatus = 'connecting' | 'online' | 'offline' | 'revoked'
+
+export type DesktopRemoteLink = {
+    computerId: string
+    name: string
+    handle: string
+    workspaceId: number
+    workspaceName: string
+    hubOrigin: string
+    linkedAt: string
+    status: DesktopRemoteLinkStatus
+    error?: string
+}
+
+export type DesktopRemoteComputerState = {
+    links: DesktopRemoteLink[]
+    paused: boolean
+    // Where commands start and files land unless a coworker names another folder.
+    workDir: string
+    // False when the system has no keychain (some Linux desktops): the tokens sit in a file only this
+    // account can read, and the app says so.
+    secureStorage: boolean
+    runningJobs: number
+    machine: { hostname: string; os: DesktopShellPlatform; arch: string; suggestedName: string }
+    // `remoteScreen` capability: whether coworkers may ask for a window of this screen, switched on only
+    // here, on the computer itself. Null where the app cannot drive the screen (Linux, or no helper).
+    screen?: DesktopRemoteScreenState | null
+}
+
+// What macOS lets the app do for screen control (Windows asks for neither). `granted` false: the person
+// has not turned Rerun on in that list of System Settings yet.
+export type DesktopScreenPermission = 'screenRecording' | 'accessibility'
+
+export type DesktopRemoteScreenState = {
+    enabled: boolean
+    permissions: Record<DesktopScreenPermission, boolean>
+    // The coworker driving a window right now, for the tray and the banner.
+    session: { coworker: string; app: string } | null
+}
+
+export type DesktopRemoteLinkInput = { token: string; computer: { id: string; name: string; handle: string }; workspaceId: number; workspaceName: string }
 
 export type DesktopSignInProvider = 'google' | 'apple'
 
@@ -217,6 +329,85 @@ export type DesktopShellApi = {
         // (the text shortcut, the tray, a click elsewhere). A hidden page is not told otherwise: it
         // stops listening.
         onHidden(callback: () => void): Unsubscribe
+    }
+    // Only with the `coworkerDock` capability.
+    coworkerDock?: {
+        // Main window: what the dock shows, sent again on every change.
+        publish(state: CoworkerDockState): void
+        // Main window: a coworker of the dock was clicked, the shell already brought the window up.
+        onOpen(callback: (agentId: string) => void): Unsubscribe
+        // Main window: the "+" of the dock was clicked.
+        onCreate(callback: () => void): Unsubscribe
+        // Dock window.
+        get(): Promise<CoworkerDockView>
+        onChange(callback: (view: CoworkerDockView) => void): Unsubscribe
+        open(agentId: string): void
+        create(): void
+        // The rail was let go at this point of the screen: the shell picks the display and the edge.
+        // `railY`: where the rail now stands along the edge, as `CoworkerDockView.y`; without it, the
+        // shell places it from the pointer.
+        drop(point: { x: number; y: number; railY?: number }): void
+        // The top or the bottom edge of the rail was dragged: its new height limit, and where it now stands.
+        resize(placement: { y: number; maxHeight: number | null }): void
+        setCollapsed(collapsed: boolean): void
+        // `agentId`: the coworker right-clicked, whose menu also hides it (`coworkerDockArrange`).
+        showMenu(agentId?: string): void
+        // `coworkerDockArrange` capability: the coworkers shown, in the order they were dragged to.
+        reorder?(agentIds: string[]): void
+        // The window lets clicks through to the apps under it, except over the rail. `rect` is the
+        // rail, in the window's coordinates.
+        setInteractive(interactive: boolean, rect?: CoworkerDockRect): void
+        // `coworkerDockNotes` capability, from here to the end.
+        // Main window: "Open in Rerun" on a note of the dock, the shell already brought the window up.
+        onOpenNote?(callback: (noteId: string) => void): Unsubscribe
+        // Main window: a note was marked as read, or answered, from the dock.
+        onMarkRead?(callback: (noteId: string) => void): Unsubscribe
+        // Dock window.
+        openNote?(noteId: string): void
+        markRead?(noteId: string): void
+        // As `setInteractive`, over several places at once: the rail, the bubbles, the card.
+        setInteractiveRegions?(interactive: boolean, rects: CoworkerDockRect[]): void
+        // While the card is open the window takes the keys, for its fields, without bringing the app forward.
+        setFocusable?(focusable: boolean): void
+        // `coworkerDockChat` capability, from here to the end.
+        // Main window: "Open in Rerun" on the conversation a coworker's card shows, the shell already
+        // brought the window up. `agentId` is the entry of the rail, `chief-of-staff` for the Chief of Staff.
+        onOpenChat?(callback: (agentId: string, sessionId: string) => void): Unsubscribe
+        // Dock window.
+        openChat?(agentId: string, sessionId: string): void
+    }
+    // Only with the `browser` capability, in the main window. The shell draws the page itself over the
+    // box the web app gives it: nothing of the web app shows above it.
+    browser?: {
+        // The page hosts the browser: until then, every link opens in the system's browser.
+        attach(): void
+        // A link to show, when the person keeps links in Rerun.
+        onOpen(callback: (url: string) => void): Unsubscribe
+        onState(callback: (state: DesktopBrowserState) => void): Unsubscribe
+        // Null hides the page (the dialog is closing) without leaving it.
+        setBounds(bounds: DesktopBrowserBounds | null): void
+        back(): void
+        forward(): void
+        reload(): void
+        // The page shown, in the system's browser. The browser closes.
+        openInSystem(): void
+        close(): void
+    }
+    // Only with the `remoteComputer` capability.
+    remoteComputer?: {
+        getState(): Promise<DesktopRemoteComputerState>
+        onState(callback: (state: DesktopRemoteComputerState) => void): Unsubscribe
+        // Keeps the token the hub gave for this computer, in the system's keychain, and connects.
+        link(input: DesktopRemoteLinkInput): Promise<DesktopRemoteComputerState>
+        // Unlinks it from the workspace (told to the hub) and forgets the token.
+        unlink(computerId: string): Promise<DesktopRemoteComputerState>
+        setPaused(paused: boolean): Promise<DesktopRemoteComputerState>
+        // Opens the system's folder picker; the state is unchanged when the person cancels.
+        chooseWorkDir(): Promise<DesktopRemoteComputerState>
+        // `remoteScreen` capability, from here to the end. Switching it on asks macOS for both
+        // permissions the first time; the state reads them again each time it is asked for.
+        setScreen?(enabled: boolean): Promise<DesktopRemoteComputerState>
+        openScreenPermission?(permission: DesktopScreenPermission): Promise<void>
     }
 }
 

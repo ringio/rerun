@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button'
 import { PANEL_CARD } from '@/components/ui/panel-row'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAwaitedThumbnail } from '@/hooks/useAwaitedThumbnail'
-import { openPublishedHref, publishedHostOf } from '@/lib/published/links'
+import { openPublishedHref } from '@/lib/published/links'
+import { publishedHostOf } from '@rerun/contracts'
 import type { PublishResult, PublishedFile } from '@/lib/services/types'
 import { ChevronDownIcon, ExternalLinkIcon, GlobeIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
@@ -99,7 +100,7 @@ export function PublishedChatCard({ agentId, result: raw }: { agentId?: string; 
                         {access === 'invited' && live && <span className="text-muted-foreground">· {live.invited.length}</span>}
                         <ChevronDownIcon className="text-muted-foreground" />
                     </Button>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ms-auto flex items-center gap-1">
                         <CopyLinkButton url={live?.url ?? result.url} label={t('copy')} variant="ghost" size="sm" />
                         <Button variant="outline" size="sm" asChild>
                             <a href={openPublishedHref(slug)} target="_blank" rel="noopener noreferrer">

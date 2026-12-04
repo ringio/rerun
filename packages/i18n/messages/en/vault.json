@@ -5,9 +5,15 @@
         "row.usedByMore": "{names} is a comma-separated list of coworker names, {count} how many more there are.",
         "row.everyoneShort": "A tiny badge on an entry shared with every coworker of the workspace. One short word.",
         "detail.hiddenCoworkers": "Coworkers that sit in Boxes the reader cannot see.",
+        "detail.namePlaceholder": "Shown in an empty field naming one account of an app, such as a second GitHub account.",
+        "detail.renameSecret": "A secret is a key or a password kept in the Vault, such as an API key. Pencil button that renames it.",
         "delete.loses": "{names} is a comma-separated list of coworker names.",
         "addSecret.variable": "The environment variable name a coworker reads the secret under, like STRIPE_API_KEY.",
-        "addMcp.header": "An HTTP header name, like Authorization."
+        "addMcp.header": "An HTTP header name, like Authorization.",
+        "health.block.signedOut": "{when} is a relative time such as \"2 hours ago\".",
+        "health.testedAgo": "{when} is a relative time such as \"2 hours ago\".",
+        "health.stage.operational": "A connection whose tools a coworker can call right now.",
+        "health.signIn": "Shown in the Connection group when a test of an app signed in through a browser (OAuth, Google) fails: the same reasons as a refused key, without speaking of a key. {name} is the app's name."
     },
     "title": "Vault",
     "description": "Sign in to an app once, then pick the coworkers that use it.",
@@ -27,12 +33,65 @@
         "usedByMore": "{names} and {count, plural, one {# other} other {# others}}"
     },
     "status": {
+        "connected": "Connected",
         "needsAuth": "Signed out",
+        "signInRequired": "Sign-in required",
         "needsConfig": "Not set up"
     },
+    "health": {
+        "title": "Connection",
+        "test": "Test connection",
+        "testAgain": "Test again",
+        "testing": "Testing…",
+        "stage": {
+            "saved": "Saved",
+            "authorized": "Authorized",
+            "connected": "Connected",
+            "operational": "Operational"
+        },
+        "running": {
+            "authorized": "Checking key…",
+            "connected": "Reaching server…",
+            "operational": "Listing tools…"
+        },
+        "badge": {
+            "operational": "Operational",
+            "connected": "Connected",
+            "noTools": "No tools",
+            "notTested": "Not tested",
+            "noAnswer": "No answer",
+            "failing": "Failing"
+        },
+        "key": "Key",
+        "tools": "{count, plural, one {# tool} other {# tools}}",
+        "coworkers": "{count, plural, =0 {no coworker} one {# coworker} other {# coworkers}}",
+        "block": {
+            "notSetUp": "Not set up yet.",
+            "signedOut": "Signed out {when}. Its coworkers can't use it until someone signs in again.",
+            "neverTested": "Never tested. Run a test to see whether its coworkers can use it.",
+            "noTools": "Its server answers but lists no tool: coworkers have nothing to call.",
+            "noCoworker": "Working, but no coworker holds it yet."
+        },
+        "rawError": "Server said",
+        "testedAgo": "Tested {when}",
+        "passedAgo": "Passed {when}",
+        "signIn": {
+            "rejected": {
+                "title": "{name} refused the sign-in.",
+                "detail": "Reconnect it to sign in again."
+            },
+            "forbidden": {
+                "detail": "This sign-in can't read your {name} account."
+            },
+            "outage": {
+                "detail": "Sign-in kept. Try again in a minute."
+            }
+        }
+    },
     "detail": {
-        "back": "Back to the Vault",
         "signedOut": "Signed out: its coworkers can't use {name} until someone signs in again.",
+        "signInRequired": "Sign in to {name} so its coworkers can use it.",
+        "moreScopes": "A coworker needs {count, plural, one {a permission} other {# permissions}} {name} didn't grant. Connect again to allow {count, plural, one {it} other {them}}.",
         "notSetUp": "{name} is not set up yet.",
         "reconnect": "Reconnect",
         "everyone": "Every coworker",
@@ -41,7 +100,11 @@
         "noCoworkers": "No coworker in this workspace yet.",
         "hiddenCoworkers": "{count, plural, one {# coworker} other {# coworkers}} in Boxes you can't see",
         "variables": "Variables",
-        "reconnectFromCoworker": "Reconnect it from the Apps tab of a coworker that uses it."
+        "rename": "Rename account",
+        "accountName": "Account name",
+        "namePlaceholder": "Name this account",
+        "renameSecret": "Rename secret",
+        "secretName": "Secret name"
     },
     "delete": {
         "button": "Delete",
@@ -55,7 +118,8 @@
         "adminOnly": "Only an admin can do this",
         "manageBox": "You don't manage this coworker's Box",
         "manageAny": "Manage a Box to add to the Vault",
-        "paidAppEveryone": "A paid app is attached coworker by coworker"
+        "paidAppEveryone": "A paid app is attached coworker by coworker",
+        "updateBox": "Your workspace's machine can rename accounts after its next update"
     },
     "addPage": {
         "title": "Add to the Vault",
@@ -83,12 +147,17 @@
         "targetHint": "An https address, or the command the machine starts.",
         "header": "Header",
         "headerValue": "Value",
-        "add": "Add server"
+        "variable": "Variable",
+        "add": "Add server",
+        "addServers": "Add {count} servers",
+        "incomplete": "Give each server a name and an address or a command",
+        "partlyAdded": "{count, plural, one {# server added, the next one failed: {reason}} other {# servers added, the next one failed: {reason}}}"
     },
     "paid": {
-        "badge": "Paid",
-        "managedInApp": "Its sign-in, slot and billing live in the {provider} window of the Apps menu.",
+        "managedInApp": "Its slot and billing live in the {provider} window of the Apps menu.",
         "paused": "Paused",
-        "connecting": "Connecting"
+        "connecting": "Connecting",
+        "disconnectDescription": "Its coworkers lose their {provider} tools right away. Its slot stays on your plan, ready for another account.",
+        "disconnected": "{name} disconnected"
     }
 }

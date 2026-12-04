@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { APICallError, LoadAPIKeyError, RetryError } from 'ai'
+import { createOpenAI } from '@ai-sdk/openai'
+import { APICallError, generateText, LoadAPIKeyError, RetryError } from 'ai'
 import { classifyChatError, describeSubscriptionLimit } from '@rerun/contracts'
-import { classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, openAiCreditsError, ProviderRefusedError, refusalReason, RUN_ERROR_CODES, STREAM_CUT_RAW_REASON, unreachableEndpointError, upstreamReason } from './provider-errors.js'
+import { chatGptWorkspaceError, classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, isFetchTimeout, openAiCreditsError, ProviderRefusedError, refusalReason, RUN_ERROR_CODES, STREAM_CUT_RAW_REASON, unreachableEndpointError, upstreamReason } from './provider-errors.js'
 import { RERUN_BUDGET_ERROR_CODE } from './budget-latch.js'
 
 const apiError = (init: { statusCode?: number; message?: string; data?: unknown; isRetryable?: boolean; responseBody?: string }) =>
@@ -83,6 +84,9 @@ describe('classifyProviderError', () => {
     // the raw text with nothing to click.
     it('matches a model the plan does not include, and a spent plan worded differently', () => {
         expect(classifyProviderError('claude', apiError({ message: 'Fable 5.1 requires usage credits. Switch to another model to continue.' }))).toBe(RUN_ERROR_CODES.modelNotInPlan)
+        expect(
+            classifyProviderError('claude', apiError({ message: 'API Error: Usage credits required for 1M context · turn on usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message (they take effect in a new session)' })),
+        ).toBe(RUN_ERROR_CODES.modelNotInPlan)
         expect(classifyProviderError('claude', apiError({ message: "You're out of usage credits. Switch to another model to continue." }))).toBe(RUN_ERROR_CODES.usageLimit)
         expect(classifyProviderError('claude', apiError({ message: "You've hit your org's monthly spend limit · ask your admin to raise it at claude.ai/admin-settings/usage" }))).toBe(RUN_ERROR_CODES.usageLimit)
         expect(
@@ -147,6 +151,30 @@ describe('classifyProviderError', () => {
 
     it('reads an error event of the OpenAI Responses stream', () => {
         expect(classifyProviderError('openai', openAiStreamError('model_not_found', MODEL_NOT_FOUND))).toBe(RUN_ERROR_CODES.modelNotInPlan)
+    })
+
+    // Codex 0.171's own sentences for a ChatGPT workspace, with no status nor code beside them (RER-249).
+    const CODEX_WORKSPACE_SENTENCES = [
+        'Your workspace is out of credits. Add credits to continue.',
+        'Your workspace is out of credits. Ask your workspace owner to refill in order to continue.',
+        'You hit your spend cap set in your workspace. Increase your spend cap to continue.',
+        'You hit your spend cap set by the owner of your workspace. Ask an owner to increase your spend cap to continue.',
+    ]
+
+    it.each(CODEX_WORKSPACE_SENTENCES)('reads a ChatGPT workspace that cannot spend any more as a spent plan: %s', message => {
+        expect(classifyProviderError('codex', new Error(message))).toBe(RUN_ERROR_CODES.usageLimit)
+    })
+
+    it.each(CODEX_WORKSPACE_SENTENCES)('names ChatGPT only when the run went through Codex: %s', message => {
+        const stored = chatGptWorkspaceError('codex', new Error(message))
+        expect(stored?.message).toBe(`ChatGPT workspace limit reached: ${message}`)
+        expect(classifyProviderError('codex', stored)).toBe(RUN_ERROR_CODES.usageLimit)
+        expect(chatGptWorkspaceError('custom', apiError({ statusCode: 400, message }))).toBeNull()
+        expect(chatGptWorkspaceError('openai', new Error(message))).toBeNull()
+    })
+
+    it('leaves a Codex limit that is not the workspace one as it is', () => {
+        expect(chatGptWorkspaceError('codex', new Error("You've hit your usage limit. Upgrade to Pro or try again at 4:44 PM."))).toBeNull()
     })
 
     // Read off the four failed runs of a box whose OpenAI key had no credits: stored without a code,
@@ -249,6 +277,20 @@ describe('refusalReason', () => {
         expect(refusalReason(apiError({ statusCode: 400, message: 'Provider returned error', responseBody: JSON.stringify({ error: { message: 'Provider returned error' } }) }))).toBeNull()
         expect(refusalReason(apiError({ statusCode: 400 }))).toBeNull()
     })
+
+    it('keeps the reason Mistral puts at the root of its 400', async () => {
+        const reason = 'Not the same number of function calls and responses: tool call(s) toolu_01AbC got no result before the next user message'
+        const body = JSON.stringify({ object: 'error', message: reason, type: 'invalid_request_message_order', param: null, code: '3230', raw_status_code: 400 })
+        const mistral = createOpenAI({ apiKey: 'k', baseURL: 'https://api.mistral.ai/v1', fetch: async () => new Response(body, { status: 400, statusText: 'Bad Request', headers: { 'Content-Type': 'application/json' } }) })
+        const refusal = await generateText({ model: mistral.chat('mistral-large-latest'), prompt: 'hi', maxRetries: 0 }).catch(error => error)
+        expect(classifyProviderError('custom', refusal)).toBe(RUN_ERROR_CODES.refused)
+        expect(refusalReason(refusal)).toBe(reason)
+    })
+
+    it('says nothing more when the root message is only the status text', () => {
+        expect(refusalReason(apiError({ statusCode: 400, message: 'Bad Request', responseBody: JSON.stringify({ object: 'error', message: 'Bad Request' }) }))).toBe('Bad Request')
+        expect(upstreamReason(apiError({ statusCode: 400, message: 'Bad Request', responseBody: JSON.stringify({ object: 'error', message: 'Bad Request' }) }))).toBeNull()
+    })
 })
 
 describe('ProviderRefusedError', () => {
@@ -273,5 +315,24 @@ describe('unreachableEndpointError', () => {
 
     it('leaves an error the server answered alone', () => {
         expect(unreachableEndpointError('http://localhost:11434/v1', new APICallError({ message: 'Bad request', url: 'u', requestBodyValues: {}, statusCode: 400 }))).toBeNull()
+    })
+})
+
+describe('isFetchTimeout', () => {
+    const timedOut = (name: string, code: string, message: string) => Object.assign(new Error(message), { name, code })
+
+    it('reads a provider that sent no header in time, as the SDK words it and through its retries', () => {
+        const error = new APICallError({ message: 'Cannot connect to API: Headers Timeout Error', url: 'https://provider.test', requestBodyValues: {}, cause: timedOut('HeadersTimeoutError', 'UND_ERR_HEADERS_TIMEOUT', 'Headers Timeout Error') })
+        expect(isFetchTimeout(error)).toBe(true)
+        expect(isFetchTimeout(new RetryError({ message: 'failed after 3 attempts', reason: 'maxRetriesExceeded', errors: [error] }))).toBe(true)
+    })
+
+    it('reads a body cut for want of its next piece', () => {
+        expect(isFetchTimeout(Object.assign(new TypeError('terminated'), { cause: timedOut('BodyTimeoutError', 'UND_ERR_BODY_TIMEOUT', 'Body Timeout Error') }))).toBe(true)
+    })
+
+    it('leaves an answer of the provider and a refused connection alone', () => {
+        expect(isFetchTimeout(apiError({ statusCode: 529, message: 'Overloaded' }))).toBe(false)
+        expect(isFetchTimeout(Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:11434'), { code: 'ECONNREFUSED' }) }))).toBe(false)
     })
 })

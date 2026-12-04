@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { buildQuoteBlock, prependQuote } from '@rerun/contracts'
 import { buildAttachmentsRef } from '@/lib/chat/attachments-marker'
 import { buildInstallMessage } from '@/lib/chat/install-marker'
 import { MAX_TOOL_OUTPUT_CHARS, type HistoryMessage, toApiMessages, transformEngineMessages } from '@/lib/chat/engine-history'
@@ -43,6 +44,16 @@ describe('toApiMessages', () => {
         expect(message.parts).toEqual([])
         expect(message.metadata?.voice).toEqual({ transcript: 'Read this brief', src: 'chat-uploads/v.m4a', durationMs: 4200, peaks: '' })
         expect(message.metadata?.attachments).toEqual([{ name: 'brief.pdf', path: 'chat-uploads/brief.pdf', mediaType: 'application/pdf' }])
+    })
+
+    it('keeps a reply quote in the text the app reads, out of a voice transcript', () => {
+        const quote = { from: 'Nova', messageId: 'engine-a1', text: '7 are hiring right now' }
+        const [voiceReply] = toApiMessages([user(prependQuote('Call them\n\n<voice src="chat-uploads/v.m4a" ms="4200" peaks="">', quote))])
+        expect(voiceReply.parts).toEqual([{ type: 'text', text: buildQuoteBlock(quote) }])
+        expect(voiceReply.metadata?.voice?.transcript).toBe('Call them')
+        const [filesReply] = toApiMessages([user(`${prependQuote('Look at these', quote)}\n\n${buildAttachmentsRef(['chat-uploads/a.png'])}`)])
+        expect(filesReply.parts).toEqual([{ type: 'text', text: prependQuote('Look at these', quote) }])
+        expect(filesReply.metadata?.attachments).toHaveLength(1)
     })
 
     it('hands the app the bare guide of an install, and who it installs', () => {
@@ -154,6 +165,21 @@ describe('a card and the message written after it', () => {
         expect(message.parts[0]).toMatchObject({ state: 'output-available', output: { pages: ['Rerun AI'] } })
     })
 
+    it('shows a stopped turn without the note its model reads, the cut call as a failure', () => {
+        const row = (id: string, role: 'assistant' | 'tool', content: unknown[], minute: number) => ({ id, sessionId: 's1', role, contentJson: JSON.stringify(content), toolCallsJson: null, createdAt: at(minute) })
+        const messages = transformEngineMessages([
+            row('a1', 'assistant', [{ type: 'text', text: 'Reading your snips.' }, { type: 'tool-call', toolCallId: 'c1', toolName: 'snips_list', input: {} }], 1),
+            row('t1', 'tool', [{ type: 'tool-result', toolCallId: 'c1', toolName: 'snips_list', output: { type: 'error-text', value: 'Stopped by the user before the result came back.' } }], 2),
+            row('a2', 'assistant', [{ type: 'text', text: 'This turn was stopped here by the user.', providerOptions: { rerun: { context: true } } }], 3),
+        ])
+        expect(messages.map(message => message.parts)).toEqual([
+            [
+                { type: 'text', text: 'Reading your snips.' },
+                { type: 'tool-snips_list', toolCallId: 'c1', toolName: 'snips_list', state: 'output-error', input: {}, errorText: 'Stopped by the user before the result came back.' },
+            ],
+        ])
+    })
+
     it('reads a row stored as a plain string as one text block', () => {
         const [message] = transformEngineMessages([{ id: 'a1', sessionId: 's1', role: 'assistant', contentJson: JSON.stringify('Done.'), toolCallsJson: null, createdAt: at(1) }])
         expect(message.parts).toEqual([{ type: 'text', text: 'Done.' }])
@@ -213,6 +239,13 @@ describe('message author', () => {
         expect(legacy.metadata).not.toHaveProperty('authorId')
     })
 
+    it('says when the Chief of Staff sent a message for its author, on the web and to the app', () => {
+        const [relayed, typed] = transformEngineMessages([{ ...row('m1', 'u1'), authorVia: 'foreman' }, { ...row('m2', 'u1'), authorVia: null }])
+        expect(relayed.metadata).toMatchObject({ authorId: 'u1', relayedBy: 'foreman' })
+        expect(typed.metadata).not.toHaveProperty('relayedBy')
+        expect(toApiMessages([relayed])[0].metadata).toEqual({ createdAt: '2026-10-05T10:00:00Z', authorId: 'u1', relayedBy: 'foreman' })
+    })
+
     it('hands the author to the app, beside the attachments', () => {
         const signed: HistoryMessage = { ...user('Hello'), metadata: { authorId: 'u1' } }
         expect(toApiMessages([signed])[0].metadata).toEqual({ authorId: 'u1' })
@@ -233,5 +266,22 @@ describe('message times', () => {
     it('hands the time to the app too', () => {
         const [message] = toApiMessages([{ ...user('Hi'), metadata: { createdAt: '2026-10-26T09:00:00Z' } }])
         expect(message).toEqual({ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hi' }], metadata: { createdAt: '2026-10-26T09:00:00Z' } })
+    })
+})
+
+describe('switch lines stored beside a message', () => {
+    const change = { kind: 'switch', from: { connectionId: 'c1', provider: 'claude', model: 'claude-opus-5-5', name: 'Claude' }, to: { connectionId: 'c2', provider: 'codex', model: 'gpt-6-sol', name: 'ChatGPT' }, resetsAt: '2026-11-18T15:40:00.000Z' }
+
+    // The model changed before this answer began, so the line opens it, ahead of the quick replies
+    // stored in the same column.
+    it('opens the answer with the switch line, and keeps the other entries as calls', () => {
+        const replies = { type: 'tool-call', toolCallId: 'q1', toolName: 'quick_replies', input: { replies: ['More'] } }
+        const [message] = transformEngineMessages([
+            { id: 'a1', sessionId: 's1', role: 'assistant', contentJson: JSON.stringify([{ type: 'text', text: 'Report drafted.' }]), toolCallsJson: JSON.stringify([{ type: 'provider-switch', ...change }, replies]), createdAt: '2026-11-18T12:00:00.000Z' },
+        ] as never)
+
+        expect(message.parts[0]).toEqual({ type: 'data-provider-switch', data: change })
+        expect(message.parts[1]).toEqual({ type: 'text', text: 'Report drafted.' })
+        expect(message.parts[2]).toMatchObject({ toolCallId: 'q1' })
     })
 })

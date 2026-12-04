@@ -1,0 +1,35 @@
+{
+    "close": "Sluiten",
+    "back": "Terug",
+    "deleteConfirmTitle": "{label}?",
+    "command": {
+        "title": "Opdrachtenpalet",
+        "description": "Zoek een opdracht om uit te voeren..."
+    },
+    "phone": {
+        "code": "Landcode, typ een code of een land",
+        "noCountry": "Geen land gevonden"
+    },
+    "markdown": {
+        "openEditor": "Volledige editor openen",
+        "done": "Klaar"
+    },
+    "upload": {
+        "menu": "Uploaden",
+        "files": "Bestanden uploaden",
+        "folder": "Map uploaden",
+        "failed": "Upload mislukt",
+        "finishing": "Bezig met afronden",
+        "waiting": "Wacht · {size}",
+        "uploadingFile": "{name} wordt geüpload",
+        "totalProgress": "Totale uploadvoortgang",
+        "retry": "Opnieuw proberen",
+        "cancel": "Annuleren",
+        "cancelAll": "Alles annuleren",
+        "dismiss": "Sluiten",
+        "headingFailed": "{failed} van {total} bestanden niet geüpload",
+        "headingDone": "{count, plural, one {# bestand geüpload} other {# bestanden geüpload}}",
+        "headingUploading": "{current} van {total} wordt geüpload",
+        "more": "+ {count} meer"
+    }
+}

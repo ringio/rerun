@@ -1,8 +1,9 @@
 'use server'
 
+import { FOREMAN_AGENT_ID } from '@rerun/contracts'
 import { z } from 'zod'
 import { paidAppFlag } from '@rerun/cloud/apps.server'
-import { requireLightSessionActor } from '@/app/api/_auth/access'
+import { refuseManagedSession } from '@/app/api/_auth/managed-workspace'
 import { requireAdminContext } from '@/app/api/_auth/ownership'
 import {
     AppActionError,
@@ -14,18 +15,22 @@ import {
     connectLinkedin,
     connectWhatsapp,
     disconnectConnection,
-    getAgentAppBinding,
+    detachAgentFromConnection,
+    getAgentAppAccounts,
     getAppsOverview,
     resendAppCode,
     setAgentWakeEvents,
     submitAppCheckpoint,
     type AddSlotOutcome,
-    type AgentAppBinding,
+    type AgentAppAccount,
     type AppsOverview,
     type ConnectOutcome,
 } from '@/app/api/_services/apps.service'
-import { markAppAuthorized } from '@/app/api/_services/services.service'
+import { addSenderRoute, getSenderRouting, removeSenderRoute, setSenderRouteAgent, setUnlistedRoute, type SenderRoutingView, type UnlistedRoute } from '@/app/api/_services/sender-routes.service'
 import { appInfo } from '@/lib/apps/catalog'
+import { isLinkupSlug } from '@/lib/apps/registry'
+import { refreshTokenIn } from '@/lib/apps/slack/token-input'
+import { addCoworkerToSlack, connectSlackWorkspace, getSlackWorkspace, removeCoworkerFromSlack, type AddToSlackOutcome, type SlackWorkspaceView } from '@/app/api/_services/slack-apps.service'
 import type { LinkupLinkCode } from '@/lib/apps/linkup/client'
 import { APP_SLUGS, type AppSlug } from '@/lib/apps/types'
 import { failure, failureOf, type ActionFailure, type ErrorCode } from '@/lib/i18n/action-error'
@@ -37,6 +42,7 @@ type Result<T> = { ok: true; value: T } | (ActionFailure & { reason?: AppActionE
 async function run<T>(slug: AppSlug, fallback: ErrorCode, body: () => Promise<T>): Promise<Result<T>> {
     try {
         const app = appSlug.parse(slug)
+        await refuseManagedSession()
         if (!(await paidAppFlag(app))) throw new AppActionError('not_entitled', 'appNotAvailableYet', { app: appInfo(app).name })
         return { ok: true, value: await body() }
     } catch (err) {
@@ -57,7 +63,11 @@ async function runAsAdmin<T>(slug: AppSlug, fallback: ErrorCode, body: () => Pro
 }
 
 const appSlug = z.enum(APP_SLUGS)
+// The sign-in, its codes and the wake-up events are Linkup's: a Slack coworker has none of them.
+const linkupAppSlug = appSlug.refine(isLinkupSlug)
 const id = z.string().uuid()
+// A coworker by its row, or the Chief of Staff by its address.
+const agentRef = z.union([z.literal(FOREMAN_AGENT_ID), id])
 const country = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)
 
 const linkedinConnectSchema = z.union([
@@ -91,52 +101,112 @@ export async function connectLinkedinAction(input: z.input<typeof linkedinConnec
 }
 
 // E.164: a plus, a country code that never starts with 0, then digits.
-const whatsappConnectSchema = z.object({ connectionId: id.optional(), phoneNumber: z.string().trim().regex(/^\+[1-9]\d{6,14}$/), pairingCode: z.boolean() })
+const e164 = z.string().trim().regex(/^\+[1-9]\d{6,14}$/)
+const whatsappConnectSchema = z.object({ connectionId: id.optional(), phoneNumber: e164, pairingCode: z.boolean() })
 
 export async function connectWhatsappAction(input: z.input<typeof whatsappConnectSchema>): Promise<Result<ConnectOutcome>> {
     return runAsAdmin('whatsapp', 'linkWhatsappFailed', () => connectWhatsapp(whatsappConnectSchema.parse(input)))
 }
 
 export async function submitAppCheckpointAction(slug: AppSlug, connectionId: string, code?: string): Promise<Result<ConnectOutcome>> {
-    return runAsAdmin(slug, 'verifyCodeFailed', () => submitAppCheckpoint(slug, id.parse(connectionId), z.string().trim().max(20).optional().parse(code)))
+    return runAsAdmin(slug, 'verifyCodeFailed', () => submitAppCheckpoint(linkupAppSlug.parse(slug), id.parse(connectionId), z.string().trim().max(20).optional().parse(code)))
 }
 
 export async function resendAppCodeAction(slug: AppSlug, connectionId: string): Promise<Result<LinkupLinkCode | null>> {
-    return runAsAdmin(slug, 'sendNewCodeFailed', () => resendAppCode(slug, id.parse(connectionId)))
+    return runAsAdmin(slug, 'sendNewCodeFailed', () => resendAppCode(linkupAppSlug.parse(slug), id.parse(connectionId)))
 }
 
 export async function cancelAppConnectAction(slug: AppSlug, connectionId: string): Promise<Result<null>> {
     return runAsAdmin(slug, 'cancelFailed', async () => {
-        await cancelAppConnect(slug, id.parse(connectionId))
+        await cancelAppConnect(linkupAppSlug.parse(slug), id.parse(connectionId))
         return null
     })
 }
 
 export async function disconnectAppConnectionAction(slug: AppSlug, connectionId: string): Promise<Result<null>> {
     return runAsAdmin(slug, 'disconnectAccountFailed', async () => {
-        await disconnectConnection(slug, id.parse(connectionId))
+        // A coworker leaves Slack the way Slack Pro takes it out, which works without a configuration token.
+        if (slug === 'slack') await removeCoworkerFromSlack(id.parse(connectionId))
+        else await disconnectConnection(slug, id.parse(connectionId))
         return null
     })
 }
 
-export async function getAgentAppBindingAction(slug: AppSlug, agentId: string): Promise<Result<AgentAppBinding>> {
-    return run(slug, 'loadCoworkerAccountFailed', () => getAgentAppBinding(slug, id.parse(agentId)))
+export async function getAgentAppAccountsAction(slug: AppSlug, agentId: string): Promise<Result<AgentAppAccount[]>> {
+    return run(slug, 'loadCoworkerAccountFailed', () => getAgentAppAccounts(slug, agentRef.parse(agentId)))
 }
 
-// Picking the account is the coworker's whole sign-in for a paid app: its service goes active here.
+// Picking an account is the coworker's whole sign-in for a paid app: its service goes active here.
 export async function attachAgentToConnectionAction(slug: AppSlug, agentId: string, connectionId: string): Promise<Result<null>> {
     return run(slug, 'attachAccountFailed', async () => {
-        const actor = await requireLightSessionActor()
-        await attachAgentToConnection(slug, id.parse(agentId), id.parse(connectionId))
-        const binding = await getAgentAppBinding(slug, agentId)
-        await markAppAuthorized(agentId, appInfo(slug).serviceSlug, binding?.label ?? undefined, actor)
+        await attachAgentToConnection(linkupAppSlug.parse(slug), agentRef.parse(agentId), id.parse(connectionId))
         return null
     })
 }
 
-export async function setAgentWakeEventsAction(slug: AppSlug, agentId: string, events: string[]): Promise<Result<null>> {
-    return run(slug, 'saveEventsFailed', async () => {
-        await setAgentWakeEvents(slug, id.parse(agentId), z.array(z.string()).max(10).parse(events))
+export async function detachAgentFromConnectionAction(slug: AppSlug, agentId: string, connectionId: string): Promise<Result<null>> {
+    return run(slug, 'detachAccountFailed', async () => {
+        await detachAgentFromConnection(linkupAppSlug.parse(slug), agentRef.parse(agentId), id.parse(connectionId))
         return null
     })
+}
+
+export async function setAgentWakeEventsAction(slug: AppSlug, agentId: string, connectionId: string, events: string[]): Promise<Result<null>> {
+    return run(slug, 'saveEventsFailed', async () => {
+        await setAgentWakeEvents(linkupAppSlug.parse(slug), agentRef.parse(agentId), id.parse(connectionId), z.array(z.string()).max(10).parse(events))
+        return null
+    })
+}
+
+// --- Slack Pro ---
+
+export async function getSlackWorkspaceAction(): Promise<Result<SlackWorkspaceView>> {
+    return run('slack', 'loadAppsFailed', getSlackWorkspace)
+}
+
+// The admin pastes what api.slack.com/apps shows: both tokens, or the refresh token alone.
+export async function connectSlackWorkspaceAction(pasted: string): Promise<Result<{ teamId: string }>> {
+    return runAsAdmin('slack', 'connectionFailedRetry', async () => {
+        const refreshToken = refreshTokenIn(z.string().max(2000).parse(pasted))
+        if (!refreshToken) throw new AppActionError('refused', 'slackTokenRefused')
+        return connectSlackWorkspace(refreshToken)
+    })
+}
+
+export async function addCoworkerToSlackAction(agentId: string): Promise<Result<AddToSlackOutcome>> {
+    return runAsAdmin('slack', 'connectionFailedRetry', () => addCoworkerToSlack(id.parse(agentId)))
+}
+
+export async function removeCoworkerFromSlackAction(connectionId: string): Promise<Result<null>> {
+    return runAsAdmin('slack', 'disconnectAccountFailed', async () => {
+        await removeCoworkerFromSlack(id.parse(connectionId))
+        return null
+    })
+}
+
+// Who answers on a WhatsApp number, sender by sender: a setting of the number, so an admin's.
+const senderRouteSchema = z.object({ number: e164, name: z.string().trim().max(80).nullable(), agentId: id })
+const unlistedRouteSchema = z.discriminatedUnion('kind', [z.object({ kind: z.literal('everyone') }), z.object({ kind: z.literal('nobody') }), z.object({ kind: z.literal('agent'), agentId: id })])
+
+export async function getSenderRoutingAction(connectionId: string): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'loadSenderRoutesFailed', () => getSenderRouting(id.parse(connectionId)))
+}
+
+export async function addSenderRouteAction(connectionId: string, input: z.input<typeof senderRouteSchema>): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => {
+        const route = senderRouteSchema.parse(input)
+        return addSenderRoute(id.parse(connectionId), { ...route, name: route.name || null })
+    })
+}
+
+export async function setSenderRouteAgentAction(routeId: string, agentId: string): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => setSenderRouteAgent(id.parse(routeId), id.parse(agentId)))
+}
+
+export async function removeSenderRouteAction(routeId: string): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => removeSenderRoute(id.parse(routeId)))
+}
+
+export async function setUnlistedRouteAction(connectionId: string, unlisted: UnlistedRoute): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => setUnlistedRoute(id.parse(connectionId), unlistedRouteSchema.parse(unlisted)))
 }

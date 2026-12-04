@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachVaultItem, createVaultItem, getVaultItem, patchVaultItem, updateVaultItemEnv } from '@/lib/engine/vault-client'
 import { serviceManifestSchema } from '@/lib/services/manifest'
 import { compileServiceParts } from '@/lib/services/compiler'
-import { VAULT_AGENT_REF, compileIntoVault, vaultSkills } from './install'
+import { VAULT_AGENT_REF, accountSkillsOf, compileIntoVault, vaultSkills } from './install'
 
 vi.mock('server-only', () => ({}))
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn() }))
@@ -57,9 +57,56 @@ describe('compileServiceParts', () => {
     })
 
     it('suffixes the servers and variables of an extra account', () => {
-        const parts = compileServiceParts(manifest, values, 'api-token', VAULT_AGENT_REF, 'k3x9ab')
+        const parts = compileServiceParts(manifest, values, 'api-token', VAULT_AGENT_REF, { instanceId: 'k3x9ab' })
         expect(parts.servers[0].name).toBe('atlassian-k3x9ab')
         expect(Object.keys(parts.env)).toEqual(['RERUN_SVC_ATLASSIAN_K3X9AB_ATLASSIAN_API_TOKEN'])
+    })
+})
+
+const clay = serviceManifestSchema.parse({
+    name: 'Clay',
+    slug: 'clay',
+    skills: [
+        { name: 'clay-usage', description: 'How to use Clay', body: 'POST to $CLAY_WEBHOOK_URL with `CLAY_API_KEY`.' },
+        { name: 'clay-writing', description: 'How to write', body: 'Short sentences.' },
+    ],
+    inputs: ['CLAY_WEBHOOK_URL', 'CLAY_API_KEY'].map(key => ({ key, label: key, secret: true, required: true })),
+    envKeys: ['CLAY_WEBHOOK_URL', 'CLAY_API_KEY'].map(key => ({ key, fromInput: key })),
+})
+const clayValues = { CLAY_WEBHOOK_URL: 'https://hook.test', CLAY_API_KEY: 'sk' }
+
+describe('a skill that speaks of one account', () => {
+    it('is the catalog one for the only account', () => {
+        expect(compileServiceParts(clay, clayValues, undefined, VAULT_AGENT_REF).skills).toEqual(clay.skills)
+    })
+
+    it('has a copy per extra account, with its variables and whose it is, next to the shared ones', () => {
+        const { skills, env } = compileServiceParts(clay, clayValues, undefined, VAULT_AGENT_REF, { instanceId: 'k3x9ab', label: 'Clay 2' })
+        expect(Object.keys(env)).toEqual(['CLAY_WEBHOOK_URL_K3X9AB', 'CLAY_API_KEY_K3X9AB'])
+        expect(skills[0]).toMatchObject({ name: 'clay-usage-k3x9ab', body: 'POST to $CLAY_WEBHOOK_URL_K3X9AB with `CLAY_API_KEY_K3X9AB`.' })
+        expect(skills[0].description).toMatch(/^How to use Clay\. For the Clay account "Clay 2" only: .* ask before acting\.$/)
+        expect(skills[1]).toEqual(clay.skills[1])
+    })
+
+    it('quotes the values of its own account', () => {
+        const { skills } = compileServiceParts(manifest, { ...values, ATLASSIAN_EMAIL: 'sales@acme.test' }, 'api-token', VAULT_AGENT_REF, { instanceId: 'k3x9ab', label: 'Sales' })
+        expect(skills[0]).toMatchObject({ name: 'Jira triage-k3x9ab', body: 'Use the tools for sales@acme.test.' })
+    })
+
+    const held = { config: {}, skills: [{ slug: 'clay-usage', name: 'clay-usage', description: '', body: 'x' }] }
+
+    it('follows the name given to the account, the first one included', () => {
+        const extra = accountSkillsOf(clay, { ...held, instanceId: 'k3x9ab', label: 'Clay 2', customLabel: 'Sales' })
+        expect(extra?.[0]).toMatchObject({ slug: 'clay-usage-k3x9ab', description: expect.stringContaining('account "Sales"') })
+        const base = accountSkillsOf(clay, { ...held, label: 'Writer', customLabel: 'Ops' })
+        expect(base?.[0]).toMatchObject({ slug: 'clay-usage', body: clay.skills[0].body, description: expect.stringContaining('account "Ops"') })
+        expect(accountSkillsOf(clay, { ...held, label: 'Writer' })?.[0].description).toBe('How to use Clay')
+    })
+
+    it('leaves alone an app whose skills speak of no account', () => {
+        const plain = serviceManifestSchema.parse({ ...clay, authMethods: [], skills: [clay.skills[1]] })
+        expect(accountSkillsOf(plain, { ...held, instanceId: 'k3x9ab' })).toBeNull()
+        expect(accountSkillsOf(clay, { ...held, skills: [], instanceId: 'k3x9ab' })).toBeNull()
     })
 })
 
@@ -82,6 +129,28 @@ describe('compileIntoVault', () => {
         expect(attachVaultItem).toHaveBeenCalledWith(conn, 'item-1', 'engine-agent')
         expect(getVaultItem).toHaveBeenCalled()
         expect(createVaultItem).not.toHaveBeenCalled()
+    })
+
+    it('keeps the Composio account an entry is connected to', async () => {
+        const gmail = serviceManifestSchema.parse({ slug: 'gmail', name: 'Gmail', authMethods: [{ id: 'composio', kind: 'composio', composio: { toolkit: 'gmail', authConfigId: 'ac_1' }, mcpServers: [{ name: 'gmail', transport: 'http', url: 'https://rerun.test/api/mcp/composio/gmail' }] }] })
+        const held = { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_1', userId: 'local_agent_x' }
+        vi.mocked(getVaultItem).mockResolvedValueOnce({ id: 'item-1', agentIds: [], authMethodId: 'composio', envKeys: [], composio: held } as never)
+        const { composio } = await compileIntoVault({ conn, manifest: gmail, values: {}, itemId: 'item-1' })
+        expect(patchVaultItem).toHaveBeenCalledWith(conn, 'item-1', expect.objectContaining({ status: 'needs_auth', composio: held }))
+        expect(composio).toEqual({ toolkit: 'gmail', serverName: 'gmail' })
+    })
+
+    // RER-710: the scopes a call was refused for are asked again at every sign-in of the entry.
+    it('keeps the scopes a call was refused for while the entry signs in at the same address', async () => {
+        const plutus = serviceManifestSchema.parse({ slug: 'plutusdoc', name: 'PlutusDoc', authMethods: [{ id: 'oauth', kind: 'oauth', mcpServers: [{ name: 'plutusdoc', transport: 'http', url: 'https://www.plutusdoc.test/api/mcp', oauth: {} }] }] })
+        const held = { serverName: 'plutusdoc', url: 'https://www.plutusdoc.test/api/mcp', extraScopes: ['documents:write'], missingScopes: ['documents:write'] }
+        vi.mocked(getVaultItem).mockResolvedValueOnce({ id: 'item-1', agentIds: [], authMethodId: 'oauth', envKeys: [], oauth: held } as never)
+        await compileIntoVault({ conn, manifest: plutus, values: {}, itemId: 'item-1' })
+        expect(patchVaultItem).toHaveBeenCalledWith(conn, 'item-1', expect.objectContaining({ oauth: held }))
+
+        vi.mocked(getVaultItem).mockResolvedValueOnce({ id: 'item-1', agentIds: [], authMethodId: 'oauth', envKeys: [], oauth: { ...held, url: 'https://old.plutusdoc.test/mcp' } } as never)
+        await compileIntoVault({ conn, manifest: plutus, values: {}, itemId: 'item-1' })
+        expect(patchVaultItem).toHaveBeenLastCalledWith(conn, 'item-1', expect.objectContaining({ oauth: { serverName: 'plutusdoc', url: 'https://www.plutusdoc.test/api/mcp' } }))
     })
 
     it('drops the variables of the method it was compiled with before', async () => {

@@ -36,7 +36,7 @@
     },
     "creator": {
         "templateCount": "{count, plural, one {# template} other {# templates}}",
-        "rerunTeam": "Équipe Rerun",
+        "rerunTeam": "Équipe {brand}",
         "verified": "Créateur vérifié"
     },
     "spotlight": {
@@ -63,6 +63,8 @@
     "detail": {
         "price": "Prix",
         "coworkers": "Coworkers",
+        "useCases": "Cas d’usage",
+        "alsoDoes": "{coworker} fait aussi",
         "apps": "Apps",
         "setupTime": "Mise en place",
         "minutes": "{minutes} min",
@@ -89,26 +91,20 @@
             "placeholder": "Rechercher des templates",
             "clear": "Effacer la recherche"
         },
+        "mode": {
+            "coworkers": "Coworkers",
+            "use-cases": "Cas d’usage"
+        },
         "nav": {
             "discover": "Découvrir",
-            "forYou": "Pour vous",
-            "all": "Tous",
-            "allTemplates": "Tous les templates",
-            "mine": "Ma bibliothèque",
-            "stack": "Vos outils",
-            "popularApps": "Apps populaires",
-            "categories": "Catégories"
+            "all": "Tous"
         },
         "heading": {
-            "count": "{count, plural, one {# template} other {# templates}}",
+            "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+            "useCases": "{count, plural, one {# cas d’usage} other {# cas d’usage}}",
             "results": "Résultats pour « {query} »",
             "discoverEmpty": "Les templates que vous créez arrivent ici.",
             "discover": "Des coworkers prêts à l’emploi, conçus par ceux qui les utilisent.",
-            "forYou": "Adaptés à votre secteur et d’abord aux apps que vous utilisez.",
-            "mine": "Les templates de ce workspace.",
-            "app": "App",
-            "appSubtitle": "{total} avec {app}",
-            "thisApp": "cette app",
             "creator": "Créateur"
         },
         "discover": {
@@ -121,7 +117,7 @@
             "featured": "À la une",
             "featuredSubtitle": "Des configurations choisies à regarder en premier.",
             "justAdded": "Nouveautés",
-            "justAddedSubtitle": "Les derniers templates publiés sur Rerun."
+            "justAddedSubtitle": "Les derniers templates publiés sur {brand}."
         },
         "empty": {
             "filtered": "Aucun template ne correspond à ces filtres",
@@ -555,7 +551,8 @@
         "trialUsedBilledSeparately": "Votre essai gratuit a déjà été utilisé. Facturé aujourd'hui. Ce template est facturé à part.",
         "resubscribe": "Se réabonner à {price}/mois",
         "lapsed": "Votre abonnement a pris fin. Les coworkers installés par ce template sont désactivés.",
-        "billedTo": "Facturé à {workspace}. Votre plan Rerun est déjà actif.",
+        "billedTo": "Facturé à {workspace}. Votre plan {brand} est déjà actif.",
         "yours": "Votre template, sans frais."
-    }
+    },
+    "boardAlt": "Board des coworkers de {title}"
 }

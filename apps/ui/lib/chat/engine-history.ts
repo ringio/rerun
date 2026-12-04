@@ -5,7 +5,7 @@ import { parseScheduledRun } from '@/lib/schedules/scheduled-run'
 import { encodePeaks } from '@/lib/voice/peaks'
 import { parseVoiceMessage } from '@/lib/voice/marker'
 import { hitlKindOf } from '@/lib/chat-hitl'
-import { isContextPart, visibleText, billedMicrosOf, capabilityOfCall, isPaidDataTool, paidCallReceipt, stripBridgePrefix, withHitlVersion, type ConversationAttachment, type ConversationMessage, type ConversationMessageMetadata } from '@rerun/contracts'
+import { ENGINE_MESSAGE_ID_PREFIX, PROVIDER_SWITCH_PART, readProviderSwitchEntry, isContextPart, visibleText, billedMicrosOf, capabilityOfCall, isPaidDataTool, paidCallReceipt, parseQuote, prependQuote, stripBridgePrefix, withHitlVersion, type ConversationAttachment, type ConversationMessage, type ConversationMessageMetadata, type ProviderSwitch } from '@rerun/contracts'
 import { randomUuid } from '@/lib/random-uuid'
 
 type TextPart = { type: 'text'; text: string }
@@ -18,8 +18,9 @@ type ToolInvocationPart = {
     output?: unknown
     errorText?: string
 }
-type UIMessagePart = TextPart | ToolInvocationPart
-export type HistoryMessage = { id: string; role: 'user' | 'assistant'; parts: UIMessagePart[]; metadata?: { authorId?: string; createdAt?: string } }
+type ProviderSwitchPart = { type: typeof PROVIDER_SWITCH_PART; data: ProviderSwitch }
+type UIMessagePart = TextPart | ToolInvocationPart | ProviderSwitchPart
+export type HistoryMessage = { id: string; role: 'user' | 'assistant'; parts: UIMessagePart[]; metadata?: { authorId?: string; createdAt?: string; relayedBy?: 'foreman' } }
 
 function safeParse(json: string | null | undefined): unknown {
     if (!json) return null
@@ -68,7 +69,7 @@ export function transformEngineMessages(messages: EngineMessage[]): HistoryMessa
         const content = safeParse(m.contentJson)
 
         if (m.role === 'user') {
-            result.push({ id: `engine-${m.id}`, role: 'user', parts: [{ type: 'text', text: extractText(content) }], metadata: { createdAt: m.createdAt, ...(m.authorId && { authorId: m.authorId }) } })
+            result.push({ id: `${ENGINE_MESSAGE_ID_PREFIX}${m.id}`, role: 'user', parts: [{ type: 'text', text: extractText(content) }], metadata: { createdAt: m.createdAt, ...(m.authorId && { authorId: m.authorId }), ...(m.authorVia === 'foreman' && { relayedBy: 'foreman' as const }) } })
             continue
         }
 
@@ -96,8 +97,17 @@ export function transformEngineMessages(messages: EngineMessage[]): HistoryMessa
             const text = extractText(content)
             if (text) parts.push({ type: 'text', text })
         }
+        // A switch line stored beside the row opens it: the model changed before this answer began.
         const tcParsed = safeParse(m.toolCallsJson)
-        if (Array.isArray(tcParsed)) for (const call of tcParsed) pushCall(call)
+        const switches: ProviderSwitchPart[] = []
+        if (Array.isArray(tcParsed)) {
+            for (const call of tcParsed) {
+                const change = readProviderSwitchEntry(call)
+                if (change) switches.push({ type: PROVIDER_SWITCH_PART, data: change })
+                else pushCall(call)
+            }
+        }
+        parts.unshift(...switches)
 
         if (parts.length === 0) continue
         // The message written for a card that went out bare lands in its own row, after the tool
@@ -108,7 +118,7 @@ export function transformEngineMessages(messages: EngineMessage[]): HistoryMessa
             previous.parts.push(...parts)
             continue
         }
-        result.push({ id: `engine-${m.id}`, role: 'assistant', parts, metadata: { createdAt: m.createdAt } })
+        result.push({ id: `${ENGINE_MESSAGE_ID_PREFIX}${m.id}`, role: 'assistant', parts, metadata: { createdAt: m.createdAt } })
     }
 
     return result
@@ -140,7 +150,7 @@ function toolPartOf(call: unknown, toolResults: Map<string, unknown>): ToolInvoc
 
 function endsOnHitlCall(message: HistoryMessage): boolean {
     const last = message.parts[message.parts.length - 1]
-    return message.role === 'assistant' && last?.type !== 'text' && !!hitlKindOf(last?.toolName)
+    return message.role === 'assistant' && !!last && 'toolName' in last && !!hitlKindOf(last.toolName)
 }
 
 // The engine has no pagination, so a long research session comes back whole. Past this size a tool
@@ -197,18 +207,22 @@ function userMessageForApi(message: HistoryMessage): ConversationMessage {
     if (scheduledRun) return { id: message.id, role: 'user', parts: [{ type: 'text', text: scheduledRun.prompt }], metadata: { ...dated, scheduledRun: { slug: scheduledRun.slug, name: scheduledRun.name } } }
 
     const authorId = message.metadata?.authorId
-    // A voice message sent with files carries the attachments marker after its voice marker.
-    const attachments = parseAttachments(text)
-    const voice = parseVoiceMessage(attachments?.text ?? text)
-    if (!attachments && !voice) return { id: message.id, role: 'user', parts: message.parts, ...((authorId || createdAt) && { metadata: { ...dated, ...(authorId && { authorId }) } }) }
+    const relayedBy = message.metadata?.relayedBy
+    const authored = { ...(authorId && { authorId }), ...(relayedBy && { relayedBy }) }
+    // A reply opens on the quote it carries, and keeps it in its text: the app reads it there. A voice
+    // message sent with files carries the attachments marker after its voice marker.
+    const quoted = parseQuote(text)
+    const attachments = parseAttachments(quoted?.text ?? text)
+    const voice = parseVoiceMessage(attachments?.text ?? quoted?.text ?? text)
+    if (!attachments && !voice) return { id: message.id, role: 'user', parts: message.parts, ...((authorId || createdAt) && { metadata: { ...dated, ...authored } }) }
 
     const metadata: ConversationMessageMetadata = {
         ...dated,
-        ...(authorId && { authorId }),
+        ...authored,
         ...(attachments && { attachments: attachments.paths.map(attachmentOf) }),
         ...(voice && { voice: { transcript: voice.transcript, src: voice.src, durationMs: voice.durationMs, peaks: encodePeaks(voice.peaks) } }),
     }
-    const body = voice ? '' : attachments?.text
+    const body = prependQuote(voice ? '' : (attachments?.text ?? ''), quoted?.quote)
     return { id: message.id, role: 'user', parts: body ? [{ type: 'text', text: body }] : [], metadata }
 }
 
@@ -218,7 +232,7 @@ export function toApiMessages(messages: HistoryMessage[]): ConversationMessage[]
         return {
             id: message.id,
             role: 'assistant',
-            parts: message.parts.map(part => (part.type !== 'text' && part.output !== undefined ? { ...part, output: trimOutput(part.toolName, part.input, part.output) } : part)),
+            parts: message.parts.map(part => ('output' in part && part.output !== undefined ? { ...part, output: trimOutput(part.toolName, part.input, part.output) } : part)),
             ...(message.metadata?.createdAt && { metadata: { createdAt: message.metadata.createdAt } }),
         }
     })

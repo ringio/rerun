@@ -20,6 +20,7 @@ type Summary = {
     kind: string
     name: string
     label?: string
+    customLabel?: string
     status: string
     agentIds: string[]
     sharedWithAll: boolean
@@ -151,6 +152,29 @@ describe('vault items', () => {
         expect(updated.authMethodId).toBeUndefined()
     })
 
+    it('keeps the name given to an account through the sign-ins that write its label', async () => {
+        const item = await createItem({ kind: 'service', slug: 'github', name: 'GitHub', label: 'GitHub 2', instanceId: 'k2a9xq' })
+        const renamed = await json<Summary>(await send('PATCH', `/vault/${item.id}`, { customLabel: '  Personal  ' }))
+        expect(renamed).toMatchObject({ label: 'GitHub 2', customLabel: 'Personal' })
+
+        const signedIn = await json<Summary>(await send('PATCH', `/vault/${item.id}`, { status: 'active', label: 'me@acme.test' }))
+        expect(signedIn).toMatchObject({ label: 'me@acme.test', customLabel: 'Personal' })
+
+        const reset = await json<Summary>(await send('PATCH', `/vault/${item.id}`, { customLabel: null }))
+        expect(reset.label).toBe('me@acme.test')
+        expect(reset.customLabel).toBeUndefined()
+    })
+
+    it.each([
+        ['an empty name', ''],
+        ['a name over 60 characters', 'x'.repeat(61)],
+    ])('refuses %s for an account', async (_, customLabel) => {
+        const item = await createItem({ kind: 'service', slug: 'github', name: 'GitHub', label: 'GitHub 2' })
+        const res = await send('PATCH', `/vault/${item.id}`, { customLabel })
+        expect(res.status).toBe(400)
+        expect((await json<Summary>(await send('GET', `/vault/${item.id}`))).customLabel).toBeUndefined()
+    })
+
     it('never lets a patch change the kind, the attachments or the author', async () => {
         const agent = await createAgent('Kind keeper')
         const item = await createItem(secret('Key', { K1: 'v' }, { agentIds: [agent], createdBy: 'user-1' }))
@@ -231,11 +255,67 @@ describe('vault items', () => {
         ['PUT', '/vault/ghost/tokens/linear', { accessToken: 't' }],
         ['DELETE', '/vault/ghost/tokens/linear', undefined],
         ['GET', '/vault/ghost/usage', undefined],
+        ['PUT', '/vault/ghost/health', { testedAt: '2026-12-01T00:00:00.000Z' }],
         ['DELETE', '/vault/ghost', undefined],
         ['GET', `/vault/${encodeURIComponent('..')}`, undefined],
     ])('%s %s answers 404 on an unknown item', async (method, path, body) => {
         const res = await send(method, path, body)
         expect(res.status).toBe(404)
+    })
+})
+
+type Health = { signedInAt: string | null; testedAt: string | null; passedAt: string | null; toolCount: number | null; problem: string | null; error?: string; host: string | null; lostAt: string | null }
+type WithHealth = Summary & { health?: Health; updatedAt: string }
+
+describe('the health of a connection', () => {
+    const service = { kind: 'mcp', name: 'Linear', mcpServers: [{ name: 'linear', url: 'https://mcp.linear.app/mcp' }] }
+
+    it('reads an item written before it had any', async () => {
+        const item = await createItem(service)
+        const raw = JSON.parse(await readFile(vaultItemPath(item.id), 'utf8')) as Record<string, unknown>
+        expect(raw.health).toBeUndefined()
+        expect((await json<WithHealth>(await send('GET', `/vault/${item.id}`))).health).toBeUndefined()
+    })
+
+    it('merges what a test found, without touching the item nor its date', async () => {
+        const item = await createItem(service)
+        const before = await json<WithHealth>(await send('GET', `/vault/${item.id}`))
+        const failed = await json<WithHealth>(await send('PUT', `/vault/${item.id}/health`, { testedAt: '2026-12-01T10:00:00.000Z', problem: 'rejected', error: 'HTTP 401', host: 'mcp.linear.app', toolCount: 0 }))
+        expect(failed.health).toEqual({ signedInAt: null, testedAt: '2026-12-01T10:00:00.000Z', passedAt: null, toolCount: 0, problem: 'rejected', error: 'HTTP 401', host: 'mcp.linear.app', lostAt: null })
+        expect(failed.updatedAt).toBe(before.updatedAt)
+
+        const passed = await json<WithHealth>(await send('PUT', `/vault/${item.id}/health`, { testedAt: '2026-12-01T11:00:00.000Z', passedAt: '2026-12-01T11:00:00.000Z', problem: null, error: null, toolCount: 12 }))
+        expect(passed.health).toEqual({ signedInAt: null, testedAt: '2026-12-01T11:00:00.000Z', passedAt: '2026-12-01T11:00:00.000Z', toolCount: 12, problem: null, host: 'mcp.linear.app', lostAt: null })
+        forgetVaultCache()
+        expect((await json<WithHealth>(await send('GET', `/vault/${item.id}`))).health?.toolCount).toBe(12)
+    })
+
+    it('refuses a problem it does not know and a date it cannot set', async () => {
+        const item = await createItem(service)
+        expect((await send('PUT', `/vault/${item.id}/health`, { problem: 'exploded' })).status).toBe(400)
+        const res = await json<WithHealth>(await send('PUT', `/vault/${item.id}/health`, { signedInAt: '2020-01-01T00:00:00.000Z', toolCount: 3 }))
+        expect(res.health?.signedInAt).toBeNull()
+    })
+
+    it('records when an item is lost and when it is signed in again, forgetting the last test', async () => {
+        const item = await createItem(service)
+        await send('PUT', `/vault/${item.id}/health`, { testedAt: '2026-12-01T10:00:00.000Z', passedAt: '2026-12-01T10:00:00.000Z', toolCount: 9, host: 'mcp.linear.app' })
+
+        const lost = await json<WithHealth>(await send('PATCH', `/vault/${item.id}`, { status: 'needs_auth' }))
+        expect(lost.health?.lostAt).toEqual(expect.any(String))
+        expect(lost.health?.passedAt).toBe('2026-12-01T10:00:00.000Z')
+
+        const again = await json<WithHealth>(await send('PATCH', `/vault/${item.id}`, { status: 'needs_auth' }))
+        expect(again.health?.lostAt).toBe(lost.health?.lostAt)
+
+        const back = await json<WithHealth>(await send('PATCH', `/vault/${item.id}`, { status: 'active' }))
+        expect(back.health).toMatchObject({ signedInAt: expect.any(String), testedAt: null, problem: null, lostAt: null, passedAt: '2026-12-01T10:00:00.000Z', toolCount: 9 })
+    })
+
+    it('leaves the health alone on a patch that does not change the sign-in', async () => {
+        const item = await createItem(service)
+        const renamed = await json<WithHealth>(await send('PATCH', `/vault/${item.id}`, { name: 'Linear (team)' }))
+        expect(renamed.health).toBeUndefined()
     })
 })
 
@@ -375,5 +455,121 @@ describe('conflicts', () => {
         expect(results.map(r => r.status).sort()).toEqual([200, 409])
         const { items } = await json<{ items: Summary[] }>(await send('GET', `/vault?agent=${a}`))
         expect(items).toHaveLength(1)
+    })
+})
+
+describe('an account given its own instance', () => {
+    const getxapi = (agentIds: string[], key: string) => ({
+        kind: 'service',
+        slug: 'getxapi',
+        name: 'GetXAPI',
+        agentIds,
+        mcpServers: [{ name: 'getxapi', command: 'npx', args: ['-y', '@getxapi/mcp'], env: { GETXAPI_KEY: '${RERUN_SVC_GETXAPI_GETXAPI_KEY}' } }],
+        env: { RERUN_SVC_GETXAPI_GETXAPI_KEY: key },
+    })
+    const renames = {
+        instanceId: 'ab12cd',
+        label: 'GetXAPI 2',
+        servers: { getxapi: 'getxapi-ab12cd' },
+        env: { RERUN_SVC_GETXAPI_GETXAPI_KEY: 'RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY' },
+    }
+
+    it('renames its servers, variables and tokens, then joins a coworker holding another account of the app', async () => {
+        const atlas = await createAgent('Atlas')
+        const scout = await createAgent('Scout')
+        await createItem(getxapi([atlas], 'key-first'))
+        const second = await createItem(getxapi([scout], 'key-second'))
+        expect((await send('PUT', `/vault/${second.id}/tokens/getxapi`, { accessToken: 'at-2' })).status).toBe(200)
+        expect((await send('PUT', `/vault/${second.id}/agents/${atlas}`)).status).toBe(409)
+
+        const res = await send('POST', `/vault/${second.id}/instance`, renames)
+        expect(res.status).toBe(200)
+        const renamed = await json<Summary & { instanceId?: string; mcpServers: { name: string; env: Record<string, string> }[] }>(res)
+        expect(renamed).toMatchObject({ instanceId: 'ab12cd', label: 'GetXAPI 2', envKeys: ['RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY'], tokens: ['getxapi-ab12cd'], agentIds: [scout] })
+        expect(renamed.mcpServers).toEqual([expect.objectContaining({ name: 'getxapi-ab12cd', env: { GETXAPI_KEY: '${RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY}' } })])
+        expect(await readFile(vaultItemEnvPath(second.id), 'utf8')).toContain('RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY=key-second')
+        expect(JSON.parse(await readFile(vaultTokenPath(second.id, 'getxapi-ab12cd'), 'utf8')).accessToken).toBe('at-2')
+        expect(existsSync(vaultTokenPath(second.id, 'getxapi'))).toBe(false)
+
+        expect((await send('PUT', `/vault/${second.id}/agents/${atlas}`)).status).toBe(200)
+        const { items } = await json<{ items: Summary[] }>(await send('GET', `/vault?agent=${atlas}`))
+        expect(items.map(item => item.mcpServers[0].name).sort()).toEqual(['getxapi', 'getxapi-ab12cd'])
+    })
+
+    it('can be called again, and finishes a call stopped half way', async () => {
+        const atlas = await createAgent('Atlas')
+        const item = await createItem(getxapi([atlas], 'key'))
+        await writeFile(vaultItemEnvPath(item.id), 'RERUN_SVC_GETXAPI_GETXAPI_KEY=key\nRERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY=key\n')
+        forgetVaultCache()
+
+        expect((await send('POST', `/vault/${item.id}/instance`, renames)).status).toBe(200)
+        const again = await send('POST', `/vault/${item.id}/instance`, renames)
+        expect(again.status).toBe(200)
+        expect((await json<Summary>(again)).envKeys).toEqual(['RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY'])
+
+        const config = JSON.parse(await readFile(vaultItemPath(item.id), 'utf8'))
+        await writeFile(vaultItemEnvPath(item.id), 'RERUN_SVC_GETXAPI_GETXAPI_KEY=key\nRERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY=key\n')
+        await writeFile(vaultItemPath(item.id), JSON.stringify(config))
+        forgetVaultCache()
+        const cleaned = await json<Summary>(await send('POST', `/vault/${item.id}/instance`, renames))
+        expect(cleaned.envKeys).toEqual(['RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY'])
+    })
+
+    it('keeps the token when a call stopped before the switch is made again under another instance', async () => {
+        const item = await createItem(getxapi([], 'key'))
+        expect((await send('PUT', `/vault/${item.id}/tokens/getxapi`, { accessToken: 'at-live' })).status).toBe(200)
+        await writeFile(vaultItemEnvPath(item.id), 'RERUN_SVC_GETXAPI_GETXAPI_KEY=key\nRERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY=key\n')
+        await writeFile(vaultTokenPath(item.id, 'getxapi-ab12cd'), await readFile(vaultTokenPath(item.id, 'getxapi'), 'utf8'))
+        forgetVaultCache()
+
+        const stopped = await json<Summary>(await send('GET', `/vault/${item.id}`))
+        expect(stopped.mcpServers.map(server => server.name)).toEqual(['getxapi'])
+        expect(stopped.tokens).toContain('getxapi')
+
+        const res = await send('POST', `/vault/${item.id}/instance`, {
+            instanceId: 'zz99zz',
+            servers: { getxapi: 'getxapi-zz99zz' },
+            env: { RERUN_SVC_GETXAPI_GETXAPI_KEY: 'RERUN_SVC_GETXAPI_ZZ99ZZ_GETXAPI_KEY' },
+        })
+        expect(res.status).toBe(200)
+        expect(JSON.parse(await readFile(vaultTokenPath(item.id, 'getxapi-zz99zz'), 'utf8')).accessToken).toBe('at-live')
+        expect(existsSync(vaultTokenPath(item.id, 'getxapi'))).toBe(false)
+    })
+
+    it('takes the old variables and tokens away when a call stopped after the switch is made again', async () => {
+        const item = await createItem(getxapi([], 'key'))
+        expect((await send('PUT', `/vault/${item.id}/tokens/getxapi`, { accessToken: 'at-live' })).status).toBe(200)
+        expect((await send('POST', `/vault/${item.id}/instance`, renames)).status).toBe(200)
+        await writeFile(vaultItemEnvPath(item.id), 'RERUN_SVC_GETXAPI_GETXAPI_KEY=key\nRERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY=key\n')
+        await writeFile(vaultTokenPath(item.id, 'getxapi'), await readFile(vaultTokenPath(item.id, 'getxapi-ab12cd'), 'utf8'))
+        forgetVaultCache()
+
+        const finished = await json<Summary>(await send('POST', `/vault/${item.id}/instance`, renames))
+        expect(finished.envKeys).toEqual(['RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY'])
+        expect(finished.tokens).toEqual(['getxapi-ab12cd'])
+        expect(JSON.parse(await readFile(vaultTokenPath(item.id, 'getxapi-ab12cd'), 'utf8')).accessToken).toBe('at-live')
+    })
+
+    it('refuses another instance, a malformed one, and anything but the account of an app', async () => {
+        const item = await createItem(getxapi([], 'key'))
+        expect((await send('POST', `/vault/${item.id}/instance`, { instanceId: 'NOT-ok' })).status).toBe(400)
+        expect((await send('POST', `/vault/${item.id}/instance`, renames)).status).toBe(200)
+        expect((await send('POST', `/vault/${item.id}/instance`, { ...renames, instanceId: 'zz99zz' })).status).toBe(400)
+        const key = await createItem(secret('Stripe', { STRIPE_KEY: 'sk' }))
+        expect((await send('POST', `/vault/${key.id}/instance`, { instanceId: 'mn78op' })).status).toBe(400)
+    })
+
+    it('refuses new names another account already holds on a coworker, and leaves the account as it was', async () => {
+        const atlas = await createAgent('Atlas')
+        const first = await createItem(getxapi([], 'key-first'))
+        expect((await send('POST', `/vault/${first.id}/instance`, renames)).status).toBe(200)
+        expect((await send('PUT', `/vault/${first.id}/agents/${atlas}`)).status).toBe(200)
+        const second = await createItem(getxapi([atlas], 'key-second'))
+
+        const clash = await send('POST', `/vault/${second.id}/instance`, { ...renames, instanceId: 'ij56kl' })
+        expect(clash.status).toBe(409)
+        const after = await json<Summary & { instanceId?: string }>(await send('GET', `/vault/${second.id}`))
+        expect(after.instanceId).toBeUndefined()
+        expect(after.envKeys).toEqual(['RERUN_SVC_GETXAPI_GETXAPI_KEY'])
     })
 })

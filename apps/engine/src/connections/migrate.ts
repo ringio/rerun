@@ -10,7 +10,7 @@ import { readEnvFile, writeEnvFile } from '../lib/env-file.js'
 import { logger } from '../lib/logger.js'
 import { nowIso } from '../lib/ids.js'
 import { readBoxDefault, writeBoxDefault } from './default.js'
-import { listConnectionIds, loadConnectionFromDisk } from './loader.js'
+import { listConnectionIds, readConnectionConfig } from './loader.js'
 import { createConnection, ensureRerunConnection, patchConnection } from './store.js'
 import type { LoadedConnection } from './types.js'
 
@@ -87,7 +87,7 @@ async function moveCodexHome(agentId: string, connectionId: string): Promise<voi
 async function renameAliasedModels(): Promise<void> {
     const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
     for (const id of await listConnectionIds()) {
-        const { config } = await loadConnectionFromDisk(id)
+        const config = await readConnectionConfig(id)
         const models = canonicalModelIds(config.models)
         const extraModels = canonicalModelIds(config.extraModels)
         if (sameIds(models, config.models) && sameIds(extraModels, config.extraModels)) continue
@@ -99,6 +99,24 @@ async function renameAliasedModels(): Promise<void> {
     // row: every agent following the box would drop through the ladder instead of reading it.
     const boxDefault = await readBoxDefault()
     if (boxDefault && canonicalModelId(boxDefault.model) !== boxDefault.model) await writeBoxDefault({ ...boxDefault, model: canonicalModelId(boxDefault.model) })
+}
+
+// Switches newly released models on for the connections of the providers that serve them, at the end
+// of each list so the model a connection runs when none is named stays the same. A step of the
+// data-dir ladder calls it once per box: a model someone switches off afterwards stays off. A
+// connection that does not parse is left as it is rather than keeping the engine from booting.
+export async function switchOnModels(added: Partial<Record<Provider, string[]>>): Promise<void> {
+    for (const id of await listConnectionIds()) {
+        try {
+            const config = await readConnectionConfig(id)
+            const missing = (added[config.provider] ?? []).filter(model => !config.models.includes(model) && !config.extraModels.includes(model))
+            if (!missing.length) continue
+            await patchConnection(id, { models: [...config.models, ...missing] })
+            logger.info({ connection: id, models: missing }, 'switched new models on for connection')
+        } catch (err) {
+            logger.warn({ connection: id, err: (err as Error).message }, 'new models left off on connection')
+        }
+    }
 }
 
 // Brings the connections in line with today's code on every boot, after the migration ladder:

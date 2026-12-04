@@ -5,16 +5,20 @@
     },
     "unsubscribe": {
         "title": "E-Mail-Einstellungen",
-        "subtitle": "Lege fest, welche E-Mails Rerun dir schickt. Ohne Anmeldung.",
+        "subtitle": "Lege fest, welche E-Mails {brand} dir schickt. Ohne Anmeldung.",
         "subtitleRuns": "Lege fest, ob deine Coworker dir E-Mails schicken dürfen. Ohne Anmeldung.",
+        "subtitleAlerts": "Beende die E-Mails zu den Warnungen, die du eingerichtet hast. Sie erscheinen weiterhin in der App. Ohne Anmeldung.",
         "invalid": "Dieser Abmeldelink ist ungültig oder abgelaufen.",
-        "logIn": "Anmelden, um Einstellungen zu verwalten"
+        "logIn": "Anmelden, um Einstellungen zu verwalten",
+        "stopAlerts": "E-Mails zu Warnungen beenden",
+        "alertsStopped": "Erledigt. Deine Warnungen erscheinen jetzt nur noch in der App."
     },
     "publishedView": {
         "protectedTitle": "Geschützte Seite",
         "protectedDescription": "Geteilt von {workspace}. Melde dich an oder bestätige deine E-Mail, um sie zu öffnen.",
         "publishedBy": "Veröffentlicht von {agent} bei {workspace}",
-        "publishedByUnknown": "Veröffentlicht von einem Coworker bei {workspace}"
+        "publishedByUnknown": "Veröffentlicht von einem Coworker bei {workspace}",
+        "untitled": "Veröffentlichte Seite"
     },
     "publishedAuth": {
         "metaTitle": "Seite öffnen",
@@ -45,7 +49,10 @@
         },
         "members": {
             "subtitle": "Für Mitglieder von {workspace}",
-            "continue": "Weiter mit Rerun"
+            "continue": "Weiter mit {brand}"
         }
+    },
+    "publishedSite": {
+        "notFound": "Nicht gefunden"
     }
 }

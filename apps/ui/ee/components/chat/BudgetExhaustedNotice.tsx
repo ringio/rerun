@@ -5,16 +5,19 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
 import { setRerunCreditPausedAction } from '@/ee/actions/billing.actions'
+import { ContactManagerButton } from '@/components/brand/ContactManagerButton'
+import type { WorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { NoticeActions, type NoticeAction } from '@/components/chat/NoticeActions'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
+import { cn } from '@/lib/utils'
 import { useBillingStore } from '@/stores/billing.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
 import { BorderBeam } from '@rerun/ui'
 import { ArrowRightIcon, CheckIcon, CoinsIcon, CreditCardIcon, KeyIcon, LinkIcon, PauseIcon, Play, ZapOffIcon } from '@/lib/icons'
 import { usd } from '@/ee/components/dialogs/billing/parts'
-import { BASE_PLAN_CREDITS, DEFAULT_PRICE_ARM, TRIAL_CREDITS, ZERO_QUANTITIES, creditsLabel, planPriceCents, type PriceArm } from '@/ee/lib/billing/plans'
+import { BASE_PLAN_CREDITS, TRIAL_CREDITS, ZERO_QUANTITIES, creditsLabel, planPriceCents } from '@/ee/lib/billing/plans'
 import { NOTICE_PERKS } from '@/ee/lib/billing/pro-perks'
 
 type SubscriptionProvider = 'claude' | 'codex'
@@ -42,15 +45,18 @@ type SubscriptionProvider = 'claude' | 'codex'
 //
 // `lifetime` is a workspace on a lifetime plan (a lifetime code): it has no Rerun credit by design
 // and nothing is sold to it, so its only way out is its own AI, an API key first. The Claude plan is
-// offered only when `claudePlanOffered`: the restricted lifetime plan leaves it out, AppSumo refuses
-// to list it.
+// offered only when `claudePlanOffered`: the restricted lifetime plan, set by support, leaves it out.
+//
+// `manager` is the organization that runs the workspace: it hands the credit out, so it is the one to
+// ask for more, and the workspace's own AI is the other way out. With `noCredit` it never gave any: the
+// workspace runs on its own AI by design, so the notice points there without saying anything ran out.
 //
 // On a trial, `coworker` names who stopped, `onPaid` hands the checkout a way to pick the task back
 // up, and `resuming` is the moment between paying and the plan landing, when the notice turns into
 // the receipt. `onResumeNow` is the hand-held way back if that moment drags on.
 export type BudgetNoticeOwnConnection = { label: string; provider: string; onUse: () => void }
 
-type TrialUpgrade = { coworker?: string; priceArm?: PriceArm; onPaid?: () => void; resuming?: boolean; onResumeNow?: () => void }
+type TrialUpgrade = { coworker?: string; onPaid?: () => void; resuming?: boolean; onResumeNow?: () => void }
 
 export function BudgetExhaustedNotice({
     onConnectProvider,
@@ -61,8 +67,9 @@ export function BudgetExhaustedNotice({
     noCredit,
     lifetime,
     claudePlanOffered,
+    manager,
     ...upgrade
-}: { onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection; preTrial?: boolean; trialing?: boolean; paused?: boolean; noCredit?: boolean; lifetime?: boolean; claudePlanOffered?: boolean } & TrialUpgrade) {
+}: { onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection; preTrial?: boolean; trialing?: boolean; paused?: boolean; noCredit?: boolean; lifetime?: boolean; claudePlanOffered?: boolean; manager?: WorkspaceManager | null } & TrialUpgrade) {
     const t = useTranslations('chat.budget')
     const openBilling = useBillingStore(s => s.openBilling)
     const errorText = useErrorText()
@@ -85,12 +92,14 @@ export function BudgetExhaustedNotice({
         )
     }
 
+    if (manager) return <ManagedNotice manager={manager} notGiven={!!noCredit} onConnectProvider={onConnectProvider} ownConnection={ownConnection} />
+
     if (preTrial) {
         return (
             <div className="relative mb-2 space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4">
                 <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />
                 <div className="flex items-center gap-2.5 text-sm">
-                    <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-red-500/10 text-foreground" />
+                    <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-destructive/10 text-foreground" />
                     <span className="font-medium">{t('title')}</span>
                 </div>
                 <p className="text-sm">{t('preTrial.body', { credits: creditsLabel(TRIAL_CREDITS) })}</p>
@@ -127,7 +136,7 @@ export function BudgetExhaustedNotice({
         <div className="relative mb-2 space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4">
             <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />
             <div className="flex items-center gap-2.5 text-sm">
-                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-red-500/10 text-foreground" />
+                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-destructive/10 text-foreground" />
                 <span className="font-medium">{t('title')}</span>
             </div>
             {ownConnection ? (
@@ -176,6 +185,49 @@ export function BudgetExhaustedNotice({
     )
 }
 
+function ManagedNotice({ manager, notGiven, onConnectProvider, ownConnection }: { manager: WorkspaceManager; notGiven: boolean; onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection }) {
+    const t = useTranslations('chat.budget')
+    const tManaged = useTranslations('managed.credit')
+    const openAiProviders = useWorkspaceSettingsStore(s => s.openAiProviders)
+
+    return (
+        <div className={cn('relative mb-2 space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4', notGiven && 'border border-border')}>
+            {!notGiven && <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />}
+            <div className="flex items-center gap-2.5 text-sm">
+                {notGiven ? <Icon size="sm" icon={CoinsIcon} /> : <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-destructive/10 text-foreground" />}
+                <span className="font-medium">{tManaged(notGiven ? 'noneTitle' : 'outTitle')}</span>
+            </div>
+            <p className="text-sm">{notGiven ? tManaged('notGiven', { manager: manager.name }) : ownConnection ? tManaged('outOwnPlan', { manager: manager.name, plan: ownConnection.label }) : tManaged('outOwnAi', { manager: manager.name })}</p>
+            {!notGiven && <ContactManagerButton manager={manager} size="sm" className="w-full" />}
+            {ownConnection ? (
+                <Button size="sm" variant="outline" className="w-full" onClick={ownConnection.onUse}>
+                    <ProviderIcon provider={ownConnection.provider} className="size-3.5" />
+                    <span className="truncate">{t('runOn', { plan: ownConnection.label })}</span>
+                </Button>
+            ) : (
+                <>
+                    {onConnectProvider && (
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button size="sm" variant="outline" onClick={() => onConnectProvider('claude')}>
+                                <ProviderIcon provider="claude" className="size-3.5" />
+                                {t('connectProvider.claude')}
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => onConnectProvider('codex')}>
+                                <ProviderIcon provider="openai" className="size-3.5" />
+                                {t('connectProvider.chatgpt')}
+                            </Button>
+                        </div>
+                    )}
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => openAiProviders()}>
+                        <KeyIcon className="size-3.5" />
+                        {t('lifetime.apiKeyTitle')}
+                    </Button>
+                </>
+            )}
+        </div>
+    )
+}
+
 function LifetimeNotice({ onConnectProvider, ownConnection, claudePlanOffered }: { onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection; claudePlanOffered?: boolean }) {
     const t = useTranslations('chat.budget')
     const openAiProviders = useWorkspaceSettingsStore(s => s.openAiProviders)
@@ -184,7 +236,7 @@ function LifetimeNotice({ onConnectProvider, ownConnection, claudePlanOffered }:
         <div className="relative mb-2 space-y-2.5 overflow-hidden rounded-lg px-4 pt-3 pb-4">
             <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />
             <div className="flex items-center gap-2.5 text-sm">
-                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-red-500/10 text-foreground" />
+                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-destructive/10 text-foreground" />
                 <span className="font-medium">{t('title')}</span>
             </div>
             {ownConnection ? (
@@ -232,7 +284,7 @@ function LifetimeNotice({ onConnectProvider, ownConnection, claudePlanOffered }:
     )
 }
 
-function TrialUpgradeNotice({ coworker, priceArm = DEFAULT_PRICE_ARM, onPaid, resuming, onResumeNow, onConnectProvider, ownConnection }: TrialUpgrade & { onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection }) {
+function TrialUpgradeNotice({ coworker, onPaid, resuming, onResumeNow, onConnectProvider, ownConnection }: TrialUpgrade & { onConnectProvider?: (provider: SubscriptionProvider) => void; ownConnection?: BudgetNoticeOwnConnection }) {
     const t = useTranslations('chat.budget')
     const tPerks = useTranslations('billing.perks.headlines')
     const openBilling = useBillingStore(s => s.openBilling)
@@ -240,7 +292,7 @@ function TrialUpgradeNotice({ coworker, priceArm = DEFAULT_PRICE_ARM, onPaid, re
     if (resuming) {
         return (
             <div className="mb-2 flex flex-wrap items-center gap-x-2.5 gap-y-2 px-1 text-sm">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-green-500/15 text-green-500 ring-1 ring-green-500/30">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success/15 text-success ring-1 ring-success/30">
                     <CheckIcon className="size-3" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -255,12 +307,12 @@ function TrialUpgradeNotice({ coworker, priceArm = DEFAULT_PRICE_ARM, onPaid, re
         )
     }
 
-    const monthly = usd(planPriceCents(ZERO_QUANTITIES, 'monthly', priceArm))
+    const monthly = usd(planPriceCents(ZERO_QUANTITIES, 'monthly'))
     return (
         <div className="relative mb-2 space-y-3 overflow-hidden rounded-lg px-4 pt-3 pb-4">
             <BorderBeam animated pattern="arcs" tone="red" glow width={1} duration={7} />
             <div className="flex items-start gap-2.5">
-                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-red-500/10 text-foreground" />
+                <Icon size="sm" tone="red" icon={ZapOffIcon} className="bg-destructive/10 text-foreground" />
                 <div className="min-w-0 text-sm">
                     <p className="font-medium">{t('trial.title')}</p>
                     {coworker && <p className="text-muted-foreground">{t('trial.stopped', { name: coworker })}</p>}
@@ -273,7 +325,7 @@ function TrialUpgradeNotice({ coworker, priceArm = DEFAULT_PRICE_ARM, onPaid, re
             <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1">
                 {NOTICE_PERKS.map(perk => (
                     <li key={perk.id} className="flex items-center gap-1.5 text-xs">
-                        <CheckIcon className="size-3.5 shrink-0 text-green-500" />
+                        <CheckIcon className="size-3.5 shrink-0 text-success" />
                         {tPerks(perk.id as 'credits' | 'coworkers' | 'team', { credits: BASE_PLAN_CREDITS })}
                     </li>
                 ))}

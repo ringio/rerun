@@ -1,6 +1,12 @@
+import { MESSAGE_NOT_FOUND, MESSAGE_PAGE_MAX_TURNS, MESSAGE_PAGE_TURNS } from '@rerun/contracts'
 import { Hono } from 'hono'
-import { getSession, listSessions, sessionBelongsToAgent } from '../../db/repos/sessions.js'
-import { listMessages } from '../../db/repos/messages.js'
+import { z } from 'zod'
+import { deleteSession, getSession, listSessions, sessionBelongsToAgent, setSessionArchived } from '../../db/repos/sessions.js'
+import { deleteConversationMessage, listMessages, listMessagesFrom, listMessageTurns } from '../../db/repos/messages.js'
+import { forgetCodexThread } from '../../agents/codex-threads.js'
+import { newId } from '../../lib/ids.js'
+import { abortRun, claimSession, releaseSession, sessionClaim } from '../../runtime/run-control.js'
+import { runHeldTrigger } from '../../runtime/held-trigger.js'
 
 export const sessionRoutes = new Hono()
 
@@ -16,9 +22,85 @@ sessionRoutes.get('/:sid', async c => {
     return c.json(session)
 })
 
+const messagePageSchema = z.object({
+    turns: z.coerce.number().int().min(1).max(MESSAGE_PAGE_MAX_TURNS).optional(),
+    before: z.string().min(1).optional(),
+    from: z.string().min(1).optional(),
+})
+
+// Without a query, the whole conversation, as every hub before paging reads it. `turns` (and
+// `before`) reads a page of turns backwards, `from` what follows a message already on screen.
 sessionRoutes.get('/:sid/messages', async c => {
     const agentId = c.req.param('id')!
     const sid = c.req.param('sid')
     if (!(await sessionBelongsToAgent(sid, agentId))) return c.json({ error: 'session not found' }, 404)
-    return c.json({ messages: await listMessages(agentId, sid) })
+    const query = messagePageSchema.safeParse(c.req.query())
+    if (!query.success) return c.json({ error: 'invalid page' }, 400)
+    const { turns, before, from } = query.data
+    if (turns === undefined && before === undefined && from === undefined) return c.json({ messages: await listMessages(agentId, sid) })
+    const page = from ? await listMessagesFrom(agentId, sid, from) : await listMessageTurns(agentId, sid, turns ?? MESSAGE_PAGE_TURNS, before)
+    if (!page) return c.json({ error: 'message not found', code: MESSAGE_NOT_FOUND }, 404)
+    return c.json(page)
+})
+
+// The message the screening held, run as its trigger would have run it, on the person's word.
+sessionRoutes.post('/:sid/held/run', async c => {
+    const agentId = c.req.param('id')!
+    const sid = c.req.param('sid')
+    if (!(await sessionBelongsToAgent(sid, agentId))) return c.json({ error: 'session not found' }, 404)
+    if (sessionClaim(sid)) return c.json({ error: 'a run is already in flight on this session', code: 'run_in_flight' }, 409)
+    return c.json(await runHeldTrigger(agentId, sid), 202)
+})
+
+sessionRoutes.delete('/:sid/messages/:mid', async c => {
+    const agentId = c.req.param('id')!
+    const sid = c.req.param('sid')
+    if (!(await sessionBelongsToAgent(sid, agentId))) return c.json({ error: 'session not found' }, 404)
+    // A run reads the history it started with and writes after it: a message taken out under it
+    // would come back with its next write, or leave the model answering what is no longer there.
+    // The session is held while the rows go, so a message sent meanwhile waits for a settled history.
+    const holdId = `delete-${newId()}`
+    if (claimSession(sid, holdId)) return c.json({ error: 'a run is in flight on this session', code: 'run_in_flight' }, 409)
+    try {
+        const deletedIds = await deleteConversationMessage(agentId, sid, c.req.param('mid'))
+        if (!deletedIds) return c.json({ error: 'message not found', code: MESSAGE_NOT_FOUND }, 404)
+        forgetCodexThread(agentId, sid)
+        return c.json({ deletedIds })
+    } finally {
+        releaseSession(holdId)
+    }
+})
+
+const sessionPatchSchema = z.object({ archived: z.boolean() })
+
+// An archived conversation refuses every run until it is restored: the one in flight is stopped first,
+// so archiving a working thread is "stop and archive".
+sessionRoutes.patch('/:sid', async c => {
+    const agentId = c.req.param('id')!
+    const sid = c.req.param('sid')
+    const { archived } = sessionPatchSchema.parse(await c.req.json())
+    if (!(await sessionBelongsToAgent(sid, agentId))) return c.json({ error: 'session not found' }, 404)
+    if (archived) {
+        const holder = sessionClaim(sid)
+        if (holder) await abortRun(holder.runId)
+    }
+    await setSessionArchived(agentId, sid, archived)
+    return c.json(await getSession(agentId, sid))
+})
+
+sessionRoutes.delete('/:sid', async c => {
+    const agentId = c.req.param('id')!
+    const sid = c.req.param('sid')
+    if (!(await sessionBelongsToAgent(sid, agentId))) return c.json({ error: 'session not found' }, 404)
+    const running = sessionClaim(sid)
+    if (running) await abortRun(running.runId)
+    const holdId = `delete-${newId()}`
+    if (claimSession(sid, holdId)) return c.json({ error: 'a run is in flight on this session', code: 'run_in_flight' }, 409)
+    try {
+        await deleteSession(agentId, sid)
+        forgetCodexThread(agentId, sid)
+        return c.body(null, 204)
+    } finally {
+        releaseSession(holdId)
+    }
 })

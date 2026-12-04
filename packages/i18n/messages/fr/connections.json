@@ -37,11 +37,16 @@
             "custom": {
                 "title": "Point d’accès personnalisé",
                 "hint": "Ollama, LM Studio, vLLM ou tout serveur compatible OpenAI"
+            },
+            "grok": {
+                "title": "SuperGrok",
+                "hint": "Connectez-vous avec votre compte xAI"
             }
         },
         "summary": "{kind} · {count, plural, one {# modèle} other {# modèles}}",
         "summaryWindow": "{name} {percent}",
-        "creditPaused": "Les crédits Rerun sont en pause",
+        "creditPaused": "Les crédits {brand} sont en pause",
+        "creditNotIncluded": "Non inclus dans votre forfait",
         "creditUsed": "{percent} % des crédits du mois utilisés",
         "creditUsedUpOn": "Crédits du mois épuisés, de retour le {date}",
         "creditUsedUpNextMonth": "Crédits du mois épuisés, de retour le mois prochain",
@@ -53,7 +58,9 @@
             "weekly": "Hebdomadaire",
             "monthly": "Mensuel",
             "modelWeekly": "{label} hebdomadaire",
-            "modelWeeklyUnnamed": "Modèle hebdomadaire"
+            "modelWeeklyUnnamed": "Modèle hebdomadaire",
+            "monthlyCredit": "Crédit du mois",
+            "credit": "Crédits"
         },
         "windowResets": "réinitialisation {when}",
         "tiers": {
@@ -68,20 +75,21 @@
         "unavailable": {
             "opencodeRetired": "N'est plus proposé par OpenCode",
             "codexOutdated": "Codex CLI pas à jour sur cette box",
-            "notInChatgptPlan": "Pas inclus dans votre forfait ChatGPT"
+            "notInChatgptPlan": "Pas inclus dans votre forfait ChatGPT",
+            "notInGrokPlan": "Pas inclus dans votre abonnement Grok"
         },
         "pricePerMillion": "{input} entrée · {output} sortie /M",
         "guide": {
             "anthropic": {
                 "title": "Obtenir votre clé Anthropic",
                 "step1": "Ouvrez la [console Anthropic](https://console.anthropic.com/settings/keys) et connectez-vous.",
-                "step2": "Cliquez sur **Create Key** et nommez-la, par exemple « Rerun ».",
+                "step2": "Cliquez sur **Create Key** et nommez-la, par exemple « {brand} ».",
                 "step3": "Copiez la clé (elle commence par `sk-ant-`) et collez-la ci-dessus. Elle n'est affichée qu'une fois."
             },
             "openai": {
                 "title": "Obtenir votre clé OpenAI",
                 "step1": "Ouvrez [OpenAI API keys](https://platform.openai.com/api-keys) et connectez-vous.",
-                "step2": "Cliquez sur **Create new secret key** et nommez-la, par exemple « Rerun ».",
+                "step2": "Cliquez sur **Create new secret key** et nommez-la, par exemple « {brand} ».",
                 "step3": "Copiez la clé (elle commence par `sk-`) et collez-la ci-dessus. Elle n'est affichée qu'une fois."
             },
             "google": {
@@ -102,7 +110,10 @@
                 "step2": "Abonnez-vous à **OpenCode Go**, ou ajoutez des crédits pour utiliser les modèles Console.",
                 "step3": "Créez une clé API, copiez-la (elle commence par `oc_sk_`) et collez-la ci-dessus."
             }
-        }
+        },
+        "creditManagedUsed": "{percent} % des crédits utilisés",
+        "creditManagedUsedUp": "Crédits épuisés",
+        "creditBackManaged": "dès que d'autres sont ajoutés"
     },
     "noPlan": {
         "trialText": "Démarrez votre essai gratuit pour connecter votre forfait Claude, votre forfait ChatGPT ou une clé API.",
@@ -132,15 +143,16 @@
     },
     "status": {
         "paused": "En pause",
+        "notIncluded": "Non inclus",
         "creditsUsedUp": "Crédits épuisés",
         "signInAgain": "Se reconnecter",
         "keyRejected": "Clé refusée",
         "keyMissing": "Clé manquante",
         "ready": "Prêt"
     },
-    "backToProviders": "Retour aux fournisseurs d’IA",
     "subtitle": {
         "included": "Inclus dans votre forfait",
+        "notIncluded": "Non inclus dans votre forfait",
         "apiKey": "Clé API {provider}"
     },
     "key": {
@@ -163,7 +175,8 @@
         "saveConnectionFailed": "Impossible d’enregistrer la connexion",
         "codeExpired": "Le code a expiré, recommencez",
         "deleteFailed": "Impossible de supprimer la connexion",
-        "defaultFailed": "Impossible de changer le modèle par défaut"
+        "defaultFailed": "Impossible de changer le modèle par défaut",
+        "backupsFailed": "Impossible d’enregistrer les modèles de secours"
     },
     "addProvider": {
         "addKey": "Ajouter la clé"
@@ -179,7 +192,7 @@
             "automations": "{count, plural, one {# automatisation passera} other {# automatisations passeront}} sur le modèle par défaut du workspace.",
             "both": "{agents} et {count, plural, one {# automatisation} other {# automatisations}} passeront sur le modèle par défaut du workspace."
         },
-        "holdsDefault": "Elle porte le modèle par défaut du workspace, qui est retiré : chaque coworker sans modèle choisi revient sur Rerun.",
+        "holdsDefault": "Elle porte le modèle par défaut du workspace, qui est retiré : chaque coworker sans modèle choisi revient sur {brand}.",
         "nothingRuns": "L’identifiant est retiré de la Box. Rien ne l’utilise.",
         "released": {
             "agents": "{agents} utilisent désormais le modèle par défaut du workspace.",
@@ -230,9 +243,10 @@
         "signedInAgain": "Reconnecté",
         "creditsTitle": "Crédits du mois",
         "topUp": "Recharger",
-        "creditsUsedUpOn": "Les coworkers qui tournent sur Rerun sont en pause jusqu’au retour des crédits le {date}. Rechargez ou choisissez un autre modèle par défaut pour les relancer.",
-        "creditsUsedUpNextMonth": "Les coworkers qui tournent sur Rerun sont en pause jusqu’au retour des crédits le mois prochain. Rechargez ou choisissez un autre modèle par défaut pour les relancer.",
-        "creditsIncluded": "Inclus dans votre forfait Rerun. Pas de clé, rien à configurer.",
+        "creditsUsedUpOn": "Les coworkers qui tournent sur {brand} sont en pause jusqu’au retour des crédits le {date}. Rechargez ou choisissez un autre modèle par défaut pour les relancer.",
+        "creditsUsedUpNextMonth": "Les coworkers qui tournent sur {brand} sont en pause jusqu’au retour des crédits le mois prochain. Rechargez ou choisissez un autre modèle par défaut pour les relancer.",
+        "creditsIncluded": "Inclus dans votre forfait {brand}. Pas de clé, rien à configurer.",
+        "creditsNotIncluded": "Votre forfait n’inclut aucun crédit {brand}. Ajoutez un forfait ou une clé API et choisissez-le par défaut pour que vos coworkers continuent, ou rechargez des crédits {brand}.",
         "signInRejected": "Cette connexion a été refusée. Les coworkers qui l’utilisent sont arrêtés jusqu’à ce que vous vous reconnectiez.",
         "signInExpired": "Cette connexion a expiré. Les coworkers qui l’utilisent sont arrêtés jusqu’à ce que vous vous reconnectiez.",
         "reconnected": "Vos coworkers redémarrent",
@@ -243,30 +257,44 @@
         "adminOnly": "Seul un admin peut modifier les fournisseurs d’IA",
         "groups": {
             "default": "Modèle par défaut",
+            "backups": "Secours",
             "included": "Inclus",
             "plans": "Vos abonnements",
             "keys": "Vos clés API",
             "noPlan": "Vos abonnements et clés API"
         },
         "pitch": {
-            "plansWithOpencode": "Vous utilisez déjà Claude Code, Codex ou OpenCode ? Vos coworkers peuvent tourner sur votre forfait.",
-            "plans": "Vous utilisez déjà Claude Code ou Codex ? Vos coworkers peuvent tourner sur votre forfait.",
-            "plansWithoutClaudeWithOpencode": "Vous utilisez déjà Codex ou OpenCode ? Vos coworkers peuvent tourner sur votre forfait.",
-            "plansWithoutClaude": "Vous utilisez déjà Codex ? Vos coworkers peuvent tourner sur votre forfait ChatGPT.",
+            "plans": "Vous utilisez déjà {tools} ? Vos coworkers peuvent tourner sur votre abonnement.",
             "keysWithCustom": "Payez directement votre fournisseur, au jeton, ou faites tourner votre propre modèle.",
             "keys": "Payez directement votre fournisseur, au jeton."
         },
         "default": {
             "via": "Via {source}. Les coworkers sans modèle propre l’utilisent.",
-            "pausedPick": "Les crédits Rerun sont en pause, donc les coworkers sans modèle propre le sont aussi. Choisissez un autre modèle pour les relancer.",
-            "pausedAdd": "Les crédits Rerun sont en pause, donc les coworkers sans modèle propre le sont aussi. Ajoutez un forfait ou une clé API pour les relancer.",
-            "usedUpOnPick": "Les crédits Rerun sont épuisés jusqu’au {date}, donc les coworkers sans modèle propre sont en pause. Choisissez un autre modèle pour les relancer.",
-            "usedUpOnAdd": "Les crédits Rerun sont épuisés jusqu’au {date}, donc les coworkers sans modèle propre sont en pause. Ajoutez un forfait ou une clé API pour les relancer.",
-            "usedUpNextMonthPick": "Les crédits Rerun sont épuisés jusqu’au mois prochain, donc les coworkers sans modèle propre sont en pause. Choisissez un autre modèle pour les relancer.",
-            "usedUpNextMonthAdd": "Les crédits Rerun sont épuisés jusqu’au mois prochain, donc les coworkers sans modèle propre sont en pause. Ajoutez un forfait ou une clé API pour les relancer.",
+            "pausedPick": "Les crédits {brand} sont en pause, donc les coworkers sans modèle propre le sont aussi. Choisissez un autre modèle pour les relancer.",
+            "pausedAdd": "Les crédits {brand} sont en pause, donc les coworkers sans modèle propre le sont aussi. Ajoutez un forfait ou une clé API pour les relancer.",
+            "notIncludedPick": "Votre forfait n’inclut aucun crédit {brand}, donc les coworkers sans modèle propre ne peuvent pas tourner. Choisissez un autre modèle pour les relancer.",
+            "notIncludedAdd": "Votre forfait n’inclut aucun crédit {brand}, donc les coworkers sans modèle propre ne peuvent pas tourner. Ajoutez un forfait ou une clé API pour les relancer.",
+            "usedUpOnPick": "Les crédits {brand} sont épuisés jusqu’au {date}, donc les coworkers sans modèle propre sont en pause. Choisissez un autre modèle pour les relancer.",
+            "usedUpOnAdd": "Les crédits {brand} sont épuisés jusqu’au {date}, donc les coworkers sans modèle propre sont en pause. Ajoutez un forfait ou une clé API pour les relancer.",
+            "usedUpNextMonthPick": "Les crédits {brand} sont épuisés jusqu’au mois prochain, donc les coworkers sans modèle propre sont en pause. Choisissez un autre modèle pour les relancer.",
+            "usedUpNextMonthAdd": "Les crédits {brand} sont épuisés jusqu’au mois prochain, donc les coworkers sans modèle propre sont en pause. Ajoutez un forfait ou une clé API pour les relancer.",
             "stopped": "Les coworkers sans modèle propre sont arrêtés. Réparez {source} ou choisissez un autre modèle.",
             "noOtherModel": "Aucun autre modèle n’est prêt. Ajoutez d’abord un forfait ou une clé API.",
             "change": "Changer"
+        },
+        "backups": {
+            "add": "Ajouter un secours",
+            "rank": "{rank, selectordinal, one {#er} other {#e}} · via {source}",
+            "rankNotReady": "{rank, selectordinal, one {#er} other {#e}} · {source} n’est pas prêt, ignoré",
+            "moveUp": "Monter {model}",
+            "moveDown": "Descendre {model}",
+            "remove": "Retirer {model}",
+            "full": "Jusqu’à {max} secours",
+            "noneLeft": "Aucun autre modèle n’est prêt. Ajoutez d’abord un forfait ou une clé API.",
+            "credit": {
+                "title": "Crédit {brand} en dernier recours",
+                "description": "Seulement quand tous les forfaits sont épuisés"
+            }
         },
         "addSubscription": "Ajouter un abonnement",
         "addApiKey": "Ajouter une clé API"
@@ -308,7 +336,7 @@
         },
         "copied": "Copié",
         "copyMessage": "Copier un message pour l’admin",
-        "adminMessage": "Bonjour ! Pourriez-vous activer « Autorisation par code d’appareil pour Codex » dans les paramètres de notre workspace ChatGPT ? J’en ai besoin pour connecter mon forfait ChatGPT à Rerun."
+        "adminMessage": "Bonjour ! Pourriez-vous activer « Autorisation par code d’appareil pour Codex » dans les paramètres de notre workspace ChatGPT ? J’en ai besoin pour connecter mon forfait ChatGPT à {brand}."
     },
     "claude": {
         "remarks": {
@@ -317,7 +345,7 @@
             "checking": "Vérification",
             "connected": "Tout est prêt !"
         },
-        "approveStep": "Approuver Rerun sur Claude",
+        "approveStep": "Approuver {brand} sur Claude",
         "opening": "Claude s’ouvre dans un nouvel onglet",
         "openAgain": "Rouvrir Claude",
         "open": "Ouvrir Claude",
@@ -341,6 +369,7 @@
         "server": "Serveur",
         "other": "Autre",
         "baseUrl": "URL de base",
+        "checkingAddress": "Vérification du serveur à cette adresse…",
         "keyOptionalPlaceholder": "Aucune pour un serveur local",
         "modelId": "Identifiant du modèle",
         "connect": "Connecter",
@@ -353,11 +382,31 @@
             "unreachableCloud": "Impossible de joindre {host}. Il faut une adresse publique qui répond.",
             "unreachableLocal": "Impossible de joindre {host}. Vérifiez que le serveur tourne et que l’engine peut le joindre.",
             "unauthorized": "Le serveur a refusé cette clé. Vérifiez qu’elle a été copiée en entier.",
+            "forbiddenNoKey": "Le serveur a refusé la requête sans clé ({status}). Derrière un tunnel, Ollama a besoin de --http-host-header localhost:11434 sur le tunnel, ou collez la clé que le serveur attend.",
             "notListed": "Ce serveur ne liste pas ses modèles. Saisissez l’identifiant de celui à utiliser.",
             "refused": "Le serveur a refusé {model} : {detail}",
             "refusedPlain": "Le serveur a refusé {model}.",
             "refusedUnnamedDetail": "Le serveur a refusé ce modèle : {detail}",
             "refusedUnnamed": "Le serveur a refusé ce modèle."
+        }
+    },
+    "grok": {
+        "codeStep": "Obtenez un code de xAI",
+        "approveStep": "Approuvez-le sur xAI",
+        "getCode": "Obtenir le code",
+        "gettingCode": "Obtention du code…",
+        "newCode": "Obtenir un nouveau code",
+        "copyCode": "Copier le code",
+        "enterCode": "Saisissez-le sur <link>la page de xAI</link> et approuvez. Cette fenêtre le détecte toute seule.",
+        "opening": "xAI s’ouvre dans un nouvel onglet",
+        "plans": "Fonctionne avec un abonnement Grok qui inclut Grok Build, comme SuperGrok.",
+        "remarks": {
+            "connected": "C’est prêt !",
+            "starting": "Obtention d’un code",
+            "waiting": "En attente de xAI",
+            "expired": "Ce code a expiré.",
+            "retry": "On réessaie.",
+            "grabCode": "Commencez par obtenir un code."
         }
     }
 }

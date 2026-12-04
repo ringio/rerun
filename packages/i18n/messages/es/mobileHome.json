@@ -67,7 +67,7 @@
         "title": "Buscar",
         "back": "Atrás",
         "placeholder": "Buscar coworkers y conversaciones",
-        "askRerun": "Pregunta a tu Chief of Staff",
+        "askRerun": "{named, select, yes {Pregunta a {name}} other {Pregunta a tu Chief of Staff}}",
         "quotedAsk": "“{query}”",
         "coworkers": "Coworkers",
         "conversations": "Conversaciones",
@@ -80,9 +80,13 @@
         "bellLabel": "Notificaciones, {count}",
         "close": "Cerrar",
         "settings": "Ajustes de notificaciones",
-        "markAllRead": "Marcar todo como leído",
-        "markAllTitle": "¿Marcar todo como leído?",
-        "markAllMessage": "{count, plural, one {# elemento saldrá} other {# elementos saldrán}} de esta lista. Las solicitudes que siguen esperando respuesta también se borran, sin responderse.",
+        "markLabel": "Marcar las notificaciones como leídas",
+        "markRead": "{count, plural, one {Marcar # notificación como leída} other {Marcar # notificaciones como leídas}}",
+        "nothingToMark": "No hay notificaciones que marcar",
+        "clearAll": "{count, plural, one {Borrar todo, incluida # solicitud} other {Borrar todo, incluidas # solicitudes}}",
+        "clearAllTitle": "¿Borrar todas las notificaciones?",
+        "clearAllMessage": "{count, plural, one {# solicitud pendiente sale de la bandeja de entrada sin respuesta, y tu coworker sigue esperando.} other {# solicitudes pendientes salen de la bandeja de entrada sin respuesta, y tus coworkers siguen esperando.}}",
+        "clearAllConfirm": "Borrar todo",
         "cancel": "Cancelar",
         "running": "{count, plural, one {# tarea en curso} other {# tareas en curso}}",
         "loadFailed": "No pudimos cargar tus notificaciones.",
@@ -118,6 +122,53 @@
             "muted": "{name} está silenciado.",
             "settings": "Ajustes de notificaciones",
             "cancel": "Cancelar"
+        },
+        "mention": {
+            "title": "{name} te mencionó",
+            "detail": "En {agent}: {message}"
+        }
+    },
+    "widgets": {
+        "headline": {
+            "both": "{waiting, plural, one {# te necesita} other {# te necesitan}} · {working} trabajando",
+            "waiting": "{waiting, plural, one {# te necesita} other {# te necesitan}}",
+            "working": "{working} trabajando",
+            "none": "Todo listo",
+            "stopped": "{done, plural, =0 {} one {# hecho · } other {# hechos · }}{stopped, plural, one {# detenido} other {# detenidos}}"
+        },
+        "crew": "Equipo",
+        "needsYou": "Te necesita",
+        "atWork": "trabajando",
+        "allDone": "todo listo",
+        "you": "Tú",
+        "stopped": "Detenido",
+        "done": "Hecho",
+        "review": "Revisar",
+        "minutes": "{count} min",
+        "asks": "{name} pregunta",
+        "othersAtWork": "+{count} trabajando"
+    },
+    "machine": {
+        "saturated": {
+            "title": "Tu máquina está saturada",
+            "body": "Está demasiado ocupada para responder: hay demasiadas cosas a la vez. Se recupera sola cuando baja la carga."
+        },
+        "memory": {
+            "title": "La memoria de tu máquina está llena",
+            "body": "Los comandos se detienen cuando se agotan los {limit} GB que comparten los coworkers. Cierra los navegadores que ya no necesitan o dales pasos más pequeños."
+        },
+        "cpu": {
+            "title": "Tu máquina funciona a plena capacidad",
+            "body": "Todos los procesadores están ocupados: los coworkers van más lentos, y quienes escriben mantienen la prioridad."
+        },
+        "diskFull": {
+            "title": "El disco de tu máquina está casi lleno"
+        },
+        "diskFilling": {
+            "title": "El disco de tu máquina está al {percent}"
+        },
+        "disk": {
+            "body": "{used} de {total} GB usados. Borra los archivos que los coworkers ya no necesitan."
         }
     }
 }

@@ -2,7 +2,8 @@
 
 import { Badge, Button, Stripes } from '@rerun/ui/primitives'
 import { AnimatedSize } from '@rerun/ui/steps'
-import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react'
+import { AnimatePresence, motion, type Transition } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useLayoutEffect, useState } from 'react'
 
@@ -12,6 +13,7 @@ import { PeekReceipt, PeekRequest, PeekSkeleton, usePeekAnswer } from '@/compone
 import { useInboxPeek } from '@/hooks/useInboxPeek'
 import { ATTENTION_STATUSES } from '@/lib/board/attention'
 import type { SessionStatus } from '@/lib/board/types'
+import { isAutomatedSource } from '@/lib/chat/history-filter'
 import { PEEK_STATUSES } from '@/lib/chat/pending-request-peek'
 import { ArrowRight, CalendarClock, ChevronRightIcon, WebhookIcon } from '@/lib/icons'
 import { shortRelativeTime } from '@/lib/time'
@@ -30,8 +32,8 @@ export function threadStateOf(status: SessionStatus): ThreadState {
 /** The same tones as the branches of a `call_agent` delegation (`SubRunTree`), plus orange for a thread waiting on us. */
 const BRANCH_TONE: Record<ThreadState, string> = {
     live: 'border-brand/70',
-    needs: 'border-orange-400/70',
-    error: 'border-red-400/70',
+    needs: 'border-attention/70',
+    error: 'border-destructive/70',
     done: 'border-border',
 }
 
@@ -42,10 +44,10 @@ const STATE_BADGE_TONE: Record<Exclude<ThreadState, 'done' | 'live'>, 'orange' |
 
 const THREAD_STRIPES_INK = 'color-mix(in oklab, var(--foreground) 6%, transparent)'
 
-const ROW = 'group relative flex h-8 items-center gap-2 overflow-hidden px-2.5 text-left text-sm [&>:not(:first-child)]:relative'
+const ROW = 'group relative flex h-8 items-center gap-2 overflow-hidden px-2.5 text-start text-sm [&>:not(:first-child)]:relative'
 
 const EXPANDED_MAX_WIDTH = 560
-// The row's indent under the bubble, `pl-7`.
+// The row's indent under the bubble, `ps-7`.
 const BRANCH_INDENT = 28
 // Stands for the request of a row that waits, until it is read.
 const REQUEST_UNREAD = ''
@@ -60,7 +62,7 @@ const BODY_IN: Transition = { height: GROW, opacity: { duration: 0.22, ease: 'ea
 const BODY_OUT: Transition = { height: { duration: 0.28, ease: EASE }, opacity: { duration: 0.16, ease: 'easeIn' } }
 const INSTANT: Transition = { duration: 0 }
 
-const isAutomated = (thread: ThreadRow) => thread.source === 'schedule' || thread.source === 'trigger'
+const isAutomated = (thread: ThreadRow) => isAutomatedSource(thread.source)
 
 /** The coworker whose thread it is: given, a thread that waits on an answer unfolds into its request instead of opening its tab. */
 export type ThreadPeekOwner = { agentId: string; agentName: string }
@@ -95,13 +97,13 @@ export function ThreadBranch({ thread, onOpen, owner }: { thread: ThreadRow; onO
     return (
         <div className="flex w-full flex-col gap-2" data-thread-row={thread.id}>
             {/* The clamp sits on an inner span: on the padded box itself, a third line would show through the bottom padding. Its right padding keeps the overhang of a last italic glyph. */}
-            <div className={cn('w-fit max-w-full rounded-2xl rounded-bl-md bg-muted px-3 py-1.5 text-xs text-foreground/80', !thread.firstMessage && 'text-muted-foreground italic')}>
-                <span className="line-clamp-2 pr-0.5 break-words">{opener}</span>
+            <div className={cn('w-fit max-w-full rounded-2xl rounded-es-md bg-muted px-3 py-1.5 text-xs text-foreground/80', !thread.firstMessage && 'text-muted-foreground italic')}>
+                <span className="line-clamp-2 pe-0.5 break-words">{opener}</span>
             </div>
             {owner && peeked ? (
                 <ThreadPeek thread={thread} state={state} peekable={peekable} owner={owner} title={title} onOpen={onOpen} />
             ) : (
-                <div className="relative w-full pl-7">
+                <div className="relative w-full ps-7">
                     <BranchCurve state={state} />
                     <button type="button" onClick={onOpen} title={title} className={cn(ROW, 'max-w-full rounded-lg border border-border transition-colors hover:border-foreground/20')}>
                         <RowStripes />
@@ -122,7 +124,7 @@ export function ThreadBranch({ thread, onOpen, owner }: { thread: ThreadRow; onO
  */
 function ThreadPeek({ thread, state, peekable, owner, title, onOpen }: { thread: ThreadRow; state: ThreadState; peekable: boolean; owner: ThreadPeekOwner; title: string | undefined; onOpen: () => void }) {
     const t = useTranslations('notifications.inbox.peek')
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     const [expanded, setExpanded] = useState(false)
     // The thread moves when it is answered too: read again only once the answer and its receipt are
     // over, so neither loses the request it is about.
@@ -171,11 +173,11 @@ function ThreadPeek({ thread, state, peekable, owner, title, onOpen }: { thread:
     }
 
     return (
-        <div ref={measureColumn} className="relative w-full pl-7">
+        <div ref={measureColumn} className="relative w-full ps-7">
             <BranchCurve state={sent ? 'done' : state} />
             <motion.div initial={false} animate={width === null ? undefined : { width }} transition={reducedMotion ? INSTANT : open ? GROW : SHRINK_WIDTH} className={cn('relative w-fit max-w-full overflow-hidden rounded-lg border transition-[background-color,border-color,box-shadow] duration-300', open ? 'border-foreground/15 bg-card shadow-sm' : 'border-border hover:border-foreground/20')}>
                 {/* The row as it sits collapsed, on one line and never seen: its width is the one the element folds back to. */}
-                <div ref={measureRow} aria-hidden className={cn(ROW, 'invisible absolute top-0 left-0 w-max whitespace-nowrap')}>
+                <div ref={measureRow} aria-hidden className={cn(ROW, 'invisible absolute top-0 start-0 w-max whitespace-nowrap')}>
                     <ThreadRowContent thread={thread} state={state} badged={!sent} open={false} stretch />
                 </div>
                 <button type="button" aria-expanded={peekable ? open : undefined} onClick={toggle} title={title} className={cn(ROW, 'w-full')}>
@@ -233,7 +235,7 @@ function useMeasuredWidth(): [(element: HTMLDivElement | null) => void, number |
 }
 
 function BranchCurve({ state }: { state: ThreadState }) {
-    return <span aria-hidden className={cn('absolute -top-2 left-3.5 h-6 w-3 rounded-bl-md border-b border-l transition-colors duration-500', BRANCH_TONE[state])} />
+    return <span aria-hidden className={cn('absolute -top-2 start-3.5 h-6 w-3 rounded-es-md border-b border-s transition-colors duration-500', BRANCH_TONE[state])} />
 }
 
 // Turned half a turn, the hatch keeps its slant and fades toward the title instead of the chevron.
@@ -258,7 +260,7 @@ function ThreadRowContent({ thread, state, badged, open, stretch = false }: { th
                 </Badge>
             )}
             <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortRelativeTime(thread.createdAt, locale)}</span>
-            <ChevronRightIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-300', open ? 'rotate-90' : 'group-hover:translate-x-0.5')} />
+            <ChevronRightIcon className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-300', open ? 'rotate-90 rtl:-rotate-90' : 'group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5')} />
         </>
     )
 }

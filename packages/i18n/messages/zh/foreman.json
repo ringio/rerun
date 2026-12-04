@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "移动",
+        "moveChat": "移动聊天",
+        "position": {
+            "dockLeft": "停靠左侧",
+            "dockRight": "停靠右侧",
+            "float": "浮动"
+        },
+        "newConversation": "新对话",
+        "conversations": "对话"
+    },
+    "threads": {
+        "general": "常规",
+        "back": "返回常规",
+        "untitled": "新对话"
+    },
+    "history": {
+        "title": "对话",
+        "close": "关闭",
+        "empty": "还没有对话串。",
+        "moreForGeneral": "常规的更多操作",
+        "clear": "清空对话",
+        "clearEmpty": "暂无可清空的内容",
+        "clearBusy": "请等待回复完成",
+        "clearOutdated": "请更新此工作区的机器以清空常规。",
+        "cleared": "常规已清空",
+        "clearConfirm": {
+            "title": "清空常规？",
+            "description": "常规中的所有消息将被永久删除，您和 {named, select, yes {{name}} other {Chief of Staff}} 都将看不到。您的对话串会保留。",
+            "confirm": "清空"
+        }
+    },
+    "resize": "调整聊天大小",
+    "dock": {
+        "tooltip": "{named, select, yes {搜索或询问 {name}} other {搜索或询问您的 Chief of Staff}} <key>{shortcut}</key>",
+        "failedReply": "这次出了点问题。"
+    },
+    "nudge": {
+        "approval": "需要您批准",
+        "question": "需要您回答",
+        "more": "还有 {count} 个",
+        "review": "查看",
+        "answer": "回答",
+        "later": "稍后"
+    },
+    "reply": {
+        "open": "打开对话",
+        "dismiss": "忽略"
+    },
+    "voice": {
+        "listening": "正在聆听 · 松开空格键发送",
+        "transcribing": "正在转写...",
+        "nothingHeard": "这段录音里什么也没听到。",
+        "sendFailed": "无法发送您的语音消息。"
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "昨晚运行了什么？",
+            "failedRun": "那次运行为什么失败了？",
+            "newCoworker": "帮我打造一个新同事"
+        },
+        "ask": "{named, select, yes {问问 {name}} other {问问您的 Chief of Staff}}",
+        "send": "发送"
+    },
+    "routines": {
+        "resumeFailed": "无法恢复 {name}",
+        "pauseFailed": "无法暂停 {name}",
+        "renameFailed": "无法重命名 {name}",
+        "runFailed": "无法运行 {name}",
+        "started": "{name} 已启动",
+        "emptyTitle": "还没有例行任务",
+        "emptyDescription": "让同事按计划做某件事（每日报告、每周摘要），它就会显示在这里。",
+        "unknownCoworker": "未知同事",
+        "options": "{name} 选项",
+        "rename": "重命名",
+        "edit": "编辑",
+        "runNow": "立即运行"
+    },
+    "gettingStarted": {
+        "title": "入门指南",
+        "hide": "隐藏",
+        "pillLabel": "入门指南：已完成 {done} / {total}",
+        "steps": {
+            "phone": {
+                "title": "验证您的手机号码",
+                "description": "保护您的账号，并通过 WhatsApp 或短信接收同事的消息。"
+            },
+            "first_agent": {
+                "title": "创建您的第一个同事",
+                "description": "在您离开时也能工作的队友。"
+            },
+            "ai_provider": {
+                "title": "接入您的 AI 订阅",
+                "description": "Claude、ChatGPT、SuperGrok 或您自己的 API 密钥。"
+            },
+            "invite": {
+                "title": "邀请一位团队成员",
+                "description": "与您的合作伙伴共享您的同事。"
+            },
+            "schedule": {
+                "title": "安排一项定期任务",
+                "description": "让您的一位同事自动运行。"
+            },
+            "payment_method": {
+                "title": "添加付款方式",
+                "description": "试用结束后让您的同事继续运行。今天不会扣费。"
+            }
+        },
+        "reward": {
+            "grantedTitle": "试用期已延长 {days} 天",
+            "grantedDescription": "您的工作区已准备就绪。尽情享受额外的时间吧。",
+            "claimingTitle": "正在为您的试用期延长 {days} 天",
+            "claimingDescription": "请稍候。",
+            "doneTitle": "您的工作区已准备就绪",
+            "doneDescription": "您的同事现在可以自主运行了。",
+            "lockedTitle": "再获得 {days} 天免费试用",
+            "lockedDescription": "完成上方的 {total} 个步骤。还剩 {remaining} 个。"
+        },
+        "prompts": {
+            "first_agent": "帮我创建我的第一个同事",
+            "ai_provider": "帮我连接我的 Claude、ChatGPT 或 SuperGrok 订阅，或一个 API 密钥",
+            "invite": "帮我邀请一位团队成员加入我的工作区",
+            "schedule": "为我的一位同事安排一项定期任务"
+        }
+    },
+    "agentTabs": {
+        "chat": "聊天",
+        "actions": "待处理",
+        "services": "应用",
+        "mcp": "MCP",
+        "skills": "技能",
+        "data": "数据库",
+        "memories": "知识",
+        "files": "文件",
+        "published": "已发布",
+        "scheduled": "例行任务",
+        "triggers": "触发器",
+        "tools": "能力",
+        "monitoring": "监控",
+        "logs": "日志",
+        "setup": "安装",
+        "settings": "设置"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, other {# 个同事}}",
+        "working": "{count} 个正在工作"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {您好，我是 {name}} other {您好，我是您的 Chief of Staff}}",
+        "greetingNamed": "{named, select, yes {{firstName}，您好，我是 {name}} other {{firstName}，您好，我是您的 Chief of Staff}}",
+        "greetingWithTeam": "{greeting}。这是您的团队。",
+        "emptySubtitle": "您还没有同事。告诉我一项您想交出去的工作，我来打造第一个同事。",
+        "buildPrompt": "帮我打造一个同事，它会 ",
+        "buildFirst": {
+            "title": "打造我的第一个同事",
+            "description": "用一句话描述这项工作"
+        },
+        "template": {
+            "title": "从模板开始",
+            "description": "适合您业务类型的现成同事",
+            "send": "给我看看适合我业务的模板"
+        },
+        "guide": {
+            "title": "这是怎么运作的？",
+            "description": "两分钟了解同事、Boxes 和例行任务",
+            "send": "{brand} 是怎么运作的？"
+        },
+        "checkWorking": {
+            "title": "{name} 在做什么？",
+            "description": "正在工作",
+            "send": "{mention} 现在在做什么？"
+        },
+        "checkIdle": {
+            "title": "{name} 今天做了什么？",
+            "description": "了解它最近的运行情况",
+            "send": "{mention} 今天做了什么？"
+        },
+        "handOff": {
+            "title": "给 {name} 一项任务",
+            "description": "我来向它说明并全程跟进",
+            "prefill": "让 {mention} "
+        },
+        "build": {
+            "title": "打造一个新同事",
+            "description": "用于团队中还没人做的工作"
+        }
+    },
+    "subscriptionCard": {
+        "title": "让您的同事使用您自己的套餐运行",
+        "creditLeft": "剩余 {left} / {total} 积分",
+        "ownPlan": "使用您的套餐，一次运行不消耗积分",
+        "connect": "连接",
+        "apiKey": "使用 API 密钥",
+        "notNow": "暂不",
+        "connected": "{name} 已连接",
+        "connectedDetail": "您的同事现在使用它运行。",
+        "declined": "暂时继续使用 {brand} 积分",
+        "connectLater": "连接套餐"
+    }
+}

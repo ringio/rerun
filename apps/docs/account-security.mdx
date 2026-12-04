@@ -1,0 +1,62 @@
+---
+title: "Account security"
+description: "Turn on two-step verification with an authenticator app or passkeys, keep backup codes, and see where your account is signed in."
+---
+
+Your Rerun account reaches coworkers connected to your mail, your chat, your payments, the [Vault](/vault) and a whole machine. Two-step verification makes sure your email alone is not enough to open it: after your email code, Google, Apple or phone code, Rerun asks for one more step.
+
+Everything below lives in the **Account** dialog: open the workspace pill in the top left corner, then **Account**, then the **Security** tab.
+
+## Two-step verification
+
+Pick one method or both. You can add or remove them at any time.
+
+- **Authenticator app.** A 6-digit code from 1Password, Google Authenticator, Authy or any app that reads a QR code. Click **Set up**, scan the QR code (or type the key under it), then type the code your app shows and click **Confirm**. A code that does not match is refused: check the time on your phone and try the next one.
+- **Passkeys.** Touch ID, Face ID, Windows Hello, an Android phone or a security key such as a YubiKey. Click **Add**, follow your browser's window, then give the passkey a name you will recognise. You can add several, rename them with the pencil and remove them with the bin.
+
+Turning on your first method signs you out of every other browser and app, so each of them goes through the new step at its next sign-in.
+
+Removing your last method turns two-step verification off, and your backup codes stop working.
+
+## Backup codes
+
+When you set up your first method, Rerun shows 10 backup codes, once. Copy them or download them, and keep them somewhere safe, away from your phone.
+
+Each code opens your account once, when no other method is at hand. The **Backup codes** row says how many are left. **New codes** makes 10 new ones: the codes you saved stop working.
+
+## Signing in
+
+After your usual sign-in, Rerun asks for your second step, on the web, in the [desktop app](/desktop-app) and in the [iPhone and Android app](/iphone-app):
+
+- The method you used last comes first: **Use my passkey** opens your device's passkey window, which offers the passkeys it holds for your account, or you type the code from your authenticator app.
+- The other methods are just below: **Use my authenticator app**, **Use my passkey**, **Use a backup code**.
+- **Sign in with another account** leaves this account and goes back to the sign-in.
+
+The iPhone and Android app asks for the second step from version 1.0.4. An older version cannot finish signing in to an account that has two-step verification: update it from the App Store or Google Play.
+
+The desktop app signs in through your browser: the second step happens there, and the app opens already through it.
+
+### Sign in with a passkey alone
+
+A passkey counts as both steps: it lives on your device, and the device checks it is you with Face ID, Touch ID, Windows Hello or its PIN. So once you have added one, you can skip the email code:
+
+- On the sign-in page, click **Continue with a passkey** and pick your passkey in your device's window. You land in your workspace, with no code and no second step.
+- Your browser may also offer your passkey right in the email field: pick it there, it does the same.
+- In the iPhone and Android app, tap **Continue with a passkey** (the lock) on the first screen, in an update of the app that has it.
+- A passkey that was removed from your account, or one that belongs to no account with two-step verification, is refused. Sign in with your email, Google, Apple or phone instead, then check your passkeys in the **Security** tab.
+- Each try counts with your backup codes: after 10 tries in 15 minutes, wait a few minutes before the next one.
+
+A security key that cannot store passkeys of its own (some older YubiKeys) does not show up in that window: sign in with your email, then use it as your second step.
+
+Passkeys work on app.rerun.build. On an organization's own address, sign in with your authenticator app or a backup code: the passkey options are not offered there.
+
+## Where you're signed in
+
+The same tab lists every browser and app your account is signed in to, with when each was last active. **This device** is the one you are reading it on.
+
+- **Sign out** ends one session: that browser or app has to sign in again.
+- **Sign out everywhere else** ends every session but this one.
+
+## If you lose every method
+
+If you lose your phone, your passkeys and your backup codes, write to [help@rerun.build](mailto:help@rerun.build) from the address of your account. Support checks that the account is yours before turning two-step verification off for you.

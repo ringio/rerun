@@ -4,8 +4,9 @@ import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectAll, selectSingle } from '@/supabase/supabase-helpers'
 import { pauseAgentSchedules, resumeAgentSchedules } from './agent.service'
 import { PLAN_LIMIT_REASON, activeAgentLimit, hasFreeAgentSlot, isPlanLimited } from './capacity.service'
-import { getSpaceConnection } from './space.service'
+import { getWorkspaceConnection } from './workspace-engine.service'
 import { AppError } from '@/lib/i18n/action-error'
+import { emitCoworkerChange } from '@/lib/webhooks/hub-events'
 
 // Losing a plan never destroys work: a downgrade or a cancellation switches agents off and leaves
 // them where they are, and buying the capacity back is what lets the user switch them on again.
@@ -26,7 +27,7 @@ export async function reconcileAgentActivation(workspaceId: number): Promise<str
     if (limit === null) return []
 
     const supabase = createServiceRoleClient()
-    const { data: active } = await selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, disabled_at: { isNull: true } }, { column: 'created_at', ascending: true })
+    const { data: active } = await selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, kind: 'coworker', disabled_at: { isNull: true } }, { column: 'created_at', ascending: true })
 
     const excess = (active ?? []).slice(limit).map(agent => agent.id)
     if (excess.length === 0) return []
@@ -36,6 +37,7 @@ export async function reconcileAgentActivation(workspaceId: number): Promise<str
         .update<AgentUpdate>({ disabled_at: new Date().toISOString(), disabled_reason: PLAN_LIMIT_REASON })
         .in('id', excess)
 
+    for (const agentId of excess) void emitCoworkerChange(agentId, 'coworker.paused', { reason: PLAN_LIMIT_REASON })
     return excess
 }
 
@@ -49,13 +51,14 @@ export async function wakePlanLimitedAgents(workspaceId: number): Promise<{ woke
 
     const supabase = createServiceRoleClient()
     const [{ data: active }, { data: switchedOff }] = await Promise.all([
-        selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, disabled_at: { isNull: true } }),
-        selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, disabled_reason: PLAN_LIMIT_REASON }, { column: 'created_at', ascending: true }),
+        selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, kind: 'coworker', disabled_at: { isNull: true } }),
+        selectAll(supabase, 'agents', ['id'] as const, { workspace_id: workspaceId, kind: 'coworker', disabled_reason: PLAN_LIMIT_REASON }, { column: 'created_at', ascending: true }),
     ])
     const freeSlots = limit === null ? Infinity : Math.max(0, limit - (active ?? []).length)
     const woken = (switchedOff ?? []).slice(0, freeSlots).map(agent => agent.id)
 
     if (woken.length > 0) await supabase.from('agents').update<AgentUpdate>({ disabled_at: null, disabled_reason: null }).in('id', woken)
+    for (const agentId of woken) void emitCoworkerChange(agentId, 'coworker.resumed', { reason: 'plan' })
     return { woken, active: (active ?? []).map(agent => agent.id) }
 }
 
@@ -87,6 +90,7 @@ export async function activateAgent(agentId: string): Promise<void> {
     if (!(await hasFreeAgentSlot(agent.workspace_id))) throw new AppError('noFreeCoworkerSlot')
 
     await supabase.from('agents').update<AgentUpdate>({ disabled_at: null, disabled_reason: null }).eq('id', agentId)
+    void emitCoworkerChange(agentId, 'coworker.resumed', { reason: 'activated' })
 
     // The flag above is what every gate reads, so the agent is usable from here on. Reaching its
     // box can still fail (asleep, updating), and that must not read as a failed activation: the
@@ -121,9 +125,9 @@ async function attempt(what: string, run: () => Promise<void>): Promise<void> {
 
 export async function setEngineAgentEnabled(agentId: string, enabled: boolean): Promise<void> {
     const supabase = createServiceRoleClient()
-    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'space_id'] as const, { id: agentId })
+    const { data: agent } = await selectSingle(supabase, 'agents', ['engine_agent_id', 'workspace_id'] as const, { id: agentId })
     if (!agent?.engine_agent_id) return
 
-    const conn = await getSpaceConnection(agent.space_id)
+    const conn = await getWorkspaceConnection(agent.workspace_id)
     await enginePatchAgent(conn, agent.engine_agent_id, { enabled })
 }

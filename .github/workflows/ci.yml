@@ -4,7 +4,7 @@ on:
   push:
     branches: [master, staging]
   pull_request:
-    branches: [master, staging]
+    branches: [dev, master, staging]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -25,6 +25,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rerun/contracts build
+      # The OpenAPI reference of the organization API still says what its registry declares.
+      - run: pnpm organization:openapi --check
       - run: pnpm -r --if-present ts-check
       - run: pnpm --filter rerun lint
       - run: pnpm --filter rerun test
@@ -34,6 +36,24 @@ jobs:
       # The desktop app: its rules (URLs, permissions, IPC senders) and its three bundles.
       - run: pnpm --filter rerun-desktop test
       - run: pnpm --filter rerun-desktop build
+
+  # What the mobile builds in people's hands read from the hub (apps/mobile/api-contract): a change that
+  # breaks one of them does not reach master. On pull requests to `dev` and on master; `pnpm mobile:contract:check`
+  # runs the same check by hand.
+  mobile-contract:
+    if: github.repository == 'rerun-build/rerun' && (github.ref == 'refs/heads/master' || github.base_ref == 'master' || github.base_ref == 'dev')
+    name: Mobile API contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rerun/contracts build
+      - run: pnpm mobile:contract:check
 
   # No network and no install: the check only reads packages/i18n, so it answers in seconds instead of
   # waiting behind the typecheck.
@@ -96,7 +116,7 @@ jobs:
         env:
           EXPO_NO_GIT_STATUS: '1'
       - working-directory: apps/mobile/android
-        run: ./gradlew :composer-paste:testDebugUnitTest :background-grace:testDebugUnitTest --console=plain
+        run: ./gradlew :composer-paste:testDebugUnitTest :background-grace:testDebugUnitTest :push-portrait:testDebugUnitTest --console=plain
 
   migrations:
     # Runs in the open source repository only, not in a private clone of it.
@@ -126,7 +146,7 @@ jobs:
           fetch-depth: 0
       - id: diff
         run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^apps/desktop-app/|^packages/(contracts|ui|i18n)/|^apps/ui/cloud-oss/ui-icons\.ts$|^pnpm-lock\.yaml$|^\.github/workflows/ci\.yml$'; then
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^apps/desktop-app/|^packages/(contracts|ui|i18n)/|^apps/ui/cloud-oss/(ui|sticker)-icons\.ts$|^pnpm-lock\.yaml$|^\.github/workflows/ci\.yml$'; then
             echo changed=true >> "$GITHUB_OUTPUT"
           else
             echo changed=false >> "$GITHUB_OUTPUT"
@@ -168,7 +188,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts --filter rerun-desktop...
       - run: pnpm --filter @rerun/contracts build
       - run: pnpm --filter rerun-desktop test
-      - run: pnpm --filter rerun-desktop exec electron-vite build
+      - run: pnpm --filter rerun-desktop build
       - run: pnpm --filter rerun-desktop exec electron-builder --config electron-builder.config.ts --publish never ${{ matrix.targets }}
       - uses: actions/upload-artifact@v4
         with:

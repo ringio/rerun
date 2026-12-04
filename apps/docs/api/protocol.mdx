@@ -13,6 +13,19 @@ Content-Type: application/json
 
 Only `POST` is handled. A client that opens an SSE stream first will fail, and that is expected.
 
+```mermaid
+sequenceDiagram
+  participant C as MCP client
+  participant R as /api/mcp/account
+  C->>R: POST initialize
+  R-->>C: protocolVersion, capabilities: tools
+  C->>R: POST tools/list
+  R-->>C: every tool, in one page
+  C->>R: POST tools/call
+  R-->>C: the tool result
+  Note over C,R: each POST carries its own key, no session in between
+```
+
 ## initialize
 
 Optional in practice, since the server keeps no state, but every MCP client sends it.
@@ -52,7 +65,7 @@ Returns the full tool list in one shot. There is no pagination cursor.
 { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
 ```
 
-The list is static: all 60 tools are advertised to every key, including the 12 template authoring tools. Calling a template tool without an expert sandbox account fails at call time with a readable message. See [Template tools](/api/tools/templates).
+The list does not change between calls. A Full access key gets all 95 tools, including the 12 template authoring tools. Calling a template tool without an expert sandbox account fails at call time with a readable message. See [Template tools](/api/tools/templates). A read only or custom key only gets the tools its type allows: see [Key types](/api/authentication#key-types).
 
 ## tools/call
 
@@ -96,6 +109,7 @@ Returned for a malformed request. HTTP status is still `200`.
 | `-32700` | The body is not valid JSON |
 | `-32601` | Unknown method |
 | `-32001` | On `tools/call`: the member who created the key has left the workspace. Create a new key |
+| `-32002` | On `tools/call`: the key's type does not allow this tool. The message says which group it needs. See [Key types](/api/authentication#key-types) |
 
 ```json
 { "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "Parse error" } }
@@ -128,13 +142,13 @@ A key that does not authenticate is the one case that is not JSON-RPC at all: `4
 
 ## Destructive tools
 
-Eight tools refuse to run unless you pass `confirm: true`:
+Fifteen tools refuse to run unless you pass `confirm: true`:
 
-`delete_agent`, `delete_skill`, `delete_schedule`, `delete_trigger`, `detach_connector`, `delete_template`, `remove_template_agent`, `revoke_agent_share`.
+`delete_box`, `delete_agent`, `delete_skill`, `delete_memory`, `delete_brain_page`, `delete_brain_skill`, `delete_conversation`, `delete_schedule`, `delete_trigger`, `detach_connector`, `delete_vault_entry`, `unpublish_page`, `delete_template`, `remove_template_agent`, `revoke_agent_share`.
 
 Without it, the call comes back as a tool error telling you to call again once the account owner has agreed. This exists so an assistant cannot delete a coworker as a side effect of a vague instruction.
 
-A ninth asks for the same agreement without destroying anything. `create_agent_share` needs `confirm: true` when its `include` carries data out of the workspace, because a share link is readable by anyone holding it. Sending the coworker alone needs no confirmation. See [Share link tools](/api/tools/sharing).
+One more asks for the same agreement without destroying anything. `create_agent_share` needs `confirm: true` when its `include` carries data out of the workspace, because a share link is readable by anyone holding it. Sending the coworker alone needs no confirmation. See [Share link tools](/api/tools/sharing).
 
 ## Calling it with curl
 

@@ -43,7 +43,9 @@ const config: Configuration = {
     productName: identity.productName,
     copyright: 'Copyright © Rerun. AGPL-3.0.',
     directories: { output: `release/${channel}`, buildResources: 'resources' },
-    files: ['out/**/*', 'package.json'],
+    // `resources` is the buildResources folder, never packed on its own: the main process loads the
+    // tray icons from `app.asar/resources/tray` (a `?asset` import of electron-vite's public folder).
+    files: ['out/**/*', 'resources/tray/*.png', 'package.json'],
     extraMetadata: { productName: identity.productName },
     asar: true,
     // Only the updater is a runtime dependency; everything else is bundled by electron-vite.
@@ -77,8 +79,11 @@ const config: Configuration = {
         entitlementsInherit: 'resources/entitlements.mac.plist',
         notarize,
         ...(developerId ? {} : { identity: '-' }),
+        // The helper of screen control, out of the asar: it is a program the app starts, signed with it.
+        extraResources: [{ from: 'native/mac/build/rerun-screen-helper', to: 'rerun-screen-helper' }],
         extendInfo: {
             NSMicrophoneUsageDescription: 'Rerun uses the microphone for voice notes and push to talk.',
+            NSScreenCaptureUsageDescription: 'Rerun shows a coworker the one window you let it use, when you allow it.',
             // The window takes the system's appearance before the page loads.
             NSRequiresAquaSystemAppearance: false,
         },
@@ -100,6 +105,10 @@ const config: Configuration = {
     win: {
         target: [{ target: 'nsis', arch: ['x64', 'arm64'] }],
         icon,
+        // The helper of screen control, one per chip, out of the asar. Copied from its folder: electron-builder
+        // only signs an extra resource it copies out of a directory, a `from` naming the file alone ships it
+        // unsigned (0.10.0, 04/12/2026: the signature check of the release refused it).
+        extraResources: [{ from: 'native/win/build/${arch}', to: '.', filter: ['rerun-screen-helper.exe'] }],
         ...(azureSigning ? { azureSignOptions: azureSigning } : {}),
     },
     nsis: {

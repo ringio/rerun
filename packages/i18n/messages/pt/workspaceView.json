@@ -1,8 +1,8 @@
 {
     "switch": {
         "label": "Visualização",
-        "board": "3D",
-        "simple": "Simples"
+        "board": "Quadro",
+        "simple": "Clássica"
     },
     "list": {
         "label": "Coworkers",
@@ -36,9 +36,10 @@
         "you": "Você: {message}"
     },
     "foreman": {
-        "name": "Chief of Staff",
+        "name": "{named, select, yes {{name}} other {Chief of Staff}}",
         "line": "Pergunte qualquer coisa",
-        "card": "Ficha do Chief of Staff"
+        "card": "{named, select, yes {Ficha de {name}} other {Ficha do Chief of Staff}}",
+        "rename": "Dê um nome ao seu Chief of Staff"
     },
     "details": {
         "label": "Ficha de {name}"
@@ -48,5 +49,26 @@
         "recent": "Recentes",
         "byBox": "Por Box",
         "section": "{label}, {count}"
+    },
+    "checkins": {
+        "title": "Check-ins",
+        "toggle": "Fazer check-ins por conta própria",
+        "next": "Próxima verificação {when}",
+        "waiting": "Espera alguém escrever primeiro",
+        "off": "Desativados",
+        "unavailable": "Desativados neste servidor",
+        "switchedOff": "Ative os check-ins primeiro",
+        "recent": "Recentes",
+        "runNow": "Fazer um check-in agora",
+        "started": "Fazendo um check-in. Ele só escreve se tiver algo a dizer.",
+        "empty": "Nenhum check-in ainda",
+        "reasons": {
+            "pulse": "Verificação diária, nada a dizer",
+            "promise": "Voltou como prometido, nada de novo",
+            "manual": "Check-in feito, nada a dizer"
+        },
+        "failed": "O check-in não terminou",
+        "running": "Check-in em andamento",
+        "stopped": "Check-in interrompido"
     }
 }

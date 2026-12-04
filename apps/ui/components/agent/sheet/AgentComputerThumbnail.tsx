@@ -44,13 +44,13 @@ export function AgentComputerThumbnail({ agentId, working, disabledReason, onOpe
     const live = screen.status === 'live'
 
     return (
-        <button type="button" disabled={!!disabledReason} onClick={onOpen} className="group w-full space-y-1.5 text-left disabled:cursor-not-allowed">
+        <button type="button" disabled={!!disabledReason} onClick={onOpen} className="group w-full space-y-1.5 text-start disabled:cursor-not-allowed">
             <span className="flex items-center justify-between px-1">
                 <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <span className={cn('size-1.5 rounded-full', live && working ? 'bg-emerald-500' : 'bg-muted-foreground/40')} />
+                    <span className={cn('size-1.5 rounded-full', live && working ? 'bg-success' : 'bg-muted-foreground/40')} />
                     {live ? (working ? t('working') : t('live')) : t('computer')}
                 </span>
-                {!disabledReason && <ChevronRightIcon className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />}
+                {!disabledReason && <ChevronRightIcon className="size-3.5 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />}
             </span>
             <span className="relative flex aspect-[16/7] overflow-hidden rounded-lg border border-border bg-muted/40">
                 {screen.status === 'loading' && <DesktopScreenLoader compact className="bg-muted/40" />}

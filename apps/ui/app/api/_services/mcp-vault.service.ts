@@ -1,10 +1,13 @@
 import 'server-only'
 
-import type { Actor } from '@/app/api/_auth/access'
-import { requireConfirmation, requireString } from '@/lib/mcp/args'
+import { vaultAccountLabel } from '@rerun/contracts'
+
+import { isAdminActor, type Actor } from '@/app/api/_auth/access'
+import { asString, asStringArray, requireConfirmation, requireString } from '@/lib/mcp/args'
 import { dispatchShareTool } from './mcp-shares.service'
 import { attachVaultPaidAccount, detachVaultPaidAccount, vaultPaidAccounts, type VaultPaidAccount } from './vault-apps.service'
-import { attachVaultEntry, deleteVaultEntry, detachVaultEntry, listVault, shareVaultEntry, VaultConflictError, VaultUnavailableError, type VaultCoworker, type VaultEntryView, type VaultListing } from './vault.service'
+import { attachVaultEntry, deleteVaultEntry, detachVaultEntry, listVault, renameVaultEntry, shareVaultEntry, VaultConflictError, VaultUnavailableError, type VaultCoworker, type VaultEntryView, type VaultListing } from './vault.service'
+import { addVaultMcp, addVaultService } from './vault-install.service'
 import { NoEngineError } from './workspace-engine.service'
 
 const UNAVAILABLE = {
@@ -17,12 +20,13 @@ const coworkerView = (coworker: Pick<VaultCoworker, 'id' | 'name'>) => ({ id: co
 // What the caller reads of an entry: enough to name it, tell whether it works and who holds it.
 // Variable names, token servers, settings, Composio ids and who added it stay out.
 function entryView(entry: VaultEntryView, isAdmin: boolean) {
+    const account = vaultAccountLabel(entry)
     return {
         id: entry.id,
         name: entry.name,
         kind: entry.kind,
         ...(entry.slug ? { slug: entry.slug } : {}),
-        ...(entry.label ? { account: entry.label } : {}),
+        ...(account ? { account } : {}),
         status: entry.status,
         sharedWithAll: entry.sharedWithAll,
         coworkers: entry.coworkers.map(coworkerView),
@@ -93,6 +97,25 @@ async function entryAfter(actor: Actor, entryId: string) {
     return vault.entries.find(entry => entry.id === entryId) ?? vault.paidAccounts.find(account => account.id === entryId) ?? null
 }
 
+// Added with the checks of the Vault's own Add page, then left for the user to sign in to: no value
+// ever comes through here.
+export async function addVaultEntry(actor: Actor, args: Record<string, unknown>) {
+    const agentIds = asStringArray(args.agentIds)
+    const kind = asString(args.kind)
+    const sharedWithAll = args.sharedWithAll === true
+    if (sharedWithAll && !isAdminActor(actor)) throw new Error('Only an admin gives an entry to every coworker. Add it for the coworkers you name instead, or ask an admin.')
+    let entryId: string
+    if (kind === 'app') {
+        entryId = (await addVaultService({ slug: requireString(args.slug, 'slug'), agentIds }, actor)).item.id
+        if (sharedWithAll) await shareVaultEntry(entryId, true, actor)
+    } else if (kind === 'mcp') {
+        entryId = (await addVaultMcp({ name: requireString(args.name, 'name'), url: asString(args.url), command: asString(args.command), args: asStringArray(args.args), agentIds, sharedWithAll }, actor)).id
+    } else {
+        throw new Error('kind must be "app" or "mcp".')
+    }
+    return entryAfter(actor, entryId)
+}
+
 async function attachEntry(actor: Actor, args: Record<string, unknown>) {
     const entryId = requireString(args.entryId, 'entryId')
     const agentId = requireString(args.agentId, 'agentId')
@@ -126,6 +149,14 @@ async function shareEntry(actor: Actor, args: Record<string, unknown>) {
     return entryAfter(actor, entryId)
 }
 
+async function renameEntry(actor: Actor, args: Record<string, unknown>) {
+    const entryId = requireString(args.entryId, 'entryId')
+    if (args.name !== null && typeof args.name !== 'string') throw new Error('name must be a string, or null to give an app account back the name its sign-in reported.')
+    if (await paidAccount(actor, entryId)) throw new Error('A paid app account keeps the name of its connection: it is not renamed here.')
+    await renameVaultEntry(entryId, args.name, actor)
+    return entryAfter(actor, entryId)
+}
+
 async function deleteEntry(actor: Actor, args: Record<string, unknown>) {
     const entryId = requireString(args.entryId, 'entryId')
     if (await paidAccount(actor, entryId)) throw new Error('A paid app account has its own subscription: take it back from its coworkers with detach_vault_entry, and end it in the Rerun app.')
@@ -139,12 +170,16 @@ export async function dispatchVaultTool(actor: Actor, name: string, args: Record
     switch (name) {
         case 'list_vault':
             return readVault(actor)
+        case 'add_vault_entry':
+            return addVaultEntry(actor, args)
         case 'attach_vault_entry':
             return attachEntry(actor, args)
         case 'detach_vault_entry':
             return detachEntry(actor, args)
         case 'share_vault_entry':
             return shareEntry(actor, args)
+        case 'rename_vault_entry':
+            return renameEntry(actor, args)
         case 'delete_vault_entry':
             return deleteEntry(actor, args)
         default:

@@ -1,4 +1,5 @@
-import { attachmentDisplayName, parseAttachments } from './chat-attachments.js'
+import { appendAttachmentsRef, attachmentDisplayName, buildAttachmentsRef, parseAttachments } from './chat-attachments.js'
+import { parseQuote, prependQuote, quotePreview, stripQuote, type MessageQuote } from './chat-quote.js'
 import { stripVoiceMarker } from './voice.js'
 
 /**
@@ -36,17 +37,67 @@ export function parseQueued(raw: string | null): QueuedMessage | null {
     return { id, text, createdAt, behindRunId }
 }
 
+/**
+ * The messages waiting behind the run in flight, in the order they will leave. Reads the single
+ * object an older build stored as a queue of one.
+ */
+export function parseQueue(raw: string | null): QueuedMessage[] {
+    if (!raw) return []
+
+    let parsed: unknown
+    try {
+        parsed = JSON.parse(raw)
+    } catch {
+        return []
+    }
+
+    if (!Array.isArray(parsed)) {
+        const single = parseQueued(raw)
+        return single ? [single] : []
+    }
+    return parsed.flatMap(item => {
+        const valid = parseQueued(JSON.stringify(item))
+        return valid ? [valid] : []
+    })
+}
+
 /** What the pill shows: the prose without its markers, and the display names of the files. */
 export function queuedPreview(text: string): { text: string; attachments: string[] } {
-    const attachments = parseAttachments(text)
+    const quoted = parseQuote(text)
+    if (quoted && !quoted.text.trim()) return { text: quotePreview(quoted.quote.text), attachments: [] }
+    const attachments = parseAttachments(stripQuote(text))
     return {
-        text: stripVoiceMarker(attachments?.text ?? text),
+        text: stripVoiceMarker(attachments?.text ?? stripQuote(text)),
         attachments: attachments?.paths.map(attachmentDisplayName) ?? [],
     }
 }
 
 export function shouldKeepQueued(queued: QueuedMessage, activeRunId: string | null): boolean {
     return queued.behindRunId !== null && queued.behindRunId === activeRunId
+}
+
+export function shouldKeepQueue(queue: readonly QueuedMessage[], activeRunId: string | null): boolean {
+    return queue.some(queued => shouldKeepQueued(queued, activeRunId))
+}
+
+/**
+ * A queue found waiting once its run is over, as one draft for the composer: the words of each
+ * message in order, every attachment under a single marker, and the first passage quoted.
+ */
+export function mergeQueued(queue: readonly QueuedMessage[]): string {
+    let quote: MessageQuote | null = null
+    const paragraphs: string[] = []
+    const paths: string[] = []
+    for (const { text } of queue) {
+        const quoted = parseQuote(text)
+        if (quoted && !quote) quote = quoted.quote
+        const attachments = parseAttachments(stripQuote(text))
+        const prose = stripVoiceMarker(attachments?.text ?? stripQuote(text))
+        if (prose) paragraphs.push(prose)
+        for (const path of attachments?.paths ?? []) if (!paths.includes(path)) paths.push(path)
+    }
+    const body = paragraphs.join('\n\n')
+    return prependQuote(paths.length > 0 ? appendAttachmentsRef(body, buildAttachmentsRef(paths)) : body, quote)
 }
 
 /** Whether the conversation is free enough for the waiting message to leave. */

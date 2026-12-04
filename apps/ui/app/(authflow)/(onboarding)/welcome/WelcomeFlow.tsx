@@ -1,66 +1,70 @@
 'use client'
 
 import { claimWelcomeEngineAction, finishWelcomeAction, welcomeEngineAnswersAction } from '@/app/api/_actions/welcome-engine.actions'
-import { finishWelcomeTeamAction, saveWelcomeIndustryAction, saveWelcomeRoleAction, saveWelcomeSiteAction } from '@/app/api/_actions/welcome.actions'
-import { streamLiveDiscoveries } from '@/components/builder/discoveries/useCompanyDiscoveries'
-import { OnboardingDialog } from '@/components/onboarding/OnboardingDialog'
+import { finishWelcomeTeamAction, saveWelcomeSectorAction, saveWelcomeViewAction } from '@/app/api/_actions/welcome.actions'
+import { OnboardingPage } from '@/components/onboarding/OnboardingPage'
+import { LazyMembersPanel, LazyProofPanel, LazyShowcase, LazyTeamPanel, LazyViewPanel } from '@/components/onboarding/panels/LazyPanels'
+import { WelcomeSignOutButton } from '@/components/onboarding/WelcomeSignOutButton'
+import { WelcomeWorkspaceSwitcher } from '@/components/onboarding/WelcomeWorkspaceSwitcher'
 import { EngineWaitlistDialog } from '@/components/dialogs/EngineWaitlistDialog'
 import { EngineStep, type EngineProgress } from '@/components/onboarding/welcome/EngineStep'
-import { IndustryStep, type IndustryAnswer } from '@/components/onboarding/welcome/IndustryStep'
-import { RoleStep, type RoleAnswer } from '@/components/onboarding/welcome/RoleStep'
-import { SiteStep } from '@/components/onboarding/welcome/SiteStep'
+import { SectorStep, type SectorAnswer } from '@/components/onboarding/welcome/SectorStep'
 import { TeamStep, type SentInvite } from '@/components/onboarding/welcome/TeamStep'
-import { TrialStep } from '@/components/onboarding/welcome/TrialStep'
+import { ViewStep } from '@/components/onboarding/welcome/ViewStep'
 import { useErrorText } from '@/hooks/useErrorText'
+import { accountLabel } from '@/lib/auth/placeholder-email'
 import type { ActionFailure } from '@/lib/i18n/action-error'
-import { rolesForIndustry } from '@/lib/onboarding/intake'
-import type { OnboardingStep } from '@/lib/onboarding/step'
-import { useBillingStore } from '@/stores/billing.store'
+import { sectorById, type SectorId } from '@/lib/onboarding/sectors'
+import type { StarterRole } from '@/lib/onboarding/starter-roles.server'
+import { ONBOARDING_STEPS, type OnboardingStep } from '@/lib/onboarding/step'
+import { rememberWorkspaceView, type WorkspaceView } from '@/lib/workspace-view'
 import { track } from '@rerun/analytics/client'
 import { isSubscriptionEntitled } from '@rerun/cloud/billing'
+import { OnboardingTrialStep } from '@rerun/cloud/billing.client'
 import type { TemplateCategory } from '@rerun/contracts'
 import { PhoneStep } from '@/components/onboarding/welcome/PhoneStep'
 import { useSession } from '@/supabase/session/SessionProvider'
+import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type WelcomeAnswers = {
-    site: string
-    siteIndustry: TemplateCategory | null
+    sector: SectorId | null
+    sectorLabel: string
     industry: TemplateCategory | null
-    industryLabel: string
-    role: string
+    view: WorkspaceView
     invites: SentInvite[]
 }
 
-type QuestionStep = 'site' | 'industry' | 'role' | 'team'
+type QuestionStep = 'industry' | 'team' | 'view'
 
-const QUESTIONS: QuestionStep[] = ['site', 'industry', 'role', 'team']
+const QUESTIONS: QuestionStep[] = ['industry', 'team', 'view']
 
 // How long the machine gets to answer before the page offers to try again or go in anyway.
 const ENGINE_PATIENCE_MS = 90_000
 const ENGINE_POLL_MS = 2_000
 
-// The four questions, one at a time in the onboarding dialog: each answer is saved as it is given and
-// moves to the next. A number still owed after a Google sign-up is asked first. Then the trial,
-// through today's checkout, and the machine, whose milestones the Chief of Staff's orb reads out
-// before it hands them over to the app. `afterQuestions` is the step the server resolved for the end
-// of the questions: the trial, or the machine where the workspace is already entitled or nothing is
-// sold. With no machine left in the pool, the waitlist wall stands before the trial. The billing
-// dialog and the waitlist wall each take the onboarding dialog's place, never open on top of it.
-export function WelcomeFlow({ initialStep, afterQuestions, initial, firstName, next, phonePending, waitlisted }: { initialStep: OnboardingStep; afterQuestions: OnboardingStep; initial: WelcomeAnswers; firstName: string | null; next: string; phonePending: boolean; waitlisted: boolean }) {
+// The three questions, one at a time in the onboarding page: each answer is saved as it is given and
+// moves to the next. A number still owed after a Google sign-up is asked first. Then the trial, paid
+// for in the page with the billing dialog's checkout, and the machine, whose milestones the Chief of
+// Staff's orb reads out before it hands them over to the app. `afterQuestions` is the step the server
+// resolved for the end of the questions: the trial, or the machine where the workspace is already
+// entitled or nothing is sold. With no machine left in the pool, the waitlist wall opens over the
+// trial.
+export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles, firstName, next, phonePending, waitlisted, canSwitchWorkspace }: { initialStep: OnboardingStep; afterQuestions: OnboardingStep; initial: WelcomeAnswers; starterRoles: Record<string, StarterRole>; firstName: string | null; next: string; phonePending: boolean; waitlisted: boolean; canSwitchWorkspace: boolean }) {
     const errorText = useErrorText()
     const router = useRouter()
-    const { phoneStep, workspace } = useSession()
+    const { phoneStep, session, workspace } = useSession()
     const askPhone = phonePending && phoneStep !== 'clear'
     const entitled = isSubscriptionEntitled(workspace?.subscription_status)
     const [step, setStep] = useState<OnboardingStep>(initialStep)
-    const [site, setSite] = useState(initial.site)
-    const [guess, setGuess] = useState<TemplateCategory | null>(initial.siteIndustry)
-    const [industry, setIndustry] = useState<IndustryAnswer>({ industry: initial.industry ?? initial.siteIndustry, label: initial.industryLabel, other: !!initial.industryLabel })
-    const [role, setRole] = useState<RoleAnswer>({ role: initial.role, other: !!initial.role && !rolesForIndustry(initial.industry).includes(initial.role) })
+    const [direction, setDirection] = useState(1)
+    const [sector, setSector] = useState<SectorAnswer>({ sector: initial.sector, label: initial.sectorLabel })
+    // The industry an answer was filed under, with the words it was decided for.
+    const [filed, setFiled] = useState<{ label: string; industry: TemplateCategory | null }>({ label: initial.sectorLabel, industry: initial.industry })
+    const [view, setView] = useState<WorkspaceView>(initial.view)
     const [invites, setInvites] = useState<SentInvite[]>(initial.invites)
-    const [saving, setSaving] = useState<'site' | 'skip' | 'answer' | null>(null)
+    const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
     const viewed = useRef<OnboardingStep | null>(null)
@@ -70,79 +74,51 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, firstName, n
         track('onboarding_step_viewed', { step })
     }, [step])
 
-    // Started while the site is still being typed: it fills the profile cache the answer reads when sent.
-    const read = useCallback((typed: string) => void streamLiveDiscoveries(typed), [])
-
     const go = (target: OnboardingStep) => {
         setError(null)
+        setDirection(ONBOARDING_STEPS.indexOf(target) < ONBOARDING_STEPS.indexOf(step) ? -1 : 1)
         setStep(target)
     }
 
-    const saved = (result: { ok: true } | ActionFailure, completed: QuestionStep, target: OnboardingStep, skipped = false) => {
-        setSaving(null)
+    const saved = (result: { ok: true } | ActionFailure, completed: QuestionStep, target: OnboardingStep, skipped = false, chosenView?: WorkspaceView) => {
+        setSaving(false)
         if (!result.ok) {
             setError(errorText(result))
-            return false
+            return
         }
-        track('onboarding_step_completed', { step: completed, skipped })
+        track('onboarding_step_completed', { step: completed, skipped, ...(chosenView ? { view: chosenView } : {}) })
         go(target)
-        return true
     }
 
-    const submitSite = async (value: string | null) => {
-        setSaving(value === null ? 'skip' : 'site')
+    const submitSector = async () => {
+        setSaving(true)
         setError(null)
-        const result = await saveWelcomeSiteAction(value)
-        if (result.ok && result.industry) {
-            setGuess(result.industry)
-            if (!industry.industry && !industry.other) setIndustry({ industry: result.industry, label: '', other: false })
-        }
-        if (value === null) {
-            setSite('')
-            setGuess(null)
-        }
-        saved(result, 'site', 'industry', value === null)
-    }
-
-    const submitIndustry = async () => {
-        setSaving('answer')
-        setError(null)
-        const result = await saveWelcomeIndustryAction(industry.other ? { label: industry.label } : { industry: industry.industry ?? 'other' })
-        if (result.ok) setIndustry(current => (current.other ? current : { ...current, industry: result.industry }))
-        if (result.ok && industry.other) setGuess(result.industry)
-        saved(result, 'industry', 'role')
-    }
-
-    const submitRole = async () => {
-        setSaving('answer')
-        setError(null)
-        saved(await saveWelcomeRoleAction(role.role), 'role', 'team')
+        const result = await saveWelcomeSectorAction(sector.sector ? { sector: sector.sector } : { label: sector.label })
+        if (result.ok) setFiled({ label: sector.sector ? '' : sector.label, industry: result.industry })
+        saved(result, 'industry', 'team')
     }
 
     const finishTeam = async () => {
-        setSaving('answer')
+        setSaving(true)
         setError(null)
-        saved(await finishWelcomeTeamAction(), 'team', afterQuestions, invites.length === 0)
+        saved(await finishWelcomeTeamAction(), 'team', 'view', invites.length === 0)
     }
 
-    const billingOpen = useBillingStore(state => state.open)
-    const startTrial = useCallback(() => {
-        track('checkout_started', { plan: 'base', source: 'onboarding' })
-        useBillingStore.getState().openBilling(undefined, 'onboarding')
-    }, [])
-
-    // Once on arrival at the trial: a checkout they closed stays closed until they ask for it again.
-    useEffect(() => {
-        if (step === 'trial' && !waitlisted && !entitled) startTrial()
-    }, [step, waitlisted, entitled, startTrial])
+    // Kept on this device as the view the app opens in once the onboarding is done.
+    const submitView = async () => {
+        setSaving(true)
+        setError(null)
+        rememberWorkspaceView(view)
+        saved(await saveWelcomeViewAction(view), 'view', afterQuestions, false, view)
+    }
 
     // The webhook writes the trial onto the workspace, which the session follows in realtime: the
-    // dialog over the page is closed for them and the machine starts.
+    // machine starts.
     useEffect(() => {
         if (step !== 'trial' || !entitled) return
-        useBillingStore.getState().setOpen(false)
         track('onboarding_step_completed', { step: 'trial' })
         setError(null)
+        setDirection(1)
         setStep('engine')
     }, [step, entitled])
 
@@ -200,32 +176,53 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, firstName, n
     }
 
     const back = () => go(QUESTIONS[Math.max(0, QUESTIONS.indexOf(step as QuestionStep) - 1)])
-    const answering = saving === 'answer'
-
     const content = askPhone ? (
         <PhoneStep />
-    ) : step === 'site' ? (
-        <SiteStep firstName={firstName} value={site} onChange={setSite} onRead={read} onSubmit={() => void submitSite(site.trim())} onSkip={() => void submitSite(null)} saving={saving === 'site' || saving === 'skip' ? saving : null} error={error} />
     ) : step === 'industry' ? (
-        <IndustryStep answer={industry} onChange={setIndustry} onSubmit={() => void submitIndustry()} onBack={back} saving={answering} error={error} />
-    ) : step === 'role' ? (
-        <RoleStep industry={industry.other ? guess : industry.industry} answer={role} onChange={setRole} onSubmit={() => void submitRole()} onBack={back} saving={answering} error={error} />
+        <SectorStep answer={sector} onChange={setSector} onSubmit={() => void submitSector()} saving={saving} error={error} />
     ) : step === 'team' ? (
-        <TeamStep invites={invites} onInvited={sent => setInvites(current => [...current, sent])} onDone={() => void finishTeam()} onBack={back} saving={answering} error={error} />
+        <TeamStep invites={invites} onInvited={sent => setInvites(current => [...current, sent])} onDone={() => void finishTeam()} onBack={back} saving={saving} error={error} />
+    ) : step === 'view' ? (
+        <ViewStep view={view} onView={setView} onSubmit={() => void submitView()} onBack={back} saving={saving} error={error} />
     ) : step === 'trial' ? (
-        <TrialStep onBack={() => go('team')} onStart={startTrial} />
+        <OnboardingTrialStep onBack={() => go('view')} waitlisted={waitlisted} />
     ) : (
         <EngineStep firstName={firstName} progress={engine} error={error} onRetry={() => void startEngine()} onEnter={() => void enter()} entering={entering} />
     )
 
+    const t = useTranslations('onboarding.sectors')
+    const picked = sectorById(sector.sector)
+    const email = accountLabel(session?.user?.email)
+    const panel =
+        !askPhone && step === 'industry' ? (
+            <LazyTeamPanel industry={picked?.category ?? (sector.label === filed.label ? filed.industry : null)} sector={sector.sector} label={picked ? t(`${picked.id}.label`) : sector.label} roles={starterRoles} />
+        ) : !askPhone && step === 'team' ? (
+            <LazyMembersPanel name={firstName ?? email ?? ''} email={email} invites={invites.map(invite => invite.email)} />
+        ) : !askPhone && step === 'view' ? (
+            <LazyViewPanel view={view} onView={setView} person={firstName ?? email ?? ''} />
+        ) : !askPhone && step === 'trial' ? (
+            <LazyProofPanel />
+        ) : (
+            <LazyShowcase />
+        )
+
+    const question = QUESTIONS.indexOf(step as QuestionStep)
     const waitlistUp = waitlisted && (step === 'trial' || step === 'engine')
+    // Someone who created this workspace by mistake goes back to the one they were in, from any step.
+    const switcher = canSwitchWorkspace ? <WelcomeWorkspaceSwitcher /> : undefined
+    const corner = (
+        <div className="flex w-full min-w-0 items-center gap-2">
+            {switcher}
+            <WelcomeSignOutButton />
+        </div>
+    )
 
     return (
         <>
-            <OnboardingDialog open={!waitlistUp && !(step === 'trial' && billingOpen)} stepKey={askPhone ? 'phone' : step}>
+            <OnboardingPage stepKey={askPhone ? 'phone' : step} direction={direction} corner={corner}hideLogo={step === 'engine' && !askPhone} progress={askPhone || question === -1 ? undefined : { index: question, count: QUESTIONS.length }} panel={panel}>
                 {content}
-            </OnboardingDialog>
-            <EngineWaitlistDialog open={waitlistUp} />
+            </OnboardingPage>
+            <EngineWaitlistDialog open={waitlistUp} corner={switcher} />
         </>
     )
 }

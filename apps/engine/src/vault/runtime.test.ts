@@ -18,18 +18,20 @@ vi.mock('../runtime/notify.js', async importOriginal => ({
     },
 }))
 
-const { readFile, rm, writeFile, mkdir } = await import('node:fs/promises')
+const { readFile, rm, stat, writeFile, mkdir } = await import('node:fs/promises')
 const { createServer } = await import('../http/server.js')
 const { migrate } = await import('../db/migrate.js')
-const { vaultDir, vaultTokenPath, skillDir, skillsDir, workspaceDir, configPath } = await import('../config/paths.js')
+const { vaultDir, vaultItemPath, vaultMcpCredentialsDir, vaultTokenPath, skillDir, skillsDir, workspaceDir, configPath } = await import('../config/paths.js')
 const { forgetVaultCache, getVaultItem } = await import('./store.js')
-const { agentMcpServers, vaultEnvFor, vaultAgentId } = await import('./runtime.js')
+const { agentMcpServers, vaultEnvFor } = await import('./runtime.js')
 const { prepareMcpServer } = await import('../tools/mcp.js')
 const { agentProcessEnv } = await import('../agents/process-env.js')
+const { buildSystemPrompt, systemPromptText } = await import('../agents/systemPrompt.js')
 const { agentMcpSpawn } = await import('../tools/mcp-pool.js')
 const { getAgent, unloadAgent } = await import('../agents/registry.js')
 const { saveVaultToken } = await import('./tokens.js')
 const { buildMcpIndex } = await import('../tools/mcp-index.js')
+const { registryWithVault } = await import('./archive-view.js')
 const { connectorSkillOwners } = await import('../services/registry.js')
 const { reconcileVault } = await import('./apply.js')
 const { setEnv } = await import('../config/env.js')
@@ -110,14 +112,32 @@ describe('what a coworker draws on', () => {
         expect(agentProcessEnv(await loaded(c)).env.LINEAR_EXTRA).toBeUndefined()
     })
 
-    it('gives an item shared with everyone to every coworker, the foreman excepted', async () => {
+    // RER-331: the key was in the shell, but the coworker never knew it and asked for it again.
+    it('names a secret it gets from the Vault in its prompt, with the entry and never the value', async () => {
+        const a = await createAgent('Holds the secret')
+        const c = await createAgent('Holds nothing')
+        await createItem({ kind: 'secret', name: 'FastMoss', env: { FASTMOSS: 'fm-secret-value' }, agentIds: [a] })
+        await createItem({ kind: 'secret', name: 'OpenAI images', env: { OPENAI_API_KEY: 'lent-on-purpose' }, agentIds: [a] })
+
+        const prompt = systemPromptText(await buildSystemPrompt(await loaded(a)))
+        expect(prompt).toContain('<variables>')
+        expect(prompt).toContain("- FASTMOSS (from the workspace's Vault: FastMoss)")
+        expect(prompt).toContain("- OPENAI_API_KEY (from the workspace's Vault: OpenAI images)")
+        expect(prompt).not.toContain('fm-secret-value')
+        expect(prompt).toContain('Only those marked yours can also be referenced as ${NAME} in an MCP server you register')
+
+        const other = systemPromptText(await buildSystemPrompt(await loaded(c)))
+        expect(other).not.toContain('<variables>')
+        expect(other).not.toContain('FASTMOSS')
+    })
+
+    it('gives an item shared with everyone to every coworker, the foreman included', async () => {
         const a = await createAgent('Everyone A')
         const b = await createAgent('Everyone B')
         await createItem({ kind: 'secret', name: 'Shared', env: { SHARED_ALL: 'x' }, sharedWithAll: true })
         expect(vaultEnvFor(await loaded(a))).toEqual({ SHARED_ALL: 'x' })
         expect(vaultEnvFor(await loaded(b))).toEqual({ SHARED_ALL: 'x' })
-        expect(vaultAgentId({ id: 'f', config: { kind: 'foreman' } as never })).toBeNull()
-        expect(vaultEnvFor({ id: 'f', config: { kind: 'foreman', mcpServers: [] } as never })).toEqual({})
+        expect(vaultEnvFor({ id: 'f', config: { kind: 'foreman', mcpServers: [] } as never })).toEqual({ SHARED_ALL: 'x' })
     })
 
     it('lets a delegate draw on the Vault of the coworker it works for', async () => {
@@ -175,6 +195,57 @@ describe('preparing a Vault server', () => {
         const prepared = await prepareMcpServer(agent.id, docs, agentProcessEnv(agent).env)
         expect(prepared.headers).toEqual({ Authorization: 'Bearer docs-value', 'x-other': '', 'x-own': '' })
         expect(prepared).not.toHaveProperty('vaultItemId')
+    })
+
+    it('writes a ${file:VAR} of an item to a file of its own, closed to anyone but the engine, and drops it with the item', async () => {
+        const a = await createAgent('Firebase')
+        const credential = '{"type":"service_account","private_key":"-----BEGIN KEY-----\\nabc\\n-----END KEY-----\\n"}'
+        const id = await createItem({
+            kind: 'mcp',
+            name: 'Firebase',
+            env: { FIREBASE_SA: credential },
+            agentIds: [a],
+            mcpServers: [{ name: 'firebase', command: 'npx', args: ['-y', 'firebase-tools@latest', 'mcp'], env: { GOOGLE_APPLICATION_CREDENTIALS: '${file:FIREBASE_SA}' } }],
+        })
+        const agent = await loaded(a)
+        const firebase = agentMcpServers(agent).find(s => s.name === 'firebase')!
+        const prepared = await prepareMcpServer(agent.id, firebase, agentProcessEnv(agent).env)
+        const path = prepared.env.GOOGLE_APPLICATION_CREDENTIALS
+        expect(path.startsWith(vaultMcpCredentialsDir(id))).toBe(true)
+        expect(await readFile(path, 'utf8')).toBe(credential)
+        expect((await stat(path)).mode & 0o777).toBe(0o600)
+        expect(await readFile(vaultItemPath(id), 'utf8')).not.toContain('service_account')
+        expect(prepared.env).not.toHaveProperty('FIREBASE_SA')
+        expect(JSON.stringify(prepared)).not.toContain('service_account')
+        expect((await send('PATCH', `/vault/${id}/env`, { remove: ['FIREBASE_SA'] })).status).toBe(200)
+        expect(existsSync(path)).toBe(false)
+        await send('DELETE', `/vault/${id}`)
+        expect(existsSync(vaultMcpCredentialsDir(id))).toBe(false)
+    })
+
+    it('hands each account of one app its own key once the later one took an instance', async () => {
+        const a = await createAgent('Two accounts')
+        const getxapi = (key: string) => ({
+            kind: 'service',
+            slug: 'getxapi',
+            name: 'GetXAPI',
+            env: { RERUN_SVC_GETXAPI_GETXAPI_KEY: key },
+            mcpServers: [{ name: 'getxapi', command: 'npx', args: ['-y', '@getxapi/mcp'], env: { GETXAPI_KEY: '${RERUN_SVC_GETXAPI_GETXAPI_KEY}' } }],
+        })
+        await createItem({ ...getxapi('key-first'), agentIds: [a] })
+        const second = await createItem(getxapi('key-second'))
+        const renamed = await send('POST', `/vault/${second}/instance`, {
+            instanceId: 'ab12cd',
+            servers: { getxapi: 'getxapi-ab12cd' },
+            env: { RERUN_SVC_GETXAPI_GETXAPI_KEY: 'RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY' },
+        })
+        expect(renamed.status).toBe(200)
+        expect((await send('PUT', `/vault/${second}/agents/${a}`)).status).toBe(200)
+
+        const agent = await loaded(a)
+        const prepared = await Promise.all(agentMcpServers(agent).map(server => prepareMcpServer(agent.id, server, agentProcessEnv(agent).env)))
+        expect(Object.fromEntries(prepared.map(server => [server.name, server.env?.GETXAPI_KEY]))).toEqual({ getxapi: 'key-first', 'getxapi-ab12cd': 'key-second' })
+        expect(vaultEnvFor(agent)).toEqual({ RERUN_SVC_GETXAPI_GETXAPI_KEY: 'key-first', RERUN_SVC_GETXAPI_AB12CD_GETXAPI_KEY: 'key-second' })
     })
 
     it('names the calling coworker in ${RERUN_AGENT_ID}, the one a delegate works for', async () => {
@@ -303,11 +374,43 @@ describe('what the model is told', () => {
         expect(index).toContain('not connected yet')
     })
 
+    it('names a Vault account by the name it was given over the one its sign-in reported', async () => {
+        const a = await createAgent('Renamed')
+        await createItem(linearItem([a], { status: 'needs_auth', label: 'ops@acme.test', customLabel: 'Acme org' }))
+        expect(await buildMcpIndex(await loaded(a))).toContain('(app "linear", account Acme org)')
+    })
+
+    it("leaves the name given to an account out of the coworker's archive", async () => {
+        const a = await createAgent('Archived')
+        await createItem(linearItem([a], { label: 'Linear 2', customLabel: 'Acme org' }))
+        const registry = registryWithVault(await loaded(a), null)
+        expect(registry?.services.linear.label).toBe('Linear 2')
+        expect(JSON.stringify(registry)).not.toContain('Acme org')
+    })
+
     it('calls an authenticated custom server of the Vault authenticated by its token', async () => {
         const a = await createAgent('Custom indexed')
         const id = await createItem({ kind: 'mcp', name: 'Docs', agentIds: [a], mcpServers: [{ name: 'docs', url: 'https://docs.test/mcp' }] })
         await saveVaultToken(id, 'docs', { accessToken: 't', obtainedAt: 0 })
         expect(await buildMcpIndex(await loaded(a))).toContain('- docs (http): authenticated (OAuth)')
+    })
+
+    it('sends a custom server of the Vault waiting on its sign-in to the Vault, never to the catalog', async () => {
+        const canva = (agentIds: string[]) => ({ kind: 'mcp', name: 'Canva', status: 'needs_auth', agentIds, oauth: { serverName: 'canva', url: 'https://canva.test/mcp' }, mcpServers: [{ name: 'canva', url: 'https://canva.test/mcp' }] })
+        const vaultStep = "- canva (http): not signed in yet — ask the user to sign in to it from the workspace's Vault (workspace menu, Vault); every call to its tools fails until then"
+        const never = await createAgent('Never signed in')
+        await createItem(canva([never]))
+        const neverIndex = await buildMcpIndex(await loaded(never))
+        expect(neverIndex).toContain(vaultStep)
+        expect(neverIndex).not.toContain('not connected yet')
+        expect(neverIndex).not.toContain('suggest_service')
+
+        const refused = await createAgent('Refused')
+        const id = await createItem(canva([refused]))
+        await saveVaultToken(id, 'canva', { accessToken: 'dead', obtainedAt: 0 })
+        const refusedIndex = await buildMcpIndex(await loaded(refused))
+        expect(refusedIndex).toContain(vaultStep)
+        expect(refusedIndex).not.toContain('authenticated (OAuth)')
     })
 
     it('answers the live status of a Vault server from the status route', async () => {

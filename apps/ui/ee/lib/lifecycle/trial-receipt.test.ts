@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RERUN_BRAND } from '@rerun/contracts'
 import { sendTrialStartedEmail } from '@/ee/lib/email/lifecycle-emails'
 import { fakeSupabase, type SupabaseResult } from '@/test/supabase-fake'
 import { loadRecipient } from './recipient'
 import { sendTrialStartedReceipt } from './trial-receipt'
 
 vi.mock('@/ee/lib/email/lifecycle-emails', () => ({ sendTrialStartedEmail: vi.fn() }))
+vi.mock('@/lib/brand/workspace', async () => ({ workspaceBrand: async () => (await import('@rerun/contracts')).RERUN_BRAND }))
 vi.mock('./recipient', () => ({ loadRecipient: vi.fn() }))
 vi.mock('@/lib/email/board-banner', () => ({ BANNER_WARM_INLINE_MS: 0, emailBoardBanner: vi.fn(async () => undefined) }))
 
@@ -48,16 +50,15 @@ describe('sendTrialStartedReceipt', () => {
         expect(claimedBeforeSend).toBe(true)
         expect(db.writes('lifecycle_emails')[0].payload).toMatchObject({ user_id: 'owner', workspace_id: 1, sequence_key: 'trial_started', status: 'sent' })
         expect(sendTrialStartedEmail).toHaveBeenCalledWith(
-            { to: 'owner@example.com', unsubscribeUrl: expect.stringMatching(/&category=billing$/), locale: 'en' },
+            { to: 'owner@example.com', unsubscribeUrl: expect.stringMatching(/&category=billing$/), locale: 'en', brand: RERUN_BRAND },
             expect.objectContaining({ workspaceName: 'Acme', trialDays: 3, trialEndsLabel: '23 September', includedLabel: '3 coworkers and 350 credits' }),
         )
     })
 
-    it('quotes the price of the arm the workspace was drawn into, the default price without one', async () => {
-        await receipt(database({ workspaces: { data: { id: 1, name: 'Acme', is_sandbox: false, price_arm: '49' } } }))
+    it('quotes the list price of the plan', async () => {
         await receipt(database())
 
-        expect(vi.mocked(sendTrialStartedEmail).mock.calls.map(([, props]) => props.monthlyPriceLabel)).toEqual(['$49', '$29'])
+        expect(vi.mocked(sendTrialStartedEmail).mock.calls.map(([, props]) => props.monthlyPriceLabel)).toEqual(['$29'])
     })
 
     it('sends nothing when another webhook already claimed the slot', async () => {
@@ -74,6 +75,11 @@ describe('sendTrialStartedReceipt', () => {
         await receipt(db)
 
         expect(db.writes('lifecycle_emails')).toEqual([])
+        expect(sendTrialStartedEmail).not.toHaveBeenCalled()
+    })
+
+    it('skips a workspace an organization runs', async () => {
+        await receipt(database({ workspaces: { data: { id: 1, name: 'Acme', is_sandbox: false, organization_id: 'org-nordlys' } } }))
         expect(sendTrialStartedEmail).not.toHaveBeenCalled()
     })
 

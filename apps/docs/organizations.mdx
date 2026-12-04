@@ -1,0 +1,273 @@
+---
+title: "Organizations"
+description: "Run workspaces for your clients under your own brand: your name, your icon, your address, your credit to hand out."
+---
+
+An organization sits above workspaces. It is for an agency that runs Rerun for its clients: each client gets a workspace of its own, and everything they see carries your brand instead of Rerun's.
+
+<Note>
+  Organizations are part of Rerun Cloud. You open one yourself for 5 to 60 client workspaces, see [Open an organization](#open-an-organization). Above 60, write to [help@rerun.build](mailto:help@rerun.build). A self-hosted install has none: see [Open source vs Rerun Cloud](/self-host/open-source-vs-cloud).
+</Note>
+
+## Open an organization
+
+Start from the price of the [white label page](https://rerun.build/white-label), or from **White label** in the menu of your workspace (click the workspace pill in the top left corner).
+
+<Steps>
+  <Step title="Sign in">
+    Your Rerun account becomes the owner of the organization. Without one, you sign up first and come back to the form.
+  </Step>
+  <Step title="Name it and pick its address">
+    The **Organization name** is what your clients call the product. The **Address** is where they sign in, `<address>.rerun.work`: 3 to 40 lowercase letters, digits and single dashes, checked while you type. An address already taken, or one that borrows the name of a well-known brand (a bank, a payment service, a large platform), is refused. You can connect your own domain later.
+  </Step>
+  <Step title="Choose how many client workspaces">
+    From 5 to 60: slide along the price tiers, or add and remove one workspace at a time. The price per workspace and the total per month follow your count, see [Billing](#billing). For more than 60, talk to our team.
+  </Step>
+  <Step title="Accept the terms and pay">
+    Tick the [Terms of Service](https://rerun.build/terms) and the [White Label Partner Terms](https://rerun.build/white-label-terms), then **Continue to payment**. You pay the first month on Stripe, by card, with your business details and VAT number. There is no free trial.
+  </Step>
+</Steps>
+
+Back from Stripe, your organization opens in a few seconds and you land in its console. If you leave the payment page, nothing is charged and the form keeps what you chose. An account that already owns an organization is sent to its console instead.
+
+## The console
+
+Your team runs everything from the console. Click the workspace pill in the top left corner, then **Organization**. Only the people of your team see that entry.
+
+The console has seven sections: **Workspaces**, **Credit**, **Brand**, **Domains**, **Team**, **API** and, for owners, **Billing**. The credit you can still give shows at the top, with **+** to create a workspace. Your picture opens a menu with **Back to the app**. In the page of a workspace, the name at the top changes it for another.
+
+Until you have a client, the console lists what is left to do: set your brand, connect your domain, create your first workspace and invite your team.
+
+## Your team
+
+Your team has two roles.
+
+| Role | What they do |
+|---|---|
+| **Owner** | Everything, team, brand, domains and API keys included |
+| **Admin** | Workspaces, members and credit |
+
+In **Team**, enter an email address, pick a role and click **Invite**. The invitation is valid for 7 days. An organization keeps at least one owner: the last one cannot step down, be removed, or delete their account until another owner is named.
+
+Your team opens any workspace of your clients without its members seeing them. They do not appear in its list of members, nor on its board, and what they do there is signed by your brand.
+
+## Workspaces
+
+One workspace per client. Each one is a hard boundary with its own machine, its own members and its own coworkers, like any [workspace](/teams#workspaces).
+
+### Find what needs you
+
+**Workspaces** shows the board of each client, with its credit and how long it lasts. The ones that need you come first, with what to do about it:
+
+| What you read | What it means | What to do |
+|---|---|---|
+| **Out of credit, coworkers are paused** | The workspace spent the credit you gave it | **Add credit** |
+| **Credit for 7 more days** | Less than 14 days left at the pace of this month | **Add credit** |
+| **Disk 94% full** | The disk of its machine is 90% full or more | **See machine** |
+| **The machine needs a look** | Its machine is in error | **See machine** |
+| **Waiting for lea@acme.com** | Its admin has not accepted the invitation | **Resend invite** |
+
+The number next to **Workspaces** is how many need you.
+
+A workspace you never gave credit reads **Own AI · no credit given**: its people run their coworkers on their own Claude or ChatGPT plan, so it needs nothing from you and raises no credit alert.
+
+### Create a workspace
+
+Click **New workspace**. Give the name of the **Client**, the email of **Their admin**, the **Credit to start with** (optional: **None**, 250, 500 or 1,000, out of your reserve) and, if you like, a logo. **None** is picked unless you choose an amount: their coworkers then run on their own Claude or ChatGPT, and the workspace shows them no credit at all. The invitation shows as your client receives it. Click **Create and invite**: their admin gets it by email, valid for 7 days, and you get the link to pass on another way. Only the person invited can use it.
+
+If the credit cannot be added, the workspace is created without it and the page says so.
+
+The count next to the title, such as **7 of 10**, is how many workspaces you run out of the number your organization pays for. Archived workspaces do not count: archive one to free its place, restore it once there is room again.
+
+At the limit, an owner adds a place from **New workspace**: **Add a workspace** shows what it adds to the month and charges the rest of this one at once, see [Change the number of workspaces](#change-the-number-of-workspaces). An organization billed by the Rerun team asks the team instead.
+
+Until its first coworker is hired, the page of the workspace lists its steps under **Going live**, with **Credit added** only once you gave it credit. **Copy link** copies the invitation of its admin. **Resend** sends it again, valid for 7 more days.
+
+### Open, archive, restore, delete
+
+Open a workspace from the list to see its board, its credit, its **Status**, its **Machine**, its **Usage** and its **People**.
+
+- **Open** takes you inside, as your team.
+- **Restore** brings an archived workspace back, in a few minutes.
+
+The **...** menu holds the rest:
+
+- **Restart** restarts its machine. Coworkers stop what they are doing for about a minute.
+- **Take back** moves credit it has not spent to your reserve.
+- **Archive** stops its coworkers and keeps its data. Its members lose access until you restore it.
+- **Delete** erases its coworkers, files and conversations for good, archives included. You type the name of the workspace to confirm. Credit you gave it that it has not spent goes back to your reserve.
+
+### Members of a workspace
+
+You invite and remove the members of a workspace under **People**, on its page in the console. Its own admins can invite people and change their role from inside the workspace. Removing someone is yours: in the workspace, **Remove** is off and says to ask you.
+
+## Credit
+
+You buy Rerun credit for your organization, then hand it out yourself. What you bought and have not given yet is **In reserve**.
+
+### Buy credit
+
+Click **Buy credit** at the top of **Credit**, or on the page of a workspace while your reserve is empty. Pick $50, $100, $250 or $500, or **Other** for any whole amount from $20 to $10,000 at once. One credit is $0.01, so $100 buys 10,000 credits.
+
+**Pay $100 on Stripe** (with the amount you picked) opens a Stripe payment page, which keeps your card for the next time and adds tax where it applies. You pay once: there is no subscription, and the credit never expires. Back in the console, it is already in your reserve, and **History** shows **Credit bought** with who paid and the card used.
+
+Admins and owners can buy credit. A suspended organization cannot.
+
+A refund takes its share of the credit back from your reserve, and **History** shows it as an **Adjustment**. Credit you already gave to your workspaces stays with them.
+
+### Hand it out
+
+- In **Credit**, type what each workspace gets under **Give**, then click **Give** once for all of them. The ones whose credit ends first are at the top. One that does not go through keeps its amount and says why.
+- On the page of a workspace, type an amount under its balance and click **Add credit**.
+- **Take back**, in the **...** menu of either page, moves credit from a workspace to your reserve. You take back what you gave and the workspace has not spent, never more: a workspace that joined your organization with credit of its own keeps it.
+
+How long the credit of a workspace lasts is its balance divided by what it has spent a day since its month began. Just after a new month begins, it rests on little. **Unused** means nothing was spent this month.
+
+Credit moves in whole credits. **History** lists every movement: credit bought, added, taken back, and what did not go through. Until you buy credit, **Give** stays off and says to buy some first.
+
+When a workspace runs out of the credit you gave it, its members read that they should contact you, and your whole team gets an email, once, until you add credit again. A workspace you never gave credit cannot run out: its members see no credit, and nobody gets an email.
+
+## Brand
+
+In **Brand**, an owner sets what your clients see. The app shows above the fields, in light on the left and in dark on the right: drag the line between them to see more of one or the other. It follows what you type before you save.
+
+| Field | Rule |
+|---|---|
+| **Name** | 1 to 40 characters, without `{ } < > # \|` |
+| **Icon** | A square PNG, JPEG or WebP image, 512 px or more, 8 MB at most, with its own background |
+| **Color** | A hex color. It is adjusted so it stays readable in light and dark. Without one, the app is black and white |
+| **Support email** | Where your clients write for help |
+| **Help center**, **Terms**, **Privacy policy** | Full addresses, starting with `https://` |
+| **Payment page** | Optional. Where your clients pay you, such as your Stripe customer portal, starting with `https://`. The admins of a client's workspace find it under **Billing** in the workspace menu, and as **Pay** on the banner of a workspace you paused. Without it, they only see **Contact** |
+
+Until you upload an icon, the app draws the first letter of your name on a tile, in the browser tab and on a home screen too.
+
+The screen of your clients' coworkers, where their browser opens, wears your brand too: your icon and your name above the line of its wallpaper, your color in the glow behind them and on the tiles of its dock. Without a color, or with pure black or white, the tiles are gray and there is no glow; on a light color, what is drawn on the tiles turns dark so it stays readable. A change you save shows there the next time a coworker of the workspace starts working or its screen opens, even on a screen already open.
+
+A color that already means something in the app (an error, a coworker waiting for an answer, a coworker at work) only shows on the chat bubble, so a status is never mistaken for your brand.
+
+## Domains
+
+**Domains** shows the address your clients sign in at. Rerun gives you one, under **Included**. An owner can add up to 10 domains of your own.
+
+<Steps>
+  <Step title="Add the domain">
+    Click **Add a domain**, then enter a subdomain of a domain you own, like `app.acme.com`. A bare domain like `acme.com` is refused.
+  </Step>
+  <Step title="Publish the records">
+    The console shows two DNS records: one that points the domain to Rerun, and a TXT record that proves it is yours. Add both where your domain is managed. They can take an hour to show.
+  </Step>
+  <Step title="Check">
+    Click **Check now**. Once both records are read, the domain becomes the address your clients sign in at, and the one Rerun gave you moves under **Also answers**. The domain answers in HTTPS about a minute later, with a certificate Rerun gets and renews for you.
+  </Step>
+</Steps>
+
+If an active domain stops pointing to Rerun, it is still answered for 24 hours. During that time the emails sent to your clients link to the address Rerun gave you, and the console shows the records to publish again. That address always keeps working. **Remove** is in the **...** menu of a domain.
+
+<Note>
+  A person who also works somewhere else, in a workspace of their own or of another organization, always signs in at the address Rerun gave you. Opening your own domain sends them there.
+</Note>
+
+### Emails
+
+The emails your clients receive (sign-in codes, invitations, alerts) carry your name as the sender, and their replies go to your support email. Under **Emails**, the page shows the address they leave from. Until you add a domain of your own, it is an address Rerun shares between organizations, on `rerun.work`.
+
+<Steps>
+  <Step title="Add the domain">
+    Click **Use your domain**, then enter a subdomain of a domain you own, like `mail.acme.com`. A bare domain like `acme.com` is refused. An organization has one sending domain.
+  </Step>
+  <Step title="Publish the records">
+    The console shows the DNS records that let the domain send: a TXT record that signs your emails, and an MX and a TXT record for the bounces. Add them where your domain is managed. An MX record also has a priority: use the one shown next to its type.
+  </Step>
+  <Step title="Check">
+    Click **Check now**. Once the records are read, your emails leave from `hey@` your domain. The console checks the domain again every hour.
+  </Step>
+</Steps>
+
+If the records of a sending domain stop being right, your emails go back to the shared address until you fix them. **Remove** is in the **...** menu of the domain, and sends your emails from the shared address again.
+
+## What your clients see
+
+Your clients sign in at your address with a code sent to their email, and only once you or an admin of their workspace invited them.
+
+Your clients sign in from the mobile app the same way: on its first screen they tap **Use your own server**, enter your address, tap **Connect**, then sign in with the code sent to their email.
+
+Inside, the app, its emails and its coworkers carry your name, your icon and your color. The [Chief of Staff](/chief-of-staff) and the coworkers name your brand, and send your clients to your support email.
+
+What belongs to Rerun's own customers does not show in a workspace you run: plans and billing, the referral program, paid templates and paid apps, Rerun's support chat and changelog, the thumbs under an answer, and requests to the Rerun team.
+
+## Access
+
+**Access** sets what your clients can do in their workspaces. A feature you turn off disappears from their app, their menus and their command palette, and the server refuses it to them, from the web, the mobile app and their API keys. You and your team keep everything when you open one of their workspaces.
+
+Three shortcuts at the top fill the switches at once: **Full access**, **Standard** (no billing, AI providers, API keys or webhooks) and **Use only** (your clients talk to their coworkers and nothing else). Then turn each feature on or off:
+
+- **Workspace**: Billing, AI providers, Model choice, Invite people, Brain, Vault, Usage, Audit log.
+- **Building**: Create coworkers, Computer (the screen, files and terminal of a coworker), Apps, Routines.
+- **Sharing and developers**: Share links, Published pages, API keys, Webhooks.
+
+What you turn off is off for the coworkers of the workspace too, not only for the people who talk to them: with **Published pages** off a coworker cannot publish a file, and with **Apps** off it cannot find or install an app, even in a routine your team set up. Otherwise a client would only have to ask a coworker to do it for them.
+
+With Computer off, your clients no longer browse, download or edit a coworker's files, but a file a coworker delivers in a conversation still opens, and they can still attach files to a message. The same goes for the shared files with Brain off.
+
+**Coworker setup** decides how much of a coworker your clients reach, its instructions, skills, memory and tools: **Edit**, **View**, or **Hidden**. Hidden also turns off Computer, Share links and API keys, which would read them anyway, and asks each coworker never to reveal how it is set up, whether your client writes to it, the Chief of Staff does for them, or another coworker calls it. That last part is an instruction the coworker follows, not a lock: a determined user may still get some of it out of a conversation, and a routine or a trigger runs without it, so leave Routines off where the setup must stay private.
+
+What you set on **Access** is the default of every workspace. To give one workspace settings of its own, open it and turn off **Use your defaults** in its **Access** section; turn it back on to follow your defaults again. Members keep their roles inside what you leave open: a member still needs an admin's rights for what only admins do.
+
+## Models
+
+**Models** sets who pays for the AI models of your clients' coworkers. It is for owners.
+
+- **Your credit**, the default: the models spend the [credit](#credit) you hand out to each workspace.
+- **Your OpenRouter key**: Rerun calls the models with your own [OpenRouter](https://openrouter.ai) key, for every workspace you run. Your credit then only pays for paid data, and a workspace runs even if you never gave it credit.
+
+Paste your key under **OpenRouter key** and click **Save key**: Rerun checks it with OpenRouter, keeps it encrypted, and only ever shows its last 4 characters. It never reaches your clients' machines. **Remove key** asks you to confirm, then puts every workspace back on your credit: one you gave no credit stops.
+
+Under **Models**, name the OpenRouter model behind each level your clients pick, **Fast**, **Balanced** and **Smart**, for example `anthropic/claude-sonnet-4.5`. A level left empty keeps Rerun's model. Rerun checks each name against OpenRouter's list when you save, and refuses one it does not find. Your clients see the levels, never the key. To keep them on one level only, turn off **Model choice** on [Access](#access).
+
+**Monthly cap**, in dollars, stops a workspace for the rest of the calendar month once it has spent that much of your key; its people read that they are out of credit. Rerun adds up the month about once a minute, so a busy workspace can go a little past the cap before it stops. If OpenRouter refuses your key (revoked, out of funds), the coworkers stop and **Models** says why until a call goes through again.
+
+## Billing
+
+**Billing**, for owners, shows what your organization pays and when it renews.
+
+### Price
+
+You pay every month, in US dollars and before tax, for the number of client workspaces you choose. Every workspace costs the price your total reaches: $20 a workspace at 5, $1 less for each one more up to $15 at 10, then 10 cents less for each one more, down to $10 from 60. For example, 10 workspaces cost $150 a month and 20 cost $280. Archived workspaces do not count.
+
+Model credit is not included: see [Credit](#credit).
+
+### Change the number of workspaces
+
+Click **Change**, pick a number and confirm.
+
+- **Raising** it is charged today for the rest of the month, prorated, then at the new price every month. If your bank asks to confirm the payment, it opens over the page; until you confirm, nothing changes.
+- **Lowering** it takes the places away today, and the new price starts from your next invoice. Nothing is refunded for the current month. You cannot go under 5, nor under the number of workspaces you run: archive some first.
+
+Above 60, write to [help@rerun.build](mailto:help@rerun.build).
+
+### Card, invoices and cancellation
+
+**Card and invoices** opens Stripe's page for your card, your invoices, your business details and the cancellation. A cancellation takes effect at the end of the month already paid: your clients keep access until then, and **Keep my subscription** takes it back.
+
+### When a payment fails
+
+Stripe tries again over the next days and your owners get an email with the invoice to pay. The console says so on every page. If it stays unpaid, the organization is suspended.
+
+### When the subscription ends
+
+When a cancellation reaches its date, or an invoice stays unpaid, the organization is suspended: its workspaces stop and their machines are archived. Everything is kept for 90 days. Your owners get an email 14 days before the end, then the organization, its workspaces, their machines and their archives are deleted for good, with any credit left in them. Nothing is deleted sooner than 14 days after that email, and **Billing** shows the day.
+
+Until then, **Subscribe again** in **Billing** brings it all back, for at least as many workspaces as you have not archived. Paying an unpaid invoice does the same.
+
+An organization billed by the Rerun team reads **Billed by our team** and is never deleted by this clock.
+
+## API
+
+Most of what your team does in the console, your own code can do too: create the workspace of a new client with its people, its Boxes and its coworkers in one call, give it credit, set what its people may do, follow what it spends, and hear what happens in it through webhooks. The API answers in REST and as an MCP server for AI agents. See [Organization API](/api/organization/overview) and [Provision a client in one call](/api/organization/provision).
+
+**API** shows the addresses of the REST API and of the MCP server, a ready-to-run first request, and the keys of your organization. An owner clicks **Create key**, gives it a **Name**, picks its **Access**, **Read only** or **Read and write**, and when it **Expires**: **Never**, in 30, 90 or 365 days. A key starts with `rko_` and is shown once. It acts with the rights of the owner who created it, and stops working when they leave your team. Up to 20 keys at a time, revoked and expired ones aside.
+
+## When an organization is suspended
+
+Its workspaces are stopped and nothing can be changed, except that an owner can still pay from **Billing** and revoke an API key. Your address shows a page that says so until the organization subscribes again, or until the Rerun team resumes it when it suspended it itself. In that last case **Subscribe again** is greyed out and a payment does not bring it back: write to [help@rerun.build](mailto:help@rerun.build).

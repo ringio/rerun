@@ -1,14 +1,16 @@
+import { isLifetimePlan } from './plans'
+
 // A subscription that is merely late on an invoice is still a subscription: Stripe retries for
 // days before giving up, so `past_due` keeps its plan, its price and its way back through the plan
-// dialog until the subscription is really over. What it loses, a day after the first declined
-// charge, is its machine, see isMachineEntitled.
+// dialog until the subscription is really over. What it loses, a few days after the first declined
+// charge (paymentFailedPauseAt), is its machine, see isMachineEntitled.
 const ENTITLED_STATUSES = new Set(['active', 'trialing', 'past_due'])
 
 export function isSubscriptionEntitled(status: string | null | undefined): boolean {
     return ENTITLED_STATUSES.has(status ?? '')
 }
 
-// Whether the workspace keeps a running machine for good. A declined charge leaves it one more day
+// Whether the workspace keeps a running machine for good. A declined charge leaves it a few more days
 // (decideTeardown), then pauses it: the archive costs the customer nothing but a restore, and paying
 // the open invoice brings it back on the same subscription.
 export function isMachineEntitled(status: string | null | undefined): boolean {
@@ -43,6 +45,13 @@ export function isApiEntitled(status: string | null | undefined): boolean {
 // exists for, not a paid extra.
 export function isWorkspaceApiEntitled(workspace: { subscription_status: string | null; is_sandbox: boolean }): boolean {
     return workspace.is_sandbox || isApiEntitled(workspace.subscription_status)
+}
+
+// A workspace whose plan is over only gets the checkout, yet the invoices Stripe already issued it
+// stay its own to download. A running plan and a lifetime deal list them on their own pages.
+export function offersPastInvoices(workspace: { plan: string | null; subscription_status: string | null | undefined; stripe_customer_id: string | null } | null | undefined): boolean {
+    if (!workspace?.stripe_customer_id || isLifetimePlan(workspace)) return false
+    return !isSubscriptionEntitled(workspace.subscription_status)
 }
 
 // Converting a trial into a paid subscription on the spot, at unchanged quantities. Shared by the

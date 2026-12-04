@@ -1,10 +1,13 @@
 import { spaceAccessMap, type Actor } from '@/app/api/_auth/access'
-import { getSession, listRuns, listSessions } from '@/lib/engine/client'
+import { isMachineSaturated, type MachineResources } from '@rerun/contracts'
+import { readMachinePressure } from '@rerun/cloud/engines'
+import { getMachineResources, getSession, listRuns, listSessions } from '@/lib/engine/client'
 import type { AgentLink, AgentStatus } from '@/lib/board/types'
 import type { EngineConnection } from '@/lib/engine/types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle, selectMany } from '@/supabase/supabase-helpers'
 import { findWorkspaceEngine } from './workspace-engine.service'
+import { sitsInABox } from '@/lib/agents/in-box'
 
 // Result of verifying that a Space points at a real, reachable rerun-engine whose
 // RERUN_API_KEY we hold. Used at Space creation time to block invalid Spaces.
@@ -75,6 +78,9 @@ export type AgentHealthResult = {
     // The Boxes the caller reaches right now: the board drops one it still draws that is not listed,
     // its access having been taken away since it loaded.
     spaceIds: string[]
+    // What the machine has left (the engine's sample), and whether its host sees it saturated while
+    // the engine does not answer. Absent when the board has no coworker to read.
+    machine?: { resources: MachineResources | null; saturated: boolean }
 }
 
 // For a busy agent, resolve who triggered its current run: the running run pins
@@ -99,12 +105,12 @@ export async function checkAllAgentsHealth(actor: Actor): Promise<AgentHealthRes
     const supabase = createServiceRoleClient()
 
     const [{ data: workspaceAgents }, { data: workspace }, accessBySpace] = await Promise.all([
-        selectMany(supabase, 'agents', ['id', 'engine_agent_id', 'space_id'] as const, { workspace_id: workspaceId }),
+        selectMany(supabase, 'agents', ['id', 'engine_agent_id', 'space_id'] as const, { workspace_id: workspaceId, kind: 'coworker' }),
         selectMaybeSingle(supabase, 'workspaces', ['boxes_disabled_at', 'boxes_archived_at'] as const, { id: workspaceId }),
         spaceAccessMap(actor),
     ])
     const spaceIds = [...accessBySpace].filter(([, access]) => access !== 'none').map(([id]) => id)
-    const agents = (workspaceAgents ?? []).filter(agent => (accessBySpace.get(agent.space_id) ?? 'none') !== 'none')
+    const agents = (workspaceAgents ?? []).filter(sitsInABox).filter(agent => (accessBySpace.get(agent.space_id) ?? 'none') !== 'none')
 
     if (agents.length === 0) return { statuses: {}, links: [], spaceIds }
 
@@ -122,7 +128,13 @@ export async function checkAllAgentsHealth(actor: Actor): Promise<AgentHealthRes
     // One machine per workspace, so one /agents call answers for the whole board however many
     // Boxes it is drawn in.
     const engine = await findWorkspaceEngine(workspaceId)
-    const engineStatuses = engine ? await fetchEngineStatuses(engine.conn) : null
+    const [engineStatuses, sample] = engine ? await Promise.all([fetchEngineStatuses(engine.conn), getMachineResources(engine.conn).catch(() => null)]) : [null, null]
+    // An engine that answers nothing may be alive under a load it cannot get out of: its host knows.
+    const saturated = engine !== null && engineStatuses === null && isMachineSaturated(await readMachinePressure(workspaceId).catch(() => null))
+    // The board knows its coworkers by their hub id: the heaviest are named in its terms, and one in a
+    // Box the caller does not reach is left out like everything else about it.
+    const resources = sample ? { ...sample, top: (sample.top ?? []).flatMap(consumer => (engineToSupabase.has(consumer.agentId) ? [{ ...consumer, agentId: engineToSupabase.get(consumer.agentId)! }] : [])) } : null
+    const machine = { resources, saturated }
     const statuses: Record<string, AgentStatus | 'unconfigured'> = {}
 
     for (const agent of agents) {
@@ -143,5 +155,5 @@ export async function checkAllAgentsHealth(actor: Actor): Promise<AgentHealthRes
         })
     )
 
-    return { statuses, links: edges.filter((e): e is AgentLink => e !== null), spaceIds }
+    return { statuses, links: edges.filter((e): e is AgentLink => e !== null), spaceIds, machine }
 }

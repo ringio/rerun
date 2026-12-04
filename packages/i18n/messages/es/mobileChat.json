@@ -18,7 +18,38 @@
         "tooLargeBody": "{files}: {megabytes} MB como máximo.",
         "tooLargeTitle": "{count, plural, one {Este archivo es demasiado grande} other {Estos archivos son demasiado grandes}}",
         "tooManyBody": "{max} como máximo: {files} no se añadieron.",
-        "tooManyTitle": "Demasiados archivos"
+        "tooManyTitle": "Demasiados archivos",
+        "computers": "Computadoras",
+        "offline": "sin conexión",
+        "placeholder": "@ coworker, / skill, # computadora",
+        "placeholderNoSkill": "@ coworker, # computadora",
+        "commands": {
+            "coworker": {
+                "menuLabel": "@ Mencionar a un coworker",
+                "description": "Trae a un coworker a esta conversación",
+                "empty": "Aún no hay otro coworker en este workspace",
+                "descriptionWithPeople": "Trae a un coworker o avisa a alguien del equipo",
+                "emptyWithPeople": "Ningún coworker ni miembro del equipo coincide"
+            },
+            "skill": {
+                "menuLabel": "/ Usar una skill",
+                "description": "Ejecuta un procedimiento guardado que tu coworker conoce",
+                "empty": "Este coworker aún no tiene skills"
+            },
+            "computer": {
+                "menuLabel": "# Usar una computadora",
+                "description": "Deja que tu coworker trabaje en una computadora vinculada",
+                "empty": "Aún no hay ninguna computadora vinculada"
+            },
+            "side": {
+                "menuLabel": "/btw Preguntar al margen",
+                "description": "Pregunta rápida, tu coworker sigue trabajando"
+            }
+        },
+        "people": "Personas",
+        "coworkersAndPeople": "Coworkers y personas",
+        "cantSee": "No ve {box}",
+        "defaultFor": "Predeterminado para {name}"
     },
     "desktop": {
         "connecting": "Conectando con la pantalla…",
@@ -50,8 +81,8 @@
             "tools": "¿A qué herramientas tienes acceso?"
         },
         "team": {
-            "greeting": "Hola, soy tu Chief of Staff",
-            "greetingNamed": "Hola {firstName}, soy tu Chief of Staff",
+            "greeting": "{named, select, yes {Hola, soy {name}} other {Hola, soy tu Chief of Staff}}",
+            "greetingNamed": "{named, select, yes {Hola {firstName}, soy {name}} other {Hola {firstName}, soy tu Chief of Staff}}",
             "greetingWithTeam": "{greeting}. Este es tu equipo.",
             "emptySubtitle": "Aún no tienes coworkers. Cuéntame un trabajo que delegarías y crearé el primero.",
             "buildPrompt": "Créame un coworker que ",
@@ -140,16 +171,27 @@
         "unreachableTitle": "No pudimos conectar con Rerun"
     },
     "header": {
+        "archiveConversation": "Archivar",
+        "archiveFailed": "No se pudo archivar",
         "back": "Atrás",
+        "closeConversation": "Cerrar conversación",
         "conversationCount": "{count, plural, one {# conversación} other {# conversaciones}}",
         "conversations": "Conversaciones",
         "coworkerDetails": "Detalles del coworker",
+        "deleteConversation": "Eliminar",
+        "deleteFailed": "No se pudo eliminar",
+        "deleteMessage": "Sus mensajes desaparecen para siempre. Archívalo en su lugar para conservarlos.",
+        "deleteTitle": "¿Eliminar este hilo?",
         "earlier": "Anteriores",
         "general": "General",
         "identityLabel": "{name}, {title}",
         "newChat": "Nuevo chat",
         "newConversation": "Nueva conversación",
         "newThread": "Nuevo hilo",
+        "rename": "Renombrar",
+        "renameConversation": "Renombrar conversación",
+        "renameFailed": "No se pudo renombrar",
+        "save": "Guardar",
         "sections": {
             "needs-you": "Te necesita",
             "new": "Sin leer",
@@ -166,7 +208,7 @@
         "image": "Imagen"
     },
     "messages": {
-        "askRerun": "Pregunta a tu Chief of Staff",
+        "askRerun": "{named, select, yes {Pregunta a {name}} other {Pregunta a tu Chief of Staff}}",
         "badResponse": "Mala respuesta",
         "compacting": "Compactando",
         "copy": "Copiar",
@@ -179,6 +221,7 @@
         "runningTool": "Ejecutando {tool}",
         "scrollToLatest": "Ir al último mensaje",
         "sentBy": "Enviado por {name}",
+        "relayedFor": "{named, select, yes {{name} en nombre de {person}} other {Chief of Staff en nombre de {person}}}",
         "share": "Compartir",
         "showLess": "Ver menos",
         "showMore": "Ver más",
@@ -201,7 +244,10 @@
         "viewGuide": "Ver la guía",
         "viewPayload": "Ver el contenido",
         "viewPrompt": "Ver el prompt",
-        "webhookReceived": "Webhook recibido"
+        "webhookReceived": "Webhook recibido",
+        "jobEnded": "Trabajo terminado en #{computer}",
+        "viewReport": "Ver informe",
+        "reportOf": "Lo que informó #{computer}"
     },
     "paidSources": {
         "count": "{count, plural, one {# fuente} other {# fuentes}}",
@@ -212,11 +258,8 @@
         "answerPlaceholder": "Responder a {name}",
         "attachFailed": "No se pudieron adjuntar los archivos",
         "defaultModel": "Predeterminado · {model}",
-        "foremanPlaceholder": "Pregunta lo que quieras a tu Chief of Staff",
         "loadFailed": "No pudimos cargar esta conversación.",
         "loading": "Cargando la conversación",
-        "messagePlaceholder": "Escribir a {name}",
-        "newPlaceholder": "¿En qué trabajamos?",
         "openBrowser": "Abrir el navegador",
         "retry": "Reintentar",
         "stopTaskFailed": "No se pudo detener esta tarea",
@@ -227,13 +270,38 @@
         "badge": "En cola",
         "remove": "Quitar el mensaje en cola",
         "sendNow": "Enviar ahora",
-        "sendNowStops": "Enviar ahora, detiene la ejecución en curso"
+        "sendNowStops": "Enviar ahora, detiene la ejecución en curso",
+        "badgeCount": "En cola · {count}",
+        "order": "Se envían uno a uno, en orden",
+        "clear": "Borrar",
+        "clearLabel": "Quitar todos los mensajes en cola"
+    },
+    "side": {
+        "strip": "{name} sigue trabajando · no se añade a la conversación",
+        "exit": "Volver a un mensaje normal",
+        "placeholder": "Pregunta sin detener a {name}",
+        "badge": "Al margen",
+        "close": "Cerrar",
+        "answering": "{name} está respondiendo…",
+        "footer": "No se añade a la conversación",
+        "errors": {
+            "engineOutdated": "La máquina de tu workspace todavía no puede responder al margen. Se actualiza sola, inténtalo más tarde.",
+            "budget": "Tus créditos de {brand} se agotaron, así que {name} no pudo responder.",
+            "planLimit": "El plan de este modelo alcanzó su límite de uso. Elige otro modelo y vuelve a preguntar.",
+            "sessionNotFound": "Esta conversación ya no existe. Ábrela de nuevo para preguntar al margen.",
+            "failed": "{name} no pudo responder. Inténtalo de nuevo."
+        }
     },
     "runPhase": {
         "label": "{name}: {phase}",
         "thinking": "Pensando",
         "waking": "Despertando",
         "working": "Trabajando"
+    },
+    "resume": {
+        "continue": "<verb>Continuar</verb> <name>{title}</name>",
+        "dismiss": "Descartar",
+        "untitled": "Nueva conversación"
     },
     "screen": {
         "disconnected": "La pantalla desapareció",
@@ -279,5 +347,39 @@
         "silent": "No se oyó nada en esa grabación.",
         "transcript": "Transcripción",
         "waitingForMicrophone": "Esperando el micrófono…"
+    },
+    "browser": {
+        "close": "Cerrar",
+        "reload": "Recargar",
+        "pageActions": "Acciones para {host}",
+        "share": "Compartir",
+        "openInBrowser": "Abrir en el navegador",
+        "copyLink": "Copiar enlace",
+        "backToChat": "Volver a la conversación",
+        "brand": "Rerun"
+    },
+    "quote": {
+        "placeholder": "Responde a este fragmento…",
+        "remove": "Quitar la cita",
+        "you": "Tú",
+        "showSource": "Ir al mensaje citado"
+    },
+    "messageActions": {
+        "edit": "Editar",
+        "regenerate": "Regenerar",
+        "copy": "Copiar",
+        "copyLink": "Copiar enlace",
+        "delete": "Eliminar",
+        "cancel": "Cancelar",
+        "editing": "Editando el mensaje",
+        "editHint": "Las respuestas posteriores a este mensaje se reemplazan.",
+        "cancelEdit": "Cancelar la edición",
+        "deleteTitle": "¿Eliminar este mensaje?",
+        "deleteUserDescription": "{name} tampoco lo verá. Las respuestas se quedan en la conversación.",
+        "deleteReplyDescription": "Sale de la conversación y {name} tampoco lo verá.",
+        "busy": "Espera a que termine la respuesta antes de cambiar un mensaje.",
+        "engineOutdated": "Actualiza la máquina de este workspace para editar mensajes.",
+        "notReady": "Este mensaje todavía se está guardando. Inténtalo de nuevo en un momento.",
+        "failed": "No se pudo cambiar el mensaje. Inténtalo de nuevo."
     }
 }

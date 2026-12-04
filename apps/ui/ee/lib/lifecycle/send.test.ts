@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RERUN_BRAND } from '@rerun/contracts'
 import { captureServer } from '@rerun/analytics/server'
 import { stripe } from '@/ee/lib/billing/stripe'
 import { emailBoardBanner } from '@/lib/email/board-banner'
@@ -33,6 +34,7 @@ vi.mock('@/ee/lib/email/lifecycle-emails', () => ({
 }))
 vi.mock('@/lib/templates/email-card', () => ({ warmTemplateEmailCards: vi.fn() }))
 vi.mock('@/lib/templates/recommend', () => ({ loadRecommendCandidates: vi.fn(), recommendTemplates: vi.fn() }))
+vi.mock('@/lib/brand/workspace', async () => ({ workspaceBrand: async () => (await import('@rerun/contracts')).RERUN_BRAND }))
 vi.mock('./recipient', () => ({ loadRecipient: vi.fn() }))
 vi.mock('@/lib/email/board-banner', () => ({ BANNER_WARM_BACKGROUND_MS: 0, emailBoardBanner: vi.fn(async () => BANNER) }))
 vi.mock('./store', () => ({ recordLifecycleEmail: vi.fn() }))
@@ -86,6 +88,7 @@ const workspace: WorkspaceRow = {
     subscription_status: 'trialing',
     subscription_cancel_at: null,
     payment_failed_at: null,
+    organization_id: null,
     first_paid_at: null,
     stripe_customer_id: 'cus_1',
     stripe_subscription_id: 'sub_1',
@@ -234,7 +237,7 @@ describe('deliverLifecycleEmail', () => {
         it('leaves it out of a mandatory end-of-access notice', async () => {
             await deliver(input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
 
-            expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'en' }, expect.objectContaining({ daysLeft: 1 }))
+            expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'en', brand: RERUN_BRAND }, expect.objectContaining({ daysLeft: 1 }))
         })
 
         it('scopes it to the category of an optional email', async () => {
@@ -249,7 +252,7 @@ describe('deliverLifecycleEmail', () => {
         const db = fakeSupabase(table => (table === 'users' ? { data: { locale: 'fr' } } : undefined))
         await deliverLifecycleEmail(db.client, input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
 
-        expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'fr' }, expect.objectContaining({ trialEndsLabel: '21 septembre' }))
+        expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'fr', brand: RERUN_BRAND }, expect.objectContaining({ trialEndsLabel: '21 septembre' }))
     })
 
     it('sends the idle nudge for an agent that is still idle', async () => {
@@ -257,7 +260,7 @@ describe('deliverLifecycleEmail', () => {
 
         await expect(deliver(input('agent_idle', { candidate: { agentId: 'agent-1' }, snapshot: { idleAgents: [{ id: 'agent-1', name: 'Scout', at }] } }))).resolves.toEqual({ sent: true })
         expect(emails.sendAgentIdleEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ agentName: 'Scout', createdLabel: 'yesterday', boardUrl: BANNER }))
-        expect(emailBoardBanner).toHaveBeenCalledWith(expect.anything(), 1, { 'agent-1': 'idle' }, expect.any(Number))
+        expect(emailBoardBanner).toHaveBeenCalledWith(expect.anything(), 1, { 'agent-1': 'idle' }, expect.any(Number), RERUN_BRAND)
     })
 
     it('links the open invoice when the first charge was declined', async () => {
@@ -289,10 +292,10 @@ describe('deliverLifecycleEmail', () => {
         await deliver(input('workspace_archive_expiring', { snapshot: { boxesArchivedAt: archivedAt, pausedArchive, agentCount: 3 } }))
 
         expect(emails.sendArchiveExpiringEmail).toHaveBeenCalledWith(
-            { to: 'ada@example.com', unsubscribeUrl: null, locale: 'en' },
+            { to: 'ada@example.com', unsubscribeUrl: null, locale: 'en', brand: RERUN_BRAND },
             { workspaceName: 'Acme', pausedLabel: '24 June', deletionLabel: '22 September', agentCount: 3, billingUrl: expect.stringMatching(/\/\?billing=1$/), boardUrl: BANNER },
         )
-        expect(emailBoardBanner).toHaveBeenCalledWith(expect.anything(), 1, 'offline', expect.any(Number))
+        expect(emailBoardBanner).toHaveBeenCalledWith(expect.anything(), 1, 'offline', expect.any(Number), RERUN_BRAND)
     })
 
     it('tells a lapsed trial when it is paused and until when it is saved', async () => {
@@ -307,7 +310,7 @@ describe('deliverLifecycleEmail', () => {
         await deliver(input('renewal_reminder_7d', { snapshot: { subscriptionPaid: true }, workspace: { current_period_end: '2026-09-27T12:00:00.000Z' } }))
 
         expect(stripe.invoices.createPreview).toHaveBeenCalledWith({ subscription: 'sub_1' })
-        expect(emails.sendRenewalReminderEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'en' }, expect.objectContaining({ renewsLabel: '27 September', daysLeft: 7, amountLabel: '$58.80' }))
+        expect(emails.sendRenewalReminderEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'en', brand: RERUN_BRAND }, expect.objectContaining({ renewsLabel: '27 September', daysLeft: 7, amountLabel: '$58.80' }))
     })
 
     it('still sends the renewal reminder when Stripe cannot quote the amount', async () => {

@@ -1,7 +1,7 @@
 'use client'
 
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { CONTAINER_SIDES, DEFAULT_SPAN, DIAMOND, GRID_SIZE, MIN_CONTAINER_SPAN, TILE_H, TILE_W, clampAnchorToRange, containerCellRange, containerContainsTile, isPlaced, isoPosition, resizedContainerRect, screenToGrid, tileCoversCell, tileTopLift, tileZ, tilesOverlap } from './iso'
+import { CONTAINER_SIDES, DEFAULT_SPAN, DIAMOND, GRID_SIZE, ISO_ZOOM, MIN_CONTAINER_SPAN, TILE_H, TILE_W, clampAnchorToRange, containerCellRange, containerContainsTile, isPlaced, isoPosition, placementRefusal, resizedContainerRect, screenToGrid, tileCoversCell, tileHeadLift, tileTopLift, tileZ, tilesOverlap } from './iso'
 import type { Container, ContainerCellRect, ContainerHandle, ContainerSide, FrameInset, IsoCamera, IsoFocusRequest, IsoGridProps, Tile, TileLink, TileToast } from './types'
 import { TileBlock } from './components/TileBlock'
 import { TileResultsCard } from './components/TileResultsCard'
@@ -12,8 +12,9 @@ import { BeamRing } from './components/BeamRing'
 import { ContainerBlock } from './components/ContainerBlock'
 import { ContainerDrawPreview } from './components/ContainerDrawPreview'
 import { ContainerAddHandles } from './components/ContainerAddHandles'
+import { BuddyZoomProvider, detailZoom } from './components/buddy/buddy-zoom'
 import { useTouchGestures } from './hooks/useTouchGestures'
-import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion'
+import { usePrefersReducedMotion } from '../motion'
 import { useOnScreen } from './hooks/useOnScreen'
 import { CanvasViewControls } from '../CanvasViewControls'
 import { useTransientTransition } from '../useTransientTransition'
@@ -60,6 +61,11 @@ const FLOOR_LINE_MIN = 0.5
 const RECENTER_PADDING = TILE_W * 2
 const NO_INSET: FrameInset = { left: 0, right: 0 }
 const FIT_PADDING = TILE_W / 2
+
+// Un zoom au clavier suit la touche, maintenue elle se répète : il doit finir avant la suivante.
+const KEY_ZOOM_TRANSITION_MS = 160
+const CONTAINER_FOCUS_MS = 520
+const CONTAINER_FOCUS_MAX_ZOOM = 2.4
 
 // Marge de navigation (monde) autour du contenu : on peut paner « autour » des spaces sans s'égarer
 // dans un vide immense. Plancher minimal pour garder une petite zone jouable même quand la grille est
@@ -108,21 +114,32 @@ function contentWorldBox(tiles: Tile[], containers: Container[], worldOffset: { 
         const b = tileBox(t.position.col, t.position.row, spanOf(t), worldOffset)
         left = Math.min(left, b.left)
         right = Math.max(right, b.left + b.width)
-        top = Math.min(top, b.top - tileTopLift(t.style, spanOf(t)))
+        top = Math.min(top, b.top - tileHeadLift(t.style, spanOf(t)))
         bottom = Math.max(bottom, b.top + b.height)
     }
     for (const c of containers) {
-        const colMin = Math.min(c.col_start, c.col_end)
-        const colMax = Math.max(c.col_start, c.col_end)
-        const rowMin = Math.min(c.row_start, c.row_end)
-        const rowMax = Math.max(c.row_start, c.row_end)
-        left = Math.min(left, isoPosition(colMin, rowMax + 1).left + TILE_W / 2 + worldOffset.left)
-        right = Math.max(right, isoPosition(colMax + 1, rowMin).left + TILE_W / 2 + worldOffset.left)
-        top = Math.min(top, isoPosition(colMin, rowMin).top + worldOffset.top)
-        bottom = Math.max(bottom, isoPosition(colMax + 1, rowMax + 1).top + worldOffset.top)
+        const b = containerWorldBox(c, worldOffset)
+        left = Math.min(left, b.left)
+        right = Math.max(right, b.right)
+        top = Math.min(top, b.top)
+        bottom = Math.max(bottom, b.bottom)
     }
     if (!Number.isFinite(left)) return null
     return { left, right, top, bottom }
+}
+
+// Boîte englobante (monde) du losange d'un container, sans son libellé debout.
+function containerWorldBox(c: Container, worldOffset: { left: number; top: number }): WorldBox {
+    const colMin = Math.min(c.col_start, c.col_end)
+    const colMax = Math.max(c.col_start, c.col_end)
+    const rowMin = Math.min(c.row_start, c.row_end)
+    const rowMax = Math.max(c.row_start, c.row_end)
+    return {
+        left: isoPosition(colMin, rowMax + 1).left + TILE_W / 2 + worldOffset.left,
+        right: isoPosition(colMax + 1, rowMin).left + TILE_W / 2 + worldOffset.left,
+        top: isoPosition(colMin, rowMin).top + worldOffset.top,
+        bottom: isoPosition(colMax + 1, rowMax + 1).top + worldOffset.top,
+    }
 }
 
 // Cadrage qui fait tenir `box` dans `frame` : une seule règle, partagée par le bouton « recentrer »
@@ -132,7 +149,7 @@ function contentWorldBox(tiles: Tile[], containers: Container[], worldOffset: { 
 function fitCamera(box: WorldBox, frame: { width: number; height: number }, maxZoom: number, pad = RECENTER_PADDING, inset: FrameInset = NO_INSET) {
     const covered = inset.left + inset.right < frame.width * 0.75 ? inset : NO_INSET
     const width = frame.width - covered.left - covered.right
-    const zoom = Math.min(maxZoom, Math.max(0.3, Math.min(width / (box.right - box.left + pad * 2), frame.height / (box.bottom - box.top + pad * 2))))
+    const zoom = Math.min(maxZoom, Math.max(ISO_ZOOM.min, Math.min(width / (box.right - box.left + pad * 2), frame.height / (box.bottom - box.top + pad * 2))))
     return { zoom, pan: { x: -(box.left + box.right) / 2 + (covered.left - covered.right) / 2 / zoom, y: -(box.top + box.bottom) / 2 } }
 }
 
@@ -215,11 +232,13 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         recenterSignal,
         frameInset = NO_INSET,
         focusRequest = null,
+        viewRequest = null,
         mask = DEFAULT_MASK,
         drawColor = DEFAULT_DRAW_COLOR,
         canDraw = true,
         className,
         paused = false,
+        closesEyesAtRest = false,
         scrollGestures = true,
         locked = false,
         showViewControls = false,
@@ -228,6 +247,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         onTileSelect,
         onContainerSelect,
         onConfirmPlacement,
+        onPlacementRefused,
         onTileMove,
         onTileMoveRefused,
         onTileContextMenu,
@@ -546,12 +566,9 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
 
             const c = clampPlacementToContainer ? placementTargets[0] : undefined
             const anchor = c ? clampAnchorToRange(containerCellRange(c), placeSpan, rawAnchor) : rawAnchor
-            const insideContainer = placementTargets.some(c => containerContainsTile(c, anchor, placeSpan))
-            const occupied = tiles.some(t => t.id !== placingTileId && isPlaced(t.position) && tilesOverlap(anchor, t.position, placeSpan, spanOf(t)))
-
-            return { anchor, valid: insideContainer && !occupied }
+            return { anchor, refusal: placementRefusal(anchor, placeSpan, placementTargets, tiles, placingTileId, containers) }
         },
-        [getTileAnchorFromClient, placeSpan, clampPlacementToContainer, placementTargets, tiles, placingTileId]
+        [getTileAnchorFromClient, placeSpan, clampPlacementToContainer, placementTargets, tiles, placingTileId, containers]
     )
 
     // Borne l'ancre pour que tout le footprint span×span tienne dans le container visé. Ce n'est
@@ -577,11 +594,14 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         pushedCameraRef.current = null
         cancelAnim()
     }, [cancelAnim])
-    const beginFraming = useCallback(() => {
-        restorePendingRef.current = false
-        userFramedRef.current = true
-        animate()
-    }, [animate])
+    const beginFraming = useCallback(
+        (transitionMs?: number) => {
+            restorePendingRef.current = false
+            userFramedRef.current = true
+            animate(transitionMs)
+        },
+        [animate]
+    )
 
     useEffect(() => {
         const container = containerRef.current
@@ -591,7 +611,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
             beginGesture()
             if (e.ctrlKey || e.metaKey) {
                 // Pincement trackpad OU Cmd/Ctrl+molette souris → zoom (feel inchangé)
-                setZoom(z => Math.min(3, Math.max(0.3, z - e.deltaY * 0.001)))
+                setZoom(z => Math.min(ISO_ZOOM.max, Math.max(ISO_ZOOM.min, z - e.deltaY * 0.001)))
             } else {
                 // Balayage 2 doigts → déplacement fluide 2D (inertie macOS gratuite)
                 const z = zoomRef.current
@@ -630,7 +650,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         requestedCameraRef.current = camera
         if (previous && previous.zoom === camera.zoom && previous.pan.x === camera.pan.x && previous.pan.y === camera.pan.y) return
 
-        // Le zoom n'est pas borné aux [0.3, 3] du geste : ce sont des limites de manipulation, pas
+        // Le zoom n'est pas borné aux ISO_ZOOM du geste : ce sont des limites de manipulation, pas
         // une contrainte de scène, et un hôte qui demande davantage sait ce qu'il cadre.
         const nextPan = clampPan(camera.pan, camera.zoom)
         // Un premier cadrage se pose, il ne se joue pas : glisser depuis un défaut arbitraire
@@ -667,7 +687,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
             setPan(clampPan({ x: 0, y: 0 }, initialZoomDesktop))
             return
         }
-        const camera = fitCamera(box, rect, 3, RECENTER_PADDING, frameInsetRef.current)
+        const camera = fitCamera(box, rect, ISO_ZOOM.max, RECENTER_PADDING, frameInsetRef.current)
         setZoom(camera.zoom)
         setPan(clampPan(camera.pan, camera.zoom))
     }, [clampPan, initialZoomDesktop, beginFraming])
@@ -741,14 +761,43 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         return () => observer.disconnect()
     }, [fitToContent, initialZoomDesktop, clampPan, insetLeft, insetRight, animate])
 
-    const zoomIn = useCallback(() => {
-        beginFraming()
-        setZoom(z => Math.min(3, z * 1.2))
-    }, [beginFraming])
-    const zoomOut = useCallback(() => {
-        beginFraming()
-        setZoom(z => Math.max(0.3, z / 1.2))
-    }, [beginFraming])
+    const stepZoom = useCallback(
+        (direction: 'in' | 'out', transitionMs?: number) => {
+            beginFraming(transitionMs)
+            setZoom(z => (direction === 'in' ? Math.min(ISO_ZOOM.max, z * ISO_ZOOM.step) : Math.max(ISO_ZOOM.min, z / ISO_ZOOM.step)))
+        },
+        [beginFraming]
+    )
+    const zoomIn = useCallback(() => stepZoom('in'), [stepZoom])
+    const zoomOut = useCallback(() => stepZoom('out'), [stepZoom])
+
+    const containersRef = useRef(containers)
+    containersRef.current = containers
+
+    const focusContainer = useCallback(
+        (containerId: string, insetRight = 0) => {
+            const container = containerRef.current
+            const target = containersRef.current.find(c => c.id === containerId)
+            if (!container || !target) return
+            beginFraming(CONTAINER_FOCUS_MS)
+            const diamond = containerWorldBox(target, WORLD_OFFSET)
+            // Le libellé se dresse sur l'arête haut-gauche du losange : on lui garde sa hauteur.
+            const box = { ...diamond, top: diamond.top - TILE_W }
+            const inset = { left: frameInsetRef.current.left, right: Math.max(frameInsetRef.current.right, insetRight) }
+            const camera = fitCamera(box, layoutBox(container), CONTAINER_FOCUS_MAX_ZOOM, TILE_W, inset)
+            setZoom(camera.zoom)
+            setPan(clampPan(camera.pan, camera.zoom))
+        },
+        [beginFraming, clampPan]
+    )
+
+    const viewNonceRef = useRef(viewRequest?.nonce)
+    useEffect(() => {
+        if (!viewRequest || viewRequest.nonce === viewNonceRef.current) return
+        viewNonceRef.current = viewRequest.nonce
+        if (viewRequest.kind === 'fitContainer') focusContainer(viewRequest.containerId, viewRequest.insetRight)
+        else stepZoom(viewRequest.kind === 'zoomIn' ? 'in' : 'out', KEY_ZOOM_TRANSITION_MS)
+    }, [viewRequest, focusContainer, stepZoom])
 
     const startPan = useCallback((e: React.PointerEvent) => {
         if (locked) return
@@ -768,7 +817,9 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
         // Placement d'une tile : elle doit tenir entièrement dans un container et ne pas chevaucher une autre tile.
         if (placementActive && onConfirmPlacement) {
             const placement = resolvePlacementAtClientPoint(e.clientX, e.clientY)
-            if (placement?.valid) onConfirmPlacement(placement.anchor)
+            if (!placement) return
+            if (!placement.refusal) onConfirmPlacement(placement.anchor)
+            else if (e.button === 0 && !e.altKey) onPlacementRefused?.(placement.refusal)
             return
         }
 
@@ -1048,7 +1099,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
             },
             onZoom(scaleFactor: number, _centerX: number, _centerY: number) {
                 beginGesture()
-                setZoom(z => Math.min(3, Math.max(0.3, z * scaleFactor)))
+                setZoom(z => Math.min(ISO_ZOOM.max, Math.max(ISO_ZOOM.min, z * scaleFactor)))
             },
             onTap(clientX: number, clientY: number) {
                 // En placement, le tap remplace le hover/clic de la souris. Un tap invalide garde le
@@ -1057,7 +1108,8 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                     const placement = resolvePlacementAtClientPoint(clientX, clientY)
                     if (!placement) return
                     setHoverCell(placement.anchor)
-                    if (placement.valid) onConfirmPlacement(placement.anchor)
+                    if (placement.refusal) onPlacementRefused?.(placement.refusal)
+                    else onConfirmPlacement(placement.anchor)
                     return
                 }
 
@@ -1109,7 +1161,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                 if (boxDragRef.current) finishBoxDragRef.current(committed)
             },
         }),
-        [placementActive, onConfirmPlacement, resolvePlacementAtClientPoint, getGridCoordsFromClient, getTileFromClient, getWorldCoords, onTileSelect, onContainerSelect, clampPan, beginGesture]
+        [placementActive, onConfirmPlacement, onPlacementRefused, resolvePlacementAtClientPoint, getGridCoordsFromClient, getTileFromClient, getWorldCoords, onTileSelect, onContainerSelect, clampPan, beginGesture]
     )
 
     useTouchGestures(containerRef, touchCallbacks, gestures)
@@ -1212,7 +1264,9 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
 
     return (
         <div className="absolute inset-0">
+        {/* The board is a drawing: its geometry, camera and tiles keep one orientation in every language. */}
         <div
+            dir="ltr"
             ref={containerRef}
             role={interactive ? 'group' : undefined}
             aria-label={interactive ? t('isoGrid.board') : undefined}
@@ -1288,7 +1342,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                     )
                 })}
 
-                {resolvedShowLinks && <TileLinks tiles={placedTiles} liveLinks={liveLinks} containers={containers} worldOffset={worldOffset} svgHalfW={svgHalfW} svgHalfH={svgHalfH} />}
+                {resolvedShowLinks && <TileLinks tiles={placedTiles} liveLinks={liveLinks} containers={containers} worldOffset={worldOffset} svgHalfW={svgHalfW} svgHalfH={svgHalfH} reducedMotion={reducedMotion} />}
 
                 {drawStart && drawEnd && <ContainerDrawPreview start={drawStart} end={drawEnd} worldOffset={worldOffset} color={drawColor} />}
 
@@ -1370,12 +1424,14 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                         return <BeamRing box={tileBox(sel.position.col, sel.position.row, span, worldOffset)} zIndex={tileZ(sel.position.col, sel.position.row, span, 10000)} span={span} />
                     })()}
 
-                {placedTiles.map(tile => {
-                    const isDragging = dragState?.tileId === tile.id
-                    const carried = !!boxDrag && tile.containerId === boxDrag.containerId
-                    const dragPosition = isDragging && dragGhostCell ? dragGhostCell : carried ? { col: tile.position.col + boxDrag.delta.col, row: tile.position.row + boxDrag.delta.row } : undefined
-                    return <TileBlock key={tile.id} tile={tile} selected={tile.id === selectedTileId} hovered={tile.id === hoveredTile?.id} isDragging={isDragging} dragPosition={dragPosition} worldOffset={worldOffset} onSelect={onTileSelect} reducedMotion={reducedMotion} paused={paused || !onScreen} justPlaced={tile.justPlaced} />
-                })}
+                <BuddyZoomProvider zoom={detailZoom(zoom)}>
+                    {placedTiles.map(tile => {
+                        const isDragging = dragState?.tileId === tile.id
+                        const carried = !!boxDrag && tile.containerId === boxDrag.containerId
+                        const dragPosition = isDragging && dragGhostCell ? dragGhostCell : carried ? { col: tile.position.col + boxDrag.delta.col, row: tile.position.row + boxDrag.delta.row } : undefined
+                        return <TileBlock key={tile.id} tile={tile} selected={tile.id === selectedTileId} hovered={tile.id === hoveredTile?.id} isDragging={isDragging} dragPosition={dragPosition} worldOffset={worldOffset} onSelect={onTileSelect} reducedMotion={reducedMotion} paused={paused || !onScreen} closesEyesAtRest={closesEyesAtRest} justPlaced={tile.justPlaced} />
+                    })}
+                </BuddyZoomProvider>
 
                 {/* Ce que dit la couleur du bloc survolé. Rendue en frère des tiles et non dans
                     TileBlock : le bloc pose son propre contexte d'empilement, la pastille passerait
@@ -1383,7 +1439,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                     c'est elle qui tient sa sortie — la démonter au départ du curseur la couperait
                     net. */}
                 <TileStatusBubble tile={hoveredTile ?? null} worldOffset={worldOffset} reducedMotion={reducedMotion} />
-                <TileResultsCard tile={hoveredTile ?? null} worldOffset={worldOffset} reducedMotion={reducedMotion} />
+                <TileResultsCard tile={hoveredTile ?? null} selected={!!hoveredTile && hoveredTile.id === selectedTileId} worldOffset={worldOffset} reducedMotion={reducedMotion} />
 
                 {/* Toasts « vivants » : montrent ce que fait chaque tile (réflexion → action). */}
                 {toasts.map(toast => {
@@ -1434,9 +1490,7 @@ export const IsoGrid = memo(function IsoGrid(props: IsoGridProps) {
                 {placementActive &&
                     hoverCell &&
                     (() => {
-                        const insideContainer = placementTargets.some(c => containerContainsTile(c, hoverCell, placeSpan))
-                        const occupied = tiles.some(t => t.id !== placingTileId && isPlaced(t.position) && tilesOverlap(hoverCell, t.position, placeSpan, spanOf(t)))
-                        const valid = insideContainer && !occupied
+                        const valid = !placementRefusal(hoverCell, placeSpan, placementTargets, tiles, placingTileId)
                         const ghostTile: Tile = { id: '__ghost__', position: hoverCell, span: placeSpan, style: placeStyle }
                         return (
                             <>

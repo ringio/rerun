@@ -1,13 +1,14 @@
+import { COWORKER_COLORS, COWORKER_EYES, COWORKER_MOUTHS, type CoworkerLook } from '@rerun/contracts'
 import { hashUnit } from '../../iso'
 import type { AgentStatus } from '../../presets'
 import type { BuddyEyes, BuddyLook, BuddyMood, BuddyMouth, TileStyle } from '../../types'
 
 export type { BuddyMood }
 
-export const BUDDY_EYES: BuddyEyes[] = ['pill', 'round', 'happy', 'googly', 'visor', 'sleepy', 'wink', 'pixel', 'star', 'heart', 'dot', 'brows', 'cyclops', 'shades', 'glasses', 'sparkle', 'line']
+export const BUDDY_EYES: readonly BuddyEyes[] = COWORKER_EYES
 
 // Most buddies have no mouth: the eyes carry the face, and a board full of smiles gets loud.
-export const BUDDY_MOUTHS: BuddyMouth[] = ['none', 'smile', 'open', 'cat', 'flat']
+export const BUDDY_MOUTHS: readonly BuddyMouth[] = COWORKER_MOUTHS
 const MOUTH_ODDS: BuddyMouth[] = ['none', 'none', 'none', 'smile', 'open', 'cat', 'flat']
 
 // The body keeps the tile preset's state colours, so the board reads the way it does today: amber
@@ -20,24 +21,29 @@ export const BUDDY_STATE_COLOR: Record<BuddyMood, string> = {
     asleep: 'var(--iso-buddy-asleep)',
 }
 
-// The colour of a resting agent's top. Amber, red and cyan are left out: on the board they already
-// mean working, broken and waiting for you.
-const IDENTITY = ['#0f52ff', '#4fb800', '#f0127f', '#7a2cf5', '#e935c1', '#3b32e8', '#00b862', '#a81fe0']
-
 export function buddyLook(style: TileStyle): BuddyLook {
     return style.buddy === true || style.buddy == null ? {} : style.buddy
 }
 
 export function buddyEyes(id: string, look: BuddyLook): BuddyEyes {
-    return look.eyes ?? BUDDY_EYES[Math.floor(hashUnit(id, 41) * BUDDY_EYES.length)]
+    return look.eyes ?? hashedBuddyLook(id).eyes
 }
 
 export function buddyMouth(id: string, look: BuddyLook): BuddyMouth {
-    return look.mouth ?? MOUTH_ODDS[Math.floor(hashUnit(id, 53) * MOUTH_ODDS.length)]
+    return look.mouth ?? hashedBuddyLook(id).mouth
 }
 
 export function buddyColor(id: string, look: BuddyLook) {
-    return look.color ?? IDENTITY[Math.floor(hashUnit(id, 23) * IDENTITY.length)]
+    return look.color ?? hashedBuddyLook(id).color
+}
+
+// The look a coworker wears until someone chooses one for it.
+export function hashedBuddyLook(id: string): CoworkerLook {
+    return {
+        eyes: COWORKER_EYES[Math.floor(hashUnit(id, 41) * COWORKER_EYES.length)],
+        mouth: MOUTH_ODDS[Math.floor(hashUnit(id, 53) * MOUTH_ODDS.length)],
+        color: COWORKER_COLORS[Math.floor(hashUnit(id, 23) * COWORKER_COLORS.length)],
+    }
 }
 
 export function buddyMood(style: TileStyle): BuddyMood {

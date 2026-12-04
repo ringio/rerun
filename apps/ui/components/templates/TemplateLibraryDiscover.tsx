@@ -1,5 +1,7 @@
 'use client'
 
+import { useBrand } from '@/components/brand/BrandProvider'
+import { isWhiteLabel } from '@rerun/contracts'
 import { useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { TemplateCreatorCard } from '@/components/templates/TemplateCreatorCard'
@@ -9,7 +11,7 @@ import { TemplateLibrarySection, TemplateLibrarySectionLink } from '@/components
 import { TemplateTileSkeleton } from '@/components/templates/TemplateTileSkeleton'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { LibraryCreator, LibraryTemplate } from '@/lib/templates/library'
-import { creatorOfTheWeek, creatorSummaries, creatorsToMeet, hasViewerSignals, type LibraryView, newestFirst, rankForViewer, type ViewerSignals } from '@/lib/templates/library-view'
+import { COWORKERS_VIEW, creatorOfTheWeek, creatorSummaries, creatorsToMeet, hasViewerSignals, type LibraryView, newestFirst, rankForViewer, type ViewerSignals } from '@/lib/templates/library-view'
 import { landingUrl } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +42,7 @@ export function TemplateLibraryDiscover({
     onView: (view: LibraryView) => void
 }) {
     const t = useTranslations('templates.library.discover')
+    const whiteLabel = isWhiteLabel(useBrand())
     const creators = useMemo(() => creatorSummaries(templates, directory), [templates, directory])
     const spotlight = useMemo(() => creatorOfTheWeek(creators, now), [creators, now])
     const otherCreators = useMemo(() => creatorsToMeet(creators, { exclude: spotlight?.creator.slug, seed: now.getTime(), count: CREATORS_SHOWN }), [creators, spotlight, now])
@@ -56,11 +59,11 @@ export function TemplateLibraryDiscover({
     const grid = (items: LibraryTemplate[], key: string) => (
         <TemplateLibraryGrid templates={items} selectedSlug={selectedSlug} showStatus={t => isAdmin || t.isMine} onSelectTemplate={onSelectTemplate} empty={false} filtered={false} revealKey={key} />
     )
-    const seeAll = <TemplateLibrarySectionLink onClick={() => onView({ kind: 'all' })}>{t('seeAll')}</TemplateLibrarySectionLink>
+    const seeAll = <TemplateLibrarySectionLink onClick={() => onView(COWORKERS_VIEW)}>{t('seeAll')}</TemplateLibrarySectionLink>
 
     return (
         <div className="flex flex-col gap-8">
-            {spotlight && (
+            {!whiteLabel && spotlight && (
                 <TemplateCreatorSpotlight
                     creator={spotlight.creator}
                     template={spotlight.template}
@@ -69,7 +72,7 @@ export function TemplateLibraryDiscover({
                 />
             )}
 
-            {otherCreators.length > 0 && (
+            {!whiteLabel && otherCreators.length > 0 && (
                 <TemplateLibrarySection title={t('creators')} subtitle={t('creatorsSubtitle')} action={<TemplateLibrarySectionLink href={landingUrl('/community/experts')}>{t('allCreators')}</TemplateLibrarySectionLink>}>
                     <div className="grid grid-cols-2 gap-3 @min-[40rem]:grid-cols-3 @min-[52rem]:grid-cols-4 @min-[60rem]:grid-cols-5">
                         {otherCreators.map((creator, index) => (
@@ -80,7 +83,7 @@ export function TemplateLibraryDiscover({
             )}
 
             {picks.length > 0 && (
-                <TemplateLibrarySection title={personal ? t('forYou') : t('featured')} subtitle={personal ? t('forYouSubtitle') : t('featuredSubtitle')} action={<TemplateLibrarySectionLink onClick={() => onView({ kind: 'foryou' })}>{t('seeAll')}</TemplateLibrarySectionLink>}>
+                <TemplateLibrarySection title={personal ? t('forYou') : t('featured')} subtitle={personal ? t('forYouSubtitle') : t('featuredSubtitle')} action={seeAll}>
                     {grid(picks, 'picks')}
                 </TemplateLibrarySection>
             )}

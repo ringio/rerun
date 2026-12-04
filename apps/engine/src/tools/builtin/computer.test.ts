@@ -1,11 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
 import { vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
     available: true,
     calls: [] as Array<[string, ...unknown[]]>,
     captures: 0,
+    view: () => Buffer.alloc(400),
     failure: null as Error | null,
+    failAfterCalls: null as number | null,
+    onCall: null as ((name: string) => unknown) | null,
     screenHolds: 0,
     browserHolds: 0,
     openBrowser: false,
@@ -17,6 +22,8 @@ const state = vi.hoisted(() => ({
     drivingAfterTyped: null as number | null,
     drivingForPolls: 0,
     parkLongSleeps: false,
+    browserGate: null as Promise<void> | null,
+    captureGate: null as Promise<void> | null,
     vaultEnv: {} as Record<string, string>,
 }))
 
@@ -41,12 +48,18 @@ vi.mock('../../desktop/control.js', () => {
         (name: string) =>
         async (_control: unknown, ...args: unknown[]) => {
             if (state.failure) throw state.failure
+            if (state.failAfterCalls !== null && state.calls.length >= state.failAfterCalls) throw new Error('xdotool is gone')
             state.calls.push([name, ...args])
+            state.onCall?.(name)
         }
     return {
         ControlRefusal,
         controlScreen: async (agentId: string, signal?: AbortSignal) => ({ agentId, signal }),
-        captureScreen: async () => ({ image: Buffer.from(`shot-${++state.captures}`), mediaType: 'image/jpeg', width: 1280, height: 720 }),
+        captureScreen: async () => {
+            const image = Buffer.from(`shot-${++state.captures}`)
+            await state.captureGate
+            return { image, mediaType: 'image/jpeg', width: 1280, height: 720, view: state.view() }
+        },
         click: record('click'),
         drag: record('drag'),
         movePointer: record('move'),
@@ -78,6 +91,7 @@ vi.mock('../../desktop/takeover.js', () => ({
     holdBrowser: async (_agentId: string, url?: string) => {
         state.browserHolds++
         state.browserUrls.push(url)
+        await state.browserGate
         return () => {
             state.browserHolds--
         }
@@ -115,7 +129,10 @@ beforeEach(() => {
     state.available = true
     state.calls.length = 0
     state.captures = 0
+    state.view = () => Buffer.alloc(400)
     state.failure = null
+    state.failAfterCalls = null
+    state.onCall = null
     state.browserUrls.length = 0
     state.apps.length = 0
     state.sleeps.length = 0
@@ -124,6 +141,8 @@ beforeEach(() => {
     state.drivingForPolls = 0
     state.openBrowser = false
     state.parkLongSleeps = false
+    state.browserGate = null
+    state.captureGate = null
     state.vaultEnv = {}
 })
 
@@ -143,9 +162,9 @@ describe('offersComputer', () => {
         expect(offersComputer(config())).toBe(false)
     })
 
-    it('skips a delegate nobody watches and the foreman', () => {
+    it('skips a delegate nobody watches, and goes to the foreman like a coworker', () => {
         expect(offersComputer(config({ ephemeral: true }))).toBe(false)
-        expect(offersComputer(config({ kind: 'foreman' }))).toBe(false)
+        expect(offersComputer(config({ kind: 'foreman' }))).toBe(true)
     })
 })
 
@@ -245,9 +264,10 @@ describe('computer', () => {
         expect(await settled(act(second, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringContaining('Another run') })
         expect((await settled(act(other, { action: 'screenshot' }))).status).toBe('done')
         second.release()
-        expect(await settled(act(second, { action: 'screenshot' }))).toMatchObject({ status: 'refused' })
+        const third = build(ctxWith())
+        expect(await settled(act(third, { action: 'screenshot' }))).toMatchObject({ status: 'refused' })
         first.release()
-        expect((await settled(act(second, { action: 'screenshot' }))).status).toBe('done')
+        expect((await settled(act(third, { action: 'screenshot' }))).status).toBe('done')
         expect(state.sleeps).toContain(5 * 60_000)
     })
 
@@ -288,6 +308,65 @@ describe('computer', () => {
         await expect(waiting).rejects.toThrow('aborted')
         first.release()
         expect(agentsOnScreen()).toEqual([])
+    })
+
+    it('never takes the screen back once its run let go of it', async () => {
+        const built = build(ctxWith())
+        expect((await act(built, { action: 'screenshot' })).status).toBe('done')
+        built.release()
+
+        expect(await act(built, { action: 'left_click', coordinate: [1, 1] })).toMatchObject({ status: 'refused', reason: expect.stringContaining('over') })
+        expect(await openApp(built, { app: 'browser' })).toMatchObject({ status: 'refused' })
+        expect(state.calls).toEqual([])
+        expect(state.apps).toEqual([])
+        expect(state.screenHolds).toBe(0)
+        expect(state.browserHolds).toBe(0)
+        expect(agentsOnScreen()).toEqual([])
+        expect((await act(build(ctxWith()), { action: 'screenshot' })).status).toBe('done')
+    })
+
+    it('leaves the screen to others when its run ended while it waited for its turn', async () => {
+        state.parkLongSleeps = true
+        const first = build(ctxWith())
+        const second = build(ctxWith())
+        expect((await act(first, { action: 'screenshot' })).status).toBe('done')
+
+        const waiting = act(second, { action: 'screenshot' })
+        await new Promise(r => setImmediate(r))
+        second.release()
+        first.release()
+
+        expect(await waiting).toMatchObject({ status: 'refused', reason: expect.stringContaining('over') })
+        expect(agentsOnScreen()).toEqual([])
+    })
+
+    it('lets go of a browser that opened after its run ended', async () => {
+        let opened!: () => void
+        state.browserGate = new Promise(r => (opened = r))
+        const built = build(ctxWith())
+        const opening = openApp(built, { app: 'browser' })
+        await new Promise(r => setImmediate(r))
+        built.release()
+        opened()
+
+        expect(await opening).toMatchObject({ status: 'refused' })
+        expect(state.apps).toEqual([])
+        expect(state.browserHolds).toBe(0)
+    })
+
+    it('drops an action queued behind another one when its run ends', async () => {
+        let opened!: () => void
+        state.browserGate = new Promise(r => (opened = r))
+        const built = build(ctxWith())
+        const opening = openApp(built, { app: 'browser' })
+        const queued = act(built, { action: 'left_click', coordinate: [1, 1] })
+        await new Promise(r => setImmediate(r))
+        built.release()
+        opened()
+
+        await opening
+        expect(await queued).toMatchObject({ status: 'refused' })
+        expect(state.calls).toEqual([])
     })
 
     it('keeps its hands off while a person drives the screen, and takes it back when they stop', async () => {
@@ -365,6 +444,93 @@ describe('computer', () => {
         expect(state.calls).toHaveLength(1)
     })
 
+    describe('followed_by', () => {
+        const editBlock = { action: 'double_click', coordinate: [10, 20], followed_by: [{ action: 'key', text: 'ctrl+a' }, { action: 'type', text: 'hello' }, { action: 'key', text: 'Escape' }] }
+
+        it('carries the actions out in order and looks at the screen once', async () => {
+            const built = build(ctxWith())
+            expect(await settled(act(built, editBlock))).toEqual({ status: 'done', screenshotId: expect.any(String), screen: [1280, 720] })
+            expect(state.calls).toEqual([
+                ['click', [10, 20], { double: true }],
+                ['key', 'ctrl+a'],
+                ['type', 'hello'],
+                ['key', 'Escape'],
+            ])
+            expect(state.captures).toBe(1)
+            expect(state.sleeps).toEqual([600, 600, 600, 600])
+        })
+
+        it('waits without settling on top of the wait', async () => {
+            await settled(act(build(ctxWith()), { action: 'left_click', coordinate: [1, 1], followed_by: [{ action: 'wait', duration: 2 }] }))
+            expect(state.sleeps).toEqual([600, 2000])
+        })
+
+        it('counts as one screenshot of the run', async () => {
+            const built = build(ctxWith('claude-series', {}, { provider: 'claude' }))
+            for (let i = 0; i < 60; i++) expect((await settled(act(built, editBlock))).status).toBe('done')
+            expect((await settled(act(built, editBlock))).status).toBe('refused')
+            expect(state.calls).toHaveLength(240)
+        })
+
+        it('stops at the first one that fails and says what went through', async () => {
+            const built = build(ctxWith())
+            const result = await settled(act(built, { action: 'left_click', coordinate: [1, 1], followed_by: [{ action: 'type', text: 'hello' }, { action: 'key' }, { action: 'type', text: 'never' }] }))
+            expect(result).toEqual({ status: 'refused', reason: expect.stringMatching(/^key needs text\. Stopped at key, step 3 of 4: the steps before it went through/) })
+            expect(state.calls).toEqual([['click', [1, 1]], ['type', 'hello']])
+            expect(state.captures).toBe(0)
+        })
+
+        it('does nothing more when the first action fails, with the answer it always had', async () => {
+            expect(await settled(act(build(ctxWith()), { ...editBlock, coordinate: undefined }))).toEqual({ status: 'refused', reason: 'double_click needs coordinate.' })
+            expect(state.calls).toEqual([])
+        })
+
+        it('tells what broke from what the screen refused', async () => {
+            const built = build(ctxWith())
+            state.failAfterCalls = 1
+            expect(await settled(act(built, editBlock))).toEqual({ status: 'failed', reason: expect.stringMatching(/^xdotool is gone Stopped at key, step 2 of 4/) })
+        })
+
+        it('types a variable without its value entering the call or its result', async () => {
+            const built = build(ctxWith('a1', {}, {}, { ATLANTIC_TOKEN: '839201' }))
+            const result = await settled(act(built, { action: 'left_click', coordinate: [1, 1], followed_by: [{ action: 'type', secret: 'ATLANTIC_TOKEN' }] }))
+            expect(state.calls.at(-1)).toEqual(['type', '839201'])
+            expect(JSON.stringify(result)).not.toContain('839201')
+        })
+
+        it('presses no key once a person has taken the screen', async () => {
+            state.drivingAfterTyped = 1
+            const result = await settled(act(build(ctxWith()), { action: 'left_click', coordinate: [1, 1], followed_by: [{ action: 'type', text: 'hello' }, { action: 'key', text: 'Tab' }] }))
+            expect(result).toMatchObject({ status: 'refused', reason: expect.stringMatching(/driving your screen.*Stopped at key, step 3 of 3/) })
+            expect(state.calls.map(([name]) => name)).toEqual(['click', 'type'])
+        })
+
+        it('presses no key once its run let go of the screen', async () => {
+            const built = build(ctxWith())
+            state.onCall = name => name === 'type' && built.release()
+            const result = await settled(act(built, editBlock))
+            expect(result).toMatchObject({ status: 'refused', reason: expect.stringContaining('over') })
+            expect(state.calls.map(([name]) => name)).toEqual(['click', 'key', 'type'])
+        })
+
+        it('stops with the run instead of answering', async () => {
+            const controller = new AbortController()
+            const built = build(ctxWith('a1', {}, { abortSignal: controller.signal }))
+            state.onCall = name => name === 'click' && controller.abort()
+            await expect(settled(act(built, editBlock))).rejects.toThrow('aborted')
+            expect(state.calls.map(([name]) => name)).toEqual(['click'])
+        })
+
+        it('takes nothing that needs a look at the screen first, and ten at most', () => {
+            const schema = (build(ctxWith()).tools.computer as any).inputSchema
+            const series = (followed_by: unknown[]) => schema.safeParse({ action: 'left_click', coordinate: [1, 1], followed_by }).success
+            expect(series([{ action: 'key', text: 'Tab' }])).toBe(true)
+            expect(series([{ action: 'left_click', coordinate: [2, 2] }])).toBe(false)
+            expect(series(Array(10).fill({ action: 'wait' }))).toBe(true)
+            expect(series(Array(11).fill({ action: 'wait' }))).toBe(false)
+        })
+    })
+
     it('names the agents whose run has the screen', async () => {
         const built = build(ctxWith('a7'))
         expect(agentsOnScreen()).not.toContain('a7')
@@ -372,6 +538,20 @@ describe('computer', () => {
         expect(agentsOnScreen()).toContain('a7')
         built.release()
         expect(agentsOnScreen()).not.toContain('a7')
+    })
+
+    it('leaves codex no file once the run ended during the capture', async () => {
+        let captured!: () => void
+        state.captureGate = new Promise(r => (captured = r))
+        const id = `codex-late-${process.pid}`
+        const built = build(ctxWith(id, {}, { provider: 'codex' }))
+        const taking = act(built, { action: 'screenshot' })
+        await vi.waitFor(() => expect(state.captures).toBe(1))
+        built.release()
+        captured()
+
+        expect(await taking).toMatchObject({ status: 'refused', reason: expect.stringContaining('over') })
+        expect(existsSync(resolve(tmpdir(), 'rerun-desktop', 'screens', id))).toBe(false)
     })
 
     it('hands codex its screenshot as a file to open, and removes the files when the run is over', async () => {
@@ -387,16 +567,38 @@ describe('computer', () => {
         await vi.waitFor(() => expect(existsSync(first.screenshotPath)).toBe(false))
     })
 
-    it('gives a run on a CLI fewer actions, since its pictures all stay in its context', async () => {
-        const built = build(ctxWith('claude-agent', {}, { provider: 'claude' }))
+    it('drops the files of a stretch codex is done with at the first screenshot of the next one', async () => {
+        const ctx = ctxWith(`codex-stretch-${process.pid}`, {}, { provider: 'codex' })
+        const built = build(ctx)
+        const before = await settled(act(built, { action: 'screenshot' }))
+        const alsoBefore = await settled(act(built, { action: 'screenshot' }))
+        ctx.screenBudget.nextStretch()
+        const after = await settled(act(built, { action: 'screenshot' }))
+        const alsoAfter = await settled(act(built, { action: 'screenshot' }))
+        expect([before, alsoBefore, after, alsoAfter].map(shot => existsSync(shot.screenshotPath))).toEqual([false, false, true, true])
+    })
+
+    it('tells a run on a CLI to note where it got to once a stretch is used up, since it carries on by itself', async () => {
+        state.view = () => Buffer.alloc(400, state.captures * 30)
+        const ctx = ctxWith('claude-agent', {}, { provider: 'claude' })
+        const built = build(ctx)
         for (let i = 0; i < 60; i++) expect((await settled(act(built, { action: 'screenshot' }))).status).toBe('done')
-        expect(await settled(act(built, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringContaining('60 screen actions') })
+        expect(await settled(act(built, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/60 screenshots of this stretch.*you carry on by yourself/) })
+        expect(ctx.screenBudget.carriesOn()).toBe(true)
+    })
+
+    it('tells a run on a CLI whose screen stopped moving to stop there', async () => {
+        const ctx = ctxWith('claude-agent', {}, { provider: 'claude' })
+        const built = build(ctx)
+        for (let i = 0; i < 60; i++) expect((await settled(act(built, { action: 'screenshot' }))).status).toBe('done')
+        expect(await settled(act(built, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringContaining('going in circles') })
+        expect(ctx.screenBudget.carriesOn()).toBe(false)
     })
 
     it('ends a run that would click forever', async () => {
         const built = build(ctxWith())
         for (let i = 0; i < 200; i++) expect((await settled(act(built, { action: 'screenshot' }))).status).toBe('done')
-        expect(await settled(act(built, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringContaining('200 screen actions') })
+        expect(await settled(act(built, { action: 'screenshot' }))).toMatchObject({ status: 'refused', reason: expect.stringContaining('200 screenshots') })
     })
 })
 

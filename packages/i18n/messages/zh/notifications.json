@@ -1,0 +1,264 @@
+{
+    "toast": {
+        "close": "关闭通知",
+        "openConversation": "打开对话",
+        "coworker": "同事",
+        "scheduledTask": "{name} · 定时任务"
+    },
+    "inbox": {
+        "unknownCoworker": "同事",
+        "detail": {
+            "close": "关闭",
+            "back": "返回",
+            "seeAll": "查看全部",
+            "seeAllCount": "查看全部 {count} 项",
+            "markRead": "标为已读",
+            "notInList": "此更新尚未出现在您的列表中",
+            "openConversation": "打开对话",
+            "noCoworker": "此更新未关联任何同事",
+            "status": {
+                "error": "错误",
+                "awaiting_question": "问题",
+                "awaiting_approval": "审批",
+                "awaiting_ack": "未读",
+                "done": "已完成",
+                "waiting_human": "等待中"
+            }
+        },
+        "peek": {
+            "close": "关闭",
+            "back": "返回",
+            "openConversation": "打开对话",
+            "showMore": "展开",
+            "showLess": "收起",
+            "sent": "已发送给 {agent}",
+            "stale": "此问题已有人回答。",
+            "openToAnswer": "打开对话进行回答。",
+            "answeredInConversation": "此请求需在对话中回答。",
+            "busy": "{agent} 仍在工作，请稍后重试。",
+            "failed": "您的回答未能发送，请重试。"
+        },
+        "quickReply": {
+            "start": "快速回复",
+            "title": "需要您处理",
+            "progress": "{position} / {total}",
+            "progressLabel": "第 {position} 个请求，共 {total} 个",
+            "skip": "跳过",
+            "waitingInConversation": "{agent} 正在对话中等您回复。",
+            "allCaughtUp": "已全部处理",
+            "passDone": "本轮已完成",
+            "summary": "{which, select, both {{answered, plural, other {已回答 # 个}} · {skipped, plural, other {已跳过 # 个}}} answered {{answered, plural, other {已回答 # 个}}} skipped {{skipped, plural, other {已跳过 # 个}}} other {}}",
+            "stillWaiting": "仍需要您处理",
+            "backToInbox": "返回收件箱",
+            "goThroughSkipped": "处理已跳过的请求"
+        },
+        "markAll": {
+            "label": "将通知标为已读",
+            "markRead": "{count, plural, other {将 # 条通知标为已读}}",
+            "nothingToMark": "没有可标记的通知",
+            "clearAll": "{count, plural, other {全部清除，包括 # 个请求}}",
+            "confirmTitle": "清除所有通知？",
+            "confirmDescription": "{count, plural, other {# 个等待中的请求将离开收件箱且不会得到回答，您的同事会继续等待。}}",
+            "confirm": "全部清除"
+        },
+        "rowMenu": {
+            "options": "通知选项",
+            "undo": "撤销",
+            "unfollow": "不再关注其定时任务",
+            "unfollowed": "您已不再关注 {name} 的定时任务。",
+            "mute": "静音 {name}",
+            "muted": "{name} 已静音。",
+            "settings": "通知设置"
+        },
+        "untitledSession": "未命名会话",
+        "reasons": {
+            "mine": "这次运行由您发起",
+            "participant": "您在此对话中",
+            "followed": "您关注了 {agentName} 的定时任务",
+            "allActivity": "您会收到 {agentName} 的所有活动",
+            "everything": "您会收到工作区中的每次运行",
+            "workspace": "这与您的工作区有关",
+            "mentioned": "有人提及了您"
+        },
+        "mention": {
+            "title": "{name} 提及了您",
+            "body": "在 {agent} 中 · {message}"
+        }
+    },
+    "settings": {
+        "scopeTitle": "通知我以下内容",
+        "recommended": "推荐",
+        "notificationsFor": "{name} 的通知",
+        "scopes": {
+            "everything": {
+                "label": "全部",
+                "detail": "工作区中的每次运行，无论由谁发起。"
+            },
+            "mine": {
+                "label": "我的运行和我关注的内容",
+                "detail": "我发起的运行、我参与的对话、我关注的同事。"
+            },
+            "needed": {
+                "label": "仅在需要我时",
+                "detail": "我的运行中的问题、审批和错误，以及提及我的消息。运行完成时不打扰。"
+            },
+            "nothing": {
+                "label": "不通知",
+                "detail": "我自己查看收件箱。"
+            }
+        },
+        "modes": {
+            "default": {
+                "label": "默认",
+                "yourSetting": "您的设置：“{scope}”。"
+            },
+            "everything": {
+                "label": "所有活动",
+                "hint": "每次运行，无论由谁发起。"
+            },
+            "muted": {
+                "label": "已静音",
+                "hint": "不通知。看板上仍会显示。"
+            }
+        },
+        "bell": {
+            "title": "{name} 的通知",
+            "follow": "关注其定时任务",
+            "noSchedule": "{name} 暂无定时任务",
+            "nothingScheduled": "暂无定时任务。",
+            "scheduled": "{count} 个定时任务，会像您自己的运行一样通知您。",
+            "allSettings": "所有通知设置"
+        },
+        "perCoworker": {
+            "title": "按同事",
+            "detail": "也可通过每位同事的铃铛图标设置。",
+            "add": "添加",
+            "allListed": "所有同事都已列出",
+            "empty": "所有同事都遵循上述规则。",
+            "following": "正在关注其定时任务",
+            "alreadyDefault": "{name} 已遵循您的设置",
+            "reset": "重置 {name}"
+        },
+        "channels": {
+            "title": "方式",
+            "toast": {
+                "label": "应用内弹窗",
+                "description": "{brand} 打开时，在收件箱上方弹出。"
+            },
+            "sound": {
+                "label": "声音",
+                "description": "仅当同事需要您或出现故障时。",
+                "play": "播放通知声音"
+            },
+            "email": {
+                "label": "电子邮件",
+                "description": "当您不在时需要您处理。每个事件一封邮件，每天不超过 3 封。"
+            }
+        },
+        "accountEmails": {
+            "title": "账号邮件",
+            "billing": {
+                "label": "试用与计费",
+                "description": "试用提醒、计费通知，以及 AI 账户或积分导致同事停止时的提醒。"
+            },
+            "product": {
+                "label": "产品更新",
+                "description": "新功能、使用技巧和不定期的产品资讯。"
+            }
+        },
+        "saveFailed": "无法保存您的通知设置",
+        "networkError": "网络错误",
+        "alerts": {
+            "title": "在以下情况提醒我",
+            "detail": "统计您可见的运行。",
+            "kinds": {
+                "failures": {
+                    "label": "运行失败"
+                },
+                "routine": {
+                    "label": "例行任务未成功"
+                },
+                "approvals": {
+                    "label": "审批等待中"
+                }
+            },
+            "windowNames": {
+                "1": "1 小时",
+                "24": "24 小时",
+                "168": "7 天"
+            },
+            "summary": {
+                "failures": "在 <b>{window}</b> 内 <b>{count, plural, other {# 次运行失败}}</b>，范围：<b>{scope}</b>",
+                "routine": "<b>{count, plural, other {某个例行任务连续失败 # 次}}</b>，范围：<b>{scope}</b>",
+                "approvals": "审批等待超过 <b>{wait}</b>，范围：<b>{scope}</b>"
+            },
+            "scope": {
+                "every": "所有同事",
+                "inSentence": "所有同事",
+                "many": "{count, plural, other {# 位同事}}"
+            },
+            "channel": {
+                "app": "应用内",
+                "email": "应用内和电子邮件",
+                "appInSentence": "在应用内",
+                "emailInSentence": "在应用内并通过电子邮件"
+            },
+            "estimate": "{count, plural, =0 {过去 7 天内不会触发。} other {过去 7 天内会触发 # 次。}}",
+            "rules": {
+                "add": "新建提醒",
+                "toggle": "开启或关闭此提醒",
+                "fired": "{count, plural, =0 {本周未触发} other {本周触发 # 次}}",
+                "startTitle": "先选一个",
+                "startDetail": "选一个，再调整。",
+                "use": "使用此提醒",
+                "limit": "最多可设置 {max} 个提醒。删除一个后才能再添加。"
+            },
+            "values": {
+                "failures": "{count, plural, other {# 次运行}}",
+                "routine": "{count, plural, other {某个例行任务连续失败 # 次}}",
+                "approvals": "{count, plural, =24 {1 天} =48 {2 天} other {# 小时}}"
+            },
+            "sentence": {
+                "failures": "当 <countToken></countToken> 在 <windowToken></windowToken> 内{count, plural, other {失败}}时，针对 <scopeToken></scopeToken>，<channelToken></channelToken>通知我。",
+                "routine": "当 <countToken></countToken> 时，针对 <scopeToken></scopeToken>，<channelToken></channelToken>通知我。",
+                "approvals": "当有审批等待超过 <countToken></countToken> 时，针对 <scopeToken></scopeToken>，<channelToken></channelToken>通知我。"
+            },
+            "editor": {
+                "description": "自动保存。",
+                "back": "提醒",
+                "delete": "删除提醒",
+                "confirmTitle": "删除此提醒？",
+                "confirmDescription": "之后将不再收到相关通知。"
+            },
+            "loadFailed": "无法加载您的提醒。",
+            "retry": "重试"
+        }
+    },
+    "emailPreferences": {
+        "coworkerTitle": "同事通知",
+        "email": {
+            "label": "电子邮件",
+            "description": "当您不在时，同事需要您或出现故障。每个事件一封邮件，每天不超过 3 封。"
+        },
+        "saveFailed": "无法保存偏好设置",
+        "saving": "正在保存…",
+        "saved": "所有更改已保存"
+    },
+    "notices": {
+        "slotsPaused": "您的方案现在有 {slots, plural, other {# 个 {provider} 席位}}，因此 {paused, plural, other {# 个已连接账号}}已暂停。请在“计费”中添加席位以恢复。",
+        "workspaceBack": "您的工作区已恢复。请在“设置 → 应用”中重新连接您的 {provider} 账号，以便同事再次使用。",
+        "trialEndsSoon": "您的免费 {provider} 席位将于 {endsAt, date, long} 结束，之后会成为您方案中的付费席位。如果不想保留，请在此之前于“设置 → 应用”中断开该账号。",
+        "trialEndedPlanInactive": "您的免费 {provider} 席位已结束，而您的方案未激活，因此 {account, select, none {该账号} other {{account}}} 已暂停。请在一周内于“计费”中添加席位以保留它，否则它将被断开连接。",
+        "trialEndedDeclined": "您的免费 {provider} 席位已结束且银行卡被拒，因此 {account, select, none {该账号} other {{account}}} 已暂停。请在一周内于“计费”中添加席位以保留它，否则它将被断开连接。",
+        "rateLimited": "{provider} 要求 {account, select, none {您的一个账号} other {{account}}} 放慢速度。同事将在 24 小时内不使用它，以确保账号安全。",
+        "signedOut": "{provider} 已将 {account, select, none {您的一个账号} other {{account}}} 退出登录。请在“设置 → 应用”中重新连接，以便同事再次使用。",
+        "budgetExhausted": "您本月的 {brand} 积分已用完。使用 {brand} 模型的定时运行和触发运行已暂停，同事也无法购买潜在客户、SEO 或社交数据，直到积分重置或您添加积分。",
+        "rerunCreditNotIncluded": "您的方案不含 {brand} 积分，因此同事无法在 {brand} 模型上运行，也无法购买潜在客户、SEO 或社交数据。请在 AI 提供商中让他们使用您自己的 AI，或购买 {brand} 积分。",
+        "managedCreditOut": "此工作区积分已用完。请联系 {manager} 获取更多：在此之前，定时和触发的运行已暂停，同事也无法购买潜在客户、SEO 或社交数据。",
+        "managedCreditNotGiven": "{manager} 未给此工作区任何积分，因此同事无法在 {manager} 模型上运行，也无法购买潜在客户、SEO 或社交数据。请在 AI 提供商中让他们使用您自己的 AI。",
+        "vaultLost": "{app} 已停止运行。请在 Vault 中重新连接，同事才能再次使用。",
+        "runAlertFailures": "过去 {hours, select, 1 {1 小时} 24 {24 小时} other {7 天}}内有 {count, plural, other {# 次运行}}失败{agent, select, none {} other {，涉及 {agent}}}。",
+        "runAlertRoutine": "{count, plural, =1 {{agent} 的 {routine} 失败。} other {{agent} 的 {routine} 连续失败 # 次。}}",
+        "runAlertApprovals": "{count, plural, other {有 # 个请求}}已等待超过 {hours, plural, =24 {1 天} =48 {2 天} other {# 小时}}{agent, select, none {} other {，涉及 {agent}}}。"
+    }
+}

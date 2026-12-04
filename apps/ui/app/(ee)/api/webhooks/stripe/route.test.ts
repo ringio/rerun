@@ -13,8 +13,10 @@ import { markPaymentMethodAdded } from '@/app/api/_services/getting-started.serv
 import { enforceTrialCardClaim } from '@/ee/services/trial-card.service'
 import { applyTemplateSubscription, recordTemplatePurchase, recordTemplateRenewal, refundTemplatePurchase, revokeTemplateSubscription } from '@/ee/services/template-purchase.service'
 import { recordCreditCheckoutSession, recordCreditInvoice, refundCreditPurchase } from '@/ee/services/credit-purchase.service'
+import { recordOrganizationCreditCheckoutSession, refundOrganizationCreditPurchase } from '@/ee/services/organization-credit-purchase.service'
 import { deliverLifetimeCheckout, refundLifetimePurchase } from '@/ee/services/lifetime-deal.service'
-import { applyLifetimeAddonsSubscription } from '@/ee/services/lifetime-addons.service'
+import { applyLifetimeAddonsSubscription, finishPendingLifetimeMachineChange } from '@/ee/services/lifetime-addons.service'
+import { rewardReferral } from '@/ee/services/referral.service'
 import { stripe, subscriptionOfInvoice } from '@/ee/lib/billing/stripe'
 import { signedStripeRequest, TEST_WEBHOOK_SECRET } from '@/ee/test/stripe-fake'
 import { claimStripeEvent, markStripeEventProcessed, releaseStripeEvent } from './idempotency'
@@ -51,12 +53,18 @@ vi.mock('@/ee/services/credit-purchase.service', async importOriginal => ({
     recordCreditInvoice: vi.fn(),
     refundCreditPurchase: vi.fn(),
 }))
+vi.mock('@/ee/services/organization-credit-purchase.service', async importOriginal => ({
+    isOrganizationCreditCheckoutSession: (await importOriginal<typeof import('@/ee/services/organization-credit-purchase.service')>()).isOrganizationCreditCheckoutSession,
+    recordOrganizationCreditCheckoutSession: vi.fn(),
+    refundOrganizationCreditPurchase: vi.fn(),
+}))
 vi.mock('@/ee/services/lifetime-deal.service', async importOriginal => ({
     isLifetimeCheckoutSession: (await importOriginal<typeof import('@/ee/services/lifetime-deal.service')>()).isLifetimeCheckoutSession,
     deliverLifetimeCheckout: vi.fn(),
     refundLifetimePurchase: vi.fn(),
 }))
-vi.mock('@/ee/services/lifetime-addons.service', () => ({ applyLifetimeAddonsSubscription: vi.fn() }))
+vi.mock('@/ee/services/lifetime-addons.service', () => ({ applyLifetimeAddonsSubscription: vi.fn(), finishPendingLifetimeMachineChange: vi.fn() }))
+vi.mock('@/ee/services/referral.service', () => ({ rewardReferral: vi.fn() }))
 vi.mock('./idempotency', async importOriginal => ({ ...(await importOriginal<typeof import('./idempotency')>()), claimStripeEvent: vi.fn(), markStripeEventProcessed: vi.fn(), releaseStripeEvent: vi.fn() }))
 
 const planSubscription = { id: 'sub_plan', object: 'subscription', metadata: { plan: 'base', workspace_id: '7' }, items: { data: [{ price: { id: 'price_base' } }] }, cancel_at_period_end: false }
@@ -170,6 +178,14 @@ describe('checkout.session.completed', () => {
         await deliver('checkout.session.completed', session)
         expect(recordCreditCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }))
         expect(recordTemplatePurchase).not.toHaveBeenCalled()
+        expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled()
+    })
+
+    it('adds the credit an organization bought to its reserve, and nothing to a workspace', async () => {
+        const session = { id: 'cs_2', mode: 'payment', payment_status: 'paid', metadata: { kind: 'organization_credit_purchase', organization_id: 'org_1', dollars: '100' } }
+        await deliver('checkout.session.completed', session)
+        expect(recordOrganizationCreditCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_2' }))
+        expect(recordCreditCheckoutSession).not.toHaveBeenCalled()
         expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled()
     })
 
@@ -311,6 +327,12 @@ describe('customer.subscription.*', () => {
         expect(finishPendingPlanChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_plan' }))
     })
 
+    it('finishes the lifetime machine change the bank held on an add-ons subscription', async () => {
+        await deliver('customer.subscription.pending_update_applied', lifetimeAddonsSubscription)
+        expect(finishPendingLifetimeMachineChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_addons' }))
+        expect(finishPendingPlanChange).not.toHaveBeenCalled()
+    })
+
     it('finishes nothing for an applied pending update on a template subscription', async () => {
         await deliver('customer.subscription.pending_update_applied', templateSubscription)
         expect(finishPendingPlanChange).not.toHaveBeenCalled()
@@ -318,9 +340,9 @@ describe('customer.subscription.*', () => {
 })
 
 describe('invoice.*', () => {
-    it('records a credit purchase, the renewal, reports the payment and stamps the first payment, in that order', async () => {
+    it('records a credit purchase, the renewal, reports the payment, stamps the first payment and rewards a referral, in that order', async () => {
         await deliver('invoice.paid', { id: 'in_1' })
-        const fns = [recordCreditInvoice, recordTemplateRenewal, reportPlanInvoicePaid, stampFirstPlanPayment]
+        const fns = [recordCreditInvoice, recordTemplateRenewal, reportPlanInvoicePaid, stampFirstPlanPayment, rewardReferral]
         for (const fn of fns) expect(fn).toHaveBeenCalledWith(expect.objectContaining({ id: 'in_1' }))
         const order = fns.map(fn => vi.mocked(fn).mock.invocationCallOrder[0])
         expect(order).toEqual([...order].sort((a, b) => a - b))
@@ -370,6 +392,11 @@ describe('charge.refunded', () => {
     it('takes back the Rerun credit of a refunded purchase', async () => {
         await deliver('charge.refunded', { id: 'ch_1' })
         expect(refundCreditPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'ch_1' }))
+    })
+
+    it('takes back what an organization bought from its reserve', async () => {
+        await deliver('charge.refunded', { id: 'ch_1' })
+        expect(refundOrganizationCreditPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'ch_1' }))
     })
 
     it('takes back the code of a refunded lifetime deal', async () => {

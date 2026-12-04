@@ -17,11 +17,11 @@ export type PanelSection<T extends string> = {
 export type PanelSectionBadges<T extends string> = Partial<Record<T, number | 'dot'>>
 
 export function CountPastille({ count, className }: { count: number; className?: string }) {
-    return <span className={cn('flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium leading-none text-white', className)}>{count}</span>
+    return <span className={cn('flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-medium leading-none text-white', className)}>{count}</span>
 }
 
 export function DotPastille({ className }: { className?: string }) {
-    return <span className={cn('size-2 rounded-full bg-red-500', className)} />
+    return <span className={cn('size-2 rounded-full bg-destructive', className)} />
 }
 
 /** Les sections du panneau en largeur pleine, libellé sous l'icône. Un tap ouvre le premier onglet de la section. */
@@ -57,8 +57,8 @@ export function SectionBar<T extends string>({
                     >
                         <span className="relative">
                             <section.icon className="size-4" />
-                            {!active && typeof count === 'number' && <CountPastille count={count} className="absolute -right-3 -top-1.5 ring-2 ring-background" />}
-                            {!active && count === undefined && sectionBadges.includes('dot') && <DotPastille className="absolute -right-1 -top-1 ring-2 ring-background" />}
+                            {!active && typeof count === 'number' && <CountPastille count={count} className="absolute -end-3 -top-1.5 ring-2 ring-background" />}
+                            {!active && count === undefined && sectionBadges.includes('dot') && <DotPastille className="absolute -end-1 -top-1 ring-2 ring-background" />}
                         </span>
                         <span className="max-w-full truncate">{section.label}</span>
                     </button>
@@ -86,7 +86,7 @@ export function SectionTabsHeader<T extends string>({
 }) {
     const t = useTranslations('agent.panelsShared')
     return (
-        <div className="flex shrink-0 items-center gap-1 border-b border-border pl-3 pr-2">
+        <div className="flex shrink-0 items-center gap-1 border-b border-border ps-3 pe-2">
             <div role="tablist" className="no-scrollbar flex min-w-0 flex-1 touch-pan-x items-stretch gap-4 overflow-x-auto">
                 {current.tabs.map(tab => {
                     const active = tab.id === tabId

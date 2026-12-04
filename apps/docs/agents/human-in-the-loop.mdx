@@ -3,11 +3,15 @@ title: "Human in the loop"
 description: "How a coworker asks you a question, requests an approval, collects a credential, or hands you its screen."
 ---
 
-A coworker that never checks with you is a liability. Rerun gives every coworker seven ways to hand a decision back, and one way to tell you something without stopping.
+import { Shot, Loop } from '/snippets/media.jsx'
+
+A coworker that never checks with you is a liability. Rerun gives every coworker nine ways to hand a decision back, and one way to tell you something without stopping.
 
 ## The pauses
 
 When a coworker uses any of these, it **stops its turn**. A card appears in the conversation, you answer it, and the run continues from your reply. The thread shows **Needs you** until then.
+
+<Shot src="/images/agents/human-in-the-loop/approval-card" alt="An Approval required card: Send 3 payment reminders, with the detail of each invoice and the Explain, Not now and Approve buttons" />
 
 <CardGroup cols={2}>
   <Card title="A question" icon="message-circle-question">
@@ -17,7 +21,7 @@ When a coworker uses any of these, it **stops its turn**. A card appears in the 
     **Approval required**: a list of actions it wants to take, with the detail behind each one, such as the command, the target or the diff. Click **Approve** or **Not now** per item, or **Explain** to decline with a reason the coworker reads.
   </Card>
   <Card title="An app" icon="link">
-    It found the integration it needs in the library and asks you to connect it. The card carries the setup form, and offers an account the [Vault](/vault) already holds.
+    It found the integration it needs in the library and asks you to connect it. The card carries the setup form, and offers an account the [Vault](/vault) already holds. When the coworker [has a computer](/agents/configure#its-computer) and the job can also be done in a website you have an account on (WhatsApp Web, LinkedIn), the card offers it under the app (**Or for free** when the app is a paid one, **Or** otherwise): **Use WhatsApp Web on the computer** leaves the app unconnected, and the coworker opens the site on its screen and hands you the sign-in.
   </Card>
   <Card title="A credential" icon="key">
     **Credential needed**: a masked form for an API key that no app covers. **Where to find it** links to the service's page when the coworker knows it.
@@ -26,24 +30,37 @@ When a coworker uses any of these, it **stops its turn**. A card appears in the 
     **Sign in to** an MCP server the coworker registered, so it can use its tools.
   </Card>
   <Card title="A browser takeover" icon="monitor">
-    **Your turn on the screen**: the coworker needs you in its browser, for a sign-in or a captcha. **Open browser** opens its browser on its computer for you to drive. Click **Done** when it can carry on, or **Skip**. What you sign in to stays in that coworker's browser.
+    **Your turn on the screen**: the coworker needs you in its browser, for a sign-in or a captcha. **Open browser** opens its browser on its computer for you to drive. On a phone or a tablet, type in the field under the screen, with **Tab**, **Delete** and **Return** for the keys a touch keyboard lacks. To paste a password, copy it from your password manager and press Ctrl+V (Cmd+V on a Mac) on the screen, or click **Paste**: a passkey and autofill do not reach that browser. Click **Done** when it can carry on, or **Skip**. What you sign in to stays in that coworker's browser.
   </Card>
   <Card title="A spend approval" icon="coins">
     On Rerun Cloud, before it buys [leads, SEO or social data](/agents/configure#paid-data), the coworker shows the **Estimated total** in credits and what you have left. Click **Approve once**, **Always allow**, or **Not now**. **Add credits** shows when you are short.
   </Card>
+  <Card title="A computer access" icon="shield-alert">
+    Before it runs a command, or reaches a file outside the allowed folders, on a [computer you linked](/computers), the card names the computer (`#studio-pc`), each command as written and the folder it runs in, or the paths. Click **Allow**, **Deny**, or **Always allow** the program or the folder when the card offers it.
+  </Card>
+  <Card title="A computer to link" icon="monitor">
+    When the task needs your own computer and none is [linked](/computers#link-a-computer), the coworker says why and asks you to link it. In the desktop app, check the name and click **Link this computer**; on the web, **Get the desktop app** and open the conversation there. **Not now** leaves it unlinked. The mobile app shows the request, to answer from the desktop app.
+  </Card>
+  <Card title="A request to the Rerun team" icon="megaphone">
+    On Rerun Cloud, when you ask for something Rerun cannot do yet, or run into a bug of Rerun, the coworker first says what is possible today, then drafts a request for the Rerun team: its type (**Feature**, **Bug** or **Improvement**), a title, a description and, when there is one, what you can do **Today**. Click **Send to the team**, **Edit** to change the text first, or **Not now**. Nothing leaves before you click: the team receives the text as you sent it, with your account and the conversation. The mobile app shows the same card, with the same buttons. A request you skipped can still be sent with **Review it**, on the web.
+  </Card>
 </CardGroup>
 
-A coworker asks one thing at a time, batching everything into a single card, so you are never facing three stacked cards. Closing a card without answering tells the coworker you skipped it, and it carries on from there.
+<Loop src="/images/agents/human-in-the-loop/approve-action" alt="Clicking Approve on the card: it turns into an approved receipt and the coworker carries on" caption="Approve, and the run picks up where it stopped." />
+
+A coworker asks one thing at a time, batching everything into a single card, so you are never facing three stacked cards. Closing a card without answering tells the coworker you skipped it: it is told to carry on with what you asked for, and not to take a skip as a go-ahead for anything else.
 
 **Always allow** on a spend approval switches on **Spend without asking** for that coworker: it stops asking before paid data, which lets its scheduled runs and delegated tasks spend while you are away. Turn it back off in **Settings** > **Capabilities**.
 
-Each pause comes from a [capability](/agents/configure#capabilities): **Ask you questions**, **Request approval**, **SuggestService**, **Ask for a credential**, **Improve itself** for the MCP sign-in, **Browser** for the takeover, and **Leads, SEO & social data** with **Request approval** for the spend. Turn the capability off and the coworker cannot pause that way.
+Each pause comes from a [capability](/agents/configure#capabilities): **Ask you questions**, **Request approval**, **SuggestService**, **Ask for a credential**, **Improve itself** for the MCP sign-in, **Browser** for the takeover, **Use linked computers** for a computer access or a computer to link, and **Leads, data & media** with **Request approval** for the spend. Turn the capability off and the coworker cannot pause that way. The request to the Rerun team is not a capability: every coworker and the Chief of Staff have it on Rerun Cloud, and a self-hosted install, with no team at the other end, never shows it.
 
 ## The secret guarantee
 
 When a coworker needs an API key, it never asks for it in the chat. It opens a masked form, and the value goes straight into the coworker's variables, on your workspace's machine. It is never sent to the model.
 
-The coworker learns which variable name was filled and nothing else. It then references it as `${VARIABLE_NAME}` in an app config or a command, and the value resolves on the machine at run time.
+The [Chief of Staff](/chief-of-staff)'s form can send the value to the [Vault](/vault) instead, when you ask it to keep a key there: the value goes straight to the Vault entry, with your rights, and the Chief of Staff only learns which entry holds it.
+
+The coworker learns which variable name was filled and nothing else. It then references it as `${VARIABLE_NAME}` in an app config or a command, and the value resolves on the machine at run time. In every later conversation it still sees the names of its variables, its own and those of the [Vault](/vault) secrets lent to it, so it only opens the form for a key it does not hold yet.
 
 <Warning>
   Never paste a secret into the chat itself. The conversation is stored and sent to the model. A coworker that asks you to is doing it wrong: use the masked form.
@@ -57,9 +74,21 @@ A notification is one of these kinds: `info`, something to look at, sent by the 
 
 Everything waiting for you is collected in the coworker's **Threads**, under **Needs you**, and in the workspace inbox.
 
-A question, an approval or a credential can be answered from the inbox without opening the conversation. Click the update, or its line in the inbox: the card shows what the coworker wrote around its request and the same form as the chat. When a long message pushes the form out of sight, a pill at the bottom of the card says what is waiting: click it to scroll down to the form. Once you answer, it shows what was sent to the coworker and folds back. **Open conversation** takes you to the whole thread, and the arrow at the top of the card brings you back to the inbox's list where you left it. A [skill proposal](/agents/skills#skill-proposals) waiting on you shows in the same card: click **Remember** or **No** there. The other pauses (an app to connect, an MCP sign-in, a browser takeover, a spend) are answered in the conversation.
+## Mentions from a teammate
+
+In the conversation of a coworker, type `@` and pick a teammate under **People** to call them in. The message goes to the coworker as usual: it reads the mention as text and starts nothing more. The teammate gets **Alice mentioned you** (your name) in their inbox, under **Needs you**, with the start of your message, and a push on their phone. Opening it takes them to the conversation, on your message. Under your message, a line says who was notified.
+
+Only the teammates who can see the coworker's [Box](/concepts) can be mentioned. The others stay in the list, greyed out with a lock and **Can't see** the Box: mentioning them would reach nobody. The mention leaves their inbox once they open the conversation.
+
+The double check at the top of the inbox opens a menu. **Mark notifications as read** takes off what only informs you: finished runs, errors, heads-ups and the mentions from a teammate. The requests under **Needs you** stay until you answer them or mark their own line as read. **Clear all**, offered when requests are waiting, empties the inbox after a confirmation: the requests leave it without an answer, and your coworkers keep waiting on them.
+
+A question, an approval or a credential can be answered from the inbox without opening the conversation. Click the update, or its line in the inbox: the card shows what the coworker wrote around its request and the same form as the chat. When a long message pushes the form out of sight, a pill at the bottom of the card says what is waiting: click it to scroll down to the form. Once you answer, it shows what was sent to the coworker and folds back. **Open conversation** takes you to the whole thread, and the arrow at the top of the card brings you back to the inbox's list where you left it. A [skill proposal](/agents/skills#skill-proposals) waiting on you shows in the same card: click **Remember** or **No** there. The other pauses (an app to connect, an MCP sign-in, a browser takeover, a spend) are answered in the conversation: the card says so, with a button named after what it needs (**Sign in to Notion**, **App to connect**) that opens it.
+
+**Quick reply**, at the right of the open inbox's footer (beside **5 need you**, in the board's corner as in the [Classic view](/concepts#classic-view)), goes through every request waiting on you in the same card, one after the other, from one coworker to the next. It shows when at least one of them is a question, an approval or a credential you can answer there. Each shows the coworker, its Box and what it wrote, with a counter (**2 / 5**) at the top. Once you answer, what was sent shows for a second and the next request slides in. **Skip** moves on and sends nothing: the request stays under **Needs you** and the coworker keeps waiting (the form's own **Skip**, which would tell the coworker, is not offered there, and a question can only be sent once it has an answer). **Open conversation** takes you to the whole thread. A request answered meanwhile somewhere else, in another tab or by a teammate, is passed over without sending anything twice. At the end, **You're all caught up**, or **Pass done** with the requests you skipped, and those that arrived during the pass, under **Still waiting on you**: click one to open its conversation, or **Go through skipped** to take them again. From the keyboard, a digit picks an option (on an approval, **1** approves and **2** declines), **Enter** sends once an answer is picked or written, and **S** skips; the keys you type in a field stay yours.
 
 In the coworker's **General**, a thread that waits on you shows **Needs you** on its line. When it waits on a question, an approval, a credential or a skill proposal, click the line and it opens into the same card, right there: answer it, click the line again to fold it, or click **Open conversation** to go to the thread. Once you answer, the line folds back without its badge. A thread that needs you for anything else, an update to read for instance, opens in its tab as before.
+
+Your [Chief of Staff](/chief-of-staff#answer-your-inbox) can also answer them for you: ask it to clear your inbox, or tell it what to say. It answers questions, approvals and skill proposals in your name, the way the inbox does, and the coworker picks up from there.
 
 ## Choose what reaches you
 
@@ -71,22 +100,41 @@ Open the workspace menu and click **Notifications**. The settings are yours, not
 | --- | --- |
 | **Everything** | Every run in the workspace, whoever started it |
 | **My runs and what I follow** | Runs you start, conversations you are in, coworkers you follow. Recommended, and the default |
-| **Only when I am needed** | Questions, approvals and errors in your runs. A finished run stays quiet |
+| **Only when I am needed** | Questions, approvals and errors in your runs, and mentions. A finished run stays quiet, and out of your inbox and the count on the app icon |
 | **Nothing** | You check the inbox yourself |
 
-**Per coworker** overrides that rule for one coworker: **Default** follows your setting, **All activity** sends you every run of it, **Muted** sends nothing (the board still shows it). Set it here with **Add**, or from the bell on the coworker card, which also offers **Follow its scheduled tasks** so they reach you like your own runs. A single scheduled task or trigger has its own **Notify me** switch in its editor.
+**Per coworker** overrides that rule for one coworker: **Default** follows your setting, **All activity** sends you every run of it, **Muted** sends nothing (the board still shows it). A teammate's mention reaches you even from a muted coworker: only **Nothing** keeps it quiet, and it still waits in your inbox. Set it here with **Add**, or from the bell on the coworker card, which also offers **Follow its scheduled tasks** so they reach you like your own runs. A single scheduled task or trigger has its own **Notify me** switch in its editor.
+
+A coworker called for you, by the Chief of Staff or by a coworker you asked, even several calls down, counts as one of your runs when it stops on you: its question or its approval reaches you whether you follow it or not, and you answer it in the conversation the call opened. The end of its run goes to whoever follows that coworker, as for any run nobody started from a message.
 
 **How** picks the channels:
 
 - **Toast in the app**: pops up above your inbox while Rerun is open.
-- **Sound**: only when a coworker needs you or something breaks.
-- **Email**: when a coworker needs you while you are away, one email per incident, never one per run. Coworker notification emails are paused for now: the setting is kept, and everything still arrives in the app.
+- **Browser notifications**: once you allow notifications in your browser, a question, an approval, an error and whatever else your rule lets through show as a system notification, even with every Rerun tab closed. Click it to open the conversation. While a Rerun tab of that workspace is on screen, the toast shows instead (Safari shows both). They work in Chrome, Edge and Firefox while the browser runs (on Android even with it closed), and in Safari on a Mac. On an iPhone or iPad, add Rerun to your Home Screen from Safari's Share menu first, then allow notifications from it. They follow the same limits as the phone app's push notifications. Signing out of Rerun stops them in that browser.
+- **Sound**: only when a coworker needs you, a teammate mentions you, or something breaks.
+- **Email**: when a coworker asks a question, needs an approval or an app, or breaks while you are away. A mention is never emailed. Off until you turn it on. One email per incident, never more than 3 a day. A run that goes well is never emailed.
 
-**Account emails** turns **Trial & billing** and **Product updates** on or off.
+### Alerts
 
-The [desktop app](/desktop-app) shows notifications from your system, and the [iPhone app](/iphone-app) sends push notifications.
+The **Alerts** tab tells you when things pile up rather than at each event: runs that keep failing, a routine that does not succeed, requests left waiting. Each alert is yours, in the workspace you set it in, and counts only the coworkers of the [Boxes](/concepts) you can see. The Chief of Staff is not counted.
 
-When the workspace's Rerun credits for the month are used up, scheduled and triggered runs on Rerun models pause, and you get one notice instead of one per failure.
+Click **New alert** and pick one of three kinds, or one of the suggestions when you have none yet. The alert opens as a sentence: click a value to change it. Changes are saved as you go. You can set up to 20 alerts per workspace.
+
+| Alert | Values | When it goes off |
+| --- | --- | --- |
+| **Runs fail** | 1, 2, 3, 5, 10 or 20 failed runs, within 1 hour, 24 hours or 7 days | When the failed runs within that time reach the number. Then it stays quiet for that same time, so a coworker failing all afternoon is one alert, not one per run |
+| **A routine does not succeed** | It fails once, or 2 or 3 times in a row | When one [scheduled task or trigger](/agents/automations) reaches that many failures in a row. A run that works, a silent success of a script included, starts the count again |
+| **Approvals wait** | More than 1, 2, 4 or 8 hours, 1 day or 2 days | When a question or an approval is still unanswered after that long. Checked every 15 minutes; each request is told about once, and the requests late at the same time come in one alert |
+
+**For** picks **Every coworker** or the ones you tick. The last value picks **in the app** (a toast, the browser notification and the push of your phone) or **in the app and by email**. An alert's email counts in the same 3 emails a day as the others, and its unsubscribe link takes the email off every alert you set; they keep showing in the app.
+
+Under the sentence, **Would have gone off N times in the last 7 days** replays the alert on your coworkers' last week. In the list, each alert says how many times it **Went off this week**, and its switch turns it off without deleting it. The bin at the top of an alert deletes it, after a confirmation. Clicking an alert that went off opens the last failure or the oldest request it is about.
+
+**Account emails** turns **Trial & billing** and **Product updates** on or off. **Trial & billing** includes the alerts sent to admins when something stops coworkers: an AI account that is signed out or a key its provider refuses (one email per account, until it works again), an app or MCP server of the [Vault](/vault#when-a-connection-stops-working) that stopped working (one email per entry, until it works again), Rerun credits that run out, and the disk of the machine once it is 80% full, then 95% full (one email each time the disk crosses the line). They are sent even when **Email** is off. A declined payment is always emailed to admins.
+
+The [desktop app](/desktop-app) shows notifications from your system, and the [iPhone and Android app](/iphone-app) sends push notifications. An approval, a spend or a question can be [answered from the push](/iphone-app#what-you-can-do) without opening the app.
+
+When the workspace's Rerun credits for the month are used up, scheduled and triggered runs on Rerun models pause, and you get one notice instead of one per failure. On a plan that includes no Rerun credit, the notice says so and points to AI providers, or to buying Rerun credits, instead.
 
 ## While you are away
 
@@ -96,4 +144,4 @@ The run waits, the notification goes out, and the coworker resumes from your ans
 
 ## Reading it back
 
-A paused run shows up in [`list_runs`](/api/tools/runs#list_runs) like any other, and `output` carries the coworker's last message. The card itself is answered in the app: there is no API tool for approving on someone's behalf.
+A paused run shows up in [`list_runs`](/api/tools/runs#list_runs) like any other, and `output` carries the coworker's last message. The card itself is answered in the app, by you or by your [Chief of Staff](/chief-of-staff#answer-your-inbox) in your name, or by an AI assistant on your own API key with [`answer_card`](/api/tools/conversations#answer_card). Credentials, sign-ins, a browser takeover and computer access stay with you, in the app.

@@ -7,6 +7,7 @@ import { dispatchHubTool } from '@/app/api/_services/services.service'
 import { dispatchTeamHubTool } from '@/app/api/_services/team-hub.service'
 import { authenticateEngineToken } from '@/app/api/_services/workspace-engine.service'
 import { mintForemanHubToken } from '@/lib/foreman/hub-token'
+import { dispatchInboxTool } from '@/lib/foreman/inbox-tools'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 
 import { POST } from './route'
@@ -20,6 +21,7 @@ vi.mock('@/app/api/_auth/ownership', () => ({ workspaceFounderUserId: vi.fn().mo
 vi.mock('@/lib/foreman/onboarding-tools', () => ({ dispatchWorkspaceOnboardingTool: vi.fn() }))
 vi.mock('@/lib/foreman/search-docs', () => ({ searchDocs: vi.fn() }))
 vi.mock('@/lib/foreman/box-tools', () => ({ dispatchBoxTool: vi.fn() }))
+vi.mock('@/lib/foreman/inbox-tools', () => ({ dispatchInboxTool: vi.fn() }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn().mockReturnValue({}) }))
 vi.mock('@/supabase/supabase-helpers', () => ({ selectMaybeSingle: vi.fn() }))
 
@@ -90,7 +92,7 @@ describe('POST /api/hub', () => {
         const response = await POST(hubRequest({ agent: 'engine-agent', body: { tool: 'search_services', args: { query: 'gmail' } } }))
 
         expect(response.status).toBe(200)
-        expect(dispatchHubTool).toHaveBeenCalledWith('agent-1', 'search_services', { query: 'gmail' }, WORKSPACE_ID)
+        expect(dispatchHubTool).toHaveBeenCalledWith('agent-1', 'search_services', { query: 'gmail' }, WORKSPACE_ID, { kind: 'workspace', workspaceId: WORKSPACE_ID })
         expect(dispatchAccountTool).not.toHaveBeenCalled()
     })
 
@@ -101,7 +103,7 @@ describe('POST /api/hub', () => {
         const response = await POST(hubRequest({ agent: 'engine-agent', body: { tool: 'team_status', args: {} } }))
 
         expect(response.status).toBe(200)
-        expect(dispatchTeamHubTool).toHaveBeenCalledWith('agent-1', WORKSPACE_ID, 'team_status', {})
+        expect(dispatchTeamHubTool).toHaveBeenCalledWith('agent-1', WORKSPACE_ID, 'team_status', {}, { kind: 'workspace', workspaceId: WORKSPACE_ID })
         expect(dispatchHubTool).not.toHaveBeenCalled()
         expect(dispatchAccountTool).not.toHaveBeenCalled()
     })
@@ -174,6 +176,43 @@ describe('POST /api/hub', () => {
         expect(dispatchAccountTool).toHaveBeenCalledWith({ kind: 'workspace', workspaceId: WORKSPACE_ID }, 'list_agents', {}, { actorUserId: null })
     })
 
+    // Its own coworker tools reach a routine or a webhook run, which carries no token, as the
+    // workspace: nothing else does once the token is required.
+    it('runs the foreman’s own coworker tools without a token, as the workspace, and nothing else', async () => {
+        vi.stubEnv('FOREMAN_HUB_TOKEN_REQUIRED', '')
+        vi.mocked(dispatchTeamHubTool).mockResolvedValue({ agents: [] })
+
+        const install = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, body: { tool: 'service_install', args: { slug: 'gmail' } } }))
+        expect(install.status).toBe(200)
+        expect(dispatchHubTool).toHaveBeenCalledWith(FOREMAN_AGENT_ID, 'service_install', { slug: 'gmail' }, WORKSPACE_ID, { kind: 'workspace', workspaceId: WORKSPACE_ID })
+
+        const team = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, body: { tool: 'team_status', args: {} } }))
+        expect(team.status).toBe(200)
+        expect(dispatchTeamHubTool).toHaveBeenCalledWith(FOREMAN_AGENT_ID, WORKSPACE_ID, 'team_status', {}, { kind: 'workspace', workspaceId: WORKSPACE_ID })
+
+        vi.clearAllMocks()
+        for (const tool of ['list_agents', 'delete_agent']) {
+            const refused = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, body: { tool, args: {} } }))
+            expect(refused.status).toBe(403)
+        }
+        expect(dispatchHubTool).not.toHaveBeenCalled()
+        expect(dispatchTeamHubTool).not.toHaveBeenCalled()
+        expect(dispatchAccountTool).not.toHaveBeenCalled()
+    })
+
+    it('runs the foreman’s own coworker tools with the access of the member its token names', async () => {
+        vi.mocked(selectMaybeSingle).mockResolvedValue({ data: { role: 'member', box_scope: 'assigned' }, error: null })
+        vi.mocked(dispatchTeamHubTool).mockResolvedValue({ runs: [] })
+        const token = mintForemanHubToken(WORKSPACE_ID, 'user-7')
+        const member = { kind: 'user', userId: 'user-7', workspaceId: WORKSPACE_ID, role: 'member', boxScope: 'assigned' }
+
+        expect((await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: token, body: { tool: 'service_install', args: { slug: 'gmail' } } }))).status).toBe(200)
+        expect(dispatchHubTool).toHaveBeenCalledWith(FOREMAN_AGENT_ID, 'service_install', { slug: 'gmail' }, WORKSPACE_ID, member)
+
+        expect((await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: token, body: { tool: 'team_list_runs', args: { agentId: 'a1' } } }))).status).toBe(200)
+        expect(dispatchTeamHubTool).toHaveBeenCalledWith(FOREMAN_AGENT_ID, WORKSPACE_ID, 'team_list_runs', { agentId: 'a1' }, member)
+    })
+
     it('runs a member’s foreman turn with that member’s access, not the workspace’s', async () => {
         vi.mocked(selectMaybeSingle).mockResolvedValue({ data: { role: 'member', box_scope: 'assigned' }, error: null })
 
@@ -192,5 +231,29 @@ describe('POST /api/hub', () => {
 
         expect(response.status).toBe(403)
         expect(dispatchAccountTool).not.toHaveBeenCalled()
+    })
+    it('lets a check-in read the workspace and refuses every tool that writes, with a 403', async () => {
+        const token = mintForemanHubToken(WORKSPACE_ID, null, Date.now(), 'read')
+
+        const read = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: token, body: { tool: 'list_agents', args: {} } }))
+        expect(read.status).toBe(200)
+        expect(dispatchAccountTool).toHaveBeenCalledTimes(1)
+
+        for (const tool of ['create_agent', 'delete_agent', 'send_message', 'run_schedule_now', 'upsert_schedule', 'coworker_db_execute', 'set_name', 'create_boxes', 'install_template', 'answer_card']) {
+            const write = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: token, body: { tool, args: {} } }))
+            expect(write.status).toBe(403)
+        }
+        expect(dispatchAccountTool).toHaveBeenCalledTimes(1)
+        expect(dispatchInboxTool).not.toHaveBeenCalled()
+    })
+
+    it('lets a check-in read what waits on the user, without answering it', async () => {
+        vi.mocked(dispatchInboxTool).mockResolvedValue({ cards: [] })
+        const token = mintForemanHubToken(WORKSPACE_ID, null, Date.now(), 'read')
+
+        const read = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: token, body: { tool: 'list_pending_cards', args: {} } }))
+
+        expect(read.status).toBe(200)
+        expect(dispatchInboxTool).toHaveBeenCalledWith({ kind: 'workspace', workspaceId: WORKSPACE_ID }, 'list_pending_cards', {})
     })
 })

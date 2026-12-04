@@ -1,0 +1,208 @@
+{
+    "metaTitle": "Coworkers de IA de marca blanca para agencias",
+    "metaDescription": "Vende Coworkers de IA con tu marca: tu URL, tus colores y tu logo. Créalos una vez y gestiona a todos tus clientes desde un solo lugar.",
+    "hero": {
+        "lead": "Vende <keep><chip>Coworkers</chip> de IA</keep>",
+        "tail": "Con tu propia marca.",
+        "first": "Una app de IA lista para usar para tus clientes, con tu URL, tus colores y tu logo.",
+        "second": "Gestiona a todos tus clientes desde un solo lugar, en la web y en el móvil.",
+        "sound": "Ver con sonido",
+        "mute": "Silenciar",
+        "productHuntAlt": "Rerun White Label - Vende coworkers de IA a tus clientes, con tu propia marca | Product Hunt"
+    },
+    "partner": "Hazte partner",
+    "perks": {
+        "title": "Listo para usar. <fade>Servido en bandeja.</fade>",
+        "lead": "Dales a tus clientes una app de IA sencilla que funciona desde el primer día, y gestiónalos a todos desde un solo lugar, con tu marca.",
+        "items": {
+            "plug": {
+                "title": "Listo para usar",
+                "line": "Tus clientes inician sesión y sus Coworkers ya están ahí. Nada que instalar, nada que configurar."
+            },
+            "onePlace": {
+                "title": "Todos tus clientes en un solo lugar",
+                "line": "Pasa de un cliente a otro y mira quién espera a quién, desde una sola cuenta."
+            },
+            "brand": {
+                "title": "Tu marca, no la nuestra",
+                "line": "Tu URL, tus colores y tu logo. Tus clientes nunca ven Rerun."
+            },
+            "mobile": {
+                "title": "Una app móvil a tu nombre",
+                "line": "Tus clientes siguen a sus Coworkers y les responden desde el móvil, en tu app."
+            },
+            "library": {
+                "title": "Tu biblioteca: arrastra y suelta",
+                "line": "Crea un Coworker una vez y suéltalo en cualquier cliente que pida el mismo trabajo."
+            },
+            "simple": {
+                "title": "Sencillo para tus clientes",
+                "line": "Un chat y un board. Ellos piden, sus Coworkers hacen el trabajo, sin formación previa."
+            }
+        }
+    },
+    "compare": {
+        "before": {
+            "title": "Antes",
+            "agents": "Agentes a medida con Hermes, rehechos desde cero para cada cliente",
+            "servers": "Scripts, servidores y claves que mantener",
+            "unused": "Una herramienta que tus clientes no abren"
+        },
+        "after": {
+            "title": "Con Rerun en marca blanca",
+            "library": "Una biblioteca de Coworkers, lista para cualquier cliente",
+            "cloud": "Nada que alojar: funciona en la nube, 24/7",
+            "app": "Una app sencilla que tus clientes usan, en la web y en el móvil"
+        }
+    },
+    "jobs": {
+        "title": "Crea cada <chip>Coworker</chip> <end>una sola vez.</end>",
+        "lead": "Tus clientes piden siempre los mismos trabajos. Crea cada Coworker una vez, luego arrástralo y suéltalo en cualquier cliente."
+    },
+    "clients": {
+        "title": "Cada <chip>Coworker</chip> trabaja para un solo cliente.",
+        "items": {
+            "workspace": {
+                "title": "Su propio workspace",
+                "line": "Su board, sus archivos y sus datos, separados de los demás clientes."
+            },
+            "memory": {
+                "title": "Su propia memoria",
+                "line": "Cada Coworker recuerda a este cliente: su clientela, su tono, lo que no debe repetir."
+            },
+            "skills": {
+                "title": "Tu método",
+                "line": "Escríbelo una vez como skill e instálalo para cada cliente."
+            },
+            "apps": {
+                "title": "Sus propias apps",
+                "line": "Las herramientas del cliente, conectadas con sus cuentas, nunca con las tuyas."
+            }
+        }
+    },
+    "everywhere": {
+        "title": "Tu marca, en cada pantalla.",
+        "lead": "Tu URL, tus colores y tu logo, en la web y en una app móvil a tu nombre. Sus Coworkers trabajan 24/7 en la nube, sin que tengas que gestionar servidores.",
+        "local": "¿Prefieres tenerlo en tus propios servidores? Rerun es open source. <link>Alójalo tú mismo</link>"
+    },
+    "plan": {
+        "model": {
+            "title": "Con la IA de tus clientes, o la tuya",
+            "body": "Conecta el plan de <chatgpt>ChatGPT</chatgpt>, <claude>Claude</claude> u <opencode>OpenCode</opencode> del cliente, tus claves de API o crédito de Rerun que compras y repartes."
+        },
+        "team": {
+            "title": "Tu equipo y el suyo",
+            "body": "Invita a cada cliente y a todo su equipo a su workspace, gratis."
+        },
+        "runs": {
+            "title": "Trabajo recurrente, ingresos recurrentes",
+            "body": "Cada mañana, cada lunes o cuando una app lo llame."
+        }
+    },
+    "tools": {
+        "title": "Los <chip>Coworkers</chip> trabajan con las herramientas de tus clientes, <even>incluso las internas.</even>",
+        "count": "Más de {count, number} integraciones, <own>y sus propias herramientas por MCP o API.</own>"
+    },
+    "steps": {
+        "title": "Listo para usar, <br></br>en tres pasos.",
+        "items": {
+            "connect": {
+                "title": "Conecta la IA del cliente",
+                "body": "Su cuenta de Claude o ChatGPT, con un solo inicio de sesión. O tu clave, o crédito de Rerun que compras y le das."
+            },
+            "hire": {
+                "title": "Añade tus Coworkers",
+                "body": "Elígelos de tu biblioteca o entre los ya hechos, y responde a sus preguntas para este cliente."
+            },
+            "run": {
+                "title": "Factura cada mes",
+                "body": "Programado, con un disparador o a demanda: el trabajo por el que te paga tu cliente."
+            }
+        }
+    },
+    "download": {
+        "title": "Pruébalo antes de venderlo",
+        "lead": "Descarga Rerun y pon a tus primeros Coworkers a trabajar para tu propia agencia. Cuando den resultados, ponles tu marca."
+    },
+    "faq": {
+        "sub": "Todo lo que las agencias preguntan antes de vender su primer Coworker. Si tu pregunta no está, los fundadores están justo debajo.",
+        "items": {
+            "what": {
+                "question": "¿Qué es la marca blanca de Rerun?",
+                "answer": "Una versión de Rerun lista para usar con tu marca: tu URL, tus colores, tu logo y una app móvil a tu nombre. Se la das a tus clientes y los gestionas a todos desde un solo lugar."
+            },
+            "who": {
+                "question": "¿Para quién es?",
+                "answer": "Para agencias, consultores y freelances que quieren vender Coworkers de IA a sus clientes como servicio: prospección, soporte, redes sociales, facturación o selección."
+            },
+            "custom": {
+                "question": "¿En qué se diferencia de crear agentes a medida?",
+                "answer": "Con Hermes o código a medida, cada cliente nuevo significa empezar de cero, y luego alojar y arreglar lo que construiste. Aquí creas un Coworker una vez, lo sueltas en cualquier cliente, y Rerun se encarga de que funcione."
+            },
+            "start": {
+                "question": "¿Cómo empiezo?",
+                "answer": "Elige cuántos workspaces de clientes necesitas, de 5 a 60, y suscríbete: tu organización se abre al instante, lista para tu marca y tu primer cliente. Por encima de 60, reserva una llamada con los fundadores."
+            },
+            "brand": {
+                "question": "¿Puedo usar mi propio dominio, colores y logo?",
+                "answer": "Sí. Tus clientes abren la app en una dirección tuya, como app.tuagencia.com, con tus colores y tu logo. Nunca ven Rerun."
+            },
+            "reuse": {
+                "question": "¿Puedo reutilizar un Coworker con varios clientes?",
+                "answer": "Sí. Créalo una vez con sus skills y sus apps, guárdalo en tu biblioteca, y arrástralo al workspace de cualquier cliente."
+            },
+            "mobile": {
+                "question": "¿Mis clientes tienen una app móvil?",
+                "answer": "Sí. Siguen a sus Coworkers y les responden desde una app móvil a tu nombre y con tu logo."
+            },
+            "manage": {
+                "question": "¿Puedo gestionar a todos mis clientes desde un solo lugar?",
+                "answer": "Sí. Cada cliente tiene su propio workspace, con sus Coworkers, su memoria, sus archivos y sus apps, y pasas de uno a otro desde una sola cuenta."
+            },
+            "team": {
+                "question": "¿Mis clientes pueden invitar a su equipo?",
+                "answer": "Sí, a todos los compañeros que quieran, sin coste adicional. Cualquiera de su equipo puede responder a un Coworker que espera."
+            },
+            "bill": {
+                "question": "¿Cómo facturo a mis clientes?",
+                "answer": "Tú pones el precio y facturas a tus clientes. Rerun te factura a ti, nunca a ellos."
+            },
+            "cost": {
+                "question": "¿Cuánto cuesta la marca blanca?",
+                "answer": "Depende de cuántos clientes gestiones con ella. Reserva una llamada con los fundadores y te daremos un precio."
+            },
+            "ai": {
+                "question": "¿Quién paga la IA?",
+                "answer": "Cada workspace funciona con la IA que elijas: el plan de ChatGPT o Claude del cliente, tus claves de API o crédito de Rerun. Compras ese crédito una sola vez, sin suscripción, y tú mismo lo repartes entre tus workspaces. El precio de la marca blanca no incluye crédito."
+            }
+        }
+    },
+    "pricing": {
+        "title": "Precio por workspace de cliente.",
+        "lead": "Cuantos más clientes gestionas, menos cuesta cada uno. Elige tu número y empieza: tu organización se abre en cuanto te suscribes.",
+        "costAnswer": "Un precio por workspace de cliente, facturado cada mes, desde {min} workspaces: {start} cada uno con {min}, {firstStep} menos por cada workspace que añades hasta {breakPrice} con {breakAt}, y después {secondStep} menos por cada uno más, hasta {floor} desde {floorFrom}. Cada workspace paga el precio de la cantidad alcanzada: {exampleCount} workspaces cuestan {examplePrice} cada uno, {exampleTotal} al mes.",
+        "card": {
+            "title": "Marca blanca",
+            "line": "Rerun con tu marca, un workspace para cada uno de tus clientes.",
+            "workspaces": "Workspaces de clientes",
+            "rule": "Cada workspace que añades baja el precio de todos: {firstStep} menos hasta {breakAt} workspaces, luego {secondStep} menos, nunca por debajo de {floor}.",
+            "valueText": "{count, plural, one {# workspace de cliente} other {# workspaces de clientes}}",
+            "valueTextAtLeast": "{count, plural, one {#+ workspace de cliente} other {#+ workspaces de clientes}}",
+            "perWorkspace": "Por workspace de cliente",
+            "save": "Ahorra {percent}",
+            "perMonth": "/mes",
+            "total": "<total></total> al mes por {count, plural, one {# workspace} other {# workspaces}}",
+            "totalAtLeast": "<total></total> al mes por {count, plural, one {# workspace} other {# workspaces}}, luego {price} por cada uno más",
+            "start": "Empezar",
+            "included": {
+                "label": "Lo que incluye",
+                "brand": "<b>Tu URL, colores y logo</b>: tus clientes nunca ven Rerun",
+                "mobile": "Una <b>app móvil con tu nombre</b>",
+                "library": "<b>Una biblioteca de Coworkers</b>, lista para cualquier cliente",
+                "clients": "<b>Cada cliente</b> gestionado desde un solo lugar"
+            },
+            "talk": "Habla con el equipo",
+            "orTalk": "O reserva una llamada corta con los fundadores"
+        }
+    }
+}

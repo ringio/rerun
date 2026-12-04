@@ -17,9 +17,10 @@ const { sent, stream, prep, curator, recalls } = vi.hoisted(() => ({
         modelError: null as Error | null,
         toolsGate: null as Promise<void> | null,
         closeError: null as Error | null,
+        onContext: null as ((ctx: { abortSignal?: AbortSignal }) => void) | null,
         callTargets: [] as string[],
         // The MCP tools of the run and, when it holds them back, the catalog `buildTools` hands the loop.
-        mcp: null as { tools: Record<string, unknown>; heldBackMcp?: unknown } | null,
+        mcp: null as { tools: Record<string, unknown>; heldBackMcp?: unknown; heldBackTools?: unknown } | null,
     },
     curator: { calls: [] as unknown[][] },
     recalls: [] as string[],
@@ -55,13 +56,15 @@ vi.mock('../tools/registry.js', async () => {
     const { z } = await import('zod')
     const hitl = () => tool({ description: 'hitl', inputSchema: z.record(z.string(), z.unknown()), execute: async () => ({ status: 'delivered' }) })
     return {
-        buildTools: async (ctx: { callTargets?: Array<{ id: string }> }) => {
+        buildTools: async (ctx: { callTargets?: Array<{ id: string }>; abortSignal?: AbortSignal }) => {
+            prep.onContext?.(ctx)
             prep.callTargets = (ctx.callTargets ?? []).map(a => a.id)
             if (prep.toolsGate) await prep.toolsGate
             if (prep.toolsError) throw prep.toolsError
             return {
-                tools: { ask_user: hitl(), request_approval: hitl(), suggest_service: hitl(), request_secret: hitl(), mcp__rerun__ask_user: hitl(), ...prep.mcp?.tools },
+                tools: { ask_user: hitl(), request_approval: hitl(), suggest_service: hitl(), request_secret: hitl(), request_computer_link: hitl(), mcp__rerun__ask_user: hitl(), ...prep.mcp?.tools },
                 heldBackMcp: prep.mcp?.heldBackMcp,
+                heldBackTools: prep.mcp?.heldBackTools,
                 close: async () => {},
             }
         },
@@ -124,9 +127,11 @@ const { insertAgentIndex } = await import('../db/repos/agents.js')
 const { createConnection } = await import('../connections/store.js')
 const { isCredentialRejected, recordCredentialRejected } = await import('../connections/credential-rejections.js')
 const { armPlanLimitLatch, isPlanLimitLatched } = await import('../connections/plan-limits.js')
-const { dynamicTool, jsonSchema } = await import('ai')
+const { dynamicTool, jsonSchema, tool } = await import('ai')
+const { z } = await import('zod')
 const { MCP_CALL_TOOL, MCP_SEARCH_TOOL, mcpSearchTool, mcpToolCatalog } = await import('../tools/mcp-search.js')
 const { mcpCallTool } = await import('../tools/mcp-wire.js')
+const { TOOL_CALL_TOOL, TOOL_SEARCH_TOOL, heldGroup, toolCallTool, toolSearchTool } = await import('../tools/tool-search.js')
 
 const id = 'pathsagent'
 const quietId = 'quietagent'
@@ -193,10 +198,32 @@ describe('run loop paths', () => {
         prep.modelError = null
         prep.toolsGate = null
         prep.closeError = null
+        prep.onContext = null
         prep.mcp = null
         curator.calls = []
         recalls.length = 0
         clearBudgetLatch()
+    })
+
+    describe('a run another coworker started', () => {
+        const lastUserTurn = (call: Record<string, unknown>) => JSON.stringify((call.prompt as Array<{ role: string }>).filter(m => m.role === 'user').at(-1))
+
+        it('shows the model who called it, stored with the turn as context', async () => {
+            stream.parts = textTurn('Done.')
+            const { sessionId } = await run('Execute row 1', { agentId: quietId, trigger: { source: 'chat', calledBy: { id: 'agent-a', name: 'executive_assistant', waiting: false, chain: ['agent-a'], reply: false } } })
+
+            expect(lastUserTurn(stream.calls[0])).toContain('<called_by>')
+            expect(lastUserTurn(stream.calls[0])).toContain('executive_assistant (id: agent-a)')
+            const parts = JSON.parse((await listMessages(quietId, sessionId)).find(m => m.role === 'user')!.contentJson) as Array<{ text: string; providerOptions?: { rerun?: { context?: boolean } } }>
+            expect(parts[0].text).toBe('Execute row 1')
+            expect(parts.find(part => part.text.includes('<called_by>'))?.providerOptions?.rerun?.context).toBe(true)
+        })
+
+        it('leaves a turn of the user without it', async () => {
+            stream.parts = textTurn('Done.')
+            await run('Execute row 1', { agentId: quietId, trigger: { source: 'chat' } })
+            expect(lastUserTurn(stream.calls[0])).not.toContain('called_by')
+        })
     })
 
     describe('MCP tools held back', () => {
@@ -326,6 +353,129 @@ describe('run loop paths', () => {
         })
     })
 
+    describe('own tools held back', () => {
+        type ToolPart = { type: string; toolName: string; input?: unknown; output?: unknown }
+        const ran: Array<{ tool: string; args: unknown }> = []
+        const sentTools = (call: Record<string, unknown>) => (call.tools as Array<{ name: string }>).map(t => t.name)
+        const isToolPart = (part: { type: string }) => part.type === 'tool-call' || part.type === 'tool-result'
+        const shownCalls = (call: Record<string, unknown>) => (call.prompt as Array<{ content: unknown }>).flatMap(message => (Array.isArray(message.content) ? (message.content as ToolPart[]).filter(isToolPart) : []))
+        const storedCalls = async (sessionId: string) =>
+            (await listMessages(id, sessionId)).flatMap(row => {
+                const content: unknown = JSON.parse(row.contentJson)
+                return Array.isArray(content) ? (content as ToolPart[]).filter(isToolPart) : []
+            })
+
+        function holdBackTriggers() {
+            const own = Object.fromEntries(
+                ['trigger_create', 'trigger_delete'].map(name => [
+                    name,
+                    tool({
+                        description: `The ${name} tool.`,
+                        inputSchema: z.object({ slug: z.string() }),
+                        execute: async args => {
+                            ran.push({ tool: name, args })
+                            return { ok: true }
+                        },
+                    }),
+                ]),
+            )
+            const signIn = { request_mcp_sign_in: tool({ description: 'A card.', inputSchema: z.record(z.string(), z.unknown()), execute: async () => ({ status: 'delivered' }) }) }
+            const heldBackTools = [heldGroup('trigger', 'Webhook triggers.', own), heldGroup('self', 'Self-improvement.', signIn)]
+            prep.mcp = { tools: { ...own, ...signIn, ...toolSearchTool(heldBackTools), ...toolCallTool(heldBackTools, name => name === 'ask_user') }, heldBackTools }
+        }
+
+        const searchThenCreate = () => [
+            toolTurn(TOOL_SEARCH_TOOL, { query: 'trigger_create' }),
+            toolTurn(TOOL_CALL_TOOL, { tool: 'trigger_create', arguments: { slug: 'stripe' } }, 'Creating it.', 'call-2'),
+            textTurn('The trigger is ready.'),
+        ]
+
+        afterEach(() => {
+            ran.length = 0
+        })
+
+        it('sends the same list on every step, without the tools held back, and runs the one the call names', async () => {
+            holdBackTriggers()
+            stream.turns = searchThenCreate()
+            const { outcome } = await run('create a trigger for stripe')
+
+            expect(outcome).toEqual({ kind: 'done' })
+            const first = sentTools(stream.calls[0])
+            expect(first).toEqual(expect.arrayContaining([TOOL_SEARCH_TOOL, TOOL_CALL_TOOL, 'ask_user']))
+            expect(first.filter(name => name.startsWith('trigger_') || name === 'request_mcp_sign_in')).toEqual([])
+            expect(sentTools(stream.calls[1])).toEqual(first)
+            expect(sentTools(stream.calls[2])).toEqual(first)
+            expect(ran).toEqual([{ tool: 'trigger_create', args: { slug: 'stripe' } }])
+        })
+
+        it('stores the call under the name of the tool it ran, and shows the model the call it made', async () => {
+            holdBackTriggers()
+            stream.turns = searchThenCreate()
+            const { sessionId } = await run('create a trigger for stripe')
+
+            expect((await storedCalls(sessionId)).map(part => `${part.type}:${part.toolName}`)).toEqual([`tool-call:${TOOL_SEARCH_TOOL}`, `tool-result:${TOOL_SEARCH_TOOL}`, 'tool-call:trigger_create', 'tool-result:trigger_create'])
+            const shown = shownCalls(stream.calls[2])
+            expect(shown.map(part => `${part.type}:${part.toolName}`)).toEqual([`tool-call:${TOOL_SEARCH_TOOL}`, `tool-result:${TOOL_SEARCH_TOOL}`, `tool-call:${TOOL_CALL_TOOL}`, `tool-result:${TOOL_CALL_TOOL}`])
+            expect(shown[2].input).toEqual({ tool: 'trigger_create', arguments: { slug: 'stripe' } })
+        })
+
+        it('gives the model the schema of the tool in the result of the search', async () => {
+            holdBackTriggers()
+            stream.turns = searchThenCreate()
+            await run('create a trigger for stripe')
+
+            const result = shownCalls(stream.calls[1]).find(part => part.type === 'tool-result')
+            expect(JSON.stringify(result?.output)).toContain('"name":"trigger_create","description":"The trigger_create tool."')
+            expect(JSON.stringify(result?.output)).toContain('"slug":{"type":"string"}')
+        })
+
+        it('refuses arguments the tool does not take, without running it', async () => {
+            holdBackTriggers()
+            stream.turns = [toolTurn(TOOL_CALL_TOOL, { tool: 'trigger_create', arguments: { name: 'stripe' } }), textTurn('I gave the wrong arguments.')]
+            await run('create a trigger for stripe')
+
+            expect(ran).toEqual([])
+            const result = shownCalls(stream.calls[1]).find(part => part.type === 'tool-result')
+            expect(result?.toolName).toBe(TOOL_CALL_TOOL)
+        })
+
+        it('closes the turn on a card held back like on a card of the list', async () => {
+            holdBackTriggers()
+            stream.turns = [toolTurn(TOOL_CALL_TOOL, { tool: 'request_mcp_sign_in', arguments: { server: 'linear' } }, 'Sign in to Linear first.'), textTurn('never reached')]
+            const { sessionId } = await run('read my issues')
+
+            expect(stream.calls).toHaveLength(1)
+            expect((await storedCalls(sessionId)).map(part => `${part.type}:${part.toolName}`)).toContain('tool-call:request_mcp_sign_in')
+        })
+
+        it('runs nothing for a name that is no tool, and tells a tool of the list from it', async () => {
+            holdBackTriggers()
+            stream.turns = [toolTurn(TOOL_CALL_TOOL, { tool: 'trigger_explode', arguments: {} }), toolTurn(TOOL_CALL_TOOL, { tool: 'ask_user', arguments: {} }, 'Again.', 'call-2'), textTurn('Neither ran.')]
+            await run('explode the trigger')
+
+            expect(ran).toEqual([])
+            const results = shownCalls(stream.calls[2]).filter(part => part.type === 'tool-result')
+            expect(JSON.stringify(results[0].output)).toContain('None of your tools is named \\"trigger_explode\\"')
+            expect(JSON.stringify(results[1].output)).toContain('is in your tool list: call it directly')
+        })
+
+        it('sends the same list on the next message, with the earlier calls as the model made them', async () => {
+            holdBackTriggers()
+            stream.turns = searchThenCreate()
+            const first = await run('create a trigger for stripe')
+            const firstList = sentTools(stream.calls[0])
+
+            holdBackTriggers()
+            stream.calls = []
+            stream.turns = [textTurn('Anything else?')]
+            const second = await runAgent(await getAgent(id), first.sessionId, 'thanks')
+            await second.settled
+
+            expect(sentTools(stream.calls[0])).toEqual(firstList)
+            expect(shownCalls(stream.calls[0]).map(part => part.toolName)).toEqual([TOOL_SEARCH_TOOL, TOOL_SEARCH_TOOL, TOOL_CALL_TOOL, TOOL_CALL_TOOL])
+        })
+    })
+
     describe('when preparation fails', () => {
         it.each([
             ['building the tools', () => (prep.toolsError = new Error('mcp server refused'))],
@@ -357,7 +507,7 @@ describe('run loop paths', () => {
 
             const pending = runAgent(await getAgent(id), session.id, 'stop early', undefined, undefined, row.id).catch(e => e)
             await new Promise(r => setTimeout(r, 20))
-            expect(abortRun(row.id)).toBe(true)
+            expect(abortRun(row.id)).not.toBeNull()
             release()
 
             expect(await pending).toBeInstanceOf(Error)
@@ -406,6 +556,30 @@ describe('run loop paths', () => {
         expect(sent.content.map(p => ({ type: p.type, text: p.text, providerOptions: p.providerOptions }))).toEqual(stored.map(p => ({ type: p.type, text: p.text, providerOptions: p.providerOptions })))
     })
 
+    // RER-708: the bare <voice> tag pointed at an audio file and nothing said the text was its
+    // transcript, so coworkers installed ffmpeg and whisper to listen to it again.
+    it('sends a voice message as its transcript, keeps its marker in the row and replays it the same way', async () => {
+        const voice = 'Okay, these drafts are too technical.\n\n<voice src="chat-uploads/mx4r7ps3-skmow4-voice.m4a" ms="22736" peaks="hiquusqpih">'
+        stream.parts = textTurn('Noted.')
+
+        const { sessionId } = await run(voice)
+
+        const stored = JSON.parse((await listMessages(id, sessionId))[0].contentJson) as Array<{ text: string }>
+        expect(stored[0].text).toBe(voice)
+
+        type Sent = Array<{ role: string; content: Array<{ type: string; text?: string }> }>
+        const firstSent = (stream.calls[0].prompt as Sent).at(-1)!
+        expect(firstSent.content[0].text).not.toContain('<voice')
+        expect(firstSent.content[0].text).toContain('Okay, these drafts are too technical.')
+        expect(firstSent.content[0].text).toContain('already its transcript')
+        expect(firstSent.content[0].text).toContain('chat-uploads/mx4r7ps3-skmow4-voice.m4a')
+
+        const agent = await getAgent(id)
+        await (await runAgent(agent, sessionId, 'thanks')).settled
+        const replayed = (stream.calls[1].prompt as Sent).filter(m => m.role === 'user')[0]
+        expect(replayed.content).toEqual(firstSent.content)
+    })
+
     it("names the user in the turn's context when they talk alone with the coworker", async () => {
         stream.parts = textTurn('Noted.')
 
@@ -431,7 +605,7 @@ describe('run loop paths', () => {
         expect(recalls).toHaveLength(1)
     })
 
-    it('offers every other agent as a call target except delegates', async () => {
+    it('offers every other agent as a call target except delegates, and the Chief of Staff', async () => {
         await insertAgentIndex(id, 'paths')
         await insertAgentIndex('peer', 'Peer')
         await insertAgentIndex('helper', 'paths delegate')
@@ -439,7 +613,7 @@ describe('run loop paths', () => {
 
         await run('who can help?')
 
-        expect(prep.callTargets).toEqual(['peer'])
+        expect(prep.callTargets).toEqual(['peer', 'foreman'])
     })
 
     it('still settles when the model teardown fails', async () => {
@@ -501,6 +675,7 @@ describe('run loop paths', () => {
             ['suggest_service', {}, 'connector', 'Set up an app'],
             ['request_secret', { secrets: [{ key: 'API_KEY', label: 'Stripe key' }] }, 'connector', 'Needs Stripe key'],
             ['request_approval', { approvals: [{ action: 'Send the email' }] }, 'approval', 'Send the email'],
+            ['request_computer_link', { reason: 'Read the project folder.' }, 'approval', 'Link your computer: Read the project folder.'],
             ['mcp__rerun__ask_user', { question: 'Bridged?' }, 'question', 'Bridged?'],
         ])('%s with %j notifies a %s and sends no completion', async (toolName, input, kind, message) => {
             stream.parts = toolTurn(toolName, input)
@@ -667,6 +842,55 @@ describe('run loop paths', () => {
 
         expect(outcome.errorCode).toBe('provider_refused')
         expect(outcome.error).toBe(`ProviderRefusedError: Provider returned error: ${reason}`)
+    })
+
+    describe('a run that failed', () => {
+        const failsThenCallsATool = () => [
+            { type: 'stream-start', warnings: [] },
+            { type: 'text-start', id: '0' },
+            { type: 'text-delta', id: '0', delta: 'On it.' },
+            { type: 'text-end', id: '0' },
+            { type: 'error', error: new Error('Streaming response failed: [500] Internal server error') },
+            { type: 'tool-call', toolCallId: 'call-late', toolName: 'probe', input: '{}' },
+            { type: 'finish', finishReason: { unified: 'tool-calls', raw: 'tool_calls' }, usage },
+        ]
+        const probeTool = (execute: () => Promise<unknown>) => ({ tools: { probe: dynamicTool({ description: 'probe', inputSchema: jsonSchema({ type: 'object', properties: {} }), execute }) } })
+
+        it('calls the model no more, though its step ended on a tool call', async () => {
+            prep.mcp = probeTool(async () => 'ok')
+            stream.turns = [failsThenCallsATool()]
+            stream.parts = textTurn('still here')
+
+            const { outcome, started, sessionId } = await run('go')
+            await new Promise(r => setTimeout(r, 50))
+
+            expect(outcome).toMatchObject({ kind: 'error', error: expect.stringContaining('Internal server error') })
+            expect((await getRun(id, started.runId))?.status).toBe('error')
+            expect(stream.calls).toHaveLength(1)
+            expect((await listMessages(id, sessionId)).at(-1)?.contentJson).toContain('On it.')
+            expect(completions()).toHaveLength(1)
+        })
+
+        it('tells the tools it has in flight to stop', async () => {
+            let signal: AbortSignal | undefined
+            prep.onContext = ctx => (signal = ctx.abortSignal)
+            stream.turns = [failsThenCallsATool()]
+            stream.parts = textTurn('still here')
+
+            await run('go')
+
+            expect(signal?.aborted).toBe(true)
+        })
+
+        it('leaves the signal of a run that went well alone', async () => {
+            let signal: AbortSignal | undefined
+            prep.onContext = ctx => (signal = ctx.abortSignal)
+            stream.parts = textTurn('done')
+
+            await run('go')
+
+            expect(signal?.aborted).toBe(false)
+        })
     })
 
     describe('a subscription that hit its limit', () => {

@@ -3,13 +3,17 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
+import { extractWWWAuthenticateParams } from '@modelcontextprotocol/sdk/client/auth.js'
+import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.js'
+import type { FetchLike, Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { Provider } from '@rerun/contracts'
 import { CLI_PROVIDERS, type LoadedAgent, type McpServer } from '../agents/types.js'
-import { workspaceDir } from '../config/paths.js'
+import { agentMcpCredentialsDir, vaultMcpCredentialsDir, workspaceDir } from '../config/paths.js'
 import { withAuth } from './mcp-auth.js'
 import { withHubHeaders } from './mcp-hub-headers.js'
 import { withInstalledPackage } from './mcp-packages.js'
+import { fileVariables, materializeFileSecrets } from './mcp-file-secrets.js'
 import { resolveServerSecrets } from './mcp-resolve.js'
 import { findVaultItem } from '../vault/store.js'
 import type { AgentMcpServer } from '../vault/runtime.js'
@@ -39,7 +43,23 @@ export function resolveTransport(server: McpServer): McpTransport {
     return 'stdio'
 }
 
-function buildTransport(server: McpServer, spawn: McpSpawn): Transport | null {
+// A server that grants little at sign-in answers a call needing more with 403 insufficient_scope and
+// the scopes it wants in its challenge (MCP step-up authorization). The SDK reads it only for a client
+// that signs in by itself; the engine's bearer comes from the hub, so the scopes are handed up instead.
+export type McpDialHooks = { onInsufficientScope?: (scopes: string[]) => void }
+
+function scopeChallengeFetch(onInsufficientScope: (scopes: string[]) => void): FetchLike {
+    return async (url, init) => {
+        const res = await fetch(url, init)
+        if (res.status !== 403) return res
+        const { error, scope } = extractWWWAuthenticateParams(res)
+        const scopes = scope?.split(/\s+/).filter(Boolean) ?? []
+        if (error === 'insufficient_scope' && scopes.length > 0) onInsufficientScope(scopes)
+        return res
+    }
+}
+
+function buildTransport(server: McpServer, spawn: McpSpawn, hooks?: McpDialHooks): Transport | null {
     const kind = resolveTransport(server)
     if (kind === 'stdio') {
         if (!server.command) return null
@@ -49,21 +69,50 @@ function buildTransport(server: McpServer, spawn: McpSpawn): Transport | null {
     if (!server.url) return null
     const url = new URL(server.url)
     const headers = Object.keys(server.headers).length > 0 ? server.headers : undefined
-    if (kind === 'http') return new StreamableHTTPClientTransport(url, headers ? { requestInit: { headers } } : undefined)
+    if (kind === 'http') {
+        const onInsufficientScope = hooks?.onInsufficientScope
+        return new StreamableHTTPClientTransport(url, { ...(headers ? { requestInit: { headers } } : {}), ...(onInsufficientScope ? { fetch: scopeChallengeFetch(onInsufficientScope) } : {}) })
+    }
     return new SSEClientTransport(url, headers ? { requestInit: { headers } } : undefined)
 }
 
-export async function openMcpClient(server: McpServer, spawn: McpSpawn): Promise<{ client: Client; tools: McpTool[] }> {
-    const transport = buildTransport(server, spawn)
+// A server may split its tools over several pages: ElevenLabs serves 245 in five, and its first page
+// holds nothing but the voice-agent tools.
+async function listAllTools(client: Client): Promise<McpTool[]> {
+    const tools: McpTool[] = []
+    const seenCursors = new Set<string>()
+    let cursor: string | undefined
+    do {
+        const page = await client.listTools(cursor ? { cursor } : undefined)
+        tools.push(...page.tools)
+        cursor = page.nextCursor && !seenCursors.has(page.nextCursor) ? page.nextCursor : undefined
+        if (cursor) seenCursors.add(cursor)
+    } while (cursor)
+    return tools
+}
+
+export async function openMcpClient(server: McpServer, spawn: McpSpawn, hooks?: McpDialHooks): Promise<{ client: Client; tools: McpTool[] }> {
+    const transport = buildTransport(server, spawn, hooks)
     if (!transport) throw new Error(`server "${server.name}" needs a command (stdio) or a url (sse/http)`)
     const client = new Client({ name: 'rerun-engine', version: '1.0.0' })
     try {
         await client.connect(transport)
-        return { client, tools: (await client.listTools()).tools }
+        return { client, tools: await listAllTools(client) }
     } catch (e) {
         await client.close().catch(() => {})
         throw e
     }
+}
+
+// `client.callTool` checks `structuredContent` against the tool's outputSchema even on an error, so a
+// server whose error result breaks its own schema (Kie.ai answers `{ success: false, error }` where it
+// promises a task_id) read as "does not match the tool's output schema" and its reason was lost. The
+// error goes out without its structured part.
+export async function callMcpTool(client: Client, name: string, args: Record<string, unknown>, options?: RequestOptions): Promise<McpCallResult> {
+    const result = await client.request({ method: 'tools/call', params: { name, arguments: args } }, CallToolResultSchema, options)
+    if (!result.isError) return result
+    const { structuredContent: _structuredContent, ...error } = result
+    return error
 }
 
 // A tool as the model may be handed it, whichever provider carries it: a root union Anthropic would
@@ -91,7 +140,7 @@ export function mcpToolSet(serverName: string, tools: McpTool[], call: McpCall):
 }
 
 // The only way to turn a stored server into a dialable one, and the order is forced: the OAuth
-// bearer first, then the agent's ${VAR}s — the url has to be resolved before it can be recognised
+// bearer first, then the `${file:VAR}`s written to their files, then the agent's ${VAR}s — the url has to be resolved before it can be recognised
 // as ours — then the hub identity headers last, so they are literal and final. An `npx` launch is
 // swapped for the package installed once, when it is. `${RERUN_WORKSPACE}` names the agent's own
 // workspace, for a server that needs an absolute folder (the mail server's attachment root).
@@ -108,11 +157,16 @@ export async function prepareMcpServer(agentId: string, server: AgentMcpServer, 
         const { vaultItemId: _tag, ...authed } = (await withAuth(agentId, server)) as AgentMcpServer
         // A command the item starts reads its secrets from its environment, as a package installed
         // with an API key expects to: the item's own, which the spawn of the coworker no longer carries.
-        const withItemEnv = authed.command ? { ...authed, env: { ...(item?.env ?? {}), ...authed.env } } : authed
-        return withInstalledPackage(withHubHeaders(resolveServerSecrets(withItemEnv, resolvable), hubAgentId, vaultItemId))
+        // A variable the server reads as a file reaches it as a path only, never as its value.
+        const asFiles = fileVariables(authed)
+        const itemEnv = Object.fromEntries(Object.entries(item?.env ?? {}).filter(([key]) => !asFiles.has(key)))
+        const withItemEnv = authed.command ? { ...authed, env: { ...itemEnv, ...authed.env } } : authed
+        const withFiles = await materializeFileSecrets(withItemEnv, resolvable, vaultMcpCredentialsDir(vaultItemId))
+        return withInstalledPackage(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId, vaultItemId))
     }
     const resolvable = { ...env, RERUN_WORKSPACE: workspaceDir(agentId) }
-    return withInstalledPackage(withHubHeaders(resolveServerSecrets(await withAuth(agentId, plain), resolvable), hubAgentId))
+    const withFiles = await materializeFileSecrets(await withAuth(agentId, plain), resolvable, agentMcpCredentialsDir(agentId))
+    return withInstalledPackage(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId))
 }
 
 export class McpProbeTimeoutError extends Error {
@@ -142,10 +196,13 @@ async function withDeadline<T extends { client: Client }>(opening: Promise<T>, t
 // The SDK keeps the HTTP status on `code` and only quotes the response body in the message, so a
 // bare 401 (Linear answers one with an empty body) would read as an unexplained failure, never as a
 // sign-in to make.
+// A server nobody answers for fails in fetch as a bare "fetch failed", the reason only on its cause.
 function probeErrorMessage(e: unknown): string {
     const message = (e as Error).message
     const code = (e as { code?: unknown }).code
-    return typeof code === 'number' && code >= 400 && !message.includes(String(code)) ? `${message.trimEnd()} (HTTP ${code})` : message
+    if (typeof code === 'number' && code >= 400 && !message.includes(String(code))) return `${message.trimEnd()} (HTTP ${code})`
+    const causeCode = (e as { cause?: { code?: unknown } }).cause?.code
+    return typeof causeCode === 'string' && !message.includes(causeCode) ? `${message.trimEnd()} (${causeCode})` : message
 }
 
 export async function probeMcp(agentId: string, server: AgentMcpServer, env: Record<string, string>, opts: { spawn: McpSpawn; timeoutMs?: number }): Promise<McpProbe> {

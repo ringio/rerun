@@ -1,6 +1,6 @@
 ---
 title: "Plans and billing"
-description: "One plan, Pro, with unlimited coworkers, its paid apps, credit packs and the free trial."
+description: "One plan, Pro, with unlimited coworkers, its machine sizes, paid apps, credit packs and the free trial."
 ---
 
 Rerun Cloud sells a single plan, **Pro**, with unlimited coworkers. There are no tiers to compare and no feature held back for a higher one.
@@ -14,56 +14,80 @@ Rerun Cloud sells a single plan, **Pro**, with unlimited coworkers. There are no
 <Card title="Pro" icon="box">
   **Billed per month or per year**, at the price the plan dialog shows when you start it. 5 day free trial.
 
-  Includes **unlimited coworkers**, **unlimited seats**, **your own private machine** and **500 Rerun credits every month**.
+  Includes **unlimited coworkers**, **unlimited seats**, **your own private machine** (Small: 2 vCPU, 8 GB of memory, 20 GB of disk) and **500 Rerun credits every month**.
 </Card>
 
 Also included:
 
-- **Bring your own AI.** Your API key, your Claude or ChatGPT subscription, or the Rerun models on the credits above.
+- **Bring your own AI.** Your API key, your Claude, ChatGPT or Grok subscription, or the Rerun models on the credits above.
 - **Every app of the library**, except the two [paid apps](#paid-apps), plus any MCP server and any API you wire yourself.
 - **Unlimited runs.** No run quotas and no per-task fee.
 - **The coworker and template library.** A template with a price of its own is billed apart from your plan.
 - **The [Rerun API](/api/introduction).**
 - **As many Boxes as you want.** They group your coworkers by team, client or project, and they cost nothing.
 
+## Machine sizes
+
+Every workspace runs on one machine, shared by all its coworkers: their files, their browsers and their runs. Pro comes with a Small machine. A workspace whose coworkers fill the disk, open many browsers or run many tasks at once can take a larger one.
+
+| Size | Processor | Memory | Disk | Billed monthly | Billed yearly |
+| --- | --- | --- | --- | --- | --- |
+| **Small** | 2 vCPU | 8 GB | 20 GB | Included | Included |
+| **Medium** | 4 vCPU | 16 GB | 60 GB | +\$20/mo | +\$192/yr (\$16/mo) |
+| **Large** | 8 vCPU | 32 GB | 150 GB | +\$70/mo | +\$672/yr (\$56/mo) |
+
+On top of any size, **extra storage** adds 50 GB for \$10 a month (\$120 a year), up to 10 packs.
+
+Open **Billing**, then **Change size** on the **Machine** tile, to pick a size and the storage. The tile shows the size you run on and how full it is: its disk, and the memory and CPU it used over the last minute. A meter turns orange from 80% and red from 90%. While the machine is stopped, memory and CPU show only what the size gives. Only an admin can change it.
+
+- **A larger size or more storage** is billed today for what is left of the current period. The machine grows within a few minutes: the disk in place, the memory with one restart of under a minute, as soon as no coworker is running. Files, coworkers and chats stay as they are.
+- **A smaller size or less storage** costs nothing today and lands at the next renewal: the workspace keeps what it paid for until then, then moves to a fresh machine of the new size, a few minutes offline. Picking the size you still have before the renewal keeps it, at no charge.
+- **A smaller disk is refused** while what the machine holds would fill more than 75% of it: free some space, or keep more storage.
+- **During the trial** the machine stays Small. Start Pro to pick another size.
+
+### When the disk fills up
+
+The disk holds the system the machine runs on as well as what your coworkers add, so a new Small machine already shows a few GB in use. Once the disk is 80% full, a banner at the top of the app says so, and from 90% it says the disk is nearly full: once it is full, your coworkers can no longer save their work. An admin of a workspace that sells storage (Pro once its trial is over, or the lifetime plan) gets an **Add 50 GB** button on the banner, which opens the storage of the **Machine** tile: the disk grows in place, nothing restarts. Anyone else can free space by deleting the files the coworkers no longer need. The 80% banner can be dismissed; the 90% one stays until there is room again. Admins are also emailed once the disk is 80% full, then 95% full, once each time it crosses the line.
+
 ## Paid apps
 
-Two apps are sold by the account, on the same invoice as your plan. Each connected account takes one slot.
+Three apps are sold by the slot, on the same invoice as your plan. Each connected account, or each coworker put in Slack, takes one slot.
 
 | App | What one slot gives your coworkers | Billed monthly | Billed yearly |
 | --- | --- | --- | --- |
 | **LinkedIn Pro** | One LinkedIn account they prospect from: messages, invitations, profile search. A reply or an accepted invitation wakes the coworker up | \$9/mo | \$108/yr |
 | **WhatsApp Pro** | One WhatsApp number they answer from, with text, files and voice notes. A new message wakes the coworker up | \$9/mo | \$108/yr |
+| **Slack Pro** | One coworker in your Slack as an app of its own: a DM or a mention gives it work, it answers in the thread. See [Slack Pro](/agents/slack) | \$3/mo | \$36/yr |
 
-A slot follows the billing of your plan, and carries no yearly discount. Open the workspace pill, then the app under **Apps**, to connect an account, add a slot or see what each slot is used by. Only an admin can manage paid apps.
+A slot follows the billing of your plan, and carries no yearly discount. Open the workspace pill, then the app under **Apps**, to connect an account, add a slot or see what each slot is used by, or click **Manage slots** on the **Paid apps** tile of **Billing** to add or remove slots. Only an admin can manage paid apps.
 
 - **During your trial**, one slot per app costs \$0 and is billed with your plan once Pro starts. Adding a second slot of the same app ends the trial, like [any change during the trial](#managing-the-subscription).
-- **On Pro**, the first slot of an app is free for 5 days, then \$9 a month.
+- **On Pro**, the first slot of an app is free for 5 days, then billed at the price of the app.
 - **Adding a slot** bills today for what is left of the current period.
 - **Removing a slot** works once no account fills it: disconnect the account first. The slot stays on your plan until the next renewal.
-- **On the Lifetime plan**, slots are billed monthly on a subscription of their own: see [Paid apps on the Lifetime plan](#paid-apps-on-the-lifetime-plan).
+- **An account without a paid slot** is paused (when a free slot ends unpaid, or a slot is removed under it). **Resume** on its row adds a slot and brings it back. After 7 days without one, it is disconnected.
 
-A paid app is attached coworker by coworker: pick the account in the **Apps** of each coworker that should use it.
+A paid app is attached coworker by coworker: pick one or more accounts in the **Apps** of each coworker that should use it, the [Chief of Staff](/chief-of-staff) included.
 
 ## Rerun credits
 
-One dollar is 100 credits. Credits only pay for the Rerun models (Fast, Balanced and Smart) and the paid data your coworkers look up. When a coworker runs on your own API key or on your Claude or ChatGPT subscription, the model costs you nothing on the Rerun side.
+One dollar is 100 credits. Credits only pay for the Rerun models (Fast, Balanced and Smart) and the paid data your coworkers look up. When a coworker runs on your own API key or on your Claude, ChatGPT or Grok subscription, the model costs you nothing on the Rerun side.
 
 Pro includes 500 credits every month, yearly billing included. They reset each month: what is left does not carry over.
 
 ### Credit packs
 
-When you need more, click **Add credits** on the **Rerun credits** card of **Billing**. Each pack adds 1,000 credits for \$10, paid once, and up to 100 packs go in one purchase. Packs never expire: your coworkers draw on them once the credits of the month are spent.
+When you need more, click **Add credits** on the **Rerun credits** tile of **Billing**. Each pack adds 1,000 credits for \$10, paid once, and up to 100 packs go in one purchase. Packs never expire: your coworkers draw on them once the credits of the month are spent.
 
-During the trial the card offers **Start Pro now** instead.
+During the trial the tile shows the trial credits left, and its page offers **Start Pro now** instead: packs open once Pro starts.
 
 ### Credit usage
 
-**Billing** shows what is left on the **Rerun credits** card. Click **See usage**, or **Credit usage**, for the detail: credits used per day, the pace you spend them at, the split between **AI models** and **Paid data**, the spend by coworker, and the latest charges.
+**Billing** shows what is left on the **Rerun credits** tile: the credits of the month and those from packs. Click **See usage** for the detail: credits used each day of the current period, the split between **AI models** and **Paid data**, and the spend by coworker.
 
-The **Allow spending** switch on the same card stops all spending of credits. While it is off, your coworkers cannot use the Rerun models or paid data. Coworkers on your own AI keep working.
+The **Allow spending** switch on the **Rerun credits** page stops all spending of credits. While it is off, your coworkers cannot use the Rerun models or paid data. Coworkers on your own AI keep working.
 
-Every run also records what its model cost, in the **Monitoring** tab of the coworker's **Activity** screen.
+Every run also records what its model cost: see every coworker at once, with who started each run, in [Usage](/usage), or one coworker in the **Monitoring** tab of its **Activity** screen.
 
 ## The trial
 
@@ -71,7 +95,7 @@ Your account comes with 350 free credits, once, enough for the Chief of Staff to
 
 The trial runs 3 coworkers at once: coworkers past the third are built and wait, switched off, for Pro to start. It has no seat limit: invite your team from day one.
 
-Starting the trial from the web asks for a card: \$0 is charged today, and the card is charged the plan's price on day 5, the date shown before you confirm. We email you the day before. Cancel before from **Billing** (**Cancel trial**) and you pay nothing: your coworkers keep running until the trial ends. A trial started from the mobile app needs no card, and stops at its end unless you add one.
+Starting the trial from the web asks for a card: \$0 is charged today, and the card is charged the plan's price on day 5, the date shown before you confirm. One card gets one trial: a card that already had one on another workspace is not charged and gets no second trial: Pro is offered instead, billed the day you subscribe. We email you the day before the trial ends. Cancel before from **Billing** (**Cancel trial**) and you pay nothing: your coworkers keep running until the trial ends. A trial started from the mobile app needs no card, and stops at its end unless you add one.
 
 Complete every step of the **Getting started** checklist while the trial runs and it gets 3 more days. See [Getting started](/chief-of-staff#getting-started).
 
@@ -93,42 +117,50 @@ The same applies through the API: [`create_agent`](/api/tools/agents#create_agen
 
 ## Managing the subscription
 
-Open the workspace pill in the top left corner, then **Billing**. Only an admin can manage billing. From there you change your app slots, buy credits, switch between monthly and yearly, update your card, read your invoices, add your business details (VAT number or tax ID) for the invoices, and cancel.
+Open the workspace pill in the top left corner, then **Billing**. Only an admin can manage billing.
+
+**Billing** opens on your plan, with its price and its next renewal, and a banner when something needs you: a declined payment, credits running low, a plan that ends, or the date your trial turns into Pro. Under it, four tiles:
+
+- **Rerun credits**: what is left, **Add credits** and **See usage**.
+- **Machine**: the size you run on, how much of its disk, memory and CPU is in use, and **Change size**.
+- **Paid apps**: your LinkedIn Pro, WhatsApp Pro and Slack Pro slots, and **Manage slots**.
+- **Payment**: the card you are charged on and the business name on your invoices, and **Update**.
+
+Then the last invoices (**All invoices** lists them all, ready to download), **Refer a friend** and **Cancel plan**. Each button opens its page in the same window, and the arrow in its header brings you back.
+
+From there you change your machine size and your app slots, buy credits, switch between monthly and yearly (**Manage plan**), replace your card, add your business details (VAT number or tax ID) for the invoices, and cancel.
 
 - **Monthly to yearly** starts the year today, and the unused part of the month is credited.
 - **Yearly to monthly** waits for the end of the paid year.
 - **Any change during the trial** ends the trial and bills the new plan today.
 
-If a payment is declined, the workspace keeps running for a day, then pauses. **Update card and pay** brings it back as soon as the payment goes through.
+If a payment is declined, the workspace keeps running for a while, then pauses: 3 days after your first paid month, one more day for each month you have paid, up to 7 days from the fifth. A first payment declined at the end of a trial leaves a day. The email about the declined payment gives the exact date. **Update card and pay** brings it back as soon as the payment goes through.
+
+## Refer a friend
+
+Once your workspace pays for Pro, open the workspace pill, then **Invite friends**, or **Billing** then **Refer a friend**. Only an admin can open it. Copy your link and send it to a friend.
+
+When the friend creates an account through that link and pays for Pro for the first time, you both get a month free. The trial does not count: the friend gets the month on the first charge after the 5-day trial, so their second month is free.
+
+- A free month is the price of a month of Pro, taken off your next Pro invoice. It shows under **Next invoice**.
+- Your month goes on your Pro plan: if you canceled it by the time your friend pays, you get nothing for that friend.
+- You earn up to 12 free months. Past that, your link still gives your friends their month.
+- A friend who cancels before paying earns nothing. A month already earned stays yours.
+- **Refer a friend** lists the friends who signed up with your link: signed up, in trial, subscribed (**+1 month**) or canceled.
+
+Only a new account can use a referral link.
 
 ## Cancelling
 
-Click **Cancel plan** at the bottom of **Billing**. Your coworkers keep running until the end of the period you paid for. After that, schedules stop firing and the workspace pauses: its coworkers, their memories, their skills and their files are saved for 90 days.
+Click **Cancel plan** at the bottom of **Manage plan**, or at the bottom of **Billing**. It shows what happens next, then asks why you leave before you confirm. Your coworkers keep running until the end of the period you paid for. After that, schedules stop firing and the workspace pauses: its coworkers, their memories, their skills and their files are saved for 90 days.
 
-- Before the end of the period, **Resume Pro** keeps the plan as if nothing happened.
+- Before the end of the period, **Resume Pro** on the banner of **Billing** keeps the plan as if nothing happened.
 - Once paused, **Restart Pro** in **Billing** brings the workspace back exactly as you left it. Your coworkers wake up in about a minute.
 - After 90 days, the saved workspace is deleted for good.
 
+Once the plan has ended, **Billing** still lists the invoices you were charged: **Past invoices**, under the title, opens them, each one ready to download.
+
 To leave Rerun altogether, cancel the subscription first, then [delete your account](/teams#delete-your-account).
-
-## Lifetime plan
-
-A workspace on the **Lifetime plan** paid once and keeps it for good: unlimited coworkers and seats, running on your own AI. It comes with no Rerun credits, so connect your API key or your ChatGPT subscription from **Connect your AI**. To run it on your Claude subscription instead, write to [help@rerun.build](mailto:help@rerun.build) and we open it on your workspace.
-
-To get it, buy the lifetime deal on [rerun.build/lifetime](https://rerun.build/lifetime). You pay once, without an account. Your lifetime code shows as soon as the payment goes through, and it is sent to your email.
-
-Then open [app.rerun.build/redeem](https://app.rerun.build/redeem), sign in or create your account, paste the code and click **Redeem**. Your workspace switches to the Lifetime plan.
-
-- One code switches one workspace, and works once. Buy one code for each workspace.
-- A workspace with a running Pro subscription cannot redeem a code. Write to [help@rerun.build](mailto:help@rerun.build) and we switch it for you.
-
-### Paid apps on the Lifetime plan
-
-[LinkedIn Pro and WhatsApp Pro](#paid-apps) can be added on the full Lifetime plan, the one we open on request to run on your Claude subscription. A workspace a lifetime code has just switched does not offer them yet: write to [help@rerun.build](mailto:help@rerun.build). Their slots are not part of the plan you paid once: they are billed every month, at \$9 per slot, on a subscription of their own.
-
-- **The first slot** goes through a Stripe payment page, where you enter your card. The first time, it is free for 5 days, then \$9 a month. During those 5 days you hold one slot per app; add more once the trial ends.
-- **Adding a slot** after that bills today for what is left of the current month.
-- **Giving back a slot** is done in the app, from an empty slot: disconnect the account first, then click **Give back**. It is no longer billed from the next renewal and stays usable until then. Giving back the last one ends the slots subscription at the end of the month; the Lifetime plan itself never changes.
 
 ## Enterprise
 

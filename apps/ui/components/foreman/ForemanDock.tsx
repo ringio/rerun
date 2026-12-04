@@ -1,6 +1,7 @@
 'use client'
 
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from 'motion/react'
+import { AnimatePresence, animate, motion, useMotionValue } from 'motion/react'
+import { usePrefersReducedMotion } from '@rerun/ui/motion'
 import { useTranslations } from 'next-intl'
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CHROME_SIZE } from '@rerun/ui/chrome'
@@ -15,13 +16,18 @@ import { ForemanReplyBubble } from '@/components/foreman/dock/ForemanReplyBubble
 import { useForemanVoice } from '@/components/foreman/dock/useForemanVoice'
 import { TooltipLabeled } from '@/components/ui/tooltip'
 import { useModKeyLabel } from '@/hooks/useModKeyLabel'
+import { hitlKindOf } from '@/lib/chat-hitl'
+import { summarizePendingHitl } from '@/lib/chat/hitl-cue'
 import { foremanNudge } from '@/lib/foreman/dock-feed'
 import { type ForemanCorner, loadForemanOrbCorner, rememberForemanOrbCorner, resolveCorner } from '@/lib/foreman-layout'
+import { useUiDirection } from '@rerun/ui/locale'
 import { FOREMAN_COLUMN_QUERY } from '@/lib/foreman-open'
 import { cn } from '@/lib/utils'
+import { useBoardCoverStore } from '@/stores/board-cover.store'
 import { useControlCenterStore } from '@/stores/control-center.store'
 import { foremanOrbState, selectForemanOpen, selectForemanVisible, useForemanStore } from '@/stores/foreman.store'
 import { useSession } from '@/supabase/session/SessionProvider'
+import { useForemanName } from '@/hooks/useForemanName'
 
 // `fixed` et pas `absolute` : l'orbe n'appartient à aucun cadre, elle est posée sur le viewport.
 // C'est ce qui l'affranchit des `overflow-hidden` qui coupaient son halo. Le prix du `fixed`, c'est
@@ -35,11 +41,11 @@ import { useSession } from '@/supabase/session/SessionProvider'
 // elle partage leur axe : posée dans une rangée, elle déborde d'autant au-dessus qu'en dessous
 // (--orb-overhang), au lieu de s'aligner par le bord.
 const CORNER_CLASSES: Record<ForemanCorner, string> = {
-    'top-left': 'top-[calc(var(--chrome-edge)+var(--chrome-size)+var(--chrome-gap)+var(--board-inset,0px))] left-[calc(var(--chrome-edge)+var(--board-inset,0px))]',
-    'top-right': 'top-[calc(var(--chrome-edge)-var(--orb-overhang)+var(--board-inset,0px))] right-[calc(var(--chrome-edge)+var(--chrome-size)+var(--chrome-gap)+var(--board-inset,0px))]',
+    'top-left': 'top-[calc(var(--chrome-top)+var(--chrome-size)+var(--chrome-gap)+var(--board-inset,0px))] start-[calc(var(--chrome-edge)+var(--board-inset,0px))]',
+    'top-right': 'top-[calc(var(--chrome-top)-var(--orb-overhang)+var(--board-inset,0px))] end-[calc(var(--chrome-edge)+var(--chrome-size)+var(--chrome-gap)+var(--board-inset,0px))]',
     'bottom-left':
-        'bottom-[calc(var(--chrome-edge)-var(--orb-overhang)+var(--board-inset,0px)+var(--consent-inset))] left-[calc(var(--chrome-edge)+var(--board-corner-width,var(--chrome-size))+var(--chrome-gap)+var(--board-inset,0px))]',
-    'bottom-right': 'bottom-[calc(var(--chrome-edge)-var(--orb-overhang)+var(--board-inset,0px)+var(--consent-inset))] right-[calc(var(--chrome-edge)+var(--board-inset,0px))]',
+        'bottom-[calc(var(--chrome-edge)-var(--orb-overhang)+var(--board-inset,0px)+var(--chrome-bottom-inset))] start-[calc(var(--chrome-edge)+var(--board-corner-width,var(--chrome-size))+var(--chrome-gap)+var(--board-inset,0px))]',
+    'bottom-right': 'bottom-[calc(var(--chrome-edge)-var(--orb-overhang)+var(--board-inset,0px)+var(--chrome-bottom-inset))] end-[calc(var(--chrome-edge)+var(--board-inset,0px))]',
 }
 
 // Under it the pill would run into the bar at the bottom of the board, which moves right of the
@@ -50,7 +56,7 @@ export function ForemanDock() {
     const open = useForemanStore(selectForemanOpen)
     const activity = useForemanStore(state => state.activity)
     const toggle = useForemanStore(state => state.toggle)
-    const reducedMotion = useReducedMotion()
+    const reducedMotion = usePrefersReducedMotion()
     const placement = useForemanStore(state => state.placement)
     const [orbCorner, setOrbCorner] = useState<ForemanCorner>(loadForemanOrbCorner)
     const x = useMotionValue(0)
@@ -65,16 +71,21 @@ export function ForemanDock() {
     const { workspace } = useSession()
     const mod = useModKeyLabel()
     const t = useTranslations('foreman.dock')
+    const foremanName = useForemanName()
 
     // `size` pilote la boîte du svg et la taille des yeux, donc aucune classe responsive ne peut le
     // faire à notre place. La variante `resolved` rend `null` tant que la media query n'a pas été
     // lue côté client : sans elle, un téléphone afficherait l'orbe à 56px le temps d'une frame.
     const isMobile = useResolvedIsMobile(FOREMAN_COLUMN_QUERY)
+    const boardCovered = useBoardCoverStore(s => s.covers > 0)
     const tooNarrow = useResolvedIsMobile(PILL_TOO_NARROW_QUERY)
     // Fenêtre flottante et orbe ne font qu'un : fermée, la fenêtre se replie en orbe dans son coin.
     // Sous `md` la fenêtre ne flotte jamais, l'orbe y garde son coin à elle.
     const floatCorner = isMobile === false && placement?.mode === 'float' ? placement.corner : null
     const corner = floatCorner ?? orbCorner
+    const direction = useUiDirection()
+    // The corner reads like the page: its "left" is the right of the screen in Arabic or Hebrew.
+    const onScreenLeft = corner.endsWith('left') === (direction === 'ltr')
 
     // Le coin propre de l'orbe suit la fenêtre, sinon redocker puis fermer la renverrait dans un
     // vieux coin.
@@ -139,7 +150,12 @@ export function ForemanDock() {
         inputRef.current?.focus()
     }, [focusRequest, open, pillVisible])
 
-    const nudge = useMemo(() => (dock.pending ? foremanNudge(dock.pending) : null), [dock.pending])
+    const tHitlCue = useTranslations('chat.hitlCue')
+    const nudge = useMemo(() => {
+        if (!dock.pending) return null
+        const kind = hitlKindOf(dock.pending.toolName)
+        return foremanNudge(dock.pending, kind ? summarizePendingHitl(kind, (dock.pending.input ?? {}) as Record<string, unknown>, tHitlCue).label : '')
+    }, [dock.pending, tHitlCue])
     const [laterNudgeId, setLaterNudgeId] = useState<string | null>(null)
     const reply = dock.failed ? { id: 'failed', text: t('failedReply') } : dock.reply
     const [dismissedReplyId, setDismissedReplyId] = useState<string | null>(null)
@@ -152,8 +168,8 @@ export function ForemanDock() {
     // The ball looks at the card it holds up, towards the screen and away from its own edge.
     const gaze = useRef<OrbGaze | null>(null)
     useEffect(() => {
-        gaze.current = bubbleShown ? { x: corner.endsWith('left') ? 0.5 : -0.5, y: corner.startsWith('bottom') ? -1 : 1 } : null
-    }, [bubbleShown, corner])
+        gaze.current = bubbleShown ? { x: onScreenLeft ? 0.5 : -0.5, y: corner.startsWith('bottom') ? -1 : 1 } : null
+    }, [bubbleShown, corner, onScreenLeft])
 
     const size = isMobile ? PARKED_ORB_SIZE_MOBILE : PARKED_ORB_SIZE
 
@@ -189,7 +205,7 @@ export function ForemanDock() {
 
     const handleDragEnd = (_event: PointerEvent | MouseEvent | TouchEvent, info: { point: { x: number; y: number } }) => {
         setDragging(false)
-        const next = resolveCorner({ x: info.point.x - window.scrollX, y: info.point.y - window.scrollY }, { width: window.innerWidth, height: window.innerHeight })
+        const next = resolveCorner({ x: info.point.x - window.scrollX, y: info.point.y - window.scrollY }, { width: window.innerWidth, height: window.innerHeight }, direction)
         landingFromRef.current = orbRef.current?.getBoundingClientRect() ?? null
         rememberForemanOrbCorner(next)
         if (next === corner) {
@@ -243,15 +259,15 @@ export function ForemanDock() {
                 <TooltipLabeled
                     side={corner.startsWith('bottom') ? 'top' : 'bottom'}
                     hidden={!announcesShortcut}
-                    label={t.rich('tooltip', { shortcut: `${mod}F`, key: chunks => <span className="opacity-60">{chunks}</span> })}
+                    label={t.rich('tooltip', { ...foremanName, shortcut: `${mod}F`, key: chunks => <span className="opacity-60">{chunks}</span> })}
                 >
                     <span className="block">
                         <Orb
                             size={size}
                             state={orbState}
                             gaze={gaze}
-                            paused={open}
-                            facing={corner.endsWith('left') ? 'right' : 'left'}
+                            paused={open || (isMobile && boardCovered)}
+                            facing={onScreenLeft ? 'right' : 'left'}
                             onClick={
                                 open
                                     ? undefined
@@ -269,7 +285,7 @@ export function ForemanDock() {
                 </TooltipLabeled>
                 {/* A question put off with « Later » is still waiting: the ball keeps its mark. */}
                 {nudge && !shownNudge && !open && (
-                    <span aria-hidden className={cn('pointer-events-none absolute -top-1 flex size-5 items-center justify-center rounded-full bg-amber-500 text-[11px] leading-none font-bold text-black ring-2 ring-background', corner.endsWith('left') ? '-right-1' : '-left-1')}>
+                    <span aria-hidden className={cn('pointer-events-none absolute -top-1 flex size-5 items-center justify-center rounded-full bg-warning text-[11px] leading-none font-bold text-black ring-2 ring-background', corner.endsWith('left') ? '-end-1' : '-start-1')}>
                         ?
                     </span>
                 )}

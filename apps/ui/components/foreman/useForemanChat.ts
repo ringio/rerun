@@ -1,103 +1,78 @@
 'use client'
 
 import { useChat } from '@ai-sdk/react'
-import { FOREMAN_AGENT_ID, FOREMAN_INTENT_PART, sleep, type ForemanIntent } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, FOREMAN_INTENT_PART, isToolPart, sleep, toolNameOf, turnOpenerId, type ForemanIntent } from '@rerun/contracts'
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { OrbActivity } from '@/components/foreman/Orb'
-import { isForemanClientTool, runForemanClientTool, type ForemanClientGates, type ForemanClientToolName } from '@/components/foreman/foremanClientTools'
-import { refreshForemanSurface } from '@/components/foreman/useForemanKickoff'
+import { isForemanClientTool, runForemanClientTool, type ForemanClientGates } from '@/components/foreman/foremanClientTools'
+import { useWorkspaceFeatures } from '@/components/workspace/workspace-features'
+import { refreshForemanSurface } from '@/components/foreman/useForemanSurface'
 import { getRunAction } from '@/app/api/_actions/agent.actions'
 import type { SessionUsageSeed } from '@/app/api/_services/chat.service'
+import { reReadAgentsChangedBy } from '@/hooks/useAgentContext'
 import { readAgentModel, useAgentModel } from '@/hooks/useAgentModel'
 import { useRunReconnect } from '@/hooks/useRunReconnect'
+import { useTranscriptCatchUp } from '@/hooks/useTranscriptCatchUp'
+import { useConversationWindow } from '@/hooks/useConversationWindow'
+import { tailQuery, type TranscriptPage, type TranscriptTail } from '@/lib/chat/session-snapshot'
 import { refreshWorkspaceConnections } from '@/hooks/useWorkspaceConnections'
 import { contextStatsOf } from '@/lib/chat/context-stats'
 import { historyCovers, needsReconcile } from '@/lib/chat/transcript-reconcile'
-import { isWorkspaceApiEntitled } from '@rerun/cloud/billing'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
+import { isSubscriptionEntitled, isWorkspaceApiEntitled } from '@rerun/cloud/billing'
 import { lastUserText } from '@/lib/chat-payload'
 import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
-import { findPendingEngineHitl, findPendingWidget, resumesAfterAnswer } from '@/lib/foreman/pending-widget'
-import type { ForemanBackend } from '@/lib/foreman/phase'
-import { sealPendingWidgets, withTypedAnswer } from '@/lib/foreman/seal-pending'
-import { selectForemanBackend, selectForemanOpen, useForemanStore } from '@/stores/foreman.store'
+import { findPendingEngineHitl } from '@/lib/foreman/pending-widget'
+import { selectForemanOpen, useForemanStore } from '@/stores/foreman.store'
 import { useIsWorkspaceAdmin, useSession } from '@/supabase/session/SessionProvider'
+import type { EngineSkillProposal } from '@/lib/engine/types'
 
-// The foreman's chat, on whichever loop serves the conversation.
+// The Chief of Staff's chat, on the workspace's engine (app/api/chat/foreman/engine). The engine holds
+// the conversation, so only the message being sent travels, a question is answered by the next
+// message, and a board gesture arrives as a data part.
 //
-// On the hub (app/api/chat/foreman), the onboarding, the transport carries the whole transcript: the
-// widget answers written in the browser have to travel back with it. On the engine
-// (app/api/chat/foreman/engine), everything after, the engine holds the conversation, so only the
-// message being sent travels, a question is answered by the next message, and a board gesture
-// arrives as a data part.
-//
-// Both chats are always mounted and the store says which one the column reads: a conversation never
-// moves from one to the other. Once the build hands the workspace to the engine, the onboarding's
-// stays on screen, and the next message goes to the engine's General.
-//
-// On the engine, the conversation on screen is General or one of its threads, and the chat is keyed
-// on it: switching reads the one that takes the screen from the server, as a reload would.
+// The conversation on screen is General or one of its threads, and the chat is keyed on it: switching
+// reads the one that takes the screen from the server, as a reload would.
 
-type RestoredConversation = { sessionId: string; backend: ForemanBackend; messages: UIMessage[]; usage?: SessionUsageSeed | null; lastError?: string | null; activeRunId?: string | null }
+type RestoredConversation = { sessionId: string; messages: UIMessage[]; olderCursor?: string | null; usage?: SessionUsageSeed | null; lastError?: string | null; activeRunId?: string | null; proposals?: EngineSkillProposal[] }
 
 const ENGINE_ROUTE = '/api/chat/foreman/engine'
 
-async function fetchEngineTranscript(sessionId: string): Promise<UIMessage[]> {
-    const res = await fetch(`${ENGINE_ROUTE}?sessionId=${encodeURIComponent(sessionId)}`)
-    if (!res.ok) return []
-    return ((await res.json()) as { messages?: UIMessage[] }).messages ?? []
+// The chat's `setMessages` writes into whichever conversation is on screen now, not the one a read
+// started for: a read that outlives a switch of thread checks it is still on screen before it writes (RER-654).
+const stillOnScreen = (conversationId: string) => useForemanStore.getState().sessionId === conversationId
+
+// What a conversation on screen reads once a run moved it, from its last message of the user on.
+async function fetchForemanTail(sessionId: string, from: string | null, turns?: number): Promise<TranscriptTail | null> {
+    const res = await fetch(`${ENGINE_ROUTE}/messages?sessionId=${encodeURIComponent(sessionId)}&${tailQuery(from, turns)}`)
+    return res.ok ? ((await res.json()) as TranscriptTail) : null
+}
+
+async function fetchForemanPage(sessionId: string, before: string): Promise<TranscriptPage> {
+    const res = await fetch(`${ENGINE_ROUTE}/messages?sessionId=${encodeURIComponent(sessionId)}&before=${encodeURIComponent(before)}`)
+    if (!res.ok) throw new Error(`older messages: ${res.status}`)
+    return (await res.json()) as TranscriptPage
 }
 
 export function useForemanChat() {
     const sessionId = useForemanStore(state => state.sessionId)
-    const backend = useForemanStore(selectForemanBackend)
     const surface = useForemanStore(state => state.surface)
     const setActivity = useForemanStore(state => state.setActivity)
     const open = useForemanStore(selectForemanOpen)
     const engaged = useForemanStore(state => state.engaged)
     const { workspace, refreshPhoneStep } = useSession()
     const isAdmin = useIsWorkspaceAdmin()
+    const features = useWorkspaceFeatures()
 
     // A client tool that opens a locked panel has to know it is locked, and the session is a React
     // context. Kept in a ref rather than read in the closure below: useChat holds on to the options
     // it was given, and a workspace read there would be the one of the first render forever.
-    const gates = useRef<ForemanClientGates>({ apiEntitled: false, isSandbox: false, isAdmin: false })
+    const gates = useRef<ForemanClientGates>({ apiEntitled: false, isSandbox: false, isAdmin: false, vaultOpen: false, features })
     useEffect(() => {
-        gates.current = { apiEntitled: !!workspace && isWorkspaceApiEntitled(workspace), isSandbox: !!workspace?.is_sandbox, isAdmin }
-    }, [workspace, isAdmin])
-
-    const transport = useMemo(
-        () =>
-            new DefaultChatTransport<UIMessage>({
-                api: '/api/chat/foreman',
-                body: () => ({ sessionId }),
-            }),
-        [sessionId]
-    )
-
-    // The SDK decides on the automatic resume right after it flips the status to ready, then starts it
-    // after an await: a send made in that gap by an effect that saw `ready` runs a second turn beside
-    // the resume, and the SDK crashes on the overlap. Raised from inside that decision, so it is
-    // already up when the render that shows `ready` runs.
-    const autoResumePending = useRef(false)
-
-    const hubChat = useChat<UIMessage>({
-        id: sessionId,
-        transport,
-        // A client tool answering leaves the assistant waiting on an answer it cannot produce alone:
-        // the turn resumes on its own.
-        sendAutomaticallyWhen: chat => (autoResumePending.current = resumesAfterAnswer(chat)),
-        onToolCall: ({ toolCall }) => {
-            // Widgets are deliberately not here: they are drawn in the message stream and answered
-            // by the user, not resolved on arrival.
-            if (!isForemanClientTool(toolCall.toolName)) return
-            const output = runForemanClientTool(toolCall.toolName as ForemanClientToolName, toolCall.input, gates.current)
-            void hubChat.addToolResult({ tool: toolCall.toolName, toolCallId: toolCall.toolCallId, output })
-        },
-        // No toast: a spent budget or a provider that refused is shown in the stack, as a notice
-        // with somewhere to go, exactly as the agent chat shows it.
-    })
+        gates.current = { apiEntitled: !!workspace && isWorkspaceApiEntitled(workspace), isSandbox: !!workspace?.is_sandbox, isAdmin, vaultOpen: !!workspace && isSubscriptionEntitled(workspace.subscription_status), managed: isManagedWorkspace(workspace), features }
+    }, [workspace, isAdmin, features])
 
     // The run the engine is streaming, so Stop can end it there and not only close the stream, and a
     // stream that drops can be picked up again. Kept in the store: the transport reads it when it
@@ -105,6 +80,10 @@ export function useForemanChat() {
     const activeRunId = useForemanStore(state => state.engineRunId)
     const holdRun = useForemanStore(state => state.setEngineRunId)
     const completedRef = useRef(false)
+    // The last run a send of this tab started, with the conversation it started in: a message queued
+    // behind it follows it, as in a coworker's chat.
+    const [sentRunOf, setSentRunOf] = useState<{ sessionId: string; runId: string } | null>(null)
+    const sentRunId = sentRunOf?.sessionId === sessionId ? sentRunOf.runId : null
     const engineTransport = useMemo(
         () =>
             new DefaultChatTransport<UIMessage>({
@@ -122,11 +101,13 @@ export function useForemanChat() {
                     // on screen now would stop or chase a run that is not its own.
                     const store = useForemanStore.getState()
                     if (init?.method !== 'POST' || store.sessionId !== sessionId) return res
-                    holdRun(res.headers.get('X-Run-Id'))
+                    const runId = res.headers.get('X-Run-Id')
+                    holdRun(runId)
+                    if (runId) setSentRunOf({ sessionId, runId })
                     // Another tab opened General first: the message went to that one, and the column
                     // follows it there, picking up the run it started.
                     const landed = res.headers.get('X-Session-Id')
-                    if (landed && landed !== sessionId && sessionId === store.generalId) setTimeout(() => store.setGeneral(landed, 'engine'), 0)
+                    if (landed && landed !== sessionId && sessionId === store.generalId) setTimeout(() => store.setGeneral(landed), 0)
                     return res
                 }) as typeof globalThis.fetch,
             }),
@@ -144,24 +125,34 @@ export function useForemanChat() {
             const { tool, input } = part.data as ForemanIntent
             if (isForemanClientTool(tool)) runForemanClientTool(tool, input, gates.current)
         },
-        onFinish: ({ isAbort, isDisconnect, isError }) => {
-            // Only the engine foreman has a model pill reading the store; the hub's is fixed.
-            if (selectForemanBackend(useForemanStore.getState()) === 'engine' && !isDisconnect && !isError) void refreshWorkspaceConnections()
+        onFinish: ({ message, isAbort, isDisconnect, isError }) => {
+            if (!isDisconnect && !isError) void refreshWorkspaceConnections()
+            reReadAgentsChangedBy(message.parts)
             if (isAbort || isDisconnect || isError) return
+            // It just took the name they gave it: every label that names it follows.
+            if (message.parts.some(part => isToolPart(part) && toolNameOf(part) === 'set_name' && part.state === 'output-available')) void refreshForemanSurface()
             completedRef.current = true
             holdRun(null)
         },
     })
 
-    const onEngine = backend === 'engine'
-    const chat = onEngine ? engineChat : hubChat
+    const chat = engineChat
     const { status, messages } = chat
-    const { setMessages: setHubMessages, sendMessage: sendHubMessage, addToolResult, status: hubStatus } = hubChat
-
-    useEffect(() => {
-        if (hubStatus !== 'ready') autoResumePending.current = false
-    }, [hubStatus])
     const { sendMessage: sendEngineMessage, stop: stopEngineStream, setMessages: setEngineMessages, resumeStream: resumeEngineStream, clearError: clearEngineError, regenerate: regenerateEngine } = engineChat
+
+    // A long conversation holds its last turns, the older ones read as the person scrolls up.
+    const messagesRef = useRef(messages)
+    useEffect(() => {
+        messagesRef.current = messages
+    }, [messages])
+    const fetchTail = useCallback((from: string | null, turns?: number) => fetchForemanTail(sessionId, from, turns), [sessionId])
+    const fetchOlder = useCallback((before: string) => fetchForemanPage(sessionId, before), [sessionId])
+    const conversationWindow = useConversationWindow({ conversationId: sessionId, messages, messagesRef, setMessages: setEngineMessages, fetchTail, fetchOlder })
+    const { readHistory, applyHistory, openOn } = conversationWindow
+
+    // A thread left keeps its run on the engine but not its stream: still open, its end would call the
+    // `onFinish` of the chat on screen and let go of that one's run (RER-654). Only the HTTP stream closes.
+    useEffect(() => () => void stopEngineStream(), [stopEngineStream])
 
     // The failure of a run that ended without this tab watching it: the engine never writes one into
     // the transcript, so it is read off the run when the conversation reopens or a chase gives up.
@@ -174,7 +165,7 @@ export function useForemanChat() {
     const seededUsage = usageOf?.sessionId === sessionId ? usageOf.usage : null
 
     const { selection: modelSelection } = useAgentModel(FOREMAN_AGENT_ID)
-    const contextStats = useMemo(() => (onEngine ? contextStatsOf(messages, seededUsage, modelSelection.model) : null), [onEngine, messages, seededUsage, modelSelection.model])
+    const contextStats = useMemo(() => contextStatsOf(messages, seededUsage, modelSelection.model), [messages, seededUsage, modelSelection.model])
 
     const reconnecting = useRunReconnect({
         error: engineChat.error,
@@ -182,19 +173,36 @@ export function useForemanChat() {
         start: () => {
             const runId = useForemanStore.getState().engineRunId
             if (!runId) return null
+            const conversationId = sessionId
             return {
                 runId,
                 getRun: () => getRunAction(FOREMAN_AGENT_ID, runId),
-                fetchMessages: () => fetchEngineTranscript(sessionId),
+                // The stream is gone for good: what the run changed after it dropped is in the transcript,
+                // where one turn can take several messages. Nothing comes back once the thread was left.
+                fetchMessages: async () => {
+                    const transcript = await readHistory().catch(() => [])
+                    const turn = transcript.slice(transcript.findLastIndex(message => message.role === 'user') + 1)
+                    reReadAgentsChangedBy(turn.flatMap(message => message.parts))
+                    return stillOnScreen(conversationId) ? transcript : []
+                },
                 onSettled: ({ errorText }) => {
+                    if (!stillOnScreen(conversationId)) return
                     holdRun(null)
                     if (errorText) setRunError(errorText)
                 },
             }
         },
         resumeStream: resumeEngineStream,
-        setMessages: setEngineMessages as (messages: never[]) => void,
+        setMessages: applyHistory as (messages: never[]) => void,
         clearError: clearEngineError,
+    })
+
+    useTranscriptCatchUp({
+        idle: engineChat.status === 'ready' && !reconnecting,
+        messages: engineChat.messages,
+        fetchMessages: readHistory,
+        setMessages: applyHistory,
+        row: { table: 'sessions', id: sessionId, channelId: `foreman-transcript-${sessionId}`, enabled: true },
     })
 
     // `streaming` couvre aussi bien un outil qui tourne qu'une réponse qui s'écrit : c'est le dernier
@@ -208,63 +216,26 @@ export function useForemanChat() {
         setActivity(activity)
     }, [activity, setActivity])
 
-    // Typing instead of answering is an answer too. On the hub the question is closed through
-    // setMessages rather than addToolResult, because resolving the call would fire the automatic
-    // resume and race the message being sent. The message lands in that same write and the request
-    // leaves with no await in between: sendMessage(text) awaits before pushing it, and a render in
-    // that gap reads a sealed question as answered and resumes the turn a second time. On the engine
-    // the next message is the answer.
-    //
-    // False when the hub is about to resume the turn on its own: the caller keeps the message.
+    // Typing instead of answering is an answer too: the next message is the answer.
     const send = useCallback(
         (message: { text: string }, options?: { queued?: boolean }): boolean => {
-            const store = useForemanStore.getState()
-            // The onboarding is over under this conversation: it stays where it is, and what they
-            // say next starts with the foreman on the engine, sent once the new chat is in place.
-            if (store.backend === 'hub' && store.surface === 'engine') {
-                store.startEngineGeneral()
-                store.askForeman(message.text)
-                return true
-            }
-            if (!onEngine && autoResumePending.current) return false
-            store.pinBackend()
             setRunErrorOf(null)
-            if (onEngine) {
-                void sendEngineMessage(message, options?.queued ? { body: { queued: true } } : undefined)
-                return true
-            }
-            setHubMessages(current => withTypedAnswer(current, message.text))
-            void sendHubMessage()
+            void sendEngineMessage(message, options?.queued ? { body: { queued: true } } : undefined)
             return true
         },
-        [onEngine, sendEngineMessage, sendHubMessage, setHubMessages]
+        [sendEngineMessage]
     )
 
-    // A second answer to the same call would fire a second automatic resume next to the first: a
-    // double click on a widget button runs the turn twice on the hub.
-    const answeredCalls = useRef(new Set<string>())
-    useEffect(() => {
-        answeredCalls.current = new Set()
-    }, [sessionId])
-
-    const answerWidget = useCallback(
-        (tool: string, toolCallId: string, output: unknown) => {
-            if (onEngine) return void send({ text: String(output) })
-            if (answeredCalls.current.has(toolCallId)) return
-            answeredCalls.current.add(toolCallId)
-            void addToolResult({ tool, toolCallId, output })
-        },
-        [onEngine, send, addToolResult]
-    )
+    const answerWidget = useCallback((_tool: string, _toolCallId: string, output: unknown) => void send({ text: String(output) }), [send])
 
     const [dismissedCallId, setDismissedCallId] = useState<string | null>(null)
 
     // The question the conversation is stopped on. It waits in the stack and the composer steps
     // aside for it, the way an agent's chat does for its pending ask_user.
     const pendingWidget = useMemo(() => {
-        const pending = onEngine ? findPendingEngineHitl(messages, status) : findPendingWidget(messages, status)
+        const pending = findPendingEngineHitl(messages, status)
         return pending?.toolCallId === dismissedCallId ? null : pending
-    }, [onEngine, messages, status, dismissedCallId])
+    }, [messages, status, dismissedCallId])
 
     // Closing the stream alone would leave the engine run going, still answering nobody. The session
     // rides along because a tab reloaded mid-run may not hold the id of the run it is looking at.
@@ -275,10 +246,6 @@ export function useForemanChat() {
     const stop = useCallback(async () => {
         setStopping(true)
         try {
-            if (!onEngine) {
-                autoResumePending.current = false
-                return await hubChat.stop()
-            }
             await stopEngineStream()
             const params = new URLSearchParams({ sessionId })
             const runId = useForemanStore.getState().engineRunId
@@ -289,37 +256,33 @@ export function useForemanChat() {
         } finally {
             setStopping(false)
         }
-    }, [onEngine, hubChat, stopEngineStream, clearEngineError, holdRun, sessionId])
+    }, [stopEngineStream, clearEngineError, holdRun, sessionId])
 
-    // Closing a question ends the turn without answering it, the way an agent's chat does. On the
-    // hub it is sealed through setMessages for the same reason as in `send`: addToolResult would
-    // fire the automatic resume.
+    // Closing a question ends the turn without answering it, the way an agent's chat does.
     const dismissWidget = useCallback(
         (toolCallId: string) => {
-            if (!onEngine) return setHubMessages(current => sealPendingWidgets(current, 'dismissed'))
             setDismissedCallId(toolCallId)
             void stop()
         },
-        [onEngine, setHubMessages, stop]
+        [stop]
     )
 
-    // A foreman that turned the message away because the workspace moved on under this tab: the
-    // onboarding ended in another tab, or the machine went away. Asked again, the column follows.
-    const turnedAway = [hubChat.error, engineChat.error].some(err => !!err && /onboarding_over|foreman_unavailable/.test(err.message))
+    // A Chief of Staff that turned the message away because the machine went away under this tab.
+    // Asked again, the column follows.
+    const turnedAway = !!engineChat.error && /foreman_unavailable/.test(engineChat.error.message)
     useEffect(() => {
         if (turnedAway) void refreshForemanSurface()
     }, [turnedAway])
 
     // Same on a tab that missed the phone wall: asked again, the wall comes back up.
-    const owesPhone = [hubChat.error, engineChat.error].some(err => !!err && err.message.includes(PHONE_REQUIRED_MESSAGE))
+    const owesPhone = !!engineChat.error && engineChat.error.message.includes(PHONE_REQUIRED_MESSAGE)
     useEffect(() => {
         if (owesPhone) void refreshPhoneStep()
     }, [owesPhone, refreshPhoneStep])
 
     // The server holds the conversations, so the column reads the one on screen when it first opens
-    // and every time another takes its place: General, from the foreman the workspace talks to now
-    // (the onboarding's never comes back once the engine took over), or a thread by its id. A thread
-    // "New task" just opened has nothing to read.
+    // and every time another takes its place: General, or a thread by its id. A thread "New
+    // conversation" just opened has nothing to read.
     // Adopting the id comes first: useChat is keyed on it, and messages set before the swap would
     // belong to the chat instance the swap throws away. The landing effect sets them once the ids
     // agree.
@@ -328,34 +291,39 @@ export function useForemanChat() {
     const readFor = useRef<string | null>(null)
     // Whether the transcript on the server has been read for the conversation on screen. Anything that
     // wants to write the first message has to wait for this, or it writes into a conversation it has
-    // not seen. A thread « New task » just opened has nothing to wait for.
+    // not seen. A thread « New conversation » just opened has nothing to wait for.
     const [readDoneFor, setReadDoneFor] = useState<string | null>(null)
     const draftId = useForemanStore(state => state.draftId)
-    const restoreDone = readDoneFor === sessionId || draftId === sessionId
+    // No Chief of Staff on an engine to read from: nothing is coming, and the column stops waiting.
+    const restoreDone = readDoneFor === sessionId || draftId === sessionId || (surface !== 'engine' && surface !== 'unknown')
+    // The skill proposals waiting in the conversation just read, which come with its transcript.
+    const [restoredProposals, setRestoredProposals] = useState<{ sessionId: string; rows: EngineSkillProposal[] } | null>(null)
     useEffect(() => {
         // Not before the Foreman is opened or called on from its pill: the column is mounted on every
         // board load, and a transcript carries its tool outputs with it. The 300ms the panel takes to
         // slide in covers the fetch.
-        if ((!open && !engaged) || readFor.current === sessionId || surface === 'unknown' || surface === 'none') return
+        if ((!open && !engaged) || readFor.current === sessionId || surface !== 'engine') return
         readFor.current = sessionId
         const store = useForemanStore.getState()
         if (store.draftId === sessionId) return
+        // Read again on each arrival: what the last visit read says nothing of the run holding it now.
+        setReadDoneFor(null)
         const general = sessionId === store.generalId
-        const url = !general ? `${ENGINE_ROUTE}?sessionId=${encodeURIComponent(sessionId)}` : surface === 'engine' ? ENGINE_ROUTE : '/api/chat/foreman'
+        const url = general ? `${ENGINE_ROUTE}?paged=1` : `${ENGINE_ROUTE}?sessionId=${encodeURIComponent(sessionId)}&paged=1`
         void fetch(url)
             .then(res => (res.ok ? (res.json() as Promise<Partial<RestoredConversation> | null>) : null))
             .then(conversation => {
                 // Another conversation took the screen while this one was read.
                 if (useForemanStore.getState().sessionId !== sessionId) return
                 const id = conversation?.sessionId ?? sessionId
-                const backend = conversation?.backend ?? 'engine'
                 // General has an id of its own on the server: the draft the column opened on gives way.
                 if (general && conversation?.sessionId && conversation.sessionId !== sessionId) {
                     readFor.current = conversation.sessionId
-                    useForemanStore.getState().setGeneral(conversation.sessionId, backend)
+                    useForemanStore.getState().setGeneral(conversation.sessionId)
                 }
+                if (conversation) setRestoredProposals({ sessionId: id, rows: conversation.proposals ?? [] })
                 if (!conversation?.messages?.length) return setReadDoneFor(id)
-                restored.current = { ...conversation, sessionId: id, backend, messages: conversation.messages }
+                restored.current = { ...conversation, sessionId: id, messages: conversation.messages }
                 setRestoredTick(tick => tick + 1)
             })
             .catch(() => setReadDoneFor(sessionId))
@@ -377,67 +345,68 @@ export function useForemanChat() {
     // transcript just restored, and the transcript is read back once it is over so nothing the replay
     // got wrong survives it. The run's status decides, not the id: the replay buffer outlives the run
     // by minutes, and replaying a finished run onto its own persisted answer lands every call twice.
+    // A thread left meanwhile stops there: resuming would pick up the run the store holds for the one on
+    // screen now, and its transcript would land in it.
     const attachToRun = useCallback(
         async (conversationId: string, runId: string) => {
             const run = await getRunAction(FOREMAN_AGENT_ID, runId).catch(() => null)
-            if (!mounted.current) return
+            if (!mounted.current || !stillOnScreen(conversationId)) return
+            // Over before the chat could attach: the thread holds no run anymore, and a message queued behind it can leave.
+            if (run && run.status !== 'running') holdRun(null)
             if (run?.status === 'error' && run.error) setRunError(run.error)
             if (!run || run.status === 'running') await resumeEngineStream().catch(() => {})
             for (let i = 0; i < 5 && mounted.current; i++) {
-                const data = await fetchEngineTranscript(conversationId).catch(() => [])
+                const data = await readHistory().catch(() => [])
                 const live = engineLive.current
                 // A message sent from this tab meanwhile owns the transcript.
-                if (!mounted.current || live.status === 'submitted' || live.status === 'streaming') return
+                if (!mounted.current || !stillOnScreen(conversationId) || live.status === 'submitted' || live.status === 'streaming') return
                 if (!needsReconcile(live.messages)) return
                 if (historyCovers(live.messages, data)) {
-                    setEngineMessages(data)
+                    applyHistory(data)
                     return
                 }
                 await sleep(600)
             }
         },
-        [resumeEngineStream, setEngineMessages, setRunError]
+        [resumeEngineStream, readHistory, applyHistory, setRunError, holdRun]
     )
 
     useEffect(() => {
         const conversation = restored.current
         if (!conversation || conversation.sessionId !== sessionId) return
         restored.current = null
-        if (conversation.backend === 'engine') {
-            setEngineMessages(conversation.messages)
-            setUsageOf(conversation.usage ? { sessionId, usage: conversation.usage } : null)
-            setRunError(conversation.lastError ?? null)
-            if (conversation.activeRunId) {
-                holdRun(conversation.activeRunId)
-                void attachToRun(conversation.sessionId, conversation.activeRunId)
-            }
-        } else setHubMessages(conversation.messages)
+        setEngineMessages(conversation.messages)
+        openOn({ olderCursor: conversation.olderCursor ?? null })
+        setUsageOf(conversation.usage ? { sessionId, usage: conversation.usage } : null)
+        setRunError(conversation.lastError ?? null)
+        if (conversation.activeRunId) {
+            holdRun(conversation.activeRunId)
+            void attachToRun(conversation.sessionId, conversation.activeRunId)
+        }
         // Marked here rather than when the fetch resolves: between the two the transcript is in
         // hand but not in the chat, and anything watching for an empty conversation would fire.
         setReadDoneFor(sessionId)
-    }, [sessionId, restoredTick, setHubMessages, setEngineMessages, holdRun, attachToRun, setRunError])
-
-    // Where the next message goes, which is not always where the conversation on screen runs: the
-    // onboarding's stays displayed once the engine took over, and the composer reads as the engine's.
-    const composerBackend: ForemanBackend = surface === 'engine' ? 'engine' : backend
+    }, [sessionId, restoredTick, setEngineMessages, openOn, holdRun, attachToRun, setRunError])
 
     const regenerate = useCallback(
         (messageId: string) => {
             setRunErrorOf(null)
-            void regenerateEngine({ messageId })
+            void regenerateEngine({ messageId: turnOpenerId(engineLive.current.messages, messageId) ?? messageId })
         },
         [regenerateEngine]
     )
 
     // The failed turn's message is already in the conversation, on screen and on the engine:
-    // regenerating sends it again without a second bubble, dropping whatever partial answer followed.
+    // regenerating from it sends it again without a second bubble, dropping every step that followed.
     const retryLastTurn = useCallback(() => {
         setRunErrorOf(null)
-        void regenerateEngine()
+        void regenerateEngine({ messageId: turnOpenerId(engineLive.current.messages) })
     }, [regenerateEngine])
 
     // A stream being chased is not a failure yet: the error only shows once the chase gave up.
-    const error = onEngine && reconnecting ? undefined : chat.error
+    const error = reconnecting ? undefined : chat.error
 
-    return { ...chat, error, stop, stopping, sendMessage: send, regenerate, retryLastTurn, answerWidget, dismissWidget, pendingWidget, restoreDone, composerBackend, backend, contextStats, runError, reconnecting: onEngine && reconnecting, activeRunId: onEngine ? activeRunId : null }
+    const older = useMemo(() => ({ olderLeft: conversationWindow.olderLeft, loading: conversationWindow.loadingOlder, failed: conversationWindow.olderFailed, onLoad: conversationWindow.loadOlder, onRetry: conversationWindow.retryOlder }), [conversationWindow.olderLeft, conversationWindow.loadingOlder, conversationWindow.olderFailed, conversationWindow.loadOlder, conversationWindow.retryOlder])
+
+    return { ...chat, older, readHistory, applyHistory, error, stop, stopping, sendMessage: send, regenerate, retryLastTurn, answerWidget, dismissWidget, pendingWidget, restoreDone, restoredProposals, contextStats, runError, reconnecting, activeRunId, sentRunId }
 }

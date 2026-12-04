@@ -1,0 +1,141 @@
+{
+    "access": {
+        "short": {
+            "public": "ציבורי",
+            "workspace": "סביבת העבודה",
+            "password": "סיסמה",
+            "invited": "מוזמנים"
+        },
+        "hint": {
+            "public": "ללא צורך בהתחברות",
+            "workspace": "רק חברים מחוברים",
+            "password": "המבקרים מקלידים אותה פעם אחת",
+            "invited": "המבקרים מאשרים את כתובת המייל שלהם"
+        },
+        "label": {
+            "public": "כל מי שיש לו את הקישור",
+            "workspace": "חברי {workspace}",
+            "password": "כל מי שיש לו את הסיסמה",
+            "invited": "רק אנשים שהזמנת"
+        },
+        "anyoneAt": "כל מי שב-{domain}",
+        "workspaceFallback": "סביבת העבודה"
+    },
+    "gate": {
+        "madeWith": "נוצר עם {brand}",
+        "locked": "דף של {workspace}, נעול",
+        "code": "קוד",
+        "switchAccount": "להחליף חשבון"
+    },
+    "viewer": {
+        "download": "להוריד",
+        "report": "לדווח",
+        "updated": "עודכן {when}",
+        "slides": "{count, plural, one {שקופית אחת} two {שתי שקופיות} other {# שקופיות}}",
+        "page": "עמוד {page}",
+        "previousSlide": "השקופית הקודמת",
+        "nextSlide": "השקופית הבאה"
+    },
+    "csv": {
+        "meta": "{rows, plural, one {שורה אחת} two {2 שורות} other {# שורות}}{truncated, select, true {+} other {}} · {columns, plural, one {עמודה אחת} two {2 עמודות} other {# עמודות}}",
+        "truncated": "{rows, plural, one {מוצגת השורה הראשונה} two {מוצגות 2 השורות הראשונות} other {מוצגות # השורות הראשונות}}. להמשך יש להוריד את הקובץ."
+    },
+    "row": {
+        "more": "עוד",
+        "open": "לפתוח",
+        "copyLink": "להעתיק קישור",
+        "shareSettings": "הגדרות שיתוף",
+        "unpublish": "לבטל פרסום",
+        "unpublishFailed": "לא ניתן לבטל את הפרסום"
+    },
+    "unpublishConfirm": {
+        "title": "לבטל את הפרסום של {title}?",
+        "description": "הקישור יפסיק לעבוד מיד, לכל מי שמחזיק בו.",
+        "confirm": "לבטל פרסום"
+    },
+    "panel": {
+        "emptyTitle": "עדיין לא פורסם דבר",
+        "emptyDescription": "דפים, דוחות וקבצים ש-{agent} משתף יופיעו כאן.",
+        "updated": "עודכן {when}",
+        "copyLink": "להעתיק קישור"
+    },
+    "list": {
+        "filterAll": "הכול {count}",
+        "emptyTitle": "עדיין לא פורסם דבר",
+        "emptyDescription": "דפים, דוחות וקבצים שהעמיתים שלך משתפים יופיעו כאן.",
+        "fallbackCoworker": "עמית"
+    },
+    "chat": {
+        "unpublished": "הפרסום בוטל",
+        "updateFailed": "לא ניתן לעדכן את הקישור",
+        "copy": "להעתיק",
+        "open": "לפתוח",
+        "fallbackCoworker": "העמית שלך",
+        "asksPublic": "{coworker} רוצה שכל מי שיש לו את הקישור יוכל לפתוח אותו",
+        "keepPrivate": "להשאיר פרטי",
+        "makePublic": "להפוך לציבורי",
+        "madePublicByYou": "הפכת אותו לציבורי",
+        "madePublic": "הפך לציבורי",
+        "keptFor": "נשאר לחברי {workspace}"
+    },
+    "share": {
+        "title": "שיתוף",
+        "description": "מי יכול לפתוח את הדף הזה, ומה הוא יכול לעשות עם הנתונים שלך.",
+        "updateFailed": "לא ניתן לעדכן את הקישור",
+        "unpublishFailed": "לא ניתן לבטל את הפרסום",
+        "unpublish": "לבטל פרסום",
+        "publicOff": "כבוי עבור {workspace}",
+        "noEmail": "השרת הזה לא שולח מיילים",
+        "passwordSet": "הוגדרה סיסמה",
+        "setPassword": "להגדיר סיסמה",
+        "password": "סיסמה",
+        "invitePlaceholder": "כתובות מייל או @company.com",
+        "invite": "להזמין כתובות מייל או דומיינים",
+        "removeInvite": "להסיר את {entry}",
+        "copyLink": "להעתיק קישור",
+        "copied": "הועתק",
+        "data": {
+            "title": "נתונים חיים",
+            "empty": "הדף הזה מציג את מה שהיה בו בזמן הפרסום.",
+            "addTable": "הוספת טבלה",
+            "rows": "{count, plural, one {שורה אחת} two {שתי שורות} other {# שורות}}",
+            "tableMeta": "{owner} · {rows}",
+            "workspace": "סביבת העבודה",
+            "grant": {
+                "read": {
+                    "label": "צפייה",
+                    "hint": "המבקרים רואים את השורות שלה בזמן אמת"
+                },
+                "write": {
+                    "label": "צפייה והוספה",
+                    "hint": "המבקרים יכולים גם להוסיף ולערוך שורות"
+                },
+                "off": {
+                    "label": "אין גישה",
+                    "hint": "הדף לא רואה את הטבלה הזו"
+                }
+            },
+            "publicWrite": "כל מי שיש לו את הקישור יכול להוסיף שורות לטבלאות של הדף הזה.",
+            "updateFailed": "לא ניתן לשנות את מה שהדף יכול לעשות עם הנתונים שלך",
+            "loadFailed": "לא ניתן לקרוא את הטבלאות של סביבת העבודה הזו"
+        }
+    },
+    "policy": {
+        "label": "קישורים ציבוריים",
+        "people": {
+            "title": "רק אנשים יכולים להפוך קישור לציבורי",
+            "hint": "העמיתים מפרסמים עבור {workspace} ושואלים לפני שהם הופכים משהו לציבורי"
+        },
+        "anyone": {
+            "title": "העמיתים יכולים להפוך קישור לציבורי",
+            "hint": "הם בוחרים את הגישה בעצמם"
+        },
+        "never": {
+            "title": "שום דבר לא הופך לציבורי",
+            "hint": "רק קישורים לסביבת העבודה, עם סיסמה או למוזמנים"
+        },
+        "turnOffTitle": "לכבות קישורים ציבוריים?",
+        "turnOffDescription": "{count, plural, one {קישור ציבורי אחד יעבור לחברי {workspace} לאחר השמירה.} two {שני קישורים ציבוריים יעברו לחברי {workspace} לאחר השמירה.} other {# קישורים ציבוריים יעברו לחברי {workspace} לאחר השמירה.}}",
+        "turnOff": "לכבות"
+    }
+}

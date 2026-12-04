@@ -12,20 +12,31 @@
         "limits.messages.sessionResets": "{plan} is an AI subscription (Claude, ChatGPT). {resetsAt} is a time written by the provider in English, e.g. '6:50pm (UTC)'.",
         "limits.messages.spend": "{plan} is an AI subscription (Claude). The organization is the company account at the AI provider.",
         "limits.messages.openaiCredits": "The OpenAI API is a product name, billed apart from a ChatGPT subscription: its account is topped up with prepaid credits. Keep platform.openai.com as it is.",
+        "limits.messages.chatgptCredits": "A ChatGPT workspace is a company account at OpenAI, billed in credits. It is not the Rerun workspace.",
+        "limits.messages.chatgptSpend": "A ChatGPT workspace is a company account at OpenAI, whose owner sets a spend cap. It is not the Rerun workspace.",
         "limits.messages.anthropicCredits": "The Anthropic API is billed apart from a Claude subscription: its account is topped up with prepaid credits. The Anthropic Console and Billing are names of Anthropic's site and its page.",
-        "anthropicKeyNotScoped.message": "An Anthropic API key belongs to an organization, which holds workspaces. The Anthropic Console is the name of Anthropic's site."
+        "anthropicKeyNotScoped.message": "An Anthropic API key belongs to an organization, which holds workspaces. The Anthropic Console is the name of Anthropic's site.",
+        "opencodePrivacy.region": "OpenCode is an AI provider; the OpenCode console is its site. Privacy and Global are the names of a settings page and an option there, keep them in English.",
+        "opencodePrivacy.training": "OpenCode is an AI provider; the OpenCode console is its site. Privacy is the name of a settings page there, keep it in English.",
+        "limits.messages.grokNoSubscription": "Grok is xAI's assistant, Grok Build its coding agent: both are product names. An xAI account is the person's account at xAI. Keep grok.com as it is.",
+        "limits.messages.opencodeNoGo": "OpenCode Go is the name of a paid plan, Console the pay-as-you-go side of OpenCode. Both are product names."
     },
     "generic": "Something went wrong. Try sending your message again.",
     "modelAtCapacity": {
         "title": "Model at capacity",
         "message": "This model has no room right now. Try again in a moment or pick another model."
     },
+    "opencodePrivacy": {
+        "title": "Blocked by your OpenCode settings",
+        "region": "Your OpenCode account only allows models hosted in Europe and the United States. Select Global under Privacy in the OpenCode console, or pick another model.",
+        "training": "Your OpenCode account turns away models that train on what they are sent. Allow them under Privacy in the OpenCode console, or pick another model."
+    },
     "anthropicKeyNotScoped": {
         "title": "Anthropic key not tied to a workspace",
         "message": "This key works across every workspace of its Anthropic organization. Create a key inside one workspace in the Anthropic Console, then reconnect."
     },
     "titles": {
-        "budget": "Rerun credits used up",
+        "budget": "{brand} credits used up",
         "unauthorized": "Connection signed out",
         "overloaded": "Provider overloaded",
         "context_window": "Conversation too long",
@@ -33,17 +44,27 @@
         "thinking_replay": "The run could not continue",
         "interrupted": "Run interrupted",
         "run_in_flight": "This conversation is still busy",
-        "session_gone": "Conversation unavailable"
+        "session_gone": "Conversation unavailable",
+        "session_archived": "Thread archived",
+        "machine_memory": "Machine out of memory",
+        "machine_disk": "Machine disk full",
+        "machine_busy": "Machine too busy",
+        "machine_starting": "Machine starting up"
     },
     "messages": {
-        "budget": "Rerun credits used up for this period. Add credits or wait for the monthly reset.",
+        "budget": "{brand} credits used up for this period. Add credits or wait for the monthly reset.",
         "unauthorized": "This connection needs to be signed in again before the coworker can run.",
         "overloaded": "The provider is overloaded right now. Try again in a moment.",
         "context_window": "This conversation no longer fits the model, and sending it again will hit the same wall. Switch to a model with a larger context window, or start a new conversation.",
         "provider_error": "The model provider refused this request, and sending it again will get the same answer. Switch to another model to keep going.",
         "thinking_replay": "The engine replayed this turn in a way the model provider rejects. This is an engine bug, not the model: switching models will not help. Try again, and update the engine if it keeps happening.",
         "interrupted": "The run was cut off before it could finish.",
-        "session_gone": "This coworker cannot reach this conversation anymore, so the message was not sent. Start a new conversation to keep going."
+        "session_gone": "This coworker cannot reach this conversation anymore, so the message was not sent. Start a new conversation to keep going.",
+        "session_archived": "This thread is archived, so the message was not sent. Restore it to continue here.",
+        "machine_memory": "The memory of your machine filled up and a command was stopped. Close the browsers the coworkers no longer need, give them smaller steps, or move to a larger machine.",
+        "machine_disk": "The disk of your machine is full, so nothing more can be saved. Delete files the coworkers no longer need, or add storage.",
+        "machine_busy": "Your machine was too busy to answer in time: too much runs on it at once. Try again in a moment, or move to a larger machine.",
+        "machine_starting": "Your machine is restarting and is not ready yet. Try again in a moment."
     },
     "limits": {
         "titles": {
@@ -59,15 +80,21 @@
             "claudeSession": "{plan} session limit reached",
             "usage": "{plan} usage limit reached",
             "opencodeCredits": "OpenCode credits used up",
+            "opencodeNoGo": "No OpenCode Go subscription",
             "opencodeWindow": "OpenCode Go {window, select, weekly {weekly} other {monthly}} limit reached",
             "opencode": "OpenCode Go limit reached",
             "openaiCredits": "OpenAI API credits used up",
-            "anthropicCredits": "Anthropic API credits used up"
+            "anthropicCredits": "Anthropic API credits used up",
+            "grokNoSubscription": "No Grok subscription"
         },
         "messages": {
             "openaiCredits": "Your OpenAI API account has no credits left. Add credits on platform.openai.com, or switch this coworker to another model.",
             "anthropicCredits": "Your Anthropic API account has no credits left. Add credits in the Anthropic Console under Billing, or switch this coworker to another model.",
+            "grokNoSubscription": "This xAI account has no Grok subscription that includes Grok Build. Subscribe on grok.com, or switch this coworker to another provider.",
+            "chatgptCredits": "Your ChatGPT workspace has no credits left. Add credits in ChatGPT or ask its owner to, or switch this coworker to another model.",
+            "chatgptSpend": "Your ChatGPT workspace has reached its spend cap. Its owner can raise it; switch this coworker to another model in the meantime.",
             "opencodeCredits": "No Console credits left. Add credits on opencode.ai, or pick a Go model to keep going.",
+            "opencodeNoGo": "This OpenCode key has no active Go subscription, so every Go model is refused, free ones included. Subscribe to OpenCode Go, or pick a Console model or another provider.",
             "opencodeWindowResets": "Your OpenCode Go plan has reached its {window, select, weekly {weekly} monthly {monthly} other {5-hour}} limit. It resets {resetsAt}; switch to a Console model or another provider until then.",
             "opencodeWindow": "Your OpenCode Go plan has reached its {window, select, weekly {weekly} monthly {monthly} other {5-hour}} limit. Switch to a Console model or another provider until it resets.",
             "modelUnavailable": "This connection can't run {model}. Pick another model to keep going.",

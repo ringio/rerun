@@ -29,6 +29,7 @@ export const messages = sqliteTable('messages', {
     createdAt: text('created_at').notNull(),
     authorId: text('author_id'),
     authorName: text('author_name'),
+    authorVia: text('author_via'),
 })
 
 export const runs = sqliteTable('runs', {
@@ -42,15 +43,23 @@ export const runs = sqliteTable('runs', {
     model: text('model'),
     triggerSource: text('trigger_source'),
     triggerSlug: text('trigger_slug'),
+    // What a check-in of the Chief of Staff made of its run: see `checkins/log.ts`.
+    checkinJson: text('checkin_json'),
     costMicros: integer('cost_micros'),
     inputTokens: integer('input_tokens'),
     outputTokens: integer('output_tokens'),
     cachedInputTokens: integer('cached_input_tokens'),
     reasoningTokens: integer('reasoning_tokens'),
     totalTokens: integer('total_tokens'),
+    // Who started the run (see `RunStarterKind`); null on the runs from before system.db v9.
+    starterKind: text('starter_kind'),
+    starterId: text('starter_id'),
     startedAt: text('started_at').notNull(),
     finishedAt: text('finished_at'),
     error: text('error'),
+    // A run of a script routine: see `schedules/script-run.ts`.
+    exitCode: integer('exit_code'),
+    scriptOutput: text('script_output'),
 })
 
 export const runSteps = sqliteTable('run_steps', {

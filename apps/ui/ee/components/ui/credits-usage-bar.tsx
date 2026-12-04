@@ -10,7 +10,7 @@ const PERCENT_FORMAT = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as
 // `mutedColor` is the resting color, overridden to red when the budget is exhausted.
 function UsagePercent({ percent, exhausted, className, mutedColor }: { percent: number; exhausted: boolean; className?: string; mutedColor: string }) {
     const locale = useLocale()
-    return <NumberFlow value={percent} suffix="%" format={PERCENT_FORMAT} locales={locale} className={cn('font-mono leading-none font-medium tabular-nums', className, exhausted ? 'text-red-500 dark:text-red-400' : mutedColor)} />
+    return <NumberFlow value={percent} suffix="%" format={PERCENT_FORMAT} locales={locale} className={cn('font-mono leading-none font-medium tabular-nums', className, exhausted ? 'text-destructive' : mutedColor)} />
 }
 
 type CreditsUsageBarProps = {
@@ -58,7 +58,7 @@ export function CreditsUsageBar({ usedMicros, budgetMicros, resetAt, className }
                 that are themselves `bg-muted` and the track would vanish into them. */}
             <div className="absolute inset-0 bg-muted-foreground/25" style={mask} />
             {/* The glow lives on the wrapper: a filter on the masked box itself would be clipped away by the mask. */}
-            <div className="credits-bar-glow absolute inset-y-0 left-0" style={{ width: `${percent}%`, '--credits-accent': accent } as CSSProperties}>
+            <div className="credits-bar-glow absolute inset-y-0 start-0" style={{ width: `${percent}%`, '--credits-accent': accent } as CSSProperties}>
                 <div className="size-full" style={{ ...mask, backgroundImage: `linear-gradient(90deg, color-mix(in oklab, ${accent}, white var(--credits-highlight)), ${accent})` }} />
             </div>
         </div>

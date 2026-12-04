@@ -3,7 +3,6 @@
 import { BrainWorkspace, type BrainRequest } from '@/components/brain/BrainWorkspace'
 import { selectionForTab } from '@/components/brain/selection'
 import { PanelDialogContent } from '@/components/dialogs/PanelDialogContent'
-import { usePublishedAccessEnabled } from '@/components/layout/FeatureFlagsProvider'
 import { Dialog, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
 import { useSession } from '@/supabase/session/SessionProvider'
@@ -18,7 +17,7 @@ export function KnowledgeBaseDialog({ open, onOpenChange }: { open: boolean; onO
     const focus = useWorkspaceSettingsStore(s => s.focus)
     const clearFocus = useWorkspaceSettingsStore(s => s.clearFocus)
     const { workspace } = useSession()
-    const publishedEnabled = usePublishedAccessEnabled() && !(workspace?.is_sandbox ?? true)
+    const publishedEnabled = !(workspace?.is_sandbox ?? true)
     // What the rest of the app asked to open travels as one request, the table along with the
     // section: the database view only mounts once selected, and would miss a table sent apart.
     const [request, setRequest] = useState<BrainRequest | null>(null)
@@ -30,7 +29,7 @@ export function KnowledgeBaseDialog({ open, onOpenChange }: { open: boolean; onO
         if (!focus?.tab) return
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setRequest({
-            selection: focus.page ? { kind: 'page', slug: focus.page } : selectionForTab(focus.tab),
+            selection: focus.file ? { kind: 'file', path: focus.file } : focus.skill ? { kind: 'skill', slug: focus.skill } : focus.page ? { kind: 'page', slug: focus.page } : selectionForTab(focus.tab),
             data: focus.table ? { table: focus.table, view: focus.view } : null,
         })
         clearFocus()

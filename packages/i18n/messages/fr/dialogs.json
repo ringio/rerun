@@ -11,7 +11,7 @@
         "addEmail": "Ajouter un e-mail",
         "changePhone": "Changer de numéro",
         "addPhone": "Ajouter un numéro",
-        "googleNeedsBrowser": "Ouvrez Rerun dans votre navigateur pour connecter Google."
+        "googleNeedsBrowser": "Ouvrez {brand} dans votre navigateur pour connecter Google."
     },
     "members": {
         "title": "Membres",
@@ -47,7 +47,7 @@
             "linkHint": "Envoyez ce lien à {email}. Il ne fonctionne que pour cette personne, une seule fois.",
             "copyLink": "Copier le lien d'invitation",
             "emailLabel": "Inviter par e-mail",
-            "emailPlaceholder": "collegue@rerun.build",
+            "emailPlaceholder": "collegue@{domain}",
             "boxes": "Boxes",
             "submit": "Inviter",
             "sent": "Invitation envoyée à {email}"
@@ -64,7 +64,6 @@
         },
         "boxes": {
             "title": "Boxes de {person}",
-            "back": "Retour aux membres",
             "adminsSeeAll": "Les admins ont accès à toutes les Box",
             "sharedField": "Boxes partagées avec le workspace",
             "sharedAll": "Utilise chaque Box ouverte à tous",
@@ -92,7 +91,8 @@
                 "title": "Retirer l'accès à {box} ?",
                 "confirm": "Retirer"
             }
-        }
+        },
+        "descriptionManaged": "Les admins gèrent les membres et les réglages. Les membres utilisent les coworkers."
     },
     "createWorkspace": {
         "nameRequired": "Le nom est obligatoire",
@@ -114,7 +114,7 @@
         "name": "Nom",
         "namePlaceholder": "ex. Acme Inc.",
         "email": "E-mail",
-        "emailPlaceholder": "collegue@rerun.build",
+        "emailPlaceholder": "collegue@{domain}",
         "emailHint": "Vos collègues reçoivent une invitation par e-mail à la création du workspace. Inviter nécessite un plan Team ou Scale.",
         "add": "Ajouter",
         "removeMember": "Retirer {email}",
@@ -206,7 +206,6 @@
         },
         "add": {
             "title": "Ajouter des personnes",
-            "back": "Retour à l’accès",
             "peopleField": "Personnes",
             "placeholder": "Choisir des coéquipiers",
             "search": "Chercher par nom ou e-mail",
@@ -294,7 +293,8 @@
         "description": "Décrivez la mission, ou partez d’une suggestion ou d’un template.",
         "headingNamed": "Que doit faire {name} ?",
         "heading": "Que doit faire votre nouveau coworker ?",
-        "suggestionsForBox": "Ou partez d'une suggestion pour {boxName}"
+        "suggestionsForBox": "Ou partez d'une suggestion pour {boxName}",
+        "model": "Modèle : {model}"
     },
     "renameAgent": {
         "title": "Renommer le coworker",
@@ -358,12 +358,49 @@
         "connectSection": "Connecter un client",
         "keysSection": "Clés",
         "docsLink": "Clés API",
-        "newKeyName": "Nom de la nouvelle clé",
-        "newKeyPlaceholder": "Claude Code, MacBook",
-        "create": "Créer la clé",
+        "newKey": {
+            "open": "Nouvelle clé",
+            "title": "Nouvelle clé",
+            "description": "Nommez-la et réglez ses accès.",
+            "name": "Nom",
+            "namePlaceholder": "Claude Code, MacBook",
+            "type": "Type",
+            "create": "Créer la clé",
+            "grantsNothing": "Donnez à la clé Lecture ou Écriture sur au moins un groupe."
+        },
+        "types": {
+            "read_only": {
+                "label": "Lecture seule",
+                "summary": "Liste, lit et recherche. Toute modification est refusée."
+            },
+            "full": {
+                "label": "Accès complet",
+                "summary": "Tout ce que vous pouvez faire, y compris supprimer des coworkers."
+            },
+            "custom": {
+                "label": "Sur mesure",
+                "summary": "Vous choisissez, groupe par groupe."
+            },
+            "import": {
+                "label": "Import"
+            }
+        },
+        "groups": {
+            "coworkers": "Coworkers",
+            "conversations": "Conversations",
+            "memory": "Mémoire et fichiers",
+            "databases": "Bases de données",
+            "automations": "Automatisations",
+            "vault": "Vault et apps"
+        },
+        "levels": {
+            "none": "Aucun",
+            "read": "Lecture",
+            "write": "Écriture"
+        },
         "revoked": "{name} révoquée",
         "adminOnly": "Seul un admin peut gérer les clés API",
-        "empty": "Aucune clé pour l'instant. Une clé donne accès à tout le workspace : traitez-la comme un mot de passe.",
+        "empty": "Aucune clé pour l'instant. Traitez une clé comme un mot de passe : elle agit avec vos accès.",
         "lastUsed": "Utilisée {time}",
         "neverUsed": "Jamais utilisée",
         "revokeThisKey": "Révoquer cette clé",
@@ -377,6 +414,149 @@
             "description": "{name} cesse de fonctionner immédiatement, et tout ce qui l'utilise perd son accès au workspace. La clé ne peut pas être rétablie, mais vous pouvez en créer une autre.",
             "descriptionUnnamed": "Cette clé cesse de fonctionner immédiatement, et tout ce qui l'utilise perd son accès au workspace. La clé ne peut pas être rétablie, mais vous pouvez en créer une autre.",
             "confirm": "Révoquer"
+        }
+    },
+    "webhooks": {
+        "title": "Webhooks",
+        "description": "Envoyez les événements d'exécution et de validation vers vos propres outils.",
+        "adminOnly": "Seul un admin peut gérer les webhooks",
+        "endpointsSection": "Endpoints",
+        "emptyTitle": "Aucun webhook pour l'instant",
+        "emptyDescription": "Recevez un POST sur votre serveur, dans Slack ou sur votre téléphone quand une exécution se termine ou qu'un coworker a besoin de vous.",
+        "docsLink": "Fonctionnement des webhooks",
+        "health": {
+            "ok": "OK",
+            "failing": "En échec",
+            "never": "Aucun envoi pour l'instant",
+            "paused": "En pause"
+        },
+        "rowSummary": "{host} · {count, plural, one {# événement} other {# événements}} · {coworkers}",
+        "toggle": "Envoyer à {name}",
+        "paused": "{name} est en pause",
+        "resumed": "{name} est actif",
+        "new": {
+            "open": "Nouveau webhook",
+            "title": "Nouveau webhook",
+            "description": "{brand} envoie les événements choisis à votre URL.",
+            "name": "Nom",
+            "namePlaceholder": "Alertes ops",
+            "url": "URL",
+            "urlPlaceholder": "https://example.com/rerun",
+            "urlHelp": "{brand} essaie {attempts} fois sur 2 heures si l'URL ne répond pas en 2xx.",
+            "create": "Créer le webhook",
+            "created": "{name} créé"
+        },
+        "detail": {
+            "secretSection": "Secret de signature",
+            "secretHelp": "Vérifiez avec lui l'en-tête {header}, comme vous le feriez avec Stripe.",
+            "showSecret": "Afficher le secret",
+            "hideSecret": "Masquer le secret",
+            "copySecret": "Copier le secret",
+            "secretCopied": "Secret copié",
+            "rotate": "Renouveler",
+            "deliveriesSection": "Envois récents",
+            "sendTest": "Envoyer un test",
+            "testSent": "Événement de test envoyé",
+            "noDeliveries": "Rien d'envoyé pour l'instant. Envoyez un événement de test pour le voir ici.",
+            "retryIn": "{code} · nouvel essai {when}",
+            "timedOut": "Délai dépassé",
+            "pending": "Envoi en cours",
+            "attempt": "Essai {attempt} sur {max}",
+            "answeredIn": "Essai {attempt} sur {max} · réponse en {ms} ms",
+            "nextAttempt": "Prochain essai {when}",
+            "redeliver": "Renvoyer",
+            "redelivered": "Renvoyé",
+            "testEvent": "Événement de test",
+            "coworkersSection": "Coworkers",
+            "eventsSection": "Événements",
+            "delete": "Supprimer",
+            "save": "Enregistrer",
+            "saved": "Webhook enregistré"
+        },
+        "delete": {
+            "title": "Supprimer ce webhook ?",
+            "description": "{name} ne reçoit plus d'événements, et son historique d'envois est supprimé avec lui.",
+            "confirm": "Supprimer",
+            "done": "{name} supprimé"
+        },
+        "rotate": {
+            "title": "Renouveler le secret de signature ?",
+            "description": "Le secret actuel cesse de fonctionner immédiatement. Mettez votre serveur à jour avec le nouveau.",
+            "confirm": "Renouveler",
+            "done": "Nouveau secret prêt"
+        },
+        "coworkers": {
+            "all": "Tous les coworkers",
+            "search": "Rechercher des coworkers",
+            "empty": "Aucun coworker trouvé"
+        },
+        "events": {
+            "selectAll": "Tout sélectionner",
+            "selectedCount": "{count} sur {total} sélectionnés",
+            "search": "Rechercher des événements",
+            "noMatch": "Aucun événement ne correspond à « {query} ».",
+            "groupSelected": "{count} sélectionnés",
+            "groupCount": "{count, plural, one {# événement} other {# événements}}",
+            "selectGroup": "Tout sélectionner : {group}",
+            "needsOne": "Choisissez au moins un événement",
+            "groups": {
+                "run": "Exécutions",
+                "message": "Messages",
+                "approval": "Validations",
+                "question": "Questions",
+                "access": "Identifiants et connexions",
+                "spend": "Dépenses",
+                "computer": "Ordinateur",
+                "skill": "Skills",
+                "brain": "Brain",
+                "routine": "Planifications et déclencheurs",
+                "coworker": "Coworkers",
+                "workspace": "Workspace"
+            },
+            "summaries": {
+                "run_started": "Se produit quand un coworker lance une exécution, à la demande d'une personne, d'une planification, d'un déclencheur, de l'API ou d'un autre coworker.",
+                "run_completed": "Se produit quand une exécution se termine avec sa réponse.",
+                "run_failed": "Se produit quand une exécution s'arrête sur une erreur.",
+                "run_cancelled": "Se produit quand quelqu'un arrête une exécution avant sa fin.",
+                "run_skipped": "Se produit quand une exécution planifiée ne démarre pas, le workspace n'ayant plus de crédit ou ayant dépassé la limite de son abonnement.",
+                "conversation_created": "Se produit quand une nouvelle conversation s'ouvre avec un coworker.",
+                "message_created": "Se produit quand un coworker publie un message dans une conversation.",
+                "mention_created": "Se produit quand un coworker ou un coéquipier mentionne un membre.",
+                "approval_requested": "Se produit quand un coworker attend un feu vert avant d'agir.",
+                "approval_approved": "Se produit quand quelqu'un approuve la demande.",
+                "approval_refused": "Se produit quand quelqu'un refuse la demande.",
+                "question_asked": "Se produit quand un coworker pose une question à une personne avant de continuer.",
+                "question_answered": "Se produit quand quelqu'un répond à la question.",
+                "credential_requested": "Se produit quand un coworker a besoin d'un identifiant ou d'une clé pour continuer.",
+                "credential_provided": "Se produit quand quelqu'un fournit l'identifiant ou la clé.",
+                "connection_requested": "Se produit quand un coworker demande à connecter une app ou un serveur MCP.",
+                "connection_connected": "Se produit quand une app ou un serveur MCP est connecté.",
+                "connection_expired": "Se produit quand une connexion cesse de fonctionner et demande une nouvelle connexion.",
+                "spend_requested": "Se produit quand un coworker demande à dépenser de l'argent ou du crédit payant.",
+                "spend_answered": "Se produit quand quelqu'un autorise ou refuse la dépense.",
+                "credit_low": "Se produit quand le crédit du workspace passe sous un cinquième de celui du mois.",
+                "credit_exhausted": "Se produit quand le crédit du workspace est épuisé et que les exécutions sont mises en pause.",
+                "takeover_requested": "Se produit quand un coworker demande à une personne de prendre la main sur son ordinateur.",
+                "takeover_ended": "Se produit quand la personne rend la main sur l'ordinateur.",
+                "skill_proposal_created": "Se produit quand un coworker propose un nouveau skill ou une modification d'un skill.",
+                "skill_proposal_accepted": "Se produit quand quelqu'un accepte la proposition et que le skill est appliqué.",
+                "skill_proposal_dismissed": "Se produit quand quelqu'un écarte la proposition.",
+                "brain_proposal_created": "Se produit quand un coworker propose d'ajouter ou de modifier une page du Brain.",
+                "brain_proposal_accepted": "Se produit quand quelqu'un accepte la modification.",
+                "brain_proposal_dismissed": "Se produit quand quelqu'un écarte la modification.",
+                "published_created": "Se produit quand un coworker publie une page ou un fichier à un lien public.",
+                "schedule_fired": "Se produit quand une planification arrive à échéance et réveille son coworker.",
+                "trigger_received": "Se produit quand un webhook entrant atteint un déclencheur.",
+                "coworker_created": "Se produit quand un coworker rejoint le workspace, créé de zéro ou installé depuis un modèle.",
+                "coworker_updated": "Se produit quand son nom, son modèle, son âme ou sa Box change.",
+                "coworker_paused": "Se produit quand un coworker est désactivé.",
+                "coworker_resumed": "Se produit quand un coworker est réactivé.",
+                "coworker_deleted": "Se produit quand un coworker est supprimé.",
+                "member_joined": "Se produit quand quelqu'un rejoint le workspace.",
+                "member_removed": "Se produit quand un membre part ou est retiré.",
+                "machine_alert": "Se produit quand le disque de la machine dépasse 80 % ou 95 %.",
+                "machine_recovered": "Se produit quand le disque de la machine repasse sous son seuil d'alerte."
+            }
         }
     },
     "copy": {
@@ -440,10 +620,12 @@
         "title": "Notifications",
         "tabs": {
             "coworkers": "Coworkers",
+            "alerts": "Alertes",
             "account": "Compte"
         },
         "descriptions": {
             "coworkers": "Ce qui mérite de vous interrompre. Enregistré au fur et à mesure.",
+            "alerts": "Soyez prévenu quand des exécutions échouent ou que des validations s'accumulent.",
             "account": "Choisissez les e-mails de compte que vous recevez."
         },
         "pickCoworker": "Choisir un coworker"
@@ -464,23 +646,36 @@
     },
     "shortcuts": {
         "title": "Raccourcis clavier",
-        "description": "Allez plus vite dans Rerun avec ces raccourcis.",
+        "description": "Allez plus vite dans {brand} avec ces raccourcis.",
         "groups": {
             "general": "Général",
             "chat": "Chat",
-            "files": "Fichiers"
+            "files": "Fichiers",
+            "board": "Board"
         },
         "actions": {
             "controlCenter": "Ouvrir le centre de contrôle",
-            "askRerun": "Demander à votre Chief of Staff, hors d'un chat",
-            "holdToTalk": "Maintenir pour parler à votre Chief of Staff",
+            "askRerun": "{named, select, yes {Demander à {name}, hors d'un chat} other {Demander à votre Chief of Staff, hors d'un chat}}",
+            "holdToTalk": "{named, select, yes {Maintenir pour parler à {name}} other {Maintenir pour parler à votre Chief of Staff}}",
             "searchInPage": "Rechercher dans la page",
             "newConversation": "Nouvelle conversation",
             "closeTab": "Fermer l'onglet actif",
             "sendMessage": "Envoyer le message",
             "newLine": "Nouvelle ligne",
+            "selectMessage": "Sélectionner un message",
+            "editMessage": "Modifier le message sélectionné",
+            "regenerateReply": "Régénérer la réponse sélectionnée",
+            "quoteSelection": "Répondre au texte sélectionné",
+            "copyMessage": "Copier le message sélectionné",
+            "copyMessageLink": "Copier un lien vers le message sélectionné",
+            "deleteMessage": "Supprimer le message sélectionné",
+            "deselectMessage": "Annuler la sélection",
             "previousFile": "Fichier précédent",
-            "nextFile": "Fichier suivant"
+            "nextFile": "Fichier suivant",
+            "zoomIn": "Zoom avant",
+            "zoomOut": "Zoom arrière",
+            "fitBoard": "Afficher tout le board",
+            "fitBox": "Cadrer les Box 1 à 9"
         }
     },
     "viewSettings": {
@@ -580,13 +775,11 @@
         "codeResent": "Un nouveau code arrive.",
         "connect": {
             "title": "Connecter LinkedIn",
-            "reconnectTitle": "Reconnecter LinkedIn",
-            "back": "Retour à LinkedIn Pro"
+            "reconnectTitle": "Reconnecter LinkedIn"
         },
         "checkpoint": {
             "title": "Confirmez que c'est vous",
-            "hint": "LinkedIn demande une seconde étape",
-            "cancel": "Annuler la connexion"
+            "hint": "LinkedIn demande une seconde étape"
         }
     },
     "whatsappPro": {
@@ -594,13 +787,33 @@
         "connectDescription": "Liez le numéro WhatsApp avec lequel vos coworkers agissent.",
         "connect": {
             "title": "Lier WhatsApp",
-            "reconnectTitle": "Lier WhatsApp à nouveau",
-            "back": "Retour à WhatsApp Pro"
+            "reconnectTitle": "Lier WhatsApp à nouveau"
         },
         "link": {
             "title": "Lier le téléphone",
-            "hint": "WhatsApp ajoute Rerun comme appareil lié",
-            "cancel": "Annuler la liaison"
+            "hint": "WhatsApp ajoute {brand} comme appareil lié"
+        },
+        "routing": {
+            "title": "Qui répond",
+            "description": "Chaque expéditeur de {account} réveille son coworker",
+            "senders": "Expéditeurs",
+            "coworkerOf": "Coworker qui répond à {name}",
+            "remove": "Retirer {name}",
+            "addSender": "Ajouter un expéditeur",
+            "number": "Numéro",
+            "invalidNumber": "Vérifiez le numéro, avec son indicatif pays.",
+            "name": "Nom",
+            "namePlaceholder": "Qui écrit depuis ce numéro",
+            "answeredBy": "Coworker qui répond",
+            "pickCoworker": "Choisir un coworker",
+            "coworkerMissing": "Choisissez le coworker qui lui répond.",
+            "cancel": "Annuler",
+            "add": "Ajouter",
+            "anyoneElse": "Tous les autres",
+            "unlistedTitle": "Un numéro absent de la liste",
+            "unlistedHint": "Clients, fournisseurs, nouveaux contacts",
+            "everyone": "Tous les coworkers du numéro",
+            "nobody": "Personne, l’ignorer"
         }
     },
     "subscriptionOffer": {
@@ -612,14 +825,15 @@
         "useApiKey": "Utiliser une clé API",
         "plans": {
             "claude": "Claude Pro ou Max",
-            "codex": "ChatGPT Plus ou Pro"
+            "codex": "ChatGPT Plus ou Pro",
+            "grok": "SuperGrok"
         },
         "decline": {
-            "cloud": "Je préfère rester sur les crédits Rerun",
+            "cloud": "Je préfère rester sur les crédits {brand}",
             "selfHosted": "Je préfère rester sur OpenRouter"
         },
         "offer": {
-            "title": "Rerun fonctionne mieux avec votre abonnement Claude ou ChatGPT",
+            "title": "{brand} fonctionne mieux avec votre abonnement Claude ou ChatGPT",
             "description": "Connectez-le et vos coworkers tournent sur l'abonnement que vous payez déjà.",
             "titleWithoutClaude": "Vos coworkers tournent sur votre propre IA",
             "descriptionWithoutClaude": "Connectez votre abonnement ChatGPT ou une clé API, et vos coworkers tournent dessus."
@@ -630,12 +844,12 @@
                 "description": "Chaque membre connecte l'abonnement qu'il paie. Aucun compte partagé."
             },
             "password": {
-                "label": "Rerun ne voit jamais votre mot de passe",
-                "description": "Vous validez sur la page de Claude ou d'OpenAI, et nulle part ailleurs."
+                "label": "{brand} ne voit jamais votre mot de passe",
+                "description": "Vous l’approuvez sur la page de votre fournisseur, et nulle part ailleurs."
             },
             "unplug": {
                 "label": "Débranchez quand vous voulez",
-                "descriptionCloud": "Déconnectez en un clic et vos coworkers repassent sur les crédits Rerun.",
+                "descriptionCloud": "Déconnectez en un clic et vos coworkers repassent sur les crédits {brand}.",
                 "descriptionSelfHosted": "Déconnectez en un clic et vos coworkers repassent sur votre clé OpenRouter."
             }
         },
@@ -677,5 +891,157 @@
         "title": "Choisissez une Box",
         "description": "Le nouveau coworker la rejoint, sur une place libre.",
         "coworkers": "{count, plural, =0 {Aucun coworker pour l'instant} one {# coworker} other {# coworkers}}"
+    },
+    "mcpConnect": {
+        "otherClient": "Autre",
+        "labels": {
+            "terminal": "Terminal",
+            "shellProfile": "Profil du shell",
+            "coworkerPanel": "Panneau du coworker, MCP, Nouveau",
+            "serverUrl": "URL du serveur",
+            "header": "En-tête",
+            "stdioClients": "Clients qui ne parlent que stdio"
+        },
+        "hints": {
+            "codexCliOnly": "Codex CLI. Dans l'app ChatGPT, ajoutez un connecteur avec la seule URL du serveur : il se connecte tout seul.",
+            "coworkerReach": "Donne à l'un de vos coworkers le même accès à ce workspace qu'un client externe.",
+            "urlOnly": "Ajoutez un connecteur personnalisé avec cette seule URL. Il vous demande de vous connecter, puis de choisir le workspace et l'accès."
+        }
+    },
+    "headerBar": {
+        "back": "Retour",
+        "backTo": "Retour à {page}"
+    },
+    "slackPro": {
+        "description": "Vos coworkers dans votre Slack, chacun sous son propre nom.",
+        "connectedTo": "Connecté à {team}.",
+        "tokenMissing": "Collez un nouveau jeton Slack pour ajouter, renommer ou retirer des coworkers. Ceux déjà dans Slack continuent de travailler.",
+        "tokenRenew": "Coller un jeton",
+        "allowed": "{name} est dans Slack.",
+        "notAllowed": "Le coworker n’a pas été ajouté à Slack.",
+        "token": {
+            "title": "Connectez votre Slack",
+            "description": "Une fois par Slack, par l’un de ses admins.",
+            "renew": "Vos coworkers sont dans {team}. Un nouveau jeton les y garde.",
+            "stepOpen": "Ouvrez les paramètres d’apps de Slack, en étant connecté à votre Slack.",
+            "stepGenerate": "En bas, sous Your App Configuration Tokens, cliquez sur Generate Token et choisissez votre Slack.",
+            "stepPaste": "Copiez le Refresh Token (ou les deux jetons) et collez-le ci-dessous.",
+            "label": "Jeton Slack",
+            "helper": "Conservé chiffré. Il sert seulement à créer, modifier et supprimer les apps de vos coworkers.",
+            "freePlan": "Un Slack gratuit accepte 10 apps, celles de Slack comprises : comptez-en une par coworker.",
+            "save": "Connecter Slack",
+            "saved": "Slack est connecté."
+        },
+        "pick": {
+            "title": "Ajoutez un coworker à Slack",
+            "description": "Il rejoint votre Slack comme une app à part entière.",
+            "empty": "Tous les coworkers de ce workspace sont déjà dans Slack.",
+            "creating": "Création…",
+            "freePlan": "Tout le monde dans votre Slack peut mentionner le coworker ou lui envoyer un message direct."
+        },
+        "allow": {
+            "header": "Autoriser dans Slack",
+            "description": "Un clic dans Slack, et le coworker y est.",
+            "title": "Autorisez {name} dans Slack",
+            "hint": "Slack demande à la personne qui ajoute une app de l’autoriser. Cliquez sur Allow sur la page qui s’ouvre.",
+            "open": "Ouvrir Slack",
+            "waiting": "Cette page avance d’elle-même dès que l’app de {name} est autorisée. Si votre Slack demande à un admin d’approuver les apps, elle l’attend."
+        }
+    },
+    "deleteWorkspace": {
+        "title": "Supprimer {name} ?",
+        "description": "Cette action est irréversible.",
+        "consequences": {
+            "erased": "Ses coworkers, fichiers et conversations sont effacés.",
+            "members": "Ses membres perdent leur accès.",
+            "stays": "Votre compte et vos autres workspaces sont conservés."
+        },
+        "lifetime": "Son plan à vie part avec lui. Il ne peut pas être transféré sur un autre workspace.",
+        "type": "Tapez <strong></strong> pour confirmer.",
+        "confirm": "Supprimer le workspace"
+    },
+    "auditLog": {
+        "title": "Journal d'audit",
+        "description": "Qui a changé quoi dans ce workspace, et quand.",
+        "rerun": "{brand}",
+        "coworker": "Coworker",
+        "truncated": "Seuls les {limit, number} événements les plus récents sont affichés, ici et dans l’export.",
+        "filters": {
+            "who": "Qui",
+            "type": "Type",
+            "box": "Box",
+            "noBox": "Tout le workspace",
+            "search": "Rechercher un événement",
+            "export": "Exporter en CSV",
+            "remove": "Retirer le filtre",
+            "clearAll": "Tout effacer",
+            "shown": "{shown} sur {total, plural, one {# événement} other {# événements}}"
+        },
+        "categories": {
+            "access": "Accès",
+            "approval": "Validations",
+            "publish": "Publication",
+            "vault": "Vault",
+            "soul": "Soul"
+        },
+        "table": {
+            "title": "Événements",
+            "when": "Quand",
+            "who": "Qui",
+            "what": "Quoi",
+            "box": "Box",
+            "from": "Origine",
+            "more": "Afficher {count} de plus",
+            "none": "Aucun événement ne correspond à ces filtres"
+        },
+        "sources": {
+            "app": "App {brand}",
+            "api": "API",
+            "mobile": "App mobile",
+            "run": "Exécution d'un coworker"
+        },
+        "detail": {
+            "what": "Action",
+            "who": "Par",
+            "when": "Date",
+            "change": "Changement",
+            "box": "Box",
+            "source": "Origine",
+            "noBox": "Tout le workspace"
+        },
+        "empty": {
+            "title": "Rien d'enregistré pour l'instant",
+            "description": "Les changements de rôle, validations, publications et modifications du Vault apparaissent ici."
+        },
+        "error": {
+            "noEngine": {
+                "title": "Pas encore de machine",
+                "description": "Le journal d'audit apparaît dès que la machine du workspace exécute son premier coworker."
+            },
+            "unreachable": {
+                "title": "Le journal d'audit est indisponible pour le moment",
+                "description": "La machine du workspace n'a pas répondu. Rouvrez-le dans un instant."
+            },
+            "outdated": {
+                "title": "Le journal d'audit demande une machine plus récente",
+                "description": "La machine du workspace utilise une version plus ancienne. Le journal démarre après sa mise à jour."
+            }
+        },
+        "actions": {
+            "memberInvited": "A invité {target}",
+            "inviteRevoked": "A révoqué l'invitation de {target}",
+            "memberRemoved": "A retiré {target} du workspace",
+            "roleChanged": "A changé le rôle de {target} de {before} à {after}",
+            "boxAccessChanged": "A modifié les Boxes accessibles à {target}",
+            "boxVisibilityChanged": "A modifié qui peut ouvrir la Box {target}",
+            "actionApproved": "A approuvé {target}",
+            "actionDenied": "A refusé {target}",
+            "pagePublished": "A publié {target}",
+            "pageUnpublished": "A dépublié {target}",
+            "vaultAppAdded": "A ajouté {target} au Vault",
+            "vaultAppRemoved": "A retiré {target} du Vault",
+            "vaultAccessChanged": "A modifié qui peut utiliser {target}",
+            "soulChanged": "A modifié le soul de {target}"
+        }
     }
 }

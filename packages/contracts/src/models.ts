@@ -1,4 +1,5 @@
 import { RERUN_MODEL, type Provider } from './agent.js'
+import { RERUN_BRAND } from './brand.js'
 import { OPENCODE_SNAPSHOT } from './opencode-snapshot.js'
 
 // What each model accepts when reached through its own API.
@@ -27,6 +28,8 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     opus: 1_000_000,
     sonnet: 1_000_000,
     haiku: 200_000,
+    'gpt-6.2-astra': 922_000,
+    'gpt-6.2-sol': 922_000,
     'gpt-6-astra': 922_000,
     'gpt-6.1-sol': 922_000,
     'gpt-6.1-terra': 922_000,
@@ -57,6 +60,8 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     'anthropic/claude-sonnet-5.5': 1_000_000,
     'anthropic/claude-haiku-5.5': 1_000_000,
     'anthropic/claude-sonnet-4.6': 1_000_000,
+    'openai/gpt-6.2-astra': 922_000,
+    'openai/gpt-6.2-sol': 922_000,
     'openai/gpt-6-astra': 922_000,
     'openai/gpt-6.1-sol': 922_000,
     'openai/gpt-6-sol': 922_000,
@@ -69,6 +74,10 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     'google/gemini-3-flash-preview': 1_000_000,
     'x-ai/grok-4.7': 500_000,
     'x-ai/grok-4.6': 500_000,
+    'grok-4.7': 500_000,
+    'grok-4.7-build-fast': 500_000,
+    'grok-4.6': 500_000,
+    'grok-4.5': 500_000,
     'xiaomi/mimo-v2.6-pro': 1_000_000,
     'xiaomi/mimo-v2.5-pro': 1_000_000,
     'xiaomi/mimo-v2.5': 1_000_000,
@@ -104,9 +113,13 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
 // Claude serves 200k on a subscription whatever the model's API window, and 1M only on the ids
 // that ask for it. The engine switches the CLI's own compaction off (one compaction, Rerun's), so
 // this budget is the only thing that keeps a session inside the window.
+//
+// The Grok subscription serves 256k of the 500k its models take (`context_window` of its
+// `/v1/models`, read 2026-11-26), the larger one only to a client that asks for it.
 const CLI_CONTEXT_WINDOW: Partial<Record<Provider, (id: string) => number>> = {
     codex: () => 272_000,
     claude: id => (id.endsWith('[1m]') ? 1_000_000 : 200_000),
+    grok: () => 256_000,
 }
 
 // `provider` is widened to string because the chat gauge reads it back off message metadata,
@@ -149,6 +162,8 @@ export const MODEL_LABEL: Record<string, string> = {
     'claude-opus-4-6[1m]': 'Opus 4.6 1M',
     'claude-sonnet-5[1m]': 'Sonnet 5 1M',
     'claude-sonnet-4-6[1m]': 'Sonnet 4.6 1M',
+    'gpt-6.2-astra': 'GPT-6.2 Astra',
+    'gpt-6.2-sol': 'GPT-6.2 Sol',
     'gpt-6-astra': 'GPT-6 Astra',
     'gpt-6.1-sol': 'GPT-6.1 Sol',
     'gpt-6.1-terra': 'GPT-6.1 Terra',
@@ -172,6 +187,8 @@ export const MODEL_LABEL: Record<string, string> = {
     'anthropic/claude-opus-5': 'Opus 5',
     'anthropic/claude-sonnet-5': 'Sonnet 5',
     'anthropic/claude-sonnet-5.5': 'Sonnet 5.5',
+    'openai/gpt-6.2-astra': 'GPT-6.2 Astra',
+    'openai/gpt-6.2-sol': 'GPT-6.2 Sol',
     'openai/gpt-6-astra': 'GPT-6 Astra',
     'openai/gpt-6.1-sol': 'GPT-6.1 Sol',
     'openai/gpt-6-sol': 'GPT-6 Sol',
@@ -182,6 +199,10 @@ export const MODEL_LABEL: Record<string, string> = {
     'google/gemini-3.1-pro-preview': 'Gemini 3.1 Pro',
     'x-ai/grok-4.7': 'Grok 4.7',
     'x-ai/grok-4.6': 'Grok 4.6',
+    'grok-4.7': 'Grok 4.7',
+    'grok-4.7-build-fast': 'Grok 4.7 Fast',
+    'grok-4.6': 'Grok 4.6',
+    'grok-4.5': 'Grok 4.5',
     'moonshotai/kimi-k3.1-pro': 'Kimi K3.1 Pro',
     'moonshotai/kimi-k3': 'Kimi K3',
     'deepseek/deepseek-v4-pro': 'DeepSeek V4 Pro',
@@ -193,9 +214,10 @@ export const MODEL_LABEL: Record<string, string> = {
     ...Object.fromEntries(OPENCODE_SNAPSHOT.map(model => [model.id, model.label])),
 }
 
-// Friendly label for a model id; falls back to the raw id for custom/unknown models.
-export function modelLabel(id: string): string {
-    return MODEL_LABEL[id] ?? id
+// Friendly label for a model id; falls back to the raw id for custom/unknown models. Rerun's own
+// model carries the name of the brand the app is shown under.
+export function modelLabel(id: string, brandName: string = RERUN_BRAND.name): string {
+    return canonicalModelId(id) === RERUN_MODEL ? brandName : (MODEL_LABEL[id] ?? id)
 }
 
 // The id a model was curated under before it was renamed. A box whose connection was written by an

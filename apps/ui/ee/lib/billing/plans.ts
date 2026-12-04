@@ -10,22 +10,27 @@
 // applySubscriptionToWorkspace); after that snapshot the columns are freely editable per workspace,
 // independent of the subscription.
 
-import { BASE_PLAN, TRIAL_CREDIT_USD, type BillingInterval } from '@rerun/contracts'
+import { ADDON_KEYS, BASE_PLAN, PLAN_PRICES_CENTS, TRIAL_CREDIT_USD, type AddonKey, type AddonQuantities, type BillingInterval } from '@rerun/contracts'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
 
 export {
     ADDONS,
     ADDON_KEYS,
+    ADDON_MAX_QUANTITIES,
     BASE_PLAN,
     BASE_PLAN_CREDITS,
-    BASE_PRICE_CENTS,
     BILLING_INTERVALS,
     CREDITS_PER_PACK,
     CREDIT_USD_PER_PACK,
-    DEFAULT_PRICE_ARM,
-    LIST_PRICE_ARM,
+    INCLUDED_MACHINE_SIZE,
+    MACHINE_PRICES_CENTS,
+    MACHINE_SIZES,
+    MACHINE_SPECS,
+    MAX_STORAGE_PACKS,
+    PAID_MACHINE_SIZES,
     PLAN_CURRENCY,
     PLAN_PRICES_CENTS,
-    PRICE_ARMS,
+    STORAGE_PACK_GIB,
     TRIAL_ACTIVE_AGENTS,
     TRIAL_CREDITS,
     TRIAL_CREDIT_USD,
@@ -37,8 +42,13 @@ export {
     formatCredits,
     basePriceCents,
     cardlessTrialLine,
+    compareMachineSizes,
+    isMachineSize,
+    largerMachineSize,
+    machineDiskGib,
+    machinePriceCents,
     monthlyTotalCents,
-    parsePriceArm,
+    parseMachineSize,
     perMonthCents,
     planPriceCents,
     trialChargeLine,
@@ -48,7 +58,8 @@ export {
     type AddonKey,
     type AddonQuantities,
     type BillingInterval,
-    type PriceArm,
+    type MachineSize,
+    type PaidMachineSize,
 } from '@rerun/contracts'
 
 export const BASE_PLAN_SLUG = 'base'
@@ -108,8 +119,8 @@ export function baseLimitsToColumns(): WorkspaceLimitColumns {
     }
 }
 
-// Every lifetime code opens the restricted plan: AppSumo will not list a deal that signs buyers in
-// with their Claude subscription. Support moves a workspace to the full lifetime plan by hand.
+// Every lifetime code opens the full lifetime plan. Support moves a workspace to the restricted one by
+// hand: no Claude subscription and no paid apps.
 export const LIFETIME_PLAN_SLUG = 'lifetime'
 export const LIFETIME_RESTRICTED_PLAN_SLUG = 'lifetime_restricted'
 
@@ -122,13 +133,37 @@ export function isClaudePlanOffered(workspace: { plan: string | null } | null | 
 }
 
 // LinkedIn Pro and WhatsApp Pro: sold as slots on the plan, and to the full lifetime plan on a
-// subscription of their own. An AppSumo workspace stays without them.
+// subscription of their own. An AppSumo workspace stays without them, and so does an organization's,
+// which has no subscription to bill them on.
 export function arePaidAppsOffered(workspace: { plan: string | null } | null | undefined): boolean {
-    return workspace?.plan !== LIFETIME_RESTRICTED_PLAN_SLUG
+    return workspace?.plan !== LIFETIME_RESTRICTED_PLAN_SLUG && !isOrganizationPlan(workspace)
 }
 
-// What an AppSumo code buys for good: unlimited coworkers and seats on its machine, and no Rerun
-// credit, so its coworkers run on the buyer's own AI key or subscription.
+// The workspaces of an organization, which pays Rerun for them itself: no Stripe subscription, and
+// their credit is what the organization hands out from its reserve.
+export const ORGANIZATION_PLAN_SLUG = 'organization'
+
+export function isOrganizationPlan(workspace: { plan: string | null } | null | undefined): boolean {
+    return workspace?.plan === ORGANIZATION_PLAN_SLUG
+}
+
+// Who the billing dialog sells a storage pack to: a plan past its trial and paid up, or the full
+// lifetime plan on a subscription of its own. A trial, the restricted lifetime plan and the
+// workspace of an organization have nothing to buy one with.
+export function isStoragePackOffered(workspace: { plan: string | null; subscription_status: string | null; organization_id?: string | null }): boolean {
+    if (isManagedWorkspace(workspace) || isOrganizationPlan(workspace)) return false
+    if (workspace.plan === LIFETIME_PLAN_SLUG) return true
+    if (workspace.plan === LIFETIME_RESTRICTED_PLAN_SLUG) return false
+    return workspace.subscription_status === 'active'
+}
+
+export function organizationLimitsToColumns(): WorkspaceLimitColumns {
+    return { ...baseLimitsToColumns(), rerun_budget_micros: 0 }
+}
+
+// What a lifetime code buys for good: unlimited coworkers and seats on its machine, and no Rerun
+// credit, so its coworkers run on the buyer's own AI key or subscription. Support caps the seats by
+// hand from the admin.
 export function lifetimeLimitsToColumns(): WorkspaceLimitColumns {
     return { max_agents: null, max_seats: null, model_access: 'best', custom_integrations: true, rerun_budget_micros: 0 }
 }
@@ -138,12 +173,14 @@ export function isModelAccess(value?: string | null): value is ModelAccess {
     return !!value && (MODEL_ACCESS_VALUES as readonly string[]).includes(value)
 }
 
-export type PlanDiscounts = { interval: BillingInterval; monthlyDiscountCents: number }
+export type PlanDiscounts = { interval: BillingInterval; monthlyDiscountCents: number; addonDiscountCents: Record<AddonKey, number> }
 
-// What still comes off each invoice once the plan is billed `interval`. A change of add-ons keeps
-// the legacy base price and the subscription's promo. A change of interval moves the base item onto
-// the price of its arm, so nothing is promised past it.
-export function planDiscountCents(discounts: PlanDiscounts, interval: BillingInterval): number {
+// What still comes off each invoice once the plan is billed `interval` with `quantities`. A change of
+// add-ons keeps the legacy base price and the subscription's promo, and a promo on one add-on only
+// while that add-on is kept. A change of interval moves the base item onto the list price, so nothing
+// is promised past it.
+export function planDiscountCents(discounts: PlanDiscounts, interval: BillingInterval, quantities: AddonQuantities): number {
     if (interval !== discounts.interval) return 0
-    return discounts.monthlyDiscountCents
+    const prices = PLAN_PRICES_CENTS[interval]
+    return ADDON_KEYS.reduce((sum, key) => sum + Math.min(discounts.addonDiscountCents[key], quantities[key] * prices[key]), discounts.monthlyDiscountCents)
 }

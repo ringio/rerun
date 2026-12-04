@@ -8,6 +8,29 @@
         "notNow": "Nicht jetzt",
         "copiedExclaim": "Kopiert!"
     },
+    "messageActions": {
+        "edit": "Bearbeiten",
+        "regenerate": "Neu generieren",
+        "copy": "Kopieren",
+        "copyLink": "Link kopieren",
+        "link": "Link",
+        "delete": "Löschen",
+        "editHint": "Die Antworten nach dieser Nachricht werden ersetzt.",
+        "cancel": "Abbrechen",
+        "send": "Senden",
+        "copied": "Nachricht kopiert",
+        "selectionCopied": "Auswahl kopiert",
+        "linkCopied": "Link kopiert",
+        "deleted": "Nachricht gelöscht",
+        "deleteTitle": "Diese Nachricht löschen?",
+        "deleteUserDescription": "Auch {name} sieht sie dann nicht mehr. Die Antworten bleiben in der Unterhaltung.",
+        "deleteReplyDescription": "Sie verschwindet aus der Unterhaltung, und auch {name} sieht sie nicht mehr.",
+        "voiceNotEditable": "Eine Sprachnachricht kann nicht bearbeitet werden.",
+        "busy": "Warte, bis die Antwort fertig ist, bevor du eine Nachricht änderst.",
+        "engineOutdated": "Aktualisiere die Maschine dieses Workspace, um Nachrichten zu bearbeiten.",
+        "notReady": "Diese Nachricht wird noch gespeichert. Versuch es gleich noch einmal.",
+        "failed": "Die Nachricht konnte nicht geändert werden. Versuch es erneut."
+    },
     "sources": {
         "used": "{count, plural, one {# Quelle} other {# Quellen}} genutzt"
     },
@@ -26,7 +49,31 @@
     },
     "mentions": {
         "coworkers": "Coworker",
-        "skills": "Skills"
+        "people": "Personen",
+        "coworkersAndPeople": "Coworker und Personen",
+        "commands": "Befehle",
+        "skills": "Skills",
+        "computers": "Computer",
+        "button": "Einen Coworker, einen Skill oder einen Computer erwähnen",
+        "coworker": {
+            "action": "Coworker erwähnen",
+            "description": "Hol einen Coworker in diese Unterhaltung",
+            "empty": "Noch kein anderer Coworker in diesem Workspace",
+            "descriptionWithPeople": "Hol einen Coworker dazu oder benachrichtige jemanden aus dem Team",
+            "emptyWithPeople": "Kein Coworker und niemand aus dem Team passt"
+        },
+        "skill": {
+            "action": "Skill verwenden",
+            "description": "Führe eine gespeicherte Anleitung aus, die dein Coworker kennt",
+            "empty": "Dieser Coworker hat noch keinen Skill"
+        },
+        "computer": {
+            "action": "Computer verwenden",
+            "description": "Lass deinen Coworker an einem verknüpften Computer arbeiten",
+            "empty": "Noch kein Computer verknüpft"
+        },
+        "cantSee": "Sieht {box} nicht",
+        "cantSeeReason": "{name} sieht die Box {box} nicht und würde das nicht bekommen"
     },
     "paidSources": {
         "count": "{count, plural, one {# Quelle} other {# Quellen}}",
@@ -38,7 +85,8 @@
     "conversation": {
         "emptyTitle": "Noch keine Nachrichten",
         "emptyDescription": "Starte eine Unterhaltung, um hier Nachrichten zu sehen",
-        "scrollToLatest": "Zur neuesten Nachricht scrollen"
+        "scrollToLatest": "Zur neuesten Nachricht scrollen",
+        "loadOlderFailed": "Ältere Nachrichten konnten nicht geladen werden. Erneut versuchen"
     },
     "brainProposal": {
         "create": "Neue Brain-Seite: {title}",
@@ -78,7 +126,8 @@
             "unlink": "Link entfernen"
         },
         "subscriptionCta": "Du zahlst schon für ein KI-Abo? Lass diesen Coworker darüber laufen.",
-        "placeholder": "Nachricht senden...",
+        "placeholder": "Tippe @ für einen Coworker, / für einen Skill, # für einen Computer",
+        "placeholderNoSkill": "Tippe @ für einen Coworker, # für einen Computer",
         "attachmentsMissing": "Einige Anhänge wurden nicht hochgeladen. Entferne sie und hänge sie vor dem Senden erneut an.",
         "attachmentsFailed": "{count, plural, one {# Anhang wurde nicht hochgeladen. Wiederhole oder entferne ihn vor dem Senden.} other {# Anhänge wurden nicht hochgeladen. Wiederhole oder entferne sie vor dem Senden.}}",
         "noFiles": "Dieser Chat kann noch keine Dateien annehmen.",
@@ -91,7 +140,8 @@
             "hint": "Mit Cmd + Enter senden",
             "cancel": "Abbrechen",
             "send": "Senden"
-        }
+        },
+        "sidePlaceholder": "Frag, ohne {name} zu unterbrechen"
     },
     "message": {
         "showLess": "Weniger anzeigen",
@@ -104,7 +154,9 @@
         },
         "goodResponse": "Gute Antwort",
         "badResponse": "Schlechte Antwort",
-        "regenerate": "Neu generieren"
+        "regenerate": "Neu generieren",
+        "relayedFor": "{named, select, yes {{name} für {person}} other {Chief of Staff für {person}}}",
+        "notified": "{count, plural, one {{names} wurde benachrichtigt} other {{names} wurden benachrichtigt}}"
     },
     "installGate": {
         "title": "{name} einrichten",
@@ -135,7 +187,10 @@
         "mcp": "Anmeldung nötig",
         "service": "{count, plural, =0 {App zu verbinden} one {App zu verbinden} other {# Apps zu verbinden}}",
         "takeover": "Du bist am Bildschirm dran",
-        "spend": "Ausgabe freizugeben"
+        "spend": "Ausgabe freizugeben",
+        "computer": "Befehl auf #{computer} freigeben",
+        "computerLink": "Deinen Computer verknüpfen",
+        "feature": "Anfrage an das {brand}-Team zu senden"
     },
     "pendingHitl": {
         "goTo": "{label}, dorthin springen"
@@ -175,6 +230,12 @@
         "summarized": "{count, plural, one {# frühere Nachricht zusammengefasst} other {# frühere Nachrichten zusammengefasst}}",
         "recovered": "~{tokens} Tokens freigegeben"
     },
+    "providerSwitch": {
+        "limit": "{plan}-Limit erreicht · {model}",
+        "limitUntil": "{plan}-Limit erreicht · {model} bis {time}",
+        "limitUntilDate": "{plan}-Limit erreicht · {model} bis {date}, {time}",
+        "back": "{plan} ist zurückgesetzt. Wieder auf {model}."
+    },
     "scheduledRun": {
         "label": "Geplante Ausführung",
         "viewPrompt": "Prompt ansehen",
@@ -192,6 +253,7 @@
         "idle": "Seit {minutes} Min. inaktiv",
         "stopTask": "Aufgabe stoppen",
         "stopped": "Gestoppt, Teilergebnis behalten",
+        "stoppedWithRun": "Mit der Ausführung gestoppt",
         "failed": "Fehlgeschlagen",
         "earlier": "+{count} frühere",
         "verbs": {
@@ -296,7 +358,37 @@
         "sendNow": "Jetzt senden",
         "sendNowLabel": "Wartende Nachricht jetzt senden",
         "remove": "Entfernen",
-        "removeLabel": "Wartende Nachricht entfernen"
+        "removeLabel": "Wartende Nachricht entfernen",
+        "badgeCount": "In Warteschlange · {count}",
+        "order": "Werden der Reihe nach gesendet",
+        "clear": "Leeren",
+        "clearLabel": "Alle wartenden Nachrichten entfernen"
+    },
+    "side": {
+        "command": "Nebenbei fragen",
+        "commandDescription": "Kurze Frage, {name} arbeitet weiter",
+        "strip": "{name} arbeitet weiter · nicht zur Unterhaltung hinzugefügt",
+        "exit": "Zurück zu einer normalen Nachricht",
+        "badge": "Nebenbei",
+        "close": "Schließen (Esc)",
+        "closeLabel": "Schließen",
+        "answering": "{name} antwortet…",
+        "footer": "Nicht zur Unterhaltung hinzugefügt · Esc zum Schließen",
+        "errors": {
+            "engineOutdated": "Die Maschine deines Workspace kann noch nicht nebenbei antworten. Sie aktualisiert sich von selbst, versuch es später noch einmal.",
+            "budget": "Dein {brand}-Guthaben ist aufgebraucht, daher konnte {name} nicht antworten.",
+            "planLimit": "Der Plan dieses Modells hat sein Nutzungslimit erreicht. Wähle ein anderes Modell und frag noch einmal.",
+            "sessionNotFound": "Diese Unterhaltung gibt es nicht mehr. Öffne sie erneut, um nebenbei zu fragen.",
+            "failed": "{name} konnte nicht antworten. Versuch es noch einmal."
+        }
+    },
+    "quote": {
+        "reply": "Antworten",
+        "replyToBubble": "Auf diese Blase antworten",
+        "placeholder": "Auf diese Stelle antworten…",
+        "remove": "Zitat entfernen",
+        "you": "Du",
+        "showSource": "Zur zitierten Nachricht"
     },
     "context": {
         "usedLabel": "Kontext genutzt: {percent} %",
@@ -315,7 +407,7 @@
         "detailsLabel": "Bitte beschreibe die Details",
         "negativePlaceholder": "Was war an dieser Antwort unbefriedigend?",
         "positivePlaceholder": "Was war an dieser Antwort gut?",
-        "disclaimer": "Mit dieser Meldung teilst du diese Unterhaltung mit dem Rerun-Team, damit wir deine Coworker verbessern können.",
+        "disclaimer": "Mit dieser Meldung teilst du diese Unterhaltung mit dem {brand}-Team, damit wir deine Coworker verbessern können.",
         "cancel": "Abbrechen",
         "submit": "Senden",
         "categories": {
@@ -346,6 +438,11 @@
             "cta": "Neue Unterhaltung",
             "description": "Öffnet eine neue Unterhaltung mit diesem Coworker."
         },
+        "restore": {
+            "title": "Diesen Thread wiederherstellen",
+            "cta": "Wiederherstellen",
+            "description": "Holt ihn zurück in die Liste und sendet deine Nachricht erneut."
+        },
         "continue": {
             "title": "Ausführung fortsetzen",
             "cta": "Weiter",
@@ -359,7 +456,7 @@
         "switch": {
             "title": "Zu einem anderen Modell wechseln",
             "cta": "Wechseln",
-            "descriptionModel": "Wähle ein anderes Modell für diese Unterhaltung.",
+            "descriptionModel": "Wähle ein anderes Modell für diesen Coworker.",
             "descriptionConnection": "Wähle eine andere Verbindung dieses Workspace."
         },
         "reconnect": {
@@ -370,11 +467,11 @@
         }
     },
     "budget": {
-        "title": "Rerun-Guthaben",
+        "title": "{brand}-Guthaben",
         "paused": {
-            "title": "Rerun-Guthaben pausiert",
-            "body": "Deine Coworker können keine Rerun-Modelle oder kostenpflichtigen Daten nutzen, bis jemand sie wieder aktiviert.",
-            "actionTitle": "Rerun-Guthaben wieder aktivieren",
+            "title": "{brand}-Guthaben pausiert",
+            "body": "Deine Coworker können keine {brand}-Modelle oder kostenpflichtigen Daten nutzen, bis jemand sie wieder aktiviert.",
+            "actionTitle": "{brand}-Guthaben wieder aktivieren",
             "actionDescription": "Die Ausgaben laufen sofort wieder.",
             "cta": "Fortsetzen"
         },
@@ -389,17 +486,17 @@
             "description": "{credits} jeden Monat inklusive."
         },
         "topUp": {
-            "title": "Rerun-Guthaben aufladen",
+            "title": "{brand}-Guthaben aufladen",
             "cta": "Aufladen",
             "description": "Oder warte, es wird nächsten Monat zurückgesetzt."
         },
         "usedUp": {
-            "noCredit": "Dieser Workspace hat noch kein Rerun-Guthaben.",
+            "noCredit": "Dieser Workspace hat noch kein {brand}-Guthaben.",
             "trial": "Du hast die {credits} deiner kostenlosen Testphase aufgebraucht.",
-            "period": "Du hast dein Rerun-Guthaben für diesen Zeitraum aufgebraucht."
+            "period": "Du hast dein {brand}-Guthaben für diesen Zeitraum aufgebraucht."
         },
         "ownConnection": {
-            "body": "Diese Unterhaltung lief über Rerun, und dein {plan}-Abo ist verbunden."
+            "body": "Diese Unterhaltung lief über {brand}, und dein {plan}-Abo ist verbunden."
         },
         "runOn": "Über {plan} ausführen",
         "or": "Oder",
@@ -458,7 +555,8 @@
         "keys": {
             "title": "Schlüssel",
             "meta": "{stored} von {total} gespeichert",
-            "note": "Auf der Box gespeichert. Der Coworker sieht nur die Namen."
+            "note": "Auf der Box gespeichert. Der Coworker sieht nur die Namen.",
+            "vaultNote": "Im Vault gespeichert. Der Chief of Staff sieht nur die Namen."
         },
         "approvals": {
             "title": {
@@ -481,7 +579,22 @@
             "question": "Du hast die Fragen übersprungen",
             "secret": "Du hast die Schlüssel nicht geteilt",
             "mcp": "Du hast die Anmeldung übersprungen",
-            "takeover": "Du hast den Browser deinem Coworker überlassen"
+            "takeover": "Du hast den Browser deinem Coworker überlassen",
+            "feature": "Anfrage nicht gesendet"
+        },
+        "computer": {
+            "status": {
+                "allowed": "Erlaubt",
+                "always": "Immer erlaubt",
+                "denied": "Abgelehnt"
+            },
+            "screen": "Bildschirm, Maus und Tastatur"
+        },
+        "screen": {
+            "using": "{coworker} nutzt {window}",
+            "used": "{end, select, taken_back {{coworker} hat {window} genutzt, du hast übernommen} stopped {{coworker} hat {window} genutzt, im Chat gestoppt} done {{coworker} hat {window} genutzt und dann zurückgegeben} other {{coworker} hat {window} genutzt}}",
+            "stop": "Stopp",
+            "denied": "Bildschirm von <computer></computer> abgelehnt"
         }
     },
     "agentChat": {
@@ -520,5 +633,115 @@
             "notNow": "Nicht jetzt",
             "ofTotal": "/ {amount} {count, plural, one {Credit} other {Credits}}"
         }
+    },
+    "computerAccess": {
+        "titleCommand": "Befehl auf <computer></computer> ausführen",
+        "titleCommands": "{count} Befehle auf <computer></computer> ausführen",
+        "titleScreen": "Bildschirm von <computer></computer> nutzen",
+        "deny": "Ablehnen",
+        "allow": "Erlauben",
+        "alwaysAllow": "{program} immer erlauben",
+        "interpreterWarning": "{program} immer zu erlauben erlaubt jeden Code, den es ausführt",
+        "alwaysFailed": "Die Regel konnte nicht auf dem Computer gespeichert werden: nur dieses Mal erlaubt.",
+        "titleFiles": "{count, plural, one {Eine Datei auf <computer></computer> nutzen} other {# Dateien auf <computer></computer> nutzen}}",
+        "alwaysAllowFolder": "Diesen Ordner immer erlauben",
+        "folderNote": "„Immer“ erlaubt alle Dateien in {folder}",
+        "inFolder": "In {folder}",
+        "titleWindow": "{coworker, select, none {{app} auf <computer></computer> nutzen} other {{coworker} möchte {app} auf <computer></computer> nutzen}}",
+        "onlyThisWindow": "Nur dieses Fenster",
+        "screenNote": "Er nutzt deine Maus und Tastatur, bis er fertig ist. Beweg die Maus, um sie zurückzunehmen."
+    },
+    "computerLink": {
+        "title": "Deinen Computer verknüpfen",
+        "askedBy": "{coworker} braucht deinen Computer",
+        "name": "Name",
+        "handle": "Im Chat: <handle></handle>",
+        "guarded": "Jedes neue Programm fragt zuerst nach deiner Freigabe. Jederzeit pausieren oder trennen.",
+        "webHint": "Installiere die {brand}-Desktop-App und öffne diesen Chat dort: Die Verknüpfung braucht nur einen Klick.",
+        "link": "Diesen Computer verknüpfen",
+        "linking": "Wird verknüpft…",
+        "getApp": "Desktop-App holen",
+        "notNow": "Nicht jetzt",
+        "linked": "{coworker, select, none {Verknüpft als <handle></handle>} other {Verknüpft als <handle></handle>, {coworker} macht weiter}}",
+        "skipped": "Vorerst nicht verknüpft"
+    },
+    "computerJob": {
+        "state": {
+            "running": "Läuft",
+            "succeeded": "Fertig",
+            "failed": "Fehlgeschlagen",
+            "stopped": "Gestoppt",
+            "lost": "Verloren",
+            "offline": "Computer offline",
+            "gone": "Nicht verfügbar"
+        },
+        "stop": "Stoppen",
+        "offlineNote": "Er läuft dort weiter. Der Coworker erfährt mehr, sobald der Computer zurück ist.",
+        "lostNote": "{brand} wurde auf dem Computer geschlossen, während er lief.",
+        "goneNote": "Dieser Job kann nicht mehr gelesen werden: Der Computer wurde entfernt oder kennt ihn nicht mehr."
+    },
+    "jobEnd": {
+        "label": "Job auf <computer>#{handle}</computer> beendet",
+        "viewReport": "Bericht ansehen",
+        "reportTitle": "Was #{computer} gemeldet hat"
+    },
+    "featureRequest": {
+        "kinds": {
+            "feature": "Funktion",
+            "bug": "Bug",
+            "improvement": "Verbesserung"
+        },
+        "today": "<strong>Heute:</strong> {workaround}",
+        "notNow": "Nicht jetzt",
+        "edit": "Bearbeiten",
+        "done": "Fertig",
+        "send": "An das Team senden",
+        "titleLabel": "Titel",
+        "descriptionLabel": "Beschreibung",
+        "sent": "An das {brand}-Team gesendet: <muted>{title}</muted>",
+        "reviewIt": "Ansehen",
+        "sendFailed": "Die Anfrage konnte nicht gesendet werden. Versuch es noch einmal."
+    },
+    "screenStep": {
+        "label": {
+            "look": "{app} auf #{computer} angesehen",
+            "click": "In {app} geklickt",
+            "clickOn": "In {app} auf „{target}“ geklickt",
+            "doubleClick": "In {app} doppelt geklickt",
+            "rightClick": "In {app} rechts geklickt",
+            "move": "In {app} gezeigt",
+            "drag": "In {app} gezogen",
+            "type": "In {app} getippt",
+            "typing": "Tippt in {app}",
+            "key": "{keys} in {app} gedrückt",
+            "scroll": "In {app} {direction, select, up {nach oben} left {nach links} right {nach rechts} other {nach unten}} gescrollt",
+            "gaveBack": "Bildschirm zurückgegeben",
+            "takenBack": "Der Bildschirm wurde zurückgenommen",
+            "stopped": "Bildschirmsteuerung gestoppt",
+            "ended": "Bildschirmsteuerung beendet",
+            "needsYes": "Bildschirm von #{computer} angefragt",
+            "outsideWindow": "Klick außerhalb von {app} abgelehnt",
+            "locked": "#{computer} ist gesperrt",
+            "asleep": "#{computer} ist im Ruhezustand",
+            "paused": "#{computer} ist pausiert",
+            "offline": "#{computer} ist offline",
+            "screenRecordingOff": "Bildschirmaufnahme ist auf #{computer} aus",
+            "accessibilityOff": "Bedienungshilfen sind auf #{computer} aus",
+            "notShared": "#{computer} teilt seinen Bildschirm nicht",
+            "refused": "Auf #{computer} abgelehnt",
+            "notDone": "Schritt in {app} nicht ausgeführt"
+        },
+        "why": {
+            "outsideWindow": "Nur das gewählte Fenster: {title}",
+            "locked": "Entsperr ihn und frag dann erneut",
+            "asleep": "Weck ihn auf und frag dann erneut",
+            "paused": "Jemand hat ihn am Computer pausiert",
+            "offline": "Die {brand}-App läuft dort nicht",
+            "screenRecordingOff": "Schalte sie in deinem Konto ein, Tab Desktop-App",
+            "notShared": "Aktiviere die Bildschirmsteuerung in der {brand}-Desktop-App",
+            "refused": "Der Coworker hat dort gestoppt"
+        },
+        "captureGone": "Die Aufnahme wird nicht mehr aufbewahrt",
+        "captureAlt": "Das Fenster, das der Coworker gesehen hat"
     }
 }

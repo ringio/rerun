@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { loadManifest } from '@/app/api/_services/services.service'
 import { authenticateEngineToken, getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
-import { ComposioApiError, composioUserId, composioVaultOwnUserId, executeTool, listToolkitTools } from '@/lib/composio/client'
+import { ComposioApiError, composioUserId, composioVaultOwnUserId, deleteConnectedAccount, executeTool, getAuthConfigScopes, getConnectedAccount, listToolkitTools, uploadComposioFile } from '@/lib/composio/client'
+import { fetchRawFile } from '@/lib/engine/client'
 import { readRegistry, type RegistryEntry, upsertRegistryEntry } from '@/lib/services/registry'
 import type { EngineConnection } from '@/lib/engine/types'
 import { serviceManifestSchema } from '@/lib/services/manifest'
@@ -10,13 +11,17 @@ import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
 import { POST } from './route'
 import { getVaultItem, patchVaultItem } from '@/lib/engine/vault-client'
+import { alertLostVaultEntry } from '@/app/api/_services/vault-alert.service'
 
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
 vi.mock('@/app/api/_services/services.service', () => ({ loadManifest: vi.fn() }))
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: vi.fn(), getWorkspaceConnection: vi.fn() }))
 vi.mock('@/lib/services/registry', () => ({ readRegistry: vi.fn(), upsertRegistryEntry: vi.fn() }))
 vi.mock('@/lib/engine/vault-client', () => ({ getVaultItem: vi.fn(), patchVaultItem: vi.fn(async () => ({})) }))
-vi.mock('@/lib/composio/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/composio/client')>()), executeTool: vi.fn(), listToolkitTools: vi.fn() }))
+vi.mock('@/app/api/_services/vault-alert.service', () => ({ alertLostVaultEntry: vi.fn(async () => {}) }))
+vi.mock('next/server', () => ({ after: (task: () => unknown) => void task() }))
+vi.mock('@/lib/composio/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/composio/client')>()), executeTool: vi.fn(), listToolkitTools: vi.fn(), uploadComposioFile: vi.fn(), getConnectedAccount: vi.fn(), getAuthConfigScopes: vi.fn(), deleteConnectedAccount: vi.fn(async () => {}) }))
+vi.mock('@/lib/engine/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/engine/client')>()), fetchRawFile: vi.fn() }))
 
 const BOX_KEY = 'box-key-of-workspace-7'
 const WORKSPACE_ID = 7
@@ -238,11 +243,127 @@ describe('POST /api/mcp/composio/[slug]', () => {
         })
     })
 
+    describe('a connection missing a permission', () => {
+        // What Composio answered for the Google Slides connection of RER-528, granted the email only.
+        const SCOPE_INSUFFICIENT = JSON.stringify({
+            error: {
+                code: 403,
+                message: 'Request had insufficient authentication scopes.',
+                status: 'PERMISSION_DENIED',
+                details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', domain: 'googleapis.com', metadata: { method: 'google.apps.slides.v1.PresentationsService.GetPresentation', service: 'slides.googleapis.com' } }],
+            },
+        })
+        const REQUESTED = ['https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/userinfo.email']
+        const conn: EngineConnection = { baseUrl: 'https://box.test', apiKey: 'k' }
+        const entry: RegistryEntry = { config: {}, mcpServers: ['gmail'], envKeys: [], skills: [], installedAt: '2026-11-30T06:33:09Z', status: 'active', composio: { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_partial', accountLabel: 'me@x.com' } }
+        const vaultEntry = { id: 'item-1', kind: 'service', slug: 'gmail', name: 'Gmail', status: 'active', agentIds: ['engine-own'], sharedWithAll: false, composio: { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_vault_partial' }, config: {}, mcpServers: [], skills: [], envKeys: [], tokens: [], createdBy: null, createdAt: '', updatedAt: '' }
+
+        function account(id: string, userId: string, grantedScopes: string[]) {
+            vi.mocked(getConnectedAccount).mockResolvedValue({ id, userId, authConfigId: 'ac_1', status: 'ACTIVE', toolkit: 'gmail', grantedScopes })
+        }
+
+        async function errorText(response: Response): Promise<string> {
+            const body = await response.json()
+            expect(body.result.isError).toBe(true)
+            return JSON.parse(body.result.content[0].text).error
+        }
+
+        beforeEach(() => {
+            vi.mocked(getWorkspaceConnection).mockResolvedValue(conn)
+            vi.mocked(readRegistry).mockResolvedValue({ services: { gmail: entry } })
+            vi.mocked(getAuthConfigScopes).mockResolvedValue(REQUESTED)
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: SCOPE_INSUFFICIENT })
+        })
+
+        it("sends the coworker's app back to Connect, deletes the partial account and tells the agent to have every box ticked", async () => {
+            account('ca_partial', composioUserId('agent-own'), ['https://www.googleapis.com/auth/userinfo.email', 'openid'])
+
+            const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))
+
+            expect(text).toBe('Gmail is connected without every permission it needs. Call suggest_service with slug "gmail" so the user gets a Connect card, tell them to tick every box on Google\'s screen, then end your turn.')
+            expect(getConnectedAccount).toHaveBeenCalledWith('ca_partial')
+            expect(deleteConnectedAccount).toHaveBeenCalledWith('ca_partial')
+            expect(upsertRegistryEntry).toHaveBeenCalledWith(conn, 'engine-own', 'gmail', { ...entry, status: 'needs_auth', composio: { toolkit: 'gmail', serverName: 'gmail' } })
+        })
+
+        it('still sends the app back to Connect when Composio cannot delete the partial account', async () => {
+            account('ca_partial', composioUserId('agent-own'), ['openid'])
+            vi.mocked(deleteConnectedAccount).mockRejectedValueOnce(new Error('Composio down'))
+
+            expect(await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))).toMatch(/^Gmail is connected without every permission it needs\./)
+            expect(upsertRegistryEntry).toHaveBeenCalledWith(conn, 'engine-own', 'gmail', expect.objectContaining({ status: 'needs_auth' }))
+        })
+
+        it('sends a Vault entry back to its sign-in, without deleting its account before the reconnect', async () => {
+            vi.mocked(getVaultItem).mockResolvedValue(vaultEntry as never)
+            account('ca_vault_partial', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), ['openid'])
+
+            const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS'), { 'x-rerun-vault-item': 'item-1' }), context()))
+
+            expect(text).toMatch(/^Gmail is connected without every permission it needs\./)
+            expect(patchVaultItem).toHaveBeenCalledWith(conn, 'item-1', { status: 'needs_auth' })
+            expect(alertLostVaultEntry).toHaveBeenCalledWith(WORKSPACE_ID, 'item-1')
+            expect(deleteConnectedAccount).not.toHaveBeenCalled()
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+
+        it('keeps telling every caller of a Vault entry already sent back to its sign-in, without flagging it again', async () => {
+            vi.mocked(getVaultItem).mockResolvedValue({ ...vaultEntry, status: 'needs_auth' } as never)
+            account('ca_vault_partial', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), ['openid'])
+
+            const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS'), { 'x-rerun-vault-item': 'item-1' }), context()))
+
+            expect(text).toMatch(/^Gmail is connected without every permission it needs\./)
+            expect(patchVaultItem).not.toHaveBeenCalled()
+            expect(alertLostVaultEntry).not.toHaveBeenCalled()
+            expect(deleteConnectedAccount).not.toHaveBeenCalled()
+        })
+
+        it('never judges an account of another app the registry names', async () => {
+            vi.mocked(getConnectedAccount).mockResolvedValue({ id: 'ca_partial', userId: composioUserId('agent-own'), authConfigId: 'ac_drive', status: 'ACTIVE', toolkit: 'googledrive', grantedScopes: ['openid'] })
+
+            expect(await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))).toBe(SCOPE_INSUFFICIENT)
+            expect(deleteConnectedAccount).not.toHaveBeenCalled()
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+
+        it('passes the error on and changes nothing when the account holds every permission the app asks for', async () => {
+            account('ca_partial', composioUserId('agent-own'), [...REQUESTED, 'openid'])
+
+            expect(await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))).toBe(SCOPE_INSUFFICIENT)
+            expect(deleteConnectedAccount).not.toHaveBeenCalled()
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+
+        it('never judges an account the registry names for another user', async () => {
+            account('ca_partial', composioUserId(FOREIGN_COWORKER), ['openid'])
+
+            expect(await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))).toBe(SCOPE_INSUFFICIENT)
+            expect(deleteConnectedAccount).not.toHaveBeenCalled()
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+    })
+
     describe('a server of a Vault entry', () => {
         const entry = (over: Record<string, unknown> = {}) => ({ id: 'item-1', kind: 'service', slug: 'gmail', name: 'Gmail', status: 'active', agentIds: ['engine-own'], sharedWithAll: false, composio: { toolkit: 'gmail', serverName: 'gmail' }, config: {}, mcpServers: [], skills: [], envKeys: [], tokens: [], createdBy: null, createdAt: '', updatedAt: '', ...over })
 
         beforeEach(() => {
             vi.mocked(getWorkspaceConnection).mockResolvedValue({ baseUrl: 'https://engine.test', apiKey: null } as EngineConnection)
+        })
+
+        // The foreman has no agent row: an entry it holds is the only account it ever acts as.
+        it('serves the foreman through an entry it holds, and only through one', async () => {
+            vi.mocked(getVaultItem).mockResolvedValue(entry({ agentIds: ['foreman'] }) as never)
+            await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1', 'x-rerun-agent': 'foreman' }), context())
+            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
+
+            vi.mocked(executeTool).mockClear()
+            const bare = await (await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-agent': 'foreman' }), context())).json()
+            expect(bare.error.message).toMatch(/does not hold/)
+            vi.mocked(getVaultItem).mockResolvedValue(entry() as never)
+            const notHeld = await (await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1', 'x-rerun-agent': 'foreman' }), context())).json()
+            expect(notHeld.error.message).toMatch(/does not hold/)
+            expect(executeTool).not.toHaveBeenCalled()
         })
 
         it("acts as the entry's own Composio account", async () => {
@@ -294,7 +415,120 @@ describe('POST /api/mcp/composio/[slug]', () => {
             const body = await (await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())).json()
             expect(body.result.content[0].text).toMatch(/expired or was revoked/)
             expect(patchVaultItem).toHaveBeenCalledWith(expect.anything(), 'item-1', { status: 'needs_auth' })
+            expect(alertLostVaultEntry).toHaveBeenCalledWith(WORKSPACE_ID, 'item-1')
             expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+
+        it('tells the admins only once, and never from a sandbox nor when the box kept the entry signed in', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: 'No connected account found' })
+            vi.mocked(getVaultItem).mockResolvedValue(entry({ status: 'needs_auth' }) as never)
+            await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
+            expect(alertLostVaultEntry).not.toHaveBeenCalled()
+
+            vi.mocked(getVaultItem).mockResolvedValue(entry() as never)
+            vi.mocked(patchVaultItem).mockRejectedValueOnce(new Error('box unreachable'))
+            await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
+            expect(alertLostVaultEntry).not.toHaveBeenCalled()
+
+            vi.mocked(authenticateEngineToken).mockResolvedValue({ workspaceId: WORKSPACE_ID, isSandbox: true })
+            await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
+            expect(patchVaultItem).toHaveBeenLastCalledWith(expect.anything(), 'item-1', { status: 'needs_auth' })
+            expect(alertLostVaultEntry).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('a file of the box', () => {
+        const conn: EngineConnection = { baseUrl: 'https://box.test', apiKey: 'k' }
+        const FILE_UPLOADABLE = { type: 'object', required: ['name', 'mimetype', 's3key'], properties: { name: { type: 'string' }, s3key: { type: 'string' }, mimetype: { type: 'string' } }, file_uploadable: true }
+        const SEND_SCHEMA = { type: 'object', properties: { recipient_email: { type: 'string' }, attachment: { anyOf: [FILE_UPLOADABLE, { type: 'array', items: FILE_UPLOADABLE }] } } }
+
+        function send(attachment: unknown) {
+            return request({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'GMAIL_SEND_EMAIL', arguments: { recipient_email: 'press@hotel.test', attachment } } })
+        }
+
+        async function errorText(response: Response): Promise<string> {
+            const body = await response.json()
+            expect(body.result.isError).toBe(true)
+            return JSON.parse(body.result.content[0].text).error
+        }
+
+        function boxFile(bytes: number, type = 'application/pdf') {
+            return new Response(new Uint8Array(bytes), { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(bytes) } })
+        }
+
+        beforeEach(() => {
+            vi.mocked(getWorkspaceConnection).mockResolvedValue(conn)
+            vi.mocked(listToolkitTools).mockResolvedValue([{ slug: 'GMAIL_SEND_EMAIL', name: 'Send', description: 'Send an email', inputParameters: SEND_SCHEMA }])
+            vi.mocked(fetchRawFile).mockResolvedValue(boxFile(1024))
+            vi.mocked(uploadComposioFile).mockResolvedValue('project/files/kit.pdf')
+        })
+
+        it('lists a file input as the path of a file, never as a Composio key', async () => {
+            const body = await (await POST(request({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), context())).json()
+
+            const attachment = body.result.tools[0].inputSchema.properties.attachment
+            expect(attachment.anyOf[0]).toMatchObject({ type: 'string' })
+            expect(JSON.stringify(attachment)).not.toContain('s3key')
+        })
+
+        it('uploads the file of the coworker privately and sends its key to Composio', async () => {
+            const response = await POST(send('verified-kit/kit.pdf'), context())
+
+            expect(await response.json()).toMatchObject({ result: { structuredContent: { id: 'msg-1' } } })
+            expect(fetchRawFile).toHaveBeenCalledWith(conn, '/agents/engine-own/files', 'verified-kit/kit.pdf')
+            expect(uploadComposioFile).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', 'gmail', { name: 'kit.pdf', mimetype: 'application/pdf', bytes: expect.any(Uint8Array) })
+            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), {
+                recipient_email: 'press@hotel.test',
+                attachment: { name: 'kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' },
+            })
+        })
+
+        it('reads an absolute path of the shared space in the shared files', async () => {
+            await POST(send(['/home/rerun/rerun/shared/content/media-kit.pdf']), context())
+
+            expect(fetchRawFile).toHaveBeenCalledWith(conn, '/shared/files', 'content/media-kit.pdf')
+            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: [{ name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' }] }))
+        })
+
+        it('finds a relative path in the shared space when the coworker workspace has no such file', async () => {
+            vi.mocked(fetchRawFile).mockImplementation(async (_conn, base) => (base === '/shared/files' ? boxFile(1024) : Response.json({ error: 'file not found' }, { status: 404 })))
+
+            await POST(send('content/media-kit.pdf'), context())
+
+            expect(vi.mocked(fetchRawFile).mock.calls.map(([, base, path]) => [base, path])).toEqual([
+                ['/agents/engine-own/files', 'content/media-kit.pdf'],
+                ['/shared/files', 'content/media-kit.pdf'],
+            ])
+            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: { name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' } }))
+        })
+
+        it('says which file is missing once both places are looked at, and sends nothing', async () => {
+            vi.mocked(fetchRawFile).mockImplementation(async () => Response.json({ error: 'file not found' }, { status: 404 }))
+
+            const text = await errorText(await POST(send('verified-kit/gone.pdf'), context()))
+
+            expect(text).toBe('No file at verified-kit/gone.pdf in your files or the shared space.')
+            expect(vi.mocked(fetchRawFile).mock.calls.map(([, base]) => base)).toEqual(['/agents/engine-own/files', '/shared/files'])
+            expect(uploadComposioFile).not.toHaveBeenCalled()
+            expect(executeTool).not.toHaveBeenCalled()
+        })
+
+        it('refuses a file over the limit before reading it, and sends nothing', async () => {
+            vi.mocked(fetchRawFile).mockResolvedValue(new Response(null, { status: 200, headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(26 * 1024 * 1024) } }))
+
+            const text = await errorText(await POST(send('films/trip.mp4'), context()))
+
+            expect(text).toBe('trip.mp4 is over 25 MB, too large to attach.')
+            expect(uploadComposioFile).not.toHaveBeenCalled()
+            expect(executeTool).not.toHaveBeenCalled()
+        })
+
+        it('refuses the workspace of another coworker without reading it', async () => {
+            const text = await errorText(await POST(send('/home/rerun/rerun/agents/engine-foreign/workspace/kit.pdf'), context()))
+
+            expect(text).toMatch(/^Give the path of a file in your workspace or in the shared space/)
+            expect(fetchRawFile).not.toHaveBeenCalled()
+            expect(executeTool).not.toHaveBeenCalled()
         })
     })
 })

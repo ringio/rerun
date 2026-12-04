@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "להזיז",
+        "moveChat": "להזיז את הצ'אט",
+        "position": {
+            "dockLeft": "לעגן לשמאל",
+            "dockRight": "לעגן לימין",
+            "float": "צף"
+        },
+        "newConversation": "שיחה חדשה",
+        "conversations": "שיחות"
+    },
+    "threads": {
+        "general": "כללי",
+        "back": "חזרה לכללי",
+        "untitled": "שיחה חדשה"
+    },
+    "history": {
+        "title": "שיחות",
+        "close": "לסגור",
+        "empty": "עדיין אין שרשורים.",
+        "moreForGeneral": "עוד עבור כללי",
+        "clear": "ניקוי השיחה",
+        "clearEmpty": "אין עדיין מה לנקות",
+        "clearBusy": "יש להמתין עד שהתשובה תסתיים",
+        "clearOutdated": "יש לעדכן את המכונה של סביבת העבודה הזו כדי לנקות את כללי.",
+        "cleared": "כללי נוקתה",
+        "clearConfirm": {
+            "title": "לנקות את כללי?",
+            "description": "כל ההודעות בכללי נמחקות לצמיתות, עבורך ועבור {named, select, yes {{name}} other {ה-Chief of Staff שלך}}. השרשורים שלך נשארים.",
+            "confirm": "ניקוי"
+        }
+    },
+    "resize": "לשנות את גודל הצ'אט",
+    "dock": {
+        "tooltip": "{named, select, yes {לחפש או לשאול את {name}} other {לחפש או לשאול את ה-Chief of Staff שלך}} <key>{shortcut}</key>",
+        "failedReply": "משהו השתבש בזה."
+    },
+    "nudge": {
+        "approval": "נדרש האישור שלך",
+        "question": "נדרשת התשובה שלך",
+        "more": "+{count} נוספות",
+        "review": "לבדוק",
+        "answer": "לענות",
+        "later": "אחר כך"
+    },
+    "reply": {
+        "open": "לפתוח את השיחה",
+        "dismiss": "לסגור"
+    },
+    "voice": {
+        "listening": "מקשיב · לשחרר את מקש הרווח כדי לשלוח",
+        "transcribing": "מתמלל...",
+        "nothingHeard": "לא נשמע דבר בהקלטה הזו.",
+        "sendFailed": "לא ניתן לשלוח את ההודעה הקולית שלך."
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "מה רץ אתמול בלילה?",
+            "failedRun": "למה ההרצה הזו נכשלה?",
+            "newCoworker": "תבנה לי עמית חדש"
+        },
+        "ask": "{named, select, yes {לשאול את {name}} other {לשאול את ה-Chief of Staff שלך}}",
+        "send": "לשלוח"
+    },
+    "routines": {
+        "resumeFailed": "לא ניתן לחדש את {name}",
+        "pauseFailed": "לא ניתן להשהות את {name}",
+        "renameFailed": "לא ניתן לשנות את השם של {name}",
+        "runFailed": "לא ניתן להריץ את {name}",
+        "started": "{name} התחילה",
+        "emptyTitle": "עדיין אין שגרות",
+        "emptyDescription": "אפשר לבקש מעמית לעשות משהו לפי לוח זמנים (דוח יומי, סיכום שבועי) והוא יופיע כאן.",
+        "unknownCoworker": "עמית לא ידוע",
+        "options": "אפשרויות של {name}",
+        "rename": "לשנות שם",
+        "edit": "לערוך",
+        "runNow": "להריץ עכשיו"
+    },
+    "gettingStarted": {
+        "title": "צעדים ראשונים",
+        "hide": "להסתיר",
+        "pillLabel": "צעדים ראשונים: {done} מתוך {total} הושלמו",
+        "steps": {
+            "phone": {
+                "title": "לאמת את מספר הטלפון שלך",
+                "description": "לאבטח את החשבון שלך ולקבל עדכונים מהעמיתים שלך ב-WhatsApp או ב-SMS."
+            },
+            "first_agent": {
+                "title": "ליצור את העמית הראשון שלך",
+                "description": "חבר צוות שעובד גם כשאתה לא כאן."
+            },
+            "ai_provider": {
+                "title": "לחבר את מנוי ה-AI שלך",
+                "description": "Claude, ChatGPT, SuperGrok או מפתח API משלך."
+            },
+            "invite": {
+                "title": "להזמין חבר צוות",
+                "description": "לשתף את העמיתים שלך עם האנשים שאתה עובד איתם."
+            },
+            "schedule": {
+                "title": "לתזמן משימה חוזרת",
+                "description": "להעביר את אחד העמיתים שלך לטייס אוטומטי."
+            },
+            "payment_method": {
+                "title": "להוסיף אמצעי תשלום",
+                "description": "כדי שהעמיתים שלך ימשיכו לפעול בסוף תקופת הניסיון. היום לא מחויב דבר."
+            }
+        },
+        "reward": {
+            "grantedTitle": "{days} ימים נוספו לתקופת הניסיון שלך",
+            "grantedDescription": "סביבת העבודה שלך מוכנה. תהנה מהזמן הנוסף.",
+            "claimingTitle": "מוסיפים {days} ימים לתקופת הניסיון שלך",
+            "claimingDescription": "רק רגע.",
+            "doneTitle": "סביבת העבודה שלך מוכנה",
+            "doneDescription": "העמיתים שלך יכולים לפעול עכשיו בעצמם.",
+            "lockedTitle": "לקבל עוד {days} ימי ניסיון בחינם",
+            "lockedDescription": "להשלים את {total} הצעדים שלמעלה. נותרו {remaining}."
+        },
+        "prompts": {
+            "first_agent": "תעזור לי ליצור את העמית הראשון שלי",
+            "ai_provider": "תעזור לי לחבר את מנוי ה-Claude, ה-ChatGPT או ה-SuperGrok שלי, או מפתח API",
+            "invite": "תעזור לי להזמין חבר צוות לסביבת העבודה שלי",
+            "schedule": "תתזמן משימה חוזרת לאחד העמיתים שלי"
+        }
+    },
+    "agentTabs": {
+        "chat": "צ'אט",
+        "actions": "לטיפול",
+        "services": "אפליקציות",
+        "mcp": "MCP",
+        "skills": "מיומנויות",
+        "data": "מסד נתונים",
+        "memories": "ידע",
+        "files": "קבצים",
+        "published": "פורסם",
+        "scheduled": "שגרות",
+        "triggers": "טריגרים",
+        "tools": "יכולות",
+        "monitoring": "ניטור",
+        "logs": "יומנים",
+        "setup": "התקנה",
+        "settings": "הגדרות"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, one {עמית אחד} two {שני עמיתים} other {# עמיתים}}",
+        "working": "{count} עובדים עכשיו"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {היי, אני {name}} other {היי, אני ה-Chief of Staff שלך}}",
+        "greetingNamed": "{named, select, yes {היי {firstName}, אני {name}} other {היי {firstName}, אני ה-Chief of Staff שלך}}",
+        "greetingWithTeam": "{greeting}. הנה הצוות שלך.",
+        "emptySubtitle": "עדיין אין לך עמיתים. ספר לי על עבודה שהיית מעביר הלאה, ואבנה את הראשון.",
+        "buildPrompt": "תבנה לי עמית אשר ",
+        "buildFirst": {
+            "title": "לבנות את העמית הראשון שלי",
+            "description": "לתאר את העבודה במשפט אחד"
+        },
+        "template": {
+            "title": "להתחיל מתבנית",
+            "description": "עמיתים מוכנים לסוג העסק שלך",
+            "send": "תראה לי תבניות שמתאימות לעסק שלי"
+        },
+        "guide": {
+            "title": "איך זה עובד?",
+            "description": "עמיתים, Boxes ושגרות, בשתי דקות",
+            "send": "איך {brand} עובד?"
+        },
+        "checkWorking": {
+            "title": "מה {name} עושה?",
+            "description": "עובד עכשיו",
+            "send": "מה {mention} עושה עכשיו?"
+        },
+        "checkIdle": {
+            "title": "מה {name} עשה היום?",
+            "description": "להתעדכן בהרצות האחרונות שלו",
+            "send": "מה {mention} עשה היום?"
+        },
+        "handOff": {
+            "title": "לתת ל-{name} משימה",
+            "description": "אני מתדרך אותו ומלווה עד הסוף",
+            "prefill": "תבקש מ-{mention} "
+        },
+        "build": {
+            "title": "לבנות עמית חדש",
+            "description": "לעבודה שאף אחד בצוות עוד לא עושה"
+        }
+    },
+    "subscriptionCard": {
+        "title": "להריץ את העמיתים שלך על התוכנית שלך",
+        "creditLeft": "נותרו {left} מתוך {total} קרדיטים",
+        "ownPlan": "בתוכנית שלך, הרצה לא עולה קרדיט",
+        "connect": "לחבר",
+        "apiKey": "להשתמש במפתח API",
+        "notNow": "לא עכשיו",
+        "connected": "{name} מחובר",
+        "connectedDetail": "העמיתים שלך רצים עליו מעכשיו.",
+        "declined": "בינתיים נשארים עם הקרדיטים של {brand}",
+        "connectLater": "לחבר תוכנית"
+    }
+}

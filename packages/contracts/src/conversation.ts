@@ -16,6 +16,16 @@ export function needsHuman(status: SessionStatus): boolean {
     return attentionStatuses.has(status)
 }
 
+// The requests a coworker is stopped on, as opposed to the news it only leaves behind.
+export const NEEDS_YOU_STATUSES = ['awaiting_question', 'awaiting_approval', 'awaiting_connector', 'waiting_human'] as const satisfies readonly SessionStatus[]
+
+const needsYouStatuses: ReadonlySet<string> = new Set(NEEDS_YOU_STATUSES)
+
+// Takes any status: an inbox row also carries `done`, which no session has.
+export function needsYou(status: string): boolean {
+    return needsYouStatuses.has(status)
+}
+
 export const sessionOutcomeSchema = z.enum(['done', 'nothing', 'failed'])
 export type SessionOutcome = z.infer<typeof sessionOutcomeSchema>
 
@@ -52,6 +62,12 @@ export const conversationSchema = z.object({
     // Optional for a hub older than it. What a thread opened with, when a person typed it; null
     // for a run the engine started.
     firstMessage: z.string().nullable().optional(),
+    // Sent by the overview alone, optional for a hub older than it. The last thing said, as one line;
+    // `mine` when the caller wrote it. Null in a conversation older than the hub's record of it.
+    lastMessage: z.object({ text: z.string(), mine: z.boolean() }).nullable().optional(),
+    // Optional for a hub older than it. When the conversation was archived: the lists the app reads
+    // leave archived ones out, so it is null there.
+    archivedAt: z.string().nullable().optional(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 
@@ -67,6 +83,9 @@ export type ConversationHit = z.infer<typeof conversationHitSchema>
 
 // The longest title a person can give a conversation.
 export const CONVERSATION_TITLE_MAX = 80
+
+// The name a person gives a conversation. The hub cuts it to CONVERSATION_TITLE_MAX.
+export const renameConversationSchema = z.object({ title: z.string().trim().min(1) })
 
 export const adoptConversationSchema = z.object({ engineSessionId: z.string().min(1), title: z.string() })
 
@@ -90,6 +109,8 @@ export const conversationMessageMetadataSchema = z.object({
     // The text carries the bare prompt or guide, so an app older than these fields shows a bubble.
     scheduledRun: z.object({ slug: z.string(), name: z.string() }).optional(),
     install: z.object({ agentName: z.string() }).optional(),
+    // The Chief of Staff answered in the name of `authorId`. An app older than it shows the author's own bubble.
+    relayedBy: z.literal('foreman').optional(),
 })
 export type ConversationMessageMetadata = z.infer<typeof conversationMessageMetadataSchema>
 
@@ -103,13 +124,50 @@ export const conversationMessageSchema = z.object({
 })
 export type ConversationMessage = z.infer<typeof conversationMessageSchema>
 
+// A conversation read a page at a time. `before`: the turns before that message, the first the app
+// holds. `from`: what follows that message, the last of the user the app holds, itself included; empty,
+// the last `turns` turns. With neither, the last turns.
+export const conversationPageQuerySchema = z.object({ before: z.string().optional(), from: z.string().optional(), turns: z.string().optional() })
+
+// `olderCursor`: the id of the first message while older ones are left to read, null once the page
+// reaches the start. `from`: the message a `from` read went on from; null when it was gone (deleted,
+// edited) or not asked, and the page then replaces the whole conversation.
+export const conversationPageSchema = z.object({ messages: z.array(conversationMessageSchema), olderCursor: z.string().nullable(), from: z.string().nullable() })
+export type ConversationPage = z.infer<typeof conversationPageSchema>
+
+// A thread General hangs between its messages, by the time it was opened.
+export const generalThreadSchema = z.object({
+    id: z.string(),
+    title: z.string(),
+    status: sessionStatusSchema,
+    source: sessionSourceSchema,
+    createdAt: z.string(),
+    updatedAt: z.string(),
+    originAgentId: z.string().nullable(),
+    originAgentName: z.string().nullable(),
+    automationName: z.string().nullable(),
+    outcome: sessionOutcomeSchema.nullable(),
+    firstMessage: z.string().nullable(),
+})
+export type GeneralThread = z.infer<typeof generalThreadSchema>
+
+export const generalThreadPageQuerySchema = z.object({ before: z.string().optional() })
+
+// The newest threads first. `before` reads the next page, the threads opened at or before it: the one
+// on the edge comes back on both. Null once there is nothing older.
+export const generalThreadPageSchema = z.object({ threads: z.array(generalThreadSchema), before: z.string().nullable() })
+export type GeneralThreadPage = z.infer<typeof generalThreadPageSchema>
+
 // What one row of the Chats screen needs, so the app reads the whole workspace in one request
 // instead of one per agent. `latest` is null for an agent nobody has talked to yet.
+// `generalSessionId` is the coworker's General, the conversation a tap on its row opens: null before
+// its first message, absent from a hub older than it.
 export const agentConversationsOverviewSchema = z.array(
     z.object({
         agentId: z.string(),
         latest: conversationSchema.nullable(),
         pending: z.number(),
+        generalSessionId: z.string().nullable().optional(),
     }),
 )
 export type AgentConversationsOverview = z.infer<typeof agentConversationsOverviewSchema>
@@ -134,6 +192,18 @@ export const toHandleListSchema = z.object({
     total: z.number(),
 })
 export type ToHandleList = z.infer<typeof toHandleListSchema>
+
+// An answer sent from outside the conversation, a push button above all. `toolCallId` names the card
+// it answers, and the hub refuses it once that card is no longer the one waiting: a second tap, or an
+// answer given meanwhile in the app. Without it, `reply` is a plain message in the conversation.
+export const conversationReplySchema = z.discriminatedUnion('action', [
+    z.object({ action: z.enum(['approve', 'deny']), toolCallId: z.string().min(1).max(256) }),
+    z.object({ action: z.literal('reply'), toolCallId: z.string().min(1).max(256).optional(), text: z.string().trim().min(1).max(4000) }),
+])
+export type ConversationReply = z.infer<typeof conversationReplySchema>
+
+export const conversationReplyResultSchema = z.object({ runId: z.string().nullable() })
+export type ConversationReplyResult = z.infer<typeof conversationReplyResultSchema>
 
 export const markHandledSchema = z.union([z.object({ sessionIds: z.array(z.string()).min(1) }), z.object({ all: z.literal(true) })])
 export type MarkHandledInput = z.infer<typeof markHandledSchema>
@@ -164,5 +234,9 @@ export const inboxSchema = z.object({
     running: z.number(),
 })
 export type Inbox = z.infer<typeof inboxSchema>
+
+// On a conversation's transcript: the time its session last changed when the transcript was read.
+// Equal to the `updatedAt` of the conversation in a list read later, the transcript has not moved since.
+export const TRANSCRIPT_UPDATED_AT_HEADER = 'x-conversation-updated-at'
 
 export const activeRunSchema =z.object({ runId: z.string().nullable() })

@@ -2,6 +2,7 @@
 
 import { AuthMethods } from '@/components/auth/AuthMethods'
 import { OAuthSignInButton } from '@/components/auth/OAuthSignInButton'
+import { PasskeySignInButton, usePasskeySignInOffered } from '@/components/auth/PasskeySignInButton'
 import { PasswordSignInForm } from '@/components/auth/PasswordSignInForm'
 import { PHONE_ENABLED } from '@rerun/cloud/phone'
 import { PhoneSignIn } from '@rerun/cloud/phone.client'
@@ -24,7 +25,7 @@ import { useDesktopSignInWaiting } from '@/components/desktop-shell/desktop-sign
 
 const PATH_BASE = 'http://next.invalid'
 
-export function AuthPageMethods({ phoneLeadsAlone, showGoogle }: { phoneLeadsAlone: boolean; showGoogle: boolean }) {
+export function AuthPageMethods({ phoneLeadsAlone, showGoogle, skipCaptcha, invitedOnly }: { phoneLeadsAlone: boolean; showGoogle: boolean; skipCaptcha: boolean; invitedOnly: boolean }) {
     const searchParams = useSearchParams()
     const tRetry = useTranslations('auth.oauthRetry')
     // A Google or Apple sign-in that failed upstream comes back to `/`, which sends it here with the
@@ -44,11 +45,15 @@ export function AuthPageMethods({ phoneLeadsAlone, showGoogle }: { phoneLeadsAlo
         setProvider(left)
     }, [failure])
     const router = useRouter()
+    const phoneOffered = PHONE_ENABLED && !invitedOnly
     // A link that carries an address was written for the email form.
-    const initialMethod = searchParams.get('email') || !PHONE_ENABLED ? 'email' : 'phone'
-    const passwordOnly = searchParams.get('method') === 'password'
+    const initialMethod = searchParams.get('email') || !phoneOffered ? 'email' : 'phone'
+    const passwordOnly = !invitedOnly && searchParams.get('method') === 'password'
     const funnel = useSignupFunnel({ surface: 'auth_page', active: !passwordOnly, initialStep: initialMethod })
     const waitingForBrowser = useDesktopSignInWaiting()
+    const google = showGoogle && ENABLED_OAUTH_PROVIDERS.includes('google')
+    const apple = ENABLED_OAUTH_PROVIDERS.includes('apple')
+    const passkey = usePasskeySignInOffered()
 
     // Google and Apple come back through /auth/callback, which only knows where to go from this cookie.
     const leaveForProvider = () => {
@@ -60,6 +65,12 @@ export function AuthPageMethods({ phoneLeadsAlone, showGoogle }: { phoneLeadsAlo
         funnel.markConverted()
         router.refresh()
         router.push(next)
+    }
+
+    // A full load, so the proxy reads the session the hub raised from its cookies.
+    const enterAtOnce = () => {
+        funnel.markConverted()
+        window.location.assign(next)
     }
 
     if (passwordOnly) return <PasswordSignInForm onSignedIn={enter} />
@@ -78,17 +89,19 @@ export function AuthPageMethods({ phoneLeadsAlone, showGoogle }: { phoneLeadsAlo
                 phoneLeadsAlone={phoneLeadsAlone}
                 onMethodChange={method => funnel.setStep(signupStep(method))}
                 oauth={
-                    ENABLED_OAUTH_PROVIDERS.length > 0 && (
+                    !invitedOnly &&
+                    (google || apple || passkey) && (
                         <>
-                            {showGoogle && ENABLED_OAUTH_PROVIDERS.includes('google') && <OAuthSignInButton provider="google" verb="Sign in with" onLeave={leaveForProvider} />}
-                            {ENABLED_OAUTH_PROVIDERS.includes('apple') && <OAuthSignInButton provider="apple" verb="Sign in with" onLeave={leaveForProvider} />}
+                            {google && <OAuthSignInButton provider="google" verb="Sign in with" onLeave={leaveForProvider} />}
+                            {apple && <OAuthSignInButton provider="apple" verb="Sign in with" onLeave={leaveForProvider} />}
+                            {passkey && <PasskeySignInButton onSignedIn={enterAtOnce} />}
                         </>
                     )
                 }
-                phone={PHONE_ENABLED ? surroundings => <PhoneSignIn onSignedIn={enter} onStepChange={step => funnel.setStep(signupStep('phone', step === 'code'))} {...surroundings} /> : undefined}
-                email={beforeEmail => <EmailAuth beforeEmail={beforeEmail} onStepChange={step => funnel.setStep(signupStep('email', step === 'code'))} onSignedIn={enter} />}
+                phone={phoneOffered ? surroundings => <PhoneSignIn onSignedIn={enter} onStepChange={step => funnel.setStep(signupStep('phone', step === 'code'))} skipCaptcha={skipCaptcha} {...surroundings} /> : undefined}
+                email={beforeEmail => <EmailAuth beforeEmail={beforeEmail} onStepChange={step => funnel.setStep(signupStep('email', step === 'code'))} onSignedIn={enter} skipCaptcha={skipCaptcha} invitedOnly={invitedOnly} />}
             />
-            <DesktopServerLink />
+            {!invitedOnly && <DesktopServerLink />}
         </>
     )
 }

@@ -18,7 +18,38 @@
         "tooLargeBody": "{files}: höchstens {megabytes} MB.",
         "tooLargeTitle": "{count, plural, one {Diese Datei ist zu groß} other {Diese Dateien sind zu groß}}",
         "tooManyBody": "Höchstens {max}: {files} weggelassen.",
-        "tooManyTitle": "Zu viele Dateien"
+        "tooManyTitle": "Zu viele Dateien",
+        "computers": "Computer",
+        "offline": "offline",
+        "placeholder": "@ Coworker, / Skill, # Computer",
+        "placeholderNoSkill": "@ Coworker, # Computer",
+        "commands": {
+            "coworker": {
+                "menuLabel": "@ Coworker erwähnen",
+                "description": "Hol einen Coworker in diese Unterhaltung",
+                "empty": "Noch kein anderer Coworker in diesem Workspace",
+                "descriptionWithPeople": "Hol einen Coworker dazu oder benachrichtige jemanden aus dem Team",
+                "emptyWithPeople": "Kein Coworker und niemand aus dem Team passt"
+            },
+            "skill": {
+                "menuLabel": "/ Skill verwenden",
+                "description": "Führe eine gespeicherte Anleitung aus, die dein Coworker kennt",
+                "empty": "Dieser Coworker hat noch keinen Skill"
+            },
+            "computer": {
+                "menuLabel": "# Computer verwenden",
+                "description": "Lass deinen Coworker an einem verknüpften Computer arbeiten",
+                "empty": "Noch kein Computer verknüpft"
+            },
+            "side": {
+                "menuLabel": "/btw Nebenbei fragen",
+                "description": "Kurze Frage, dein Coworker arbeitet weiter"
+            }
+        },
+        "people": "Personen",
+        "coworkersAndPeople": "Coworker und Personen",
+        "cantSee": "Sieht {box} nicht",
+        "defaultFor": "Standard für {name}"
     },
     "desktop": {
         "connecting": "Verbinde mit dem Bildschirm…",
@@ -50,8 +81,8 @@
             "tools": "Auf welche Tools hast du Zugriff?"
         },
         "team": {
-            "greeting": "Hallo, ich bin dein Chief of Staff",
-            "greetingNamed": "Hallo {firstName}, ich bin dein Chief of Staff",
+            "greeting": "{named, select, yes {Hallo, ich bin {name}} other {Hallo, ich bin dein Chief of Staff}}",
+            "greetingNamed": "{named, select, yes {Hallo {firstName}, ich bin {name}} other {Hallo {firstName}, ich bin dein Chief of Staff}}",
             "greetingWithTeam": "{greeting}. Hier ist dein Team.",
             "emptySubtitle": "Du hast noch keine Coworker. Nenn mir eine Aufgabe, die du abgeben würdest, und ich baue den ersten.",
             "buildPrompt": "Bau mir einen Coworker, der ",
@@ -140,16 +171,27 @@
         "unreachableTitle": "Rerun ist nicht erreichbar"
     },
     "header": {
+        "archiveConversation": "Archivieren",
+        "archiveFailed": "Archivieren fehlgeschlagen",
         "back": "Zurück",
+        "closeConversation": "Unterhaltung schließen",
         "conversationCount": "{count, plural, one {# Unterhaltung} other {# Unterhaltungen}}",
         "conversations": "Unterhaltungen",
         "coworkerDetails": "Coworker-Details",
+        "deleteConversation": "Löschen",
+        "deleteFailed": "Löschen fehlgeschlagen",
+        "deleteMessage": "Seine Nachrichten sind dann endgültig weg. Archiviere ihn stattdessen, um sie zu behalten.",
+        "deleteTitle": "Diesen Thread löschen?",
         "earlier": "Früher",
         "general": "Allgemein",
         "identityLabel": "{name}, {title}",
         "newChat": "Neuer Chat",
         "newConversation": "Neue Unterhaltung",
         "newThread": "Neuer Thread",
+        "rename": "Umbenennen",
+        "renameConversation": "Unterhaltung umbenennen",
+        "renameFailed": "Umbenennen fehlgeschlagen",
+        "save": "Speichern",
         "sections": {
             "needs-you": "Braucht dich",
             "new": "Ungelesen",
@@ -166,7 +208,7 @@
         "image": "Bild"
     },
     "messages": {
-        "askRerun": "Deinen Chief of Staff fragen",
+        "askRerun": "{named, select, yes {{name} fragen} other {Deinen Chief of Staff fragen}}",
         "badResponse": "Schlechte Antwort",
         "compacting": "Verdichte",
         "copy": "Kopieren",
@@ -179,6 +221,7 @@
         "runningTool": "Führe {tool} aus",
         "scrollToLatest": "Zur neuesten Nachricht scrollen",
         "sentBy": "Gesendet von {name}",
+        "relayedFor": "{named, select, yes {{name} für {person}} other {Chief of Staff für {person}}}",
         "share": "Teilen",
         "showLess": "Weniger anzeigen",
         "showMore": "Mehr anzeigen",
@@ -201,7 +244,10 @@
         "viewGuide": "Anleitung ansehen",
         "viewPayload": "Nutzdaten ansehen",
         "viewPrompt": "Prompt ansehen",
-        "webhookReceived": "Webhook empfangen"
+        "webhookReceived": "Webhook empfangen",
+        "jobEnded": "Job auf #{computer} beendet",
+        "viewReport": "Bericht ansehen",
+        "reportOf": "Was #{computer} gemeldet hat"
     },
     "paidSources": {
         "count": "{count, plural, one {# Quelle} other {# Quellen}}",
@@ -212,11 +258,8 @@
         "answerPlaceholder": "{name} antworten",
         "attachFailed": "Die Dateien konnten nicht angehängt werden",
         "defaultModel": "Standard · {model}",
-        "foremanPlaceholder": "Frag deinen Chief of Staff, was du willst",
         "loadFailed": "Diese Unterhaltung konnte nicht geladen werden.",
         "loading": "Unterhaltung wird geladen",
-        "messagePlaceholder": "Nachricht an {name}",
-        "newPlaceholder": "Woran sollen wir arbeiten?",
         "openBrowser": "Browser öffnen",
         "retry": "Erneut versuchen",
         "stopTaskFailed": "Diese Aufgabe konnte nicht gestoppt werden",
@@ -227,13 +270,38 @@
         "badge": "Wartet",
         "remove": "Wartende Nachricht entfernen",
         "sendNow": "Jetzt senden",
-        "sendNowStops": "Jetzt senden, stoppt die laufende Ausführung"
+        "sendNowStops": "Jetzt senden, stoppt die laufende Ausführung",
+        "badgeCount": "Wartet · {count}",
+        "order": "Werden der Reihe nach gesendet",
+        "clear": "Leeren",
+        "clearLabel": "Alle wartenden Nachrichten entfernen"
+    },
+    "side": {
+        "strip": "{name} arbeitet weiter · nicht zur Unterhaltung hinzugefügt",
+        "exit": "Zurück zu einer normalen Nachricht",
+        "placeholder": "Frag, ohne {name} zu unterbrechen",
+        "badge": "Nebenbei",
+        "close": "Schließen",
+        "answering": "{name} antwortet…",
+        "footer": "Nicht zur Unterhaltung hinzugefügt",
+        "errors": {
+            "engineOutdated": "Die Maschine deines Workspace kann noch nicht nebenbei antworten. Sie aktualisiert sich von selbst, versuch es später noch einmal.",
+            "budget": "Dein {brand}-Guthaben ist aufgebraucht, daher konnte {name} nicht antworten.",
+            "planLimit": "Der Plan dieses Modells hat sein Nutzungslimit erreicht. Wähle ein anderes Modell und frag noch einmal.",
+            "sessionNotFound": "Diese Unterhaltung gibt es nicht mehr. Öffne sie erneut, um nebenbei zu fragen.",
+            "failed": "{name} konnte nicht antworten. Versuch es noch einmal."
+        }
     },
     "runPhase": {
         "label": "{name}: {phase}",
         "thinking": "Denkt nach",
         "waking": "Wacht auf",
         "working": "Arbeitet"
+    },
+    "resume": {
+        "continue": "<verb>Fortsetzen</verb> <name>{title}</name>",
+        "dismiss": "Verwerfen",
+        "untitled": "Neue Unterhaltung"
     },
     "screen": {
         "disconnected": "Der Bildschirm ist weg",
@@ -279,5 +347,39 @@
         "silent": "In dieser Aufnahme war nichts zu hören.",
         "transcript": "Transkript",
         "waitingForMicrophone": "Warte auf das Mikrofon…"
+    },
+    "browser": {
+        "close": "Schließen",
+        "reload": "Neu laden",
+        "pageActions": "Aktionen für {host}",
+        "share": "Teilen",
+        "openInBrowser": "Im Browser öffnen",
+        "copyLink": "Link kopieren",
+        "backToChat": "Zurück zur Unterhaltung",
+        "brand": "Rerun"
+    },
+    "quote": {
+        "placeholder": "Auf diese Stelle antworten…",
+        "remove": "Zitat entfernen",
+        "you": "Du",
+        "showSource": "Zur zitierten Nachricht"
+    },
+    "messageActions": {
+        "edit": "Bearbeiten",
+        "regenerate": "Neu generieren",
+        "copy": "Kopieren",
+        "copyLink": "Link kopieren",
+        "delete": "Löschen",
+        "cancel": "Abbrechen",
+        "editing": "Nachricht wird bearbeitet",
+        "editHint": "Die Antworten nach dieser Nachricht werden ersetzt.",
+        "cancelEdit": "Bearbeitung abbrechen",
+        "deleteTitle": "Diese Nachricht löschen?",
+        "deleteUserDescription": "Auch {name} sieht sie dann nicht mehr. Die Antworten bleiben in der Unterhaltung.",
+        "deleteReplyDescription": "Sie verschwindet aus der Unterhaltung, und auch {name} sieht sie nicht mehr.",
+        "busy": "Warte, bis die Antwort fertig ist, bevor du eine Nachricht änderst.",
+        "engineOutdated": "Aktualisiere die Maschine dieses Workspace, um Nachrichten zu bearbeiten.",
+        "notReady": "Diese Nachricht wird noch gespeichert. Versuch es gleich noch einmal.",
+        "failed": "Die Nachricht konnte nicht geändert werden. Versuch es erneut."
     }
 }

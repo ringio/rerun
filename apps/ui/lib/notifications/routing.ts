@@ -3,19 +3,23 @@ import type { NotificationKind } from '@/lib/engine/types'
 import { coworkerRuleOf, isScheduledSource, normalizeNotificationPrefs, taskRuleOf, type NotificationPrefs } from './prefs'
 
 // Why a notification reaches someone, stored per recipient in `notifications.recipients` and shown
-// under the inbox row. `workspace` is news for every member, like a budget running out.
-export const NOTIFICATION_REASONS = ['mine', 'participant', 'followed', 'all_activity', 'everything', 'workspace'] as const
+// under the inbox row. `workspace` is news for every member, like a budget running out. `mentioned` is
+// a teammate calling them into a conversation with `@`.
+export const NOTIFICATION_REASONS = ['mine', 'participant', 'followed', 'all_activity', 'everything', 'workspace', 'mentioned'] as const
 
 export type NotificationReason = (typeof NOTIFICATION_REASONS)[number]
 
 export type NotificationRecipients = Record<string, NotificationReason>
 
-const URGENT_KINDS = new Set<NotificationKind>(['question', 'approval', 'connector', 'error'])
+// What waits for someone, or broke: the only kinds worth an email.
+export const INCIDENT_KINDS = ['question', 'approval', 'connector', 'error'] as const satisfies readonly NotificationKind[]
 
-export const isUrgentKind = (kind: NotificationKind) => URGENT_KINDS.has(kind)
+export type IncidentKind = (typeof INCIDENT_KINDS)[number]
+
+export const isUrgentKind = (kind: NotificationKind): kind is IncidentKind => (INCIDENT_KINDS as readonly NotificationKind[]).includes(kind)
 
 // The reasons that make it your run rather than news about someone else's.
-const CONCERNED = new Set<NotificationReason>(['mine', 'participant', 'followed', 'workspace'])
+const CONCERNED = new Set<NotificationReason>(['mine', 'participant', 'followed', 'workspace', 'mentioned'])
 
 export const isConcerned = (reason: NotificationReason) => CONCERNED.has(reason)
 
@@ -47,7 +51,8 @@ function relationOf(event: RoutedEvent, memberId: string, prefs: NotificationPre
 }
 
 // Who the notification is about, stored with the row. The scope is not applied here: it says how
-// loud, not whether the row is theirs, so « Nothing » still leaves the row in their inbox.
+// loud, not whether the row is theirs, so « Nothing » still leaves the row in their inbox. The inbox
+// itself leaves out finished runs under « Only when I am needed » (`inboxShowsFinishedRuns`).
 export function reasonFor(event: RoutedEvent, memberId: string, rawPrefs: unknown): NotificationReason | null {
     const prefs = normalizeNotificationPrefs(rawPrefs)
     const rule = coworkerRuleOf(prefs, event.agentId)
@@ -65,10 +70,20 @@ export function reasonFor(event: RoutedEvent, memberId: string, rawPrefs: unknow
 const SCOPED = new Set<NotificationReason>(['mine', 'participant', 'followed'])
 
 function scopeAllows(prefs: NotificationPrefs, reason: NotificationReason, kind: NotificationKind, agentId: string | null | undefined): boolean {
+    // A teammate waits on the person they mention, whatever the coworker is set to: only « Nothing » keeps it quiet.
+    if (reason === 'mentioned') return prefs.scope !== 'nothing'
     if (!SCOPED.has(reason) || coworkerRuleOf(prefs, agentId).mode === 'everything') return true
     if (prefs.scope === 'nothing') return false
     if (prefs.scope === 'needed') return isUrgentKind(kind)
     return true
+}
+
+// A finished run asks nothing of anyone: under « Only when I am needed » it stays out of the inbox and
+// its badge, unless the coworker is set to « All activity ». « Nothing » keeps the inbox as the place to
+// look, so its finished runs stay there.
+export function inboxShowsFinishedRuns(rawPrefs: unknown, agentId: string | null | undefined): boolean {
+    const prefs = normalizeNotificationPrefs(rawPrefs)
+    return prefs.scope !== 'needed' || coworkerRuleOf(prefs, agentId).mode === 'everything'
 }
 
 export function computeRecipients(event: RoutedEvent, members: RoutedMember[]): NotificationRecipients {
@@ -101,7 +116,7 @@ export function deliveryFor(rawPrefs: unknown, reason: NotificationReason, kind:
     const prefs = normalizeNotificationPrefs(rawPrefs)
     if (!scopeAllows(prefs, reason, kind, agentId)) return 'none'
     const concerned = isConcerned(reason)
-    const rings = (concerned && isUrgentKind(kind)) || (reason === 'mine' && kind === 'done')
+    const rings = (concerned && isUrgentKind(kind)) || (reason === 'mine' && kind === 'done') || reason === 'mentioned'
     if (prefs.sound && rings) return 'sound'
     return prefs.toast ? 'toast' : 'none'
 }
@@ -116,13 +131,6 @@ export function wantsIncidentEmail(rawPrefs: unknown, reason: NotificationReason
 // someone away from a computer is the point of a push.
 export function wantsPush(rawPrefs: unknown, reason: NotificationReason, kind: NotificationKind, agentId: string | null | undefined): boolean {
     return scopeAllows(normalizeNotificationPrefs(rawPrefs), reason, kind, agentId)
-}
-
-// Whoever was told a source broke hears it works again, unless they have since stopped the emails,
-// muted the coworker or asked for nothing at all.
-export function wantsRecoveryEmail(rawPrefs: unknown, agentId: string | null): boolean {
-    const prefs = normalizeNotificationPrefs(rawPrefs)
-    return prefs.email && prefs.scope !== 'nothing' && coworkerRuleOf(prefs, agentId).mode !== 'muted'
 }
 
 // A row stored before recipients existed (null) reaches everyone, as it did then.

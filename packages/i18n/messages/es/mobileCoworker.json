@@ -4,7 +4,8 @@
         "aiProvidersAdminOnly": "Solo un admin puede cambiar los proveedores de IA.",
         "noManagedBox": "Necesitas una Box que gestiones para añadir un coworker. Crea una en {host} o pídeselo a un admin.",
         "boxesFailed": "No pudimos cargar tus Boxes. Inténtalo de nuevo en un momento.",
-        "noBoxYet": "Este workspace aún no tiene ninguna Box. Crea una en {host}."
+        "noBoxYet": "Este workspace aún no tiene ninguna Box. Crea una en {host}.",
+        "foremanAdminOnly": "Solo un admin puede cambiar el Chief of Staff."
     },
     "page": {
         "loadFailed": "No se pudo cargar. Inténtalo de nuevo en un momento."
@@ -14,6 +15,7 @@
         "more": "Más",
         "delete": "Eliminar coworker",
         "edit": "Editar",
+        "model": "Modelo",
         "files": "Archivos",
         "apps": "Apps",
         "routines": "Rutinas",
@@ -34,7 +36,8 @@
         "deleteTitle": "¿Eliminar a {name}?",
         "deleteMessage": "Esto elimina para siempre el coworker y sus datos. No se puede deshacer.",
         "deleteConfirm": "Eliminar",
-        "deleteFailed": "No se pudo eliminar"
+        "deleteFailed": "No se pudo eliminar",
+        "openConversation": "Abrir conversación"
     },
     "apps": {
         "title": "Apps",
@@ -44,6 +47,7 @@
             "error": "Error"
         },
         "connect": "Conectar",
+        "connectNew": "Cuenta nueva",
         "empty": "Aún no hay ninguna app.",
         "askInChat": "Pídele a {name} en el chat que añada una app.",
         "connectFailed": "No se pudo conectar {name}"

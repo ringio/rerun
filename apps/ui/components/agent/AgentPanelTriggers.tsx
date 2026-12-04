@@ -103,7 +103,7 @@ export function AgentPanelTriggers({ agentId, onOpenSession }: AgentPanelTrigger
     const newButton = (
         <TooltipDisabledReason reason={canManage ? undefined : boxManageReason}>
             <Button size="sm" variant="outline" disabled={!canManage} onClick={() => setView({ mode: 'create' })}>
-                <PlusIcon className="size-3.5 mr-1" /> {t('new')}
+                <PlusIcon className="size-3.5 me-1" /> {t('new')}
             </Button>
         </TooltipDisabledReason>
     )
@@ -111,7 +111,7 @@ export function AgentPanelTriggers({ agentId, onOpenSession }: AgentPanelTrigger
     return (
         <PanelSteps stepKey={stepKey} depth={stepDepth}>
             <div className="flex flex-col h-full">
-                <PanelListHeader count={triggers.length} noun="trigger">
+                <PanelListHeader countLabel={t('count', { count: triggers.length })}>
                     {newButton}
                 </PanelListHeader>
 

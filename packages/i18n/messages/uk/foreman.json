@@ -1,0 +1,201 @@
+{
+    "header": {
+        "move": "Перемістити",
+        "moveChat": "Перемістити чат",
+        "position": {
+            "dockLeft": "Закріпити ліворуч",
+            "dockRight": "Закріпити праворуч",
+            "float": "Плаваюче вікно"
+        },
+        "newConversation": "Нова розмова",
+        "conversations": "Розмови"
+    },
+    "threads": {
+        "general": "Загальна",
+        "back": "Назад до загальної",
+        "untitled": "Нова розмова"
+    },
+    "history": {
+        "title": "Розмови",
+        "close": "Закрити",
+        "empty": "Тредів ще немає.",
+        "moreForGeneral": "Більше для Загальної",
+        "clear": "Очистити розмову",
+        "clearEmpty": "Поки що нічого очищати",
+        "clearBusy": "Дочекайтеся завершення відповіді",
+        "clearOutdated": "Оновіть машину цього робочого простору, щоб очистити Загальну.",
+        "cleared": "Загальну очищено",
+        "clearConfirm": {
+            "title": "Очистити Загальну?",
+            "description": "Усі повідомлення Загальної остаточно видаляються, для вас і для {named, select, yes {{name}} other {Chief of Staff}}. Ваші треди залишаються.",
+            "confirm": "Очистити"
+        }
+    },
+    "resize": "Змінити розмір чату",
+    "dock": {
+        "tooltip": "{named, select, yes {Пошук або запитання до {name}} other {Пошук або запитання до Chief of Staff}} <key>{shortcut}</key>",
+        "failedReply": "Тут щось пішло не так."
+    },
+    "nudge": {
+        "approval": "Чекає вашого схвалення",
+        "question": "Чекає вашої відповіді",
+        "more": "+ще {count}",
+        "review": "Переглянути",
+        "answer": "Відповісти",
+        "later": "Пізніше"
+    },
+    "reply": {
+        "open": "Відкрити розмову",
+        "dismiss": "Закрити"
+    },
+    "voice": {
+        "listening": "Слухаю · відпустіть пробіл, щоб надіслати",
+        "transcribing": "Розшифровка...",
+        "nothingHeard": "У цьому записі нічого не чути.",
+        "sendFailed": "Не вдалося надіслати голосове повідомлення."
+    },
+    "pill": {
+        "prompts": {
+            "lastNight": "Що запускалося вночі?",
+            "failedRun": "Чому той запуск не вдався?",
+            "newCoworker": "Створи мені нового колегу"
+        },
+        "ask": "{named, select, yes {Спитати {name}} other {Спитати Chief of Staff}}",
+        "send": "Надіслати"
+    },
+    "routines": {
+        "resumeFailed": "Не вдалося відновити {name}",
+        "pauseFailed": "Не вдалося призупинити {name}",
+        "renameFailed": "Не вдалося перейменувати {name}",
+        "runFailed": "Не вдалося запустити {name}",
+        "started": "{name}: запущено",
+        "emptyTitle": "Рутин ще немає",
+        "emptyDescription": "Попросіть колегу робити щось за розкладом (щоденний звіт, щотижневий дайджест), і це зʼявиться тут.",
+        "unknownCoworker": "Невідомий колега",
+        "options": "Параметри: {name}",
+        "rename": "Перейменувати",
+        "edit": "Змінити",
+        "runNow": "Запустити зараз"
+    },
+    "gettingStarted": {
+        "title": "Перші кроки",
+        "hide": "Сховати",
+        "pillLabel": "Перші кроки: виконано {done} з {total}",
+        "steps": {
+            "phone": {
+                "title": "Підтвердьте номер телефону",
+                "description": "Захистіть акаунт і отримуйте повідомлення від колег у WhatsApp чи SMS."
+            },
+            "first_agent": {
+                "title": "Створіть першого колегу",
+                "description": "Член команди, що працює, поки вас немає."
+            },
+            "ai_provider": {
+                "title": "Підключіть ШІ-підписку",
+                "description": "Claude, ChatGPT, SuperGrok або власний API-ключ."
+            },
+            "invite": {
+                "title": "Запросіть учасника команди",
+                "description": "Поділіться колегами з людьми, з якими працюєте."
+            },
+            "schedule": {
+                "title": "Заплануйте регулярне завдання",
+                "description": "Переведіть одного з колег на автопілот."
+            },
+            "payment_method": {
+                "title": "Додайте спосіб оплати",
+                "description": "Щоб колеги працювали й після пробного періоду. Сьогодні нічого не списується."
+            }
+        },
+        "reward": {
+            "grantedTitle": "До пробного періоду додано {days, plural, one {# день} few {# дні} many {# днів} other {# дня}}",
+            "grantedDescription": "Робочий простір готовий. Насолоджуйтеся додатковим часом.",
+            "claimingTitle": "Додаємо {days, plural, one {# день} few {# дні} many {# днів} other {# дня}} до пробного періоду",
+            "claimingDescription": "Хвилинку.",
+            "doneTitle": "Ваш робочий простір готовий",
+            "doneDescription": "Тепер колеги можуть працювати самостійно.",
+            "lockedTitle": "Отримайте ще {days, plural, one {# день} few {# дні} many {# днів} other {# дня}} пробного періоду",
+            "lockedDescription": "Виконайте всі кроки вище ({total}). Залишилося: {remaining}."
+        },
+        "prompts": {
+            "first_agent": "Допоможи мені створити першого колегу",
+            "ai_provider": "Допоможи мені підключити підписку Claude, ChatGPT чи SuperGrok або API-ключ",
+            "invite": "Допоможи запросити учасника до мого робочого простору",
+            "schedule": "Заплануй регулярне завдання для одного з моїх колег"
+        }
+    },
+    "agentTabs": {
+        "chat": "Чат",
+        "actions": "До виконання",
+        "services": "Застосунки",
+        "mcp": "MCP",
+        "skills": "Навички",
+        "data": "База даних",
+        "memories": "Знання",
+        "files": "Файли",
+        "published": "Опубліковане",
+        "scheduled": "Рутини",
+        "triggers": "Тригери",
+        "tools": "Можливості",
+        "monitoring": "Моніторинг",
+        "logs": "Журнали",
+        "setup": "Встановлення",
+        "settings": "Налаштування"
+    },
+    "teamPulse": {
+        "coworkers": "{count, plural, one {# колега} few {# колеги} many {# колег} other {# колеги}}",
+        "working": "Зараз працюють: {count}"
+    },
+    "teamEmptyState": {
+        "greeting": "{named, select, yes {Привіт, я {name}} other {Привіт, я ваш Chief of Staff}}",
+        "greetingNamed": "{named, select, yes {Привіт, {firstName}, я {name}} other {Привіт, {firstName}, я ваш Chief of Staff}}",
+        "greetingWithTeam": "{greeting}. Ось ваша команда.",
+        "emptySubtitle": "У вас ще немає колег. Розкажіть, яку роботу ви б доручили, і я створю першого.",
+        "buildPrompt": "Створи мені колегу, який ",
+        "buildFirst": {
+            "title": "Створити першого колегу",
+            "description": "Опишіть роботу одним реченням"
+        },
+        "template": {
+            "title": "Почати з шаблону",
+            "description": "Готові колеги для вашого типу бізнесу",
+            "send": "Покажи шаблони, які підходять моєму бізнесу"
+        },
+        "guide": {
+            "title": "Як це працює?",
+            "description": "Колеги, Boxes, рутини за дві хвилини",
+            "send": "Як працює {brand}?"
+        },
+        "checkWorking": {
+            "title": "Що робить {name}?",
+            "description": "Працює зараз",
+            "send": "Що {mention} робить просто зараз?"
+        },
+        "checkIdle": {
+            "title": "Що {name} зробив сьогодні?",
+            "description": "Останні запуски",
+            "send": "Що {mention} зробив сьогодні?"
+        },
+        "handOff": {
+            "title": "Дати завдання: {name}",
+            "description": "Я поясню й прослідкую до кінця",
+            "prefill": "Попроси {mention} "
+        },
+        "build": {
+            "title": "Створити нового колегу",
+            "description": "Для роботи, якою ще ніхто не займається"
+        }
+    },
+    "subscriptionCard": {
+        "title": "Запускайте колег на власному плані",
+        "creditLeft": "Залишилося {left} із {total} кредитів",
+        "ownPlan": "На вашому плані запуск не коштує кредитів",
+        "connect": "Підключити",
+        "apiKey": "Використати API-ключ",
+        "notNow": "Не зараз",
+        "connected": "{name} підключено",
+        "connectedDetail": "Тепер ваші колеги працюють на ньому.",
+        "declined": "Поки що ви на кредитах {brand}",
+        "connectLater": "Підключити план"
+    }
+}

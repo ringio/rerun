@@ -1,8 +1,9 @@
 'use client'
 
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { useBrand } from '@/components/brand/BrandProvider'
 import { DetailBlock } from '@/components/connections/DetailBlock'
-import { PowerBars } from '@/components/ui/power-bars'
+import { IntelligenceLevel } from '@/components/ui/intelligence-level'
 import { TooltipLabeled } from '@/components/ui/tooltip'
 import { cliUnavailableReason, isModelEnabled, offeredModels } from '@/lib/engine/ai-sources'
 import type { CatalogModel } from '@/lib/engine/models'
@@ -26,11 +27,12 @@ function beamAngle(modelId: string) {
     return Math.abs(hash) % 360
 }
 
-function ChipFace({ model, muted, lifted, corner }: { model: CatalogModel; muted?: boolean; lifted?: boolean; corner?: ReactNode }) {
+// `quietBrain` when the whole chip already carries a tooltip: the brain's own would open over it.
+function ChipFace({ model, muted, lifted, quietBrain, corner }: { model: CatalogModel; muted?: boolean; lifted?: boolean; quietBrain?: boolean; corner?: ReactNode }) {
     return (
         <span className={cn('relative flex w-full flex-col gap-2 rounded-md border bg-background p-3', muted && 'text-muted-foreground', lifted && 'cursor-grabbing shadow-lg ring-1 ring-foreground/10')}>
             <span className="flex h-5 items-end justify-between gap-2">
-                <PowerBars power={model.power} size="md" className={muted ? 'opacity-50' : ''} />
+                <IntelligenceLevel power={model.power} tooltip={!quietBrain} className={muted ? 'opacity-50' : ''} />
                 {corner}
             </span>
             <span className="truncate text-xs font-medium">{model.label}</span>
@@ -59,12 +61,14 @@ function ModelChip({
     const t = useTranslations('connections.models')
     const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: model.id, disabled: !!lockReason })
     const MoveIcon = bucket === 'available' ? EyeOffIcon : PlusIcon
+    const reason = lockReason ?? unavailable
 
     const chip = (
         <div ref={setNodeRef} {...listeners} {...attributes} className={cn('group/chip touch-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring', lockReason ? 'cursor-not-allowed' : 'cursor-grab', isDragging && 'opacity-30')}>
             <ChipFace
                 model={model}
                 muted={bucket === 'hidden' || !!unavailable}
+                quietBrain={!!reason}
                 corner={
                     isDefault ? (
                         <StarIcon aria-label={t('defaultModel')} className="size-3.5 self-start text-yellow-400 [&_polygon]:fill-current" />
@@ -75,7 +79,7 @@ function ModelChip({
                                 aria-label={bucket === 'available' ? t('turnOff', { model: model.label }) : t('turnOn', { model: model.label })}
                                 onClick={onMove}
                                 onKeyDown={e => e.stopPropagation()}
-                                className="-mr-1 flex size-5 items-center justify-center self-start rounded-sm text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/chip:opacity-100 hover:text-foreground focus-visible:opacity-100"
+                                className="-me-1 flex size-5 items-center justify-center self-start rounded-sm text-muted-foreground opacity-0 transition-opacity duration-150 group-hover/chip:opacity-100 hover:text-foreground focus-visible:opacity-100"
                             >
                                 <MoveIcon className="size-3" />
                             </button>
@@ -86,7 +90,6 @@ function ModelChip({
         </div>
     )
 
-    const reason = lockReason ?? unavailable
     return reason ? <TooltipLabeled label={reason}>{chip}</TooltipLabeled> : chip
 }
 
@@ -122,9 +125,10 @@ type ModelBucketsProps = {
 export function ModelBuckets({ connection, defaultModel, onModelsChange }: ModelBucketsProps) {
     const t = useTranslations('connections.models')
     const tConnections = useTranslations('connections')
+    const { name: brandName } = useBrand()
     const [dragging, setDragging] = useState<CatalogModel | null>(null)
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor))
-    const offered = offeredModels(connection)
+    const offered = offeredModels(connection, brandName)
     const available = offered.filter(m => isModelEnabled(connection, m.id))
     const hidden = offered.filter(m => !isModelEnabled(connection, m.id))
 

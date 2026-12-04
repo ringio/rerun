@@ -1,4 +1,5 @@
 import { creditsFromUsd } from './credits.js'
+import { INCLUDED_MACHINE_SIZE, MAX_STORAGE_PACKS, type MachineSize, type PaidMachineSize } from './machine.js'
 
 // The subscription plan Rerun sells: one base plan extended by add-on quantities carried as items
 // on the same Stripe subscription. Shared rather than app-local because the landing quotes the same
@@ -56,43 +57,35 @@ export const BILLING_INTERVALS = ['monthly', 'yearly'] as const
 
 export type BillingInterval = (typeof BILLING_INTERVALS)[number]
 
-export const ADDON_KEYS = ['linkedin_slot', 'whatsapp_slot'] as const
+// The app slots and the storage packs: quantities of items on the plan subscription.
+export const ADDON_KEYS = ['linkedin_slot', 'whatsapp_slot', 'slack_slot', 'storage_pack'] as const
 
 export type AddonKey = (typeof ADDON_KEYS)[number]
 
 // Every price, per billing interval. An app slot carries no yearly discount: each one is an account
-// Rerun pays for by the month.
+// Rerun pays for by the month. Nor does a storage pack: the disk is rented by the month too. A Slack
+// slot is one coworker in the customer's Slack, which costs Rerun no provider account.
 export const PLAN_PRICES_CENTS: Record<BillingInterval, Record<'base' | AddonKey, number>> = {
-    monthly: { base: 4900, linkedin_slot: 900, whatsapp_slot: 900 },
-    yearly: { base: 46800, linkedin_slot: 10800, whatsapp_slot: 10800 },
+    monthly: { base: 2900, linkedin_slot: 900, whatsapp_slot: 900, slack_slot: 300, storage_pack: 1000 },
+    yearly: { base: 27600, linkedin_slot: 10800, whatsapp_slot: 10800, slack_slot: 3600, storage_pack: 12000 },
 }
 
-// The base plan is sold at two prices while the price test runs: a workspace is drawn into an arm
-// when it is created and keeps it. The arm is named after its monthly price in dollars, and that
-// name is what travels in the experiment cookie and sits in `workspaces.price_arm`.
-export const PRICE_ARMS = ['49', '29'] as const
+// How many of each add-on one workspace may hold.
+export const ADDON_MAX_QUANTITIES: Record<AddonKey, number> = { linkedin_slot: 1000, whatsapp_slot: 1000, slack_slot: 1000, storage_pack: MAX_STORAGE_PACKS }
 
-export type PriceArm = (typeof PRICE_ARMS)[number]
-
-// The arm of the original Stripe prices: the env names without a suffix, the retention coupons
-// without one, and what a legacy base price reads as. Not a price anyone is quoted any more.
-export const LIST_PRICE_ARM: PriceArm = '49'
-
-// The price of everyone the test never drew: the workspaces from before it, a crawler, a visitor
-// who refused the cookie, a workspace provisioned from the mobile app.
-export const DEFAULT_PRICE_ARM: PriceArm = '29'
-
-export const BASE_PRICE_CENTS: Record<PriceArm, Record<BillingInterval, number>> = {
-    '49': { monthly: PLAN_PRICES_CENTS.monthly.base, yearly: PLAN_PRICES_CENTS.yearly.base },
-    '29': { monthly: 2900, yearly: 27600 },
+// What a size above the included one adds to the plan, per billing interval: one item on the
+// subscription, whose price changes with the size. Yearly carries the plan's discount.
+export const MACHINE_PRICES_CENTS: Record<BillingInterval, Record<PaidMachineSize, number>> = {
+    monthly: { medium: 2000, large: 7000 },
+    yearly: { medium: 19200, large: 67200 },
 }
 
-export function parsePriceArm(raw: string | null | undefined): PriceArm {
-    return PRICE_ARMS.find(arm => arm === raw) ?? DEFAULT_PRICE_ARM
+export function machinePriceCents(size: MachineSize, interval: BillingInterval = 'monthly'): number {
+    return size === INCLUDED_MACHINE_SIZE ? 0 : MACHINE_PRICES_CENTS[interval][size]
 }
 
-export function basePriceCents(arm: PriceArm = LIST_PRICE_ARM, interval: BillingInterval = 'monthly'): number {
-    return BASE_PRICE_CENTS[arm][interval]
+export function basePriceCents(interval: BillingInterval = 'monthly'): number {
+    return PLAN_PRICES_CENTS[interval].base
 }
 
 // The plan runs as many coworkers as the workspace builds: there is no agent count to sell.
@@ -115,20 +108,32 @@ export const CREDIT_PACK_PRICE_CENTS = 1000
 
 export const MAX_CREDIT_PACKS_PER_PURCHASE = 100
 
+// What an organization buys for its reserve, in whole dollars at the same price as a workspace's
+// credit. The ceiling bounds one payment, not the reserve: a team buys again past it.
+export const ORGANIZATION_CREDIT_PACKS_USD = [50, 100, 250, 500] as const
+
+export const ORGANIZATION_CREDIT_DEFAULT_USD = 100
+
+export const ORGANIZATION_CREDIT_MIN_USD = 20
+
+export const ORGANIZATION_CREDIT_MAX_USD = 10_000
+
 // Monthly prices only, for the surfaces that quote a plain "per month" figure.
 export const ADDONS: Record<AddonKey, { priceCents: number }> = {
     linkedin_slot: { priceCents: PLAN_PRICES_CENTS.monthly.linkedin_slot },
     whatsapp_slot: { priceCents: PLAN_PRICES_CENTS.monthly.whatsapp_slot },
+    slack_slot: { priceCents: PLAN_PRICES_CENTS.monthly.slack_slot },
+    storage_pack: { priceCents: PLAN_PRICES_CENTS.monthly.storage_pack },
 }
 
 export type AddonQuantities = Record<AddonKey, number>
 
-export const ZERO_QUANTITIES: AddonQuantities = { linkedin_slot: 0, whatsapp_slot: 0 }
+export const ZERO_QUANTITIES: AddonQuantities = { linkedin_slot: 0, whatsapp_slot: 0, slack_slot: 0, storage_pack: 0 }
 
 // What one invoice of the interval bills, before tax and discounts.
-export function planPriceCents(quantities: AddonQuantities, interval: BillingInterval, arm: PriceArm = LIST_PRICE_ARM): number {
+export function planPriceCents(quantities: AddonQuantities, interval: BillingInterval, machineSize: MachineSize = INCLUDED_MACHINE_SIZE): number {
     const prices = PLAN_PRICES_CENTS[interval]
-    return basePriceCents(arm, interval) + ADDON_KEYS.reduce((sum, key) => sum + quantities[key] * prices[key], 0)
+    return basePriceCents(interval) + machinePriceCents(machineSize, interval) + ADDON_KEYS.reduce((sum, key) => sum + quantities[key] * prices[key], 0)
 }
 
 export function monthlyTotalCents(quantities: AddonQuantities): number {
@@ -136,14 +141,13 @@ export function monthlyTotalCents(quantities: AddonQuantities): number {
 }
 
 // The same plan brought back to one month, for "$39/mo, billed yearly" and for MRR.
-export function perMonthCents(quantities: AddonQuantities, interval: BillingInterval, arm: PriceArm = LIST_PRICE_ARM): number {
-    const total = planPriceCents(quantities, interval, arm)
+export function perMonthCents(quantities: AddonQuantities, interval: BillingInterval, machineSize: MachineSize = INCLUDED_MACHINE_SIZE): number {
+    const total = planPriceCents(quantities, interval, machineSize)
     return interval === 'yearly' ? Math.round(total / 12) : total
 }
 
-// The yearly saving on the base plan, as a whole percentage, for the interval toggle. Read off the
-// list price for both arms of the price test, so the toggle promises the same figure to everyone:
-// $276 a year on $29 a month is a shade over it.
+// The yearly saving on the base plan, as a whole percentage, for the interval toggle. Rounded down:
+// $276 a year on $29 a month is a shade over 20 %, and the toggle never promises more than it gives.
 export function yearlyDiscountPercent(): number {
-    return Math.round((1 - PLAN_PRICES_CENTS.yearly.base / (12 * PLAN_PRICES_CENTS.monthly.base)) * 100)
+    return Math.floor((1 - PLAN_PRICES_CENTS.yearly.base / (12 * PLAN_PRICES_CENTS.monthly.base)) * 100)
 }

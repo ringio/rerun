@@ -1,13 +1,16 @@
 import 'server-only'
 
-import { callableEngineAgentIds, workspaceActor, type Actor } from '@/app/api/_auth/access'
+import { agentRowIdOfAnyId, callableEngineAgentIds, workspaceActor, type Actor } from '@/app/api/_auth/access'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
 import { ensureSessionRow, resolveAgentTarget } from '@/app/api/_services/chat.service'
+import { offersTeamRequests } from '@/lib/brand/connection'
 import { chat as engineChat, getAgent as engineGetAgent } from '@/lib/engine/client'
 import type { EngineConnection } from '@/lib/engine/types'
 import { buildInstallMessage, installSessionTitle } from '@/lib/chat/install-marker'
 import { preferredLanguage } from '@/lib/foreman/language'
+import { refusalOf, type ErrorCode, type ErrorParams } from '@/lib/i18n/action-error'
 import { requireString } from '@/lib/mcp/args'
+import { turnRulesFor } from '@/lib/workspace/features.server'
 import { selectMany } from '@/supabase/supabase-helpers'
 import { headers } from 'next/headers'
 
@@ -25,7 +28,7 @@ import { headers } from 'next/headers'
 
 type Handoff = { agentId: string; message: string }
 
-export type HandoffResult = { agentId: string; started: boolean; inactive?: boolean; conversationId?: string | null; runId?: string | null; ranItsOwnInstall?: boolean; error?: string }
+export type HandoffResult = { agentId: string; started: boolean; inactive?: boolean; conversationId?: string | null; runId?: string | null; ranItsOwnInstall?: boolean; error?: string; code?: ErrorCode; params?: ErrorParams }
 
 function handoff(raw: unknown): Handoff {
     const value = (raw ?? {}) as Record<string, unknown>
@@ -69,11 +72,11 @@ async function browserLanguage(): Promise<string | undefined> {
 
 async function start(actor: Actor, { agentId, message }: Handoff, fresh: boolean, agentName: string | undefined): Promise<HandoffResult> {
     try {
-        const [{ conn, engineAgentId }, callableAgentIds] = await Promise.all([resolveAgentTarget(agentId, actor), callableEngineAgentIds(actor)])
+        const [{ conn, engineAgentId }, callableAgentIds, { privateSetup }] = await Promise.all([resolveAgentTarget(agentId, 'use', actor), callableEngineAgentIds(actor), turnRulesFor(actor)])
         const written = fresh ? { message, title: message, ranItsOwnInstall: false } : await messageFor(conn, engineAgentId, message, agentName)
 
         const userLanguage = written.ranItsOwnInstall ? await browserLanguage() : undefined
-        const res = await engineChat(conn, engineAgentId, { message: written.message, source: 'api', install: written.ranItsOwnInstall, userLanguage, callableAgentIds })
+        const res = await engineChat(conn, engineAgentId, { message: written.message, source: 'api', install: written.ranItsOwnInstall, userLanguage, callableAgentIds, teamRequests: await offersTeamRequests(conn), ...(privateSetup ? { privateSetup } : {}) })
         if (!res.ok) {
             const refusal = await res.text().catch(() => '')
             // Its install already runs elsewhere, started from its own chat or by an earlier
@@ -99,7 +102,7 @@ async function start(actor: Actor, { agentId, message }: Handoff, fresh: boolean
 
         return { agentId, started: true, conversationId, runId, ranItsOwnInstall: written.ranItsOwnInstall }
     } catch (err) {
-        return { agentId, started: false, error: err instanceof Error ? err.message : 'The coworker could not be reached.' }
+        return { agentId, started: false, ...refusalOf(err, 'coworkerCouldNotBeReached') }
     }
 }
 
@@ -108,7 +111,7 @@ async function start(actor: Actor, { agentId, message }: Handoff, fresh: boolean
 // setup starts with: the member behind a foreman turn, or, left out, the workspace itself.
 export async function startAgentSetup(ctx: Pick<WorkspaceContext, 'supabase'> & { workspace: Pick<WorkspaceContext['workspace'], 'id'>; actor?: Actor }, args: Record<string, unknown>, { fresh = new Set<string>() }: { fresh?: ReadonlySet<string> } = {}): Promise<unknown> {
     const actor = ctx.actor ?? workspaceActor(ctx.workspace.id)
-    const listed = Array.isArray(args.agents) ? args.agents.map(handoff) : []
+    const listed = Array.isArray(args.agents) ? await Promise.all(args.agents.map(handoff).map(async request => ({ ...request, agentId: await agentRowIdOfAnyId(request.agentId, ctx.workspace.id) }))) : []
     if (!listed.length) throw new Error('start_agent_setup needs at least one agent: its agentId and the message to hand it.')
 
     // The same agent twice would start two runs at once on it, and ask the user the same thing in

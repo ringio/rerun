@@ -7,9 +7,10 @@ import { skillCommand } from './commands/skill.js'
 import { scheduleCommand } from './commands/schedule.js'
 import { mcpCommand } from './commands/mcp.js'
 import { doctorCommand } from './commands/doctor.js'
-import { installBrowserCommand, installDesktop, installLayoutCommand, rollbackCommand, updateCliTools, updateCommand } from './commands/update.js'
+import { installBrowserCommand, installDesktop, installLayoutCommand, installPip, rollbackCommand, updateCliTools, updateCommand } from './commands/update.js'
 import { serviceCommand } from './commands/service.js'
 import { restoreFinalizeCommand } from './commands/restore-finalize.js'
+import { unsealCommand } from './commands/unseal.js'
 
 const HELP = `rerun-engine
 
@@ -20,12 +21,14 @@ Usage:
   rerun agent create --name <n>   Create an agent
   rerun agent list                List agents
   rerun agent delete <id>         Delete an agent
+  rerun agent display <id> <:N>   Pin an agent to an X display (none unpins it)
   rerun skill list <agentId>      List an agent's skills
   rerun schedule list <agentId>   List an agent's scheduled tasks
   rerun mcp login <id> <server>   Sign in to an OAuth MCP server
   rerun mcp status <agentId>      Check MCP server connections
   rerun mcp logout <id> <server>  Clear a stored MCP token
   rerun doctor                    Check the environment
+  rerun unseal [--forget]         Put the sealed credentials back in clear (engine stopped)
   rerun update                    Pull, rebuild, migrate and restart the service (git checkout)
   rerun update --artifact <url> --sha256 <hex> --commit <sha>
                                   Install a prebuilt release, migrate and restart the service
@@ -33,6 +36,7 @@ Usage:
   rerun install-layout            Write the launcher and the systemd units for the release layout
   rerun install-browser           Install Chromium for the browser tool
   rerun install-desktop           Install the window manager and VNC server behind the Computer
+  rerun install-pip               Install pip, so the coworkers can add the Python libraries they need
   rerun update-cli-tools          Install the Codex CLI this release pins
   rerun start | stop | restart    Control the systemd service
   rerun status                    Show the service status
@@ -58,6 +62,8 @@ async function main() {
             return mcpCommand(rest)
         case 'doctor':
             return doctorCommand()
+        case 'unseal':
+            return unsealCommand(rest)
         case 'update':
             return updateCommand(rest)
         case 'rollback':
@@ -68,6 +74,8 @@ async function main() {
             return installBrowserCommand()
         case 'install-desktop':
             return installDesktop()
+        case 'install-pip':
+            return installPip()
         case 'update-cli-tools':
             return updateCliTools()
         case 'start':

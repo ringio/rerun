@@ -18,15 +18,32 @@ function deferred<T>(): Deferred<T> {
 const meOf = (workspaceId: number, role = 'admin') => ({ workspace: { id: workspaceId, role, subscribed: true } }) as unknown as Me
 
 const mockSession = { user: { id: 'user-1', email: 'person@example.com' }, access_token: 'jwt' }
+// What supabase-js hands back when asked: a refreshed session once the one on screen has expired.
+let mockStoredSession: typeof mockSession = mockSession
+// supabase-js tells its listeners about a refresh before `getSession` answers with it.
+let mockRefreshOnRead = false
+const mockSignOutSteps: string[] = []
+let mockAuthListener: (event: string, session: unknown) => void = () => {}
 jest.mock('@/auth/supabase', () => ({
     supabase: {
         auth: {
-            getSession: async () => ({ data: { session: mockSession } }),
-            onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
-            signOut: async () => ({}),
+            getSession: async () => {
+                if (mockRefreshOnRead) mockAuthListener('TOKEN_REFRESHED', mockStoredSession)
+                return { data: { session: mockStoredSession } }
+            },
+            onAuthStateChange: (listener: (event: string, session: unknown) => void) => {
+                mockAuthListener = listener
+                return { data: { subscription: { unsubscribe: () => {} } } }
+            },
+            signOut: async () => {
+                mockSignOutSteps.push('session closed')
+                return {}
+            },
         },
     },
 }))
+let mockOwesSecondStep = false
+jest.mock('@/auth/second-step', () => ({ readOwesSecondStep: async () => mockOwesSecondStep }))
 const mockBootstrap = jest.fn<Promise<Me>, [string]>()
 jest.mock('@/auth/sign-in', () => ({ bootstrap: (accessToken: string) => mockBootstrap(accessToken) }))
 const mockFetchMe = jest.fn<Promise<Me>, [{ accessToken: string; workspaceId: number }]>()
@@ -34,9 +51,11 @@ jest.mock('@/api/account', () => ({ fetchMe: (caller: { accessToken: string; wor
 jest.mock('@/api/client', () => {
     class ApiError extends Error {
         status: number
-        constructor(httpStatus: number) {
+        code: string | null
+        constructor(httpStatus: number, code: string | null = null) {
             super(`HTTP ${httpStatus}`)
             this.status = httpStatus
+            this.code = code
         }
     }
     return { ApiError }
@@ -62,7 +81,11 @@ jest.mock('expo-secure-store', () => ({
 }))
 jest.mock('@/auth/google', () => ({ forgetGoogleAccount: () => {} }))
 jest.mock('@/lib/analytics', () => ({ identifyPerson: () => {}, registerWorkspace: () => {}, forgetPerson: async () => {} }))
-jest.mock('@/notifications/push', () => ({ registerDevice: async () => {}, unregisterDevice: async () => {} }))
+jest.mock('@/notifications/push', () => ({ registerDevice: async ({ accessToken }: { accessToken: string }) => void mockSignOutSteps.push(`device registered with ${accessToken}`), unregisterDevice: async ({ accessToken }: { accessToken: string }) => void mockSignOutSteps.push(`device unregistered with ${accessToken}`) }))
+const mockClearWidgets = jest.fn(async () => {})
+jest.mock('@/widgets/refresh', () => ({ clearWidgets: () => mockClearWidgets() }))
+const mockForgetSupportChat = jest.fn()
+jest.mock('@/components/home/account-actions', () => ({ forgetSupportChat: () => mockForgetSupportChat() }))
 
 function Probe({ onAuth }: { onAuth: (value: ReturnType<typeof useAuth>) => void }) {
     const value = useAuth()
@@ -90,6 +113,109 @@ async function renderSignedIn() {
 
 const B = 18259
 const A = 1
+
+describe('the second step of a sign-in', () => {
+    beforeEach(() => {
+        mockStore.clear()
+        mockBootstrap.mockReset()
+        mockBootstrap.mockResolvedValue(meOf(B))
+    })
+    afterEach(() => {
+        mockOwesSecondStep = false
+    })
+
+    it('keeps a session that owes its second step out of the app, and the hub unasked', async () => {
+        mockOwesSecondStep = true
+        await renderSignedIn()
+        expect(auth.ready).toBe(true)
+        expect(auth.session).toBeNull()
+        expect(auth.secondStep).toBe(mockSession)
+        expect(mockBootstrap).not.toHaveBeenCalled()
+    })
+
+    it('lets a session that owes nothing in', async () => {
+        await renderSignedIn()
+        expect(auth.session).toBe(mockSession)
+        expect(auth.secondStep).toBeNull()
+        expect(mockBootstrap).toHaveBeenCalledWith('jwt')
+    })
+
+    it('keeps the app on screen while a refreshed token is checked again', async () => {
+        const seen: { ready: boolean; signedIn: boolean }[] = []
+        rendered = await render(
+            <AuthProvider>
+                <Probe onAuth={value => seen.push({ ready: value.ready, signedIn: Boolean(value.session) })} />
+            </AuthProvider>
+        )
+        await act(async () => {})
+        const before = seen.length
+        await act(async () => {
+            mockAuthListener('TOKEN_REFRESHED', { ...mockSession, access_token: 'jwt-refreshed' })
+        })
+        expect(seen.length).toBeGreaterThan(before)
+        expect(seen.slice(before)).toEqual(seen.slice(before).map(() => ({ ready: true, signedIn: true })))
+    })
+
+    it('holds a refreshed session that still owes its second step until it is raised', async () => {
+        mockOwesSecondStep = true
+        await renderSignedIn()
+        expect(auth.secondStep).toBe(mockSession)
+        mockOwesSecondStep = false
+        const raised = { ...mockSession, access_token: 'jwt-aal2' }
+        await act(async () => {
+            mockAuthListener('MFA_CHALLENGE_VERIFIED', raised)
+        })
+        expect(auth.secondStep).toBeNull()
+        expect(auth.session).toBe(raised)
+    })
+
+    it('checks the same person again after a sign-out, before letting their new session in', async () => {
+        const seen: { signedIn: boolean; secondStep: boolean }[] = []
+        rendered = await render(
+            <AuthProvider>
+                <Probe
+                    onAuth={value => {
+                        auth = value
+                        seen.push({ signedIn: Boolean(value.session), secondStep: Boolean(value.secondStep) })
+                    }}
+                />
+            </AuthProvider>
+        )
+        await act(async () => {})
+        expect(auth.session).toBe(mockSession)
+        await act(async () => {
+            await auth.signOut()
+        })
+        mockBootstrap.mockClear()
+
+        mockOwesSecondStep = true
+        const before = seen.length
+        await act(async () => {
+            mockAuthListener('SIGNED_IN', mockSession)
+        })
+        expect(seen.slice(before).some(state => state.signedIn)).toBe(false)
+        expect(auth.secondStep).toBe(mockSession)
+        expect(mockBootstrap).not.toHaveBeenCalled()
+    })
+
+    // RER-481: the phone's own check missed the second step (it failed, or the account turned it on
+    // after this token was issued), and the hub refuses every call: the app stood on an empty Home for good.
+    it('sends a session the hub refuses for its missing second step to the second step', async () => {
+        const { ApiError } = jest.requireMock('@/api/client') as { ApiError: new (status: number, code?: string) => Error }
+        mockBootstrap.mockRejectedValue(new ApiError(401, 'twoStepRequired'))
+        await renderSignedIn()
+        expect(auth.session).toBeNull()
+        expect(auth.secondStep).toBe(mockSession)
+    })
+
+    it('keeps a session the hub refuses for another reason out of the second step', async () => {
+        const { ApiError } = jest.requireMock('@/api/client') as { ApiError: new (status: number, code?: string) => Error }
+        mockBootstrap.mockRejectedValue(new ApiError(401, 'notAuthenticated'))
+        await renderSignedIn()
+        expect(auth.session).toBe(mockSession)
+        expect(auth.secondStep).toBeNull()
+    })
+})
 
 describe('the active workspace', () => {
     beforeEach(() => {
@@ -164,5 +290,62 @@ describe('the active workspace', () => {
 
         await act(() => auth.refreshMe())
         expect(auth.me?.workspace).toMatchObject({ id: B, role: 'member' })
+    })
+})
+
+describe('signing out', () => {
+    afterEach(() => {
+        mockStoredSession = mockSession
+        mockRefreshOnRead = false
+    })
+
+    it('empties the widgets and the lock screen of the crew it showed', async () => {
+        mockClearWidgets.mockClear()
+        mockBootstrap.mockResolvedValue(meOf(B))
+        await renderSignedIn()
+
+        await act(() => auth.signOut())
+
+        expect(auth.me).toBeNull()
+        expect(mockClearWidgets).toHaveBeenCalledTimes(1)
+    })
+
+    it('unbinds the support chat, so the next account on this phone does not read its conversation', async () => {
+        mockForgetSupportChat.mockClear()
+        mockBootstrap.mockResolvedValue(meOf(B))
+        await renderSignedIn()
+
+        await act(() => auth.signOut())
+
+        expect(mockForgetSupportChat).toHaveBeenCalled()
+    })
+
+    // RER-675: the phone kept ringing for nobody, and its next account got no push for a month.
+    it('unregisters the phone with a fresh token before the session closes, even before the account has loaded', async () => {
+        mockSignOutSteps.length = 0
+        mockBootstrap.mockReturnValue(deferred<Me>().promise)
+        await renderSignedIn()
+        expect(auth.me).toBeNull()
+        mockStoredSession = { ...mockSession, access_token: 'jwt-refreshed' }
+
+        await act(() => auth.signOut())
+
+        expect(mockSignOutSteps).toEqual(['device unregistered with jwt-refreshed', 'session closed'])
+    })
+
+    it('keeps the person signed out when reading the token refreshes it on the way', async () => {
+        mockBootstrap.mockResolvedValue(meOf(B))
+        await renderSignedIn()
+        expect(auth.me?.workspace.id).toBe(B)
+        mockSignOutSteps.length = 0
+        mockStoredSession = { ...mockSession, access_token: 'jwt-refreshed' }
+        mockRefreshOnRead = true
+
+        await act(() => auth.signOut())
+        await act(async () => {})
+
+        expect(auth.session).toBeNull()
+        expect(auth.me).toBeNull()
+        expect(mockSignOutSteps).toEqual(['device unregistered with jwt-refreshed', 'session closed'])
     })
 })

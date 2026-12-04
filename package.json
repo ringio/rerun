@@ -19,15 +19,21 @@
         "dev:mobile": "node scripts/dev-mobile.mjs",
         "verify:ui": "node scripts/verify-ui.mjs",
         "verify:desktop": "node scripts/verify-desktop.mjs",
+        "docs:media": "node scripts/docs-media.mjs",
         "dev:desktop": "pnpm --filter @rerun/contracts build && pnpm --filter rerun-desktop dev",
+        "mobile:contract": "node scripts/mobile-contract.mjs generate",
+        "mobile:contract:check": "node scripts/mobile-contract.mjs check",
+        "mobile:contract:snapshot": "node scripts/mobile-contract.mjs snapshot",
+        "organization:openapi": "node scripts/organization-openapi.mjs",
         "i18n:check": "node scripts/i18n-check.mjs",
         "i18n:index": "node scripts/i18n-index.mjs",
         "i18n:translate": "node scripts/i18n-translate.mjs",
         "security:start": "node scripts/security-start.mjs",
+        "slack:lab": "cd apps/ui && ../engine/node_modules/.bin/tsx scripts/slack-lab.mts",
         "dev:landing": "pnpm --dir cloud/apps/landing dev",
-        "dev:emails": "pnpm --filter @rerun/emails dev",
+        "dev:emails": "pnpm build:contracts && pnpm --filter @rerun/emails dev",
         "dev:docs": "cd apps/docs && npx --yes mint dev --port 3333",
-        "check:docs": "cd apps/docs && npx --yes mint validate && npx --yes mint broken-links",
+        "check:docs": "node scripts/docs-media-check.mjs && cd apps/docs && npx --yes mint validate && npx --yes mint broken-links",
         "typecheck": "pnpm -r --if-present ts-check",
         "db:new": "supabase migration new",
         "db:start": "supabase start",
@@ -47,7 +53,8 @@
     },
     "pnpm": {
         "patchedDependencies": {
-            "ai-sdk-provider-codex-cli@1.3.1": "apps/engine/patches/ai-sdk-provider-codex-cli@1.3.1.patch"
+            "ai-sdk-provider-codex-cli@1.3.1": "apps/engine/patches/ai-sdk-provider-codex-cli@1.3.1.patch",
+            "react-native-crisp-chat-sdk@0.23.1": "apps/mobile/patches/react-native-crisp-chat-sdk@0.23.1.patch"
         },
         "overrides": {
             "next": "16.4.6",

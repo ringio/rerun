@@ -1,7 +1,6 @@
 'use client'
 
-import { BorderBeam } from '@rerun/ui'
-import { CheckIcon } from '@/lib/icons'
+import { GlassCheck } from '@rerun/ui/primitives'
 
 export type ExplainerPoint = {
     label: string
@@ -12,7 +11,7 @@ export type ExplainerPoint = {
 // live preview.
 export function ExplainerPanel({ title, points }: { title: string; points: readonly ExplainerPoint[] }) {
     return (
-        <div className="hidden flex-col justify-center border-l bg-muted/30 p-8 sm:flex">
+        <div className="hidden flex-col justify-center border-s bg-muted/30 p-8 sm:flex">
             <h3 className="mb-6 text-lg font-medium">{title}</h3>
             <ul className="flex flex-col gap-4">
                 {points.map(point => (
@@ -29,15 +28,7 @@ export function ExplainerPanel({ title, points }: { title: string; points: reado
     )
 }
 
-// Same glass checkmark as the Pricing page (static, glowing BorderBeam ring), in the white variant.
+// The house's glass check, the size of an explainer's lines.
 export function ExplainerCheck() {
-    return (
-        <span
-            className="relative mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full"
-            style={{ background: 'color-mix(in oklab, var(--foreground) 8%, var(--background))' }}
-        >
-            <BorderBeam pattern="ring" tone="white" glow animated={false} />
-            <CheckIcon className="size-3 text-foreground" />
-        </span>
-    )
+    return <GlassCheck size={20} className="mt-0.5" />
 }

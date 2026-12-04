@@ -6,9 +6,12 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { cn } from '../cn'
 import { Input, useRenameField } from '../forms'
 import { ChevronDownIcon } from '../icons'
+import { FOREMAN_AGENT_ID } from '@rerun/contracts'
+
 import { AgentBuddy } from '../iso-grid/components/buddy/AgentBuddy'
+import { Orb } from './Orb'
 import { ScrollFade, Switch } from '../primitives'
-import { TooltipDisabledReason } from '../Tooltip'
+import { TooltipDisabledReason } from '../primitives/tooltip'
 import { groupByPeriod, isWithinTheHour } from './periods'
 import { useKitTranslations } from '../locale'
 import type { KitTranslator } from '../kit-translator'
@@ -29,6 +32,8 @@ export type RoutineEntry = {
     runningSince: string | null
     /** The coworker's install is still running, so its routines cannot be switched on yet. */
     setupPending?: boolean
+    /** Where a routine that runs a command runs it, after the rule ("Workspace machine"). */
+    place?: string
 }
 
 export type RoutineListProps<T extends RoutineEntry> = {
@@ -41,6 +46,8 @@ export type RoutineListProps<T extends RoutineEntry> = {
     onToggle?: (routine: T, enabled: boolean) => void
     isSaving?: (routine: T) => boolean
     renderMenu?: (routine: T) => ReactNode
+    /** Before the name, in place of the coworker's face: what kind of routine it is. */
+    renderLeading?: (routine: T) => ReactNode
     /** Under the rule, the line about the last run. */
     renderFooter?: (routine: T) => ReactNode
     renamingKey?: string | null
@@ -83,7 +90,14 @@ export function RoutineList<T extends RoutineEntry>({ routines, now, docked = fa
                     )
                     return (
                         <section key={group.key}>
-                            <div className={cn('sticky top-0 z-10 -mx-3 flex items-center bg-background px-4 pb-2.5', groupIndex === 0 ? 'pt-2' : 'pt-7', docked && 'dark:md:bg-frame')}>
+                            {/* The heading fades out over its bottom padding, so the rows scrolling under it dissolve instead of being cut. */}
+                            <div
+                                className={cn(
+                                    'sticky top-0 z-10 -mx-3 flex items-center bg-linear-to-b from-background from-[calc(100%-0.75rem)] to-transparent px-4 pb-3',
+                                    groupIndex === 0 ? 'pt-2' : 'pt-7',
+                                    docked && 'dark:md:from-frame'
+                                )}
+                            >
                                 {isPaused ? (
                                     <button type="button" onClick={() => setPausedOpen(value => !value)} className="flex items-baseline gap-2 text-base font-semibold tracking-tight text-foreground">
                                         {heading}
@@ -128,13 +142,14 @@ export function RoutineList<T extends RoutineEntry>({ routines, now, docked = fa
 
 type RoutineRowProps<T extends RoutineEntry> = Omit<RoutineListProps<T>, 'routines' | 'docked' | 'className'> & { routine: T }
 
-function RoutineRow<T extends RoutineEntry>({ routine, now, agentNameOf, onOpen, onToggle, isSaving, renderMenu, renderFooter, renamingKey, onRename, onCancelRename }: RoutineRowProps<T>) {
+function RoutineRow<T extends RoutineEntry>({ routine, now, agentNameOf, onOpen, onToggle, isSaving, renderMenu, renderLeading, renderFooter, renamingKey, onRename, onCancelRename }: RoutineRowProps<T>) {
     const t = useKitTranslations()
     const renaming = renamingKey === routineKey(routine)
     const open = () => !renaming && onOpen(routine)
-    const rule = [routine.frequency, agentNameOf?.(routine.agentId)].filter(Boolean).join(' · ')
+    const rule = [routine.frequency, routine.place, agentNameOf?.(routine.agentId)].filter(Boolean).join(' · ')
     const blockedBySetup = Boolean(routine.setupPending) && !routine.enabled
     const footer = renderFooter?.(routine)
+    const leading = renderLeading?.(routine)
 
     return (
         <div
@@ -144,9 +159,11 @@ function RoutineRow<T extends RoutineEntry>({ routine, now, agentNameOf, onOpen,
             onKeyDown={event => event.target === event.currentTarget && event.key === 'Enter' && open()}
             className="group flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3 outline-none transition-colors hover:bg-accent/30 focus-visible:bg-accent/30"
         >
-            {agentNameOf && (
+            {leading ? (
+                <span className="shrink-0">{leading}</span>
+            ) : agentNameOf && (
                 <span className="shrink-0">
-                    <AgentBuddy agentId={routine.agentId} size={28} animated={false} facing="right" mood={routine.enabled ? 'idle' : 'asleep'} />
+                    {routine.agentId === FOREMAN_AGENT_ID ? <Orb size={28} paused facing="right" /> : <AgentBuddy agentId={routine.agentId} size={28} animated={false} facing="right" mood={routine.enabled ? 'idle' : 'asleep'} />}
                 </span>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -211,7 +228,7 @@ function StatusSubline({ routine, now, rule }: { routine: RoutineEntry; now: num
             <span
                 className={cn(
                     'flex min-w-0 items-center gap-1.5 transition-opacity duration-200 [grid-area:1/1] group-hover/status:opacity-0 group-focus-visible:opacity-0',
-                    status.tone === 'running' ? 'text-emerald-600 dark:text-emerald-400' : 'text-brand-text'
+                    status.tone === 'running' ? 'text-success' : 'text-brand-text'
                 )}
             >
                 <LiveDot tone={status.tone} />
@@ -223,7 +240,7 @@ function StatusSubline({ routine, now, rule }: { routine: RoutineEntry; now: num
 }
 
 function LiveDot({ tone }: { tone: RoutineStatus['tone'] }) {
-    const color = tone === 'running' ? 'bg-emerald-400' : 'bg-brand-text'
+    const color = tone === 'running' ? 'bg-success' : 'bg-brand-text'
     return (
         <span className="relative flex size-1.5 shrink-0">
             <span className={cn('absolute inline-flex size-full animate-ping rounded-full opacity-60', color)} />
@@ -235,5 +252,5 @@ function LiveDot({ tone }: { tone: RoutineStatus['tone'] }) {
 function RenameField({ name, onSubmit, onCancel }: { name: string; onSubmit: (name: string) => void; onCancel: () => void }) {
     const t = useKitTranslations()
     const { inputProps } = useRenameField({ name, onSubmit, onCancel })
-    return <Input {...inputProps} maxLength={120} aria-label={t('foreman.routines.nameLabel')} className="-ml-1.5 h-6 px-1.5 text-sm font-medium" />
+    return <Input {...inputProps} maxLength={120} aria-label={t('foreman.routines.nameLabel')} className="-ms-1.5 h-6 px-1.5 text-sm font-medium" />
 }

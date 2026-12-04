@@ -24,7 +24,13 @@
         "tray.stillRunning": "Windows balloon the first time the window is closed into the notification area. {name} is the app name.",
         "context.openLink": "Right-click menu on a link: opens it in the web browser.",
         "tray.quickAsk": "Tray menu item opening the small window where the person types a question for the Chief of Staff (the workspace assistant), from any app.",
-        "tray.quickAskVoice": "Menu item of the desktop app (File menu and the menu bar icon) that opens Quick ask listening to the person's voice. Quick ask is a small window to ask the workspace assistant from any app."
+        "tray.quickAskVoice": "Menu item of the desktop app (File menu and the menu bar icon) that opens Quick ask listening to the person's voice. Quick ask is a small window to ask the workspace assistant from any app.",
+        "computer.trayOnline": "A disabled line of the menu-bar / tray menu: the state of this computer, linked to Rerun so coworkers can run commands on it.",
+        "computer.pause": "Menu item, title case like the other menu items. Stops coworkers from using this computer until resumed.",
+        "dock.collapse": "Item of the right-click menu of the coworker dock (a small bar of coworker avatars on the edge of the screen): folds it into a small tab.",
+        "dock.moveLeft": "Item of the right-click menu of the coworker dock: moves the bar to the left edge of the screen.",
+        "dock.hide": "Item of the right-click menu of the coworker dock: turns the dock off (it can be turned back on in the settings).",
+        "screen": "A banner on the person's own computer (a Mac or a Windows PC) while an AI coworker (named {coworker}) uses one window of it with their mouse and keyboard. {app} is the app, e.g. Chrome. <keys></keys> is a keyboard shortcut drawn by the app."
     },
     "menu": {
         "app": {
@@ -137,5 +143,36 @@
         "copyLink": "Copy Link",
         "copyImage": "Copy Image",
         "saveImage": "Save Image"
+    },
+    "computer": {
+        "defaultName": "My computer",
+        "chooseFolder": "Choose the folder coworkers work in",
+        "trayOnline": "This computer: online",
+        "trayOffline": "This computer: offline",
+        "trayPaused": "This computer: paused",
+        "trayJobs": "{count, plural, one {This computer: # job running} other {This computer: # jobs running}}",
+        "stopScreen": "Stop Screen Control",
+        "pause": "Pause Coworkers on This Computer",
+        "resume": "Resume Coworkers on This Computer",
+        "quitWithJobs": "{count, plural, one {A coworker job is running on this computer} other {# coworker jobs are running on this computer}}",
+        "quitWithJobsDetail": "Quitting Rerun stops it. Close the window instead to keep it running.",
+        "quitAnyway": "Quit Anyway",
+        "keepRunning": "Keep Running"
+    },
+    "screen": {
+        "using": "<name>{coworker}</name> is using {app}",
+        "stop": "Stop",
+        "takenBack": "You took it back · {coworker} stopped",
+        "done": "{coworker} is done · the screen is yours",
+        "hint": "Move the mouse or press <keys></keys> to take it back"
+    },
+    "dock": {
+        "collapse": "Collapse",
+        "expand": "Expand",
+        "moveLeft": "Move to Left Edge",
+        "moveRight": "Move to Right Edge",
+        "hide": "Hide Dock",
+        "hideCoworker": "Hide {name} from Dock",
+        "showInDock": "Show in Dock"
     }
 }

@@ -1,5 +1,6 @@
 {
     "_context": {
+        "signInPopup.connectedAs": "Shown in the sign-in popup of a connected app as it closes. {account} is the address or the name of the account that signed in.",
         "appAccount.actsAs": "Field title: which account of the paid app the coworker acts as.",
         "appAccount.appAccount": "{app} is the paid app's name (LinkedIn Pro, WhatsApp Pro).",
         "appAccount.wakeWhen": "Field title, followed by a list of events (a message arrives, an invitation is accepted...).",
@@ -12,7 +13,19 @@
         "list.needsSetup": "Badge of an app installed but not configured yet.",
         "suggestion.notNow": "Button that skips connecting this app for now.",
         "suggestion.skipped": "State of an app the user chose not to connect.",
-        "categories": "Filter chips over the catalog of apps a coworker can connect: the kind of app."
+        "categories": "Filter chips over the catalog of apps a coworker can connect: the kind of app.",
+        "appAccount.wakeEvents.message_received": "Switch under \"Wake this coworker when\": a LinkedIn or WhatsApp message arrives.",
+        "appAccount.wakeEvents.accepted_invitation": "Switch under \"Wake this coworker when\": someone accepts a LinkedIn connection invitation.",
+        "appAccount.wakeEvents.invitation_received": "Switch under \"Wake this coworker when\": a LinkedIn connection invitation is received.",
+        "connectionTest.title.testing": "Header of the list of steps of a connection test, while it runs.",
+        "connectionTest.title.warning": "Header of the connection test when the app did not answer (down or slow). The key was kept.",
+        "connectionTest.value.key": "Shown next to the Key step once it passed: the key pasted is whole, not masked.",
+        "connectionTest.problem.masked.title": "The key pasted holds the dots or ellipsis of a page that hides it.",
+        "connectionTest.problem.failed.detail": "{reason} is the raw error of the server, in English, kept as is.",
+        "connectionTest.problem.unreachable.detail": "{host} is a host name (mcp.example.com), kept as is.",
+        "connectionTest.badge.notTested": "Status pill: the app did not answer the connection test, so it could not be checked.",
+        "suggestion.unreachable": "Shown instead of the app card when the coworker the Chief of Staff suggested the apps for is gone or in a Box this person cannot open.",
+        "suggestion.computer.or": "Divider label between the app's own buttons and the button that uses the site on the coworker's computer instead, under an app that costs nothing."
     },
     "appAccount": {
         "addAccount": "Add account",
@@ -22,14 +35,24 @@
         "actsAs": "Acts as",
         "accountName": "{provider} account",
         "selected": "This coworker acts as this account",
+        "lastAccount": "Uninstall {app} to remove this coworker's last account",
         "appAccount": "{app} account",
         "needsAttention": "Needs attention in {app}",
         "wakeWhen": "Wake this coworker when",
+        "wakeWhenAccount": "Wake this coworker from {account} when",
+        "done": "Done",
         "timing": {
             "rightAway": "Right away",
             "everyFewHours": "Checked every few hours"
         },
-        "unavailable": "{app} is not available on this workspace yet."
+        "unavailable": "{app} is not available on this workspace yet.",
+        "wakeEvents": {
+            "message_received": "A message arrives",
+            "accepted_invitation": "An invitation is accepted",
+            "invitation_received": "An invitation is received"
+        },
+        "slackOwnApp": "In Slack, the coworker is an app of its own, under its name. Add it from Slack Pro.",
+        "slackOpen": "Open Slack Pro"
     },
     "authMethod": {
         "label": {
@@ -93,7 +116,7 @@
         "configured": "{name} configured",
         "connectTitle": "Connect {name}",
         "signInOAuth": "Sign in to {name} so your agent can use it.",
-        "signInManaged": "Sign in with {name} so your agent can use it. Rerun handles the connection for you.",
+        "signInManaged": "Sign in with {name} so your agent can use it. {brand} handles the connection for you.",
         "setUp": "Set up {name}",
         "authentication": "Authentication",
         "backToMethods": "Back to methods",
@@ -106,29 +129,27 @@
         "missingFields": "Some required fields are still missing."
     },
     "fields": {
-        "selectPlaceholder": "Select…"
+        "selectPlaceholder": "Select…",
+        "chooseFile": "or choose the file",
+        "dropFile": "Drop the file to fill this field",
+        "fileTooLarge": "This file is too large to be a credential."
     },
     "installed": {
         "title": "{name} installed",
         "nextTurn": "Available on the next turn: {tools}"
     },
     "list": {
-        "emptyTitle": "No apps found",
-        "emptyDescription": "We could not find an app matching your search.",
-        "request": "Request an app",
-        "installed": "Installed",
         "addAccount": "Add account",
         "needsSignIn": "Needs sign-in",
         "needsSetup": "Needs setup",
-        "removeApp": "Remove app",
-        "finishSetup": "Finish setup",
-        "install": "Install"
+        "add": "Add"
     },
     "suggestion": {
         "loading": "Loading suggested apps…",
         "loadFailed": "{name} could not be loaded.",
         "notFoundSkipped": "Not found in the catalog, skipped.",
         "notNow": "Not now",
+        "unreachable": "This coworker can't be reached from this chat.",
         "connect": "Connect",
         "cancel": "Cancel",
         "connected": "{name} connected",
@@ -140,10 +161,20 @@
         "nextApp": "Next app",
         "fromVault": "Already in the Vault",
         "useAccount": "Use {label}",
-        "connectNew": "New account"
+        "connectNew": "New account",
+        "otherAccountHint": "Sign out of {name} in this browser first to pick another account.",
+        "computer": {
+            "divider": "Or for free",
+            "or": "Or",
+            "use": "Use {site} on the computer",
+            "chosenTitle": "On the computer, in {site}",
+            "chosenHint": "I open it and hand you the sign-in."
+        }
     },
     "signInPopup": {
-        "connecting": "Connecting to {name}…"
+        "connecting": "Connecting to {name}…",
+        "connected": "Connected. You can close this window.",
+        "connectedAs": "Connected as {account}. You can close this window."
     },
     "categories": {
         "payments": "Payments",
@@ -155,5 +186,73 @@
         "dev": "Developer",
         "productivity": "Productivity",
         "other": "Other"
+    },
+    "connectionTest": {
+        "title": {
+            "testing": "Testing",
+            "success": "Passed",
+            "danger": "Failed",
+            "warning": "No answer"
+        },
+        "step": {
+            "key": "Key",
+            "server": "Server",
+            "tools": "Tools"
+        },
+        "running": {
+            "key": "Checking key…",
+            "server": "Reaching server…",
+            "tools": "Listing tools…"
+        },
+        "value": {
+            "key": "Full key"
+        },
+        "problem": {
+            "masked": {
+                "title": "This key looks masked.",
+                "detail": "Copy the full key from {name}."
+            },
+            "rejected": {
+                "title": "{name} refused this key.",
+                "detail": "Check you copied the right one."
+            },
+            "forbidden": {
+                "title": "Missing permission.",
+                "detail": "This key can't read your {name} account."
+            },
+            "unreachable": {
+                "title": "Server unreachable.",
+                "detail": "Nothing answers at {host}."
+            },
+            "outage": {
+                "title": "{name} isn't answering.",
+                "detail": "Key kept. Try again in a minute."
+            },
+            "failed": {
+                "title": "{name} didn't pass the test.",
+                "detail": "{reason}"
+            }
+        },
+        "passed": "Connection test passed.",
+        "connected": "{name} is connected",
+        "tools": "{count, plural, one {# tool} other {# tools}}",
+        "badge": {
+            "testing": "Testing",
+            "connected": "Connected",
+            "notTested": "Not tested",
+            "notConnected": "Not connected"
+        },
+        "close": "Close",
+        "tryAgain": "Try again"
+    },
+    "thirdParty": {
+        "filter": "Filter",
+        "direct": "Direct",
+        "premium": "Premium",
+        "through": "Goes through {name}",
+        "directHint": "No third party",
+        "premiumHint": "Paid apps like LinkedIn Pro",
+        "hiddenByFilter": "{count, plural, one {# app is hidden by the filter} other {# apps are hidden by the filter}}",
+        "clearFilters": "Clear filters"
     }
 }

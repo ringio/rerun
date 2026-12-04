@@ -1,0 +1,855 @@
+{
+    "nav": {
+        "label": "組織",
+        "workspaces": "工作區",
+        "access": "存取權",
+        "models": "模型",
+        "credit": "點數",
+        "team": "團隊",
+        "brand": "品牌",
+        "domains": "網域",
+        "api": "API",
+        "back": "返回應用程式",
+        "reserve": "{amount} <hint>儲備中</hint>",
+        "account": "您的帳號",
+        "switch": "{name}，切換工作區",
+        "alerts": "{count, plural, other {# 項需要您處理}}",
+        "billing": "帳單",
+        "offer": "White Label"
+    },
+    "suspended": {
+        "title": "此組織已停權",
+        "description": "其工作區已停止。只有擁有者仍可付款及撤銷 API 金鑰。"
+    },
+    "blocked": {
+        "suspended": "此組織已停權",
+        "ownerOnly": "只有擁有者可以執行此操作"
+    },
+    "roles": {
+        "owner": "擁有者",
+        "admin": "管理員",
+        "member": "成員"
+    },
+    "status": {
+        "active": "運作中",
+        "archived": "已封存",
+        "archiving": "封存中",
+        "restoring": "還原中",
+        "provisioning": "設定中",
+        "outOfCredit": "點數已用完",
+        "suspended": "已停權",
+        "waitingAdmin": "等待管理員加入"
+    },
+    "workspaces": {
+        "title": "工作區",
+        "count": "{count}/{max}",
+        "new": "新增工作區",
+        "limitReached": "{max, plural, other {您的組織最多只能有 # 個工作區}}",
+        "search": "尋找工作區",
+        "noMatch": "沒有符合「{query}」的工作區",
+        "showMore": "顯示更多",
+        "board": "{count, plural, other {{name} 的看板，# 位同事}}",
+        "credit": "{count, plural, other {{amount} 點，{runway}}}",
+        "unnamed": "未命名工作區",
+        "ownAi": "自有 AI · 未給點數"
+    },
+    "create": {
+        "title": "新增工作區",
+        "question": "這是為誰建立的？",
+        "close": "關閉",
+        "logo": "上傳標誌",
+        "name": "客戶",
+        "namePlaceholder": "Acme",
+        "nameTooLong": "最多 {max} 個字元",
+        "email": "客戶的管理員",
+        "emailPlaceholder": "you@company.com",
+        "emailInvalid": "請輸入有效的電子郵件地址",
+        "logoTooLarge": "這張圖片超過 8 MB",
+        "credit": "初始點數",
+        "noCredit": "無",
+        "submit": "建立並邀請",
+        "mailTo": "寄給 {email}",
+        "mailTitle": "邀請郵件",
+        "done": {
+            "title": "{name} 已準備就緒。",
+            "description": "{email} 已收到邀請。這個連結的作用相同：",
+            "sent": "{email} 已收到邀請。",
+            "copyLink": "複製邀請連結",
+            "creditFailed": "無法新增點數。請從工作區新增。",
+            "open": "查看工作區"
+        },
+        "addPlace": {
+            "title": "您已使用 {count, plural, other {# 個工作區}}",
+            "description": "立即新增一個：今天依比例收費，且每個工作區都適用新總數的價格。",
+            "add": "新增一個工作區，每月多 {amount}"
+        },
+        "noCreditHint": "無：他們的同事使用自己的 Claude 或 ChatGPT 執行。"
+    },
+    "detail": {
+        "open": "開啟",
+        "more": "更多",
+        "notReady": "這個工作區尚未準備就緒",
+        "archived": "請先還原這個工作區",
+        "people": "成員",
+        "usage": "用量",
+        "status": "狀態",
+        "machine": "機器",
+        "admin": "管理員",
+        "noAdmin": "尚無",
+        "paused": "同事已暫停",
+        "noCredit": "尚無點數",
+        "unspent": "尚未使用",
+        "daysLeft": "{days, plural, =0 {剩不到一天} other {約剩 # 天}}",
+        "ownAi": "未給點數：他們的同事使用自己的 AI 執行。"
+    },
+    "people": {
+        "you": "您",
+        "unknown": "未知的使用者",
+        "invite": "邀請",
+        "role": "{name} 的角色",
+        "remove": "移除 {name}",
+        "pending": "已邀請",
+        "revoke": "取消 {email} 的邀請",
+        "lastAdmin": "工作區至少要保留一位管理員",
+        "lastOwner": "組織至少要保留一位擁有者",
+        "self": "只有其他擁有者能變更您的角色",
+        "empty": "還沒有人加入",
+        "removeConfirm": {
+            "title": "要移除 {name} 嗎？",
+            "workspace": "對方將無法再存取這個工作區。",
+            "team": "對方將無法再存取這個主控台和所有工作區。",
+            "confirm": "移除"
+        },
+        "revokeConfirm": {
+            "title": "要取消邀請嗎？",
+            "description": "寄給 {email} 的連結將會失效。",
+            "confirm": "取消邀請",
+            "keep": "保留"
+        },
+        "resent": "已將邀請寄給 {email}",
+        "linkCopied": "已複製連結"
+    },
+    "invite": {
+        "workspaceTitle": "邀請加入 {name}",
+        "description": "對方會收到一封邀請郵件。",
+        "email": "電子郵件",
+        "emailPlaceholder": "you@company.com",
+        "role": "角色",
+        "submit": "傳送邀請",
+        "linkHint": "請將這個連結傳給 {email}。",
+        "copyLink": "複製邀請連結",
+        "done": "完成",
+        "roles": {
+            "workspaceAdmin": "管理工作區及其成員",
+            "workspaceMember": "與同事一起工作"
+        },
+        "teamPlaceholder": "colleague@company.com"
+    },
+    "usage": {
+        "empty": "尚未使用任何點數"
+    },
+    "machine": {
+        "states": {
+            "running": "運作中",
+            "stopped": "已停止",
+            "error": "錯誤",
+            "archiving": "封存中",
+            "archived": "已封存",
+            "restoring": "還原中",
+            "none": "尚未啟動"
+        },
+        "notStarted": "會在第一位同事加入時啟動",
+        "restart": "重新啟動",
+        "restartConfirm": {
+            "title": "要重新啟動機器嗎？",
+            "description": "同事會中斷手邊的工作約一分鐘。",
+            "confirm": "重新啟動"
+        },
+        "restarting": "機器正在重新啟動",
+        "summary": "{state}，磁碟 {percent}%"
+    },
+    "danger": {
+        "archive": "封存",
+        "archiveConfirm": {
+            "title": "要封存 {name} 嗎？",
+            "description": "在您還原之前，其成員將無法存取，其同事也會停止工作。",
+            "confirm": "封存"
+        },
+        "restore": "還原",
+        "delete": "刪除",
+        "deleteConfirm": {
+            "title": "要刪除這個工作區嗎？",
+            "description": "其同事、檔案和對話將永久清除。您分配給它但尚未使用的點數會退回您的儲備。",
+            "confirm": "刪除"
+        },
+        "busy": "請等候作業完成",
+        "deleted": "已刪除 {name}"
+    },
+    "credit": {
+        "title": "點數",
+        "reserve": "儲備中",
+        "add": "新增點數",
+        "takeBack": "收回",
+        "reserveEmpty": "儲備已用完",
+        "workspaceEmpty": "這個工作區已沒有點數",
+        "nothingToTakeBack": "沒有任何工作區還有點數",
+        "noWorkspace": "請先建立工作區",
+        "history": "紀錄",
+        "loadMore": "顯示更多",
+        "kinds": {
+            "purchase": "購買點數",
+            "adjustment": "調整",
+            "allocation": "已新增至 {workspace}",
+            "take_back": "已從 {workspace} 收回"
+        },
+        "deletedWorkspace": "已刪除的工作區",
+        "reversed": "未成功",
+        "reversal": "已退回儲備",
+        "empty": {
+            "title": "尚無異動",
+            "description": "您購買、分配和收回的點數會顯示在這裡。"
+        },
+        "dialog": {
+            "allocateTitle": "新增點數",
+            "allocateDescription": "從您的儲備撥給工作區。",
+            "takeBackTitle": "收回點數",
+            "takeBackDescription": "從工作區退回您的儲備。",
+            "workspace": "工作區",
+            "workspacePlaceholder": "選擇工作區",
+            "workspaceSearch": "搜尋工作區",
+            "amount": "點數",
+            "reserve": "儲備",
+            "change": "{before} → {after}",
+            "tooMuchReserve": "{count, plural, other {您的儲備有 # 點}}",
+            "tooMuchWorkspace": "{count, plural, other {可收回的點數剩 # 點}}",
+            "allocate": "{count, plural, =0 {新增點數} other {新增 # 點}}",
+            "takeBack": "{count, plural, =0 {收回點數} other {收回 # 點}}"
+        },
+        "tookLess": "{count, plural, =0 {沒有可收回的點數} other {只剩 # 點可收回}}",
+        "withClients": "在客戶手中",
+        "inReserve": "儲備中 {amount}",
+        "leftInReserve": "儲備剩餘 {amount}",
+        "becomes": "→ {amount}",
+        "amountLabel": "要新增的點數",
+        "more": "更多",
+        "columns": {
+            "workspace": "工作區",
+            "lasts": "可用時間",
+            "has": "現有",
+            "give": "分配",
+            "then": "之後"
+        },
+        "hasAndLasts": "{amount}，{runway}",
+        "give": "{name} 的點數",
+        "giveAll": "{count, plural, other {分配 # 點}}",
+        "clear": "清除",
+        "tooMuch": "超過儲備",
+        "notGiven": "{count, plural, other {# 個工作區未收到點數}}",
+        "buy": {
+            "action": "購買點數",
+            "title": "購買點數",
+            "description": "點數會先進入您的儲備，再由您分配。",
+            "credits": "{count, plural, other {# 點}}",
+            "other": "其他",
+            "from": "{price} 起",
+            "amountLabel": "金額（美元）",
+            "goesToReserve": "進入您的儲備",
+            "dueToday": "今日應付（未稅）",
+            "footnote": "一次付清。點數永不過期。",
+            "cancel": "取消",
+            "pay": "在 Stripe 上支付 {price}",
+            "atLeast": "至少 {price}",
+            "atMost": "最多 {price}",
+            "emptyTitle": "您的儲備已用完",
+            "emptyBody": "購買點數，再分配給您的工作區。",
+            "first": "請先購買點數",
+            "forWorkspace": "您的儲備已用完。購買點數後即可分配給 {workspace}。",
+            "addedTitle": "點數已加入您的儲備",
+            "addedBody": "{count, plural, other {# 點可供分配。}}"
+        }
+    },
+    "team": {
+        "title": "團隊",
+        "hint": "客戶看不到他們",
+        "invited": "已邀請",
+        "members": "成員"
+    },
+    "brand": {
+        "title": "品牌",
+        "name": "名稱",
+        "nameInvalid": "1 到 40 個字元，不得包含 {list}",
+        "icon": "圖示",
+        "iconHint": "正方形，512 px 以上，需有自己的背景。",
+        "iconUpload": "上傳圖示",
+        "iconReplace": "更換",
+        "iconProblems": {
+            "type": "請使用 PNG、JPEG 或 WebP 圖片",
+            "notSquare": "這張圖片為 {width} × {height} px：必須是正方形",
+            "tooSmall": "這張圖片寬 {width} px：需要 512 px 以上",
+            "tooLarge": "這張圖片超過 8 MB",
+            "unreadable": "無法讀取這張圖片"
+        },
+        "color": "顏色",
+        "colorPicker": "選擇顏色",
+        "colorClear": "不設定顏色",
+        "colorHint": "會自動調整以保持清晰易讀。未設定時，應用程式為黑白配色。",
+        "colorInvalid": "請使用十六進位色碼，例如 #1668E3",
+        "guarded": "這個顏色在應用程式中已代表{status, select, error {錯誤} waiting {正在等待回覆的同事} other {正在工作的同事}}，因此只會用在聊天泡泡上。",
+        "support": "客服電子郵件",
+        "supportPlaceholder": "support@company.com",
+        "supportHint": "客戶尋求協助時寫信的地址。",
+        "emailInvalid": "請輸入有效的電子郵件地址",
+        "docs": "說明中心",
+        "terms": "服務條款",
+        "privacy": "隱私權政策",
+        "paymentPage": "付款頁面",
+        "paymentPageHint": "您的 Stripe 客戶入口網站，或客戶付款的任何頁面。",
+        "urlInvalid": "請使用完整網址，以 https:// 開頭",
+        "unsaved": "有未儲存的變更",
+        "discard": "捨棄",
+        "leave": {
+            "title": "要離開而不儲存嗎？",
+            "description": "您對品牌所做的變更將會遺失。",
+            "confirm": "離開",
+            "stay": "留下"
+        },
+        "identity": "識別",
+        "contact": "聯絡方式",
+        "legal": "法律資訊",
+        "billing": "帳務",
+        "compare": {
+            "light": "淺色",
+            "dark": "深色",
+            "handle": "移動淺色與深色主題之間的分隔線",
+            "handleValue": "淺色 {light}%,深色 {dark}%"
+        }
+    },
+    "domains": {
+        "title": "網域",
+        "copyAddress": "複製網址",
+        "add": "新增網域",
+        "status": {
+            "active": "運作中"
+        },
+        "record": {
+            "type": "類型",
+            "priority": "優先順序 {priority}",
+            "name": "名稱",
+            "value": "值",
+            "copyName": "複製名稱",
+            "copyValue": "複製值"
+        },
+        "checkedAt": "上次檢查：{time}",
+        "check": "立即檢查",
+        "remove": "移除",
+        "removeConfirm": {
+            "title": "要移除 {hostname} 嗎？",
+            "description": "客戶將無法再從該網址登入。預設網址仍可正常使用。",
+            "confirm": "移除"
+        },
+        "dialog": {
+            "title": "新增網域",
+            "description": "您所擁有網域的子網域。",
+            "hostname": "網域",
+            "invalid": "請輸入網域，例如 app.acme.com",
+            "apex": "請使用子網域，例如 app.{hostname}",
+            "submit": "新增網域"
+        },
+        "problems": {
+            "noRecord": "目前還沒有記錄指向這裡。",
+            "elsewhere": "這個網域指向其他地方。",
+            "noToken": "缺少 TXT 記錄。",
+            "taken": "已有其他人先驗證了這個網域。",
+            "lookupFailed": "這個網域的 DNS 沒有回應。我們會再試一次。"
+        },
+        "signInAt": "您的客戶登入網址為",
+        "moving": "正在移轉至 {hostname}",
+        "lost": "{hostname} 已不再指向這裡",
+        "included": "已包含",
+        "alsoAnswers": "也可透過",
+        "more": "關於 {hostname} 的更多資訊",
+        "steps": {
+            "records": "在您購買網域的地方新增這些記錄",
+            "seen": "我們偵測到網域指向這裡",
+            "https": "可透過 HTTPS 開啟"
+        },
+        "email": {
+            "title": "電子郵件",
+            "add": "使用您的網域",
+            "shared": "共用地址",
+            "own": "您的網域",
+            "unavailable": "此處無法使用寄件網域。",
+            "moving": "從 {domain} 寄送",
+            "steps": {
+                "verified": "您的郵件從 {address} 寄出"
+            },
+            "removeDescription": "您的郵件將改回從共用地址寄出。",
+            "problems": {
+                "records": "記錄尚未生效或不正確。請檢查後再試一次。",
+                "removed": "這個網域已不再設定為寄件網域。請移除後重新新增。"
+            },
+            "dialog": {
+                "title": "從您的網域寄送郵件",
+                "description": "您的客戶會從這個網域收到登入驗證碼、邀請和提醒。",
+                "domain": "網域",
+                "invalid": "請輸入網域，例如 mail.acme.com",
+                "apex": "請使用子網域，例如 mail.{hostname}",
+                "submit": "新增網域"
+            }
+        }
+    },
+    "api": {
+        "title": "API",
+        "hint": "用程式管理您客戶的工作區",
+        "reference": "API 參考文件",
+        "connect": {
+            "title": "連線",
+            "rest": "REST API",
+            "mcp": "MCP 伺服器",
+            "claudeCode": "Claude Code",
+            "curl": "第一個請求",
+            "copyRest": "複製 REST API 網址",
+            "copyMcp": "複製 MCP 伺服器網址",
+            "copyClaudeCode": "複製 Claude Code 指令",
+            "copyCurl": "複製 curl 指令"
+        },
+        "keys": {
+            "title": "金鑰",
+            "create": "建立金鑰",
+            "empty": "尚無金鑰。建立一個即可呼叫 API。",
+            "access": {
+                "read": "唯讀",
+                "write": "讀寫"
+            },
+            "createdBy": "建立者：{email}",
+            "lastUsed": "使用於 {time}",
+            "neverUsed": "從未使用",
+            "expires": "{date} 到期",
+            "noExpiry": "永不到期",
+            "revoke": "撤銷 {name}",
+            "revokeConfirm": {
+                "title": "要撤銷 {name} 嗎？",
+                "description": "所有使用此金鑰呼叫 API 的程式都會立即停止運作。",
+                "confirm": "撤銷"
+            }
+        },
+        "dialog": {
+            "title": "建立金鑰",
+            "description": "用於指令碼、整合或 AI 代理",
+            "name": "名稱",
+            "namePlaceholder": "Zapier、後端、Claude…",
+            "access": "權限",
+            "read": {
+                "label": "唯讀",
+                "summary": "列出與讀取"
+            },
+            "write": {
+                "label": "讀寫",
+                "summary": "也能建立、變更與刪除"
+            },
+            "expiry": "到期",
+            "never": "永不",
+            "days": "{days, plural, other {# 天後}}",
+            "submit": "建立金鑰",
+            "created": {
+                "title": "複製您的金鑰",
+                "description": "之後將不會再顯示",
+                "warning": "請立即將它存放在安全的地方。關閉此視窗後，任何人都無法再讀取。",
+                "key": "金鑰",
+                "copyKey": "複製金鑰",
+                "claudeCode": "Claude Code",
+                "copyClaudeCode": "複製 Claude Code 指令",
+                "done": "完成"
+            }
+        }
+    },
+    "failed": {
+        "title": "無法載入此頁面",
+        "retry": "再試一次"
+    },
+    "missing": {
+        "title": "找不到工作區",
+        "description": "它已被刪除，或屬於其他人。",
+        "back": "所有工作區"
+    },
+    "join": {
+        "metaTitle": "團隊邀請",
+        "title": "您受邀加入 {organization} 的團隊",
+        "signIn": "請使用 {email} 登入或建立帳號以加入。",
+        "expired": "這份邀請已過期。請聯絡團隊的擁有者重新寄送。",
+        "failed": "無法加入團隊"
+    },
+    "runway": {
+        "empty": "已用完",
+        "unused": "未使用",
+        "days": "{days, plural, other {# 天}}",
+        "long": "99 天以上",
+        "ownAi": "自有 AI"
+    },
+    "alerts": {
+        "outOfCredit": "點數已用完，同事已暫停",
+        "machine": "機器需要檢查",
+        "disk": "磁碟已使用 {percent}%",
+        "invite": "等待 {email} 加入",
+        "inviteExpired": "{email} 的邀請已過期",
+        "lowCredit": "{days, plural, =0 {點數剩不到一天} other {點數還能用 # 天}}",
+        "actions": {
+            "addCredit": "新增點數",
+            "seeMachine": "查看機器",
+            "resend": "重新寄送邀請"
+        }
+    },
+    "firstVisit": {
+        "title": "{name} 即將上線。",
+        "done": "完成",
+        "start": "開始",
+        "optional": "選填",
+        "steps": {
+            "brand": "設定您的品牌",
+            "domain": "連結您的網域",
+            "emailDomain": "從您的網域寄送郵件",
+            "workspace": "建立您的第一個工作區",
+            "team": "邀請您的團隊"
+        }
+    },
+    "setup": {
+        "title": "準備上線",
+        "progress": "{done}/{total}",
+        "done": "完成",
+        "created": "已建立工作區",
+        "credit": "已新增 {amount} 點",
+        "creditMissing": "新增點數",
+        "adminJoins": "{email} 加入",
+        "adminExpired": "{email} 的邀請已過期",
+        "adminJoined": "管理員已加入",
+        "adminMissing": "管理員加入",
+        "coworker": "已加入第一位同事",
+        "copyLink": "複製連結",
+        "resend": "重新寄送",
+        "invite": "邀請"
+    },
+    "preview": {
+        "titles": {
+            "app": "應用程式預覽",
+            "auth": "登入頁面預覽"
+        },
+        "admin": "管理員",
+        "search": "搜尋",
+        "inbox": "收件匣",
+        "chief": "Chief of Staff",
+        "credits": "點數",
+        "creditsLeft": "剩餘 {amount}",
+        "tier": "平衡",
+        "composer": "傳送訊息...",
+        "attach": "附加檔案",
+        "ask": "幫我找 100 家里昂的網頁設計公司，放進 `leads`，並告訴我哪些值得注意。格式和 https://example.com/report 一樣",
+        "tool": "正在搜尋網路",
+        "toolSummary": "已閱讀 40 個網頁",
+        "answer": "我找到 **100 家里昂的網頁設計公司**，每家都有公開的聯絡信箱。\n\n- 38 家不到 10 人\n- 7 家目前正在徵人",
+        "question": "我應該先寫信給誰？",
+        "optionSmall": "38 個小團隊",
+        "optionHiring": "7 家正在徵人的公司",
+        "lines": {
+            "chief": "晨間例行檢查完成。",
+            "nova": "草稿已完成：900 字，分成三個段落。",
+            "ledger": "10 月發票",
+            "pulse": "核准里昂的潛在客戶",
+            "echo": "同步 CRM",
+            "vega": "本週有四位新的潛在客戶。"
+        },
+        "signIn": "登入 {name}"
+    },
+    "start": {
+        "title": "White Label",
+        "close": "關閉",
+        "question": "開啟您的組織",
+        "lead": "以您自己的品牌向客戶轉售 AI 同事。",
+        "name": "組織名稱",
+        "namePlaceholder": "Nordlys Studio",
+        "nameInvalid": "請使用 1 至 {max} 個字元，不可包含 '{' '}' < > # 或 |。",
+        "slug": "網址",
+        "slugHelper": "之後可連結您自己的網域。",
+        "slugStates": {
+            "available": "可使用",
+            "taken": "已被使用",
+            "reserved": "此網址已被保留",
+            "invalid": "3 至 40 個小寫字母、數字與單一連字號"
+        },
+        "workspaces": "客戶工作區",
+        "workspacesValue": "{count, plural, other {# 個工作區}}",
+        "fewer": "減少一個工作區",
+        "more": "增加一個工作區",
+        "moreThanMax": "需要超過 {max} 個？<call>與我們的團隊聯絡</call>。",
+        "terms": "我代表我的企業接受<terms>服務條款</terms>與 <partner>White Label 合作夥伴條款</partner>。",
+        "submit": "前往付款",
+        "missing": {
+            "name": "請為您的組織命名",
+            "slug": "請選擇一個可使用的網址",
+            "terms": "請接受條款"
+        },
+        "canceled": {
+            "title": "付款已取消",
+            "description": "尚未扣款。您的選擇仍保留在這裡。"
+        },
+        "signedInAs": "已以 {email} 登入",
+        "summary": {
+            "title": "您的方案",
+            "perWorkspace": "每個工作區",
+            "perMonth": "／月",
+            "save": "優惠 <percent></percent>",
+            "saved": "每月省下 <amount></amount>",
+            "line": "{count, plural, other {<n></n> 個工作區}} × <price></price>",
+            "total": "每月總計",
+            "terms": "以美元按月計費，不含稅。首月費用今天扣款，可隨時取消。",
+            "included": {
+                "brand": "您的標誌、您的品牌色與您自己的網域",
+                "clients": "每位客戶一個工作區與一台專屬機器",
+                "team": "您的團隊可進入每個客戶工作區，客戶看不到",
+                "credit": "另行購買的模型點數，$20 起"
+            }
+        },
+        "owned": {
+            "title": "您已經在經營 {name}",
+            "description": "從其主控台擴充：更多工作區、客戶的點數、您的品牌與您的團隊。",
+            "open": "開啟主控台"
+        }
+    },
+    "startDone": {
+        "title": "正在開啟您的組織",
+        "pending": "您的付款已完成。您的組織將在幾秒內開通。",
+        "slow": {
+            "title": "花的時間比平常久",
+            "description": "您的付款安全無虞，組織會自動開通。準備好時我們會寄信通知您，也可以<contact>與我們聯絡</contact>。"
+        },
+        "failed": {
+            "title": "目前無法檢查您的組織",
+            "description": "您的付款安全無虞。請稍後重新整理此頁面，或<contact>與我們聯絡</contact>。"
+        },
+        "canceled": {
+            "title": "付款已取消",
+            "description": "尚未扣款。",
+            "back": "返回表單"
+        }
+    },
+    "billing": {
+        "title": "帳單",
+        "plan": "White Label",
+        "payment": "付款",
+        "status": {
+            "active": "使用中",
+            "past_due": "待付款",
+            "canceling": "已取消",
+            "ended": "已結束"
+        },
+        "seats": "{count, plural, other {# 個客戶工作區}}",
+        "running": "{count, plural, =0 {尚無運作中的工作區} other {# 個運作中}}，不含已封存的",
+        "change": "變更",
+        "monthly": "每月 {amount}",
+        "perWorkspace": "每個工作區 {amount}，不含稅",
+        "renews": "於 {date} 續訂",
+        "pastDue": "您上一筆付款失敗",
+        "endsOn": "於 {date} 結束",
+        "deletedOn": "於 {date} 刪除",
+        "cancelHint": "如需取消，請開啟「信用卡與帳單」。您的客戶可使用至已付費月份結束。",
+        "cancelingHint": "您的客戶工作區會在當天停止，並於 90 天後刪除。",
+        "endedHint": "您的客戶工作區已停止並封存，直到該日為止。",
+        "pastDueHint": "我們會在接下來幾天再次嘗試。請更新您的信用卡，讓客戶工作區持續運作。",
+        "settleFirst": "請先處理失敗的付款",
+        "endedFirst": "請先重新訂閱",
+        "card": "{cardBrand} 尾號 {last4}",
+        "noCard": "尚未儲存信用卡",
+        "portalHint": "您的信用卡、帳單、帳單資料與取消訂閱。",
+        "portal": "信用卡與帳單",
+        "keepLead": "您的訂閱將於 {date} 結束。",
+        "keep": "保留我的訂閱",
+        "renewLead": "請在 {date} 前取回您的工作區：{count, plural, other {# 個工作區}}，每月 {amount}。",
+        "renew": "重新訂閱",
+        "manual": {
+            "title": "由我們的團隊計費",
+            "description": "您的組織由我們的團隊開立帳單。如需變更方案，請寫信至 <email></email>。"
+        }
+    },
+    "seats": {
+        "title": "客戶工作區",
+        "description": "所有人都適用總數所達到的價格。",
+        "count": "您付費的工作區",
+        "fewer": "減少一個工作區",
+        "more": "增加一個工作區",
+        "floor": "您目前有 {count} 個工作區：請先封存部分工作區才能調降。",
+        "perWorkspace": "每個工作區",
+        "monthly": "每月，不含稅",
+        "up": "今天會收取 {amount} 作為本月剩餘期間的費用，之後每月按新價格計費。",
+        "down": "工作區數量自今天起減少。新價格自 {date} 起生效：每月 {amount}。本月不予退款。",
+        "quoting": "正在計算價格…",
+        "quoteFailed": "無法計算價格。請再試一次。",
+        "unchanged": "請選擇其他數量",
+        "max": "超過 {max} 個？<call>與我們的團隊聯絡</call>。",
+        "pay": "支付 {amount}",
+        "confirm": "確認"
+    },
+    "billingNotice": {
+        "past_due": {
+            "title": "您上一筆付款失敗",
+            "description": "請更新信用卡或支付帳單，讓您的客戶工作區持續運作。",
+            "action": "處理付款"
+        },
+        "canceling": {
+            "title": "您的訂閱將於 {date} 結束",
+            "description": "您的客戶工作區會在當天停止。",
+            "action": "保留訂閱"
+        },
+        "ended": {
+            "title": "您的訂閱已結束",
+            "description": "您的客戶工作區已封存，並將於 {date} 刪除。",
+            "action": "重新訂閱"
+        }
+    },
+    "access": {
+        "title": "存取權",
+        "hint": "您的客戶可以在其工作區中做哪些事。除非您另行變更，每個工作區都會沿用這些預設值。",
+        "unsaved": "有未儲存的變更",
+        "discard": "捨棄",
+        "presets": {
+            "label": "起始方案",
+            "full": "完整存取",
+            "standard": "標準",
+            "useOnly": "僅使用"
+        },
+        "coworkerConfig": {
+            "title": "同事",
+            "label": "同事設定",
+            "description": "指示、技能、記憶和工具",
+            "edit": "編輯",
+            "view": "檢視",
+            "hidden": "隱藏"
+        },
+        "groups": {
+            "workspace": "工作區",
+            "coworkers": "組建團隊",
+            "sharing": "分享與開發人員"
+        },
+        "features": {
+            "billing": {
+                "label": "帳單",
+                "description": "帳單連結和點數用量"
+            },
+            "aiProviders": {
+                "label": "AI 供應商",
+                "description": "自己的模型和訂閱"
+            },
+            "modelPicker": {
+                "label": "模型選擇",
+                "description": "為同事或對話選擇模型"
+            },
+            "inviteMembers": {
+                "label": "邀請成員",
+                "description": "將成員加入工作區"
+            },
+            "brain": {
+                "label": "Brain",
+                "description": "公司知識和共用檔案"
+            },
+            "vault": {
+                "label": "Vault",
+                "description": "同事共用的金鑰和應用程式"
+            },
+            "usage": {
+                "label": "用量",
+                "description": "支出和活動"
+            },
+            "auditLog": {
+                "label": "稽核記錄",
+                "description": "誰在工作區裡做了什麼"
+            },
+            "createCoworkers": {
+                "label": "建立同事",
+                "description": "新增、安裝和刪除同事及 Boxes"
+            },
+            "computer": {
+                "label": "電腦",
+                "description": "同事的螢幕、檔案和終端機"
+            },
+            "connectApps": {
+                "label": "應用程式",
+                "description": "連結應用程式、服務和 MCP 伺服器"
+            },
+            "routines": {
+                "label": "例行工作",
+                "description": "排程任務和觸發條件"
+            },
+            "shareLinks": {
+                "label": "分享連結",
+                "description": "透過連結分享同事"
+            },
+            "publish": {
+                "label": "已發布頁面",
+                "description": "將檔案發布為網頁"
+            },
+            "apiKeys": {
+                "label": "API 金鑰",
+                "description": "API 金鑰和 MCP 存取"
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "description": "將事件傳送到其他工具"
+            }
+        },
+        "lockedByConfig": "同事設定隱藏時無法使用",
+        "detail": {
+            "useDefaults": "使用您的預設值",
+            "useDefaultsHint": "在<link>存取權</link>頁面設定"
+        },
+        "leave": {
+            "title": "要離開而不儲存嗎？",
+            "description": "您對存取權所做的變更將會遺失。",
+            "confirm": "離開",
+            "stay": "留下"
+        }
+    },
+    "models": {
+        "title": "模型",
+        "hint": "您各工作區的同事從哪裡取得模型。",
+        "source": {
+            "title": "付費方式",
+            "rerunCredit": {
+                "label": "您的點數",
+                "summary": "您分配的點數支付所有模型費用"
+            },
+            "ownKey": {
+                "label": "您的 OpenRouter 金鑰",
+                "summary": "您的金鑰支付模型費用，點數僅用於付費資料"
+            }
+        },
+        "key": {
+            "title": "OpenRouter 金鑰",
+            "label": "金鑰",
+            "replace": "新金鑰",
+            "current": "金鑰末碼 {hint}",
+            "helper": "經 OpenRouter 驗證後加密儲存，絕不會傳給您的客戶。",
+            "save": "儲存金鑰",
+            "remove": "移除金鑰",
+            "removeConfirm": {
+                "title": "移除您的 OpenRouter 金鑰？",
+                "description": "所有工作區將改回使用您的點數。沒有點數的工作區會停止運作。"
+            }
+        },
+        "keyError": {
+            "refused": "OpenRouter 拒絕了您的金鑰：您客戶的同事已停止運作。請貼上新的金鑰。",
+            "outOfFunds": "您的 OpenRouter 金鑰餘額已用完：在您儲值之前，您客戶的同事將停止運作。"
+        },
+        "tiers": {
+            "title": "模型",
+            "hint": "客戶所選各等級背後的 OpenRouter 模型。留空則沿用預設模型。",
+            "fast": "快速",
+            "balanced": "平衡",
+            "smart": "智慧"
+        },
+        "cap": {
+            "title": "每月上限",
+            "label": "每個工作區，以美元計",
+            "helper": "工作區在一個日曆月內用您的金鑰花費達到此金額後，將停止運作至下個月。",
+            "none": "無上限",
+            "invalid": "請輸入大於 0 的金額"
+        }
+    }
+}

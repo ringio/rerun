@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findUnknownPendingCall, hitlVersionOf, withHitlVersion } from '@rerun/contracts'
-import { findPendingAlert, findPendingHitl, HITL_CANCELLED, hitlInputIsUsable, hitlKindOf, parseHitlReply, pendingApprovals, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingServices, pendingSpend, pendingTakeover, serializeAnswers, serializeApprovalDecisions, serializeMcpSignInResult, serializeSecretResult, serializeServiceSetupResult, serializeSpendDecision, serializeTakeoverResult } from './chat-hitl'
+import { findPendingAlert, findPendingHitl, HITL_CANCELLED, hitlInputIsUsable, hitlKindOf, parseHitlReply, pendingApprovals, pendingComputerLink, serializeComputerLinked, pendingFeatureRequest, serializeFeatureRequestSent, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingSecretVault, pendingServices, pendingServiceTarget, pendingSpend, pendingTakeover, serializeAnswers, serializeApprovalDecisions, serializeMcpSignInResult, serializeSecretResult, serializeServiceSetupResult, serializeSpendDecision, serializeTakeoverResult } from './chat-hitl'
 import { parseAttachments } from './chat/attachments-marker'
 
 describe('pendingQuestions', () => {
@@ -61,16 +61,58 @@ describe('pendingQuestions', () => {
     })
 })
 
+describe('pendingSecretVault', () => {
+    it('reads where the form sends the values, and nothing when it is the agent', () => {
+        expect(pendingSecretVault({ secrets: [] })).toBeNull()
+        expect(pendingSecretVault({ vault: '{"name":"OpenAI key","agentIds":["a1"],"sharedWithAll":false}' })).toEqual({ name: 'OpenAI key', agentIds: ['a1'], sharedWithAll: false })
+        expect(pendingSecretVault({ vault: { entryId: ' item-1 ' } })).toEqual({ entryId: 'item-1' })
+    })
+
+    it('keeps only the headers of a server that name a variable', () => {
+        const vault = pendingSecretVault({ vault: { name: 'Docs', mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN' }, { header: 'X-Bad', key: 'lower' }] } } })
+        expect(vault?.mcpServer).toEqual({ url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN' }] })
+    })
+
+    it('keeps the word a header carries before the value', () => {
+        const vault = pendingSecretVault({ vault: { mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN', prefix: 'Bearer' }] } } })
+        expect(vault?.mcpServer?.headers).toEqual([{ header: 'Authorization', key: 'DOCS_TOKEN', prefix: 'Bearer' }])
+    })
+})
+
 describe('withHitlVersion', () => {
+    // A build that only knows the first form would write a Vault key into the Chief of Staff's own variables.
+    it('raises a form whose values go to the Vault past what older clients draw', () => {
+        const toVault = { secrets: [{ key: 'A_KEY', label: 'A key' }], vault: { name: 'A' } }
+        expect(withHitlVersion('request_secret', toVault)).toEqual({ ...toVault, v: 2 })
+        const toAgent = { secrets: [{ key: 'A_KEY', label: 'A key' }] }
+        expect(withHitlVersion('request_secret', toAgent)).toBe(toAgent)
+    })
+
     it('stamps v2 on an ask_user call that writes an option as an object', () => {
         const input = { questions: [{ question: 'Which?', options: [{ label: 'A', description: 'first' }, 'B'] }] }
         expect(withHitlVersion('ask_user', input)).toEqual({ ...input, v: 2 })
         expect(withHitlVersion('mcp__rerun__ask_user', input)).toEqual({ ...input, v: 2 })
     })
 
+    // A build that only knows the first card would install the apps on the Chief of Staff itself.
+    it('raises an app card the Chief of Staff sends for a coworker past what older clients draw', () => {
+        const forCoworker = { services: [{ slug: 'whatsapp-pro' }], agentId: 'agent-1' }
+        expect(withHitlVersion('suggest_service', forCoworker)).toEqual({ ...forCoworker, v: 2 })
+        const forItself = { services: [{ slug: 'whatsapp-pro', computer: { site: 'WhatsApp Web' } }] }
+        expect(withHitlVersion('suggest_service', forItself)).toBe(forItself)
+    })
+
     it('reads a stringified batch', () => {
         const input = { questions: '[{"question":"Which?","options":[{"label":"A"},{"label":"B"}]}]' }
         expect(withHitlVersion('ask_user', input)).toEqual({ ...input, v: 2 })
+    })
+
+    // A build that knows only the first computer card would show a request for a window as one for files.
+    it('raises a card for a window of the screen past what older clients draw', () => {
+        const screen = { computer: '#lea-mbp', reason: 'Thumbnails', screen: { app: 'Google Chrome', window: 'ChatGPT' } }
+        expect(withHitlVersion('request_computer_access', screen)).toEqual({ ...screen, v: 2 })
+        const commands = { computer: '#lea-mbp', reason: 'Encode', commands: ['ffmpeg -version'] }
+        expect(withHitlVersion('request_computer_access', commands)).toBe(commands)
     })
 
     it('leaves string options, other tools and an already versioned input untouched', () => {
@@ -217,26 +259,31 @@ describe('findPendingAlert', () => {
                 { role: 'assistant', parts: [alertCall('First alert')] },
                 { role: 'assistant', parts: [alertCall('The Stripe quota is nearly out', 'call-2'), { type: 'tool-fs_write', toolCallId: 'call-3', toolName: 'fs_write', input: {} }] },
             ])
-        ).toEqual({ toolCallId: 'call-2', message: 'The Stripe quota is nearly out' })
+        ).toEqual({ toolCallId: 'call-2', message: 'The Stripe quota is nearly out', held: false })
     })
 
     it('reads the call through the CLI bridge prefix', () => {
-        expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-mcp__rerun__notify_user', toolCallId: 'call-9', input: { kind: 'info', message: 'Look at this' } }] }])).toEqual({ toolCallId: 'call-9', message: 'Look at this' })
+        expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-mcp__rerun__notify_user', toolCallId: 'call-9', input: { kind: 'info', message: 'Look at this' } }] }])).toEqual({ toolCallId: 'call-9', message: 'Look at this', held: false })
     })
 
     it('reads a call that left the kind out, since it defaults to info', () => {
-        expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-notify_user', toolCallId: 'call-7', toolName: 'notify_user', input: { message: 'Look at this' } }] }])).toEqual({ toolCallId: 'call-7', message: 'Look at this' })
+        expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-notify_user', toolCallId: 'call-7', toolName: 'notify_user', input: { message: 'Look at this' } }] }])).toEqual({ toolCallId: 'call-7', message: 'Look at this', held: false })
     })
 
     it('ignores a notify_user of any other kind', () => {
         expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-notify_user', toolCallId: 'call-4', toolName: 'notify_user', input: { kind: 'done', message: 'Finished' } }] }])).toEqual({
             toolCallId: null,
             message: 'The coworker sent you a notification.',
+            held: false,
         })
     })
 
     it('falls back when the transcript no longer holds the call', () => {
-        expect(findPendingAlert([{ role: 'user', parts: [{ type: 'text', text: 'hello' }] }])).toEqual({ toolCallId: null, message: 'The coworker sent you a notification.' })
+        expect(findPendingAlert([{ role: 'user', parts: [{ type: 'text', text: 'hello' }] }])).toEqual({ toolCallId: null, message: 'The coworker sent you a notification.', held: false })
+    })
+
+    it('says when the alert is a message the screening held, which can be run anyway', () => {
+        expect(findPendingAlert([{ role: 'assistant', parts: [{ type: 'tool-notify_user', toolCallId: 'held-1', toolName: 'notify_user', input: { kind: 'info', message: 'A message was held.', held: true } }] }])).toEqual({ toolCallId: 'held-1', message: 'A message was held.', held: true })
     })
 })
 
@@ -250,6 +297,22 @@ describe('pendingServices', () => {
 
     it('drops an entry with no slug', () => {
         expect(pendingServices({ services: [{ reason: 'orphan' }] })).toEqual([])
+    })
+
+    it('keeps the site the agent can open on its computer, and only a named one', () => {
+        expect(pendingServices({ services: [{ slug: 'whatsapp-pro', computer: { site: ' WhatsApp Web ' } }, { slug: 'notion', computer: { site: '' } }, { slug: 'gmail', computer: 'yes' }] })).toEqual([
+            { slug: 'whatsapp-pro', reason: undefined, computer: { site: 'WhatsApp Web' } },
+            { slug: 'notion', reason: undefined },
+            { slug: 'gmail', reason: undefined },
+        ])
+    })
+})
+
+describe('pendingServiceTarget', () => {
+    it('names the coworker the Chief of Staff suggests the apps for', () => {
+        expect(pendingServiceTarget({ services: [], agentId: 'agent-1' })).toBe('agent-1')
+        expect(pendingServiceTarget({ services: [] })).toBeNull()
+        expect(pendingServiceTarget({ services: [], agentId: '' })).toBeNull()
     })
 })
 
@@ -269,6 +332,10 @@ describe('serializeServiceSetupResult', () => {
 
     it('names the app an alternative replaced', () => {
         expect(serializeServiceSetupResult([{ slug: 'outlook', name: 'Outlook', outcome: 'connected', replaces: 'Gmail' }])).toBe('App setup result:\n- Outlook (instead of Gmail): connected\n\nPlease continue.')
+    })
+
+    it('tells the agent to do an app on its computer, in the site the user chose', () => {
+        expect(serializeServiceSetupResult([{ slug: 'whatsapp-pro', name: 'WhatsApp Pro', outcome: 'computer', site: 'WhatsApp Web' }])).toBe('App setup result:\n- WhatsApp Pro: not connected, do it on your computer in WhatsApp Web\n\nPlease continue.')
     })
 
     it('still answers the agent when nothing was suggested', () => {
@@ -295,6 +362,22 @@ describe('parseHitlReply', () => {
         })
     })
 
+    it('reads back an app done on the computer, with its site', () => {
+        const text = serializeServiceSetupResult([
+            { slug: 'whatsapp-pro', name: 'WhatsApp Pro', outcome: 'computer', site: 'WhatsApp Web' },
+            { slug: 'linkedin-pro', name: 'LinkedIn Pro', outcome: 'computer', replaces: 'LinkedIn', site: 'linkedin.com: messages, in: inbox' },
+            { slug: 'gmail', name: 'Gmail', outcome: 'skipped' },
+        ])
+        expect(parseHitlReply(text)).toEqual({
+            kind: 'service',
+            entries: [
+                { name: 'WhatsApp Pro', outcome: 'computer', site: 'WhatsApp Web' },
+                { name: 'LinkedIn Pro', outcome: 'computer', replaces: 'LinkedIn', site: 'linkedin.com: messages, in: inbox' },
+                { name: 'Gmail', outcome: 'skipped' },
+            ],
+        })
+    })
+
     it('reads back an empty app setup', () => {
         expect(parseHitlReply(serializeServiceSetupResult([]))).toEqual({ kind: 'service', entries: [] })
     })
@@ -309,6 +392,13 @@ describe('parseHitlReply', () => {
             { question: 'Only files?', answers: [], attachments: ['chat-uploads/mfx2k3a3-Ij56Kl-logo.svg'] },
         ]
         expect(parseHitlReply(serializeAnswers(answers))).toEqual({ kind: 'question', answers })
+    })
+
+    it('reads back credentials the Vault took, by name only', () => {
+        const text = serializeSecretResult([{ key: 'OPENAI_API_KEY', label: 'OpenAI key' }], ['OPENAI_API_KEY'], { id: 'item-openai', name: 'OpenAI key' })
+        expect(text).toContain('entryId item-openai')
+        expect(text).not.toContain('${KEY}')
+        expect(parseHitlReply(text)).toEqual({ kind: 'secret', entries: [{ key: 'OPENAI_API_KEY', provided: true }] })
     })
 
     it('reads back credentials by name only', () => {
@@ -464,6 +554,12 @@ describe('findPendingHitl', () => {
         expect(findPendingHitl([assistant(question), { role: 'user', parts: [{ type: 'text', text: 'Q4' }] }])).toBeNull()
     })
 
+    it('skips a sign-in the coworker was refused, whose card could not sign in', () => {
+        const signIn = { type: 'tool-request_mcp_sign_in', toolCallId: 'call-2', input: { name: 'docs' } }
+        expect(findPendingHitl([assistant({ ...signIn, state: 'output-available', output: { status: 'delivered' } })])).toMatchObject({ kind: 'mcp', toolCallId: 'call-2' })
+        expect(findPendingHitl([assistant({ ...signIn, state: 'output-error', errorText: 'from the Vault' }, { type: 'text', text: 'Sign in from the Vault.' })])).toBeNull()
+    })
+
     it('recovers the payload of a call the SDK rejected, and skips one with nothing usable left', () => {
         expect(findPendingHitl([assistant({ ...question, input: undefined, rawInput: question.input })])).toMatchObject({ input: question.input })
         expect(findPendingHitl([assistant({ ...question, input: {} })])).toBeNull()
@@ -499,5 +595,49 @@ describe('findUnknownPendingCall', () => {
 
     it('finds nothing once the human has spoken', () => {
         expect(findUnknownPendingCall([assistant(unknown), { role: 'user', parts: [{ type: 'text', text: 'Done' }] }])).toBeNull()
+    })
+})
+
+describe('request_feature', () => {
+    it('reads the draft, the workaround only when written', () => {
+        expect(pendingFeatureRequest({ kind: 'bug', title: 'Export CSV\ndoes nothing', description: ' It answers 500. ', workaround: null })).toEqual({ kind: 'bug', title: 'Export CSV does nothing', description: 'It answers 500.' })
+        expect(pendingFeatureRequest({ kind: 'nonsense', title: 'Videos in the chat', description: 'Generate them.', workaround: 'Connect HeyGen.' })).toEqual({ kind: 'feature', title: 'Videos in the chat', description: 'Generate them.', workaround: 'Connect HeyGen.' })
+    })
+
+    it('needs a title to draw the card', () => {
+        expect(hitlKindOf('request_feature')).toBe('feature')
+        expect(hitlInputIsUsable('feature', { title: 'Videos in the chat' })).toBe(true)
+        expect(hitlInputIsUsable('feature', { description: 'Generate them.' })).toBe(false)
+    })
+
+    it('reads back the request as it was sent, edited text included', () => {
+        const request = { kind: 'improvement' as const, title: 'Guest access', description: 'Share a coworker by link.\n\nThe guest sees only their chat.' }
+        const text = serializeFeatureRequestSent(request)
+        expect(text).toContain('do not offer this request again')
+        expect(parseHitlReply(text)).toEqual({ kind: 'feature', request })
+        expect(parseHitlReply(serializeFeatureRequestSent({ ...request, description: '' }))).toEqual({ kind: 'feature', request: { ...request, description: '' } })
+    })
+
+    it('reads a skipped card as cancelled, and a typed lookalike as a plain message', () => {
+        expect(parseHitlReply(HITL_CANCELLED.feature)).toEqual({ kind: 'cancelled', of: 'feature' })
+        expect(parseHitlReply('Sent to the Rerun team (feature): **Videos**')).toBeNull()
+    })
+})
+
+describe('request_computer_link', () => {
+    it('needs the reason to draw the card', () => {
+        expect(hitlKindOf('request_computer_link')).toBe('computerLink')
+        expect(hitlKindOf('mcp__rerun__request_computer_link')).toBe('computerLink')
+        expect(hitlInputIsUsable('computerLink', { reason: 'Read the project folder.' })).toBe(true)
+        expect(hitlInputIsUsable('computerLink', {})).toBe(false)
+        expect(pendingComputerLink({ reason: ' Read the project folder. ' })).toEqual({ reason: 'Read the project folder.' })
+    })
+
+    it('reads back the computer it linked, or the skip', () => {
+        const reply = serializeComputerLinked({ handle: '#Leas-MacBook-Pro' })
+        expect(reply).toContain('Computer link: **LINKED** — #leas-macbook-pro')
+        expect(parseHitlReply(reply)).toEqual({ kind: 'computerLink', handle: 'leas-macbook-pro' })
+        expect(parseHitlReply(HITL_CANCELLED.computerLink)).toEqual({ kind: 'cancelled', of: 'computerLink' })
+        expect(parseHitlReply('Computer link: linked, I think')).toBeNull()
     })
 })

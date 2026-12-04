@@ -26,6 +26,7 @@
         "paid_data": "Données payantes",
         "paid_data_catalog": "Catalogue de données payantes",
         "paid_data_read": "Lire des données payantes",
+        "tool_result_read": "Lire le résultat complet",
         "download": "Télécharger",
         "memory_write": "Enregistrer en mémoire",
         "memory_recall": "Consulter la mémoire",
@@ -66,6 +67,9 @@
         "skill_update": "Mettre à jour un skill",
         "skill_delete": "Supprimer un skill",
         "skill_propose": "Proposition de skill",
+        "skill_brain_list": "Lister les skills du Brain",
+        "skill_brain_join": "Utiliser un skill du Brain",
+        "skill_share": "Partager un skill dans le Brain",
         "soul_update": "Modifier la personnalité",
         "verbosity_set": "Ajuster la longueur des réponses",
         "tool_install": "Installer un outil",
@@ -74,6 +78,7 @@
         "mcp_login_complete": "Terminer la connexion",
         "mcp_status": "État de l'intégration",
         "mcp_search": "Trouver des outils",
+        "tool_search": "Trouver des outils",
         "card_table": "Afficher un tableau",
         "card_file": "Afficher un fichier",
         "image_generation": "Générer une image",
@@ -100,17 +105,32 @@
         "get_skill": "Lire un skill",
         "upsert_skill": "Écrire un skill",
         "delete_skill": "Supprimer un skill",
+        "list_brain_skills": "Lister les skills du Brain",
+        "share_skill_to_brain": "Partager un skill dans le Brain",
+        "set_brain_skill_audience": "Choisir qui utilise un skill",
+        "delete_brain_skill": "Supprimer un skill du Brain",
         "list_schedules": "Lister les tâches planifiées",
         "upsert_schedule": "Planifier une tâche",
         "run_schedule_now": "Lancer la tâche maintenant",
         "delete_schedule": "Supprimer une tâche planifiée",
         "list_runs": "Lister les exécutions",
         "get_run": "Lire une exécution",
+        "cancel_run": "Arrêter une exécution",
         "search_connectors": "Chercher des apps",
         "list_agent_connectors": "Lister les apps",
         "attach_connector": "Ajouter une app",
         "detach_connector": "Retirer une app",
+        "list_vault": "Lire le Vault",
+        "attach_vault_entry": "Prêter depuis le Vault",
+        "detach_vault_entry": "Reprendre au Vault",
+        "share_vault_entry": "Partager une entrée du Vault",
+        "rename_vault_entry": "Renommer une entrée du Vault",
+        "delete_vault_entry": "Supprimer une entrée du Vault",
+        "add_vault_entry": "Ajouter au Vault",
+        "open_vault": "Ouvrir le Vault",
         "send_message": "Écrire à un coworker",
+        "list_pending_cards": "Lire votre boîte de réception",
+        "answer_card": "Répondre à une carte",
         "create_boxes": "Créer des Boxes",
         "build_team": "Constituer l'équipe",
         "write_agent": "Rédaction de son SOUL et de son installation",
@@ -119,6 +139,7 @@
         "focus_agent": "Ouvrir un coworker",
         "show_agents": "Afficher les coworkers",
         "open_connector_setup": "Ouvrir la configuration de l'app",
+        "offer_subscription": "Proposer l'abonnement IA",
         "open_settings": "Ouvrir les réglages",
         "recenter_board": "Recentrer le plateau",
         "open_brain_page": "Ouvrir le Brain",
@@ -126,6 +147,7 @@
         "search_docs": "Chercher dans la doc",
         "rerun_hub_search_docs": "Chercher dans la doc",
         "analyze_website": "Lire le site web",
+        "save_company_website": "Enregistrer le site de l'entreprise",
         "save_profile": "Enregistrer le profil",
         "save_needs": "Enregistrer les besoins",
         "list_templates": "Parcourir les templates",
@@ -151,7 +173,18 @@
         "request_takeover": "Vous a demandé de prendre la main sur le navigateur",
         "request_spend": "A demandé à dépenser des crédits",
         "notify_user": "Vous a prévenu",
-        "install_complete": "A terminé la configuration"
+        "install_complete": "A terminé la configuration",
+        "remote_computers": "A regardé les ordinateurs liés",
+        "remote_exec": "{program, select, none {A lancé une commande} other {A lancé {program}}} sur #{computer}",
+        "request_computer_access": "A demandé à utiliser #{computer}",
+        "request_computer_link": "A demandé à lier votre ordinateur",
+        "remote_job": "A vérifié une tâche sur #{computer}",
+        "remote_file_list": "A listé des fichiers sur #{computer}",
+        "remote_file_read": "A lu un fichier sur #{computer}",
+        "remote_file_write": "A écrit un fichier sur #{computer}",
+        "remote_transfer": "A copié un fichier avec #{computer}",
+        "remote_screen": "{action, select, look {A regardé #{computer}} click {A cliqué sur #{computer}} double_click {A cliqué sur #{computer}} right_click {A cliqué sur #{computer}} type {A saisi du texte sur #{computer}} key {A appuyé sur des touches sur #{computer}} scroll {A défilé sur #{computer}} done {A rendu l'écran de #{computer}} other {A utilisé l'écran de #{computer}}}",
+        "request_feature": "A rédigé une demande pour l'équipe {brand}"
     },
     "activities": {
         "shell_exec": "Exécution d'une commande",
@@ -197,20 +230,29 @@
         "skill_create": "Création d'un skill",
         "skill_edit": "Modification d'un skill",
         "skill_update": "Mise à jour d'un skill",
+        "skill_brain_join": "Récupération d'un skill du Brain",
+        "skill_share": "Partage d'un skill dans le Brain",
         "mcp_search": "Recherche d'outils",
+        "tool_search": "Recherche d'outils",
         "rerun_hub_service_search": "Recherche d'apps",
         "rerun_hub_service_install": "Installation d'une app",
         "list_agents": "Coup d'œil sur l'équipe",
         "create_agent": "Création d'un coworker",
         "update_agent": "Modification d'un coworker",
         "send_message": "Message à un coworker",
+        "list_pending_cards": "Lit votre boîte de réception",
+        "answer_card": "Répond à une carte",
         "build_team": "Constitution de l'équipe",
         "search_docs": "Recherche dans la doc",
         "rerun_hub_search_docs": "Recherche dans la doc",
         "analyze_website": "Lecture du site web",
+        "save_company_website": "Lecture du site de l'entreprise",
         "list_templates": "Parcours des templates",
         "propose_plan": "Rédaction du plan",
-        "install_template": "Installation d'un template"
+        "install_template": "Installation d'un template",
+        "remote_computers": "Regarde les ordinateurs liés",
+        "remote_exec": "{program, select, none {Lance une commande} other {Lance {program}}} sur #{computer}",
+        "remote_screen": "{action, select, look {Regarde #{computer}} type {Saisit du texte sur #{computer}} done {Rend l'écran de #{computer}} other {Utilise l'écran de #{computer}}}"
     },
     "paidData": {
         "people": {
@@ -247,11 +289,6 @@
                 "volume": "Vérification des volumes de recherche",
                 "ideas": "Recherche d'idées de mots-clés",
                 "trends": "Lecture de Google Trends"
-            }
-        },
-        "ai-search": {
-            "perplexity": {
-                "answer": "Question à Perplexity"
             }
         },
         "web": {
@@ -356,6 +393,18 @@
             "post": {
                 "detail": "Lecture de Reddit"
             }
+        },
+        "video": {
+            "generate": "Création d'une vidéo",
+            "sound": {
+                "generate": "Création d'une vidéo avec son"
+            }
+        },
+        "music": {
+            "generate": "Création d'une musique"
+        },
+        "image": {
+            "generate": "Création d'une image"
         }
     },
     "errors": {

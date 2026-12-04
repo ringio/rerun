@@ -1,0 +1,35 @@
+{
+    "close": "关闭",
+    "back": "返回",
+    "deleteConfirmTitle": "{label}？",
+    "command": {
+        "title": "命令面板",
+        "description": "搜索要运行的命令..."
+    },
+    "phone": {
+        "code": "国际区号，输入区号或国家/地区",
+        "noCountry": "未找到国家/地区"
+    },
+    "markdown": {
+        "openEditor": "打开完整编辑器",
+        "done": "完成"
+    },
+    "upload": {
+        "menu": "上传",
+        "files": "上传文件",
+        "folder": "上传文件夹",
+        "failed": "上传失败",
+        "finishing": "即将完成",
+        "waiting": "等待中 · {size}",
+        "uploadingFile": "正在上传 {name}",
+        "totalProgress": "总上传进度",
+        "retry": "重试",
+        "cancel": "取消",
+        "cancelAll": "全部取消",
+        "dismiss": "关闭",
+        "headingFailed": "{total} 个文件中有 {failed} 个上传失败",
+        "headingDone": "{count, plural, other {已上传 # 个文件}}",
+        "headingUploading": "正在上传第 {current} 个，共 {total} 个",
+        "more": "+ 另外 {count} 个"
+    }
+}

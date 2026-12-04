@@ -5,6 +5,7 @@ import type { SignInRefusal } from '@rerun/contracts'
 const STATUS_BY_REASON: Partial<Record<PhoneFailure | EmailPreparationFailure, number>> = {
     too_soon: 429,
     too_many: 429,
+    too_many_codes: 429,
     rate_limited: 429,
     busy: 503,
     unavailable: 503,
@@ -26,4 +27,9 @@ export function phoneRefused(reason: PhoneFailure, retryAfterSeconds?: number): 
 
 export function emailRefused(reason: EmailPreparationFailure): Response {
     return refusal(reason, EMAIL_PREPARATION_MESSAGES[reason])
+}
+
+// A way in this address does not offer: an organization's has the email code by invitation alone.
+export function notOnThisHost(): Response {
+    return Response.json({ error: 'Not found' }, { status: 404 })
 }

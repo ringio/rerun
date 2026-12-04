@@ -1,10 +1,12 @@
-import type { CoworkerFiles, InstalledServiceView, RoutineView } from '@rerun/contracts'
+import type { AgentModels, AgentView, CoworkerFiles, InstalledServiceView, RoutineView } from '@rerun/contracts'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslations } from 'use-intl'
 
 import type { ManageLock } from '@/auth/access'
 import { AgentBuddy } from '@/components/buddy/AgentBuddy'
+import { ErrorCard, errorCardActions } from '@/components/chat/ErrorCard'
+import { ForemanOrb } from '@/components/orb/ForemanOrb'
 import { AppText } from '@/components/ui/AppText'
 import { Button } from '@/components/ui/Button'
 import { moodOf } from '@/components/ui/CoworkerAvatar'
@@ -12,6 +14,8 @@ import { usePaneInsets } from '@/components/layout/PaneSize'
 import { GlassButton } from '@/components/ui/GlassButton'
 import { Card, ICON_ROW_INSET, Separator, SettingsRow } from '@/components/ui/GroupedList'
 import { CircleTrigger, MenuItem, NativeMenu } from '@/components/ui/NativeMenu'
+import { ProviderLogo } from '@/components/ui/ProviderLogo'
+import type { ShownModel } from '@/data/useAgentModels'
 import type { CoworkerStatus } from '@/mocks/data'
 import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
@@ -19,10 +23,15 @@ import { webHost } from '@/config/environment'
 
 const BUDDY_SIZE = 96
 
-export type CoworkerSummary = { id: string; name: string; status: CoworkerStatus; boxName: string | null }
+export type CoworkerSummary = { id: string; kind?: 'coworker' | 'foreman'; name: string; status: CoworkerStatus; boxName: string | null }
 
 type CoworkerDetailsProps = {
     coworker: CoworkerSummary
+    model: ShownModel
+    // What the coworker runs on, so that Reconnect opens that connection; null while on its way.
+    models: AgentModels | null
+    // Why it is in error, null when it is not.
+    lastError: AgentView['lastError']
     // Null while on their way.
     files: CoworkerFiles | null
     apps: InstalledServiceView[] | null
@@ -37,6 +46,8 @@ type CoworkerDetailsProps = {
     // Whether the caller can change the coworker, and why not when they cannot.
     lock: ManageLock
     onBack: () => void
+    onOpenConversation: (conversationId: string) => void
+    onModel: () => void
     onEdit: () => void
     onDelete: () => void
     onFiles: () => void
@@ -66,9 +77,9 @@ function routinesValue(routines: RoutineView[], t: DetailsTranslator): string {
     return t('routinesOn', { count: routines.filter(routine => routine.enabled).length })
 }
 
-// The coworker at a glance, from its conversation: what it made, what it is connected to, what runs on its own, its
+// The coworker at a glance, from its conversation: the model it runs, what it made, what it is connected to, what runs on its own, its
 // screen, and what of it reaches you. Anything deeper stays on the web, or is asked in the chat.
-export function CoworkerDetails({ coworker, files, apps, routines, notifications, unavailable = {}, computerUnavailable, canDelete, lock, onBack, onEdit, onDelete, onFiles, onApps, onRoutines, onComputer, onNotifications }: CoworkerDetailsProps) {
+export function CoworkerDetails({ coworker, model, models, lastError, files, apps, routines, notifications, unavailable = {}, computerUnavailable, canDelete, lock, onBack, onOpenConversation, onModel, onEdit, onDelete, onFiles, onApps, onRoutines, onComputer, onNotifications }: CoworkerDetailsProps) {
     const theme = useTheme()
     const insets = useSafeAreaInsets()
     const pane = usePaneInsets()
@@ -79,13 +90,16 @@ export function CoworkerDetails({ coworker, files, apps, routines, notifications
         <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={{ paddingTop: insets.top + spacing.xs, paddingBottom: insets.bottom + spacing.xl, paddingLeft: spacing.lg + pane.left, paddingRight: spacing.lg + pane.right, gap: spacing.xl }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginLeft: topBar.left - pane.left, marginRight: topBar.right - pane.right }}>
                 <GlassButton symbol="chevron-left" label={t('back')} onPress={onBack} />
-                <NativeMenu glass="circle" label={t('more')} trigger={<CircleTrigger symbol="ellipsis" />}>
-                    <MenuItem label={t('delete')} icon="trash" destructive onPress={onDelete} disabled={!canDelete || lock.locked} />
-                </NativeMenu>
+                {/* The Chief of Staff comes with the workspace: there is nothing to delete. */}
+                {coworker.kind !== 'foreman' && (
+                    <NativeMenu glass="circle" label={t('more')} trigger={<CircleTrigger symbol="ellipsis" />}>
+                        <MenuItem label={t('delete')} icon="trash" destructive onPress={onDelete} disabled={!canDelete || lock.locked} />
+                    </NativeMenu>
+                )}
             </View>
 
             <View style={{ alignItems: 'center', gap: spacing.sm }}>
-                <AgentBuddy agentId={coworker.id} size={BUDDY_SIZE} mood={moodOf(coworker.status)} />
+                {coworker.kind === 'foreman' ? <ForemanOrb size={BUDDY_SIZE} state={coworker.status === 'working' ? 'thinking' : 'idle'} /> : <AgentBuddy agentId={coworker.id} size={BUDDY_SIZE} mood={moodOf(coworker.status)} />}
                 <View style={{ alignItems: 'center', gap: 2, alignSelf: 'stretch' }}>
                     <AppText variant="title" numberOfLines={2} style={{ textAlign: 'center' }}>
                         {coworker.name}
@@ -103,6 +117,12 @@ export function CoworkerDetails({ coworker, files, apps, routines, notifications
                     </AppText>
                 ) : null}
             </View>
+
+            {lastError ? <ErrorCard message={lastError.message} retryLabel={t('openConversation')} onRetry={() => onOpenConversation(lastError.conversationId)} {...errorCardActions(coworker.id, models, 'profile')} onSwitchModel={onModel} /> : null}
+
+            <Card>
+                <SettingsRow testID="row-model" icon="cpu" label={t('model')} value={model?.label} valueIcon={model ? <ProviderLogo provider={model.provider} size={15} /> : undefined} loading={model === null} accessory="chevron" onPress={onModel} />
+            </Card>
 
             <Card>
                 <SettingsRow icon="folder" label={t('files')} value={files ? filesValue(files, t) : undefined} loading={!files && !unavailable.files} accessory="chevron" onPress={onFiles} />

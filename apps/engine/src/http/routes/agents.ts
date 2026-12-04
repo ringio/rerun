@@ -2,14 +2,15 @@ import { Hono } from 'hono'
 import { rm, writeFile, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { Readable } from 'node:stream'
-import { createAgentSchema, duplicateAgentSchema, mcpTokenSchema, updateAgentKeysSchema, updateAgentMcpServersSchema } from '@rerun/contracts'
+import { createAgentSchema, duplicateAgentSchema, mcpTokenSchema, updateAgentKeysSchema, updateAgentMcpServersSchema, validTimeZone } from '@rerun/contracts'
 import { clearToken, saveToken } from '../../tools/mcp-auth.js'
 import { probeMcpStatuses } from '../../tools/mcp-status.js'
 import { agentMcpSpawn } from '../../tools/mcp-pool.js'
+import { pruneCredentialFiles } from '../../tools/mcp-file-secrets.js'
 import { createAgent } from '../../agents/factory.js'
 import { agentConfigSchema, BRIDGE_SERVER_NAME, MCP_SERVER_NAME_RE } from '../../agents/types.js'
 import { readAgentEnv, writeAgentEnv } from '../../agents/env.js'
-import { reloadAgent, unloadAgent } from '../../agents/registry.js'
+import { markAgentDeleting, reloadAgent, unloadAgent } from '../../agents/registry.js'
 import { agentExists, loadAgentFromDisk, loadAgentView, readAgentConfig } from '../../agents/loader.js'
 import { withAgentLock } from '../../agents/lock.js'
 import { buildArchive, planArchive } from '../../agents/archive.js'
@@ -24,8 +25,10 @@ import { closeSystemDb } from '../../db/systemDb.js'
 import { closeAgentDb } from '../../db/agentDb.js'
 import { stopDesktop } from '../../desktop/session.js'
 import { finishTakeover } from '../../desktop/takeover.js'
-import { agentDir, configPath, installPath, soulPath } from '../../config/paths.js'
+import { agentDir, agentMcpCredentialsDir, configPath, installPath, soulPath } from '../../config/paths.js'
 import { agentToolCatalog } from '../../tools/catalog.js'
+import { abortAgentRuns } from '../../runtime/run-control.js'
+import { refreshBrand } from '../../brand/brand.js'
 import type { RunModel } from '../../agents/availability.js'
 import { copyVaultAttachments, forgetVaultAgent } from '../../vault/store.js'
 import { agentMcpServers } from '../../vault/runtime.js'
@@ -72,6 +75,7 @@ agentRoutes.get('/:id', async c => {
 agentRoutes.get('/:id/tools', async c => {
     const id = c.req.param('id')
     if (!agentExists(id)) return c.json({ error: 'agent not found' }, 404)
+    await refreshBrand()
     return c.json({ families: agentToolCatalog(await readAgentConfig(id)) })
 })
 
@@ -124,15 +128,21 @@ agentRoutes.patch('/:id', async c => {
     // reverted. Keep only the fields the caller actually sent, or a PATCH would reset the rest.
     const validated = agentConfigSchema.partial().parse(body) as Record<string, unknown>
     const patch = Object.fromEntries(Object.entries(validated).filter(([field]) => field in body))
+    if (typeof patch.timezone === 'string' && !validTimeZone(patch.timezone)) return c.json({ error: 'invalid timezone' }, 400)
     const agent = await withAgentLock(id, async () => {
         const current = agentConfigSchema.parse(JSON.parse(await readFile(configPath(id), 'utf8')))
+        // An effort was picked for one model: a caller that moves the agent to another one without
+        // naming an effort (the iPhone app, the box default) gets the new model's own default.
+        const modelChanged = ('model' in patch && patch.model !== current.model) || ('connectionId' in patch && patch.connectionId !== current.connectionId)
         const next = agentConfigSchema.parse({
             ...current,
+            ...(modelChanged && !('effort' in patch) ? { effort: null } : {}),
             ...patch,
             mcpServers: current.mcpServers,
             tools: { ...current.tools, ...(body.tools as object | undefined) },
             selfImprovement: { ...current.selfImprovement, ...(body.selfImprovement as object | undefined) },
             setup: { ...current.setup, ...(body.setup as object | undefined) },
+            proactive: { ...current.proactive, ...(body.proactive as object | undefined) },
         })
         await writeAgentConfig(id, next)
         if (next.name !== current.name) {
@@ -222,24 +232,45 @@ agentRoutes.patch('/:id/keys', async c => {
         for (const key of remove) delete next[key]
         for (const [key, value] of Object.entries(set)) next[key] = value
         await writeAgentEnv(id, next)
+        await pruneCredentialFiles(agentMcpCredentialsDir(id), next)
         await reloadAgent(id)
         return Object.keys(next).sort()
     })
     return c.json({ keys })
 })
 
+// Long enough for a run to write its last row before its database closes, short enough for the hub
+// that waits on the answer.
+const DELETE_RUNS_STOP_TIMEOUT_MS = 15_000
+
+async function stopAgentRuns(id: string): Promise<void> {
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<void>(resolve => {
+        timer = setTimeout(resolve, DELETE_RUNS_STOP_TIMEOUT_MS)
+    })
+    await Promise.race([abortAgentRuns(id), timeout]).finally(() => clearTimeout(timer))
+}
+
 agentRoutes.delete('/:id', async c => {
     const id = c.req.param('id')
     if (!agentExists(id)) return c.json({ error: 'agent not found' }, 404)
-    await finishTakeover(id)
-    await stopDesktop(id)
-    unloadAgent(id)
-    closeSystemDb(id)
-    closeAgentDb(id)
-    // Before the folder goes: an agent id can come back (an import names its copy), and the coworker
-    // that gets it must never inherit the accounts of this one.
-    await forgetVaultAgent(id)
-    await deleteAgentIndex(id)
-    await rm(agentDir(id), { recursive: true, force: true })
+    const deleted = markAgentDeleting(id)
+    try {
+        // Before its databases close: a run left alive would reopen them and bring the folder back.
+        await stopAgentRuns(id)
+        await finishTakeover(id)
+        await stopDesktop(id)
+        unloadAgent(id)
+        closeSystemDb(id)
+        closeAgentDb(id)
+        // Before the folder goes: an agent id can come back (an import names its copy), and the coworker
+        // that gets it must never inherit the accounts of this one.
+        await forgetVaultAgent(id)
+        await deleteAgentIndex(id)
+        await rm(agentDir(id), { recursive: true, force: true })
+        await rm(agentMcpCredentialsDir(id), { recursive: true, force: true })
+    } finally {
+        deleted()
+    }
     return c.json({ deleted: id })
 })

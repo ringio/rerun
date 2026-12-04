@@ -6,24 +6,39 @@ import { vi } from 'vitest'
 process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-catalog-families-'))
 process.env.RERUN_API_KEY = ''
 
-const state = vi.hoisted(() => ({ desktop: true, paidData: true }))
+const state = vi.hoisted(() => ({ desktop: true, paidData: true, remote: true }))
 
-vi.mock('../config/env.js', async importOriginal => ({ ...(await importOriginal<typeof import('../config/env.js')>()), desktopEnabled: () => state.desktop }))
+vi.mock('../config/env.js', async importOriginal => ({ ...(await importOriginal<typeof import('../config/env.js')>()), desktopEnabled: () => state.desktop, remoteComputersEnabled: () => state.remote }))
 vi.mock('../paid-data/price.js', () => ({ paidDataOfferedSoFar: () => state.paidData }))
 
 const { beforeEach, describe, expect, it } = await import('vitest')
 const { TOOL_KEYS } = await import('@rerun/contracts')
-const { agentToolCatalog, toolCatalog } = await import('./catalog.js')
+const { agentToolCatalog, onDemandFamilyNote, toolCatalog } = await import('./catalog.js')
 const { agentConfigSchema } = await import('../agents/types.js')
 beforeEach(() => {
     state.desktop = true
     state.paidData = true
+    state.remote = true
 })
 
 describe('toolCatalog', () => {
+    it('leaves the linked computers out of the settings on a box that does not take them', () => {
+        state.remote = false
+        expect(toolCatalog().map(f => f.family)).not.toContain('remoteComputers')
+        state.remote = true
+        expect(toolCatalog().find(f => f.family === 'remoteComputers')?.tools.map(t => t.name).sort()).toEqual(['remote_computers', 'remote_exec', 'remote_file_list', 'remote_file_read', 'remote_file_write', 'remote_job', 'remote_screen', 'remote_transfer', 'request_computer_access'])
+    })
+
     it('leaves paid data out of the settings when the hub sells none', () => {
         state.paidData = false
         expect(toolCatalog().map(f => f.family)).not.toContain('paidData')
+    })
+
+    // Measured on a month of tool calls (RER-616): fewer than one run in ten uses one of these.
+    it('marks on demand the families few runs use, and no other', () => {
+        const onDemand = [...TOOL_KEYS, 'self' as const].filter(family => onDemandFamilyNote(family) !== null)
+        expect(onDemand.sort()).toEqual(['hub', 'paidData', 'schedule', 'self', 'trigger'])
+        expect(onDemandFamilyNote('schedule')).toBe(toolCatalog().find(f => f.family === 'schedule')?.description)
     })
 
     it('has one family per capability switch plus self', () => {

@@ -1,13 +1,13 @@
-import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, type AgentModels, type Conversation, type ForemanSurface } from '@rerun/contracts'
-import { router, useFocusEffect } from 'expo-router'
+import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, FOREMAN_KICKOFF_MARKER, type Conversation, type ForemanSurface } from '@rerun/contracts'
+import { router } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { useSharedValue } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslations } from 'use-intl'
 
-import { fetchForemanEngineFiles, fetchForemanSurface } from '@/api/foreman'
-import { fetchAgentModels } from '@/api/models'
+import { fetchForemanEngineFiles, fetchForemanState } from '@/api/foreman'
+import { markInboxRead } from '@/api/inbox'
 import { useAuth } from '@/auth/AuthProvider'
 import { takePendingAsk } from '@/chat/pending-ask'
 import { foremanEndpoints } from '@/chat/endpoints'
@@ -17,18 +17,24 @@ import { AppText } from '@/components/ui/AppText'
 import { PillButton } from '@/components/ui/PillButton'
 import { environment, webHost } from '@/config/environment'
 import { cachedForeman } from '@/data/local-cache'
+import { useAgentModels } from '@/data/useAgentModels'
+import { foremanLabel, rememberForemanName, useForemanName } from '@/data/useForemanName'
 import * as Haptics from '@/lib/haptics'
 import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
 
 import { CHAT_HEADER_HEIGHT, ChatHeader, type ChatTab } from './ChatHeader'
 import { CONTROL } from './ComposerControls'
+import { stateOf } from './conversation-sections'
 import { activePageIndex, conversationPages, GENERAL_DRAFT_KEY, GENERAL_PAGE_ID, type ConversationPage } from './conversation-pages'
 import { ConversationPager } from './ConversationPager'
 import { BLUR_ABOVE_FOOTER, ConversationPane, type ChatCoworker } from './ConversationPane'
 import { ConversationSkeleton } from './ConversationSkeleton'
-import { generalThreadsOf } from './threads/general-threads'
+import { useGeneralThreads } from './threads/useGeneralThreads'
+import { useConversationArchive } from './useConversationArchive'
+import { useConversationRename } from './useConversationRename'
 import { useForemanConversations } from './useCoworkerConversations'
+import { ResumeChatPill } from './ResumeChatPill'
 import { useOpenChats } from './useOpenChats'
 
 // Opens the Foreman's General, the conversation the web column opens on. Older links and pushes say `last`.
@@ -80,7 +86,8 @@ function Notice({ title, body, onRetry }: { title: string; body: string; onRetry
 export function ForemanChat({ sessionId }: { sessionId: string | null }) {
     const theme = useTheme()
     const t = useTranslations('mobileChat.foreman')
-    const foreman = useMemo<ChatCoworker>(() => ({ ...FOREMAN, role: t('role') }), [t])
+    const name = useForemanName()
+    const foreman = useMemo<ChatCoworker>(() => ({ ...FOREMAN, name: foremanLabel(name), role: t('role') }), [t, name])
     const back = useChatBack()
     const { session, me } = useAuth()
     const opensGeneral = sessionId === LAST_CONVERSATION || sessionId === GENERAL_PAGE_ID
@@ -88,18 +95,22 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
     // Where the last visit found the Foreman: the page opens on it.
     const [kept] = useState(() => (me ? cachedForeman(me.workspace.id).read() : null))
     const [surface, setSurface] = useState<SurfaceState>(kept?.surface ?? 'loading')
+    const [greetOwed, setGreetOwed] = useState(false)
     const [attempt, setAttempt] = useState(0)
-    const { conversations, loaded: conversationsLoaded, reload: loadConversations } = useForemanConversations()
+    const { conversations: listed, loaded: conversationsLoaded, reload: loadConversations } = useForemanConversations()
+    const { titled, rename } = useConversationRename(loadConversations)
+    const conversations = useMemo(() => listed.map(titled), [listed, titled])
     const [draftKey, setDraftKey] = useState(() => `new-${Date.now()}`)
     const [bornKeys, setBornKeys] = useState<Record<string, string>>({})
     const [activeId, setActiveId] = useState(opensGeneral ? GENERAL_PAGE_ID : sessionId)
-    const [models, setModels] = useState<AgentModels | null>(null)
     const [filesOnEngine, setFilesOnEngine] = useState(false)
     // Read by the pages' endpoints at upload time, long after the render that built them.
     const filesOnEngineRef = useRef(false)
-    const [openIds, openChat] = useOpenChats(FOREMAN_AGENT_ID, opensGeneral ? null : sessionId)
     const generalId = conversations.find(conversation => conversation.kind === 'general')?.id ?? null
-    const generalThreads = useMemo(() => generalThreadsOf(conversations), [conversations])
+    const { openIds, resume, select: pickChat, close: closeChat, dismiss: dismissResume, settle: settleResume } = useOpenChats(FOREMAN_AGENT_ID, { openedOn: opensGeneral ? null : sessionId, activeId: activeId === GENERAL_PAGE_ID || (activeId && activeId === generalId) ? null : (activeId ?? undefined) })
+    const threadsCaller = session && me ? { accessToken: session.access_token, workspaceId: me.workspace.id } : null
+    const generalThreads = useGeneralThreads(threadsCaller, FOREMAN_AGENT_ID, conversations)
+    const { models } = useAgentModels(surface === 'engine' ? FOREMAN_AGENT_ID : null)
     const accessToken = session?.access_token
     const workspaceId = me?.workspace.id
     const signedIn = Boolean(accessToken)
@@ -111,13 +122,26 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
         latestToken.current = accessToken
     }, [accessToken])
 
+    // On screen is read, as on a coworker's page: only an Unread one, the inbox's read also sends a
+    // waiting conversation back to idle.
+    const readId = activeId === GENERAL_PAGE_ID ? generalId : activeId
+    const activeUnseen = !!readId && conversations.some(conversation => conversation.id === readId && stateOf(conversation) === 'new')
+    useEffect(() => {
+        const token = latestToken.current
+        if (!activeUnseen || !readId || !token || !workspaceId) return
+        markInboxRead({ accessToken: token, workspaceId }, [readId])
+            .then(loadConversations)
+            .catch(() => {})
+    }, [activeUnseen, readId, workspaceId, loadConversations])
+
     const open = (id: string) => {
-        if (id !== GENERAL_PAGE_ID && id !== generalId) openChat(id)
+        pickChat(id === GENERAL_PAGE_ID || id === generalId ? null : id)
         setActiveId(id)
         router.setParams({ id })
     }
 
     const showDraft = () => {
+        settleResume()
         setActiveId(null)
         router.setParams({ id: 'new' })
     }
@@ -126,11 +150,12 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
         const token = latestToken.current
         if (!signedIn || !token || !workspaceId) return
         let cancelled = false
-        fetchForemanSurface({ accessToken: token, workspaceId })
-            .then(next => {
+        fetchForemanState({ accessToken: token, workspaceId })
+            .then(state => {
                 if (cancelled) return
-                cachedForeman(workspaceId).save({ surface: next, last: kept?.last ?? null })
-                setSurface(next)
+                rememberForemanName(workspaceId, state.name ?? null, state.surface)
+                setSurface(state.surface)
+                setGreetOwed(state.greet === true)
             })
             // Offline, the page stays on what the phone knew.
             .catch(() => {
@@ -140,17 +165,6 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
             cancelled = true
         }
     }, [signedIn, workspaceId, attempt, kept])
-
-    // Read again when the model sheet closes on a new pick, as a coworker's page does.
-    useFocusEffect(
-        useCallback(() => {
-            const token = latestToken.current
-            if (surface !== 'engine' || !token || !workspaceId) return
-            fetchAgentModels({ accessToken: token, workspaceId }, FOREMAN_AGENT_ID)
-                .then(setModels)
-                .catch(() => {})
-        }, [surface, workspaceId])
-    )
 
     useEffect(() => {
         const token = latestToken.current
@@ -176,6 +190,13 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
         open(id)
     }
 
+    const closeActive = (id: string) => {
+        Haptics.selectionAsync()
+        open(closeChat(id) ?? generalId ?? GENERAL_PAGE_ID)
+    }
+
+    const threadArchive = useConversationArchive({ onGone: id => open(closeChat(id) ?? generalId ?? GENERAL_PAGE_ID), reload: loadConversations })
+
     const startNew = () => {
         Haptics.selectionAsync()
         showDraft()
@@ -186,12 +207,12 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
         (id: string) => {
             setBornKeys(known => ({ ...known, [id]: draftKey }))
             setDraftKey(`new-${Date.now()}`)
-            openChat(id)
+            pickChat(id)
             setActiveId(id)
             router.setParams({ id })
             loadConversations()
         },
-        [draftKey, openChat, loadConversations]
+        [draftKey, pickChat, loadConversations]
     )
 
     // General born on its own page: it keeps that page, and stays the active one under its own id
@@ -205,9 +226,15 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
         [loadConversations]
     )
 
+    // The first words the onboarding left owed, asked for once General is known to be empty.
+    const greeting = greetOwed && conversationsLoaded && !generalId ? FOREMAN_KICKOFF_MARKER : undefined
+
     const pages = conversationPages(openIds, bornKeys, draftKey, { sessionId: generalId })
     const activeIndex = activePageIndex(pages, activeId)
     const shownId = activeId === GENERAL_PAGE_ID && generalId ? generalId : activeId
+    const activePage = pages[activeIndex]
+    const closableId = activePage && !activePage.general ? activePage.sessionId : null
+    const resumePill = resume && <ResumeChatPill resume={resume} onContinue={select} onDismiss={dismissResume} />
     const progress = useSharedValue(activeIndex)
 
     const settleOn = (index: number) => {
@@ -248,10 +275,11 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
                             onStatusChange={loadConversations}
                             webUrl={`${environment.apiUrl}/`}
                             onScreen={onScreen}
-                            initialMessage={page.general ? ask : undefined}
+                            initialMessage={page.general ? (ask ?? greeting) : undefined}
                             canAttach={filesOnEngine}
-                            threads={page.general ? generalThreads : undefined}
+                            threadFeed={page.general ? generalThreads : undefined}
                             onOpenThread={select}
+                            aboveComposer={onScreen ? resumePill : undefined}
                         />
                     )}
                 />
@@ -267,7 +295,7 @@ export function ForemanChat({ sessionId }: { sessionId: string | null }) {
                     }}
                 />
             )}
-            <ChatHeader coworker={foreman} tabs={surface === 'engine' ? tabs : []} activeId={shownId ?? undefined} progress={progress} allSessions={surface === 'engine' ? allTabs : []} onBack={back} onSelect={select} onNewSession={startNew} />
+            <ChatHeader coworker={foreman} tabs={surface === 'engine' ? tabs : []} activeId={shownId ?? undefined} progress={progress} allSessions={surface === 'engine' ? allTabs : []} onBack={back} onSelect={select} onNewSession={startNew} onCloseSession={closableId ? () => closeActive(closableId) : undefined} onArchiveSession={closableId ? () => threadArchive.archive(closableId) : undefined} onDeleteSession={closableId ? () => threadArchive.remove(closableId) : undefined} onRenameSession={closableId ? () => rename(closableId, conversations.find(conversation => conversation.id === closableId)?.title ?? null) : undefined} onOpenDetails={surface === 'engine' ? () => router.push({ pathname: '/coworker/[id]', params: { id: FOREMAN_AGENT_ID, name: foreman.name } }) : undefined} />
         </View>
     )
 }

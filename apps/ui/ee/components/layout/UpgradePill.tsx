@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { RocketIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { useBillingStore } from '@/stores/billing.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 
@@ -35,7 +36,7 @@ export function UpgradePill() {
         return () => clearInterval(id)
     }, [trialEndsAt])
 
-    if (!workspace || workspace.is_sandbox || status === 'active') return null
+    if (!workspace || workspace.is_sandbox || isManagedWorkspace(workspace) || status === 'active') return null
 
     const pastDue = status === 'past_due'
     const daysLeft = trialEndsAt ? trialDaysLeftLabel(t, trialEndsAt, now) : null
@@ -46,7 +47,7 @@ export function UpgradePill() {
 export function UpgradePillButton({ pastDue, daysLeft, onClick }: { pastDue: boolean; daysLeft: string | null; onClick?: () => void }) {
     const t = useTranslations('billing')
     return (
-        <Button onClick={onClick} className="h-(--chrome-size) gap-2 rounded-full pr-[15px] pl-[11px]">
+        <Button onClick={onClick} className="h-(--chrome-size) gap-2 rounded-full pe-[15px] ps-[11px]">
             <RocketIcon className={cn('size-4', pastDue && 'text-destructive')} />
             {pastDue ? t('layout.pill.updatePayment') : daysLeft ? t('layout.pill.freeTrial') : t('layout.pill.upgrade')}
             {daysLeft && <span className="text-primary-foreground/60 tabular-nums max-sm:hidden">· {daysLeft}</span>}

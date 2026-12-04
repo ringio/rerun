@@ -10,6 +10,7 @@ import { searchConversations } from '@/api/search'
 import { useAuth } from '@/auth/AuthProvider'
 import { setPendingAsk } from '@/chat/pending-ask'
 import { AgentBuddy } from '@/components/buddy/AgentBuddy'
+import { generalHref } from '@/components/chat/conversation-pages'
 import { LAST_CONVERSATION } from '@/components/chat/ForemanChat'
 import { ForemanOrb } from '@/components/orb/ForemanOrb'
 import { lineOf, minutesSince, moodStatus, toHomeCoworkers, type HomeCoworker } from '@/components/home/board'
@@ -23,6 +24,7 @@ import { cachedBoard } from '@/data/local-cache'
 import { useTimeAgo } from '@/lib/time'
 import { fonts, radius, spacing } from '@/theme/tokens'
 import { useTheme } from '@/theme/theme'
+import { foremanNameValues, useForemanName } from '@/data/useForemanName'
 
 // The web's control center, minus its commands: coworkers by name, conversations by title. Same rules
 // as the web: a leading `@` keeps to coworkers, conversations are looked up from two letters on.
@@ -108,6 +110,7 @@ export default function Search() {
     const topBar = usePaneInsets({ clearWindowControls: true })
     const team = useTeam()
     const t = useTranslations('mobileHome')
+    const foremanName = useForemanName()
     const [query, setQuery] = useState('')
     const [collapsed, setCollapsed] = useState<string[]>([])
     const toggle = (key: string) => setCollapsed(current => (current.includes(key) ? current.filter(entry => entry !== key) : [...current, key]))
@@ -120,7 +123,7 @@ export default function Search() {
     const byId = new Map(coworkers.map(coworker => [coworker.id, coworker]))
     const asked = query.trim()
 
-    const openCoworker = (coworker: HomeCoworker) => router.push({ pathname: '/chat/[id]', params: { id: coworker.latest?.id ?? 'new', to: coworker.id } })
+    const openCoworker = (coworker: HomeCoworker) => router.push(generalHref(coworker.id, coworker.generalSessionId))
     // Asked from outside its page, the Foreman hears it in General, as on the web.
     const askRerun = (text: string) => {
         setPendingAsk(text)
@@ -142,7 +145,7 @@ export default function Search() {
                         <ForemanOrb size={28} />
                         <View style={{ flex: 1, gap: 1 }}>
                             <AppText variant="callout" medium>
-                                {t('search.askRerun')}
+                                {t('search.askRerun', foremanNameValues(foremanName))}
                             </AppText>
                             <AppText variant="footnote" tone="muted" numberOfLines={1}>
                                 {t('search.quotedAsk', { query: asked })}

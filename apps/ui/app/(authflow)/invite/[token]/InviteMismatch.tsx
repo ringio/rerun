@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { dropWebPush } from '@/lib/notifications/web-push'
 import { createClient } from '@/supabase/client'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -13,7 +14,8 @@ export function InviteMismatch({ inviteEmail, currentEmail, workspaceName }: { i
 
     const switchAccount = async () => {
         setLoading(true)
-        await supabase.auth.signOut()
+        await dropWebPush()
+        await supabase.auth.signOut({ scope: 'local' })
         window.location.href = `/auth?email=${encodeURIComponent(inviteEmail)}&next=${encodeURIComponent(window.location.pathname)}`
     }
 
@@ -26,7 +28,7 @@ export function InviteMismatch({ inviteEmail, currentEmail, workspaceName }: { i
                 </p>
             </div>
             <Button className="w-full" onClick={switchAccount} loading={loading}>
-                {t('mismatch.switch', { email: inviteEmail })}
+                <span className="min-w-0 truncate">{t('mismatch.switch', { email: inviteEmail })}</span>
             </Button>
         </Card>
     )

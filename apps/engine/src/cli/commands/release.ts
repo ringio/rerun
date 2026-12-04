@@ -131,7 +131,8 @@ export function rollbackRelease(root: string): string {
 
 const STALE_TMP_MS = 60 * 60_000
 
-// Keeps the release that serves and the one to roll back to; a half-downloaded folder older than an hour is a leftover.
+// Keeps the release that serves and, while it has one, the one to roll back to; a half-downloaded
+// folder older than an hour is a leftover.
 export function pruneReleases(root: string, now: number = Date.now()): string[] {
     const dir = releasesDir(root)
     if (!existsSync(dir)) return []
@@ -146,6 +147,16 @@ export function pruneReleases(root: string, now: number = Date.now()): string[] 
         removed.push(name)
     }
     return removed
+}
+
+// systemd rolls a release back after five failed starts within this window (`StartLimitIntervalSec`).
+export const ROLLBACK_WINDOW_SECONDS = 300
+
+// Once the release installed has served through the whole rollback window, nothing rolls back on its
+// own any more: `previous` would only keep ~500 MB of the customer's disk (RER-440).
+export function dropPreviousRelease(root: string): string[] {
+    rmSync(previousLink(root), { force: true })
+    return pruneReleases(root)
 }
 
 const RELEASE_LAYOUT_ENTRIES = new Set(['releases', 'current', 'previous', 'current.tmp', 'previous.tmp'])
@@ -219,12 +230,21 @@ export function layoutFiles(root: string, options: LayoutOptions): LayoutFile[] 
                 '#!/bin/sh',
                 `# Runs once when ${options.service}.service gives up on a release: the previous one comes back.`,
                 'set -eu',
+                // systemd also runs this when a stop outlives its timeout: the release is not the problem,
+                // and starting the engine again would put it back up under a backup.
+                '[ "${MONITOR_SERVICE_RESULT:-}" != timeout ] || exit 0',
                 `ROOT="${root}"`,
                 `SERVICE="${options.service}"`,
-                '[ -L "$ROOT/previous" ] || exit 0',
-                'PREVIOUS=$(readlink "$ROOT/previous")',
+                'PREVIOUS=$(readlink "$ROOT/previous" 2>/dev/null || true)',
                 'CURRENT=$(readlink "$ROOT/current" 2>/dev/null || true)',
-                '[ "$PREVIOUS" != "$CURRENT" ] || exit 0',
+                // Nothing to go back to: the same release tries again once the window has passed, instead of
+                // staying down until someone notices (RER-686). A stop of the service cancels it: a backup or a
+                // restore that stopped the engine keeps it stopped.
+                'if [ -z "$PREVIOUS" ] || [ "$PREVIOUS" = "$CURRENT" ]; then',
+                `    systemd-run --on-active=${ROLLBACK_WINDOW_SECONDS} --collect --unit="$SERVICE-revive" --timer-property=PartOf="$SERVICE.service" sh -c 'systemctl reset-failed "$1"; systemctl start "$1"' sh "$SERVICE" || true`,
+                `    echo "starting $SERVICE again in ${ROLLBACK_WINDOW_SECONDS} s"`,
+                '    exit 0',
+                'fi',
                 'ln -sfn "$PREVIOUS" "$ROOT/current.tmp"',
                 'mv -Tf "$ROOT/current.tmp" "$ROOT/current"',
                 // Gone on purpose: a second failure must not swap back and forth forever.
@@ -242,7 +262,7 @@ export function layoutFiles(root: string, options: LayoutOptions): LayoutFile[] 
                 '[Unit]',
                 'Description=rerun-engine',
                 'After=network.target',
-                'StartLimitIntervalSec=300',
+                `StartLimitIntervalSec=${ROLLBACK_WINDOW_SECONDS}`,
                 'StartLimitBurst=5',
                 `OnFailure=${options.service}-rollback.service`,
                 '',
@@ -252,8 +272,20 @@ export function layoutFiles(root: string, options: LayoutOptions): LayoutFile[] 
                 `WorkingDirectory=${current}`,
                 `EnvironmentFile=-${options.config}`,
                 `ExecStart=${options.node} ${releaseBin(current)} run`,
+                // A command of a coworker that fills the memory is killed alone, the engine and its other runs stay.
+                'OOMPolicy=continue',
+                // The engine splits its cgroup in two: itself, and what its coworkers start (runtime/resources/cgroups.ts).
+                'Delegate=cpu memory pids',
+                // Once the engine hands the controllers down, the service's own cgroup can hold no process: a
+                // restart after a crash with coworker processes alive would be refused there (EBUSY, RER-686).
+                'DelegateSubgroup=engine',
                 'Restart=always',
+                // Otherwise systemd 254+ runs OnFailure on every crash, not only once the start limit is reached.
+                'RestartMode=direct',
                 'RestartSec=3',
+                // In memory, gone when the service stops: the files an MCP server reads its credentials from.
+                `RuntimeDirectory=${options.service}`,
+                'RuntimeDirectoryMode=0700',
                 '',
                 '[Install]',
                 'WantedBy=multi-user.target',

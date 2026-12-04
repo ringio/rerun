@@ -5,12 +5,13 @@ import type { ComponentType } from 'react'
 import { useTranslations } from 'next-intl'
 import { TemplateCardThumbnail } from '@/components/templates/TemplateCardThumbnail'
 import { TemplateCreatorAvatar } from '@/components/templates/TemplateCreatorAvatar'
+import { TemplateCreatorMeta } from '@/components/templates/TemplateCreatorMeta'
 import { TemplateVerifiedBadge } from '@/components/templates/TemplateVerifiedBadge'
 import { Button } from '@/components/ui/button'
 import { ArrowRightIcon, CrownIcon, GlobeIcon, HandshakeIcon } from '@/lib/icons'
 import { templateCardImage } from '@/lib/templates/card-image'
 import type { LibraryCreator, LibraryTemplate } from '@/lib/templates/library'
-import { creatorKindLabel, type LibraryCreatorSummary, templateHeadline } from '@/lib/templates/library-view'
+import { type LibraryCreatorSummary, templateHeadline } from '@/lib/templates/library-view'
 import { landingUrl } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +24,6 @@ const WORK_WITH_HASH = '#work-with'
 // its own column and its own action.
 export function TemplateCreatorSpotlight({ creator, template, selected, onSelectTemplate }: { creator: LibraryCreatorSummary; template: LibraryTemplate; selected: boolean; onSelectTemplate: () => void }) {
     const t = useTranslations('templates.spotlight')
-    const tKind = useTranslations('templates.creatorKind')
     const profileUrl = landingUrl(`/community/experts/${creator.slug}`)
 
     return (
@@ -33,7 +33,7 @@ export function TemplateCreatorSpotlight({ creator, template, selected, onSelect
                     are links of their own, and an anchor cannot hold another. Everything above it lets
                     the click through except those buttons. */}
                 <div className="group/creator relative grid transition-colors hover:bg-muted/20 @min-[40rem]/spotlight:grid-cols-[10rem_minmax(0,1fr)] @min-[56rem]/spotlight:grid-cols-[11rem_minmax(0,1fr)]">
-                    <a href={profileUrl} target="_blank" rel="noreferrer" aria-label={t('viewProfile', { name: creator.name })} className="absolute inset-0 rounded-l-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" />
+                    <a href={profileUrl} target="_blank" rel="noreferrer" aria-label={t('viewProfile', { name: creator.name })} className="absolute inset-0 rounded-s-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset" />
                     <div className="pointer-events-none relative hidden min-h-48 bg-muted @min-[40rem]/spotlight:block">
                         {creator.avatarUrl ? (
                             <img src={creator.avatarUrl} alt="" className="absolute inset-0 size-full object-cover object-[50%_30%]" />
@@ -44,20 +44,20 @@ export function TemplateCreatorSpotlight({ creator, template, selected, onSelect
                         )}
                         <span aria-hidden className="absolute inset-0 bg-gradient-to-r from-transparent from-55% to-card" />
                     </div>
-                    <div className="pointer-events-none relative flex min-w-0 flex-col p-5 @min-[40rem]/spotlight:pl-3">
+                    <div className="pointer-events-none relative flex min-w-0 flex-col p-5 @min-[40rem]/spotlight:ps-3">
                         <CrownBadge />
                         <div className="mt-3 flex min-w-0 items-center gap-3">
                             {/* The photo column folds away when the detail panel narrows the page; the
                                 face stays, as an avatar beside the name. */}
                             <TemplateCreatorAvatar creator={creator} size={44} className="@min-[40rem]/spotlight:hidden" />
                             <h3 className="font-heading flex min-w-0 items-center gap-2 text-[1.75rem] leading-tight font-semibold tracking-tight">
-                                <span className="truncate">{creator.name}</span>
+                                <span dir="auto" className="truncate">{creator.name}</span>
                                 {creator.verified && <TemplateVerifiedBadge className="size-[1.1rem]" />}
                             </h3>
                         </div>
-                        <p className="mt-0.5 truncate text-sm text-muted-foreground">{[creatorKindLabel(creator.kind, tKind), creator.location].filter(Boolean).join(' · ')}</p>
+                        <TemplateCreatorMeta creator={creator} className="mt-0.5 text-sm text-muted-foreground" />
                         {creator.bio && (
-                            <blockquote className="mt-3 border-l-2 border-primary/50 pl-3 text-sm leading-relaxed text-foreground/80">
+                            <blockquote dir="auto" className="mt-3 border-s-2 border-primary/50 ps-3 text-sm leading-relaxed text-foreground/80">
                                 <p className="line-clamp-2">{creator.bio}</p>
                             </blockquote>
                         )}
@@ -74,7 +74,7 @@ export function TemplateCreatorSpotlight({ creator, template, selected, onSelect
                 </div>
                 {/* Same padding as the creator half and both actions pinned to the bottom, so "Work
                     with" and "Open template" share one baseline whatever each column holds. */}
-                <div className="hidden border-l p-5 @min-[56rem]/spotlight:flex">
+                <div className="hidden border-s p-5 @min-[56rem]/spotlight:flex">
                     <RecognizedCard template={template} selected={selected} onSelect={onSelectTemplate} className="w-full" />
                 </div>
             </div>
@@ -119,7 +119,7 @@ function OpenTemplateButton({ onSelect, className }: { onSelect: () => void; cla
     return (
         <Button type="button" size="sm" onClick={onSelect} className={cn('group/open', className)}>
             {t('openTemplate')}
-            <ArrowRightIcon className="size-3.5 transition-transform group-hover/open:translate-x-0.5" />
+            <ArrowRightIcon className="size-3.5 transition-transform group-hover/open:translate-x-0.5 rtl:group-hover/open:-translate-x-0.5" />
         </Button>
     )
 }
@@ -137,7 +137,7 @@ function RecognizedText({ template }: { template: LibraryTemplate }) {
     return (
         <>
             <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">{t('recognizedFor')}</p>
-            <p className="mt-1 line-clamp-2 text-sm leading-snug font-semibold tracking-tight">{templateHeadline(template).headline}</p>
+            <p dir="auto" className="mt-1 line-clamp-2 text-sm leading-snug font-semibold tracking-tight rtl:text-right">{templateHeadline(template).headline}</p>
         </>
     )
 }

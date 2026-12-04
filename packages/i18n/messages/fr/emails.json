@@ -2,34 +2,30 @@
     "common": {
         "footer": {
             "tagline": "Confiez votre travail à des coworkers. Créez-les, regardez-les travailler et gardez un œil sur tout.",
-            "copyright": "© 2026 Rerun",
+            "copyright": "© 2026 {brand}",
             "unsubscribe": "Se désabonner"
         },
         "openConversation": "Ouvrir la conversation",
-        "openRerun": "Ouvrir Rerun",
+        "openRerun": "Ouvrir {brand}",
         "useThisCoworker": "Utiliser ce coworker",
         "yourWorkspace": "votre workspace",
         "dateAtTime": "{date} à {time} UTC",
         "meta": {
             "accessEnds": "Fin de l'accès",
             "amount": "Montant",
-            "amountDue": "Montant dû",
             "archivedOn": "Archivage le",
             "archivedSince": "Archivée depuis",
             "coworker": "Coworker",
             "coworkers": "Coworkers",
             "coworkersSaved": "Coworkers conservés",
             "created": "Créé",
-            "declinedOn": "Refusé le",
             "deletedOn": "Suppression le",
             "included": "Inclus",
             "lastOpened": "Dernière ouverture",
             "pausedSince": "En pause depuis",
             "renewsOn": "Renouvellement le",
-            "run": "Exécution",
             "runs": "Exécutions",
             "savedUntil": "Conservé jusqu'au",
-            "source": "Source",
             "then": "Ensuite",
             "trialEnded": "Fin de l'essai",
             "trialEnds": "Fin de l'essai",
@@ -38,34 +34,36 @@
         }
     },
     "subjects": {
-        "signInCode": "Votre code Rerun : {code}",
+        "signInCode": "Votre code {brand} : {code}",
         "publishedAccessCode": "Votre code pour ouvrir {pageTitle} : {code}",
         "lifetimeCode": "Votre code Rerun à vie : {code}",
-        "workspaceInvite": "Vous êtes invité à rejoindre {workspaceName} sur Rerun",
-        "runFailed": "{agentName} a rencontré une erreur",
-        "agentDone": "{agentName} a terminé une tâche",
-        "agentInfo": "{agentName} demande votre attention",
-        "agentInput": "{agentName} a besoin de vous",
+        "workspaceInvite": "Vous êtes invité à rejoindre {workspaceName} sur {brand}",
         "appNotice": "{appName} : action requise",
-        "incidentResolved": "{agentName} fonctionne de nouveau",
-        "budgetExhausted": "Vos crédits Rerun sont épuisés",
-        "onboardingResume": "Votre configuration Rerun n'est pas terminée",
-        "agentRecommendations": "{count, plural, one {# coworker Rerun adapté à {company}} other {# coworkers Rerun adaptés à {company}}}",
+        "budgetExhausted": "{workspace} n'a plus de crédits {brand}",
+        "onboardingResume": "Votre configuration {brand} n'est pas terminée",
+        "agentRecommendations": "{count, plural, one {# coworker {brand} adapté à {company}} other {# coworkers {brand} adaptés à {company}}}",
         "agentIdle": "{agentName} est prêt, mais ne s'est pas encore lancé",
         "teamInvite": "Faites entrer votre équipe dans {workspaceName}",
         "automateAgent": "Vous avez lancé {agentName} à la main {manualRuns, plural, one {# fois} other {# fois}}, planifiez la prochaine exécution",
-        "trialStarted": "Votre essai Rerun de {trialDays} jours est actif",
-        "trialEnding": "{daysLeft, plural, =1 {Votre essai Rerun se termine demain} other {Votre essai Rerun se termine dans # jours}}",
-        "trialFinalNoticeCard": "Votre abonnement Rerun démarre dans 2 heures",
-        "trialFinalNoticeNoCard": "Votre essai Rerun se termine dans 2 heures, ajoutez une carte pour que vos coworkers continuent",
-        "trialEndedPaymentFailed": "Votre premier paiement Rerun a échoué, votre workspace est mis en pause dans 24 heures",
-        "trialEndedNoCard": "Votre essai Rerun est terminé, votre workspace est mis en pause dans 2 heures",
-        "paymentFailed": "Votre paiement Rerun a été refusé, votre workspace est mis en pause dans 24 heures",
-        "subscriptionEnding": "{daysLeft, plural, =1 {Votre abonnement Rerun se termine demain} other {Votre abonnement Rerun se termine dans # jours}}",
-        "archiveExpiring": "{kind, select, sandbox {Votre sandbox Rerun archivée sera supprimée le {date}} other {Votre workspace Rerun en pause sera supprimé le {date}}}",
-        "sandboxIdle": "Votre sandbox Rerun sera archivée le {date} si vous ne l'ouvrez pas",
-        "renewalReminder": "{daysLeft, plural, =1 {Votre abonnement Rerun se renouvelle demain} other {Votre abonnement Rerun se renouvelle dans # jours}}",
-        "creatorPitch": "Vendez les coworkers que vous créez sur Rerun"
+        "trialStarted": "Votre essai {brand} de {trialDays} jours est actif",
+        "trialEnding": "{daysLeft, plural, =1 {Votre essai {brand} se termine demain} other {Votre essai {brand} se termine dans # jours}}",
+        "trialFinalNoticeCard": "Votre abonnement {brand} démarre dans 2 heures",
+        "trialFinalNoticeNoCard": "Votre essai {brand} se termine dans 2 heures, ajoutez une carte pour que vos coworkers continuent",
+        "trialEndedPaymentFailed": "Votre premier paiement {brand} a échoué, votre workspace est mis en pause dans 24 heures",
+        "trialEndedNoCard": "Votre essai {brand} est terminé, votre workspace est mis en pause dans 2 heures",
+        "paymentFailed": "Paiement refusé : votre workspace est mis en pause dans {days, plural, =1 {un jour} other {# jours}}",
+        "subscriptionEnding": "{daysLeft, plural, =1 {Votre abonnement {brand} se termine demain} other {Votre abonnement {brand} se termine dans # jours}}",
+        "archiveExpiring": "{kind, select, sandbox {Votre sandbox {brand} archivée sera supprimée le {date}} other {Votre workspace {brand} en pause sera supprimé le {date}}}",
+        "sandboxIdle": "Votre sandbox {brand} sera archivée le {date} si vous ne l'ouvrez pas",
+        "renewalReminder": "{daysLeft, plural, =1 {Votre abonnement {brand} se renouvelle demain} other {Votre abonnement {brand} se renouvelle dans # jours}}",
+        "creatorPitch": "Vendez les coworkers que vous créez sur Rerun",
+        "organizationCreditOut": "{workspaceName} n'a plus de crédits",
+        "organizationBillingWelcome": "{organization} est prête sur {brand}",
+        "organizationBillingPaymentFailed": "Paiement refusé pour {organization}",
+        "organizationBillingSuspended": "{organization} est suspendue",
+        "organizationBillingDeletion": "{organization} et ses workspaces seront supprimés le {date}",
+        "machineDisk": "{level, select, nearlyFull {Le disque de {workspace} est presque plein} other {Le disque de {workspace} est plein à {percent}}}",
+        "runAlert": "Alerte : {sentence}"
     },
     "reasons": {
         "mine": "Vous avez lancé cette exécution.",
@@ -73,15 +71,16 @@
         "followed": "Vous suivez les tâches planifiées de {agentName}.",
         "allActivity": "Vous recevez toute l'activité de {agentName}.",
         "everything": "Vous recevez toutes les exécutions du workspace.",
-        "workspace": "Ceci concerne votre workspace."
+        "workspace": "Ceci concerne votre workspace.",
+        "mentioned": "Un membre de l'équipe vous a mentionné dans une conversation."
     },
     "signInCode": {
-        "preview": "Votre code Rerun est {code}",
-        "headingSignIn": "Connexion à Rerun",
+        "preview": "Votre code {brand} est {code}",
+        "headingSignIn": "Connexion à {brand}",
         "headingConfirm": "Confirmez votre nouvelle adresse e-mail",
         "bodySignIn": "Saisissez ce code dans l'onglet où vous l'avez demandé, ou utilisez le bouton ci-dessous pour vous connecter tout de suite.",
-        "bodyConfirm": "Saisissez ce code dans les paramètres de votre compte Rerun pour en faire l'adresse e-mail de votre compte.",
-        "button": "Se connecter à Rerun",
+        "bodyConfirm": "Saisissez ce code dans les paramètres de votre compte {brand} pour en faire l'adresse e-mail de votre compte.",
+        "button": "Se connecter à {brand}",
         "footnoteSignIn": "Le code et le bouton expirent dans {minutes, plural, one {# minute} other {# minutes}} et ne servent qu'une fois. Si vous ne les avez pas demandés, vous pouvez ignorer cet e-mail.",
         "footnoteConfirm": "Le code expire dans {minutes, plural, one {# minute} other {# minutes}} et ne sert qu'une fois. Si vous ne l'avez pas demandé, vous pouvez ignorer cet e-mail."
     },
@@ -100,11 +99,11 @@
         "footnote": "Le code fonctionne une fois, sur un seul workspace. Gardez cet email : c'est votre preuve d'achat. Une question ? Répondez à cet email."
     },
     "workspaceInvite": {
-        "preview": "Vous êtes invité à rejoindre {workspaceName} sur Rerun",
+        "preview": "Vous êtes invité à rejoindre {workspaceName} sur {brand}",
         "heading": "Vous êtes invité",
-        "bodyWithInviter": "<strong>{inviter}</strong> vous invite à rejoindre <strong>{workspaceName}</strong> sur Rerun.",
-        "bodyAnonymous": "Vous êtes invité à rejoindre <strong>{workspaceName}</strong> sur Rerun.",
-        "pitch": "Rerun fait tourner votre activité avec des coworkers IA autonomes. Acceptez l'invitation pour commencer à collaborer dans ce workspace.",
+        "bodyWithInviter": "<strong>{inviter}</strong> vous invite à rejoindre <strong>{workspaceName}</strong> sur {brand}.",
+        "bodyAnonymous": "Vous êtes invité à rejoindre <strong>{workspaceName}</strong> sur {brand}.",
+        "pitch": "{brand} fait tourner votre activité avec des coworkers IA autonomes. Acceptez l'invitation pour commencer à collaborer dans ce workspace.",
         "button": "Rejoindre {workspaceName}",
         "footnote": "Cette invitation expire dans 7 jours. Si vous ne l'attendiez pas, vous pouvez ignorer cet e-mail."
     },
@@ -118,55 +117,52 @@
         "fallbackAgent": "Votre coworker"
     },
     "runFailed": {
-        "preview": "{agentName} a rencontré une erreur",
-        "heading": "Échec de l'exécution",
-        "body": "Votre coworker <strong>{agentName}</strong> s'est arrêté sur une erreur."
+        "heading": "{agentName} s'est arrêté sur une erreur",
+        "button": "Voir ce qui a cassé"
     },
     "budgetExhausted": {
-        "preview": "Vos crédits Rerun sont épuisés",
-        "heading": "Crédits Rerun épuisés",
-        "bodyNamed": "Les crédits Rerun de <strong>{workspaceName}</strong> sont épuisés pour ce mois-ci. Les exécutions planifiées et déclenchées sur les modèles Rerun sont en pause jusqu'à leur renouvellement ou jusqu'à ce que vous ajoutiez des crédits.",
-        "bodyUnnamed": "Les crédits Rerun de votre workspace sont épuisés pour ce mois-ci. Les exécutions planifiées et déclenchées sur les modèles Rerun sont en pause jusqu'à leur renouvellement ou jusqu'à ce que vous ajoutiez des crédits.",
-        "ownKeys": "Les coworkers qui utilisent leurs propres clés API continuent de tourner.",
+        "heading": "Vous n'avez plus de crédits {brand}",
+        "body": "Les exécutions planifiées et déclenchées sur les modèles {brand} sont en pause jusqu'au {date}, ou jusqu'à ce que vous ajoutiez des crédits. Les coworkers qui utilisent leurs propres clés API continuent de tourner.",
+        "bodyNoReset": "Les exécutions planifiées et déclenchées sur les modèles {brand} sont en pause jusqu'à ce que vous ajoutiez des crédits. Les coworkers qui utilisent leurs propres clés API continuent de tourner.",
         "button": "Ajouter des crédits"
     },
     "agentNotification": {
-        "done": {
-            "preview": "{agentName} : tâche terminée",
-            "heading": "Tâche terminée",
-            "body": "Votre agent <strong>{agentName}</strong> a terminé une tâche."
-        },
-        "info": {
-            "preview": "{agentName} : demande votre attention",
-            "heading": "Demande votre attention",
-            "body": "Votre agent <strong>{agentName}</strong> souhaite que vous regardiez quelque chose."
-        },
         "question": {
-            "preview": "{agentName} : le coworker a une question",
-            "heading": "Le coworker a une question",
-            "body": "Votre agent <strong>{agentName}</strong> a besoin d'une réponse pour continuer."
+            "heading": "{agentName} a une question",
+            "button": "Répondre"
         },
         "approval": {
-            "preview": "{agentName} : validation requise",
-            "heading": "Validation requise",
-            "body": "Votre agent <strong>{agentName}</strong> attend votre validation."
+            "heading": "{agentName} a besoin de votre accord",
+            "button": "Approuver ou refuser"
         },
         "connector": {
-            "preview": "{agentName} : app à connecter",
-            "heading": "App à connecter",
-            "body": "Votre agent <strong>{agentName}</strong> a besoin que vous connectiez un service."
+            "heading": "{agentName} a besoin de {app}",
+            "headingUnnamed": "{agentName} a besoin d'une app",
+            "button": "Connecter {app}"
         }
     },
-    "incidentResolved": {
-        "preview": "{source} de {agentName} fonctionne de nouveau",
-        "heading": "Tout est rentré dans l'ordre",
-        "body": "{source} de <strong>{agentName}</strong> fonctionne de nouveau. Vous ne recevrez plus d'e-mail à ce sujet, sauf en cas de nouvelle panne.",
-        "sources": {
-            "schedule": "La planification « {slug} »",
-            "anySchedule": "Une tâche planifiée",
-            "trigger": "Le déclencheur « {slug} »",
-            "anyTrigger": "Un déclencheur",
-            "conversation": "Une conversation"
+    "accountSignedOut": {
+        "more": "{count, plural, one {# autre} other {# autres}}",
+        "subscription": {
+            "subject": "{account} est déconnecté : {count, plural, one {# coworker arrêté} other {# coworkers arrêtés}}",
+            "heading": "{account} est déconnecté",
+            "body": "{count, plural, one {{coworkers} de {workspace} reprend dès que vous vous reconnectez.} other {{coworkers} de {workspace} reprennent dès que vous vous reconnectez.}}",
+            "bodyUnnamed": "Les coworkers de {workspace} qui tournent sur {account} reprennent dès que vous vous reconnectez.",
+            "button": "Se connecter à {account}"
+        },
+        "key": {
+            "subject": "{account} a refusé votre clé : {count, plural, one {# coworker arrêté} other {# coworkers arrêtés}}",
+            "heading": "{account} a refusé votre clé",
+            "body": "{count, plural, one {{coworkers} de {workspace} reprend dès que vous la mettez à jour.} other {{coworkers} de {workspace} reprennent dès que vous la mettez à jour.}}",
+            "bodyUnnamed": "Les coworkers de {workspace} qui tournent sur {account} reprennent dès que vous la mettez à jour.",
+            "button": "Mettre à jour la clé"
+        },
+        "app": {
+            "subject": "{account} ne fonctionne plus : {count, plural, one {# coworker ne peut plus l'utiliser} other {# coworkers ne peuvent plus l'utiliser}}",
+            "heading": "{account} ne fonctionne plus",
+            "body": "{count, plural, one {{coworkers} de {workspace} ne peut plus l'utiliser tant que vous ne l'avez pas reconnectée dans le Vault.} other {{coworkers} de {workspace} ne peuvent plus l'utiliser tant que vous ne l'avez pas reconnectée dans le Vault.}}",
+            "bodyUnnamed": "Les coworkers de {workspace} qui utilisent {account} ne peuvent plus le faire tant que vous ne l'avez pas reconnectée dans le Vault.",
+            "button": "Ouvrir le Vault"
         }
     },
     "agentIdle": {
@@ -180,7 +176,7 @@
         "createdDaysAgo": "{count, plural, one {il y a # jour} other {il y a # jours}}"
     },
     "agentRecommendations": {
-        "preview": "{count, plural, one {# coworker Rerun adapté à {company}} other {# coworkers Rerun adaptés à {company}}}",
+        "preview": "{count, plural, one {# coworker {brand} adapté à {company}} other {# coworkers {brand} adaptés à {company}}}",
         "yourCompany": "votre entreprise",
         "heading": "Par où commencer chez {company}",
         "bodyWithSite": "Vous avez indiqué <strong>{domain}</strong> pendant la configuration. D'après le travail récurrent qu'on y voit et les outils que vous utilisez, voici les configurations les plus évidentes pour commencer.",
@@ -201,16 +197,16 @@
         }
     },
     "onboardingResume": {
-        "preview": "Votre configuration Rerun n'est pas terminée",
+        "preview": "Votre configuration {brand} n'est pas terminée",
         "headingNamed": "{firstName}, votre configuration n'est pas terminée",
         "heading": "Votre configuration n'est pas terminée",
         "leftEarly": "Votre workspace est créé, mais vous êtes parti avant la fin de la configuration. Il faut environ une minute : votre site, et les outils que vous utilisez déjà.",
-        "whyItMatters": "Ces deux réponses décident des coworkers que Rerun vous propose. Sans elles, vous avez la liste générique.",
+        "whyItMatters": "Ces deux réponses décident des coworkers que {brand} vous propose. Sans elles, vous avez la liste générique.",
         "button": "Terminer la configuration",
         "footnote": "Les questions réapparaissent d'elles-mêmes quand vous arrivez sur votre workspace."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {Votre sandbox Rerun archivée sera supprimée le {date}} other {Votre workspace Rerun en pause sera supprimé le {date}}}",
+        "preview": "{kind, select, sandbox {Votre sandbox {brand} archivée sera supprimée le {date}} other {Votre workspace {brand} en pause sera supprimé le {date}}}",
         "heading": "{kind, select, sandbox {Votre sandbox archivée sera supprimée le {date}} other {Votre workspace en pause sera supprimé le {date}}}",
         "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong> est archivée depuis le <strong>{pausedOn}</strong>. Ses coworkers et tout ce qu'ils savent sont toujours conservés, et c'est la dernière semaine.} other {<strong>{workspaceName}</strong> est en pause depuis le <strong>{pausedOn}</strong>. Ses coworkers et tout ce qu'ils savent sont toujours conservés, et c'est la dernière semaine.}}",
         "statusUnnamed": "{kind, select, sandbox {Votre workspace est archivé depuis le <strong>{pausedOn}</strong>. Ses coworkers et tout ce qu'ils savent sont toujours conservés, et c'est la dernière semaine.} other {Votre workspace est en pause depuis le <strong>{pausedOn}</strong>. Ses coworkers et tout ce qu'ils savent sont toujours conservés, et c'est la dernière semaine.}}",
@@ -245,30 +241,33 @@
         "footnoteWithoutAgent": "Partez d'un coworker que vous avez déjà, ou créez quelque chose pour la marketplace à partir de zéro."
     },
     "paymentFailed": {
-        "preview": "Votre paiement Rerun a été refusé, votre workspace est mis en pause le {pausedAt}",
         "heading": "Votre paiement a été refusé",
-        "declined": "Le renouvellement de <strong>{workspace}</strong> n'est pas passé le <strong>{date}</strong>. Votre banque vous demande peut-être simplement de le confirmer.",
-        "declinedWithAmount": "Le renouvellement de <strong>{workspace}</strong>, <strong>{amount}</strong>, n'est pas passé le <strong>{date}</strong>. Votre banque vous demande peut-être simplement de le confirmer.",
-        "consequences": "Votre workspace continue de tourner jusqu'au <strong>{pausedAt}</strong>. Ensuite, il est <strong>mis en pause</strong> et vos coworkers s'arrêtent. Rien n'est supprimé : vos coworkers et tout ce qu'ils savent sont conservés jusqu'au <strong>{keptUntil}</strong>. Réglez la facture et rien ne change, avec le même abonnement.",
-        "button": "Régler la facture",
-        "footnote": "Nous réessaierons la carte dans les prochains jours. Si l'une de ces tentatives passe, votre workspace continue, ou est restauré de lui-même s'il était déjà en pause."
+        "renewal": {
+            "bodyWithAmount": "Le renouvellement de {workspace}, {amount}, n'est pas passé. Vos coworkers s'arrêtent le {pausedAt}. Rien n'est supprimé.",
+            "body": "Le renouvellement de {workspace} n'est pas passé. Vos coworkers s'arrêtent le {pausedAt}. Rien n'est supprimé."
+        },
+        "first": {
+            "bodyWithAmount": "Le premier paiement de {workspace}, {amount}, n'est pas passé. Vos coworkers s'arrêtent le {pausedAt}. Rien n'est supprimé.",
+            "body": "Le premier paiement de {workspace} n'est pas passé. Vos coworkers s'arrêtent le {pausedAt}. Rien n'est supprimé."
+        },
+        "button": "Régler la facture"
     },
     "renewalReminder": {
-        "preview": "Votre abonnement Rerun se renouvelle le {date}",
+        "preview": "Votre abonnement {brand} se renouvelle le {date}",
         "heading": "Votre abonnement se renouvelle dans {daysLeft, plural, =1 {un jour} one {# jour} other {# jours}}",
         "body": "Vous nous avez demandé de vous prévenir avant le renouvellement de l'abonnement de <strong>{workspace}</strong>. Il se renouvelle le <strong>{date}</strong>, et la carte enregistrée sera débitée à ce moment-là. D'ici là, vos coworkers continuent de tourner comme avant.",
         "button": "Voir mon abonnement",
         "footnote": "Vous souhaitez résilier ? Faites-le avant le {date} depuis Facturation, dans le menu de votre workspace, et votre carte ne sera plus débitée."
     },
     "sandboxIdle": {
-        "preview": "Votre sandbox Rerun sera archivée le {date} si vous ne l'ouvrez pas",
+        "preview": "Votre sandbox {brand} sera archivée le {date} si vous ne l'ouvrez pas",
         "heading": "Votre sandbox sera archivée le {date}",
-        "unused": "Votre sandbox Rerun n'a pas été ouverte depuis le <strong>{lastActive}</strong>. Une sandbox garde une machine allumée pour vous, alors celle qui reste inutilisée 30 jours est archivée pour la libérer.",
+        "unused": "Votre sandbox {brand} n'a pas été ouverte depuis le <strong>{lastActive}</strong>. Une sandbox garde une machine allumée pour vous, alors celle qui reste inutilisée 30 jours est archivée pour la libérer.",
         "openBefore": "Ouvrez votre sandbox avant le <strong>{date}</strong> et rien ne change. Après cette date, ses coworkers et leurs données sont conservés, mais pour la récupérer il faudra nous demander de la réactiver.",
         "button": "Ouvrir ma sandbox"
     },
     "subscriptionEnding": {
-        "preview": "Votre abonnement Rerun se termine le {date}",
+        "preview": "Votre abonnement {brand} se termine le {date}",
         "heading": "{daysLeft, plural, =1 {Votre abonnement se termine demain} other {Votre abonnement se termine dans # jours}}",
         "cancelled": "L'abonnement de <strong>{workspace}</strong> a été résilié et se termine le <strong>{date}</strong>. À cette date, vos coworkers s'arrêtent et votre workspace est mis en pause.",
         "nothingDeleted": "Rien n'est supprimé. Vos coworkers, leurs mémoires, fichiers et historique sont conservés jusqu'au <strong>{keptUntil}</strong>, et un nouvel abonnement remet tout exactement comme vous l'avez laissé.",
@@ -276,7 +275,7 @@
         "footnote": "Vous avez changé d'avis ? Une réactivation avant le {date} laisse tout tourner, sans rien à restaurer."
     },
     "trialEnded": {
-        "preview": "{reason, select, payment_failed {Votre premier paiement Rerun a échoué, votre workspace est mis en pause le {pausedAt}} other {Votre essai Rerun est terminé, votre workspace est mis en pause le {pausedAt}}}",
+        "preview": "{reason, select, payment_failed {Votre premier paiement {brand} a échoué, votre workspace est mis en pause le {pausedAt}} other {Votre essai {brand} est terminé, votre workspace est mis en pause le {pausedAt}}}",
         "heading": "{reason, select, payment_failed {Votre premier paiement a échoué} other {Votre essai est terminé}}",
         "ended": "{reason, select, payment_failed {L'essai de <strong>{workspace}</strong> s'est terminé le <strong>{date}</strong>, et le premier prélèvement sur votre carte n'est pas passé. Votre banque vous demande peut-être simplement de le confirmer.} other {L'essai de <strong>{workspace}</strong> s'est terminé le <strong>{date}</strong>, et vos coworkers se sont arrêtés.}}",
         "paused": "{reason, select, payment_failed {Votre workspace est <strong>mis en pause le {pausedAt}</strong>. Rien n'est supprimé : vos coworkers et tout ce qu'ils savent sont conservés jusqu'au <strong>{keptUntil}</strong>. Réglez la facture avant la mise en pause pour qu'il continue de tourner, ou abonnez-vous d'ici là et tout revient exactement comme vous l'avez laissé.} other {Votre workspace est <strong>mis en pause le {pausedAt}</strong>. Rien n'est supprimé : vos coworkers et tout ce qu'ils savent sont conservés jusqu'au <strong>{keptUntil}</strong>. Abonnez-vous d'ici là et tout revient exactement comme vous l'avez laissé.}}",
@@ -284,7 +283,7 @@
         "footnote": "Ce n'est pas le bon moment ? Vous pouvez en rester là, rien de plus ne sera prélevé. Votre workspace reste conservé jusqu'au {keptUntil}."
     },
     "trialEnding": {
-        "preview": "Votre essai Rerun se termine le {date}",
+        "preview": "Votre essai {brand} se termine le {date}",
         "heading": "Votre essai se termine dans {daysLeft, plural, =1 {un jour} one {# jour} other {# jours}}",
         "endsOn": "L'essai de <strong>{workspace}</strong> se termine le <strong>{date}</strong>. Ensuite, votre abonnement est facturé chaque mois sur la carte enregistrée. Sans carte enregistrée, vos coworkers s'arrêtent et votre workspace est mis en pause 2 heures après la fin de l'essai.",
         "nothingDeleted": "Rien n'est supprimé : vos coworkers et tout ce qu'ils savent sont conservés jusqu'au {keptUntil}, et un abonnement remet tout exactement comme vous l'avez laissé.",
@@ -292,8 +291,8 @@
         "footnote": "Vous ne comptez pas continuer ? Résiliez avant le {date} depuis Facturation, dans le menu de votre workspace, et rien ne sera prélevé."
     },
     "trialFinalNotice": {
-        "previewCard": "Votre abonnement Rerun démarre le {date}",
-        "previewNoCard": "Ajoutez une carte avant le {date} pour que vos coworkers Rerun continuent",
+        "previewCard": "Votre abonnement {brand} démarre le {date}",
+        "previewNoCard": "Ajoutez une carte avant le {date} pour que vos coworkers {brand} continuent",
         "heading": "Votre essai se termine dans 2 heures",
         "bodyCard": "L'essai de <strong>{workspace}</strong> se termine le <strong>{date}</strong>. Votre abonnement démarre alors, et la carte enregistrée est débitée pour votre premier mois. Vos coworkers continuent de tourner, vous n'avez rien à faire.",
         "noCard": "L'essai de <strong>{workspace}</strong> se termine le <strong>{date}</strong>, et aucune carte n'est enregistrée.",
@@ -303,7 +302,7 @@
         "footnoteCard": "Vous ne comptez pas continuer ? Résiliez avant le {date} depuis Facturation, dans le menu de votre workspace, et votre carte ne sera pas débitée."
     },
     "trialStarted": {
-        "preview": "Votre essai Rerun de {trialDays} jours est actif",
+        "preview": "Votre essai {brand} de {trialDays} jours est actif",
         "heading": "Votre essai est actif",
         "body": "<strong>{workspace}</strong> profite d'un essai gratuit de {trialDays} jours. Vos coworkers tournent, vos planifications se déclenchent, et rien n'est prélevé aujourd'hui.",
         "included": "{coworkers, plural, one {# coworker} other {# coworkers}} et {credits, plural, one {# crédit} other {# crédits}}",
@@ -311,5 +310,54 @@
         "button": "Ouvrir le workspace",
         "footnoteCard": "Votre abonnement démarre de lui-même le {date} : {price} sont prélevés sur la carte que vous avez ajoutée, puis chaque mois. Vous ne comptez pas continuer ? Résiliez avant le {date} depuis Facturation, dans le menu de votre workspace, et rien ne sera prélevé.",
         "footnoteNoCard": "Aucune carte n'est nécessaire pour l'essai. Pour continuer après le {date}, ajoutez-en une depuis Facturation, dans le menu de votre workspace, et votre abonnement démarre à {price}/mois. Sans carte, vos coworkers s'arrêtent et rien n'est prélevé."
+    },
+    "organizationCreditOut": {
+        "preview": "Un de vos workspaces n'a plus de crédits",
+        "heading": "Un workspace n'a plus de crédits",
+        "bodyNamed": "<strong>{workspaceName}</strong> a utilisé les crédits que vous lui avez donnés. Ses exécutions planifiées et déclenchées sont en pause jusqu'à ce que vous en ajoutiez.",
+        "bodyUnnamed": "Un de vos workspaces a utilisé les crédits que vous lui avez donnés. Ses exécutions planifiées et déclenchées sont en pause jusqu'à ce que vous en ajoutiez.",
+        "members": "Ses membres voient qu'il n'a plus de crédits et sont invités à vous contacter.",
+        "button": "Ajouter des crédits"
+    },
+    "organizationBilling": {
+        "welcome": {
+            "heading": "Bienvenue sur {brand}, {organization}",
+            "body": "Votre organisation est ouverte, avec de la place pour {count, plural, one {# workspace client} other {# workspaces clients}}. Ajoutez votre logo et votre couleur, connectez votre domaine, invitez votre équipe, puis ouvrez votre premier client.",
+            "button": "Ouvrir votre console"
+        },
+        "paymentFailed": {
+            "heading": "Votre paiement a été refusé",
+            "bodyWithAmount": "Nous n’avons pas pu prélever {amount} pour {organization}. Nous réessaierons dans les jours qui viennent : réglez la facture ou changez de carte pour que vos workspaces clients continuent de tourner.",
+            "body": "Nous n’avons pas pu prélever l’abonnement de {organization}. Nous réessaierons dans les jours qui viennent : réglez la facture ou changez de carte pour que vos workspaces clients continuent de tourner.",
+            "button": "Régler la facture"
+        },
+        "suspended": {
+            "heading": "{organization} est suspendue",
+            "body": "Votre abonnement est terminé : vos workspaces clients sont arrêtés et leurs machines archivées. Réabonnez-vous avant le {date} pour tout retrouver. Passé ce jour, l’organisation, ses workspaces et leurs archives sont supprimés.",
+            "button": "Se réabonner"
+        },
+        "deletion": {
+            "heading": "{organization} sera supprimée le {date}",
+            "body": "Votre abonnement est terminé et vos workspaces clients sont archivés. Le {date}, l’organisation, ses workspaces et leurs archives seront supprimés définitivement. Réabonnez-vous avant pour les conserver.",
+            "button": "Se réabonner"
+        }
+    },
+    "machineDisk": {
+        "filling": {
+            "heading": "Le disque de votre machine est plein à {percent}",
+            "canAdd": "{used} Go utilisés sur {total}. Ajoutez {gb} Go pour {price} par mois avant qu’il soit plein : le disque grandit tout de suite, rien ne redémarre.",
+            "cannotAdd": "{used} Go utilisés sur {total}. Supprimez les fichiers dont vos coworkers n’ont plus besoin avant qu’il soit plein."
+        },
+        "nearlyFull": {
+            "heading": "Le disque de votre machine est presque plein",
+            "canAdd": "{used} Go utilisés sur {total}. Une fois plein, vos coworkers ne pourront plus enregistrer leur travail. Ajoutez {gb} Go pour {price} par mois : le disque grandit tout de suite, rien ne redémarre.",
+            "cannotAdd": "{used} Go utilisés sur {total}. Une fois plein, vos coworkers ne pourront plus enregistrer leur travail. Supprimez les fichiers dont ils n’ont plus besoin."
+        },
+        "addStorage": "Ajouter du stockage"
+    },
+    "runAlert": {
+        "body": "Vous avez créé cette alerte dans Notifications, Alertes. Modifiez-la ou désactivez-la à cet endroit.",
+        "openRuns": "Voir les exécutions",
+        "openRequests": "Voir ce qui attend"
     }
 }

@@ -1,0 +1,264 @@
+{
+    "toast": {
+        "close": "Bildirimi kapat",
+        "openConversation": "Sohbeti aç",
+        "coworker": "Coworker",
+        "scheduledTask": "{name} · Zamanlanmış görev"
+    },
+    "inbox": {
+        "unknownCoworker": "Coworker",
+        "detail": {
+            "close": "Kapat",
+            "back": "Geri",
+            "seeAll": "Tümünü gör",
+            "seeAllCount": "Tümünü gör ({count})",
+            "markRead": "Okundu işaretle",
+            "notInList": "Bu güncelleme henüz listenizde değil",
+            "openConversation": "Sohbeti aç",
+            "noCoworker": "Bu güncelleme bir coworker'a bağlı değil",
+            "status": {
+                "error": "Hata",
+                "awaiting_question": "Soru",
+                "awaiting_approval": "Onay",
+                "awaiting_ack": "Okunmamış",
+                "done": "Tamamlandı",
+                "waiting_human": "Bekliyor"
+            }
+        },
+        "peek": {
+            "close": "Kapat",
+            "back": "Geri",
+            "openConversation": "Sohbeti aç",
+            "showMore": "Daha fazla göster",
+            "showLess": "Daha az göster",
+            "sent": "Gönderildi: {agent}",
+            "stale": "Bu zaten yanıtlandı.",
+            "openToAnswer": "Yanıtlamak için sohbeti açın.",
+            "answeredInConversation": "Bu istek sohbette yanıtlanır.",
+            "busy": "{agent} hâlâ çalışıyor. Birazdan tekrar deneyin.",
+            "failed": "Yanıtınız iletilemedi. Tekrar deneyin."
+        },
+        "quickReply": {
+            "start": "Hızlı yanıt",
+            "title": "Sizi bekliyor",
+            "progress": "{position} / {total}",
+            "progressLabel": "İstek {position} / {total}",
+            "skip": "Atla",
+            "waitingInConversation": "{agent} sohbette sizi bekliyor.",
+            "allCaughtUp": "Bekleyen bir şey yok",
+            "passDone": "Tur tamamlandı",
+            "summary": "{which, select, both {{answered, plural, one {# yanıtlandı} other {# yanıtlandı}} · {skipped, plural, one {# atlandı} other {# atlandı}}} answered {{answered, plural, one {# yanıtlandı} other {# yanıtlandı}}} skipped {{skipped, plural, one {# atlandı} other {# atlandı}}} other {}}",
+            "stillWaiting": "Hâlâ sizi bekliyor",
+            "backToInbox": "Gelen kutusuna dön",
+            "goThroughSkipped": "Atlananları gözden geçir"
+        },
+        "markAll": {
+            "label": "Bildirimleri okundu işaretle",
+            "markRead": "{count, plural, one {# bildirimi okundu işaretle} other {# bildirimi okundu işaretle}}",
+            "nothingToMark": "İşaretlenecek bildirim yok",
+            "clearAll": "{count, plural, one {# istek dahil tümünü temizle} other {# istek dahil tümünü temizle}}",
+            "confirmTitle": "Tüm bildirimler temizlensin mi?",
+            "confirmDescription": "{count, plural, one {Bekleyen # istek yanıtlanmadan gelen kutusundan kalkar ve coworker'ınız yanıtı beklemeye devam eder.} other {Bekleyen # istek yanıtlanmadan gelen kutusundan kalkar ve coworker'larınız yanıtı beklemeye devam eder.}}",
+            "confirm": "Tümünü temizle"
+        },
+        "rowMenu": {
+            "options": "Bildirim seçenekleri",
+            "undo": "Geri al",
+            "unfollow": "Zamanlanmış görevlerini takip etmeyi bırak",
+            "unfollowed": "{name} adlı coworker'ın zamanlanmış görevlerini artık takip etmiyorsunuz.",
+            "mute": "Sessize al: {name}",
+            "muted": "{name} sessize alındı.",
+            "settings": "Bildirim ayarları"
+        },
+        "untitledSession": "Adsız oturum",
+        "reasons": {
+            "mine": "Bu çalıştırmayı siz başlattınız",
+            "participant": "Bu sohbette yer alıyorsunuz",
+            "followed": "{agentName} adlı coworker'ın zamanlanmış görevlerini takip ediyorsunuz",
+            "allActivity": "{agentName} adlı coworker'ın tüm etkinliğini alıyorsunuz",
+            "everything": "Çalışma alanındaki her çalıştırmayı alıyorsunuz",
+            "workspace": "Bu, çalışma alanınızla ilgili",
+            "mentioned": "Sizden bahsedildi"
+        },
+        "mention": {
+            "title": "{name} sizden bahsetti",
+            "body": "{agent} içinde · {message}"
+        }
+    },
+    "settings": {
+        "scopeTitle": "Bildirim almak istediklerim",
+        "recommended": "Önerilen",
+        "notificationsFor": "Bildirimler: {name}",
+        "scopes": {
+            "everything": {
+                "label": "Her şey",
+                "detail": "Kim başlatırsa başlatsın, çalışma alanındaki her çalıştırma."
+            },
+            "mine": {
+                "label": "Çalıştırmalarım ve takip ettiklerim",
+                "detail": "Başlattığım çalıştırmalar, yer aldığım sohbetler, takip ettiğim coworker'lar."
+            },
+            "needed": {
+                "label": "Yalnızca bana ihtiyaç olduğunda",
+                "detail": "Çalıştırmalarımdaki sorular, onaylar ve hatalar, ayrıca bahsedilmeler. Biten bir çalıştırma bildirim göndermez."
+            },
+            "nothing": {
+                "label": "Hiçbir şey",
+                "detail": "Gelen kutusunu kendim kontrol ederim."
+            }
+        },
+        "modes": {
+            "default": {
+                "label": "Varsayılan",
+                "yourSetting": "Ayarınız: “{scope}”."
+            },
+            "everything": {
+                "label": "Tüm etkinlik",
+                "hint": "Kim başlatırsa başlatsın, her çalıştırma."
+            },
+            "muted": {
+                "label": "Sessiz",
+                "hint": "Hiçbir şey. Pano yine de gösterir."
+            }
+        },
+        "bell": {
+            "title": "Bildirimler: {name}",
+            "follow": "Zamanlanmış görevlerini takip et",
+            "noSchedule": "{name} için henüz zamanlanmış görev yok",
+            "nothingScheduled": "Henüz zamanlanmış bir şey yok.",
+            "scheduled": "{count} zamanlanmış görev, size kendi çalıştırmalarınız gibi ulaşır.",
+            "allSettings": "Tüm bildirim ayarları"
+        },
+        "perCoworker": {
+            "title": "Coworker bazında",
+            "detail": "Her coworker'daki zil simgesinden de ayarlanabilir.",
+            "add": "Ekle",
+            "allListed": "Tüm coworker'lar zaten listede",
+            "empty": "Her coworker yukarıdaki kurala uyar.",
+            "following": "Zamanlanmış görevleri takip ediliyor",
+            "alreadyDefault": "{name} zaten ayarınızı kullanıyor",
+            "reset": "Sıfırla: {name}"
+        },
+        "channels": {
+            "title": "Nasıl",
+            "toast": {
+                "label": "Uygulama içi bildirim",
+                "description": "{brand} açıkken gelen kutunuzun üstünde belirir."
+            },
+            "sound": {
+                "label": "Ses",
+                "description": "Yalnızca bir coworker'ın size ihtiyacı olduğunda veya bir şey bozulduğunda.",
+                "play": "Bildirim sesini çal"
+            },
+            "email": {
+                "label": "E-posta",
+                "description": "Siz uzaktayken size ihtiyaç olduğunda. Her olay için bir e-posta, günde en fazla 3."
+            }
+        },
+        "accountEmails": {
+            "title": "Hesap e-postaları",
+            "billing": {
+                "label": "Deneme ve faturalandırma",
+                "description": "Deneme hatırlatmaları, fatura bildirimleri ve bir yapay zeka hesabı ya da kredileriniz coworker'larınızı durdurduğunda uyarılar."
+            },
+            "product": {
+                "label": "Ürün güncellemeleri",
+                "description": "Yeni özellikler, ipuçları ve ara sıra ürün haberleri."
+            }
+        },
+        "saveFailed": "Bildirim ayarlarınız kaydedilemedi",
+        "networkError": "Ağ hatası",
+        "alerts": {
+            "title": "Şu durumda beni uyar",
+            "detail": "Görebildiğiniz çalıştırmalar üzerinden sayılır.",
+            "kinds": {
+                "failures": {
+                    "label": "Çalıştırmalar başarısız oluyor"
+                },
+                "routine": {
+                    "label": "Bir rutin başarılı olmuyor"
+                },
+                "approvals": {
+                    "label": "Onaylar bekliyor"
+                }
+            },
+            "windowNames": {
+                "1": "1 saat",
+                "24": "24 saat",
+                "168": "7 gün"
+            },
+            "summary": {
+                "failures": "<b>{window}</b> içinde <b>{count, plural, one {# çalıştırma başarısız oluyor} other {# çalıştırma başarısız oluyor}}</b>, <b>{scope}</b> için",
+                "routine": "<b>{count, plural, one {Bir rutin başarısız oluyor} other {Bir rutin art arda # kez başarısız oluyor}}</b>, <b>{scope}</b> için",
+                "approvals": "Bir onay şu süreden uzun bekliyor: <b>{wait}</b>, <b>{scope}</b> için"
+            },
+            "scope": {
+                "every": "Her coworker",
+                "inSentence": "her coworker",
+                "many": "{count, plural, one {# coworker} other {# coworker}}"
+            },
+            "channel": {
+                "app": "Uygulamada",
+                "email": "Uygulama ve e-posta",
+                "appInSentence": "uygulamada",
+                "emailInSentence": "uygulamada ve e-postayla"
+            },
+            "estimate": "{count, plural, =0 {Son 7 günde tetiklenmezdi.} one {Son 7 günde bir kez tetiklenirdi.} other {Son 7 günde # kez tetiklenirdi.}}",
+            "rules": {
+                "add": "Yeni uyarı",
+                "toggle": "Bu uyarıyı aç veya kapat",
+                "fired": "{count, plural, =0 {Bu hafta sessiz} one {Bu hafta bir kez tetiklendi} other {Bu hafta # kez tetiklendi}}",
+                "startTitle": "Birinden başlayın",
+                "startDetail": "Birini seçin, sonra ayarlayın.",
+                "use": "Bu uyarıyı kullan",
+                "limit": "En fazla {max} uyarı ayarlayabilirsiniz. Yenisini eklemek için birini silin."
+            },
+            "values": {
+                "failures": "{count, plural, one {# çalıştırma} other {# çalıştırma}}",
+                "routine": "{count, plural, one {bir rutin başarısız olduğunda} other {bir rutin art arda # kez başarısız olduğunda}}",
+                "approvals": "{count, plural, =24 {1 gün} =48 {2 gün} one {# saat} other {# saat}}"
+            },
+            "sentence": {
+                "failures": "Bana haber verin: <windowToken></windowToken> içinde <countToken></countToken> {count, plural, one {başarısız olduğunda} other {başarısız olduğunda}}, <scopeToken></scopeToken> için, <channelToken></channelToken>.",
+                "routine": "Bana haber verin: <countToken></countToken>, <scopeToken></scopeToken> için, <channelToken></channelToken>.",
+                "approvals": "Bana haber verin: bir onay <countToken></countToken> geçtikten sonra hâlâ beklediğinde, <scopeToken></scopeToken> için, <channelToken></channelToken>."
+            },
+            "editor": {
+                "description": "Siz değiştirdikçe kaydedilir.",
+                "back": "Uyarılar",
+                "delete": "Uyarıyı sil",
+                "confirmTitle": "Bu uyarı silinsin mi?",
+                "confirmDescription": "Bu olduğunda artık haberdar edilmeyeceksiniz."
+            },
+            "loadFailed": "Uyarılarınız yüklenemedi.",
+            "retry": "Yeniden dene"
+        }
+    },
+    "emailPreferences": {
+        "coworkerTitle": "Coworker bildirimleri",
+        "email": {
+            "label": "E-posta",
+            "description": "Siz uzaktayken bir coworker'ın size ihtiyacı olduğunda veya bir sorun çıktığında. Her olay için bir e-posta, günde en fazla 3."
+        },
+        "saveFailed": "Tercihler kaydedilemedi",
+        "saving": "Kaydediliyor…",
+        "saved": "Tüm değişiklikler kaydedildi"
+    },
+    "notices": {
+        "slotsPaused": "Planınızda artık {slots, plural, one {# {provider} yeri} other {# {provider} yeri}} var, bu yüzden {paused, plural, one {# bağlı hesap} other {# bağlı hesap}} duraklatıldı. Geri getirmek için Faturalandırma bölümünden bir yer ekleyin.",
+        "workspaceBack": "Çalışma alanınız geri geldi. Coworker'larınızın yeniden kullanabilmesi için {provider} hesabınızı Ayarlar → Uygulamalar bölümünden yeniden bağlayın.",
+        "trialEndsSoon": "Ücretsiz {provider} yeriniz {endsAt, date, long} tarihinde sona eriyor. Ardından planınızda ücretli bir yere dönüşür. Saklamak istemiyorsanız hesabın bağlantısını o tarihten önce Ayarlar → Uygulamalar bölümünden kesin.",
+        "trialEndedPlanInactive": "Planınız aktif değilken ücretsiz {provider} yeriniz sona erdi, bu yüzden {account, select, none {hesap} other {{account}}} duraklatıldı. Saklamak için bir hafta içinde Faturalandırma bölümünden bir yer ekleyin, aksi takdirde bağlantı kesilecek.",
+        "trialEndedDeclined": "Ücretsiz {provider} yeriniz sona erdi ve kart reddedildi, bu yüzden {account, select, none {hesap} other {{account}}} duraklatıldı. Saklamak için bir hafta içinde Faturalandırma bölümünden bir yer ekleyin, aksi takdirde bağlantı kesilecek.",
+        "rateLimited": "{provider}, {account, select, none {hesaplarınızdan birinin} other {{account} hesabının}} yavaşlamasını istedi. Hesabınız güvende kalsın diye coworker'larınız onu 24 saat kullanmayacak.",
+        "signedOut": "{provider}, {account, select, none {hesaplarınızdan birinin} other {{account} hesabının}} oturumunu kapattı. Coworker'larınızın yeniden kullanabilmesi için Ayarlar → Uygulamalar bölümünden yeniden bağlayın.",
+        "budgetExhausted": "Bu ayki {brand} kredileriniz tükendi. {brand} modelleriyle zamanlanmış ve tetiklenmiş çalıştırmalar duraklatıldı; krediler sıfırlanana veya siz kredi ekleyene kadar coworker'lar potansiyel müşteri, SEO veya sosyal medya verisi satın alamaz.",
+        "rerunCreditNotIncluded": "Planınız {brand} kredisi içermiyor, bu yüzden coworker'lar {brand} modelleriyle çalışamaz ve potansiyel müşteri, SEO veya sosyal medya verisi satın alamaz. Onları Yapay zeka sağlayıcıları bölümünde kendi yapay zekanızla çalıştırın ya da {brand} kredisi satın alın.",
+        "managedCreditOut": "Bu çalışma alanının kredisi bitti. Daha fazlası için {manager} ile iletişime geçin: o zamana kadar zamanlanmış ve tetiklenmiş çalıştırmalar durdurulur, coworker'lar lead, SEO veya sosyal veri satın alamaz.",
+        "managedCreditNotGiven": "{manager} bu çalışma alanına kredi vermedi, bu yüzden coworker'lar {manager} modelleriyle çalışamaz ve potansiyel müşteri, SEO veya sosyal medya verisi satın alamaz. Onları Yapay zeka sağlayıcıları bölümünde kendi yapay zekanızla çalıştırın.",
+        "vaultLost": "{app} çalışmayı durdurdu. Coworker'larınızın yeniden kullanabilmesi için Vault'ta yeniden bağlayın.",
+        "runAlertFailures": "Son {hours, select, 1 {1 saatte} 24 {24 saatte} other {7 günde}} {count, plural, one {# çalıştırma} other {# çalıştırma}} başarısız oldu{agent, select, none {} other {, {agent} üzerinde}}.",
+        "runAlertRoutine": "{count, plural, one {{routine}, {agent} üzerinde başarısız oldu.} other {{routine}, {agent} üzerinde art arda # kez başarısız oldu.}}",
+        "runAlertApprovals": "{count, plural, one {Bir istek} other {# istek}} {hours, plural, =24 {1 gün} =48 {2 gün} one {# saat} other {# saat}} geçtikten sonra hâlâ bekliyor{agent, select, none {} other {, {agent} üzerinde}}."
+    }
+}

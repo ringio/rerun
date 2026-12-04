@@ -9,6 +9,8 @@ import { ChipPage, type ChatTab } from '@/components/chat/ChatHeader'
 import { Composer } from '@/components/chat/Composer'
 import { ConversationSkeleton } from '@/components/chat/ConversationSkeleton'
 import { ModelChip, RoundButton } from '@/components/chat/ComposerControls'
+import { GlassCheck } from '@/components/ui/GlassCheck'
+import { confirmModelChange } from '@/data/model-confirmation'
 import { RunStatus } from '@/components/chat/RunStatus'
 import type { VoiceMessageError, VoiceSender } from '@/components/chat/useVoiceMessage'
 import { VoiceUserMessage } from '@/components/chat/VoiceUserMessage'
@@ -58,10 +60,14 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Home, 5 pinned, dark', href: '/lab-home?pins=5&scheme=dark' },
     { label: 'Home, 9 pinned', href: '/lab-home?pins=9' },
     { label: 'Home, nothing pinned', href: '/lab-home?pins=0' },
+    { label: 'Machine banner', href: '/lab-machine' },
+    { label: 'Machine banner, dark', href: '/lab-machine?scheme=dark' },
     { label: 'Rerun, last conversation', href: '/chat/last' },
     { label: 'Rerun, new conversation', href: '/chat/new' },
     { label: 'New coworker', href: '/new-coworker' },
     { label: 'Notifications', href: '/inbox' },
+    { label: 'Widgets', href: '/lab-widgets' },
+    { label: 'Push buttons', href: '/lab-push-actions' },
     { label: 'Sign-in sheet', href: '/lab-sign-in' },
     { label: 'Coworker screen in the chat', href: '/lab-screen' },
     { label: 'Coworker screen in the chat, dark', href: '/lab-screen?scheme=dark' },
@@ -69,15 +75,11 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Onboarding, line of work', href: '/lab-onboarding?step=industry' },
     { label: 'Onboarding, role', href: '/lab-onboarding?step=role' },
     { label: 'Onboarding, first name', href: '/lab-onboarding?step=name' },
-    { label: 'Onboarding, starter team', href: '/lab-onboarding?step=pack' },
-    { label: 'Onboarding, question', href: '/lab-onboarding?step=choice' },
-    { label: 'Onboarding, either', href: '/lab-onboarding?step=either' },
-    { label: 'Onboarding, plan', href: '/lab-onboarding?step=plan' },
-    { label: 'Onboarding, starting', href: '/lab-onboarding?step=trial' },
+    { label: 'Onboarding, starting', href: '/lab-onboarding?step=starting' },
     { label: 'Onboarding, start failed', href: '/lab-onboarding?step=failed' },
-    { label: 'Onboarding, building', href: '/lab-onboarding?step=building' },
-    { label: 'Onboarding, built', href: '/lab-onboarding?step=built' },
+    { label: 'Onboarding, cannot start here', href: '/lab-onboarding?step=blocked' },
     { label: 'Onboarding, waitlist', href: '/lab-onboarding?step=waitlist' },
+    { label: 'In-app browser', href: '/lab-browser' },
     { label: 'AI consent', href: '/lab-consent' },
     { label: 'AI consent, dark', href: '/lab-consent?scheme=dark' },
     { label: 'Markdown, text', href: '/lab-markdown?part=1' },
@@ -86,6 +88,8 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Steps, folded', href: '/lab-markdown?part=steps' },
     { label: 'Steps, running', href: '/lab-markdown?part=running' },
     { label: 'Tool steps', href: '/lab-steps' },
+    { label: 'Published link card', href: '/lab-published' },
+    { label: 'Published link card, dark', href: '/lab-published?scheme=dark' },
     { label: 'Tool steps, dark', href: '/lab-steps?scheme=dark' },
     { label: 'Paid data sources', href: '/lab-steps?scenario=paid' },
     { label: 'Cards: sub-runs, apps, compaction', href: '/lab-markdown?part=cards' },
@@ -106,6 +110,7 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Rerun chat, empty', href: '/lab-chat?coworker=foreman&tabs=0' },
     { label: 'Rerun chat, streaming', href: '/lab-chat?coworker=foreman&tabs=1&state=streaming' },
     { label: 'Rerun chat, loading', href: '/lab-chat?coworker=foreman&tabs=1&state=loading' },
+    { label: 'Perf, 200 messages', href: '/lab-perf' },
     { label: 'Chat, 1 tab', href: '/lab-chat?tabs=1' },
     { label: 'Chat, 3 tabs, first active', href: '/lab-chat?tabs=3&active=0' },
     { label: 'Chat, 6 tabs, middle active', href: '/lab-chat?tabs=6&active=3' },
@@ -113,6 +118,8 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Chat, streaming', href: '/lab-chat?tabs=3&active=1&state=streaming' },
     { label: 'Chat, loading', href: '/lab-chat?tabs=3&active=1&state=loading' },
     { label: 'Chat, approval', href: '/lab-chat?tabs=3&active=1&state=approval' },
+    { label: 'Reply by quoting', href: '/lab-quote' },
+    { label: 'Reply by quoting, dark', href: '/lab-quote?scheme=dark' },
     { label: 'Threads, General', href: '/lab-threads' },
     { label: 'Threads, General, dark', href: '/lab-threads?scheme=dark' },
     { label: 'Threads, General with no message yet', href: '/lab-threads?general=empty' },
@@ -134,6 +141,8 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'Coworker details, switched off', href: '/lab-coworker?state=off' },
     { label: 'Coworker details, muted', href: '/lab-coworker?state=muted' },
     { label: 'Coworker details, use only', href: '/lab-coworker?state=use' },
+    { label: 'Coworker details, in error', href: '/lab-coworker?state=error' },
+    { label: 'Coworker details, plan limit', href: '/lab-coworker?state=limit' },
     { label: 'Coworker files', href: '/lab-coworker?screen=files' },
     { label: 'Coworker files, partial', href: '/lab-coworker?screen=files&state=to-connect' },
     { label: 'Coworker files, none', href: '/lab-coworker?screen=files&state=empty' },
@@ -165,6 +174,8 @@ const SCREENS: { label: string; href: Href }[] = [
     { label: 'AI providers, member', href: '/lab-providers?state=full&role=member' },
     { label: 'AI providers, member, to reconnect', href: '/lab-providers?state=reconnect&role=member' },
     { label: 'AI providers, member, Rerun only', href: '/lab-providers?state=rerun-only&role=member' },
+    { label: 'Model sheet, reasoning effort', href: '/lab-providers?screen=model' },
+    { label: 'Model sheet, member', href: '/lab-providers?screen=model&role=member' },
     { label: 'Add a provider', href: '/lab-providers?screen=add' },
     { label: 'Claude, start', href: '/lab-providers?screen=claude' },
     { label: 'Claude, code pasted', href: '/lab-providers?screen=claude&state=waiting' },
@@ -293,6 +304,13 @@ function Pieces({ scheme }: { scheme: ColorScheme }) {
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg }}>
                     <ModelChip model={findModel('claude-opus-5-5')} onPress={noop} />
+                </View>
+                {/* RER-624: tap the chip to replay the confirmation of a saved model. */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg }}>
+                    <ModelChip model={findModel('claude-opus-5-5')} onPress={() => confirmModelChange('lab-model')} confirmation={{ agentId: 'lab-model', name: 'Ava' }} />
+                    {[15, 24, 48].map(size => (
+                        <GlassCheck key={size} size={size} />
+                    ))}
                 </View>
             </View>
         </ThemeScope>

@@ -1,5 +1,7 @@
 'use client'
 
+import { useBrand } from '@/components/brand/BrandProvider'
+import { exampleEmailDomain, isWhiteLabel } from '@rerun/contracts'
 import { DialogHeaderBar } from '@/components/dialogs/DialogHeaderBar'
 import type { WorkspaceInviteRow, WorkspaceMember } from '@/app/api/_actions/members.actions'
 import type { MemberAccessView, MemberBoxAccess } from '@/app/api/_actions/space-access.actions'
@@ -8,6 +10,7 @@ import type { BoxScope } from '@/app/api/_auth/box-scope'
 import { OPTION_LIST_CLASS, OptionWithDescription } from '@/components/dialogs/AccessLevelOption'
 import { CopyLine } from '@/components/dialogs/CopyLine'
 import { MemberBoxesView } from '@/components/dialogs/MemberBoxesView'
+import { asIs, personLabel, useBoxAccessCopy } from '@/components/dialogs/access-person'
 import { WorkspaceInviteRowView, WorkspaceMemberRow } from '@/components/dialogs/WorkspaceMemberRow'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -17,9 +20,11 @@ import { PanelSteps } from '@/components/ui/panel-steps'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SkeletonList } from '@/components/ui/skeleton'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import type { AuthorProfile } from '@/lib/chat/message-author'
 import { Loader2Icon, UsersIcon } from '@/lib/icons'
 import type { WorkspaceRole } from '@/supabase/session/SessionProvider'
+import { CardAvatar } from '@rerun/ui/chat'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 
@@ -54,11 +59,24 @@ export type WorkspaceMembersViewProps = {
 
 export function WorkspaceMembersView(props: WorkspaceMembersViewProps) {
     const t = useTranslations('dialogs.members')
+    const managed = isWhiteLabel(useBrand())
+    const copy = useBoxAccessCopy()
     const { opened, currentRole, busy, profileOf, onCloseMember, onScopeChange, onBoxLevelChange, onRestrictBox } = props
+    const openedProfile = opened ? profileOf(opened.member.userId) : null
+    const openedName = opened ? personLabel(openedProfile, opened.member.email, copy.teammate).title : ''
+    const header = opened
+        ? {
+              icon: <CardAvatar src={openedProfile?.photo} fileUrl={asIs} name={openedName} className="size-10" />,
+              title: t('boxes.title', { person: openedName }),
+              description: opened.member.email ?? undefined,
+              onBack: onCloseMember,
+              backLabel: t('title'),
+          }
+        : { icon: UsersIcon, title: t('title'), description: managed ? t('descriptionManaged') : t('description') }
 
     return (
         <>
-            <DialogHeaderBar icon={UsersIcon} title={t('title')} description={t('description')} />
+            <DialogHeaderBar {...header} page={{ key: opened ? opened.member.userId : 'list', depth: opened ? 1 : 0 }} />
 
             <PanelSteps stepKey={opened ? opened.member.userId : 'list'} depth={opened ? 1 : 0}>
                 {opened ? (
@@ -68,7 +86,6 @@ export function WorkspaceMembersView(props: WorkspaceMembersViewProps) {
                         access={opened.access}
                         viewerIsAdmin={currentRole === 'admin'}
                         busy={busy}
-                        onBack={onCloseMember}
                         onScopeChange={scope => onScopeChange(opened.member, scope)}
                         onLevelChange={(box, level) => onBoxLevelChange(opened.member, box, level)}
                         onRestrict={box => onRestrictBox(opened.member, box)}
@@ -83,9 +100,11 @@ export function WorkspaceMembersView(props: WorkspaceMembersViewProps) {
 
 function MembersList({ loading, members, invites, currentUserId, currentRole, maxSeats, inviteLink, busy, profileOf, onInvite, onRoleChange, onRemove, onRevoke, onOpenMember }: WorkspaceMembersViewProps) {
     const t = useTranslations('dialogs.members')
+    const exampleDomain = exampleEmailDomain(useBrand())
     const [draft, setDraft] = useState('')
     const [boxScope, setBoxScope] = useState<BoxScope>('all')
     const [inviting, setInviting] = useState(false)
+    const inviteMembers = useWorkspaceFeature('inviteMembers')
 
     const isAdmin = currentRole === 'admin'
     const adminCount = members.filter(m => m.role === 'admin').length
@@ -129,53 +148,55 @@ function MembersList({ loading, members, invites, currentUserId, currentRole, ma
                 </PanelScroller>
             )}
 
-            <div className="space-y-2 border-t p-4">
-                {inviteLink && (
-                    <div className="space-y-1.5">
-                        <p className="text-xs text-muted-foreground">{t('invite.linkHint', { email: inviteLink.email })}</p>
-                        <CopyLine value={inviteLink.url} label={t('invite.copyLink')} />
+            {inviteMembers && (
+                <div className="space-y-2 border-t p-4">
+                    {inviteLink && (
+                        <div className="space-y-1.5">
+                            <p className="text-xs text-muted-foreground">{t('invite.linkHint', { email: inviteLink.email })}</p>
+                            <CopyLine value={inviteLink.url} label={t('invite.copyLink')} />
+                        </div>
+                    )}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                        <div className="min-w-0 flex-1">
+                            <Input
+                                label={t('invite.emailLabel')}
+                                type="email"
+                                placeholder={t('invite.emailPlaceholder', { domain: exampleDomain })}
+                                value={draft}
+                                disabled={!loading && !isAdmin}
+                                onChange={e => setDraft(e.target.value)}
+                                onKeyDown={e => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        invite()
+                                    }
+                                }}
+                            />
+                        </div>
+                        <Field label={t('invite.boxes')} htmlFor="invite-box-scope" className="sm:w-44">
+                            <Select value={boxScope} onValueChange={value => setBoxScope(value as BoxScope)} disabled={!loading && !isAdmin}>
+                                <SelectTrigger id="invite-box-scope" className="w-full">
+                                    <SelectValue>{t(`scope.${boxScope}.label`)}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent position="popper" align="end" className={OPTION_LIST_CLASS}>
+                                    <SelectItem value="all">
+                                        <OptionWithDescription label={t('scope.all.label')} description={t('scope.all.description')} />
+                                    </SelectItem>
+                                    <SelectItem value="assigned">
+                                        <OptionWithDescription label={t('scope.assigned.label')} description={t('scope.assigned.description')} />
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <TooltipDisabledReason reason={inviteDisabledReason} className="max-sm:w-full">
+                            <Button className="max-sm:w-full" onClick={invite} disabled={!!inviteDisabledReason || loading || !EMAIL_RE.test(email) || inviting}>
+                                {inviting && <Loader2Icon className="animate-spin" />}
+                                {t('invite.submit')}
+                            </Button>
+                        </TooltipDisabledReason>
                     </div>
-                )}
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <div className="min-w-0 flex-1">
-                        <Input
-                            label={t('invite.emailLabel')}
-                            type="email"
-                            placeholder={t('invite.emailPlaceholder')}
-                            value={draft}
-                            disabled={!loading && !isAdmin}
-                            onChange={e => setDraft(e.target.value)}
-                            onKeyDown={e => {
-                                if (e.key === 'Enter') {
-                                    e.preventDefault()
-                                    invite()
-                                }
-                            }}
-                        />
-                    </div>
-                    <Field label={t('invite.boxes')} htmlFor="invite-box-scope" className="sm:w-44">
-                        <Select value={boxScope} onValueChange={value => setBoxScope(value as BoxScope)} disabled={!loading && !isAdmin}>
-                            <SelectTrigger id="invite-box-scope" className="w-full">
-                                <SelectValue>{t(`scope.${boxScope}.label`)}</SelectValue>
-                            </SelectTrigger>
-                            <SelectContent position="popper" align="end" className={OPTION_LIST_CLASS}>
-                                <SelectItem value="all">
-                                    <OptionWithDescription label={t('scope.all.label')} description={t('scope.all.description')} />
-                                </SelectItem>
-                                <SelectItem value="assigned">
-                                    <OptionWithDescription label={t('scope.assigned.label')} description={t('scope.assigned.description')} />
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </Field>
-                    <TooltipDisabledReason reason={inviteDisabledReason} className="max-sm:w-full">
-                        <Button className="max-sm:w-full" onClick={invite} disabled={!!inviteDisabledReason || loading || !EMAIL_RE.test(email) || inviting}>
-                            {inviting && <Loader2Icon className="animate-spin" />}
-                            {t('invite.submit')}
-                        </Button>
-                    </TooltipDisabledReason>
                 </div>
-            </div>
+            )}
         </>
     )
 }

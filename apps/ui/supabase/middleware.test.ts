@@ -9,9 +9,15 @@ const SET_OPTIONS = { path: '/', sameSite: 'lax' as const, httpOnly: false, maxA
 
 const mocks = vi.hoisted(() => ({
     setAll: null as ((cookies: CookieToSet[]) => void) | null,
+    clientHeaders: null as Record<string, string> | null,
     getUser: vi.fn(),
     signOut: vi.fn(),
+    level: vi.fn(),
+    refreshSession: vi.fn(),
+    updateUserById: vi.fn(),
     selectMaybeSingle: vi.fn(),
+    joinOrganization: vi.fn(),
+    reachesBeyond: vi.fn(),
 }))
 
 // The JWT the request carries says what the auth server would: same refresh, same user.
@@ -21,15 +27,26 @@ const getClaims = vi.fn(async () => {
 })
 
 vi.mock('@supabase/ssr', () => ({
-    createServerClient: (_url: string, _key: string, options: { cookies: { setAll: (cookies: CookieToSet[]) => void } }) => {
+    createServerClient: (_url: string, _key: string, options: { global?: { headers?: Record<string, string> }; cookies: { setAll: (cookies: CookieToSet[]) => void } }) => {
         mocks.setAll = options.cookies.setAll
-        return { auth: { getUser: mocks.getUser, getClaims, signOut: mocks.signOut } }
+        mocks.clientHeaders = options.global?.headers ?? null
+        return {
+            auth: {
+                getUser: mocks.getUser,
+                getClaims,
+                signOut: mocks.signOut,
+                getSession: async () => ({ data: { session: null } }),
+                refreshSession: mocks.refreshSession,
+                mfa: { getAuthenticatorAssuranceLevel: mocks.level },
+            },
+        }
     },
 }))
 
-vi.mock('./serviceRole', () => ({ createServiceRoleClient: () => ({ from: () => ({ update: () => ({ eq: async () => ({}) }) }) }) }))
+vi.mock('./serviceRole', () => ({ createServiceRoleClient: () => ({ from: () => ({ update: () => ({ eq: async () => ({}) }) }), auth: { admin: { updateUserById: mocks.updateUserById } } }) }))
 
 vi.mock('./supabase-helpers', () => ({ selectMaybeSingle: mocks.selectMaybeSingle }))
+vi.mock('@rerun/cloud/organizations.server', () => ({ joinOrganization: mocks.joinOrganization, reachesBeyondOrganization: mocks.reachesBeyond }))
 
 const { arrivesByInvite, isPublicPath, provisioningNeeded, updateSession } = await import('./middleware')
 
@@ -48,6 +65,9 @@ describe('updateSession', () => {
     beforeEach(() => {
         mocks.getUser.mockReset()
         mocks.signOut.mockReset().mockResolvedValue({ error: null })
+        mocks.level.mockReset().mockResolvedValue({ data: { currentLevel: 'aal1' } })
+        mocks.refreshSession.mockReset().mockResolvedValue({ data: {}, error: null })
+        mocks.updateUserById.mockReset().mockResolvedValue({ data: {}, error: null })
         getClaims.mockClear()
         mocks.selectMaybeSingle.mockReset().mockResolvedValue({ data: { id: 'user-1', workspace_id: 'workspace-1', signed_up_at: '2026-01-01T00:00:00Z' }, error: null })
     })
@@ -70,6 +90,15 @@ describe('updateSession', () => {
             expect(getClaims).toHaveBeenCalledTimes(1)
             expect(mocks.getUser).toHaveBeenCalledTimes(1)
             expect(mocks.selectMaybeSingle).not.toHaveBeenCalled()
+        })
+
+        it('speaks to the auth server as the caller, so a token it refreshes stays filed under their browser', async () => {
+            mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false } } })
+            const browser = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
+
+            await updateSession(new NextRequest('https://app.rerun.build/board', { headers: { ...DOCUMENT, 'user-agent': browser, cookie: 'rerun-provisioned=user-1.1' } }))
+
+            expect(mocks.clientHeaders).toEqual({ 'user-agent': browser })
         })
     })
 
@@ -121,10 +150,69 @@ describe('updateSession', () => {
         expect(response.cookies.get(AUTH_COOKIE)?.maxAge).toBe(SET_OPTIONS.maxAge)
     })
 
+    describe('second step', () => {
+        const twoStepUser = async () => ({ data: { user: { id: 'user-1', is_anonymous: false, app_metadata: { two_step: true }, factors: [] } } })
+
+        it('holds every page of a session that owes it, with where it was going', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            const response = await updateSession(new NextRequest('https://app.rerun.build/settings?tab=apps', { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBe('https://app.rerun.build/auth/two-step?next=%2Fsettings%3Ftab%3Dapps')
+        })
+
+        it('keeps where the sign-in was headed', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            const response = await updateSession(new NextRequest('https://app.rerun.build/auth?next=%2Fx', { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBe('https://app.rerun.build/auth/two-step?next=%2Fx')
+        })
+
+        it('keeps the desktop app’s hand-off and its challenge, which have no `next` of their own', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            const handoff = '/auth/desktop?challenge=abc&state=xyz&channel=stable'
+            const response = await updateSession(new NextRequest(`https://app.rerun.build${handoff}`, { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBe(`https://app.rerun.build/auth/two-step?next=${encodeURIComponent(handoff)}`)
+        })
+
+        it('keeps the consent of an MCP client and its query, which have no `next` of their own', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            const consent = '/auth/mcp?client_id=abc&redirect_uri=https%3A%2F%2Fclaude.ai%2Fcb&state=xyz'
+            const response = await updateSession(new NextRequest(`https://app.rerun.build${consent}`, { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBe(`https://app.rerun.build/auth/two-step?next=${encodeURIComponent(consent)}`)
+        })
+
+        it('holds a method that a cut-short setup left without the flag, and writes the flag into its token', async () => {
+            mocks.getUser.mockImplementation(async () => ({ data: { user: { id: 'user-1', is_anonymous: false, app_metadata: {}, factors: [{ id: 'app', status: 'verified', factor_type: 'totp' }] } } }))
+            const response = await updateSession(new NextRequest('https://app.rerun.build/', { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBe('https://app.rerun.build/auth/two-step')
+            expect(mocks.updateUserById).toHaveBeenCalledWith('user-1', { app_metadata: { two_step: true } })
+            expect(mocks.refreshSession).toHaveBeenCalled()
+        })
+
+        it('writes nothing for an account whose flag is already there', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            await updateSession(new NextRequest('https://app.rerun.build/', { headers: DOCUMENT }))
+            expect(mocks.updateUserById).not.toHaveBeenCalled()
+        })
+
+        it('lets a session through once it reached aal2', async () => {
+            mocks.getUser.mockImplementation(twoStepUser)
+            mocks.level.mockResolvedValue({ data: { currentLevel: 'aal2' } })
+            const response = await updateSession(new NextRequest('https://app.rerun.build/settings', { headers: DOCUMENT }))
+            expect(response.headers.get('location')).toBeNull()
+        })
+    })
+
     it('lets a signed-in user reach the callback, where connecting Google ends', async () => {
         mocks.getUser.mockImplementation(signedInUserRefreshing([]))
 
         const response = await updateSession(new NextRequest('https://app.rerun.build/auth/callback?code=abc'))
+
+        expect(response.headers.get('location')).toBeNull()
+    })
+
+    it('lets a signed-in user reach the consent an MCP client sends them to', async () => {
+        mocks.getUser.mockImplementation(signedInUserRefreshing([]))
+
+        const response = await updateSession(new NextRequest('https://app.rerun.build/auth/mcp?client_id=abc&state=xyz', { headers: DOCUMENT }))
 
         expect(response.headers.get('location')).toBeNull()
     })
@@ -312,6 +400,9 @@ describe('isPublicPath', () => {
         expect(isPublicPath('/auth')).toBe(true)
         expect(isPublicPath('/auth/callback')).toBe(true)
         expect(isPublicPath('/invite/abc')).toBe(true)
+        expect(isPublicPath('/organization/invite/abc')).toBe(true)
+        expect(isPublicPath('/organization')).toBe(false)
+        expect(isPublicPath('/organization/team')).toBe(false)
         expect(isPublicPath('/')).toBe(false)
         expect(isPublicPath('/welcome')).toBe(false)
         expect(isPublicPath('/authors')).toBe(false)
@@ -342,10 +433,95 @@ describe('arrivesByInvite', () => {
 
     it('recognises the landing on an invite once the callback has cleared the cookie', () => {
         expect(arrivesByInvite(request('/invite/abc'))).toBe(true)
+        expect(arrivesByInvite(request('/organization/invite/abc'))).toBe(true)
         expect(arrivesByInvite(request('/creator/join/abc'))).toBe(true)
     })
 
     it('leaves a plain signup alone', () => {
         expect(arrivesByInvite(request('/'))).toBe(false)
+    })
+})
+
+describe('provisioning on an organization’s address', () => {
+    const site = { kind: 'organization', organizationId: 'org-n', suspended: false, brand: {} } as never
+
+    beforeEach(() => {
+        mocks.getUser.mockReset().mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false } } })
+        mocks.selectMaybeSingle.mockReset()
+        mocks.joinOrganization.mockReset()
+    })
+
+    it('joins what the organization invited them to, and opens nothing of their own', async () => {
+        mocks.joinOrganization.mockResolvedValue({ signedUp: true })
+        const response = await updateSession(new NextRequest('https://nordlys.rerun.work/', { headers: { ...DOCUMENT, 'accept-language': 'fr' } }), site)
+        expect(mocks.joinOrganization).toHaveBeenCalledWith(expect.objectContaining({ id: 'user-1' }), 'org-n', { locale: 'fr' })
+        expect(mocks.selectMaybeSingle).not.toHaveBeenCalled()
+        expect(response.cookies.get('rerun-provisioned')?.value).toBe('user-1.1')
+    })
+
+    it('tries again on the next request when nobody invited them', async () => {
+        mocks.joinOrganization.mockResolvedValue(null)
+        const response = await updateSession(new NextRequest('https://nordlys.rerun.work/', { headers: DOCUMENT }), site)
+        expect(response.cookies.get('rerun-provisioned')).toBeUndefined()
+    })
+
+    it('lets the start and the end of an app’s sign-in through without a session', async () => {
+        mocks.getUser.mockResolvedValue({ data: { user: null } })
+        for (const path of ['/api/oauth/claim?r=x', '/api/oauth/host/start?t=x', '/api/oauth/managed/google/callback?code=x']) {
+            const response = await updateSession(new NextRequest(`https://app.rerun.build${path}`, { headers: DOCUMENT }))
+            expect(response.headers.get('location'), path).toBeNull()
+        }
+    })
+})
+
+describe('a session on a domain of an organization’s own', () => {
+    const onItsDomain = { kind: 'organization', organizationId: 'org-n', suspended: false, brand: {}, defaultOrigin: 'https://nordlys.rerun.work' } as never
+    const onDefaultAddress = { kind: 'organization', organizationId: 'org-n', suspended: false, brand: {}, defaultOrigin: null } as never
+    const signedIn = 'rerun-provisioned=user-1.1'
+
+    beforeEach(() => {
+        mocks.getUser.mockReset().mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false } } })
+        mocks.signOut.mockReset().mockResolvedValue({ error: null })
+        mocks.reachesBeyond.mockReset().mockResolvedValue(true)
+    })
+
+    it('is closed there for an account that also works elsewhere, which signs in on the default address', async () => {
+        const response = await updateSession(new NextRequest('https://app.nordlys.test/board?tab=runs', { headers: { ...DOCUMENT, cookie: signedIn } }), onItsDomain)
+        expect(mocks.reachesBeyond).toHaveBeenCalledWith('user-1', 'org-n')
+        expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' })
+        expect(response.headers.get('location')).toBe('https://nordlys.rerun.work/auth?moved=1&next=%2Fboard%3Ftab%3Druns')
+    })
+
+    it('is left to the page load that follows when the router fetched the page: its redirect only says to load it', async () => {
+        const response = await updateSession(new NextRequest('https://app.nordlys.test/board', { headers: { 'sec-fetch-dest': 'empty', rsc: '1', cookie: signedIn } }), onItsDomain)
+        expect(mocks.signOut).not.toHaveBeenCalled()
+        expect(response.headers.get('location')).toBe('https://nordlys.rerun.work/auth?moved=1&next=%2Fboard')
+    })
+
+    it('is not looked at for a call nor an action, which answer for themselves', async () => {
+        await updateSession(new NextRequest('https://app.nordlys.test/api/files', { headers: { cookie: signedIn } }), onItsDomain)
+        await updateSession(new NextRequest('https://app.nordlys.test/', { method: 'POST', headers: { 'next-action': 'abc', cookie: signedIn } }), onItsDomain)
+        expect(mocks.reachesBeyond).not.toHaveBeenCalled()
+    })
+
+    it('stays for an account this organization’s workspaces are all it has', async () => {
+        mocks.reachesBeyond.mockResolvedValue(false)
+        const response = await updateSession(new NextRequest('https://app.nordlys.test/', { headers: { ...DOCUMENT, cookie: signedIn } }), onItsDomain)
+        expect(mocks.signOut).not.toHaveBeenCalled()
+        expect(response.headers.get('location')).toBeNull()
+    })
+
+    it('is never looked at on the default address, nor on Rerun’s own', async () => {
+        await updateSession(new NextRequest('https://nordlys.rerun.work/', { headers: { ...DOCUMENT, cookie: signedIn } }), onDefaultAddress)
+        await updateSession(new NextRequest('https://app.rerun.build/', { headers: { ...DOCUMENT, cookie: signedIn } }))
+        expect(mocks.reachesBeyond).not.toHaveBeenCalled()
+    })
+
+    it('lets the page through when it could not be told, to be asked again on the next one', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+        mocks.reachesBeyond.mockRejectedValue(new Error('down'))
+        const response = await updateSession(new NextRequest('https://app.nordlys.test/', { headers: { ...DOCUMENT, cookie: signedIn } }), onItsDomain)
+        expect(mocks.signOut).not.toHaveBeenCalled()
+        expect(response.headers.get('location')).toBeNull()
     })
 })

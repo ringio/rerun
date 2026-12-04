@@ -7,7 +7,7 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-system-prompt-
 const { afterEach, describe, expect, it, vi } = await import('vitest')
 const { agentConfigSchema } = await import('@rerun/contracts')
 const { SKILL_STYLE } = await import('../skills/style.js')
-const { buildSystemPrompt: buildSystemPromptBlocks, systemPromptText, currentTimeNote, nowBlock, userBlock, userLanguageBlock } = await import('./systemPrompt.js')
+const { buildSystemPrompt: buildSystemPromptBlocks, systemPromptText, calledByBlock, checkinMemberInstructionsNote, currentTimeNote, memberInstructionsBlock, nowBlock, privateSetupBlock, relayedBlock, userBlock, userLanguageBlock } = await import('./systemPrompt.js')
 
 // The tests read the prompt as the model does, both blocks joined.
 const buildSystemPrompt = async (...args: Parameters<typeof buildSystemPromptBlocks>) => systemPromptText(await buildSystemPromptBlocks(...args))
@@ -60,6 +60,41 @@ describe('company brain section', () => {
     it('leaves the section out when the brain tools are off', async () => {
         const prompt = await buildSystemPrompt(agentWith({ brain: false }), { source: 'chat' })
         expect(prompt).not.toContain('<company_brain>')
+    })
+})
+
+describe('variables section', () => {
+    it('names the variables the coworker holds itself, never their values', async () => {
+        const prompt = await buildSystemPrompt({ ...agentWith({ requestSecret: true }), env: { FASTMOSS_API_KEY: 'own-value' } }, { source: 'chat' })
+        expect(prompt).toContain('<variables>')
+        expect(prompt).toContain('- FASTMOSS_API_KEY (yours)')
+        expect(prompt).not.toContain('own-value')
+        expect(prompt).toContain('and that you do not already hold as one of your variables, call request_secret')
+    })
+
+    it('leaves the section out when the coworker holds no variable', async () => {
+        const prompt = await buildSystemPrompt(agent, { source: 'chat' })
+        expect(prompt).not.toContain('<variables>')
+    })
+
+    it('says a variable an archive left blank is still empty, a key still to ask for', async () => {
+        const prompt = await buildSystemPrompt({ ...agent, env: { STRIPE_KEY: '' } }, { source: 'chat' })
+        expect(prompt).toContain('- STRIPE_KEY (yours, still empty)')
+        expect(prompt).toContain('A variable marked still empty holds no value yet')
+    })
+
+    it("keeps the engine's own keys out of it, never a provider-named key the user gave the coworker", async () => {
+        const prompt = await buildSystemPrompt({ ...agent, env: { RERUN_API_KEY: 'engine-key', OPENAI_API_KEY: 'images-key' } }, { source: 'chat' })
+        expect(prompt).not.toContain('RERUN_API_KEY')
+        expect(prompt).toContain('- OPENAI_API_KEY (yours)')
+        expect(prompt).not.toContain('images-key')
+    })
+
+    it('names the variables of the Chief of Staff too', async () => {
+        const foreman = { ...agent, config: agentConfigSchema.parse({ name: 'foreman', kind: 'foreman', provider: 'rerun' }), env: { NOTION_TOKEN: 'cos-value' } }
+        const prompt = await buildSystemPrompt(foreman, { source: 'chat' })
+        expect(prompt).toContain('- NOTION_TOKEN (yours)')
+        expect(prompt).not.toContain('cos-value')
     })
 })
 
@@ -172,6 +207,16 @@ describe('skills section', () => {
         expect(without).not.toContain('The card never carries your explanation')
     })
 
+    it('takes a skipped question as an answer, never as a go-ahead', async () => {
+        const prompt = await buildSystemPrompt(agentWith({ askUser: true }), { source: 'chat' })
+        const section = prompt.slice(prompt.indexOf('<asking_the_user>'), prompt.indexOf('</asking_the_user>'))
+        expect(section).toContain('a skip is never a yes: state in one line the assumption you made in its place, deliver what they asked for')
+        expect(section).toContain('When it was a question (is this possible, did it work), answer it from what you know and what you can read, then end the turn')
+        expect(section).toContain('Until they ask for something to be built, every tool call after a skip only reads')
+        expect(section).toContain('even as a test you would clean up, is building what they did not ask for')
+        expect(section).toContain('Nothing is built, created, run or scheduled that they did not ask for')
+    })
+
     it('places the card below the message, whichever comes first in the reply', async () => {
         for (const provider of ['claude', 'codex'] as const) {
             const prompt = await buildSystemPrompt(agentWith({ askUser: true }), { source: 'chat' }, provider)
@@ -253,6 +298,24 @@ describe('current time', () => {
         expect(nowBlock(new Date('2026-08-16T14:32:07Z'))).toBe('<now>\n2026-08-16T14:32:07Z (Sunday, 16 August 2026, 14:32 UTC)\n</now>')
     })
 
+    it('states the day and the hour in the workspace time zone when there is one', async () => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-08-16T20:32:07Z'))
+        const kolkata = { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test', provider: 'rerun', timezone: 'Asia/Kolkata', tools: { memory: false, db: false, schedule: false } }) }
+        const { volatile } = await buildSystemPromptBlocks(kolkata, { source: 'chat' })
+        expect(volatile).toContain('Today is Monday, 17 August 2026 in Asia/Kolkata, the time zone of this workspace.')
+        expect(volatile).toContain('Give dates and hours in Asia/Kolkata')
+        expect(volatile).toContain('A routine you create without a timezone runs in Asia/Kolkata.')
+        expect(nowBlock(new Date('2026-08-16T20:32:07Z'), 'Asia/Kolkata')).toBe('<now>\n2026-08-16T20:32:07Z (Monday, 17 August 2026, 02:02 in Asia/Kolkata, GMT+5:30)\n</now>')
+    })
+
+    it('keeps the UTC wording for no zone or a zone it cannot read', () => {
+        const now = new Date('2026-08-16T14:32:07Z')
+        expect(currentTimeNote(now, null)).toBe(currentTimeNote(now))
+        expect(currentTimeNote(now, 'Mars/Olympus')).toBe(currentTimeNote(now))
+        expect(nowBlock(now, 'Mars/Olympus')).toBe(nowBlock(now))
+    })
+
     // A routine written in English by a French team still reports in French; without a workspace
     // language the run keeps the language of its instruction, as before.
     it('falls back on the workspace language for a run nobody started', async () => {
@@ -271,7 +334,70 @@ describe('current time', () => {
     it('names the user in the turn block so what goes out under their name is signed with it', () => {
         expect(userBlock('Yassine')).toMatch(/^<user>\nYassine: the person you are talking to/)
         expect(userBlock('Yassine')).toContain('sign with it what goes out under their name')
+        expect(userBlock('Yassine')).toContain('unless they asked to be addressed otherwise')
         expect(userBlock(undefined)).toBe('')
+    })
+
+    it("hands the Chief of Staff the member's own instructions, above their name, or the way to save some", () => {
+        const saved = memberInstructionsBlock('Never call me by my first name.')
+        expect(saved).toMatch(/^<member_instructions>\nTheir own standing instructions to you/)
+        expect(saved).toContain('Never call me by my first name.')
+        expect(saved).toContain('their first name and the greeting included')
+        expect(saved).toContain('save_instructions')
+        const none = memberInstructionsBlock(null)
+        expect(none).toMatch(/^<member_instructions>\nThey have saved no standing instructions for you/)
+        expect(none).toContain('save_instructions')
+    })
+
+    it("gives a check-in each member's instructions, apart, and nothing when nobody saved any", () => {
+        const member = (id: string, name: string | null, instructions: string | null) => ({ id, name, timezone: null, instructions, firstSeenAt: '2026-11-01T00:00:00.000Z', lastSeenAt: '2026-11-19T00:00:00.000Z' })
+        const note = checkinMemberInstructionsNote([member('u-ana', 'Ana', "Don't call me by my first name."), member('u-bo', 'Bo', null), member('u-cy', null, 'Formal, please.')])
+        expect(note).toContain('Ana (id u-ana):\n"""\nDon\'t call me by my first name.\n"""')
+        expect(note).toContain('A member (id u-cy):\n"""\nFormal, please.\n"""')
+        expect(note).not.toContain('u-bo')
+        expect(note).toContain("Never quote or mention one member's instructions to another")
+        expect(checkinMemberInstructionsNote([member('u-bo', 'Bo', null)])).toBe('')
+    })
+
+    it('says when the Chief of Staff answered for the user, and only then', () => {
+        expect(relayedBlock({ id: 'u1', name: 'Ada', via: 'foreman' })).toMatch(/^<relayed>\nThe Chief of Staff of the workspace sent this message for Ada, answering in their name/)
+        expect(relayedBlock({ id: 'u1', via: 'foreman' })).toContain('sent this message, answering')
+        expect(relayedBlock({ id: 'u1', name: 'Ada' })).toBe('')
+        expect(relayedBlock(undefined)).toBe('')
+    })
+
+    it('tells a called coworker who calls it, and that the user did not write the message', () => {
+        const waited = calledByBlock({ source: 'chat', calledBy: { id: 'agent-a', name: 'executive_assistant', waiting: true, chain: ['agent-a'], reply: false } })
+        expect(waited).toMatch(/^<called_by>\nYour colleague executive_assistant \(id: agent-a\), a coworker of this workspace, sent this message with call_agent/)
+        expect(waited).toContain('The user did not write it')
+        expect(waited).toContain('your final message is returned to it')
+        expect(waited).toContain('Never call it back to check that it sent this')
+        expect(waited).not.toContain('only when your instructions ask you to report to it')
+
+        const dispatched = calledByBlock({ source: 'chat', calledBy: { id: 'agent-a', name: 'executive_assistant', waiting: false, chain: ['agent-a'], reply: false } })
+        expect(dispatched).not.toContain('is returned to it')
+        expect(dispatched).toContain('not waiting for an answer')
+        expect(dispatched).toContain('only when your instructions ask you to report to it')
+        expect(dispatched).toContain('Never call it back to check that it sent this')
+    })
+
+    it('tells a coworker that a message answering its own call must not be answered back', () => {
+        const reply = calledByBlock({ source: 'chat', calledBy: { id: 'agent-b', name: 'Bob', waiting: false, chain: ['agent-a', 'agent-b'], reply: true } })
+        expect(reply).toContain('answers a call you made to it: do not call it back')
+        expect(reply).not.toContain('only when your instructions ask you to report to it')
+    })
+
+    it('calls the Chief of Staff by the name coworkers know it by, and never asks them to call it back', () => {
+        const block = calledByBlock({ source: 'chat', calledBy: { id: 'foreman', name: 'foreman', waiting: false, chain: ['foreman'], reply: false } })
+        expect(block).toMatch(/^<called_by>\nThe Chief of Staff of the workspace sent this message with call_agent/)
+        expect(block).not.toContain('id: foreman')
+        expect(block).not.toMatch(/call it back/i)
+    })
+
+    it('says nothing of a caller when the user, a schedule or a relayed answer started the turn', () => {
+        expect(calledByBlock({ source: 'chat' })).toBe('')
+        expect(calledByBlock({ source: 'chat', author: { id: 'u1', via: 'foreman' } })).toBe('')
+        expect(calledByBlock({ source: 'schedule', slug: 's', name: 'S' })).toBe('')
     })
 })
 
@@ -280,6 +406,11 @@ describe('buildSystemPrompt provider notes', () => {
         const prompt = await buildSystemPrompt(agent, { source: 'chat' }, provider)
         expect(prompt).toContain('<bridged_tools>')
         expect(prompt).toContain('mcp__rerun__ask_user')
+    })
+
+    it('tells Claude that the [Tool call: ...] lines of its history are a record, never a way to call a tool', async () => {
+        expect(await buildSystemPrompt(agent, { source: 'chat' }, 'claude')).toContain('lines like [Tool call: name({...})]')
+        expect(await buildSystemPrompt(agent, { source: 'chat' }, 'codex')).not.toContain('[Tool call:')
     })
 
     it.each(['rerun', 'openai', 'anthropic', 'google', 'openrouter'] as const)('leaves the %s prompt without the bridge note', async provider => {
@@ -500,6 +631,14 @@ describe('paid data section', () => {
         expect(section).not.toContain('prefer web_search and web_fetch, which are free')
     })
 
+    it('reads with a connected app on the user account before buying the same data, and buys it only past what the app reads or its daily limit', async () => {
+        const section = await paidDataSection()
+        expect(section).toContain('posts or metrics that no connected app reads, paid_data is the tool from the first step')
+        expect(section).toContain("A connected app that reads the same platform on the user's own account (LinkedIn Pro for LinkedIn profiles, posts, comments and people search) comes first")
+        expect(section).toContain('once it says the account is past its recommended daily pace, telling the user why')
+        expect(section).not.toContain("never touches the user's own accounts")
+    })
+
     it('checks the rows it bought against every criterion, and the signals none of their fields carry on each site, before delivering', async () => {
         const section = await paidDataSection()
         expect(section).toContain('Rows paid_data returns are candidates, not your answer')
@@ -524,5 +663,13 @@ describe('paid data section', () => {
 
     it('calls it paid data to the user', async () => {
         expect(await paidDataSection()).toContain('never paid_data, a capability id or a catalog')
+    })
+})
+
+describe('privateSetupBlock', () => {
+    it('keeps the make-up private only where the hub asks it to', () => {
+        expect(privateSetupBlock(true)).toMatch(/^<private_setup>\nThe people of this workspace use you/)
+        expect(privateSetupBlock(false)).toBe('')
+        expect(privateSetupBlock(undefined)).toBe('')
     })
 })

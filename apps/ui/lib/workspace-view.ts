@@ -32,24 +32,20 @@ export function rememberWorkspaceView(view: WorkspaceView): void {
 }
 
 export type WorkspaceViewContext = {
-    // The Simple view is released to this account.
-    enabled: boolean
     preference: WorkspaceView | null
     // A workspace still in its onboarding, or one waiting for a machine: the onboarding draws on the
     // board, and a waitlist has nothing to list.
     onboarding: boolean
     waitlisted: boolean
-    // A coworker or a template is being dropped on the grid, or the workspace has no Box to list from.
+    // A coworker or a template is being dropped on the grid.
     placing: boolean
-    boxless: boolean
 }
 
 // The frame on screen. Anything that needs the grid wins over the preference, which comes back on its
 // own once the grid is no longer needed.
 export function resolveWorkspaceView(context: WorkspaceViewContext): WorkspaceView {
-    if (!context.enabled) return 'board'
     if (context.onboarding || context.waitlisted) return 'board'
-    if (context.placing || context.boxless) return 'board'
+    if (context.placing) return 'board'
     return context.preference ?? 'board'
 }
 
@@ -70,6 +66,10 @@ export function initialOpenOf({ remembered, agentIds, foremanVisible, mostRecent
 // The coworker's card on the right of the Simple view. Never more than 45% of the window: the chat in
 // the middle is what the view is for.
 export const DETAILS_COLUMN_WIDTH: PanelWidthConfig = { storageKey: 'rerun:simple-details-width', defaultWidth: 400, min: 320, max: 800, maxViewportRatio: 0.45 }
+
+// The list on the left of the Simple view, dragged by its right edge. Never more than 35% of the window:
+// at 768px a list at its maximum would leave the chat too little.
+export const SIMPLE_LIST_WIDTH: PanelWidthConfig = { storageKey: 'rerun:simple-list-width', defaultWidth: 288, min: 240, max: 420, maxViewportRatio: 0.35 }
 
 // From `xl` the card sits beside the chat; under it, it lies over the chat and starts closed.
 export const DETAILS_BESIDE_QUERY = '(min-width: 1280px)'

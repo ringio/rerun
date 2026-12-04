@@ -12,7 +12,10 @@
         },
         "alert": {
             "title": "Notificação",
-            "markAsRead": "Marcar como lida"
+            "markAsRead": "Marcar como lida",
+            "heldTitle": "Mensagem retida",
+            "heldMessage": "Esta mensagem parece conter ordens plantadas para o coworker, por isso não foi executada. Leia-a acima e execute-a só se confiar em quem a enviou.",
+            "runAnyway": "Executar mesmo assim"
         },
         "approval": {
             "title": "Aprovação necessária: {label}",
@@ -58,6 +61,7 @@
             "placeholder": "Cole o valor",
             "whereToFind": "Onde encontrar",
             "storageNote": "Salvo no seu engine como variável do coworker. Nunca é enviado ao modelo.",
+            "vaultNote": "Salvo no Vault do seu workspace. Nunca enviado ao modelo.",
             "skip": "Pular",
             "saving": "Salvando…",
             "save": "Salvar"
@@ -103,8 +107,8 @@
         "acceptAll": "Aceitar tudo",
         "region": "Consentimento de cookies",
         "title": "Cookies",
-        "short": "Usamos cookies de análise. <policy>Política de cookies</policy>",
-        "long": "Usamos cookies de análise para entender como o Rerun é usado. Os cookies necessários para fazer seu login, rodar o chat de suporte e lembrar suas preferências estão sempre ativos. <policy>Política de cookies</policy>"
+        "short": "Usamos {ads, select, true {cookies de análise e de publicidade} other {cookies de análise}}. <policy>Política de cookies</policy>",
+        "long": "{ads, select, true {Usamos cookies de análise e de publicidade para entender como o {brand} é usado e medir nossos anúncios.} other {Usamos cookies de análise para entender como o {brand} é usado.}} Os cookies necessários para fazer seu login, rodar o chat de suporte e lembrar suas preferências estão sempre ativos. <policy>Política de cookies</policy>"
     },
     "experts": {
         "wizard": {
@@ -211,6 +215,24 @@
         },
         "preview": {
             "hire": "Contratar"
+        },
+        "skills": {
+            "agentDesign": "Design de agentes",
+            "workflowAutomation": "Automação de fluxos",
+            "ragKnowledgeBases": "RAG e bases de conhecimento",
+            "integrationsApis": "Integrações e APIs",
+            "mcpServers": "Servidores MCP",
+            "promptEngineering": "Engenharia de prompt",
+            "dataPipelines": "Pipelines de dados",
+            "chatbotsSupport": "Chatbots e suporte",
+            "voiceAgents": "Agentes de voz",
+            "leadGenOutreach": "Geração de leads e prospecção",
+            "crmAutomation": "Automação de CRM",
+            "webScraping": "Web scraping",
+            "ecommerceAutomation": "Automação de e-commerce",
+            "analyticsReporting": "Análises e relatórios",
+            "fineTuning": "Fine-tuning",
+            "noCodeAutomation": "Automação no-code"
         }
     },
     "foreman": {
@@ -227,7 +249,8 @@
         "tabs": {
             "assistant": "Perguntar",
             "tasks": "Tarefas",
-            "routines": "Rotinas"
+            "routines": "Rotinas",
+            "card": "Ficha"
         },
         "periods": {
             "running": "Em andamento",
@@ -263,7 +286,27 @@
         "search": "Digite para buscar…",
         "noResults": "Nenhum resultado",
         "dropFile": "Solte seu arquivo aqui",
-        "remove": "Remover {item}"
+        "remove": "Remover {item}",
+        "colorPicker": {
+            "saturationBrightness": "Saturação e brilho",
+            "saturationBrightnessValue": "{saturation}% de saturação, {brightness}% de brilho",
+            "hue": "Matiz",
+            "hex": "Cor hexadecimal"
+        },
+        "combobox": {
+            "placeholder": "Selecione uma opção",
+            "placeholderMultiple": "Selecione opções",
+            "search": "Pesquisar…",
+            "empty": "Nenhum resultado encontrado",
+            "selected": "Selecionados",
+            "remove": "Remover {option}",
+            "reorder": "Reordenar {option}"
+        },
+        "filter": {
+            "search": "Pesquisar {label}…",
+            "empty": "Nenhum resultado",
+            "clear": "Limpar"
+        }
     },
     "primitives": {
         "loading": "Carregando",
@@ -273,7 +316,14 @@
             "previous": "{label}: anterior",
             "next": "{label}: próximo",
             "goTo": "Ir para {label} {index}"
-        }
+        },
+        "intelligence": "Inteligência: {tier, select, light {Leve} balanced {Equilibrada} smart {Alta} other {Máxima}} ({power} de {max})",
+        "waveform": {
+            "live": "Forma de onda do áudio ao vivo",
+            "processing": "Processando áudio",
+            "idle": "Forma de onda do áudio inativa"
+        },
+        "uploadProgress": "Progresso do envio"
     },
     "monitoring": {
         "metrics": {
@@ -395,6 +445,7 @@
     "newAgent": {
         "create": "Criar {name}",
         "createCoworker": "Criar coworker",
+        "createShort": "Criar",
         "apps": "Apps",
         "pickedApps": "Apps: {apps}",
         "or": "Ou",
@@ -484,5 +535,17 @@
         },
         "approve": "Aprovar",
         "edit": "Editar"
+    },
+    "tour": {
+        "boxes": {
+            "marketing": "Marketing",
+            "sales": "Vendas",
+            "ops": "Operações"
+        },
+        "roles": {
+            "headOfGrowth": "Head de growth",
+            "accountExecutive": "Executiva de contas",
+            "operationsSpecialist": "Especialista em operações"
+        }
     }
 }

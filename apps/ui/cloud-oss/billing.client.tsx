@@ -1,9 +1,7 @@
 'use client'
 
-import { DEFAULT_PRICE_ARM, type PriceArm } from '@rerun/contracts'
-
+import type { WorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import type { SubscriptionProvider } from '@/components/agent/ModelPickerProviders'
-import type { TrialStep } from '@/lib/foreman/next-steps'
 
 // Nothing is sold in this build, so every surface that would sell or meter the plan renders
 // nothing. Their callers only reach them on states a self-hosted workspace never takes.
@@ -23,7 +21,7 @@ export function UpgradePill() {
     return null
 }
 
-export function CreditMeter(_props: { usedMicros: number; wholeMicros: number; trial: boolean; onOpen: () => void; onAdd?: () => void }) {
+export function CreditMeter(_props: { usedMicros: number; wholeMicros: number; trial: boolean; onOpen: () => void; onAdd?: () => void; manager?: WorkspaceManager | null }) {
     return null
 }
 
@@ -40,8 +38,8 @@ export function BudgetExhaustedNotice(_props: {
     noCredit?: boolean
     lifetime?: boolean
     claudePlanOffered?: boolean
+    manager?: WorkspaceManager | null
     coworker?: string
-    priceArm?: PriceArm
     onPaid?: () => void
     resuming?: boolean
     onResumeNow?: () => void
@@ -49,20 +47,8 @@ export function BudgetExhaustedNotice(_props: {
     return null
 }
 
-export function ForemanTrialGate(_props: { step: TrialStep }) {
-    return null
-}
-
-export function CheckoutWidget(_props: { output?: unknown; onDone: (result: { ok: true; status: 'entitled' } | { ok: false; reason: 'trial_refused' | 'dismissed' | 'pending'; error?: string }) => void }) {
-    return null
-}
-
-export function TemplatePurchaseWidget(_props: { input: unknown; output?: unknown; onDone: (result: { ok: true } | { ok: false; reason: 'dismissed' }) => void }) {
+export function OnboardingTrialStep(_props: { onBack: () => void; waitlisted: boolean }) {
     return null
 }
 
 export async function startPlan(_source: 'template_cta' | 'agent_share' | 'billing_dialog' | 'ai_providers'): Promise<void> {}
-
-export function usePriceArm(): PriceArm {
-    return DEFAULT_PRICE_ARM
-}

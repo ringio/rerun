@@ -54,7 +54,7 @@ You need Node 22, pnpm 8 (`corepack enable`), Docker for the local Supabase, and
 
 Sign-in codes land in Mailpit, at [http://localhost:54424](http://localhost:54424).
 
-To work on these docs, run `pnpm dev:docs` and open [http://localhost:3333](http://localhost:3333).
+To work on these docs, run `pnpm dev:docs` and open [http://localhost:3333](http://localhost:3333). Their screenshots and loops come from the real app on a demo workspace: `pnpm docs:media` takes them again on the local stack, and needs `ffmpeg` for the loops.
 
 ## Checks
 
@@ -66,9 +66,10 @@ pnpm --filter rerun-engine test
 pnpm --filter rerun-mobile test
 pnpm --filter rerun-desktop test
 pnpm i18n:check
+pnpm mobile:contract:check
 ```
 
-CI runs these, builds the desktop app, applies every migration and the seed to an empty database, builds both Docker images and the desktop installers, and tests the Android native modules. It runs on every push and pull request to `master` and `staging`. A pull request to `dev` does not start it, so run the checks yourself before you open one.
+CI runs these, builds the desktop app, applies every migration and the seed to an empty database, builds both Docker images and the desktop installers, and tests the Android native modules. It runs on every pull request to `dev`, `master` and `staging`, and on every push to `master` and `staging`. Run the checks yourself before you open one: it reports after you. A change to what the mobile app calls (`packages/contracts/src/mobile-api.ts`) regenerates its contract first: `pnpm build:contracts && pnpm mobile:contract`.
 
 ## The code
 

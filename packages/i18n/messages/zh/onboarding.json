@@ -1,0 +1,276 @@
+{
+    "metaTitle": "欢迎",
+    "back": "返回",
+    "continue": "继续",
+    "sector": {
+        "title": "告诉我们您从事什么",
+        "description": "选择最接近的一项，或搜索您的行业。",
+        "search": "搜索您的行业",
+        "placeholder": "搜索，例如 学生、面包店…",
+        "more": "查看更多",
+        "use": "使用“{words}”",
+        "notListed": "没有找到同名的行业，没关系，我们会按您的说法来。",
+        "panel": {
+            "heading": "您的初始团队",
+            "anyone": "任何企业",
+            "title": "您的团队随之而变。",
+            "line": "广告代理公司从寻找客户的同事开始，商店从分析销售的同事开始，律所从审阅合同的同事开始。之后每一位都可以更换。"
+        }
+    },
+    "sectors": {
+        "freelance": {
+            "label": "自由职业",
+            "keywords": "自由职业者 个人 独立 单干 个体 接单 自雇 兼职 一个人 外包"
+        },
+        "agency": {
+            "label": "代理公司",
+            "keywords": "工作室 营销 设计 品牌 网站 开发 公关 传播 广告 策划 创意 代理商"
+        },
+        "consulting": {
+            "label": "咨询与教练",
+            "keywords": "咨询 顾问 教练 培训师 导师 讲师 辅导 管理咨询 职业规划"
+        },
+        "creators": {
+            "label": "创作者与媒体",
+            "keywords": "博主 自媒体 视频 播客 公众号 网红 内容 作家 作者 艺术家 音乐人 摄影师 主播 UP主"
+        },
+        "ecommerce": {
+            "label": "网店",
+            "keywords": "电商 网店 淘宝 京东 拼多多 店铺 零售 跨境 独立站 品牌 卖家 微商"
+        },
+        "saas": {
+            "label": "软件与科技",
+            "keywords": "创业公司 软件 应用 程序员 开发者 互联网 IT 平台 科技 研发 工程师 SaaS"
+        },
+        "sales": {
+            "label": "销售与企业服务",
+            "keywords": "销售 业务 商务拓展 获客 客户开发 渠道 大客户 市场拓展 B2B 电销"
+        },
+        "real-estate": {
+            "label": "房地产",
+            "keywords": "房产 中介 经纪人 租赁 房东 出租 物业 民宿 楼盘 买房 卖房"
+        },
+        "legal": {
+            "label": "法律与合规",
+            "keywords": "律师 律所 法务 法律 公证 合规 诉讼 知识产权 顾问"
+        },
+        "finance": {
+            "label": "会计与财务",
+            "keywords": "会计 记账 财务 税务 审计 投资 银行 保险 理财 出纳 财税 代账"
+        },
+        "recruiting": {
+            "label": "招聘与人力资源",
+            "keywords": "招聘 猎头 人力资源 HR 人事 用人 人才 面试 劳务 薪酬"
+        },
+        "health": {
+            "label": "健康与养生",
+            "keywords": "医生 牙医 牙科 诊所 医院 理疗 康复 健身 瑜伽 美容 美发 美甲 水疗 护士 心理咨询"
+        },
+        "education": {
+            "label": "教育与培训",
+            "keywords": "学校 老师 教师 家教 课程 培训班 培训机构 辅导 补习 教育 讲师"
+        },
+        "hospitality": {
+            "label": "餐饮与酒店",
+            "keywords": "餐厅 饭店 咖啡馆 酒吧 面包店 烘焙 酒店 民宿 餐饮 婚礼 活动 宴会 外卖 奶茶店"
+        },
+        "trades": {
+            "label": "技工与家政服务",
+            "keywords": "水电工 电工 管道工 装修 施工 建筑 保洁 家政 维修 园丁 油漆工 木工 师傅"
+        },
+        "nonprofit": {
+            "label": "非营利组织",
+            "keywords": "公益 协会 非营利 基金会 慈善 志愿者 社团 俱乐部 教会 社会组织"
+        },
+        "personal": {
+            "label": "个人使用",
+            "keywords": "个人 自己 生活 爱好 副业 兴趣 家庭 家用 业余项目 个人项目"
+        },
+        "student": {
+            "label": "学生",
+            "keywords": "学生 大学 大学生 研究生 博士 论文 研究 学习 高中 留学 课业 学校"
+        }
+    },
+    "promises": {
+        "briefMeEveryMorning": "每天早上向我汇报",
+        "chaseMyUnpaidInvoices": "帮我催收未付发票",
+        "keepMyProjectsOnTrack": "让我的项目保持进度",
+        "closeMyBooksEveryMonth": "每月帮我完成结账",
+        "findMyNextHire": "帮我找到下一位员工",
+        "findOwnersAboutToSell": "找到即将出售的房东",
+        "runYourRentalsWithoutTheChasing": "轻松打理出租房，不用四处催促",
+        "knowIfADealIsWorthIt": "判断一笔交易值不值得做",
+        "findYourNextClients": "找到您的下一批客户",
+        "getFoundOnGoogle": "让客户在 Google 上找到您",
+        "deliverClientProjectsOnTime": "按时交付客户项目",
+        "bookMoreDemos": "预约更多演示",
+        "saveAccountsBeforeTheyChurn": "在客户流失前挽留他们",
+        "makeTheNextLaunchLand": "让下一次发布大获成功",
+        "bookMoreMeetings": "预约更多会议",
+        "seeThePipelineBeforeYourMondayCall": "周一例会前看清销售漏斗",
+        "walkIntoEveryMeetingPrepared": "每场会议都有备而来",
+        "knowWhatYourStoreDidThisWeek": "了解您的店铺本周表现",
+        "winBackTheAbandonedCarts": "挽回被遗弃的购物车",
+        "getTheOrdersOutTheDoor": "让订单按时发出",
+        "postEverywhereWithoutDoingItTwice": "一次创作，全平台发布",
+        "neverRunOutOfContentIdeas": "内容灵感永不枯竭",
+        "turnOneIdeaIntoAFinishedArticle": "把一个想法变成一篇成稿",
+        "reviewContractsBeforeYouSign": "签约前先审阅合同",
+        "stayAuditReady": "随时准备好接受审计",
+        "buildACaseFileFromAClientMatter": "根据客户案件整理案卷",
+        "findAndScreenYourNextHires": "寻找并筛选下一批候选人",
+        "onboardEveryNewHireProperly": "妥善安排每位新员工入职",
+        "runPayrollWithoutTheErrors": "准确无误地发放工资",
+        "keepMyCourseworkOnTrack": "让我的课业保持进度"
+    },
+    "team": {
+        "title": "邀请您的团队",
+        "description": "您的同事为你们所有人工作。",
+        "label": "队友的邮箱",
+        "placeholder": "name@company.com",
+        "invite": "邀请",
+        "invited": "已邀请",
+        "link": "邀请链接",
+        "copy": "复制",
+        "copied": "已复制",
+        "skip": "暂时跳过",
+        "panel": {
+            "title": "一个团队，大家共用。",
+            "line": "您邀请的每个人都与同样的同事一起工作，能看到他们做了什么，也能给他们分配任务。邀请整个团队，完全免费。",
+            "shared": "每位同事为你们所有人工作",
+            "more": "{count, plural, other {另外还有 # 人}}"
+        }
+    },
+    "view": {
+        "title": "您想如何查看您的团队？",
+        "description": "选一个，随时都能切换。",
+        "options": {
+            "simple": {
+                "line": "同事排成列表，聊天在一旁。"
+            },
+            "board": {
+                "line": "您的团队在 3D 看板上，每个团队或客户一个 Box。"
+            }
+        },
+        "perks": {
+            "messaging": "就像聊天应用",
+            "smallScreen": "小屏幕上也好用",
+            "glance": "一眼看清所有人",
+            "live": "实时看他们工作"
+        },
+        "continue": {
+            "simple": "继续使用经典视图",
+            "board": "继续使用看板视图"
+        },
+        "hint": "随时可在工作区菜单中切换。",
+        "panel": {
+            "simple": {
+                "title": "与您的团队对话。",
+                "line": "同事排成列表，聊天在一旁，就像您已经在用的聊天应用。"
+            },
+            "board": {
+                "title": "看他们工作。",
+                "line": "您的同事住在 Boxes 里，每个团队或客户一个，您的队友在他们身旁工作。他们工作时会发光，需要您时会举手。"
+            },
+            "app": {
+                "growth": "增长",
+                "backOffice": "后台",
+                "triage": "收件箱分拣",
+                "report": "每周报告",
+                "now": "刚刚",
+                "lines": {
+                    "nova": "您：把这两封发了。",
+                    "atlas": "今天早上已筛选出 14 条线索",
+                    "iris": "周四的草稿已就绪",
+                    "pico": "正在催收发票 #2214"
+                },
+                "messages": {
+                    "first": "我看完了昨晚收到的 34 封邮件。其中 9 封是对报价讨论的回复，我已起草好回信，放在您的草稿箱里。",
+                    "second": "把 Acme 的那两封发出去，其余的先放着。",
+                    "third": "已发送。另外 7 封在 Gmail 里等您处理，下一轮我会在上午 9 点处理。",
+                    "fourth": "还能帮我催一下上周的那两份报价吗？",
+                    "fifth": "已办妥，已经有一封回信了。我把它放在了收件箱顶部，另一封如果周四还没动静，我再跟进。"
+                },
+                "foreman": "与您一起管理工作区",
+                "workspace": "Acme"
+            }
+        }
+    },
+    "trial": {
+        "proof": {
+            "title": "加入已雇佣同事的 {count} 个团队",
+            "line": "他们也是这样开始的：先试用几天，之后他们的同事一直在工作。"
+        }
+    },
+    "engine": {
+        "title": "正在设置您的工作区",
+        "milestones": {
+            "trial": "正在确认您的试用…",
+            "machine": "正在为您预留机器…",
+            "engine": "正在唤醒您的 Chief of Staff…"
+        },
+        "ready": "让我们一起组建您的团队。",
+        "greeting": "您好，我是您的 Chief of Staff",
+        "greetingNamed": "{name}，您好，我是您的 Chief of Staff",
+        "failed": "您的机器比平时花的时间更长。",
+        "retry": "重试",
+        "enterAnyway": "仍然进入",
+        "enter": "开始吧",
+        "wait": "请稍候"
+    },
+    "showcase": {
+        "connect": {
+            "tab": "您的 AI 套餐",
+            "title": "连接您的 AI 订阅。",
+            "line": "您的同事使用您已经在付费的 Claude、ChatGPT、SuperGrok 或 OpenCode 套餐运行。想按 token 计费？也可以使用 Anthropic、OpenAI、Google 或 OpenRouter 的密钥，或自己部署的模型。"
+        },
+        "create": {
+            "tab": "同事",
+            "title": "创建同事。",
+            "line": "把他们连接到您使用的任何应用：Gmail、Slack、Notion、HubSpot，目录中还有 200 多个，以及任何带 API 或 MCP 服务器的工具，哪怕没人收录过。",
+            "job": "{when}回复我在 Gmail 里的客户邮件，并在 Slack 发一份总结",
+            "when": "每个工作日早上 8 点",
+            "schedule": "每个工作日 8:00"
+        },
+        "task": {
+            "tab": "任何任务",
+            "title": "交给他们任何任务。",
+            "line": "一句话说清楚。只做一次，或每周一早上九点。",
+            "conversation": "迪拜的 CFO",
+            "placeholder": "问问{name}，什么都行…",
+            "ask": "找出 30 位迪拜物流公司的 CFO，并添加到 HubSpot。",
+            "answer": "已找到 30 位 CFO 并添加到 HubSpot。我在 Gmail 里为每个人起草了一封介绍邮件。",
+            "added": "已加入 HubSpot",
+            "columns": {
+                "name": "姓名",
+                "company": "公司",
+                "title": "职位",
+                "status": "状态"
+            }
+        },
+        "done": {
+            "tab": "完成",
+            "title": "把事情办妥。",
+            "line": "夜里、周末，甚至您合上电脑时，他们照样工作。",
+            "routine": "早晨收件箱",
+            "instructions": "阅读未读邮件，起草回复，标出需要我处理的，并在 Slack 发一份总结。",
+            "answer": "在您醒来前已完成：读了 34 封邮件，起草了 9 封回复，其中 1 封需要您处理。总结已发到 Slack。",
+            "draftReady": "草稿已就绪",
+            "needsYou": "需要您处理",
+            "columns": {
+                "from": "发件人",
+                "subject": "主题",
+                "status": "状态"
+            },
+            "subjects": {
+                "invoice": "发票 #2214",
+                "renewal": "续订价格",
+                "delivery": "送货到里昂",
+                "call": "入职沟通电话"
+            }
+        }
+    },
+    "trust": {
+        "users": "<b>{count}+ 位用户</b>信赖 {brand} 来经营他们的业务"
+    }
+}

@@ -9,11 +9,13 @@ const { beforeEach, describe, expect, it } = await import('vitest')
 const { chmod, mkdir, readFile, readdir, rm, stat, symlink, writeFile } = await import('node:fs/promises')
 const { existsSync } = await import('node:fs')
 const { RERUN_CONNECTION_ID } = await import('@rerun/contracts')
-const { agentEnvPath, agentDir, agentsDir, boxPlanPath, configPath, connectionsDir, connectionsMigratedPath, dataVersionPath, mcpDir, mcpPackagesDir, mcpPendingPath, mcpTokenPath, vaultDir } = await import('../config/paths.js')
+const { agentEnvPath, agentDir, agentsDir, boxBrandPath, boxPlanPath, brainSkillsDir, configPath, connectionsDir, connectionsMigratedPath, dataVersionPath, mcpCredentialsDir, mcpDir, mcpPackagesDir, mcpPendingPath, mcpTokenPath, remoteComputersPath, remoteDir, vaultDir } = await import('../config/paths.js')
 const { writeEnvFile, readEnvFile } = await import('../lib/env-file.js')
 const { raw } = await import('../db/client.js')
 const { buildCommit } = await import('../runtime/build-info.js')
 const { listConnections, unloadConnection } = await import('../connections/registry.js')
+const { createConnection } = await import('../connections/store.js')
+const { loadConnectionFromDisk } = await import('../connections/loader.js')
 const { DATA_DIR_MIGRATIONS, DATA_DIR_VERSION } = await import('./migrations.js')
 const { migrateDataDir, prepareDataDir } = await import('./ladder.js')
 const { readDataVersion, writeDataVersion } = await import('./version.js')
@@ -259,6 +261,147 @@ describe('v4 to v5: vault', () => {
     })
 })
 
+describe('v6 to v7: gpt-6-2-models', () => {
+    const gpt62 = DATA_DIR_MIGRATIONS.find(s => s.id === 'gpt-6-2-models')!
+    const modelsOf = async (id: string) => (await loadConnectionFromDisk(id)).config.models
+
+    // The connections a box carried before GPT-6.2, curated the way their owners left them.
+    async function connectionsFromV6() {
+        const codex = await createConnection({ name: 'Codex', provider: 'codex', models: ['gpt-6-sol', 'gpt-6-luna'], extraModels: [], keys: {} })
+        const openai = await createConnection({ name: 'OpenAI', provider: 'openai', models: ['gpt-6-astra'], extraModels: [], keys: {} })
+        const openrouter = await createConnection({ name: 'OpenRouter', provider: 'openrouter', models: ['anthropic/claude-opus-5.5'], extraModels: ['openai/gpt-6.2-sol'], keys: {} })
+        const anthropic = await createConnection({ name: 'Anthropic', provider: 'anthropic', models: ['claude-opus-5-5'], extraModels: [], keys: {} })
+        return { codex: codex.id, openai: openai.id, openrouter: openrouter.id, anthropic: anthropic.id }
+    }
+
+    it('switches GPT-6.2 on after the models already there, from v6', async () => {
+        const ids = await connectionsFromV6()
+        await writeDataVersion(6)
+        await migrateDataDir()
+        expect(readDataVersion()).toBe(DATA_DIR_VERSION)
+        expect(await modelsOf(ids.codex)).toEqual(['gpt-6-sol', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.2-astra'])
+        expect(await modelsOf(ids.openai)).toEqual(['gpt-6-astra', 'gpt-6.2-astra', 'gpt-6.2-sol'])
+        expect(await modelsOf(ids.openrouter)).toEqual(['anthropic/claude-opus-5.5', 'openai/gpt-6.2-astra'])
+        expect(await modelsOf(ids.anthropic)).toEqual(['claude-opus-5-5'])
+    })
+
+    it('keeps a model already switched on where it is, and replays without harm', async () => {
+        const codex = await createConnection({ name: 'Codex', provider: 'codex', models: ['gpt-6.2-astra', 'gpt-6-sol'], extraModels: [], keys: {} })
+        await gpt62.up()
+        await gpt62.up()
+        expect(await modelsOf(codex.id)).toEqual(['gpt-6.2-astra', 'gpt-6-sol', 'gpt-6.2-sol'])
+    })
+
+    it('leaves a connection it cannot read as it is', async () => {
+        await mkdir(resolve(connectionsDir(), 'broken'), { recursive: true })
+        await writeFile(resolve(connectionsDir(), 'broken', 'connection.json'), 'not json', 'utf8')
+        const codex = await createConnection({ name: 'Codex', provider: 'codex', models: ['gpt-6-sol'], extraModels: [], keys: {} })
+        await expect(gpt62.up()).resolves.toBeUndefined()
+        expect(await modelsOf(codex.id)).toEqual(['gpt-6-sol', 'gpt-6.2-sol', 'gpt-6.2-astra'])
+    })
+})
+
+describe('v7 to v8: remote-computers', () => {
+    const step = DATA_DIR_MIGRATIONS.find(s => s.id === 'remote-computers')!
+    const mode = async (path: string) => (await stat(path)).mode & 0o777
+
+    beforeEach(async () => {
+        await rm(remoteDir(), { recursive: true, force: true })
+    })
+
+    it('writes an empty list of computers only the engine reads, from v7', async () => {
+        await writeDataVersion(7)
+        await migrateDataDir()
+        expect(readDataVersion()).toBe(DATA_DIR_VERSION)
+        expect(JSON.parse(await readFile(remoteComputersPath(), 'utf8'))).toEqual({ computers: [] })
+        expect(await mode(remoteDir())).toBe(0o700)
+        expect(await mode(remoteComputersPath())).toBe(0o600)
+    })
+
+    it('keeps the computers already there, closes a folder left open, and replays without harm', async () => {
+        await mkdir(remoteDir(), { recursive: true })
+        await chmod(remoteDir(), 0o755)
+        await writeFile(remoteComputersPath(), '{"computers":[{"id":"c1","handle":"pc","name":"PC"}]}', 'utf8')
+        await step.up()
+        await step.up()
+        expect(await readFile(remoteComputersPath(), 'utf8')).toBe('{"computers":[{"id":"c1","handle":"pc","name":"PC"}]}')
+        expect(await mode(remoteDir())).toBe(0o700)
+    })
+})
+
+describe('v8 to v9: brain-skills', () => {
+    const step = DATA_DIR_MIGRATIONS.find(s => s.id === 'brain-skills')!
+
+    beforeEach(async () => {
+        await rm(brainSkillsDir(), { recursive: true, force: true })
+    })
+
+    it('creates the empty shelf of Brain skills, from v8', async () => {
+        await writeDataVersion(8)
+        await migrateDataDir()
+        expect(readDataVersion()).toBe(DATA_DIR_VERSION)
+        expect(await readdir(brainSkillsDir())).toEqual([])
+    })
+
+    it('keeps the skills already there and replays without harm', async () => {
+        await mkdir(resolve(brainSkillsDir(), 'brand-voice'), { recursive: true })
+        await writeFile(resolve(brainSkillsDir(), 'brand-voice', 'SKILL.md'), '---\nname: Brand voice\n---\nShort sentences.\n', 'utf8')
+        await step.up()
+        await step.up()
+        expect(await readFile(resolve(brainSkillsDir(), 'brand-voice', 'SKILL.md'), 'utf8')).toContain('Short sentences.')
+    })
+})
+
+describe('v9 to v10: box-brand', () => {
+    const step = DATA_DIR_MIGRATIONS.find(s => s.id === 'box-brand')!
+
+    beforeEach(async () => {
+        await rm(boxBrandPath(), { force: true })
+    })
+
+    it('writes Rerun until the hub says otherwise, from v9', async () => {
+        await writeDataVersion(9)
+        await migrateDataDir()
+        expect(readDataVersion()).toBe(DATA_DIR_VERSION)
+        expect(JSON.parse(await readFile(boxBrandPath(), 'utf8'))).toEqual({ name: 'Rerun', whiteLabel: false, supportEmail: null })
+    })
+
+    it('keeps the brand already there and replays without harm', async () => {
+        const brand = JSON.stringify({ name: 'Nordlys', whiteLabel: true, supportEmail: 'help@nordlys.example' })
+        await writeFile(boxBrandPath(), brand, 'utf8')
+        await step.up()
+        await step.up()
+        expect(await readFile(boxBrandPath(), 'utf8')).toBe(brand)
+    })
+})
+
+describe('v10 to v11: mcp-credentials', () => {
+    const step = DATA_DIR_MIGRATIONS.find(s => s.id === 'mcp-credentials')!
+    const mode = async (path: string) => (await stat(path)).mode & 0o777
+
+    beforeEach(async () => {
+        await rm(mcpCredentialsDir(), { recursive: true, force: true })
+    })
+
+    it('creates the empty folder of credential files only the engine reads, from v10', async () => {
+        await writeDataVersion(10)
+        await migrateDataDir()
+        expect(readDataVersion()).toBe(DATA_DIR_VERSION)
+        expect(await readdir(mcpCredentialsDir())).toEqual([])
+        expect(await mode(mcpCredentialsDir())).toBe(0o700)
+    })
+
+    it('keeps the files already there, closes a folder left open, and replays without harm', async () => {
+        await mkdir(resolve(mcpCredentialsDir(), 'agents', 'a1'), { recursive: true })
+        await chmod(mcpCredentialsDir(), 0o755)
+        await writeFile(resolve(mcpCredentialsDir(), 'agents', 'a1', 'KEY-abc.json'), '{}', 'utf8')
+        await step.up()
+        await step.up()
+        expect(await readFile(resolve(mcpCredentialsDir(), 'agents', 'a1', 'KEY-abc.json'), 'utf8')).toBe('{}')
+        expect(await mode(mcpCredentialsDir())).toBe(0o700)
+    })
+})
+
 // Append-only: a shipped step is never removed nor renamed, because a data-dir archived before it
 // still needs it. Updating this snapshot is the change to look at twice.
 describe('data-dir ladder', () => {
@@ -293,6 +436,26 @@ describe('data-dir ladder', () => {
             [
               6,
               "vault-adopt",
+            ],
+            [
+              7,
+              "gpt-6-2-models",
+            ],
+            [
+              8,
+              "remote-computers",
+            ],
+            [
+              9,
+              "brain-skills",
+            ],
+            [
+              10,
+              "box-brand",
+            ],
+            [
+              11,
+              "mcp-credentials",
             ],
           ]
         `)

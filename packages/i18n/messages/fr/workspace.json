@@ -2,6 +2,8 @@
     "settings": {
         "coworkersLanguage": "Langue des coworkers",
         "coworkersLanguageHint": "La langue de vos coworkers quand ils travaillent seuls, sur un planning ou un déclencheur.",
+        "coworkersTimeZone": "Fuseau horaire des coworkers",
+        "coworkersTimeZoneHint": "Le fuseau par défaut des dates et heures de vos coworkers, et des nouvelles routines. Chaque routine peut toujours choisir le sien.",
         "fallbackName": "Workspace",
         "adminOnly": "Seul un admin peut modifier les réglages du workspace",
         "nameRequired": "Le nom est obligatoire",
@@ -15,7 +17,22 @@
         "noLogoFound": "Aucun logo trouvé à cette adresse",
         "pickIllustration": "Ou choisissez une illustration",
         "showLess": "Afficher moins",
-        "showAll": "Tout afficher ({count})"
+        "showAll": "Tout afficher ({count})",
+        "illustrationOption": "Illustration {number}",
+        "delete": {
+            "title": "Supprimer ce workspace",
+            "description": "Votre compte et vos autres workspaces sont conservés.",
+            "button": "Supprimer le workspace",
+            "buttonShort": "Supprimer",
+            "openBilling": "Ouvrir la facturation",
+            "blocked": {
+                "organization": "Votre organisation gère ce workspace.",
+                "member": "Seul un admin de ce workspace peut le supprimer.",
+                "only": "Votre seul workspace. Supprimez plutôt votre compte.",
+                "renews": "Son abonnement se renouvelle encore. Résiliez-le d'abord.",
+                "busy": "Un coworker est encore en cours d'exécution. Réessayez quand il aura fini."
+            }
+        }
     },
     "access": {
         "paused": "Abonnez-vous d'abord pour restaurer votre workspace",

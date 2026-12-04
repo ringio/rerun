@@ -2,8 +2,10 @@
     "_context": {
         "labels": "Name of a step in the chat: the tool an AI coworker called. Short, like a menu item. Past-tense ones ('Asked the user') say what the coworker did.",
         "activities": "What an AI coworker is doing right now, shown animated beside it while a step runs.",
-        "paidData": "What an AI coworker is doing while it buys data from a paid source, shown in its steps and under its reply.",
-        "errors.notFound": "A step failed because the AI called a tool that does not exist."
+        "paidData": "What an AI coworker is doing while it buys data from a paid source, or makes a video, a music track or an image, shown in its steps and under its reply.",
+        "errors.notFound": "A step failed because the AI called a tool that does not exist.",
+        "labels.remote_exec": "A coworker ran a command on a person's own computer linked to Rerun. {program} is the program (ffmpeg) or 'a command'; #{computer} is its handle, e.g. #studio-pc. Keep the # before it.",
+        "labels.remote_screen": "A coworker acted in one window of a person's own computer linked to Rerun (looked at it, clicked, typed…). #{computer} is its handle, e.g. #studio-pc. Keep the # before it."
     },
     "labels": {
         "shell_exec": "Terminal",
@@ -32,6 +34,7 @@
         "paid_data": "Paid data",
         "paid_data_catalog": "Paid data catalog",
         "paid_data_read": "Read paid data",
+        "tool_result_read": "Read Full Result",
         "download": "Download",
         "memory_write": "Save to Memory",
         "memory_recall": "Recall Memory",
@@ -72,6 +75,9 @@
         "skill_update": "Update Skill",
         "skill_delete": "Delete Skill",
         "skill_propose": "Skill Proposal",
+        "skill_brain_list": "List Brain Skills",
+        "skill_brain_join": "Use Brain Skill",
+        "skill_share": "Share Skill to Brain",
         "soul_update": "Update Personality",
         "verbosity_set": "Adjust Response Length",
         "tool_install": "Install Tool",
@@ -80,6 +86,7 @@
         "mcp_login_complete": "Finish Sign-in",
         "mcp_status": "Integration Status",
         "mcp_search": "Find Tools",
+        "tool_search": "Find Tools",
         "card_table": "Show a table",
         "card_file": "Show a file",
         "image_generation": "Generate an image",
@@ -106,17 +113,32 @@
         "get_skill": "Read Skill",
         "upsert_skill": "Write Skill",
         "delete_skill": "Delete Skill",
+        "list_brain_skills": "List Brain Skills",
+        "share_skill_to_brain": "Share Skill to Brain",
+        "set_brain_skill_audience": "Choose Who Uses a Skill",
+        "delete_brain_skill": "Delete Brain Skill",
         "list_schedules": "List Scheduled Tasks",
         "upsert_schedule": "Schedule Task",
         "run_schedule_now": "Run Task Now",
         "delete_schedule": "Delete Scheduled Task",
         "list_runs": "List Runs",
         "get_run": "Read Run",
+        "cancel_run": "Stop Run",
         "search_connectors": "Search Apps",
         "list_agent_connectors": "List Apps",
         "attach_connector": "Add App",
         "detach_connector": "Remove App",
+        "list_vault": "Read the Vault",
+        "attach_vault_entry": "Lend from the Vault",
+        "detach_vault_entry": "Take Back from the Vault",
+        "share_vault_entry": "Share Vault Entry",
+        "rename_vault_entry": "Rename Vault Entry",
+        "delete_vault_entry": "Delete Vault Entry",
+        "add_vault_entry": "Add to the Vault",
+        "open_vault": "Open the Vault",
         "send_message": "Message Coworker",
+        "list_pending_cards": "Read Your Inbox",
+        "answer_card": "Answer Card",
         "create_boxes": "Create Boxes",
         "build_team": "Build Team",
         "write_agent": "Writing its SOUL and install",
@@ -125,6 +147,7 @@
         "focus_agent": "Open Coworker",
         "show_agents": "Show Coworkers",
         "open_connector_setup": "Open App Setup",
+        "offer_subscription": "Offer Your AI Plan",
         "open_settings": "Open Settings",
         "recenter_board": "Recenter Board",
         "open_brain_page": "Open the Brain",
@@ -132,6 +155,7 @@
         "search_docs": "Search Docs",
         "rerun_hub_search_docs": "Search Docs",
         "analyze_website": "Read Website",
+        "save_company_website": "Save Company Website",
         "save_profile": "Save Profile",
         "save_needs": "Save Needs",
         "list_templates": "Browse Templates",
@@ -157,7 +181,18 @@
         "request_takeover": "Asked you to take over the browser",
         "request_spend": "Asked to spend credits",
         "notify_user": "Notified you",
-        "install_complete": "Finished the setup"
+        "install_complete": "Finished the setup",
+        "remote_computers": "Looked at the linked computers",
+        "remote_exec": "{program, select, none {Ran a command} other {Ran {program}}} on #{computer}",
+        "request_computer_access": "Asked to use #{computer}",
+        "request_computer_link": "Asked to link your computer",
+        "remote_job": "Checked a job on #{computer}",
+        "remote_file_list": "Listed files on #{computer}",
+        "remote_file_read": "Read a file on #{computer}",
+        "remote_file_write": "Wrote a file on #{computer}",
+        "remote_transfer": "Copied a file with #{computer}",
+        "remote_screen": "{action, select, look {Looked at #{computer}} click {Clicked on #{computer}} double_click {Clicked on #{computer}} right_click {Clicked on #{computer}} type {Typed on #{computer}} key {Pressed keys on #{computer}} scroll {Scrolled on #{computer}} done {Gave back the screen of #{computer}} other {Used the screen of #{computer}}}",
+        "request_feature": "Drafted a request for the {brand} team"
     },
     "activities": {
         "shell_exec": "Running a command",
@@ -203,20 +238,29 @@
         "skill_create": "Creating a skill",
         "skill_edit": "Editing a skill",
         "skill_update": "Updating a skill",
+        "skill_brain_join": "Taking a skill from the Brain",
+        "skill_share": "Sharing a skill to the Brain",
         "mcp_search": "Finding tools",
+        "tool_search": "Finding tools",
         "rerun_hub_service_search": "Searching apps",
         "rerun_hub_service_install": "Installing an app",
         "list_agents": "Looking at the team",
         "create_agent": "Creating a coworker",
         "update_agent": "Updating a coworker",
         "send_message": "Messaging a coworker",
+        "list_pending_cards": "Reading your inbox",
+        "answer_card": "Answering a card",
         "build_team": "Building the team",
         "search_docs": "Searching the docs",
         "rerun_hub_search_docs": "Searching the docs",
         "analyze_website": "Reading the website",
+        "save_company_website": "Reading the company website",
         "list_templates": "Browsing templates",
         "propose_plan": "Writing the plan",
-        "install_template": "Installing a template"
+        "install_template": "Installing a template",
+        "remote_computers": "Looking at the linked computers",
+        "remote_exec": "{program, select, none {Running a command} other {Running {program}}} on #{computer}",
+        "remote_screen": "{action, select, look {Looking at #{computer}} type {Typing on #{computer}} done {Giving back the screen of #{computer}} other {Using the screen of #{computer}}}"
     },
     "paidData": {
         "people": {
@@ -253,11 +297,6 @@
                 "volume": "Checking search volumes",
                 "ideas": "Finding keyword ideas",
                 "trends": "Reading Google Trends"
-            }
-        },
-        "ai-search": {
-            "perplexity": {
-                "answer": "Asking Perplexity"
             }
         },
         "web": {
@@ -362,6 +401,18 @@
             "post": {
                 "detail": "Reading Reddit"
             }
+        },
+        "video": {
+            "generate": "Making a video",
+            "sound": {
+                "generate": "Making a video with sound"
+            }
+        },
+        "music": {
+            "generate": "Making music"
+        },
+        "image": {
+            "generate": "Making an image"
         }
     },
     "errors": {

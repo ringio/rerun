@@ -1,10 +1,5 @@
 {
-    "welcome": {
-        "title": "Hey, bereit, deine erste Aufgabe abzugeben?",
-        "preparing": "Dein Workspace wird vorbereitet..."
-    },
     "header": {
-        "closeDisabled": "Erst die Einrichtung abschließen",
         "move": "Verschieben",
         "moveChat": "Chat verschieben",
         "position": {
@@ -12,41 +7,33 @@
             "dockRight": "Rechts andocken",
             "float": "Schwebend"
         },
-        "newTask": "Neue Aufgabe",
+        "newConversation": "Neue Unterhaltung",
         "conversations": "Unterhaltungen"
     },
     "threads": {
         "general": "Allgemein",
         "back": "Zurück zu Allgemein",
-        "untitled": "Neue Aufgabe"
+        "untitled": "Neue Unterhaltung"
     },
     "history": {
         "title": "Unterhaltungen",
         "close": "Schließen",
-        "empty": "Noch kein Thread."
+        "empty": "Noch kein Thread.",
+        "moreForGeneral": "Mehr für Allgemein",
+        "clear": "Unterhaltung leeren",
+        "clearEmpty": "Noch nichts zu leeren",
+        "clearBusy": "Warte, bis die Antwort fertig ist",
+        "clearOutdated": "Aktualisiere die Maschine dieses Workspace, um Allgemein zu leeren.",
+        "cleared": "Allgemein geleert",
+        "clearConfirm": {
+            "title": "Allgemein leeren?",
+            "description": "Alle Nachrichten in Allgemein werden endgültig gelöscht, für dich und für {named, select, yes {{name}} other {deinen Chief of Staff}}. Deine Threads bleiben erhalten.",
+            "confirm": "Leeren"
+        }
     },
     "resize": "Chatgröße ändern",
-    "modelPill": {
-        "hubReason": "Dieser Chat läuft immer mit Rerun Balanced"
-    },
-    "nextSteps": {
-        "turnOn": "Meinen Coworker einschalten",
-        "yourInstallStarted": "Die Installation deines Coworkers hat begonnen",
-        "installStarted": "Die Installation von {name} hat begonnen",
-        "startInstallingMine": "Meinen Coworker installieren",
-        "startInstalling": "{name} installieren",
-        "startTrial": "Kostenlos testen",
-        "startPlan": "Meinen Tarif starten",
-        "starting": "Wird gestartet…",
-        "openChat": "Chat öffnen",
-        "installFailed": "Installation konnte nicht gestartet werden"
-    },
-    "notification": {
-        "title": "Chief of Staff",
-        "waiting": "Dein Chief of Staff wartet auf dich."
-    },
     "dock": {
-        "tooltip": "Suchen oder deinen Chief of Staff fragen <key>{shortcut}</key>",
+        "tooltip": "{named, select, yes {Suchen oder {name} fragen} other {Suchen oder deinen Chief of Staff fragen}} <key>{shortcut}</key>",
         "failedReply": "Da ist etwas schiefgelaufen."
     },
     "nudge": {
@@ -73,7 +60,7 @@
             "failedRun": "Warum ist das fehlgeschlagen?",
             "newCoworker": "Bau mir einen neuen Coworker"
         },
-        "ask": "Deinen Chief of Staff fragen",
+        "ask": "{named, select, yes {{name} fragen} other {Deinen Chief of Staff fragen}}",
         "send": "Senden"
     },
     "routines": {
@@ -90,8 +77,6 @@
         "edit": "Bearbeiten",
         "runNow": "Jetzt ausführen"
     },
-    "ownEntry": "Ich weiß, was ich brauche",
-    "ownEntryPlaceholder": "Ich weiß, was ich brauche…",
     "gettingStarted": {
         "title": "Erste Schritte",
         "hide": "Ausblenden",
@@ -107,7 +92,7 @@
             },
             "ai_provider": {
                 "title": "Verbinde dein KI-Abo",
-                "description": "Claude, ChatGPT, Gemini oder dein eigener API-Schlüssel."
+                "description": "Claude, ChatGPT, SuperGrok oder dein eigener API-Schlüssel."
             },
             "invite": {
                 "title": "Lade ein Teammitglied ein",
@@ -134,67 +119,10 @@
         },
         "prompts": {
             "first_agent": "Hilf mir, meinen ersten Coworker zu bauen",
-            "ai_provider": "Hilf mir, mein Claude- oder ChatGPT-Abo oder einen API-Schlüssel zu verbinden",
+            "ai_provider": "Hilf mir, mein Claude-, ChatGPT- oder SuperGrok-Abo oder einen API-Schlüssel zu verbinden",
             "invite": "Hilf mir, ein Teammitglied in meinen Workspace einzuladen",
             "schedule": "Plane eine wiederkehrende Aufgabe für einen meiner Coworker"
         }
-    },
-    "contact": {
-        "defaultSummary": "Ich komme bei der Einrichtung meines ersten Coworkers nicht weiter und brauche Hilfe.",
-        "sentWithEmail": "An das Rerun-Team gesendet. Es antwortet im Chat und an {email}.",
-        "sent": "An das Rerun-Team gesendet. Es antwortet im Chat.",
-        "openChat": "Chat öffnen",
-        "stillStuck": "Kommst du nicht weiter? Jemand aus dem Team hilft dir.",
-        "send": "An das Team senden",
-        "title": "Sprich mit jemandem bei Rerun",
-        "description": "Das geht mit deinem Konto an das Team, und es antwortet dir im Chat.",
-        "notNow": "Nicht jetzt"
-    },
-    "template": {
-        "skipped": "Übersprungen",
-        "buildingElse": "Etwas anderes wird gebaut",
-        "installing": "Diese Vorlage wird installiert",
-        "install": "Diese Vorlage installieren",
-        "buildElse": "Bau mir etwas anderes",
-        "buildElseDescription": "Nichts davon passt. Geh von dem aus, was ich dir gesagt habe, und entwirf es.",
-        "notNow": "Nicht jetzt",
-        "somethingCustom": "Etwas Eigenes",
-        "label": "Vorlage",
-        "agents": "{count, plural, one {# Agent} other {# Agenten}}"
-    },
-    "question": {
-        "fallback": "Eine Frage",
-        "skipped": "Übersprungen",
-        "neither": "Keins von beiden",
-        "typed": "Im Chat beantwortet"
-    },
-    "plan": {
-        "defaultTitle": "Dein erster Coworker",
-        "skipped": "Übersprungen",
-        "confirmed": "Bestätigt",
-        "askedChanges": "Änderungen angefragt",
-        "goesAfter": "<label>Ziel:</label> {need}",
-        "thisWeek": "Was du diese Woche bekommst",
-        "previousBox": "Vorherige Box",
-        "nextBox": "Nächste Box",
-        "build": "Meinen Coworker bauen",
-        "change": "Etwas ändern",
-        "standingBy": "Bereit",
-        "lifeWorking": "Arbeitet daran",
-        "lifeDelivered": "An dich übergeben"
-    },
-    "starterPack": {
-        "title": "Dein Starter-Team",
-        "subtitle": "Wähle bis zu {max}. Jeder richtet sich mit dir ein, sobald er auf deinem Board ist.",
-        "fullTitle": "Deine Testphase umfasst {max} Coworker",
-        "fullDescription": "Entferne einen, um stattdessen diesen zu nehmen. Die anderen kommen dazu, sobald du einen Tarif hast.",
-        "pickAtLeastOne": "Wähle mindestens einen",
-        "hireOne": "Diesen einstellen",
-        "hireMany": "Diese {count} einstellen",
-        "progress": "{count} von {max} gewählt",
-        "picked": "Gewählt",
-        "trialFull": "Testphase voll",
-        "pick": "Wählen"
     },
     "agentTabs": {
         "chat": "Chat",
@@ -214,103 +142,13 @@
         "setup": "Installation",
         "settings": "Einstellungen"
     },
-    "arrival": {
-        "youPicked": "Deine Wahl",
-        "by": "von {name}",
-        "gestures": {
-            "account": "Konto",
-            "trial": "Testphase",
-            "template": "Vorlage",
-            "installed": "Installiert"
-        },
-        "headings": {
-            "account": {
-                "title": "Lass {name} arbeiten",
-                "description": "Erstelle dein Konto und {name} wird für dich installiert. Kein Einrichtungsformular, keine Fragen vorab."
-            },
-            "phone": {
-                "title": "Ein letzter Schritt",
-                "description": "Gib deine Telefonnummer an. Dann kommt {name}."
-            },
-            "trial": {
-                "title": "Teste {name} {days} Tage lang",
-                "description": "{name} wird installiert, sobald deine Testphase beginnt."
-            },
-            "purchase": {
-                "title": "Hol dir {name}",
-                "description": "Deine Testphase läuft. Diese Vorlage hat einen eigenen Preis und wird direkt danach installiert."
-            },
-            "installing": {
-                "title": "{name} wird installiert",
-                "description": "Hier gibt es nichts zu tun. Das dauert keine Minute."
-            }
-        }
-    },
     "teamPulse": {
         "coworkers": "{count, plural, one {# Coworker} other {# Coworker}}",
         "working": "{count} arbeiten gerade"
     },
-    "trialGate": {
-        "plan": "Starte deinen Tarif, um weiterzumachen.",
-        "trial": "Starte deine Testphase, um weiterzumachen.",
-        "talk": "Mit dem Team sprechen"
-    },
-    "trial": {
-        "badge": {
-            "cardless": "Keine Karte nötig",
-            "card_trial": "{days} Tage kostenlos testen",
-            "paid": "Testphase bereits genutzt"
-        },
-        "titleTrial": "Starte deine {days}-tägige Testphase",
-        "titlePlan": "Starte deinen Tarif",
-        "pitchPaidInstall": "{subject} wird direkt danach installiert. Jederzeit im Workspace kündbar.",
-        "pitchPaidTeam": "Dein Team wird direkt danach gebaut. Jederzeit im Workspace kündbar.",
-        "pitchCardInstall": "Karte erforderlich, heute 0 $. {price} werden am {date} abgebucht, wenn du nicht vorher kündigst. {subject} wird direkt danach installiert.",
-        "pitchCardTeam": "Karte erforderlich, heute 0 $. {price} werden am {date} abgebucht, wenn du nicht vorher kündigst. Dein Team wird direkt danach gebaut.",
-        "pitchCardlessInstall": "Keine Karte nötig, heute 0 $. Füge vor dem {date} eine hinzu, um für {price}/Monat weiterzumachen. {subject} wird direkt danach installiert.",
-        "pitchCardlessTeam": "Keine Karte nötig, heute 0 $. Füge vor dem {date} eine hinzu, um für {price}/Monat weiterzumachen. Dein Team wird direkt danach gebaut.",
-        "includes": "Deine Testphase umfasst {agents} Coworker und {credits, plural, one {# Credit} other {# Credits}}.",
-        "thenPay": "Danach {price} für diese Vorlage, separat abgerechnet.",
-        "dueToday": "Heute fällig",
-        "withCard": "Mit Karte",
-        "dueOn": "Am {date}",
-        "then": "Danach",
-        "perMonth": "/Monat",
-        "today": "Heute",
-        "todayInstall": "Deine Testphase beginnt und {subject} wird installiert.",
-        "todayTeam": "Deine Testphase beginnt und dein Team wird gebaut.",
-        "reminder": "Wir erinnern dich per E-Mail, ohne Überraschung.",
-        "chargeCardless": "Füge eine Karte hinzu, um für {price}/Monat weiterzumachen. Ohne Karte stoppen deine Coworker und es wird nichts berechnet.",
-        "chargeCard": "{price} werden von der hinterlegten Karte abgebucht, danach jeden Monat. Kündige vorher und es wird nichts berechnet.",
-        "startingTrial": "Testphase wird gestartet…",
-        "opening": "Wird geöffnet…",
-        "startAndInstall": "Testphase starten und installieren",
-        "startTrial": "Kostenlose Testphase starten",
-        "startPlan": "Meinen Tarif starten"
-    },
-    "checkout": {
-        "started": "Testphase gestartet",
-        "cardUsed": "Diese Karte wurde bereits für eine Testphase genutzt",
-        "startPlan": "Meinen Tarif starten",
-        "pending": "Warte noch auf Stripe",
-        "notStarted": "Testphase nicht gestartet. Bis dahin kann nichts gebaut werden.",
-        "startTrial": "Kostenlos testen"
-    },
-    "purchase": {
-        "owned": "{title} gehört dir",
-        "recurring": "Monatliche Abrechnung",
-        "oneTime": "Einmalkauf",
-        "billedTo": "Abgerechnet an {name}, getrennt von deinem Rerun-Tarif. Die Installation startet, sobald die Zahlung durch ist.",
-        "billedToWorkspace": "Abgerechnet an deinen Workspace, getrennt von deinem Rerun-Tarif. Die Installation startet, sobald die Zahlung durch ist.",
-        "dueToday": "Heute fällig",
-        "perMonth": "/Monat",
-        "opening": "Wird geöffnet…",
-        "subscribe": "{price} abonnieren",
-        "pay": "{price} bezahlen"
-    },
     "teamEmptyState": {
-        "greeting": "Hallo, ich bin dein Chief of Staff",
-        "greetingNamed": "Hallo {firstName}, ich bin dein Chief of Staff",
+        "greeting": "{named, select, yes {Hallo, ich bin {name}} other {Hallo, ich bin dein Chief of Staff}}",
+        "greetingNamed": "{named, select, yes {Hallo {firstName}, ich bin {name}} other {Hallo {firstName}, ich bin dein Chief of Staff}}",
         "greetingWithTeam": "{greeting}. Das ist dein Team.",
         "emptySubtitle": "Du hast noch keine Coworker. Nenn mir eine Aufgabe, die du abgeben würdest, und ich baue den ersten.",
         "buildPrompt": "Bau mir einen Coworker, der ",
@@ -326,7 +164,7 @@
         "guide": {
             "title": "Wie funktioniert das?",
             "description": "Coworker, Boxes, Routinen, in zwei Minuten",
-            "send": "Wie funktioniert Rerun?"
+            "send": "Wie funktioniert {brand}?"
         },
         "checkWorking": {
             "title": "Was macht {name}?",
@@ -347,5 +185,17 @@
             "title": "Einen neuen Coworker bauen",
             "description": "Für eine Aufgabe, die noch niemand im Team macht"
         }
+    },
+    "subscriptionCard": {
+        "title": "Lass deine Coworker mit deinem eigenen Abo laufen",
+        "creditLeft": "{left} von {total} Credits übrig",
+        "ownPlan": "Mit deinem Abo kostet eine Ausführung keine Credits",
+        "connect": "Verbinden",
+        "apiKey": "API-Schlüssel nutzen",
+        "notNow": "Nicht jetzt",
+        "connected": "{name} ist verbunden",
+        "connectedDetail": "Deine Coworker laufen jetzt darauf.",
+        "declined": "Vorerst bleibst du bei den {brand}-Credits",
+        "connectLater": "Abo verbinden"
     }
 }

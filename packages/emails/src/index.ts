@@ -6,11 +6,24 @@ export type { RunFailedProps } from "../emails/run-failed";
 export { default as BudgetExhausted } from "../emails/budget-exhausted";
 export type { BudgetExhaustedProps } from "../emails/budget-exhausted";
 
-export { default as AgentNotification } from "../emails/agent-notification";
-export type { AgentNotificationProps } from "../emails/agent-notification";
+export { default as OrganizationCreditOut } from "../emails/organization-credit-out";
+export type { OrganizationCreditOutProps } from "../emails/organization-credit-out";
 
-export { default as IncidentResolved } from "../emails/incident-resolved";
-export type { IncidentResolvedProps } from "../emails/incident-resolved";
+export { default as OrganizationBilling, organizationBillingSubject } from "../emails/organization-billing";
+export type { OrganizationBillingKind, OrganizationBillingProps } from "../emails/organization-billing";
+export { default as MachineDisk } from "../emails/machine-disk";
+export type { MachineDiskProps } from "../emails/machine-disk";
+export { default as RunAlert } from "../emails/run-alert";
+export type { RunAlertProps } from "../emails/run-alert";
+
+export { default as AgentNotification, agentNotificationTitle } from "../emails/agent-notification";
+export type { AgentNotificationKind, AgentNotificationProps } from "../emails/agent-notification";
+
+export { default as AccountSignedOut, accountSignedOutSubject } from "../emails/account-signed-out";
+export type { AccountKind, AccountSignedOutProps } from "../emails/account-signed-out";
+
+export { default as AppNotice } from "../emails/app-notice";
+export type { AppNoticeProps } from "../emails/app-notice";
 
 export { default as WorkspaceInvite } from "../emails/workspace-invite";
 export type { WorkspaceInviteProps } from "../emails/workspace-invite";
@@ -100,7 +113,7 @@ export type {
 export { theme, text, TONES } from "../theme";
 export type { Tone, ToneName } from "../theme";
 
-export { ASSET_ORIGIN, SCENE_HEIGHT, SCENE_WIDTH } from "../assets";
+export { ASSET_ORIGIN, LOGO_URL, SCENE_HEIGHT, SCENE_WIDTH } from "../assets";
 export type { HeroVariant } from "../assets";
 
 export { NOTE_ICONS } from "../assets";

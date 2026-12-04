@@ -1,6 +1,7 @@
 import { internalPath } from '@/lib/auth/internal-path'
 import 'server-only'
 import type { Database } from '@/app/api/database.types'
+import { workspaceBrand } from '@/lib/brand/workspace'
 import { isPublishedAccess, type PublishedAccess } from '@/lib/published/access'
 import { mintAccessCookie, openAccessCookie, type AccessClaims, type AccessGrant } from '@/lib/published/access-ticket'
 import { publishedSiteOrigin } from '@/lib/published/host'
@@ -24,7 +25,7 @@ export const GATE_ERROR_PARAM = 'rr_error'
 export const GATE_EMAIL_PARAM = 'rr_email'
 export type GateError = 'password' | 'code' | 'limited' | 'email'
 
-const PUBLISHED_ENTRY_COLUMNS = ['id', 'slug', 'workspace_id', 'agent_id', 'source_path', 'kind', 'content_type', 'size', 'storage_key', 'files', 'title', 'access', 'invited', 'password_hash', 'access_version', 'thumbnail_key', 'updated_at'] as const
+const PUBLISHED_ENTRY_COLUMNS = ['id', 'slug', 'workspace_id', 'agent_id', 'source_path', 'kind', 'content_type', 'size', 'storage_key', 'files', 'title', 'access', 'invited', 'password_hash', 'access_version', 'thumbnail_key', 'updated_at', 'data_tables'] as const
 
 type Row = Pick<Database['public']['Tables']['published_files']['Row'], (typeof PUBLISHED_ENTRY_COLUMNS)[number]>
 export type PublishedEntry = Omit<Row, 'access'> & { access: PublishedAccess }
@@ -40,7 +41,7 @@ export type WorkspaceBrand = { name: string; iconUrl: string | null }
 
 export async function loadWorkspaceBrand(workspaceId: number): Promise<WorkspaceBrand> {
     const { data } = await selectMaybeSingle(createServiceRoleClient(), 'workspaces', ['name', 'icon_url'] as const, { id: workspaceId })
-    return { name: data?.name ?? 'Rerun', iconUrl: data?.icon_url ?? null }
+    return { name: data?.name ?? (await workspaceBrand(workspaceId)).name, iconUrl: data?.icon_url ?? null }
 }
 
 export function isHtmlContentType(contentType: string): boolean {

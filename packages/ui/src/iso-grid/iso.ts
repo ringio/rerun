@@ -7,6 +7,9 @@ export const DIAMOND = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)'
 export const BLOCK_HEIGHT = 7
 export const BUDDY_HEIGHT_RATIO = 15 / 80
 
+// Bounds of the zoom the person drives (buttons, keys, wheel, pinch) and one step of a button or a key.
+export const ISO_ZOOM = { min: 0.3, max: 3, step: 1.2 } as const
+
 // Couleur des quatre murs de lumière d'une tile mise en avant, quand son style n'en impose pas
 // d'autre : la lumière neutre de la grille (violet de marque en clair, blanc en sombre).
 export const ISO_HALO_COLOR = 'var(--iso-halo, #fff)'
@@ -39,6 +42,33 @@ export function tileTopLift(style: { depth?: number; buddy?: BuddyFootprint }, s
 }
 
 type BuddyFootprint = true | { footprintShare?: number }
+
+// The sticker printed on a buddy's top: its side as a share of the top's half-width. At √2 it would
+// fill the top corner to corner.
+export const BUDDY_STICKER_SHARE = 0.86
+
+// A buddy's name pill rests on the back of its head, just clear of the sticker printed in the middle
+// of its top. Higher, it would cover the face of a coworker parked right behind it.
+export const BUDDY_LABEL_HEIGHT = 14
+const BUDDY_NAME_STICKER_GAP = 1
+// Room left between the name and what floats over a named buddy (badges, bubbles, toasts, framing).
+const BUDDY_NAME_HEAD_GAP = 3
+
+type HeadStyle = { depth?: number; buddy?: BuddyFootprint; label?: string | null; status?: { pinned?: unknown } | null }
+
+// How far a buddy's name stands above the back corner of its top, from the half-height of that top
+// on screen: the sticker leaves only the back tip of the top bare.
+export function buddyNameOverhang(topHalfHeight: number) {
+    const clearAboveSticker = topHalfHeight * (1 - BUDDY_STICKER_SHARE / Math.SQRT2)
+    return Math.max(0, BUDDY_LABEL_HEIGHT + BUDDY_NAME_STICKER_GAP - clearAboveSticker)
+}
+
+export function tileHeadLift(style: HeadStyle, span = DEFAULT_SPAN) {
+    const named = !!style.buddy && (style.label != null || !!style.status?.pinned)
+    if (!named) return tileTopLift(style, span)
+    const topHalfHeight = ((span * TILE_H) / 2) * buddyFootprintShare(style)
+    return tileTopLift(style, span) + buddyNameOverhang(topHalfHeight) + BUDDY_NAME_HEAD_GAP
+}
 
 // The share of its footprint's width a buddy fills: the rest is floor left showing around it, so
 // two neighbours never touch. It shrinks as a whole, height included.
@@ -136,6 +166,17 @@ export function clampAnchorToRange(range: ReturnType<typeof containerCellRange>,
 export function containerContainsTile(rect: ContainerCells, anchor: { col: number; row: number }, span: number) {
     const { colMin, colMax, rowMin, rowMax } = containerCellRange(rect)
     return anchor.col >= colMin && anchor.col + (span - 1) <= colMax && anchor.row >= rowMin && anchor.row + (span - 1) <= rowMax
+}
+
+// Why a tile cannot be placed at `anchor`: its footprint lies in no container at all, lies in a
+// container that is not a target (`containers` holds every container of the board), or overlaps a
+// placed tile. `ignoreTileId` is the tile being placed, which never blocks itself.
+export type PlacementRefusal = 'outside' | 'elsewhere' | 'occupied'
+
+export function placementRefusal(anchor: { col: number; row: number }, span: number, targets: readonly ContainerCells[], tiles: readonly { id: string; position: { col: number; row: number }; span?: number }[], ignoreTileId?: string | null, containers: readonly ContainerCells[] = targets): PlacementRefusal | null {
+    if (!targets.some(target => containerContainsTile(target, anchor, span))) return containers.some(container => containerContainsTile(container, anchor, span)) ? 'elsewhere' : 'outside'
+    if (tiles.some(tile => tile.id !== ignoreTileId && isPlaced(tile.position) && tilesOverlap(anchor, tile.position, span, tile.span ?? DEFAULT_SPAN))) return 'occupied'
+    return null
 }
 
 // Nouveau rect d'un container dont on tire la poignée `handle` jusqu'à la cellule `cell`. Il

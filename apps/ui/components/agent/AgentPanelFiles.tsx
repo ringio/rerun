@@ -1,9 +1,10 @@
 'use client'
 
+
 import { useErrorText } from '@/hooks/useErrorText'
 import { deleteFileAction, readFileAction, readFileHeadAction, renameFileAction, writeFileAction } from '@/app/api/_actions/file.actions'
 import { listPublishedAction, publishFileAction, unpublishFileAction } from '@/app/api/_actions/publish.actions'
-import { agentFileRawUrl } from '@/lib/files/raw-url'
+import { agentFileRawUrl, agentFolderZipUrl, downloadFromUrl } from '@/lib/files/raw-url'
 import { entriesFromDataTransfer } from '@/lib/files/upload'
 import type { PublishedFile } from '@/lib/services/types'
 import { ChevronRightIcon, EyeIcon, EyeOffIcon, HomeIcon, RefreshCwIcon } from '@/lib/icons'
@@ -18,8 +19,8 @@ import { FileDetail } from '@/components/files/FileDetail'
 import { FileGrid } from '@/components/files/FileGrid'
 import { FilesEmptyState } from '@/components/files/FilesEmptyState'
 import { useSiblingFiles } from '@/components/files/useSiblingFiles'
-import { usePublishedAccessEnabled } from '@/components/layout/FeatureFlagsProvider'
 import { ShareDialog } from '@/components/published/ShareDialog'
+import { useWorkspaceFeature } from '@/components/workspace/workspace-features'
 import { openPublishedHref } from '@/lib/published/links'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -33,11 +34,11 @@ type AgentPanelFilesProps = {
 export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPanelFilesProps) {
     const t = useTranslations('agent.agentPanelFiles')
     const errorText = useErrorText()
+    const publish = useWorkspaceFeature('publish')
     const [openFile, setOpenFile] = useState<{ path: string; name: string } | null>(null)
     const [dragOver, setDragOver] = useState(false)
     const [published, setPublished] = useState<PublishedFile[]>([])
     const [contentRevision, setContentRevision] = useState(0)
-    const publishedAccess = usePublishedAccessEnabled()
     const [sharingSlug, setSharingSlug] = useState<string | null>(null)
 
     const rawUrlFor = useCallback((filePath: string) => agentFileRawUrl(agentId, filePath), [agentId])
@@ -100,8 +101,8 @@ export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPa
         }
         await loadPublished()
         // A new link starts with the access the workspace gives it: the share dialog is where it changes.
-        if (publishedAccess && result.slug) setSharingSlug(result.slug)
-    }, [agentId, currentPath, loadPublished, publishedAccess, t, errorText])
+        if (result.slug) setSharingSlug(result.slug)
+    }, [agentId, currentPath, loadPublished, t, errorText])
 
     const handleUnpublish = useCallback(async (name: string) => {
         const filePath = currentPath ? `${currentPath}/${name}` : name
@@ -118,13 +119,12 @@ export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPa
     const siblings = useSiblingFiles({ entries, openName: openFile?.name, onOpen: handleSelectFile })
 
     const handleDownload = useCallback((name: string) => {
-        const a = document.createElement('a')
-        a.href = rawUrlFor(currentPath ? `${currentPath}/${name}` : name)
-        a.download = name
-        document.body.appendChild(a)
-        a.click()
-        a.remove()
+        downloadFromUrl(rawUrlFor(currentPath ? `${currentPath}/${name}` : name), name)
     }, [currentPath, rawUrlFor])
+
+    const handleDownloadFolder = useCallback((name: string) => {
+        downloadFromUrl(agentFolderZipUrl(agentId, currentPath ? `${currentPath}/${name}` : name), `${name}.zip`)
+    }, [agentId, currentPath])
 
     const handleDelete = useCallback(async (name: string) => {
         const filePath = currentPath ? `${currentPath}/${name}` : name
@@ -189,10 +189,10 @@ export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPa
                         writeFile={writeFile}
                         onSaved={handleSaved}
                         publicUrl={publishedByName[openFile.name]}
-                        onPublish={() => void handlePublish(openFile.name)}
-                        onUnpublish={() => void handleUnpublish(openFile.name)}
-                        onShareSettings={publishedAccess && publishedFileByName[openFile.name] ? () => setSharingSlug(publishedFileByName[openFile.name].slug) : undefined}
-                        openUrl={publishedAccess && publishedFileByName[openFile.name] ? openPublishedHref(publishedFileByName[openFile.name].slug) : undefined}
+                        onPublish={publish ? () => void handlePublish(openFile.name) : undefined}
+                        onUnpublish={publish ? () => void handleUnpublish(openFile.name) : undefined}
+                        onShareSettings={publishedFileByName[openFile.name] ? () => setSharingSlug(publishedFileByName[openFile.name].slug) : undefined}
+                        openUrl={publishedFileByName[openFile.name] ? openPublishedHref(publishedFileByName[openFile.name].slug) : undefined}
                     />
                 ) : (
                     <div
@@ -256,10 +256,11 @@ export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPa
                                             onDelete={handleDelete}
                                             onRename={handleRename}
                                             onDownload={handleDownload}
+                                            onDownloadFolder={handleDownloadFolder}
                                             contentRevision={contentRevision}
                                             publishedByName={publishedByName}
-                                            onPublish={handlePublish}
-                                            onUnpublish={handleUnpublish}
+                                            onPublish={publish ? handlePublish : undefined}
+                                            onUnpublish={publish ? handleUnpublish : undefined}
                                         />
                                     </div>
                                 )}
@@ -269,16 +270,14 @@ export function AgentPanelFiles({ agentId, focusPath, onFocusConsumed }: AgentPa
                 )}
             </PanelSteps>
             <UploadTray items={uploads.items} totalProgress={uploads.totalProgress} onCancel={uploads.cancel} onRetry={uploads.retry} onDismiss={uploads.active ? uploads.cancelAll : uploads.clearFinished} />
-            {publishedAccess && (
-                <ShareDialog
-                    open={sharingSlug !== null}
-                    onOpenChange={open => !open && setSharingSlug(null)}
-                    slug={sharingSlug}
-                    initial={published.find(file => file.slug === sharingSlug) ?? null}
-                    onChanged={() => void loadPublished()}
-                    onUnpublished={() => void loadPublished()}
-                />
-            )}
+            <ShareDialog
+                open={sharingSlug !== null}
+                onOpenChange={open => !open && setSharingSlug(null)}
+                slug={sharingSlug}
+                initial={published.find(file => file.slug === sharingSlug) ?? null}
+                onChanged={() => void loadPublished()}
+                onUnpublished={() => void loadPublished()}
+            />
         </div>
     )
 }

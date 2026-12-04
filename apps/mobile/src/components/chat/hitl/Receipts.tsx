@@ -1,4 +1,4 @@
-import { HITL_CANCELLED, type ApprovalDecision, type QuestionAnswer, type ServiceSetupEntry, type SpendDecision } from '@rerun/contracts'
+import { HITL_CANCELLED, type ApprovalDecision, type SentFeatureRequest, type QuestionAnswer, type ServiceSetupEntry, type SpendDecision } from '@rerun/contracts'
 import { View } from 'react-native'
 import { useTranslations } from 'use-intl'
 
@@ -127,6 +127,7 @@ export function SpendReceipt({ decision }: { decision: SpendDecision }) {
 
 const SERVICE_STATUS = {
     connected: { approved: true, label: 'connected' },
+    computer: { approved: true, label: 'onComputer' },
     skipped: { approved: false, label: 'skipped' },
     reset: { approved: false, label: 'notReconnected' },
     'not-found': { approved: false, label: 'notFound' },
@@ -146,10 +147,12 @@ function StatusRow({ text, approved, label }: { text: string; approved: boolean;
 export function ServiceReceipt({ entries }: { entries: ServiceSetupEntry[] }) {
     const t = useTranslations('mobileHitl.receipts')
     const connected = entries.filter(entry => entry.outcome === 'connected').length
+    // An app left to the coworker's computer was never meant to be connected: it is not counted.
+    const toConnect = entries.filter(entry => entry.outcome !== 'computer').length
     return (
-        <ReceiptCard title={t('apps')} count={t('appsConnected', { connected, total: entries.length })}>
+        <ReceiptCard title={t('apps')} count={toConnect > 0 ? t('appsConnected', { connected, total: toConnect }) : undefined}>
             {entries.map((entry, index) => (
-                <StatusRow key={index} text={entry.replaces ? t('instead', { name: entry.name, replaced: entry.replaces }) : entry.name} approved={SERVICE_STATUS[entry.outcome].approved} label={t(SERVICE_STATUS[entry.outcome].label)} />
+                <StatusRow key={index} text={entry.site ? t('inSite', { name: entry.name, site: entry.site }) : entry.replaces ? t('instead', { name: entry.name, replaced: entry.replaces }) : entry.name} approved={SERVICE_STATUS[entry.outcome].approved} label={t(SERVICE_STATUS[entry.outcome].label)} />
             ))}
         </ReceiptCard>
     )
@@ -176,6 +179,34 @@ export function McpReceipt({ name }: { name: string }) {
         <ReceiptCard title={t('mcpServer')}>
             <StatusRow text={name} approved label={t('connected')} />
         </ReceiptCard>
+    )
+}
+
+// The request the user sent to the Rerun team from the web: the app has no card for it, only this line.
+export function FeatureRequestReceipt({ request }: { request: SentFeatureRequest }) {
+    const t = useTranslations('mobileHitl.receipts')
+    const theme = useTheme()
+    return (
+        <View style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '86%' }}>
+            <Icon name="circle-check" size={11} bold color={theme.mutedForeground} />
+            <AppText variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {t('featureSent', { title: request.title })}
+            </AppText>
+        </View>
+    )
+}
+
+// The computer the user linked from the card, on the desktop app: the app has no card for it.
+export function ComputerLinkedReceipt({ handle }: { handle: string }) {
+    const t = useTranslations('mobileHitl.receipts')
+    const theme = useTheme()
+    return (
+        <View style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '86%' }}>
+            <Icon name="monitor" size={11} bold color={theme.mutedForeground} />
+            <AppText variant="footnote" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {t('computerLinked', { handle })}
+            </AppText>
+        </View>
     )
 }
 

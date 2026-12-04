@@ -17,12 +17,65 @@
         "usedByMore": "{names} y {count, plural, one {# más} other {# más}}"
     },
     "status": {
+        "connected": "Conectada",
         "needsAuth": "Desconectada",
+        "signInRequired": "Inicio de sesión necesario",
         "needsConfig": "Sin configurar"
     },
+    "health": {
+        "title": "Conexión",
+        "test": "Probar la conexión",
+        "testAgain": "Probar de nuevo",
+        "testing": "Probando…",
+        "stage": {
+            "saved": "Guardada",
+            "authorized": "Autorizada",
+            "connected": "Conectada",
+            "operational": "Operativa"
+        },
+        "running": {
+            "authorized": "Comprobando la clave…",
+            "connected": "Conectando con el servidor…",
+            "operational": "Listando las herramientas…"
+        },
+        "badge": {
+            "operational": "Operativa",
+            "connected": "Conectada",
+            "noTools": "Sin herramientas",
+            "notTested": "Sin probar",
+            "noAnswer": "Sin respuesta",
+            "failing": "Con fallos"
+        },
+        "key": "Clave",
+        "tools": "{count, plural, one {# herramienta} other {# herramientas}}",
+        "coworkers": "{count, plural, =0 {ningún coworker} one {# coworker} other {# coworkers}}",
+        "block": {
+            "notSetUp": "Aún sin configurar.",
+            "signedOut": "Desconectada {when}. Sus coworkers no pueden usarla hasta que alguien vuelva a iniciar sesión.",
+            "neverTested": "Nunca probada. Haz una prueba para ver si sus coworkers pueden usarla.",
+            "noTools": "Su servidor responde pero no lista ninguna herramienta: los coworkers no tienen nada que llamar.",
+            "noCoworker": "Funciona, pero ningún coworker la usa todavía."
+        },
+        "rawError": "Respuesta del servidor",
+        "testedAgo": "Probada {when}",
+        "passedAgo": "Superada {when}",
+        "signIn": {
+            "rejected": {
+                "title": "{name} rechazó el inicio de sesión.",
+                "detail": "Vuelve a conectarlo para iniciar sesión de nuevo."
+            },
+            "forbidden": {
+                "detail": "Este inicio de sesión no puede leer tu cuenta de {name}."
+            },
+            "outage": {
+                "detail": "Inicio de sesión guardado. Vuelve a intentarlo en un minuto."
+            }
+        }
+    },
     "detail": {
-        "back": "Volver al Vault",
         "signedOut": "Desconectada: sus coworkers no pueden usar {name} hasta que alguien vuelva a iniciar sesión.",
+        "signInRequired": "Inicia sesión en {name} para que sus coworkers puedan usarlo.",
+        "moreScopes": "Un coworker necesita {count, plural, one {un permiso} other {# permisos}} que {name} no concedió. Vuelve a conectarlo para {count, plural, one {permitirlo} other {permitirlos}}.",
         "notSetUp": "{name} todavía no está configurada.",
         "reconnect": "Volver a conectar",
         "everyone": "Todos los coworkers",
@@ -31,7 +84,11 @@
         "noCoworkers": "Todavía no hay coworkers en este workspace.",
         "hiddenCoworkers": "{count, plural, one {# coworker} other {# coworkers}} en Boxes que no ves",
         "variables": "Variables",
-        "reconnectFromCoworker": "Vuelve a conectarla desde la pestaña Apps de un coworker que la use."
+        "rename": "Cambiar nombre de la cuenta",
+        "accountName": "Nombre de la cuenta",
+        "namePlaceholder": "Ponle nombre a esta cuenta",
+        "renameSecret": "Cambiar nombre del secreto",
+        "secretName": "Nombre del secreto"
     },
     "delete": {
         "button": "Eliminar",
@@ -45,7 +102,8 @@
         "adminOnly": "Solo un admin puede hacer esto",
         "manageBox": "No gestionas la Box de este coworker",
         "manageAny": "Gestiona una Box para añadir al Vault",
-        "paidAppEveryone": "Una app de pago se conecta coworker por coworker"
+        "paidAppEveryone": "Una app de pago se conecta coworker por coworker",
+        "updateBox": "La máquina de tu workspace podrá cambiar el nombre de las cuentas con su próxima actualización"
     },
     "addPage": {
         "title": "Añadir al Vault",
@@ -73,12 +131,17 @@
         "targetHint": "Una dirección https, o el comando que lanza la máquina.",
         "header": "Cabecera",
         "headerValue": "Valor",
-        "add": "Añadir servidor"
+        "variable": "Variable",
+        "add": "Añadir servidor",
+        "addServers": "Añadir {count} servidores",
+        "incomplete": "Dale a cada servidor un nombre y una dirección o un comando",
+        "partlyAdded": "{count, plural, one {# servidor añadido, el siguiente falló: {reason}} other {# servidores añadidos, el siguiente falló: {reason}}}"
     },
     "paid": {
-        "badge": "De pago",
-        "managedInApp": "Su inicio de sesión, su slot y su factura se gestionan en la ventana {provider} del menú Apps.",
+        "managedInApp": "Su slot y su factura se gestionan en la ventana {provider} del menú Apps.",
         "paused": "En pausa",
-        "connecting": "Conectando"
+        "connecting": "Conectando",
+        "disconnectDescription": "Sus coworkers pierden sus herramientas de {provider} al instante. Su slot sigue en tu plan, listo para otra cuenta.",
+        "disconnected": "{name} desconectada"
     }
 }

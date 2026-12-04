@@ -1,7 +1,6 @@
 'use client'
 
 import { ModelSelector } from '@/components/agent/ModelSelector'
-import { ThreadBranch } from '@/components/agent/sheet/ThreadBranch'
 import { Context } from '@/components/ai-elements/context'
 import { Conversation, ConversationContent, ConversationEmptyState, type ConversationHandle, ConversationScrollButton } from '@/components/ai-elements/conversation'
 import { Message, MessageContent } from '@/components/ai-elements/message'
@@ -11,8 +10,10 @@ import { AlertBlock } from '@/components/chat/AlertBlock'
 import { McpSignInBlock } from '@/components/chat/McpSignInBlock'
 import { SecretRequestBlock } from '@/components/chat/SecretRequestBlock'
 import { ChatScreen } from '@/components/chat/ChatScreen'
-import { BudgetExhaustedNotice, usePriceArm } from '@rerun/cloud/billing.client'
+import { BudgetExhaustedNotice } from '@rerun/cloud/billing.client'
+import { useWorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { ProviderErrorNotice } from '@/components/chat/ProviderErrorNotice'
+import type { SubscriptionProvider } from '@/lib/engine/subscription-providers'
 import { ComposerSubscriptionCta } from '@/components/chat/ComposerSubscriptionCta'
 import { InstallGate } from '@/components/chat/InstallGate'
 import { QuestionForm } from '@/components/chat/QuestionForm'
@@ -24,46 +25,58 @@ import { useConnectorServices } from '@/hooks/useConnectorServices'
 import { AgentBuddy } from '@rerun/ui/iso-grid'
 import type { CatalogEntry } from '@rerun/ui/new-agent'
 import { ChatComposer, type ChatComposerHandle } from '@/components/chat/ChatComposer'
-import { useMentionAutocomplete } from '@/components/chat/MentionAutocomplete'
+import { mentionMenuBox, useMentionAutocomplete, type MentionAgent, type MentionMenuBox, type MentionPeople, type MentionSlashCommand } from '@/components/chat/MentionAutocomplete'
 import { MessageFeedbackDialog } from '@/components/chat/MessageFeedbackDialog'
-import { AuthoredGroup } from '@/components/chat/AuthoredGroup'
-import { ChatTimeSeparator } from '@/components/chat/ChatTimeSeparator'
-import { MessageView } from '@/components/chat/MessageView'
+import { ChatTranscript } from '@/components/chat/ChatTranscript'
+import { QuoteSelectionPill, useQuoteSelection } from '@/components/chat/quote/QuoteSelectionPill'
+import { QuoteReplyContext, useQuoteReply, type QuoteSide } from '@/components/chat/quote/useQuoteReply'
+import { useMessageActions } from '@/components/chat/message-actions/useMessageActions'
 import { ServiceSuggestionBlock } from '@/components/services/ServiceSuggestionBlock'
 import { SpendRequestBlock } from '@/components/chat/spend/SpendRequestBlock'
+import { useMentionComputers } from '@/components/computers/useMentionComputers'
+import { ComputerAccessBlock } from '@/components/chat/computer/ComputerAccessBlock'
+import { ComputerLinkBlock } from '@/components/chat/computer/ComputerLinkBlock'
+import { FeatureRequestBlock } from '@/components/chat/feature-request/FeatureRequestBlock'
+import { FeatureRequestConversationProvider } from '@/components/chat/feature-request/FeatureRequestConversation'
 import { SkeletonChat } from '@/components/ui/skeleton'
 
 import { cancelRunAction, getRunAction, updateAgentConfigAction } from '@/app/api/_actions/agent.actions'
-import { acknowledgeSessionAlertAction, cancelSessionRunsAction, fetchSessionActiveRun, fetchSessionMessages, finalizeSessionAction, openSessionAction } from '@/app/api/_actions/session.actions'
+import { acknowledgeSessionAlertAction, cancelSessionRunsAction, fetchSessionActiveRun, finalizeSessionAction, restoreConversationAction, runHeldMessageAction } from '@/app/api/_actions/session.actions'
+import { fetchSessionPage, fetchSessionSnapshot, fetchSessionTail } from '@/lib/chat/session-snapshot'
+import { useConversationWindow } from '@/hooks/useConversationWindow'
+import { OlderMessagesEdge } from '@/components/chat/OlderMessagesEdge'
+import type { ThreadFeed } from '@/hooks/useAgentThreads'
+import { useGeneralWindow } from '@/hooks/useGeneralWindow'
 import type { SessionUsageSeed } from '@/app/api/_services/chat.service'
-import type { ThreadRow } from '@/app/api/_services/conversation.service'
-import { useAgentModel } from '@/hooks/useAgentModel'
+import { draftConversationId, readAgentModel, useAgentModel } from '@/hooks/useAgentModel'
+import { useCanPickAgentModel } from '@/hooks/useBoxAccess'
+import { useModelsOnOrganizationKey, useWorkspaceFeatures } from '@/components/workspace/workspace-features'
+import { useSideQuestion, useSideQuestionCommands } from '@/hooks/useSideQuestion'
 import { refreshWorkspaceConnections, useWorkspaceConnections } from '@/hooks/useWorkspaceConnections'
 import { useArriveByTop } from '@/hooks/useArriveByTop'
 import { useMemberProfiles } from '@/hooks/useMemberProfiles'
+import { useErrorText } from '@/hooks/useErrorText'
 import { useMessageFeedback } from '@/hooks/useMessageFeedback'
-import { useMessageTimes } from '@/hooks/useMessageTimes'
 import { useQueuedMessage } from '@/hooks/useQueuedMessage'
 import { useRunReconnect } from '@/hooks/useRunReconnect'
+import { useTranscriptCatchUp } from '@/hooks/useTranscriptCatchUp'
 import { invalidateAgentSkillSummaries } from '@/hooks/useAgentSkillSummaries'
 import { useSkillProposals } from '@/hooks/useSkillProposals'
 import { useModelPickerStore } from '@/stores/model-picker.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { useNotificationsStore } from '@/stores/notifications.store'
+import { useMentionsStore } from '@/stores/mentions.store'
 import { useUnseenRunsStore } from '@/stores/unseen-runs.store'
 import { stepGroupShowsActivity } from '@/lib/agent-chat-loader'
 import { buildInstallMessage } from '@/lib/chat/install-marker'
 import { contextStatsOf } from '@/lib/chat/context-stats'
 import { summarizePendingHitl } from '@/lib/chat/hitl-cue'
-import { hitlCallBefore, hitlCallKind, isLatestUserMessage, spentAfter } from '@/lib/chat/hitl-receipts'
 import { turnRanOutOfPaidCredit } from '@/lib/chat/paid-data-credit'
-import { authorTurnsOf } from '@/lib/chat/message-author'
-import { splitTurnsAtBreaks, timeBreaksOf } from '@/lib/chat/message-times'
-import { threadsByMessage } from '@/lib/chat/thread-rows'
-import { shouldFlush, shouldKeepQueued } from '@/lib/chat/queued-message'
+import { authorIdOf, authorShortName, authorTurnsOf, FORMER_MEMBER } from '@/lib/chat/message-author'
+import { mergeQueued, shouldFlush, shouldKeepQueue } from '@/lib/chat/queued-message'
 import { classifyChatError, installInFlightOf, teammateRunOf, unwrapChatError } from '@/lib/chat-error'
-import { findPendingAlert, findPendingHitl, HITL_CANCELLED, pendingApprovals, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingTakeover, serializeApprovalDecisions, serializeSpendDecision, type SpendDecision } from '@/lib/chat-hitl'
+import { findPendingAlert, findPendingHitl, HITL_CANCELLED, pendingApprovals, pendingFeatureRequest, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingServices, pendingTakeover, serializeApprovalDecisions, serializeSpendDecision, type SpendDecision } from '@/lib/chat-hitl'
 import { lastUserText } from '@/lib/chat-payload'
 import { historyCovers, needsReconcile } from '@/lib/chat/transcript-reconcile'
 import { browserPermission } from '@/lib/notifications/browser'
@@ -74,13 +87,13 @@ import { isClaudePlanOffered, isLifetimePlan } from '@rerun/cloud/billing'
 import { createClient } from '@/supabase/client'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { useChat } from '@ai-sdk/react'
-import { COWORKER_STARTER_SUGGESTIONS, paidDataSourcesByTurn, RERUN_CONNECTION_ID, runUsesScreen, screenSite } from '@rerun/contracts'
+import { COWORKER_STARTER_SUGGESTIONS, ORGANIZATION_AUTHOR_ID, QUOTE_FROM_USER, RERUN_CONNECTION_ID, runUsesScreen, screenSite, turnOpenerId } from '@rerun/contracts'
 import { track } from '@rerun/analytics/client'
 import { AnimatePresence, motion } from 'motion/react'
 import { DefaultChatTransport } from 'ai'
 import { useTranslations } from 'next-intl'
-import type { ReactNode } from 'react'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent, ReactNode, RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { scrollFadeMask, useScrollEdges } from '@rerun/ui/primitives'
 import { toast } from 'sonner'
 
@@ -108,8 +121,13 @@ type AgentChatProps = {
     // Bumped each time the conversation is opened from somewhere else (a notification, the inbox):
     // it then lands on its latest message, or on the top of the question it is waiting on.
     arrival?: number
-    mentionAgents?: { id: string; name: string; handle: string | null }[]
-    mentionSkills?: { slug: string; name: string; description?: string }[]
+    // A link to one message opened the conversation: it is selected and brought into view.
+    focusMessageId?: string
+    mentionAgents?: MentionAgent[]
+    // `null` while the agent's skills are not read yet.
+    mentionSkills?: { slug: string; name: string; description?: string }[] | null
+    // The teammates `@` offers under the coworkers; none in a conversation nobody else is in.
+    mentionPeople?: MentionPeople | null
     sessionWorking?: boolean
     sessionIdle?: boolean
     alertPending?: boolean
@@ -127,16 +145,21 @@ type AgentChatProps = {
     // Opens a blank conversation with this coworker, the way out of one it cannot reach.
     onNewConversation?: () => void
     // General only: the coworker's threads, each hung under the message it was opened after.
-    threads?: ThreadRow[]
+    threadFeed?: ThreadFeed
     onOpenThread?: (sessionId: string, title: string) => void
     composerPlaceholder?: string
+    // Floats between the transcript and the composer.
+    aboveComposer?: ReactNode
 }
 
-export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionPending = false, onSessionCreated, initialRunId, arrival = 0, mentionAgents = [], mentionSkills = [], sessionWorking = false, sessionIdle = false, alertPending = false, body, header, suppressEmptyState = false, setup, onSetupSkipped, onOpenInstall, onRunFinished, onSessionInserted, onSessionStatusChange, onMessageSent, onNewConversation, threads, onOpenThread, composerPlaceholder }: AgentChatProps) {
+const NO_SIDE_COMMANDS: MentionSlashCommand[] = []
+
+export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionPending = false, onSessionCreated, initialRunId, arrival = 0, focusMessageId, mentionAgents = [], mentionSkills = [], mentionPeople = null, sessionWorking = false, sessionIdle = false, alertPending = false, body, header, suppressEmptyState = false, setup, onSetupSkipped, onOpenInstall, onRunFinished, onSessionInserted, onSessionStatusChange, onMessageSent, onNewConversation, threadFeed, onOpenThread, composerPlaceholder, aboveComposer }: AgentChatProps) {
     const t = useTranslations('chat.agentChat')
     const tHitlCue = useTranslations('chat.hitlCue')
-    const { workspace, user } = useSession()
-    const userId = user?.id
+    const errorText = useErrorText()
+    const { workspace, user, organizationStaff } = useSession()
+    const authorId = organizationStaff ? ORGANIZATION_AUTHOR_ID : user?.id
     const onSessionCreatedRef = useRef(onSessionCreated)
     onSessionCreatedRef.current = onSessionCreated
 
@@ -152,7 +175,17 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     const onRunFinishedRef = useRef(onRunFinished)
     onRunFinishedRef.current = onRunFinished
 
-    const { queued, restoredId: restoredQueuedId, enqueue: enqueueMessage, clear: clearQueued } = useQueuedMessage(uid)
+    const { queue, restoredIds: restoredQueuedIds, enqueue: enqueueMessage, remove: removeQueued, promote: promoteQueued, rebind: rebindQueue, clear: clearQueued, claimFlush } = useQueuedMessage(uid)
+    const queued = queue[0] ?? null
+    const queueLengthRef = useRef(queue.length)
+    queueLengthRef.current = queue.length
+    const rebindQueueRef = useRef(rebindQueue)
+    rebindQueueRef.current = rebindQueue
+    // What was already waiting when the chat opened, and whether it was judged still worth sending
+    // (see the effect that judges it, further down).
+    const restoredKey = restoredQueuedIds.join(' ')
+    const restoredQueue = queue.some(item => restoredQueuedIds.includes(item.id))
+    const restoredJudgedRef = useRef<{ key: string; kept: boolean } | null>(null)
 
     // The composer owns its own text, draft and attachments (see ChatComposer). What is left here
     // is the handle, for the two paths that hand a message back to it.
@@ -167,18 +200,24 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         composerRef.current?.sync(text)
         questionFormRef.current?.sync(text)
     }, [])
-    const { inputRef, menu: mentionMenu, tokens: mentionTokens, textareaProps: mentionTextareaProps } = useMentionAutocomplete(mentionAgents, mentionSkills, syncMentionTarget)
+    const mentionComputers = useMentionComputers()
+    const side = useSideQuestion({ kind: 'coworker', agentId, sessionId, pick: () => readAgentModel(agentId, sessionIdRef.current ?? draftConversationId(uid)) }, agentName)
+    const sideCommands = useSideQuestionCommands(side)
+    // `/btw` only where the composer holds the field: a pending question's answer shares it, with no
+    // strip nor card to show for it. Set below, once the pending question is known.
+    const [sideOffered, setSideOffered] = useState(true)
+    const { inputRef, menu: mentionMenu, tokens: mentionTokens, commands: mentionCommands, textareaProps: mentionTextareaProps } = useMentionAutocomplete(mentionAgents, mentionSkills, syncMentionTarget, mentionComputers.computers, mentionComputers.refresh, undefined, sideOffered ? sideCommands : NO_SIDE_COMMANDS, mentionPeople)
 
     // The field is the composer in the footer or a pending question's answer in the thread, so the
     // menu is placed against the whole chat and sits on the field wherever it is.
     const chatRootRef = useRef<HTMLDivElement>(null)
-    const [mentionMenuTop, setMentionMenuTop] = useState(0)
+    const [mentionMenuPlace, setMentionMenuPlace] = useState<MentionMenuBox | null>(null)
     const mentionMenuOpen = mentionMenu !== null
     useLayoutEffect(() => {
         const root = chatRootRef.current
         const input = inputRef.current
         if (!mentionMenuOpen || !root || !input) return
-        setMentionMenuTop(input.getBoundingClientRect().top - root.getBoundingClientRect().top)
+        setMentionMenuPlace(mentionMenuBox(input, root))
     }, [mentionMenuOpen, inputRef])
 
     // An attachment in flight holds the queued message back until its last byte.
@@ -189,7 +228,8 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
 
     // Per-conversation model override (see useAgentModel). Read via a ref so the
     // transport body picks up the latest pick without recreating the transport.
-    const { selection: modelSelection, select: selectModel } = useAgentModel(agentId)
+    const conversationId = sessionId ?? draftConversationId(uid)
+    const { selection: modelSelection, select: selectModel } = useAgentModel(agentId, conversationId)
     const modelSelectionRef = useRef(modelSelection)
     modelSelectionRef.current = modelSelection
 
@@ -210,7 +250,10 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
                 onSessionInsertedRef.current?.({ id: newSessionId, agentId, originAgentId: null, status: 'working' })
             }
             const runId = res.headers.get('X-Run-Id')
-            if (runId) activeRunIdRef.current = runId
+            if (runId) {
+                activeRunIdRef.current = runId
+                if (queueLengthRef.current > 0) rebindQueueRef.current(runId)
+            }
             return res
         },
         [agentId]
@@ -220,7 +263,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         () =>
             new DefaultChatTransport({
                 api: '/api/chat',
-                body: () => ({ agentId, sessionId: sessionIdRef.current, connectionId: modelSelectionRef.current.connectionId, model: modelSelectionRef.current.model, ...bodyRef.current }),
+                body: () => ({ agentId, sessionId: sessionIdRef.current, connectionId: modelSelectionRef.current.connectionId, model: modelSelectionRef.current.model, effort: modelSelectionRef.current.effort, ...bodyRef.current }),
                 // Send the message being posted, never the transcript: the engine holds the
                 // conversation, and a research session's tool outputs alone blow past the 10MB
                 // body cap the Next proxy enforces on /api/chat.
@@ -265,6 +308,21 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         },
     })
 
+    const messagesRef = useRef(messages)
+    useEffect(() => {
+        messagesRef.current = messages
+    }, [messages])
+
+    // A long conversation holds its last turns, the older ones read as the person scrolls up.
+    const conversationRef = useRef<ConversationHandle | null>(null)
+    const scrollRef = useMemo<RefObject<HTMLElement | null>>(() => ({ get current() { return conversationRef.current?.scrollRef.current ?? null } }), [])
+    const fetchTail = useCallback((from: string | null, turns?: number) => (sessionId ? fetchSessionTail(sessionId, from, turns) : Promise.resolve(null)), [sessionId])
+    const fetchOlder = useCallback((before: string) => (sessionId ? fetchSessionPage(sessionId, before) : Promise.reject(new Error('No conversation'))), [sessionId])
+    const conversationWindow = useConversationWindow({ conversationId: sessionId, messages, messagesRef, setMessages, fetchTail, fetchOlder, seekId: focusMessageId })
+    const { readHistory, applyHistory, openOn } = conversationWindow
+    const generalWindow = useGeneralWindow({ messages, messageFeed: conversationWindow, threadFeed, seekId: focusMessageId })
+    const readHistoryOrNothing = useCallback(() => readHistory().catch(() => []), [readHistory])
+
     // The very first message anyone sends is where the browser notification permission is asked
     // for, through the store's one-shot dialog. A run kicked off elsewhere is not a message the
     // user typed, so it stays out of this.
@@ -289,7 +347,6 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
 
     // Scrolling up unsticks the conversation for good, so speaking up has to re-arm the follow:
     // otherwise the message just sent, and the answer streaming under it, land off-screen.
-    const conversationRef = useRef<ConversationHandle | null>(null)
     const [scroller, setScroller] = useState<HTMLElement | null>(null)
     const [chatRoot, setChatRoot] = useState<HTMLElement | null>(null)
     useEffect(() => {
@@ -309,11 +366,11 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
             lastSendQueuedRef.current = options?.body?.queued === true
             if (browserPermission() === 'default') askNotificationPermission()
             // Signed here so the bubble carries its author before the transcript is read back.
-            sendChatMessage(userId ? { ...opts, metadata: { authorId: userId } } : opts, options)
+            sendChatMessage(authorId ? { ...opts, metadata: { authorId } } : opts, options)
             conversationRef.current?.scrollToBottom()
             return true
         },
-        [sendChatMessage, status, askNotificationPermission, userId]
+        [sendChatMessage, status, askNotificationPermission, authorId]
     )
 
     // What the user already typed stays, after the reply: they may have pasted the value first.
@@ -393,7 +450,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
 
     // Raised by the agent mid-turn, decided here without a message and without a run: accepting
     // starts the writing on the engine and this row reports it when it lands.
-    const skillProposals = useSkillProposals(sessionId ?? null, status)
+    const skillProposals = useSkillProposals(agentId, sessionId ?? null, status)
 
     // An accepted proposal is written in the background and lands after the turn that raised it,
     // so the `/` menu learns about the new skill here rather than from the end of a run.
@@ -420,6 +477,22 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         }
     }, [sessionId, onSessionStatusChange])
 
+    // A held message runs on the engine as its trigger would have, and this chat attaches to that run
+    // once the conversation reads as working.
+    const [runningAnyway, setRunningAnyway] = useState(false)
+    const runHeldAnyway = useCallback(async () => {
+        if (!sessionId) return
+        setRunningAnyway(true)
+        try {
+            const result = await runHeldMessageAction(sessionId)
+            // Refused (the coworker is off, the credit is out, a run is under way): the message stays held.
+            if (!result.ok) return void toast.error(errorText(result))
+            onSessionStatusChange?.(sessionId, result.ran ? 'working' : 'idle')
+        } finally {
+            setRunningAnyway(false)
+        }
+    }, [sessionId, onSessionStatusChange, errorText])
+
     // Usage of the session's last finished run, fetched on history load so the
     // context gauge shows immediately when reopening a conversation (the loaded
     // history messages themselves carry no usage metadata).
@@ -435,7 +508,9 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     // A failure read back from the engine on reopening, rather than one this tab just streamed. It
     // was reported when it happened, and a budget refusal is over once the credit has room again:
     // a payment made since must not meet the same notice on the way back.
-    const rerunCredit = useMemo(() => rerunCreditOf(workspace), [workspace])
+    const modelsOnOrganizationKey = useModelsOnOrganizationKey()
+    const rerunCredit = useMemo(() => rerunCreditOf(workspace, { modelsOnOrganizationKey }), [workspace, modelsOnOrganizationKey])
+    const manager = useWorkspaceManager()
     const creditHasRoom = !rerunCredit.paused && rerunCredit.budgetMicros > rerunCredit.usedMicros
     const creditHasRoomRef = useRef(creditHasRoom)
     useEffect(() => {
@@ -488,6 +563,15 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         return useUnseenRunsStore.getState().view(sessionId)
     }, [active, sessionId])
 
+    // And it reads what a teammate mentioned you for in it, including one landing while it is open.
+    const mentionedHere = useMentionsStore(s => !!sessionId && s.mentions.some(mention => mention.conversationId === sessionId))
+    useEffect(() => {
+        if (active && sessionId && mentionedHere) useMentionsStore.getState().readConversation(sessionId)
+    }, [active, sessionId, mentionedHere])
+
+    // The run the engine said holds the conversation when its history was read: what a queue found
+    // waiting at load is judged against, before the board has read its sessions.
+    const [snapshotRun, setSnapshotRun] = useState<{ sessionId: string; runId: string | null } | null>(null)
     useEffect(() => {
         if (!active || !sessionId || historyLoadedRef.current === sessionId || messages.length > 0) return
         // Session de kickoff : l'effet de rattachement plus bas possède le chargement initial
@@ -496,16 +580,18 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         historyLoadedRef.current = sessionId
         setHistoryLoading(true)
         setSnapshotPendingFor(sessionId)
-        openSessionAction(sessionId)
+        fetchSessionSnapshot(sessionId)
             .then(snapshot => {
                 // A run attached while this fetch was in flight: the transcript is the stream's
                 // now, and writing the persisted history back would wipe what it has emitted.
                 if (snapshot.messages.length > 0 && !attachedRunRef.current) {
                     setMessages(snapshot.messages as Parameters<typeof setMessages>[0])
+                    openOn(snapshot)
                 }
                 if (snapshot.usage) setSeededUsage(snapshot.usage)
                 seedProposalsRef.current(sessionId, snapshot.proposals)
                 proposalsLoadedRef.current = sessionId
+                setSnapshotRun({ sessionId, runId: snapshot.activeRunId ?? null })
                 if (sessionIdRef.current !== sessionId) return
                 // The engine never writes a failure into the transcript, so without this a run that
                 // died before answering leaves the conversation looking like nothing ever happened.
@@ -518,7 +604,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
                 setHistoryReadFor(sessionId)
                 setSnapshotPendingFor(null)
             })
-    }, [active, sessionId, messages.length, setMessages, initialRunId, showReplayedRunError])
+    }, [active, sessionId, messages.length, setMessages, initialRunId, showReplayedRunError, openOn])
     // From the first frame a conversation is on screen, not once the effect above has asked for its
     // history: the empty state would flash in between, as if the conversation had nothing in it.
     const historyAwaited = historyLoading || (messages.length === 0 && (sessionPending || (active && !!sessionId && !initialRunId && historyReadFor !== sessionId)))
@@ -533,7 +619,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
             return {
                 runId,
                 getRun: () => getRunAction(agentId, runId),
-                fetchMessages: () => fetchSessionMessages(sid),
+                fetchMessages: readHistoryOrNothing,
                 onSettled: async ({ errored, errorText }) => {
                     // The run's end belongs to the engine's notification: a run that stopped on a card has
                     // already put the session in `awaiting_*`, and settling here must not close that card.
@@ -544,8 +630,16 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
             }
         },
         resumeStream,
-        setMessages: setMessages as (messages: never[]) => void,
+        setMessages: applyHistory as (messages: never[]) => void,
         clearError,
+    })
+
+    useTranscriptCatchUp({
+        idle: status === 'ready' && !reconnecting,
+        messages,
+        fetchMessages: readHistory,
+        setMessages: applyHistory,
+        row: { table: 'sessions', id: sessionId, channelId: `session-transcript-${uid}`, enabled: active },
     })
 
     // Whether the conversation is busy at all, this tab's own stream included. It decides the
@@ -651,14 +745,19 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     // Sending a queued message right away means ending the run holding the conversation. The send
     // itself is left to the flush effect: starting a request in the same tick as `stopStream()`
     // would leave two streams writing into the same transcript.
-    const sendQueuedNow = useCallback(async () => {
+    const sendQueuedNow = useCallback(async (id: string) => {
         if (!queued) return
+        // A queue found at load and not judged yet (a draft kept it out of the composer) is the
+        // user's to send: the click decides, or the stop would leave nothing behind it.
+        if (restoredQueue) restoredJudgedRef.current = { key: restoredKey, kept: true }
+        // Only the message picked leaves: it goes first in line, the others keep waiting behind it.
+        promoteQueued(id)
         // The banner of a run that already failed would otherwise keep the flush from firing, and
         // this click is the user saying they want the message out regardless.
         setRunError(null)
         const stopped = await stopRun()
         if (!stopped) toast.error(t('stopFailed'))
-    }, [queued, stopRun, setRunError, t])
+    }, [queued, restoredQueue, restoredKey, promoteQueued, stopRun, setRunError, t])
 
     // The install this tab just asked for already runs in another conversation, started from a tab
     // or a device this one had not heard of yet. Nothing was sent: the tab goes back to blank and
@@ -682,13 +781,14 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         lastSentTextRef.current = null
         if (!text) return
         // A queued message goes back to waiting rather than into the composer: it left on its own
-        // and it will leave on its own again, without asking the user to press send a second time.
-        // So does a message that ran into a teammate's run: it is new to the agent, and the run
-        // holding the conversation is not this person's to stop.
+        // and it will leave on its own again, without asking the user to press send a second time,
+        // still first in line. So does a message that ran into a teammate's run: it is new to the
+        // agent, and the run holding the conversation is not this person's to stop.
         const teammateRun = teammateRunOf(error.message)
         if (lastSendQueuedRef.current || teammateRun) {
+            const wasQueued = lastSendQueuedRef.current
             lastSendQueuedRef.current = false
-            enqueueMessage(text, teammateRun?.runId ?? activeRunIdRef.current)
+            enqueueMessage(text, teammateRun?.runId ?? activeRunIdRef.current, { front: wasQueued })
             return
         }
         composerRef.current?.restore(text)
@@ -710,9 +810,33 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         openAiProviders()
     }, [openAiProviders])
     // A plan that is out, or that does not include the model, is fixed by picking another model for
-    // this conversation, which is the composer's picker rather than the credentials dialog.
+    // the coworker, which is the composer's picker rather than the credentials dialog. Someone who may
+    // not change the coworker's model sees the way out greyed, with the reason.
+    const canPickModel = useCanPickAgentModel(agentId)
+    const features = useWorkspaceFeatures()
+    const tModels = useTranslations('agent.modelsShared')
+    // Only a spent plan picks the stopped turn back up on the model chosen: the other errors may have
+    // failed before the engine stored the message, and Retry is what sends it again.
     const requestModelPicker = useModelPickerStore(state => state.request)
-    const switchModel = useCallback(() => requestModelPicker(uid), [requestModelPicker, uid])
+    const resumeOnPickRef = useRef(false)
+    const [resumePicks, setResumePicks] = useState(0)
+    const openModelPicker = useCallback(
+        (resumeOnPick: boolean) => {
+            resumeOnPickRef.current = resumeOnPick
+            requestModelPicker(uid)
+        },
+        [requestModelPicker, uid]
+    )
+    const switchModel = useCallback(() => openModelPicker(false), [openModelPicker])
+    const switchModelAndContinue = useCallback(() => openModelPicker(true), [openModelPicker])
+    const handlePicked = useCallback(() => {
+        if (!resumeOnPickRef.current) return
+        resumeOnPickRef.current = false
+        setResumePicks(count => count + 1)
+    }, [])
+    useEffect(() => {
+        resumeOnPickRef.current = false
+    }, [sessionId])
     // The keyless Rerun connection has no sign-in of its own, so it keeps the plain list.
     const reconnectAiProvider = useWorkspaceSettingsStore(state => state.reconnectAiProvider)
     const reconnectProvider = useCallback(() => {
@@ -728,7 +852,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     // A Claude or ChatGPT plan already plugged into the Box, the Box default first. A conversation
     // that ran into the Rerun credit while one is there was pinned to Rerun: the way out is to run it
     // on that plan, not to sign in to it again.
-    const { connections, boxDefault } = useWorkspaceConnections()
+    const { connections, boxDefault, grokOffered } = useWorkspaceConnections()
     const ownConnection = useMemo(() => {
         const own = connections.filter(connection => connection.connected && connection.id !== RERUN_CONNECTION_ID)
         return own.find(connection => connection.id === boxDefault?.connectionId) ?? own[0] ?? null
@@ -747,7 +871,7 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         return { label: ownConnection.name, provider: ownConnection.provider, onUse }
     }, [ownConnection, boxDefault, tConnections, selectModel, clearError])
     const connectProvider = useCallback(
-        (provider: 'claude' | 'codex') => {
+        (provider: SubscriptionProvider) => {
             track('connection_cta_clicked', { source: `budget_notice_${provider}` })
             addAiProvider(provider)
         },
@@ -761,8 +885,8 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     // A model the plan refuses has served models next to it: the picker opens on them right away.
     const blockSend = useCallback(() => {
         setHintArmed(true)
-        if (refusedModel) switchModel()
-    }, [refusedModel, switchModel])
+        if (refusedModel && canPickModel) switchModel()
+    }, [refusedModel, canPickModel, switchModel])
 
     // Run already in flight when the conversation opens: the kickoff started server-side right
     // after agent creation (see startKickoffAction), or a run a schedule / a trigger / another
@@ -788,11 +912,6 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         }
     }, [active, sessionId, sessionWorking, attachRunId, status, snapshotPendingFor])
 
-    const messagesRef = useRef(messages)
-    useEffect(() => {
-        messagesRef.current = messages
-    }, [messages])
-
     // Load the persisted messages (retrying while the engine hasn't written the first one yet),
     // then replay the run stream from its start via /api/chat/resume, and read the transcript back
     // once the run is over so nothing the replay got wrong survives it.
@@ -810,9 +929,9 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
             setHistoryLoading(true)
             try {
                 for (let i = 0; i < 5; i++) {
-                    const data = await fetchSessionMessages(sessionId).catch(() => [])
+                    const data = await readHistoryOrNothing()
                     if (data.length > 0) {
-                        if (mountedRef.current) setMessages(data as Parameters<typeof setMessages>[0])
+                        if (mountedRef.current) applyHistory(data)
                         break
                     }
                     await wait()
@@ -836,28 +955,51 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
             // the replay by a moment. The live transcript is read after the fetch, once React has
             // rendered the replay's last write. A send that left from this tab meanwhile owns it.
             for (let i = 0; i < 5 && mountedRef.current; i++) {
-                const data = await fetchSessionMessages(sessionId).catch(() => [])
+                const data = await readHistoryOrNothing()
                 if (!mountedRef.current || sendingRef.current) return
                 const live = messagesRef.current
                 if (!needsReconcile(live)) return
                 if (historyCovers(live, data)) {
-                    setMessages(data as Parameters<typeof setMessages>[0])
+                    applyHistory(data)
                     return
                 }
                 await wait()
             }
         })()
-    }, [attachRunId, initialRunId, active, sessionId, agentId, resumeStream, setMessages, showReplayedRunError])
+    }, [attachRunId, initialRunId, active, sessionId, agentId, resumeStream, readHistoryOrNothing, applyHistory, showReplayedRunError])
 
-    // Inline, this arrow would be a new prop on every render and would defeat MessageView's memo
-    // for every message of the conversation.
-    const handleRegenerate = useCallback((messageId: string) => regenerate({ messageId }), [regenerate])
+    // A message edited or a reply asked again: the engine drops the message and what followed, and
+    // the message of the user is sent again in its place.
+    const replayTurn = useCallback(
+        (options: { body: { replaceFrom: string } }) => {
+            if (sendingRef.current || status === 'submitted' || status === 'streaming') return
+            sendingRef.current = true
+            lastSentTextRef.current = null
+            lastSendQueuedRef.current = false
+            void regenerate(options)
+        },
+        [regenerate, status]
+    )
+    const stopFollowing = useCallback(() => conversationRef.current?.stopScroll(), [])
+    const focusComposer = useCallback(() => composerRef.current?.focus(), [])
+    const messageActions = useMessageActions({ active, agentId, agentName, sessionId, messages, setMessages, readHistory: readHistoryOrNothing, applyHistory, replay: replayTurn, busy: status === 'submitted' || status === 'streaming', rootRef: chatRootRef, stopFollowing, inputRef, focusMessageId, arrival, error, clearError })
+    // Inline, this arrow would be a new prop on every render and would defeat the transcript's memo.
+    const { regenerateReply: handleRegenerate, onComposerKeyDown } = messageActions
+    const composerTextareaProps = useMemo(
+        () => ({
+            ...mentionTextareaProps,
+            onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => {
+                mentionTextareaProps.onKeyDown(event)
+                onComposerKeyDown(event)
+            },
+        }),
+        [mentionTextareaProps, onComposerKeyDown]
+    )
     const messageFeedback = useMessageFeedback(sessionId)
     const continueInterruptedRun = useCallback(() => sendMessage({ text: t('continueWhereLeftOff') }), [sendMessage, t])
 
     // Paid from the trial's notice. The plan lands through Stripe's webhook, not the payment itself, so
     // the stopped task waits for the credit to have room before it picks back up.
-    const priceArm = usePriceArm()
     const [resumeAfterUpgrade, setResumeAfterUpgrade] = useState(false)
     const [resumeStalled, setResumeStalled] = useState(false)
     const pickTaskBackUp = useCallback(() => {
@@ -870,6 +1012,14 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     useEffect(() => {
         if (resumeAfterUpgrade && upgradeLanded) pickTaskBackUp()
     }, [resumeAfterUpgrade, upgradeLanded, pickTaskBackUp])
+    // Run after the render that holds the new pick: the transport reads the model from a ref that
+    // render sets.
+    const resumedPicksRef = useRef(0)
+    useEffect(() => {
+        if (resumePicks === resumedPicksRef.current) return
+        resumedPicksRef.current = resumePicks
+        pickTaskBackUp()
+    }, [resumePicks, pickTaskBackUp])
     useEffect(() => {
         if (!resumeAfterUpgrade) return
         const timer = setTimeout(() => setResumeStalled(true), RESUME_STALL_MS)
@@ -880,7 +1030,6 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
     }, [sessionId])
     const trialUpgrade = {
         coworker: agentName,
-        priceArm,
         onPaid: () => {
             setResumeStalled(false)
             setResumeAfterUpgrade(true)
@@ -889,15 +1038,21 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         onResumeNow: resumeStalled ? pickTaskBackUp : undefined,
     }
     // The failed turn's message is already in the conversation, on screen and on the engine:
-    // regenerating sends it again without a second bubble, dropping whatever partial answer followed.
+    // regenerating from it sends it again without a second bubble, dropping every step that followed.
     const retryLastTurn = useCallback(() => {
         if (sendingRef.current || status === 'submitted' || status === 'streaming') return
         sendingRef.current = true
         lastSentTextRef.current = null
         lastSendQueuedRef.current = false
-        void regenerate()
+        void regenerate({ messageId: turnOpenerId(messagesRef.current) })
     }, [regenerate, status])
     const canRetry = messages.some(message => message.role === 'user')
+    // A message sent to an archived thread: restoring it sends that message again.
+    const restoreAndRetry = useCallback(async () => {
+        if (!sessionId) return
+        const restored = await restoreConversationAction(sessionId)
+        if (restored.ok) retryLastTurn()
+    }, [sessionId, retryLastTurn])
 
     const enqueueFromComposer = useCallback(
         (text: string) => {
@@ -910,229 +1065,256 @@ export function AgentChat({ uid, active, agentId, agentName, sessionId, sessionP
         [askNotificationPermission, enqueueMessage]
     )
 
-    const messageTimes = useMessageTimes(messages)
-    const lastAssistant = messages.findLastIndex(message => message.role === 'assistant')
-    const timeBreaks = useMemo(() => timeBreaksOf(messageTimes), [messageTimes])
-    const threadRows = useMemo(() => threadsByMessage(messageTimes, threads ?? []), [messageTimes, threads])
-    const threadOwner = useMemo(() => ({ agentId, agentName }), [agentId, agentName])
-    const threadBranches = (rows: ThreadRow[] | undefined) => rows?.map(thread => <ThreadBranch key={thread.id} thread={thread} owner={threadOwner} onOpen={() => onOpenThread?.(thread.id, thread.title)} />)
-    const authorTurns = useMemo(() => splitTurnsAtBreaks(authorTurnsOf(messages), timeBreaks), [messages, timeBreaks])
-    const authorIds = useMemo(() => [...new Set(authorTurns.flatMap(turn => (turn.authorId ? [turn.authorId] : [])))], [authorTurns])
+    // Read through a ref: the transcript is memoised, and the board passes a new arrow on each render.
+    const onOpenThreadRef = useRef(onOpenThread)
+    useEffect(() => {
+        onOpenThreadRef.current = onOpenThread
+    })
+    const openThread = useCallback((threadId: string, title: string) => onOpenThreadRef.current?.(threadId, title), [])
+    const authorIds = useMemo(() => [...new Set(authorTurnsOf(messages).flatMap(turn => (turn.authorId ? [turn.authorId] : [])))], [messages])
     const profileOf = useMemberProfiles(workspace?.id, authorIds)
+    // A passage of the person is theirs; one of another member of a shared conversation is named.
+    const quotedAuthorOf = useCallback(
+        (side: QuoteSide, messageId: string) => {
+            if (side === 'assistant') return agentName
+            const message = messagesRef.current.find(item => item.id === messageId)
+            const messageAuthor = message ? authorIdOf(message) : undefined
+            if (!messageAuthor || messageAuthor === authorId) return QUOTE_FROM_USER
+            return authorShortName(profileOf(messageAuthor) ?? FORMER_MEMBER)
+        },
+        [agentName, authorId, profileOf]
+    )
+    const quoteReply = useQuoteReply({ rootRef: chatRootRef, authorOf: quotedAuthorOf, focusComposer, stopFollowing, conversationKey: sessionId })
 
     const displayedError = runError || (error && !reconnecting) ? unwrapChatError(runError ?? error?.message) : null
     const errorKind = displayedError === null ? null : classifyChatError(displayedError)
     const outOfPaidCredit = useMemo(() => turnRanOutOfPaidCredit(messages), [messages])
-    const paidSourcesByTurn = useMemo(() => paidDataSourcesByTurn(messages), [messages])
+
+    // A queue found waiting when the chat opened only stays waiting while the run it was queued
+    // behind is still the one running. Otherwise a tab reopened days later would fire off, on its
+    // own, messages nobody is expecting anymore: they go back to the composer instead, as one draft.
+    // Judged once, before anything of it may leave: kept, it then leaves one message per run, while
+    // `attachRunId` still names the first run long after the next ones have started.
+    useEffect(() => {
+        if (!active || !restoredQueue || restoredJudgedRef.current?.key === restoredKey || flushingRef.current || stopping) return
+        const engineRunId = snapshotRun && snapshotRun.sessionId === sessionId ? snapshotRun.runId : undefined
+        const activeRunId = attachRunId ?? activeRunIdRef.current ?? engineRunId ?? null
+        // A reload reads the conversation as busy before it knows which run is holding it, and knows
+        // nothing of it before the engine has answered: only then may the queue go back.
+        if (activeRunId === null && (showLoader || engineRunId === undefined)) return
+        if (shouldKeepQueue(queue, activeRunId)) {
+            restoredJudgedRef.current = { key: restoredKey, kept: true }
+            return
+        }
+        // A composer the user already typed in keeps the queue on screen, for them to decide.
+        if (!composerRef.current?.restore(mergeQueued(queue))) return
+        restoredJudgedRef.current = { key: restoredKey, kept: false }
+        clearQueued()
+    }, [queue, restoredQueue, restoredKey, active, sessionId, attachRunId, snapshotRun, showLoader, stopping, clearQueued])
 
     // The queued message leaves as soon as the conversation is free again. The engine only drops
     // its session claim once the run has torn its provider down, well after this stream closed, so
-    // the send often lands on a 409 first: the route retries, and the effect above puts the message
-    // back in the queue if it never got through.
+    // the send often lands on a 409 first: the route retries, and the run_in_flight effect puts the
+    // message back in the queue if it never got through.
     // `stopping` holds it until the stop has answered, whichever button asked for it: `stopStream()`
     // frees this tab at once, while the engine is still cancelling the session's runs, the one this
     // message would start included.
     const canFlush = shouldFlush({ queued, busy: showLoader || stopping, uploading, status, hasError: displayedError !== null })
+    const [flushRetry, setFlushRetry] = useState(0)
     useEffect(() => {
         if (!canFlush || !queued || flushingRef.current) return
+        if (restoredQueue && !(restoredJudgedRef.current?.key === restoredKey && restoredJudgedRef.current.kept)) return
+        // Another tab on this conversation may be letting the queue go: one tab does, or the next
+        // message would leave into the run the first one just started. Asked again once its hold
+        // runs out, in case that tab is gone.
+        const wait = claimFlush()
+        if (wait > 0) {
+            const timer = setTimeout(() => setFlushRetry(count => count + 1), wait)
+            return () => clearTimeout(timer)
+        }
         flushingRef.current = queued.id
         // Only let go of the message once the send has actually been taken.
         if (!sendMessage({ text: queued.text }, { body: { queued: true } })) {
             flushingRef.current = null
             return
         }
-        clearQueued()
+        removeQueued(queued.id)
         onMessageSentRef.current?.()
-    }, [canFlush, queued, clearQueued, sendMessage])
+    }, [canFlush, queued, restoredQueue, restoredKey, claimFlush, removeQueued, sendMessage, flushRetry])
 
-    // A message found waiting when the chat opened only stays waiting while the run it was queued
-    // behind is still the one running. Otherwise a tab reopened days later would fire off, on its
-    // own, a message nobody is expecting anymore: it goes back to the composer instead.
-    useEffect(() => {
-        if (!active || !queued || queued.id !== restoredQueuedId || flushingRef.current || stopping) return
-        const activeRunId = attachRunId ?? activeRunIdRef.current
-        // A reload reads the conversation as busy before it knows which run is holding it.
-        if (activeRunId === null && showLoader) return
-        if (shouldKeepQueued(queued, activeRunId)) return
-        if (!composerRef.current?.restore(queued.text)) return
-        clearQueued()
-    }, [queued, restoredQueuedId, active, attachRunId, showLoader, stopping, clearQueued])
-
-    const footerVisible = !pendingHitl || !!pendingAlert || skillProposals.pinned.length > 0
+    // A request for the Rerun team leaves the composer in place: the person may skip it by just
+    // going on with the conversation.
+    const composerKept = !pendingHitl || pendingHitl.kind === 'feature'
+    const footerVisible = composerKept || !!pendingAlert || skillProposals.pinned.length > 0
+    // A quote goes to the composer: none while it is away (a question, the install's gate).
+    const composerHoldsField = composerKept && !showInstallGate
+    const canQuote = active && composerHoldsField
+    if (sideOffered !== composerHoldsField) setSideOffered(composerHoldsField)
+    const quoteSelection = useQuoteSelection({ rootRef: chatRootRef, scroller, enabled: canQuote, onQuote: quoteReply.quoteFrom })
 
     const takeoverAsk = pendingHitl?.kind === 'takeover' ? { callId: pendingHitl.toolCallId, request: pendingTakeover(pendingHitl.input) } : null
     const runOnScreen = useMemo(() => runUsesScreen(messages), [messages])
     // The live screen stands in for the activity loader while the run works on it.
     const screenShown = (showLoader && runOnScreen) || !!takeoverAsk
+    const featureRequestConversation = useMemo(() => ({ sessionId: sessionId ?? null, scope: 'agent' as const }), [sessionId])
     const activityLoader = showLoader && !stepGroupShowsActivity(messages.at(-1)) ? <ChatActivityLoader agentId={agentId} message={messages.at(-1)} indicator={<AgentBuddy agentId={agentId} mood="working" size={24} facing="right" />} /> : null
 
     return (
-        <div ref={chatRootRef} data-chat-scrolled={active && scrollEdges.top > 0 ? '' : undefined} className="relative flex flex-1 flex-col overflow-hidden">
-            {header}
-            {/* History lands after mount, as a resize: animating it would scroll the whole
-                conversation in front of the user. Only a reply being written is followed smoothly. */}
-            <Conversation className="flex-1" contextRef={conversationRef} initial="instant" resize={status === 'streaming' || status === 'submitted' ? 'smooth' : 'instant'}>
-                <div className="h-full" style={{ maskImage: scrollMask, WebkitMaskImage: scrollMask }}>
-                    <ConversationContent className="mx-auto w-full max-w-[var(--chat-column,none)]">
-                        {historyAwaited && <SkeletonChat className="py-2" />}
-                        {threadRows.leading.length > 0 && !historyAwaited && <div className="flex flex-col gap-3">{threadBranches(threadRows.leading)}</div>}
-                        {messages.length === 0 && threadRows.leading.length === 0 && !suppressEmptyState && !historyAwaited && !showInstallGate && (
-                            <ConversationEmptyState>
-                                <AgentBuddy agentId={agentId} mood={buddyMood} size={96} />
-                                <div className="space-y-1">
-                                    <h3 className="font-medium text-sm">{t('emptyTitle')}</h3>
-                                    <p className="text-muted-foreground text-sm">{t('emptyDescription')}</p>
-                                </div>
-                                <Suggestions className="mt-2 justify-center">
-                                    {COWORKER_STARTER_SUGGESTIONS.map(s => (
-                                        <Suggestion key={s} suggestion={s} onClick={text => sendMessage({ text })} />
-                                    ))}
-                                </Suggestions>
-                            </ConversationEmptyState>
-                        )}
-                        {authorTurns.map(turn => {
-                            const views = turn.items.map(({ message, index: mi }) => {
-                                const isLast = mi === messages.length - 1
-                                const isActive = isLast && (status === 'streaming' || status === 'submitted')
-                                const hitlCall = hitlCallBefore(messages, mi)
-                                const spendReply = hitlCallKind(hitlCall) === 'spend'
-                                const branches = threadBranches(threadRows.after.get(mi))
-                                const view = (
-                                    <MessageView
-                                        key={message.id}
-                                        message={message}
-                                        isActive={isActive}
-                                        isLastAssistant={mi === lastAssistant}
-                                        agentId={agentId}
-                                        pendingHitlToolCallId={pendingHitl?.toolCallId}
-                                        pendingMcpSignIn={pendingHitl?.kind === 'mcp' ? pendingMcpSignIn(pendingHitl.input).name : undefined}
-                                        hitlCall={hitlCall}
-                                        spentMicros={spendReply ? spentAfter(messages, mi) : undefined}
-                                        spendRunning={spendReply && (status === 'streaming' || status === 'submitted') && isLatestUserMessage(messages, mi)}
-                                        pendingAlertToolCallId={pendingAlert?.toolCallId ?? undefined}
-                                        activeRunId={activeRunIdRef.current}
-                                        onSendMessage={sendMessage}
-                                        onDraftReply={draftReply}
-                                        showQuickReplies={isLast && !showLoader && !pendingHitl && !pendingAlert && displayedError === null}
-                                        onRegenerate={isLast && pendingHitl ? undefined : handleRegenerate}
-                                        onRateMessage={sessionId ? messageFeedback.rate : undefined}
-                                        feedbackRating={messageFeedback.votes.get(message.id)?.rating ?? null}
-                                        skillProposals={skillProposals.proposals}
-                                        decidingProposalId={skillProposals.pendingId}
-                                        onDecideProposal={skillProposals.decide}
-                                        pinnedProposalIds={skillProposals.pinnedIds}
-                                        installing={setup?.pending === true}
-                                        mentions={mentionTokens}
-                                        createdAt={messageTimes[mi]}
-                                        paidSources={paidSourcesByTurn.get(message.id)}
-                                    />
-                                )
-                                if (!branches?.length) return view
-                                return (
-                                    <Fragment key={message.id}>
-                                        {view}
-                                        {branches}
-                                    </Fragment>
-                                )
-                            })
-                            const opening = turn.items[0].index
-                            return (
-                                <Fragment key={turn.key}>
-                                    {timeBreaks.has(opening) && <ChatTimeSeparator createdAt={messageTimes[opening]} />}
-                                    {turn.authorId ? <AuthoredGroup author={profileOf(turn.authorId)}>{views}</AuthoredGroup> : views}
-                                </Fragment>
-                            )
-                        })}
-                        {pendingHitl && pendingHitl.kind !== 'takeover' && (
-                            <motion.div key={pendingHitl.toolCallId} ref={pendingHitlRef} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}>
-                                {pendingHitl.kind === 'question' && <QuestionForm inline ref={questionFormRef} target={{ kind: 'agent', agentId }} questions={pendingQuestions(pendingHitl.input)} onSend={text => sendMessage({ text })} onCancel={() => dismissHitl(pendingHitl.toolCallId)} textareaRef={inputRef} textareaProps={mentionTextareaProps} />}
-                                {pendingHitl.kind === 'approval' && <ActionApprovalBlock inline approvals={pendingApprovals(pendingHitl.input)} onSubmit={decisions => sendMessage({ text: serializeApprovalDecisions(decisions) })} />}
-                                {pendingHitl.kind === 'secret' && agentId && <SecretRequestBlock inline agentId={agentId} sessionId={sessionId ?? null} secrets={pendingSecrets(pendingHitl.input)} reason={typeof pendingHitl.input.reason === 'string' ? pendingHitl.input.reason : undefined} onDone={summary => sendMessage({ text: summary })} onSkip={() => sendMessage({ text: HITL_CANCELLED.secret })} onDismiss={() => dismissHitl(pendingHitl.toolCallId)} />}
-                                {pendingHitl.kind === 'spend' && <SpendRequestBlock input={pendingHitl.input} output={pendingHitl.output} onSubmit={decision => void submitSpend(decision)} />}
-                                {pendingHitl.kind === 'mcp' && agentId && <McpSignInBlock inline agentId={agentId} {...pendingMcpSignIn(pendingHitl.input)} onDone={summary => sendMessage({ text: summary })} onSkip={() => sendMessage({ text: HITL_CANCELLED.mcp })} />}
-                                {pendingHitl.kind === 'service' && agentId && <ServiceSuggestionBlock inline agentId={agentId} services={(Array.isArray(pendingHitl.input.services) ? pendingHitl.input.services : []) as { slug: string; reason?: string }[]} onDone={summary => sendMessage({ text: summary })} />}
-                            </motion.div>
-                        )}
-                        {screenShown && (
-                            <ChatScreen
-                                agentId={agentId}
-                                active={active}
-                                site={screenSite(messages, takeoverAsk?.request.url ?? null)}
-                                takeoverAsk={takeoverAsk}
-                                onTakeoverDone={summary => sendMessage({ text: summary })}
-                                onTakeoverSkip={() => sendMessage({ text: HITL_CANCELLED.takeover })}
-                                scroller={scroller}
-                                floatingHost={chatRoot}
-                                arriveRef={takeoverAsk ? pendingHitlRef : undefined}
-                                fallback={activityLoader}
-                            />
-                        )}
-                        {!screenShown && activityLoader}
-                        {outOfPaidCredit && !showLoader && displayedError === null && (
-                            <Message from="assistant">
-                                {/* Paid data only runs on Rerun credit: connecting a Claude or ChatGPT plan would not buy it. */}
-                                <MessageContent>
-                                    <BudgetExhaustedNotice trialing={workspace?.subscription_status === 'trialing' || resumeAfterUpgrade} paused={!!workspace?.rerun_credit_paused_at} noCredit={rerunCredit.budgetMicros === 0} lifetime={isLifetimePlan(workspace)} claudePlanOffered={isClaudePlanOffered(workspace)} {...trialUpgrade} />
-                                </MessageContent>
-                            </Message>
-                        )}
-                        {displayedError !== null && errorKind !== null && (
-                            <Message from="assistant">
-                                <MessageContent>{errorKind === 'budget' ? <BudgetExhaustedNotice onConnectProvider={connectProvider} ownConnection={runOnOwnConnection} trialing={workspace?.subscription_status === 'trialing' || resumeAfterUpgrade} paused={!!workspace?.rerun_credit_paused_at} noCredit={rerunCredit.budgetMicros === 0} lifetime={isLifetimePlan(workspace)} claudePlanOffered={isClaudePlanOffered(workspace)} {...trialUpgrade} /> : <ProviderErrorNotice kind={errorKind} message={displayedError} onSwitchModel={switchModel} onReconnect={reconnectProvider} onStopRun={handleStop} onContinue={continueInterruptedRun} onRetry={canRetry ? retryLastTurn : undefined} onNewConversation={onNewConversation} />}</MessageContent>
-                            </Message>
-                        )}
-                    </ConversationContent>
-                </div>
-                <ConversationScrollButton pending={pendingCue} />
-            </Conversation>
-            <MessageFeedbackDialog open={messageFeedback.dialogOpen} rating={messageFeedback.dialogRating} onOpenChange={messageFeedback.onDialogOpenChange} onSubmit={messageFeedback.submitDetails} />
-
-            {mentionMenu && <div className="absolute inset-x-3" style={{ top: mentionMenuTop }}>{mentionMenu}</div>}
-            {footerVisible && (
-                <div className="border-t border-border p-3 *:mx-auto *:max-w-[var(--chat-column,none)]">
-                    <AnimatePresence initial={false}>
-                        {pendingAlert && (
-                            <motion.div key="alert" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden">
-                                <AlertBlock message={pendingAlert.message} at={alertAt?.sessionId === sessionId ? alertAt.at : null} pending={acknowledging} onAcknowledge={() => void acknowledgeAlert()} />
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                    <SkillProposalDock agentId={agentId} proposals={skillProposals.pinned} pendingId={skillProposals.pendingId} onDecide={skillProposals.decide} />
-                    <AnimatePresence initial={false} mode="popLayout">
-                        {pendingHitl ? null : showInstallGate ? (
-                            <motion.div key="install-gate" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden">
-                                <InstallGate
+        <FeatureRequestConversationProvider value={featureRequestConversation}>
+            <div ref={chatRootRef} data-chat-scrolled={active && scrollEdges.top > 0 ? '' : undefined} data-quote-enabled={canQuote || undefined} className="relative flex flex-1 flex-col overflow-hidden">
+                {header}
+                {/* History lands after mount, as a resize: animating it would scroll the whole
+                    conversation in front of the user. Only a reply being written is followed smoothly. */}
+                <QuoteReplyContext value={canQuote ? quoteReply.context : null}>
+                    <Conversation className="flex-1" contextRef={conversationRef} initial="instant" resize={status === 'streaming' || status === 'submitted' ? 'smooth' : 'instant'}>
+                        <div className="h-full" style={{ maskImage: scrollMask, WebkitMaskImage: scrollMask }}>
+                            <ConversationContent className="mx-auto w-full max-w-[var(--chat-column,none)]">
+                                {historyAwaited && <SkeletonChat className="py-2" />}
+                                <OlderMessagesEdge rootRef={scrollRef} {...generalWindow.edge} />
+                                <ChatTranscript
+                                    messages={messages}
                                     agentId={agentId}
                                     agentName={agentName}
-                                    apps={installApps}
-                                    inProgress={!!setup?.sessionId && setup.sessionId !== sessionId}
-                                    onContinue={() => setup?.sessionId && onOpenInstall?.(setup.sessionId)}
-                                    disabled={status === 'streaming' || status === 'submitted'}
-                                    hint={modelHint}
-                                    modelSlot={<ModelSelector agentId={agentId} pickerKey={uid} onReadyChange={setModelReady} onOwnConnectionChange={setHasOwnConnection} onConnectionChange={setActiveConnectionId} onRefusedModelChange={setRefusedModel} />}
-                                    onStart={() => {
-                                        if (!modelReady) {
-                                            blockSend()
-                                            return false
-                                        }
-                                        track('agent_install_started', { agent_id: agentId })
-                                        return sendMessage({ text: buildInstallMessage(setup!.prompt, agentName) })
-                                    }}
-                                    onSkip={() => {
-                                        track('agent_install_skipped', { agent_id: agentId })
-                                        onSetupSkipped?.()
-                                    }}
+                                    sessionId={sessionId}
+                                    streaming={status === 'streaming' || status === 'submitted'}
+                                    showLoader={showLoader}
+                                    historyAwaited={historyAwaited}
+                                    windowStart={generalWindow.windowStart}
+                                    hitlPending={!!pendingHitl}
+                                    pendingHitlToolCallId={pendingHitl?.toolCallId}
+                                    pendingMcpSignIn={pendingHitl?.kind === 'mcp' ? pendingMcpSignIn(pendingHitl.input).name : undefined}
+                                    pendingAlertToolCallId={pendingAlert?.toolCallId ?? undefined}
+                                    quickRepliesOpen={!showLoader && !pendingHitl && !pendingAlert && displayedError === null}
+                                    activeRunId={activeRunIdRef.current}
+                                    installing={setup?.pending === true}
+                                    wrap={messageActions.wrap}
+                                    selectedId={messageActions.selectedId}
+                                    onSendMessage={sendMessage}
+                                    onDraftReply={draftReply}
+                                    onRegenerate={handleRegenerate}
+                                    onRateMessage={messageFeedback.rate}
+                                    votes={messageFeedback.votes}
+                                    skillProposals={skillProposals.proposals}
+                                    decidingProposalId={skillProposals.pendingId}
+                                    onDecideProposal={skillProposals.decide}
+                                    pinnedProposalIds={skillProposals.pinnedIds}
+                                    mentions={mentionTokens}
+                                    threads={threadFeed?.threads}
+                                    onOpenThread={openThread}
+                                    profileOf={profileOf}
                                 />
-                            </motion.div>
-                        ) : (
-                            <motion.div key="composer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden pb-px">
-                                <ChatComposer ref={composerRef} uid={uid} active={active} placeholder={composerPlaceholder} uploadTarget={uploadTarget} status={status} busy={showLoader} onSend={text => sendMessage({ text })} onSent={() => onMessageSentRef.current?.()} onStop={handleStop} onUploadingChange={setUploading} queue={{ text: queued?.text ?? null, pending: stopping, enqueue: enqueueFromComposer, onSendNow: () => void sendQueuedNow(), onDiscard: clearQueued }} gate={{ ready: modelReady, onBlocked: blockSend, hint: modelHint }} modelSlot={<ModelSelector agentId={agentId} pickerKey={uid} onReadyChange={setModelReady} onOwnConnectionChange={setHasOwnConnection} onConnectionChange={setActiveConnectionId} onRefusedModelChange={setRefusedModel} />} contextSlot={contextStats && <Context usedTokens={contextStats.used} maxTokens={contextStats.max ?? modelContextWindow(contextStats.model, contextStats.provider)} usage={contextStats.usage} modelId={contextStats.model} />} textareaRef={inputRef} textareaProps={mentionTextareaProps} mentionTokens={mentionTokens} />
-                                <ComposerSubscriptionCta open={!hasOwnConnection} claudePlanOffered={isClaudePlanOffered(workspace)} onClick={connectSubscription} />
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
-            )}
-        </div>
+                                {messages.length === 0 && !threadFeed?.threads.length && !suppressEmptyState && !historyAwaited && !showInstallGate && (
+                                    <ConversationEmptyState>
+                                        <AgentBuddy agentId={agentId} mood={buddyMood} size={96} closesEyesAtRest />
+                                        <div className="space-y-1">
+                                            <h3 className="font-medium text-sm">{t('emptyTitle')}</h3>
+                                            <p className="text-muted-foreground text-sm">{t('emptyDescription')}</p>
+                                        </div>
+                                        <Suggestions className="mt-2 justify-center">
+                                            {COWORKER_STARTER_SUGGESTIONS.map(s => (
+                                                <Suggestion key={s} suggestion={s} onClick={text => sendMessage({ text })} />
+                                            ))}
+                                        </Suggestions>
+                                    </ConversationEmptyState>
+                                )}
+                                {pendingHitl && pendingHitl.kind !== 'takeover' && (
+                                    <motion.div key={pendingHitl.toolCallId} ref={pendingHitlRef} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}>
+                                        {pendingHitl.kind === 'question' && <QuestionForm inline ref={questionFormRef} target={{ kind: 'agent', agentId }} questions={pendingQuestions(pendingHitl.input)} onSend={text => sendMessage({ text })} onCancel={() => dismissHitl(pendingHitl.toolCallId)} textareaRef={inputRef} textareaProps={mentionTextareaProps} />}
+                                        {pendingHitl.kind === 'approval' && <ActionApprovalBlock inline approvals={pendingApprovals(pendingHitl.input)} onSubmit={decisions => sendMessage({ text: serializeApprovalDecisions(decisions) })} />}
+                                        {pendingHitl.kind === 'secret' && agentId && <SecretRequestBlock inline agentId={agentId} sessionId={sessionId ?? null} secrets={pendingSecrets(pendingHitl.input)} reason={typeof pendingHitl.input.reason === 'string' ? pendingHitl.input.reason : undefined} onDone={summary => sendMessage({ text: summary })} onSkip={() => sendMessage({ text: HITL_CANCELLED.secret })} onDismiss={() => dismissHitl(pendingHitl.toolCallId)} />}
+                                        {pendingHitl.kind === 'computer' && <ComputerAccessBlock input={pendingHitl.input} output={pendingHitl.output} coworkerName={agentName} onReply={text => sendMessage({ text })} />}
+                                        {pendingHitl.kind === 'computerLink' && <ComputerLinkBlock input={pendingHitl.input} coworkerName={agentName} onReply={text => sendMessage({ text })} />}
+                                        {pendingHitl.kind === 'feature' && <FeatureRequestBlock request={pendingFeatureRequest(pendingHitl.input)} toolCallId={pendingHitl.toolCallId} onSent={text => sendMessage({ text })} onSkip={() => sendMessage({ text: HITL_CANCELLED.feature })} />}
+                                        {pendingHitl.kind === 'spend' && <SpendRequestBlock input={pendingHitl.input} output={pendingHitl.output} onSubmit={decision => void submitSpend(decision)} />}
+                                        {pendingHitl.kind === 'mcp' && agentId && <McpSignInBlock inline agentId={agentId} {...pendingMcpSignIn(pendingHitl.input)} onDone={summary => sendMessage({ text: summary })} onSkip={() => sendMessage({ text: HITL_CANCELLED.mcp })} />}
+                                        {pendingHitl.kind === 'service' && agentId && <ServiceSuggestionBlock inline agentId={agentId} services={pendingServices(pendingHitl.input)} onDone={summary => sendMessage({ text: summary })} />}
+                                    </motion.div>
+                                )}
+                                {screenShown && (
+                                    <ChatScreen
+                                        agentId={agentId}
+                                        active={active}
+                                        site={screenSite(messages, takeoverAsk?.request.url ?? null)}
+                                        takeoverAsk={takeoverAsk}
+                                        onTakeoverDone={summary => sendMessage({ text: summary })}
+                                        onTakeoverSkip={() => sendMessage({ text: HITL_CANCELLED.takeover })}
+                                        scroller={scroller}
+                                        floatingHost={chatRoot}
+                                        arriveRef={takeoverAsk ? pendingHitlRef : undefined}
+                                        fallback={activityLoader}
+                                    />
+                                )}
+                                {!screenShown && activityLoader}
+                                {outOfPaidCredit && !showLoader && displayedError === null && (
+                                    <Message from="assistant">
+                                        {/* Paid data only runs on Rerun credit: connecting a Claude or ChatGPT plan would not buy it. */}
+                                        <MessageContent>
+                                            <BudgetExhaustedNotice trialing={workspace?.subscription_status === 'trialing' || resumeAfterUpgrade} paused={!!workspace?.rerun_credit_paused_at} noCredit={rerunCredit.budgetMicros === 0} lifetime={isLifetimePlan(workspace)} claudePlanOffered={isClaudePlanOffered(workspace)} manager={manager} {...trialUpgrade} />
+                                        </MessageContent>
+                                    </Message>
+                                )}
+                                {displayedError !== null && errorKind !== null && (
+                                    <Message from="assistant">
+                                        <MessageContent>{errorKind === 'budget' ? <BudgetExhaustedNotice onConnectProvider={features.aiProviders ? connectProvider : undefined} ownConnection={features.modelPicker ? runOnOwnConnection : undefined} trialing={workspace?.subscription_status === 'trialing' || resumeAfterUpgrade} paused={!!workspace?.rerun_credit_paused_at} noCredit={rerunCredit.budgetMicros === 0} lifetime={isLifetimePlan(workspace)} claudePlanOffered={isClaudePlanOffered(workspace)} manager={manager} {...trialUpgrade} /> : <ProviderErrorNotice kind={errorKind} message={displayedError} onSwitchModel={!features.modelPicker ? undefined : errorKind === 'usage_limit' ? switchModelAndContinue : switchModel} switchDisabledReason={canPickModel ? undefined : tModels('boxManageReason')} onReconnect={features.aiProviders ? reconnectProvider : undefined} onStopRun={handleStop} onContinue={continueInterruptedRun} onRetry={canRetry ? retryLastTurn : undefined} onNewConversation={onNewConversation} onRestore={sessionId ? () => void restoreAndRetry() : undefined} />}</MessageContent>
+                                    </Message>
+                                )}
+                            </ConversationContent>
+                        </div>
+                        <ConversationScrollButton pending={pendingCue} />
+                    </Conversation>
+                </QuoteReplyContext>
+                {quoteSelection.pending && <QuoteSelectionPill pending={quoteSelection.pending} onReply={quoteSelection.take} />}
+                {messageActions.dialog}
+                <MessageFeedbackDialog open={messageFeedback.dialogOpen} rating={messageFeedback.dialogRating} onOpenChange={messageFeedback.onDialogOpenChange} onSubmit={messageFeedback.submitDetails} />
+
+                {mentionMenu && mentionMenuPlace && <div className="absolute" style={mentionMenuPlace}>{mentionMenu}</div>}
+                {aboveComposer}
+                {footerVisible && (
+                    <div className="border-t border-border p-3 *:mx-auto *:max-w-[var(--chat-column,none)]">
+                        <AnimatePresence initial={false}>
+                            {pendingAlert && (
+                                <motion.div key="alert" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden">
+                                    <AlertBlock message={pendingAlert.message} at={alertAt?.sessionId === sessionId ? alertAt.at : null} pending={acknowledging} onAcknowledge={() => void acknowledgeAlert()} onRunAnyway={pendingAlert.held ? () => void runHeldAnyway() : undefined} runningAnyway={runningAnyway} />
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                        <SkillProposalDock agentId={agentId} proposals={skillProposals.pinned} pendingId={skillProposals.pendingId} onDecide={skillProposals.decide} />
+                        <AnimatePresence initial={false} mode="popLayout">
+                            {!composerKept ? null : showInstallGate ? (
+                                <motion.div key="install-gate" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden">
+                                    <InstallGate
+                                        agentId={agentId}
+                                        agentName={agentName}
+                                        apps={installApps}
+                                        inProgress={!!setup?.sessionId && setup.sessionId !== sessionId}
+                                        onContinue={() => setup?.sessionId && onOpenInstall?.(setup.sessionId)}
+                                        disabled={status === 'streaming' || status === 'submitted'}
+                                        hint={modelHint}
+                                        modelSlot={<ModelSelector agentId={agentId} agentName={agentName} conversationId={conversationId} pickerKey={uid} onPicked={handlePicked} onReadyChange={setModelReady} onOwnConnectionChange={setHasOwnConnection} onConnectionChange={setActiveConnectionId} onRefusedModelChange={setRefusedModel} />}
+                                        onStart={() => {
+                                            if (!modelReady) {
+                                                blockSend()
+                                                return false
+                                            }
+                                            track('agent_install_started', { agent_id: agentId })
+                                            return sendMessage({ text: buildInstallMessage(setup!.prompt, agentName) })
+                                        }}
+                                        onSkip={() => {
+                                            track('agent_install_skipped', { agent_id: agentId })
+                                            onSetupSkipped?.()
+                                        }}
+                                    />
+                                </motion.div>
+                            ) : (
+                                <motion.div key="composer" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }} className="overflow-hidden pb-px">
+                                    <ChatComposer ref={composerRef} uid={uid} active={active} placeholder={composerPlaceholder} uploadTarget={uploadTarget} status={status} busy={showLoader} onSend={text => sendMessage({ text })} onSent={() => onMessageSentRef.current?.()} onStop={handleStop} onUploadingChange={setUploading} queue={{ items: queue, pending: stopping, enqueue: enqueueFromComposer, onSendNow: id => void sendQueuedNow(id), onRemove: removeQueued, onClear: clearQueued }} gate={{ ready: modelReady, onBlocked: blockSend, hint: modelHint }} modelSlot={<ModelSelector agentId={agentId} agentName={agentName} conversationId={conversationId} pickerKey={uid} onPicked={handlePicked} onReadyChange={setModelReady} onOwnConnectionChange={setHasOwnConnection} onConnectionChange={setActiveConnectionId} onRefusedModelChange={setRefusedModel} />} contextSlot={contextStats && <Context usedTokens={contextStats.used} maxTokens={contextStats.max ?? modelContextWindow(contextStats.model, contextStats.provider)} usage={contextStats.usage} modelId={contextStats.model} />} textareaRef={inputRef} textareaProps={composerTextareaProps} mentionTokens={mentionTokens} commands={mentionCommands} quote={quoteReply.quote} onClearQuote={quoteReply.clear} onShowQuoteSource={quoteReply.showSource} side={side} />
+                                    <ComposerSubscriptionCta open={!hasOwnConnection && features.aiProviders} claudePlanOffered={isClaudePlanOffered(workspace)} grokOffered={grokOffered} onClick={connectSubscription} />
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                )}
+            </div>
+        </FeatureRequestConversationProvider>
     )
 }

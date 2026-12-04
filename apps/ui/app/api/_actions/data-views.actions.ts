@@ -1,7 +1,7 @@
 'use server'
 
 import { requireWorkspaceConnection } from '@/app/api/_auth/workspace-target'
-import { getAgentChatTarget } from '@/app/api/_services/chat.service'
+import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import * as engine from '@/lib/engine/client'
 import type { DataScope } from '@/lib/data/source'
 import type { EngineConnection } from '@/lib/engine/types'
@@ -14,7 +14,7 @@ type ActionResult<T = object> = ({ success: true } & T) | ({ success: false } & 
 // one and the one its agents share. Ownership is settled here, in the scope, never by the caller.
 async function resolve(scope: DataScope): Promise<{ conn: EngineConnection; base: string }> {
     if (scope.kind === 'shared') return { conn: await requireWorkspaceConnection(), base: engine.SPACE_DATA_BASE }
-    const { conn, engineAgentId } = await getAgentChatTarget(scope.agentId)
+    const { conn, engineAgentId } = await resolveAgentTarget(scope.agentId)
     return { conn, base: engine.agentDataBase(engineAgentId) }
 }
 
@@ -23,14 +23,8 @@ async function resolve(scope: DataScope): Promise<{ conn: EngineConnection; base
 function describe(err: unknown, fallback: ErrorCode): ActionRefusal {
     const message = err instanceof Error ? err.message : ''
     if (/failed: 404\b/.test(message)) return refusal('dataNeedsEngineUpdate')
-    const body = /failed: \d+ (\{[\s\S]*\})$/.exec(message)?.[1]
-    if (body) {
-        try {
-            const parsed = JSON.parse(body) as { error?: unknown }
-            if (typeof parsed.error === 'string' && parsed.error) return { error: parsed.error }
-        } catch {}
-    }
-    return refusal(fallback)
+    const explained = engine.engineRefusal(err)
+    return explained ? { error: explained } : refusal(fallback)
 }
 
 export async function listTableViewsAction(scope: DataScope, table: string): Promise<ActionResult<{ views: TableView[] }>> {
@@ -46,6 +40,15 @@ export async function saveTableViewAction(scope: DataScope, table: string, input
     try {
         const { conn, base } = await resolve(scope)
         return { success: true, view: await engine.saveTableView(conn, base, table, input, id) }
+    } catch (err) {
+        return { success: false, ...describe(err, 'saveViewFailed') }
+    }
+}
+
+export async function setTableViewWidthAction(scope: DataScope, table: string, id: string, column: string, width: number | null): Promise<ActionResult<{ view: TableView }>> {
+    try {
+        const { conn, base } = await resolve(scope)
+        return { success: true, view: await engine.setTableViewWidth(conn, base, table, id, { column, width }) }
     } catch (err) {
         return { success: false, ...describe(err, 'saveViewFailed') }
     }

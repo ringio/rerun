@@ -1,10 +1,13 @@
 'use server'
 
-import { assertAgentAccess, assertSessionInWorkspace } from '@/app/api/_auth/access'
+import { assertSessionInWorkspace } from '@/app/api/_auth/access'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
-import { clearSessionAlert, findGeneralSession, findIdleSessions, findSessionActiveRun, type GeneralSession } from '@/app/api/_services/chat.service'
+import { clearSessionAlert, findIdleSessions, findSessionActiveRun, runHeldSessionMessage } from '@/app/api/_services/chat.service'
+import { ApiError } from '@/lib/api-error'
+import { failure, failureOf, type ActionFailure, type ErrorCode } from '@/lib/i18n/action-error'
+import { historyCursorSchema, sessionHistoryFilterSchema, type SessionHistoryFilter } from '@/lib/chat/history-filter'
 import type { PendingRequestPeek } from '@/lib/chat/pending-request-peek'
-import { adoptEngineSession, cancelSessionRuns, EMPTY_SESSION_SNAPSHOT, finalizeSession, listAgentSessions, listAgentThreads, readPendingRequest, readSessionMessages, readSessionSnapshot, renameSession, searchWorkspaceConversations, type ConversationHit, type SessionHistoryEntry, type SessionSnapshot, type ThreadRow } from '@/app/api/_services/conversation.service'
+import { adoptEngineSession, archiveConversation, cancelSessionRuns, clearGeneralConversation, conversationsDeletable, conversationTakesMessageEdits, deleteConversation, deleteConversationMessage, finalizeSession, listAgentSessions, listAgentThreads, listArchivedAgentSessions, readPendingRequest, renameSession, restoreConversation, searchWorkspaceConversations, type ConversationHit, type SessionHistoryEntry, type SessionHistoryPage, type ThreadPage } from '@/app/api/_services/conversation.service'
 
 export async function finalizeSessionAction(sessionId: string, status: 'idle' | 'error', options?: { onlyWhileWorking?: boolean }): Promise<void> {
     await finalizeSession(sessionId, status, options).catch(() => {})
@@ -15,19 +18,23 @@ export async function acknowledgeSessionAlertAction(sessionId: string): Promise<
     await clearSessionAlert(sessionId)
 }
 
-export async function listAgentSessionsAction(agentId: string): Promise<SessionHistoryEntry[]> {
-    return listAgentSessions(agentId).catch(() => [])
+// `ran` is false when there was nothing left to run: another member ran it or marked it read first.
+export async function runHeldMessageAction(sessionId: string): Promise<{ ok: true; ran: boolean } | ActionFailure> {
+    try {
+        return { ok: true, ran: await runHeldSessionMessage(sessionId) }
+    } catch (err) {
+        if (err instanceof ApiError && err.code) return failure(err.code)
+        return failureOf(err)
+    }
 }
 
-export async function listAgentThreadsAction(agentId: string): Promise<ThreadRow[]> {
-    return listAgentThreads(agentId).catch(() => [])
+export async function listAgentSessionsAction(agentId: string, filter: SessionHistoryFilter = 'all', before?: string): Promise<SessionHistoryPage> {
+    return listAgentSessions(agentId, undefined, sessionHistoryFilterSchema.parse(filter), historyCursorSchema.parse(before))
 }
 
-// The coworker's General, null until someone has spoken in it. Read through the caller's own access
-// to the coworker, like every other read of its conversations.
-export async function getGeneralSessionAction(agentId: string): Promise<GeneralSession | null> {
-    await assertAgentAccess(agentId, 'use')
-    return findGeneralSession(agentId).catch(() => null)
+// Null when the read failed: the threads General holds stay, and a page asked by scrolling can be retried.
+export async function listAgentThreadsAction(agentId: string, before?: string): Promise<ThreadPage | null> {
+    return listAgentThreads(agentId, undefined, historyCursorSchema.parse(before)).catch(() => null)
 }
 
 export async function searchConversationsAction(query: string, agentId?: string): Promise<ConversationHit[]> {
@@ -42,24 +49,51 @@ export async function adoptEngineSessionAction(agentId: string, engineSessionId:
     return adoptEngineSession(agentId, engineSessionId, title)
 }
 
-export async function renameSessionAction(sessionId: string, title: string): Promise<boolean> {
-    return renameSession(sessionId, title).catch(() => false)
+export async function listArchivedAgentSessionsAction(agentId: string): Promise<{ entries: SessionHistoryEntry[]; total: number }> {
+    return listArchivedAgentSessions(agentId).catch(() => ({ entries: [], total: 0 }))
 }
 
-export async function fetchSessionMessages(sessionId: string) {
-    return readSessionMessages(sessionId).catch(() => [])
+export type ThreadActionResult = { ok: true } | ActionFailure
+
+// False from the service is `refused`: by default General, which is never archived nor deleted.
+async function threadAction(act: () => Promise<boolean>, refused: ErrorCode = 'conversationNotArchivable'): Promise<ThreadActionResult> {
+    try {
+        return (await act()) ? { ok: true } : failure(refused)
+    } catch (err) {
+        if (err instanceof ApiError && err.code) return failure(err.code)
+        return failureOf(err)
+    }
+}
+
+// Whether the machine of the workspace can delete a whole conversation, for the Delete of the lists.
+export async function conversationsDeletableAction(): Promise<boolean> {
+    const ctx = await requireWorkspaceContext()
+    return conversationsDeletable(ctx.workspace.id)
+}
+
+export async function archiveConversationAction(sessionId: string): Promise<ThreadActionResult> {
+    return threadAction(() => archiveConversation(sessionId))
+}
+
+export async function restoreConversationAction(sessionId: string): Promise<ThreadActionResult> {
+    return threadAction(() => restoreConversation(sessionId))
+}
+
+export async function deleteConversationAction(sessionId: string): Promise<ThreadActionResult> {
+    return threadAction(() => deleteConversation(sessionId))
+}
+
+export async function clearGeneralConversationAction(sessionId: string): Promise<ThreadActionResult> {
+    return threadAction(() => clearGeneralConversation(sessionId), 'generalNotClearable')
+}
+
+export async function renameSessionAction(sessionId: string, title: string): Promise<boolean> {
+    return renameSession(sessionId, title).catch(() => false)
 }
 
 // Null when the conversation cannot be read: the inbox then only offers to open it.
 export async function peekPendingRequestAction(sessionId: string): Promise<PendingRequestPeek | null> {
     return readPendingRequest(sessionId).catch(() => null)
-}
-
-// What a reopened conversation needs in one call: transcript, context gauge, why the last run
-// failed, the run to attach to, and pending skill proposals. Each of those used to be its own
-// action, and actions from one page run one after the other.
-export async function openSessionAction(sessionId: string): Promise<SessionSnapshot> {
-    return readSessionSnapshot(sessionId).catch(() => EMPTY_SESSION_SNAPSHOT)
 }
 
 // Sessions among these the engine confirms are no longer running, for the board's zombie sweep.
@@ -78,4 +112,18 @@ export async function cancelSessionRunsAction(sessionId: string): Promise<boolea
     return cancelSessionRuns(sessionId)
         .then(() => true)
         .catch(() => false)
+}
+
+export async function deleteConversationMessageAction(sessionId: string, messageId: string): Promise<{ ok: true; deletedIds: string[] } | ActionFailure> {
+    try {
+        return { ok: true, deletedIds: await deleteConversationMessage(sessionId, messageId) }
+    } catch (err) {
+        if (err instanceof ApiError && err.code) return failure(err.code)
+        return failureOf(err)
+    }
+}
+
+// Null when the machine could not be asked: the send then goes, and the hub refuses it if it must.
+export async function messageEditsAvailableAction(sessionId: string): Promise<boolean | null> {
+    return conversationTakesMessageEdits(sessionId).catch(() => null)
 }

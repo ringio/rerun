@@ -2,61 +2,126 @@
     "metaTitle": "Willkommen",
     "back": "Zurück",
     "continue": "Weiter",
-    "site": {
-        "title": "Wie lautet deine Website?",
-        "titleNamed": "Hallo {name}, wie lautet deine Website?",
-        "description": "Wir lesen sie und stellen dein Team zusammen.",
-        "label": "Website der Firma",
-        "placeholder": "acme.com",
-        "continue": "Weiter",
-        "skip": "Ich habe keine"
+    "sector": {
+        "title": "Was machst du beruflich?",
+        "description": "Wähle das Passendste oder suche deine Branche.",
+        "search": "Branche suchen",
+        "placeholder": "Suche, z. B. Student, Bäckerei…",
+        "more": "Mehr anzeigen",
+        "use": "„{words}“ verwenden",
+        "notListed": "Dazu gibt es keinen Eintrag, und das ist okay: Wir nehmen deine Worte.",
+        "panel": {
+            "heading": "Dein Start-Team",
+            "anyone": "Jedes Unternehmen",
+            "title": "Dein Team passt sich an.",
+            "line": "Eine Agentur startet mit jemandem, der Kunden findet, ein Shop mit jemandem, der die Verkäufe auswertet, eine Kanzlei mit jemandem, der Verträge prüft. Du kannst jeden von ihnen später ändern."
+        }
     },
-    "industry": {
-        "title": "In welcher Branche arbeitest du?",
-        "description": "Dein Team ändert sich mit ihr.",
-        "other": "Andere",
-        "otherLabel": "Deine Branche",
-        "otherPlaceholder": "Bäckerei, Zahnarztpraxis, Fitnessstudio…"
+    "sectors": {
+        "freelance": {
+            "label": "Freelancer",
+            "keywords": "solo selbstständig selbständig freiberuflich freiberufler freiberuflerin freelancer einzelunternehmer einzelunternehmerin einzelkämpfer"
+        },
+        "agency": {
+            "label": "Agentur",
+            "keywords": "studio marketing design branding webdesign webentwicklung pr kommunikation werbung werbeagentur kreativagentur"
+        },
+        "consulting": {
+            "label": "Beratung & Coaching",
+            "keywords": "berater beraterin consultant coach trainer trainerin mentor mentorin unternehmensberatung"
+        },
+        "creators": {
+            "label": "Creator & Medien",
+            "keywords": "youtube podcast newsletter influencer influencerin content autor autorin schriftsteller künstler künstlerin musiker musikerin fotograf fotografin"
+        },
+        "ecommerce": {
+            "label": "Onlineshop",
+            "keywords": "shop laden onlinehandel shopify amazon etsy einzelhandel händler händlerin marke dropshipping webshop"
+        },
+        "saas": {
+            "label": "Software & Tech",
+            "keywords": "startup software app saas entwickler entwicklerin programmierer it plattform informatik"
+        },
+        "sales": {
+            "label": "Vertrieb & B2B",
+            "keywords": "vertrieb verkauf außendienst vertriebler vertrieblerin akquise leadgenerierung neukunden geschäftsentwicklung"
+        },
+        "real-estate": {
+            "label": "Immobilien",
+            "keywords": "makler maklerin immobilienmakler immobilie vermietung vermieter vermieterin hausverwaltung airbnb ferienwohnung"
+        },
+        "legal": {
+            "label": "Recht & Compliance",
+            "keywords": "anwalt anwältin rechtsanwalt rechtsanwältin kanzlei jurist juristin notar notarin steuerrecht"
+        },
+        "finance": {
+            "label": "Buchhaltung & Finanzen",
+            "keywords": "buchhalter buchhalterin steuerberater steuerberaterin steuer finanzen controller investment bank versicherung"
+        },
+        "recruiting": {
+            "label": "Recruiting & HR",
+            "keywords": "recruiter recruiterin personalvermittlung personalberatung personal personaler personalerin bewerber einstellung talente hr"
+        },
+        "health": {
+            "label": "Gesundheit & Wellness",
+            "keywords": "arzt ärztin zahnarzt zahnärztin praxis klinik therapeut therapeutin physiotherapeut fitnessstudio yoga fitness kosmetik friseur salon spa"
+        },
+        "education": {
+            "label": "Bildung & Training",
+            "keywords": "schule lehrer lehrerin nachhilfe kurs kurse akademie weiterbildung dozent dozentin unterricht"
+        },
+        "hospitality": {
+            "label": "Gastronomie & Hotellerie",
+            "keywords": "restaurant café cafe bar bäckerei konditorei hotel pension catering gastronomie events hochzeit"
+        },
+        "trades": {
+            "label": "Handwerk & Dienstleistungen",
+            "keywords": "handwerker handwerkerin klempner installateur elektriker bauunternehmen bau reinigung reparatur gärtner gärtnerin maler malerin tischler"
+        },
+        "nonprofit": {
+            "label": "Gemeinnützig",
+            "keywords": "verein ehrenamt ngo wohltätigkeit stiftung kirche gemeinde club gemeinnützig spenden"
+        },
+        "personal": {
+            "label": "Privat",
+            "keywords": "privat ich selbst leben hobby nebenprojekt nebenbei sideproject familie haushalt zuhause"
+        },
+        "student": {
+            "label": "Studium",
+            "keywords": "student studentin studium uni universität hochschule schule doktorarbeit promotion masterarbeit bachelorarbeit forschung lernen"
+        }
     },
-    "role": {
-        "title": "Und was machst du dort?",
-        "description": "Dein erster Coworker arbeitet für dich.",
-        "other": "Etwas anderes",
-        "otherLabel": "Deine Rolle",
-        "otherPlaceholder": "Head of Growth"
-    },
-    "roles": {
-        "founderAgencyOwner": "Gründer / Agenturinhaber",
-        "accountOrClientLead": "Account- oder Kundenleitung",
-        "marketingCreative": "Marketing / Kreation",
-        "operations": "Operations",
-        "founderStoreOwner": "Gründer / Shopinhaber",
-        "marketingGrowth": "Marketing / Growth",
-        "customerCare": "Kundenservice",
-        "operationsLogistics": "Operations / Logistik",
-        "founderCeo": "Gründer / CEO",
-        "productOrEngineering": "Produkt oder Engineering",
-        "salesOrSupport": "Vertrieb oder Support",
-        "salesRepOrAe": "Vertriebler oder AE",
-        "salesLeadership": "Vertriebsleitung",
-        "marketingDemandGen": "Marketing / Demand Gen",
-        "recruiter": "Recruiter",
-        "talentOrHrLead": "Talent- oder HR-Leitung",
-        "founderBroker": "Gründer / Makler",
-        "agent": "Makler",
-        "propertyOrPortfolioManager": "Immobilien- oder Portfoliomanager",
-        "marketing": "Marketing",
-        "founderPartner": "Gründer / Partner",
-        "lawyerOrCounsel": "Anwalt oder Justiziar",
-        "paralegalOrLegalOps": "Rechtsassistenz oder Legal Ops",
-        "businessDevelopment": "Business Development",
-        "creatorFounder": "Creator / Gründer",
-        "editorOrWriter": "Redakteur oder Autor",
-        "communityOrSocial": "Community oder Social Media",
-        "sponsorshipsBusiness": "Sponsoring / Business",
-        "financeOrAdmin": "Finanzen oder Verwaltung",
-        "projectOrTeamLead": "Projekt- oder Teamleitung",
-        "sales": "Vertrieb"
+    "promises": {
+        "briefMeEveryMorning": "Briefe mich jeden Morgen",
+        "chaseMyUnpaidInvoices": "Mahne meine offenen Rechnungen an",
+        "keepMyProjectsOnTrack": "Halte meine Projekte im Plan",
+        "closeMyBooksEveryMonth": "Schließe meine Buchhaltung jeden Monat ab",
+        "findMyNextHire": "Finde meine nächste Einstellung",
+        "findOwnersAboutToSell": "Finde Eigentümer kurz vor dem Verkauf",
+        "runYourRentalsWithoutTheChasing": "Verwalte deine Vermietung ohne Hinterherlaufen",
+        "knowIfADealIsWorthIt": "Wisse, ob sich ein Deal lohnt",
+        "findYourNextClients": "Finde deine nächsten Kunden",
+        "getFoundOnGoogle": "Werde bei Google gefunden",
+        "deliverClientProjectsOnTime": "Liefere Kundenprojekte pünktlich",
+        "bookMoreDemos": "Buche mehr Demos",
+        "saveAccountsBeforeTheyChurn": "Rette Kunden vor der Kündigung",
+        "makeTheNextLaunchLand": "Lass den nächsten Launch zünden",
+        "bookMoreMeetings": "Buche mehr Termine",
+        "seeThePipelineBeforeYourMondayCall": "Sieh die Pipeline vor dem Montagscall",
+        "walkIntoEveryMeetingPrepared": "Geh vorbereitet in jedes Meeting",
+        "knowWhatYourStoreDidThisWeek": "Wisse, was dein Shop diese Woche gemacht hat",
+        "winBackTheAbandonedCarts": "Hol abgebrochene Warenkörbe zurück",
+        "getTheOrdersOutTheDoor": "Bring die Bestellungen raus",
+        "postEverywhereWithoutDoingItTwice": "Poste überall, ohne es doppelt zu tun",
+        "neverRunOutOfContentIdeas": "Dir gehen nie die Content-Ideen aus",
+        "turnOneIdeaIntoAFinishedArticle": "Mach aus einer Idee einen fertigen Artikel",
+        "reviewContractsBeforeYouSign": "Prüfe Verträge vor der Unterschrift",
+        "stayAuditReady": "Bleib bereit für jedes Audit",
+        "buildACaseFileFromAClientMatter": "Erstelle eine Akte aus einem Mandat",
+        "findAndScreenYourNextHires": "Finde und prüfe deine nächsten Mitarbeiter",
+        "onboardEveryNewHireProperly": "Onboarde jede neue Person richtig",
+        "runPayrollWithoutTheErrors": "Mach die Lohnabrechnung ohne Fehler",
+        "keepMyCourseworkOnTrack": "Halte mein Studium im Plan"
     },
     "team": {
         "title": "Lade dein Team ein",
@@ -68,12 +133,74 @@
         "link": "Einladungslink",
         "copy": "Kopieren",
         "copied": "Kopiert",
-        "skip": "Überspringen"
+        "skip": "Vorerst überspringen",
+        "panel": {
+            "title": "Ein Team für euch alle.",
+            "line": "Alle, die du einlädst, arbeiten mit denselben Coworkern, sehen, was sie getan haben, und können ihnen Aufgaben geben. Lade dein ganzes Team kostenlos ein.",
+            "shared": "Jeder Coworker arbeitet für euch alle",
+            "more": "{count, plural, one {+# weitere Person} other {+# weitere}}"
+        }
+    },
+    "view": {
+        "title": "Wie möchtest du dein Team sehen?",
+        "description": "Wähle eine Ansicht, du kannst jederzeit wechseln.",
+        "options": {
+            "simple": {
+                "line": "Deine Coworker in einer Liste, der Chat daneben."
+            },
+            "board": {
+                "line": "Dein Team auf einem 3D-Board, je Team oder Kunde eine Box."
+            }
+        },
+        "perks": {
+            "messaging": "Fühlt sich an wie eine Messaging-App",
+            "smallScreen": "Ideal für kleine Bildschirme",
+            "glance": "Alle auf einen Blick",
+            "live": "Sieh ihnen live bei der Arbeit zu"
+        },
+        "continue": {
+            "simple": "Weiter mit Klassisch",
+            "board": "Weiter mit dem Board"
+        },
+        "hint": "Wechsle jederzeit im Workspace-Menü.",
+        "panel": {
+            "simple": {
+                "title": "Sprich mit deinem Team.",
+                "line": "Deine Coworker in einer Liste, der Chat daneben, wie in den Messaging-Apps, die du schon kennst."
+            },
+            "board": {
+                "title": "Sieh ihnen bei der Arbeit zu.",
+                "line": "Deine Coworker leben in Boxes, eine pro Team oder Kunde, und deine Kollegen arbeiten neben ihnen. Sie leuchten bei der Arbeit und heben die Hand, wenn sie dich brauchen."
+            },
+            "app": {
+                "growth": "Wachstum",
+                "backOffice": "Back Office",
+                "triage": "Posteingang sortieren",
+                "report": "Wochenbericht",
+                "now": "jetzt",
+                "lines": {
+                    "nova": "Du: Schick die beiden.",
+                    "atlas": "14 Leads heute Morgen qualifiziert",
+                    "iris": "Entwurf für Donnerstag fertig",
+                    "pico": "Mahne Rechnung #2214 an"
+                },
+                "messages": {
+                    "first": "Ich habe die 34 E-Mails von heute Nacht durchgesehen. Neun davon sind Antworten auf den Preisthread, also habe ich Antworten entworfen und in deinen Entwürfen abgelegt.",
+                    "second": "Schick die beiden von Acme, den Rest halte zurück.",
+                    "third": "Gesendet. Die sieben anderen warten in Gmail auf dich, und den nächsten Durchlauf mache ich um 9 Uhr.",
+                    "fourth": "Kannst du auch die zwei Angebote von letzter Woche nachfassen?",
+                    "fifth": "Erledigt, und eine Antwort ist schon da. Ich habe sie ganz oben in deinen Posteingang gelegt und hake am Donnerstag bei der anderen nach, falls sie ausbleibt."
+                },
+                "foreman": "Führt deinen Workspace mit dir",
+                "workspace": "Acme"
+            }
+        }
     },
     "trial": {
-        "title": "Starte deine kostenlose Testphase",
-        "description": "Deine Coworker legen los, sobald sie beginnt.",
-        "start": "Meine kostenlose Testphase starten"
+        "proof": {
+            "title": "Schließ dich {count} Teams an, die ihre Coworker eingestellt haben",
+            "line": "Sie haben genauso angefangen: ein paar Tage Testphase, danach haben ihre Coworker einfach weitergearbeitet."
+        }
     },
     "engine": {
         "title": "Dein Workspace wird eingerichtet",
@@ -91,16 +218,59 @@
         "enter": "Los geht's",
         "wait": "Einen Moment"
     },
-    "industries": {
-        "agencies": "Agenturen",
-        "ecommerce": "E-Commerce",
-        "saas": "SaaS",
-        "sales": "Vertrieb",
-        "recruiting": "Recruiting",
-        "real-estate": "Immobilien",
-        "legal": "Recht & Compliance",
-        "creators": "Creator",
-        "productivity": "Produktivität",
-        "other": "Sonstiges"
+    "showcase": {
+        "connect": {
+            "tab": "Dein KI-Abo",
+            "title": "Verbinde dein KI-Abo.",
+            "line": "Deine Coworker laufen mit dem Claude-, ChatGPT-, SuperGrok- oder OpenCode-Abo, das du schon bezahlst. Lieber Abrechnung pro Token? Nutze einen Schlüssel von Anthropic, OpenAI, Google oder OpenRouter oder ein selbst gehostetes Modell."
+        },
+        "create": {
+            "tab": "Coworker",
+            "title": "Erstelle Coworker.",
+            "line": "Verbinde sie mit jeder App, die du nutzt: Gmail, Slack, Notion, HubSpot und über 200 weitere im Katalog, dazu jedes andere Tool mit API oder MCP-Server, auch eins, das nirgends aufgeführt ist.",
+            "job": "Beantworte meine Kunden-E-Mails in Gmail {when} und poste eine Zusammenfassung in Slack",
+            "when": "jeden Werktag um 8 Uhr",
+            "schedule": "Jeden Werktag um 8:00"
+        },
+        "task": {
+            "tab": "Jede Aufgabe",
+            "title": "Gib ihnen jede Aufgabe.",
+            "line": "Sag es in einem Satz. Einmalig oder jeden Montag um neun.",
+            "conversation": "CFOs in Dubai",
+            "placeholder": "Frag {name} alles…",
+            "ask": "Finde 30 CFOs bei Logistikfirmen in Dubai und füge sie zu HubSpot hinzu.",
+            "answer": "30 CFOs gefunden und zu HubSpot hinzugefügt. Für jeden habe ich in Gmail eine Vorstellungs-Mail entworfen.",
+            "added": "In HubSpot",
+            "columns": {
+                "name": "Name",
+                "company": "Firma",
+                "title": "Position",
+                "status": "Status"
+            }
+        },
+        "done": {
+            "tab": "Erledigt",
+            "title": "Lass es erledigen.",
+            "line": "Sie arbeiten nachts, am Wochenende und bei geschlossenem Laptop.",
+            "routine": "Morgendlicher Posteingang",
+            "instructions": "Lies die ungelesenen E-Mails, entwirf die Antworten, markiere, was ich selbst machen muss, und poste eine Zusammenfassung in Slack.",
+            "answer": "Erledigt, bevor du aufgewacht bist: 34 E-Mails gelesen, 9 Antworten entworfen, 1 für dich. Die Zusammenfassung steht in Slack.",
+            "draftReady": "Entwurf fertig",
+            "needsYou": "Braucht dich",
+            "columns": {
+                "from": "Von",
+                "subject": "Betreff",
+                "status": "Status"
+            },
+            "subjects": {
+                "invoice": "Rechnung #2214",
+                "renewal": "Preise zur Verlängerung",
+                "delivery": "Lieferung nach Lyon",
+                "call": "Onboarding-Call"
+            }
+        }
+    },
+    "trust": {
+        "users": "<b>{count}+ Nutzer</b> vertrauen {brand} für ihr Business"
     }
 }

@@ -7,7 +7,7 @@ A trigger gives a coworker a public URL. Whoever calls it starts a run. See [Web
 
 ## list_triggers
 
-Lists a coworker triggers in full: `slug`, `name`, `description`, `body`, accepted `methods`, `enabled`, the `connectionId` and `model` of its own when it has one, `fireCount`, `lastFiredAt`, and `url`, the public webhook address to paste into the other service.
+Lists a coworker triggers in full: `slug`, `name`, `description`, `body`, accepted `methods`, `enabled`, the `connectionId`, `model` and `effort` of its own when it has them, `fireCount`, `lastFiredAt`, and `url`, the public webhook address to paste into the other service.
 
 <ParamField body="agentId" type="string" required />
 
@@ -49,6 +49,10 @@ Creates a trigger, or updates it when `slug` is given.
   Run this one on a model of its own. Omit it and it runs whatever its coworker runs. Pass `null` to go back to that.
 </ParamField>
 
+<ParamField body="effort" type="string | null">
+  How long the model thinks on this one's runs: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, checked against the model it runs (its own, else its coworker's) and refused with the levels that model takes. Left out, it keeps the one it has, a change of model included. `null` takes it off: the runs then think as long as the coworker does on its own model, or at the provider's default on another one. The response carries the `effort` saved.
+</ParamField>
+
 The caller HTTP payload is appended to `body` automatically inside a `<trigger_payload>` block. Write the instruction as "a Stripe refund event arrives, do X with it", not as if the payload had to be fetched.
 
 The response carries the full `url`, which is a secret: anyone holding it can fire the coworker.
@@ -87,6 +91,8 @@ Fires a trigger yourself with a sample payload, to check the instruction before 
 <Warning>
   This is a real fire, not a dry run. It counts towards the trigger fire count and updates its last-fired date. It also needs the trigger to be enabled: unlike `run_schedule_now`, firing a disabled trigger fails, because the engine answers a disabled trigger exactly like a missing one.
 </Warning>
+
+A payload that reads as orders planted for the coworker comes back with `held: true` and no `runId`: its thread was opened with nothing run. See [Prompt injection](/prompt-injection#held-messages).
 
 Returns the `slug`, the `method` used, `runId` and `sessionId`. Read the outcome with [`get_run`](/api/tools/runs#get_run).
 

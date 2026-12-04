@@ -1,7 +1,8 @@
 import { readFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import matter from 'gray-matter'
-import { providerSchema, type MessageAuthor, type Provider } from '@rerun/contracts'
+import { asReasoningEffort, everyWeeksOf, isValidWeeksFrom, providerSchema, scheduleScriptSchema, type MessageAuthor, type Provider, type ReasoningEffort, type ScheduleKind, type ScheduleScript } from '@rerun/contracts'
+import { firstWeekOf } from './cron.js'
 import { scheduleFile, schedulesDir } from '../config/paths.js'
 import { writeFileAtomic } from '../lib/atomic-write.js'
 import { nowIso, slugify } from '../lib/ids.js'
@@ -16,10 +17,22 @@ export type Schedule = {
     cron: string | null
     runAt: string | null
     timezone: string | null
+    // The cron runs one week out of `everyWeeks`, from the week of `weeksFrom` (YYYY-MM-DD in the
+    // routine's zone). Both null: every week.
+    everyWeeks: number | null
+    weeksFrom: string | null
     lastRunAt: string | null
     connectionId: string | null
     provider: Provider | null
     model: string | null
+    // How long the model thinks on this routine's runs; null follows the agent.
+    effort: ReasoningEffort | null
+    // A routine the Chief of Staff set itself to come back to something: it fires as a check-in,
+    // which reads and speaks only when there is something to say.
+    checkIn: boolean
+    // A script runs `body` as a shell command, with no model: see `script-run.ts`.
+    kind: ScheduleKind
+    script: ScheduleScript | null
     body: string
     createdAt: string
 }
@@ -31,10 +44,16 @@ export type ScheduleInput = {
     cron?: string | null
     runAt?: string | null
     timezone?: string | null
+    everyWeeks?: number | null
+    weeksFrom?: string | null
     enabled?: boolean
     connectionId?: string | null
     provider?: Provider | null
     model?: string | null
+    effort?: ReasoningEffort | null
+    checkIn?: boolean
+    kind?: ScheduleKind
+    script?: ScheduleScript | null
 }
 
 const PROVIDERS: Provider[] = providerSchema.options
@@ -43,14 +62,57 @@ function str(value: unknown): string | null {
     return typeof value === 'string' && value.length > 0 ? value : null
 }
 
+// YAML reads an unquoted `2026-12-14` as a Date at UTC midnight, so a file edited by hand keeps its date.
+function weeksFromOf(value: unknown): string | null {
+    const text = value instanceof Date ? (Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10)) : str(value)
+    return text && isValidWeeksFrom(text) ? text : null
+}
+
 function toProvider(value: unknown): Provider | null {
     return typeof value === 'string' && (PROVIDERS as string[]).includes(value) ? (value as Provider) : null
+}
+
+// Field by field: one value the engine no longer offers falls back on its own, and never sends a
+// script meant for a linked computer to the workspace machine.
+function toScript(data: Record<string, unknown>): ScheduleScript {
+    const { shape } = scheduleScriptSchema
+    const field = <K extends keyof typeof shape>(key: K, value: unknown) => {
+        const parsed = shape[key].safeParse(value ?? undefined)
+        return (parsed.success ? parsed.data : shape[key].parse(undefined)) as ScheduleScript[K]
+    }
+    return { runsOn: field('runsOn', str(data.runsOn)), folder: field('folder', data.folder), timeoutSec: field('timeoutSec', data.timeoutSec), notify: field('notify', data.notify) }
+}
+
+// A script runs no model and is never a check-in: whatever an older file or a caller says about those
+// is dropped, and an instruction keeps no script settings.
+function normalized(schedule: Schedule): Schedule {
+    const timed = withWeeks(schedule)
+    if (timed.kind !== 'script') return { ...timed, script: null }
+    return { ...timed, script: timed.script ?? scheduleScriptSchema.parse({}), connectionId: null, provider: null, model: null, effort: null, checkIn: false }
+}
+
+// A cadence belongs to a cron: a one-off, or an interval of one week, keeps neither field.
+function withWeeks(schedule: Schedule): Schedule {
+    const everyWeeks = schedule.cron ? everyWeeksOf(schedule.everyWeeks) : null
+    return { ...schedule, everyWeeks, weeksFrom: everyWeeks ? schedule.weeksFrom : null }
+}
+
+// The first week is the caller's, or the one the routine had for the same cadence, or else the week of
+// the cron's next run: created on a Wednesday, "every other Monday" starts next Monday.
+function anchored(schedule: Schedule, previous: Schedule | null, givenWeeksFrom: string | null | undefined): Schedule {
+    if (!schedule.everyWeeks) return schedule
+    const kept = previous?.everyWeeks === schedule.everyWeeks ? previous.weeksFrom : null
+    const weeksFrom = givenWeeksFrom || kept || firstWeekOf(schedule, new Date())
+    return { ...schedule, weeksFrom }
 }
 
 function toSchedule(slug: string, raw: string): Schedule {
     const parsed = matter(raw)
     const data = parsed.data as Record<string, unknown>
-    return {
+    const kind: ScheduleKind = data.kind === 'script' ? 'script' : 'instruction'
+    // A cadence with no first week to count from runs every week, and is read as such.
+    const weeksFrom = weeksFromOf(data.weeksFrom)
+    return normalized({
         slug,
         name: typeof data.name === 'string' ? data.name : slug,
         description: typeof data.description === 'string' ? data.description : '',
@@ -58,13 +120,19 @@ function toSchedule(slug: string, raw: string): Schedule {
         cron: str(data.cron),
         runAt: str(data.runAt),
         timezone: str(data.timezone),
+        everyWeeks: weeksFrom ? everyWeeksOf(data.everyWeeks) : null,
+        weeksFrom,
         lastRunAt: str(data.lastRunAt),
         connectionId: str(data.connection),
         provider: toProvider(data.provider),
         model: str(data.model),
+        effort: asReasoningEffort(data.effort),
+        checkIn: data.checkIn === true,
+        kind,
+        script: kind === 'script' ? toScript(data) : null,
         body: parsed.content.trim(),
         createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-    }
+    })
 }
 
 function serialize(schedule: Schedule): string {
@@ -75,10 +143,18 @@ function serialize(schedule: Schedule): string {
         cron: schedule.cron,
         runAt: schedule.runAt,
         timezone: schedule.timezone,
+        // Written only when set, so a routine of every week keeps the file it had.
+        ...(schedule.everyWeeks ? { everyWeeks: schedule.everyWeeks, weeksFrom: schedule.weeksFrom } : {}),
         lastRunAt: schedule.lastRunAt,
         connection: schedule.connectionId,
         provider: schedule.provider,
         model: schedule.model,
+        // Written only when set, so every other routine keeps the file it had.
+        ...(schedule.effort ? { effort: schedule.effort } : {}),
+        ...(schedule.checkIn ? { checkIn: true } : {}),
+        ...(schedule.kind === 'script' && schedule.script
+            ? { kind: 'script', runsOn: schedule.script.runsOn, folder: schedule.script.folder, timeoutSec: schedule.script.timeoutSec, notify: schedule.script.notify }
+            : {}),
         createdAt: schedule.createdAt,
     })
 }
@@ -95,7 +171,12 @@ export async function listSchedules(agentId: string): Promise<Schedule[]> {
     for (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith('.md')) continue
         const slug = entry.name.slice(0, -3)
-        schedules.push(toSchedule(slug, await readFile(scheduleFile(agentId, slug), 'utf8')))
+        // A one-off deletes itself once its run is done, possibly between the readdir and this read.
+        const raw = await readFile(scheduleFile(agentId, slug), 'utf8').catch((err: NodeJS.ErrnoException) => {
+            if (err.code === 'ENOENT') return null
+            throw err
+        })
+        if (raw !== null) schedules.push(toSchedule(slug, raw))
     }
     return schedules
 }
@@ -122,7 +203,7 @@ export async function writeSchedule(agentId: string, input: ScheduleInput, autho
     const slug = slugify(input.name)
     const { schedule, created } = await withScheduleLock(agentId, slug, async () => {
         const existing = scheduleExists(agentId, slug) ? await readScheduleForUpdate(agentId, slug) : null
-        const next: Schedule = {
+        const draft: Schedule = normalized({
             slug,
             name: input.name,
             description: input.description ?? existing?.description ?? '',
@@ -130,15 +211,24 @@ export async function writeSchedule(agentId: string, input: ScheduleInput, autho
             cron: input.cron ?? existing?.cron ?? null,
             runAt: input.runAt ?? existing?.runAt ?? null,
             timezone: input.timezone ?? existing?.timezone ?? null,
+            // null or 1 is the caller going back to every week.
+            everyWeeks: input.everyWeeks !== undefined ? input.everyWeeks : (existing?.everyWeeks ?? null),
+            // `anchored` sets it below, from the caller, the routine or the next run.
+            weeksFrom: null,
             lastRunAt: existing?.lastRunAt ?? null,
             // `!== undefined` rather than `??`: null is a value here, the one that says "follow the
             // agent", and coalescing would silently keep the pair the caller just cleared.
             connectionId: input.connectionId !== undefined ? input.connectionId : (existing?.connectionId ?? null),
             provider: input.provider !== undefined ? input.provider : (existing?.provider ?? null),
             model: input.model !== undefined ? input.model : (existing?.model ?? null),
+            effort: input.effort !== undefined ? input.effort : (existing?.effort ?? null),
+            checkIn: input.checkIn ?? existing?.checkIn ?? false,
+            kind: input.kind ?? existing?.kind ?? 'instruction',
+            script: input.script !== undefined ? input.script : (existing?.script ?? null),
             body: input.body,
             createdAt: existing?.createdAt || nowIso(),
-        }
+        })
+        const next = anchored(draft, existing, input.weeksFrom)
         await mkdir(schedulesDir(agentId), { recursive: true })
         await writeFileAtomic(scheduleFile(agentId, slug), serialize(next))
         return { schedule: next, created: !existing }
@@ -150,7 +240,7 @@ export async function writeSchedule(agentId: string, input: ScheduleInput, autho
     return schedule
 }
 
-export type SchedulePatch = Partial<Pick<Schedule, 'name' | 'description' | 'body' | 'cron' | 'runAt' | 'timezone' | 'enabled' | 'connectionId' | 'provider' | 'model'>>
+export type SchedulePatch = Partial<Pick<Schedule, 'name' | 'description' | 'body' | 'cron' | 'runAt' | 'timezone' | 'everyWeeks' | 'weeksFrom' | 'enabled' | 'connectionId' | 'provider' | 'model' | 'effort' | 'kind' | 'script'>>
 
 // Edits the file at its own slug. `name` is only the label: the slug, and with it the file, the run
 // history and the hub's references, stay what they were when the schedule was created.
@@ -158,7 +248,7 @@ export async function updateScheduleAt(agentId: string, slug: string, patch: Sch
     return withScheduleLock(agentId, slug, async () => {
         const current = await readScheduleForUpdate(agentId, slug)
         const defined = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as SchedulePatch
-        const next: Schedule = { ...current, ...defined }
+        const next = anchored(normalized({ ...current, ...defined }), current, patch.weeksFrom)
         await writeFileAtomic(scheduleFile(agentId, slug), serialize(next))
         return next
     })
@@ -186,6 +276,21 @@ export async function markFired(agentId: string, slug: string, firedAt: string):
         schedule.lastRunAt = firedAt
         if (schedule.runAt) schedule.enabled = false
         await writeFileAtomic(scheduleFile(agentId, slug), serialize(schedule))
+    })
+}
+
+// Only the file the scheduler stamped at `firedAt` goes, still as it was fired: an edit made while the
+// run was going (a new date, a new body, a cron, switched back on) is the user's newer intent and
+// keeps the schedule.
+export async function deleteFiredOneOff(agentId: string, fired: Schedule, firedAt: string): Promise<boolean> {
+    const { slug } = fired
+    if (!scheduleExists(agentId, slug)) return false
+    return withScheduleLock(agentId, slug, async () => {
+        const current = await readScheduleForUpdate(agentId, slug)
+        if (!current.runAt || current.cron || current.enabled || current.lastRunAt !== firedAt) return false
+        if (current.runAt !== fired.runAt || current.body !== fired.body) return false
+        await rm(scheduleFile(agentId, slug), { force: true })
+        return true
     })
 }
 

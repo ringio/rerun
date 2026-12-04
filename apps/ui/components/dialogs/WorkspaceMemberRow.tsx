@@ -1,6 +1,7 @@
 'use client'
 
 import type { WorkspaceInviteRow, WorkspaceMember } from '@/app/api/_actions/members.actions'
+import { useWorkspaceManager } from '@/components/brand/useWorkspaceManager'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -13,7 +14,7 @@ import type { WorkspaceRole } from '@/supabase/session/SessionProvider'
 import { Badge } from '@rerun/ui/primitives'
 import { CardAvatar } from '@rerun/ui/chat'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 
 const asIs = (path: string) => path
 
@@ -32,11 +33,15 @@ type MemberRowProps = {
 
 export function WorkspaceMemberRow({ member, profile, isSelf, viewerIsAdmin, isLastAdmin, busy, onRoleChange, onRemove, onOpen }: MemberRowProps) {
     const t = useTranslations('dialogs.members')
+    const tManaged = useTranslations('managed')
     const [confirmingRemoval, setConfirmingRemoval] = useState(false)
     const email = member.email ?? t('unknownUser')
     const name = profile?.name && profile.name !== UNNAMED ? profile.name : null
     const nextRole: WorkspaceRole = member.role === 'admin' ? 'member' : 'admin'
     const roleChangeBlocked = nextRole === 'member' && isLastAdmin ? t('lastAdmin') : undefined
+    // The organization that runs the workspace lets its people go, from its console.
+    const manager = useWorkspaceManager()
+    const removalBlocked = manager ? tManaged('removeAsk', { manager: manager.name }) : undefined
 
     return (
         <>
@@ -53,7 +58,7 @@ export function WorkspaceMemberRow({ member, profile, isSelf, viewerIsAdmin, isL
                 actions={
                     <>
                         {member.role === 'admin' && (
-                            <Badge size="xs" tone="brand" glow={false} className="mr-1">
+                            <Badge size="xs" tone="brand" glow={false} className="me-1">
                                 {t('adminBadge')}
                             </Badge>
                         )}
@@ -76,9 +81,11 @@ export function WorkspaceMemberRow({ member, profile, isSelf, viewerIsAdmin, isL
                                     {!isSelf && (
                                         <>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingRemoval(true)}>
-                                                {t('remove')}
-                                            </DropdownMenuItem>
+                                            <TooltipDisabledReason reason={removalBlocked} side="bottom" className="flex w-full">
+                                                <DropdownMenuItem variant="destructive" disabled={!!removalBlocked} onSelect={() => setConfirmingRemoval(true)} className="w-full">
+                                                    {t('remove')}
+                                                </DropdownMenuItem>
+                                            </TooltipDisabledReason>
                                         </>
                                     )}
                                 </DropdownMenuContent>
@@ -128,10 +135,12 @@ export function WorkspaceInviteRowView({ invite, viewerIsAdmin, onRevoke }: { in
     )
 }
 
-function RevokeButton({ disabled }: { disabled?: boolean }) {
+// The trigger of the confirmation hands its click and its ref to this button: dropping them leaves
+// the cross dead.
+function RevokeButton(props: ComponentProps<typeof Button>) {
     const t = useTranslations('dialogs.members')
     return (
-        <Button type="button" variant="ghost" size="icon-xs" disabled={disabled} aria-label={t('invite.revoke')} className="text-muted-foreground">
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={t('invite.revoke')} className="text-muted-foreground" {...props}>
             <XIcon className="size-4" />
         </Button>
     )

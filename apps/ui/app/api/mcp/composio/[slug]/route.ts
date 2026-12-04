@@ -1,7 +1,13 @@
-import { SERVICE_INSTANCE_ID_RE, serviceRegistryKey } from '@rerun/contracts'
+import { after } from 'next/server'
+
+import { FOREMAN_AGENT_ID, SERVICE_INSTANCE_ID_RE, serviceRegistryKey } from '@rerun/contracts'
 import { loadManifest } from '@/app/api/_services/services.service'
-import { authenticateEngineToken, getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
-import { ComposioApiError, composioUserId, executeTool, listToolkitTools } from '@/lib/composio/client'
+import { alertLostVaultEntry } from '@/app/api/_services/vault-alert.service'
+import { authenticateEngineToken, getWorkspaceConnection, type AuthenticatedWorkspace } from '@/app/api/_services/workspace-engine.service'
+import { ComposioApiError, composioUserId, deleteConnectedAccount, executeTool, getConnectedAccount, listToolkitTools, uploadComposioFile } from '@/lib/composio/client'
+import { missingRequestedScopes } from '@/lib/composio/connected-account'
+import { boxFileLocations, resolveFileArgs, withFilePaths, type BoxFileLocation, type ComposioFile } from '@/lib/composio/files'
+import { fetchRawFile } from '@/lib/engine/client'
 import { readRegistry, upsertRegistryEntry } from '@/lib/services/registry'
 import { getVaultItem, patchVaultItem } from '@/lib/engine/vault-client'
 import { composioVaultUserId } from '@/lib/vault/composio'
@@ -71,6 +77,54 @@ async function notConnectedResponse(id: unknown, ctx: { workspaceId: number; eng
     return toolError(id, notConnectedMessage(ctx.name, ctx.slug, connection))
 }
 
+function isMissingPermissionError(message: string): boolean {
+    return /ACCESS_TOKEN_SCOPE_INSUFFICIENT|insufficient authentication scopes/i.test(message)
+}
+
+function missingPermissionMessage(name: string, slug: string): string {
+    return `${name} is connected without every permission it needs. Call suggest_service with slug "${slug}" so the user gets a Connect card, tell them to tick every box on Google's screen, then end your turn.`
+}
+
+// A 403 on a scope only sends the user back to sign in when signing in again can fix it: the account
+// is the caller's own, of this app, and lacks a permission the app asks for. A tool wanting one the
+// app never asks for would otherwise loop through Connect forever.
+async function lacksRequestedScopes(connectedAccountId: string, ctx: MissingPermissionContext): Promise<boolean> {
+    const account = await getConnectedAccount(connectedAccountId)
+    if (account.userId !== ctx.userId || account.toolkit !== ctx.toolkit) return false
+    return (await missingRequestedScopes(account, ctx.authConfigId)).length > 0
+}
+
+type MissingPermissionContext = { workspaceId: number; isSandbox: boolean; engineAgentId: string; key: string; userId: string; toolkit: string; authConfigId: string; vaultItem: VaultItemSummary | null }
+
+// A connection made with a box left unticked on Google's consent screen, before the sign-in checked
+// what Google granted. The coworker's partial account is deleted, since a reconnect does not revoke
+// the account it replaces; a Vault entry's goes when it is reconnected, so until then every call
+// through it, already flagged or not, gets the same answer.
+async function settleMissingPermission(ctx: MissingPermissionContext): Promise<boolean> {
+    try {
+        const conn = await getWorkspaceConnection(ctx.workspaceId)
+        if (ctx.vaultItem) {
+            const accountId = ctx.vaultItem.composio?.connectedAccountId
+            if (!accountId || !(await lacksRequestedScopes(accountId, ctx))) return false
+            if (ctx.vaultItem.status === 'active') {
+                await patchVaultItem(conn, ctx.vaultItem.id, { status: 'needs_auth' })
+                alertLost(ctx, ctx.vaultItem.id)
+            }
+            return true
+        }
+        const entry = (await readRegistry(conn, ctx.engineAgentId)).services[ctx.key]
+        const accountId = entry?.composio?.connectedAccountId
+        if (!entry?.composio || entry.status !== 'active' || !accountId || !(await lacksRequestedScopes(accountId, ctx))) return false
+        await deleteConnectedAccount(accountId).catch(err => console.warn(`[composio:${ctx.key}] partial account ${accountId} left at Composio:`, err instanceof Error ? err.message : err))
+        const composio = { toolkit: entry.composio.toolkit, serverName: entry.composio.serverName }
+        await upsertRegistryEntry(conn, ctx.engineAgentId, ctx.key, { ...entry, status: 'needs_auth', composio })
+        return true
+    } catch (err) {
+        console.warn(`[composio:${ctx.key}] could not check or flag a connection missing a permission:`, err instanceof Error ? err.message : err)
+        return false
+    }
+}
+
 // The entry behind a server of the Vault, read off the box of the authenticated workspace: the right
 // app, and held by the coworker calling.
 async function vaultEntryFor(workspaceId: number, itemId: string, engineAgentId: string, toolkit: string): Promise<VaultItemSummary | null> {
@@ -83,12 +137,70 @@ async function vaultEntryFor(workspaceId: number, itemId: string, engineAgentId:
     }
 }
 
+// The admins hear of an entry that stopped working once the answer has left, as when the box reports
+// a refresh it was refused. A sandbox is told nothing, as there.
+function alertLost({ workspaceId, isSandbox }: AuthenticatedWorkspace, itemId: string): void {
+    if (!isSandbox) after(() => alertLostVaultEntry(workspaceId, itemId))
+}
+
 // An entry that was connected and no longer answers goes back to needs_auth, for every coworker
 // using it: the Vault shows it to reconnect.
-async function vaultNotConnected(id: unknown, workspaceId: number, item: VaultItemSummary, slug: string, name: string): Promise<Response> {
+async function vaultNotConnected(id: unknown, workspace: AuthenticatedWorkspace, item: VaultItemSummary, slug: string, name: string): Promise<Response> {
     const lost = item.status === 'active'
-    if (lost) await patchVaultItem(await getWorkspaceConnection(workspaceId), item.id, { status: 'needs_auth' }).catch(() => {})
+    if (lost) {
+        const signedOut = await patchVaultItem(await getWorkspaceConnection(workspace.workspaceId), item.id, { status: 'needs_auth' }).then(
+            () => true,
+            () => false,
+        )
+        if (signedOut) alertLost(workspace, item.id)
+    }
     return toolError(id, notConnectedMessage(name, slug, lost ? 'lost' : 'never'))
+}
+
+// The hub holds the whole file while it uploads it: Gmail itself stops at 20 MB.
+const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+
+class FileRefusal extends Error {}
+
+type BoxFileRequest = { workspaceId: number; engineAgentId: string; toolkit: string; tool: string }
+
+async function findBoxFile(ctx: BoxFileRequest, requested: string): Promise<{ location: BoxFileLocation; res: Response }> {
+    const locations = boxFileLocations(requested, ctx.engineAgentId)
+    if (locations.length === 0) throw new FileRefusal(`Give the path of a file in your workspace or in the shared space, not ${requested}.`)
+    const conn = await getWorkspaceConnection(ctx.workspaceId)
+    for (const location of locations) {
+        const res = await fetchRawFile(conn, location.base, location.path)
+        if (res.ok) return { location, res }
+        await res.body?.cancel().catch(() => {})
+        if (res.status !== 404 && res.status !== 400) throw new Error(`the box answered ${res.status} for ${requested}`)
+    }
+    throw new FileRefusal(`No file at ${requested} in your files or the shared space.`)
+}
+
+async function uploadBoxFile(ctx: BoxFileRequest, requested: string): Promise<ComposioFile> {
+    const { location, res } = await findBoxFile(ctx, requested)
+
+    const name = location.path.split('/').pop() || 'file'
+    const tooLarge = new FileRefusal(`${name} is over ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB, too large to attach.`)
+    if (Number(res.headers.get('Content-Length') ?? 0) > MAX_ATTACHMENT_BYTES) {
+        await res.body?.cancel().catch(() => {})
+        throw tooLarge
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    if (bytes.byteLength > MAX_ATTACHMENT_BYTES) throw tooLarge
+
+    const contentType = res.headers.get('Content-Type')?.split(';')[0].trim() ?? ''
+    const mimetype = contentType.includes('/') ? contentType : 'application/octet-stream'
+    const s3key = await uploadComposioFile(ctx.tool, ctx.toolkit, { name, mimetype, bytes })
+    return { name, mimetype, s3key }
+}
+
+async function originalToolSchema(toolkit: string, tool: string): Promise<unknown> {
+    try {
+        return (await listToolkitTools(toolkit)).find(t => t.slug === tool)?.inputParameters
+    } catch {
+        return undefined
+    }
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }): Promise<Response> {
@@ -109,7 +221,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
     const manifest = await loadManifest(slug)
     const method = manifest?.authMethods.find(m => m.kind === 'composio' && m.composio)
     if (!manifest || !method?.composio) return new Response('Unknown Composio service', { status: 404 })
-    const { toolkit, allowedTools } = method.composio
+    const { toolkit, allowedTools, authConfigId } = method.composio
 
     let rpc: { jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }
     try {
@@ -139,7 +251,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
             const tools = await listToolkitTools(toolkit)
             const allowed = allowedTools?.length ? tools.filter(t => allowedTools.includes(t.slug)) : tools
             if (allowedTools?.length && allowed.length === 0) console.warn(`[composio:${slug}] allowedTools filtered out every ${toolkit} tool`)
-            return rpcResult(id, { tools: allowed.map(t => ({ name: t.slug, description: t.description, inputSchema: t.inputParameters })) })
+            return rpcResult(id, { tools: allowed.map(t => ({ name: t.slug, description: t.description, inputSchema: withFilePaths(t.inputParameters) })) })
         } catch (err) {
             const message = err instanceof Error ? err.message : 'Composio is unavailable'
             console.error(`[composio:${slug}] tools/list failed:`, message)
@@ -154,8 +266,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
 
         const engineAgentId = req.headers.get('x-rerun-agent') ?? ''
         const supabase = createServiceRoleClient()
-        const { data: agent } = engineAgentId ? await selectMaybeSingle(supabase, 'agents', ['id'] as const, { engine_agent_id: engineAgentId, workspace_id: engine.workspaceId }) : { data: null }
-        if (!agent) return rpcError(id, -32603, 'Coworker does not belong to the authenticated workspace')
+        // The Chief of Staff's row is not read here: it only ever acts as the account of a Vault entry it holds.
+        const foreman = engineAgentId === FOREMAN_AGENT_ID
+        const { data: agent } = engineAgentId && !foreman ? await selectMaybeSingle(supabase, 'agents', ['id'] as const, { engine_agent_id: engineAgentId, workspace_id: engine.workspaceId }) : { data: null }
+        if (!agent && !foreman) return rpcError(id, -32603, 'Coworker does not belong to the authenticated workspace')
 
         // A server of a Vault entry acts as the entry's account, once the calling coworker is proven to
         // hold it. The header is the engine's own: a server a coworker wrote itself never carries one.
@@ -165,14 +279,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
             vaultItem = await vaultEntryFor(engine.workspaceId, vaultItemId, engineAgentId, toolkit)
             if (!vaultItem) return rpcError(id, -32603, 'This coworker does not hold that Vault entry')
         }
-        const userId = vaultItem ? await composioVaultUserId(engine.workspaceId, vaultItem) : composioUserId(agent.id, instanceId)
+        let userId: string
+        if (vaultItem) userId = await composioVaultUserId(engine.workspaceId, vaultItem)
+        else if (agent) userId = composioUserId(agent.id, instanceId)
+        else return rpcError(id, -32603, 'This coworker does not hold that Vault entry')
 
+        let toolArgs: Record<string, unknown>
         try {
-            const out = await executeTool(name, userId, args)
+            const fileRequest = { workspaceId: engine.workspaceId, engineAgentId, toolkit, tool: name }
+            toolArgs = await resolveFileArgs(await originalToolSchema(toolkit, name), args, path => uploadBoxFile(fileRequest, path))
+        } catch (err) {
+            if (err instanceof FileRefusal) return toolError(id, err.message)
+            console.error(`[composio:${slug}] tools/call ${name}: file upload failed:`, err instanceof Error ? err.message : err)
+            return toolError(id, `${manifest.name} is temporarily unavailable. Try again later.`)
+        }
+
+        const missingPermission = { workspaceId: engine.workspaceId, isSandbox: engine.isSandbox, engineAgentId, key: serviceRegistryKey(slug, instanceId), userId, toolkit, authConfigId, vaultItem }
+        try {
+            const out = await executeTool(name, userId, toolArgs)
             if (!out.successful) {
                 const message = out.error ?? 'Tool failed'
+                if (isMissingPermissionError(message) && (await settleMissingPermission(missingPermission))) return toolError(id, missingPermissionMessage(manifest.name, slug))
                 if (isNotConnectedError(message)) {
-                    if (vaultItem) return vaultNotConnected(id, engine.workspaceId, vaultItem, slug, manifest.name)
+                    if (vaultItem) return vaultNotConnected(id, engine, vaultItem, slug, manifest.name)
                     return notConnectedResponse(id, { workspaceId: engine.workspaceId, engineAgentId, slug, instanceId, name: manifest.name, tool: name, rawMessage: message })
                 }
                 return toolError(id, message)
@@ -183,9 +312,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
             // Order matters: Composio reports a missing connected account as a 404 too, so the
             // not-connected check must run before the 404 → unknown-tool mapping.
             if (isNotConnectedError(message)) {
-                if (vaultItem) return vaultNotConnected(id, engine.workspaceId, vaultItem, slug, manifest.name)
+                if (vaultItem) return vaultNotConnected(id, engine, vaultItem, slug, manifest.name)
                 return notConnectedResponse(id, { workspaceId: engine.workspaceId, engineAgentId, slug, instanceId, name: manifest.name, tool: name, rawMessage: message })
             }
+            if (isMissingPermissionError(message) && (await settleMissingPermission(missingPermission))) return toolError(id, missingPermissionMessage(manifest.name, slug))
             if (err instanceof ComposioApiError && err.status === 404) return rpcError(id, -32601, `Unknown tool: ${name}`)
             console.error(`[composio:${slug}] tools/call ${name} failed:`, message)
             return toolError(id, `${manifest.name} is temporarily unavailable. Try again later.`)

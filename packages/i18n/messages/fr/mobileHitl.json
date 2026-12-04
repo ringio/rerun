@@ -4,6 +4,7 @@
         "explain": "Expliquer",
         "skip": "Passer",
         "connect": "Connecter",
+        "connectNew": "Nouveau compte",
         "connecting": "Connexion…",
         "continue": "Continuer",
         "loading": "Chargement…",
@@ -24,7 +25,10 @@
         "service": "{count, plural, =0 {App à connecter} one {App à connecter} other {# apps à connecter}}",
         "takeover": "À vous de prendre l'écran",
         "jumpTo": "{label}, y aller",
-        "spend": "Dépense à valider"
+        "spend": "Dépense à valider",
+        "computer": "Commande à approuver sur #{computer}",
+        "computerLink": "Liez votre ordinateur",
+        "feature": "Demande à envoyer à l'équipe Rerun"
     },
     "alert": {
         "label": "Notification",
@@ -43,6 +47,7 @@
     },
     "fallback": {
         "replyBelow": "Répondez ci-dessous, ou",
+        "typeOnWeb": "Saisissez-la depuis Rerun sur le web, jamais dans ce chat.",
         "needsYou": "{name} a besoin de vous"
     },
     "steps": {
@@ -92,7 +97,10 @@
         "connectFailed": "Impossible de connecter l'app",
         "connected": "{name} connecté",
         "notFound": "Introuvable dans le catalogue, ignoré.",
-        "skipped": "Ignoré."
+        "skipped": "Ignoré.",
+        "orFree": "Ou gratuitement",
+        "useComputer": "Utiliser {site} sur l'ordinateur",
+        "onComputer": "Sur l'ordinateur, dans {site}. Je l'ouvre et je vous passe la connexion."
     },
     "receipts": {
         "cancelled": {
@@ -100,7 +108,9 @@
             "service": "Vous avez fermé la configuration des apps",
             "secret": "Vous avez refusé de partager les clés",
             "mcp": "Vous avez passé la connexion",
-            "takeover": "Vous avez laissé le navigateur à votre coworker"
+            "takeover": "Vous avez laissé le navigateur à votre coworker",
+            "feature": "Demande non envoyée",
+            "computerLink": "Non lié pour l'instant"
         },
         "answer": "Réponse",
         "answers": "Réponses",
@@ -115,6 +125,8 @@
         "connected": "Connecté",
         "notReconnected": "Non reconnecté",
         "notFound": "Introuvable",
+        "onComputer": "Sur l'ordinateur",
+        "inSite": "{name}, dans {site}",
         "apps": "Apps",
         "appsConnected": "{connected} sur {total} connectées",
         "instead": "{name} (à la place de {replaced})",
@@ -127,7 +139,9 @@
         "handedBack": "Vous avez rendu le navigateur",
         "spend": "Données payantes",
         "approvedOnce": "Validé cette fois",
-        "alwaysAllowed": "Toujours autorisé"
+        "alwaysAllowed": "Toujours autorisé",
+        "featureSent": "Envoyé à l'équipe Rerun : {title}",
+        "computerLinked": "#{handle} lié"
     },
     "spend": {
         "estimatedTotal": "Total estimé",
@@ -137,5 +151,31 @@
         "approveOnce": "Valider cette fois",
         "addCredits": "Ajouter des crédits",
         "alwaysAllowFailed": "Impossible d'activer « Dépenser sans demander ». Cette validation reste valable, dans la limite de son estimation."
+    },
+    "computer": {
+        "runOn": "Lancer sur #{computer}",
+        "filesOn": "Utiliser des fichiers sur #{computer}",
+        "deny": "Refuser",
+        "allow": "Autoriser",
+        "alwaysProgram": "Toujours autoriser {program}",
+        "alwaysFolder": "Toujours autoriser ce dossier",
+        "interpreterWarning": "Toujours autoriser {program}, c'est autoriser tout code qu'il exécute",
+        "alwaysFailed": "La règle n'a pas pu être enregistrée sur l'ordinateur : autorisé cette fois seulement.",
+        "inFolder": "Dans {folder}",
+        "folderNote": "« Toujours » autorise tous les fichiers de {folder}"
+    },
+    "feature": {
+        "kinds": {
+            "feature": "Fonctionnalité",
+            "bug": "Bug",
+            "improvement": "Amélioration"
+        },
+        "today": "<strong>Aujourd'hui :</strong> {workaround}",
+        "edit": "Modifier",
+        "done": "Terminé",
+        "send": "Envoyer à l'équipe",
+        "titleLabel": "Titre",
+        "descriptionLabel": "Description",
+        "sendFailed": "La demande n'a pas pu être envoyée. Réessayez."
     }
 }

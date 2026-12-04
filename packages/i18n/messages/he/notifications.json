@@ -1,0 +1,264 @@
+{
+    "toast": {
+        "close": "לסגור את ההתראה",
+        "openConversation": "לפתוח שיחה",
+        "coworker": "עמית",
+        "scheduledTask": "{name} · משימה מתוזמנת"
+    },
+    "inbox": {
+        "unknownCoworker": "עמית",
+        "detail": {
+            "close": "סגירה",
+            "back": "חזרה",
+            "seeAll": "להציג הכול",
+            "seeAllCount": "להציג את כל {count}",
+            "markRead": "לסמן כנקרא",
+            "notInList": "העדכון הזה עדיין לא ברשימה שלך",
+            "openConversation": "לפתוח שיחה",
+            "noCoworker": "העדכון הזה לא קשור לעמית",
+            "status": {
+                "error": "שגיאה",
+                "awaiting_question": "שאלה",
+                "awaiting_approval": "אישור",
+                "awaiting_ack": "לא נקרא",
+                "done": "הסתיים",
+                "waiting_human": "ממתין"
+            }
+        },
+        "peek": {
+            "close": "סגירה",
+            "back": "חזרה",
+            "openConversation": "לפתוח שיחה",
+            "showMore": "להציג עוד",
+            "showLess": "להציג פחות",
+            "sent": "נשלח אל {agent}",
+            "stale": "כבר ענו על זה.",
+            "openToAnswer": "אפשר לפתוח את השיחה כדי לענות.",
+            "answeredInConversation": "על הבקשה הזו עונים בשיחה.",
+            "busy": "{agent} עדיין עובד. כדאי לנסות שוב בעוד רגע.",
+            "failed": "התשובה שלך לא נשלחה. כדאי לנסות שוב."
+        },
+        "quickReply": {
+            "start": "מענה מהיר",
+            "title": "מחכה לך",
+            "progress": "{position} / {total}",
+            "progressLabel": "בקשה {position} מתוך {total}",
+            "skip": "לדלג",
+            "waitingInConversation": "{agent} מחכה לך בשיחה.",
+            "allCaughtUp": "הכול מעודכן",
+            "passDone": "הסבב הסתיים",
+            "summary": "{which, select, both {{answered, plural, one {בקשה אחת נענתה} two {שתי בקשות נענו} other {# נענו}} · {skipped, plural, one {בקשה אחת דולגה} two {שתי בקשות דולגו} other {# דולגו}}} answered {{answered, plural, one {בקשה אחת נענתה} two {שתי בקשות נענו} other {# נענו}}} skipped {{skipped, plural, one {בקשה אחת דולגה} two {שתי בקשות דולגו} other {# דולגו}}} other {}}",
+            "stillWaiting": "עדיין מחכה לך",
+            "backToInbox": "חזרה לתיבת הדואר",
+            "goThroughSkipped": "לעבור על הבקשות שדולגו"
+        },
+        "markAll": {
+            "label": "לסמן התראות כנקראו",
+            "markRead": "{count, plural, one {לסמן התראה אחת כנקראה} two {לסמן שתי התראות כנקראו} other {לסמן # התראות כנקראו}}",
+            "nothingToMark": "אין התראות לסימון",
+            "clearAll": "{count, plural, one {לנקות הכול, כולל בקשה אחת} two {לנקות הכול, כולל שתי בקשות} other {לנקות הכול, כולל # בקשות}}",
+            "confirmTitle": "לנקות את כל ההתראות?",
+            "confirmDescription": "{count, plural, one {בקשה ממתינה אחת יוצאת מתיבת הדואר בלי תשובה, והעמית שלך ממשיך לחכות לה.} two {שתי בקשות ממתינות יוצאות מתיבת הדואר בלי תשובה, והעמיתים שלך ממשיכים לחכות להן.} other {# בקשות ממתינות יוצאות מתיבת הדואר בלי תשובה, והעמיתים שלך ממשיכים לחכות להן.}}",
+            "confirm": "לנקות הכול"
+        },
+        "rowMenu": {
+            "options": "אפשרויות התראה",
+            "undo": "ביטול",
+            "unfollow": "להפסיק לעקוב אחרי המשימות המתוזמנות שלו",
+            "unfollowed": "אתה כבר לא עוקב אחרי המשימות המתוזמנות של {name}.",
+            "mute": "להשתיק את {name}",
+            "muted": "{name} מושתק.",
+            "settings": "הגדרות התראות"
+        },
+        "untitledSession": "שיחה ללא כותרת",
+        "reasons": {
+            "mine": "אתה התחלת את ההרצה הזו",
+            "participant": "אתה משתתף בשיחה הזו",
+            "followed": "אתה עוקב אחרי המשימות המתוזמנות של {agentName}",
+            "allActivity": "אתה מקבל את כל הפעילות של {agentName}",
+            "everything": "אתה מקבל כל הרצה בסביבת העבודה",
+            "workspace": "זה נוגע לסביבת העבודה שלך",
+            "mentioned": "קיבלת אזכור"
+        },
+        "mention": {
+            "title": "אזכור מאת {name}",
+            "body": "בשיחה עם {agent} · {message}"
+        }
+    },
+    "settings": {
+        "scopeTitle": "להודיע לי על",
+        "recommended": "מומלץ",
+        "notificationsFor": "התראות עבור {name}",
+        "scopes": {
+            "everything": {
+                "label": "הכול",
+                "detail": "כל הרצה בסביבת העבודה, לא משנה מי התחיל אותה."
+            },
+            "mine": {
+                "label": "ההרצות שלי ומה שאני עוקב אחריו",
+                "detail": "הרצות שאני מתחיל, שיחות שאני משתתף בהן, עמיתים שאני עוקב אחריהם."
+            },
+            "needed": {
+                "label": "רק כשצריכים אותי",
+                "detail": "שאלות, אישורים ושגיאות בהרצות שלי, ואזכורים. הרצה שהסתיימה נשארת שקטה."
+            },
+            "nothing": {
+                "label": "כלום",
+                "detail": "אני בודק את תיבת הדואר בעצמי."
+            }
+        },
+        "modes": {
+            "default": {
+                "label": "ברירת מחדל",
+                "yourSetting": "ההגדרה שלך: “{scope}”."
+            },
+            "everything": {
+                "label": "כל הפעילות",
+                "hint": "כל הרצה, לא משנה מי התחיל אותה."
+            },
+            "muted": {
+                "label": "מושתק",
+                "hint": "כלום. הלוח עדיין מציג אותו."
+            }
+        },
+        "bell": {
+            "title": "להודיע לי על {name}",
+            "follow": "לעקוב אחרי המשימות המתוזמנות שלו",
+            "noSchedule": "ל-{name} עדיין אין משימה מתוזמנת",
+            "nothingScheduled": "עדיין אין שום דבר מתוזמן.",
+            "scheduled": "{count, plural, one {# מתוזמנת} two {# מתוזמנות} other {# מתוזמנות}}, הן מגיעות אליך כמו ההרצות שלך.",
+            "allSettings": "כל הגדרות ההתראות"
+        },
+        "perCoworker": {
+            "title": "לפי עמית",
+            "detail": "אפשר להגדיר גם מהפעמון של כל עמית.",
+            "add": "להוסיף",
+            "allListed": "כל העמיתים כבר ברשימה",
+            "empty": "כל העמיתים פועלים לפי הכלל שלמעלה.",
+            "following": "עוקב אחרי המשימות המתוזמנות שלו",
+            "alreadyDefault": "{name} כבר פועל לפי ההגדרה שלך",
+            "reset": "לאפס את {name}"
+        },
+        "channels": {
+            "title": "איך",
+            "toast": {
+                "label": "הודעה קופצת באפליקציה",
+                "description": "קופצת מעל תיבת הדואר שלך כש-{brand} פתוח."
+            },
+            "sound": {
+                "label": "צליל",
+                "description": "רק כשעמית צריך אותך או כשמשהו נשבר.",
+                "play": "להשמיע את צליל ההתראה"
+            },
+            "email": {
+                "label": "אימייל",
+                "description": "כשצריכים אותך ואתה לא נמצא. אימייל אחד לכל אירוע, לא יותר מ-3 ביום."
+            }
+        },
+        "accountEmails": {
+            "title": "אימיילים של החשבון",
+            "billing": {
+                "label": "תקופת ניסיון וחיוב",
+                "description": "תזכורות על תקופת הניסיון, הודעות חיוב והתראות כשחשבון AI או הקרדיטים שלך עוצרים את העמיתים שלך."
+            },
+            "product": {
+                "label": "עדכוני מוצר",
+                "description": "פיצ'רים חדשים, טיפים וחדשות מוצר מדי פעם."
+            }
+        },
+        "saveFailed": "לא ניתן היה לשמור את הגדרות ההתראות שלך",
+        "networkError": "שגיאת רשת",
+        "alerts": {
+            "title": "להתריע לי כאשר",
+            "detail": "נספר לפי ההרצות שגלויות לך.",
+            "kinds": {
+                "failures": {
+                    "label": "הרצות נכשלות"
+                },
+                "routine": {
+                    "label": "שגרה לא מצליחה"
+                },
+                "approvals": {
+                    "label": "אישורים ממתינים"
+                }
+            },
+            "windowNames": {
+                "1": "שעה אחת",
+                "24": "24 שעות",
+                "168": "7 ימים"
+            },
+            "summary": {
+                "failures": "<b>{count, plural, one {הרצה אחת נכשלת} two {שתי הרצות נכשלות} other {# הרצות נכשלות}}</b> בתוך <b>{window}</b>, עבור <b>{scope}</b>",
+                "routine": "<b>{count, plural, one {שגרה נכשלת} two {שגרה נכשלת פעמיים ברציפות} other {שגרה נכשלת # פעמים ברציפות}}</b>, עבור <b>{scope}</b>",
+                "approvals": "אישור ממתין מעל <b>{wait}</b>, עבור <b>{scope}</b>"
+            },
+            "scope": {
+                "every": "כל העמיתים",
+                "inSentence": "כל העמיתים",
+                "many": "{count, plural, one {עמית אחד} two {שני עמיתים} other {# עמיתים}}"
+            },
+            "channel": {
+                "app": "באפליקציה",
+                "email": "אפליקציה ואימייל",
+                "appInSentence": "באפליקציה",
+                "emailInSentence": "באפליקציה ובאימייל"
+            },
+            "estimate": "{count, plural, =0 {ההתרעה לא הייתה מופעלת ב-7 הימים האחרונים.} one {ההתרעה הייתה מופעלת פעם אחת ב-7 הימים האחרונים.} two {ההתרעה הייתה מופעלת פעמיים ב-7 הימים האחרונים.} other {ההתרעה הייתה מופעלת # פעמים ב-7 הימים האחרונים.}}",
+            "rules": {
+                "add": "התרעה חדשה",
+                "toggle": "להפעיל או לכבות את ההתרעה הזו",
+                "fired": "{count, plural, =0 {שקטה השבוע} one {הופעלה פעם אחת השבוע} two {הופעלה פעמיים השבוע} other {הופעלה # פעמים השבוע}}",
+                "startTitle": "להתחיל עם אחת",
+                "startDetail": "לבחור אחת ואז להתאים אותה.",
+                "use": "להשתמש בהתרעה הזו",
+                "limit": "אפשר להגדיר עד {max} התראות. כדי להוסיף חדשה, יש למחוק אחת."
+            },
+            "values": {
+                "failures": "{count, plural, one {הרצה אחת} two {שתי הרצות} other {# הרצות}}",
+                "routine": "{count, plural, one {שגרה נכשלת} two {שגרה נכשלת פעמיים ברציפות} other {שגרה נכשלת # פעמים ברציפות}}",
+                "approvals": "{count, plural, =24 {יום אחד} =48 {יומיים} one {שעה אחת} two {שעתיים} other {# שעות}}"
+            },
+            "sentence": {
+                "failures": "להודיע לי כאשר <countToken></countToken> {count, plural, one {נכשלת} two {נכשלות} other {נכשלות}} בתוך <windowToken></windowToken>, עבור <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "routine": "להודיע לי כאשר <countToken></countToken>, עבור <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "approvals": "להודיע לי כאשר אישור ממתין מעל <countToken></countToken>, עבור <scopeToken></scopeToken>, <channelToken></channelToken>."
+            },
+            "editor": {
+                "description": "נשמר תוך כדי.",
+                "back": "התרעות",
+                "delete": "למחוק התרעה",
+                "confirmTitle": "למחוק את ההתרעה הזו?",
+                "confirmDescription": "לא תקבל יותר הודעה כשזה יקרה."
+            },
+            "loadFailed": "לא ניתן לטעון את ההתרעות שלך.",
+            "retry": "לנסות שוב"
+        }
+    },
+    "emailPreferences": {
+        "coworkerTitle": "התראות של עמיתים",
+        "email": {
+            "label": "אימייל",
+            "description": "כשעמית צריך אותך או נתקע ואתה לא נמצא. אימייל אחד לכל אירוע, לא יותר מ-3 ביום."
+        },
+        "saveFailed": "לא ניתן היה לשמור את ההעדפות",
+        "saving": "שומר…",
+        "saved": "כל השינויים נשמרו"
+    },
+    "notices": {
+        "slotsPaused": "בתוכנית שלך יש עכשיו {slots, plural, one {משבצת {provider} אחת} two {# משבצות {provider}} other {# משבצות {provider}}}, ולכן {paused, plural, one {חשבון מחובר אחד מושהה} two {# חשבונות מחוברים מושהים} other {# חשבונות מחוברים מושהים}}. אפשר להוסיף משבצת בחיוב כדי {paused, plural, one {להחזיר אותו} two {להחזיר אותם} other {להחזיר אותם}}.",
+        "workspaceBack": "סביבת העבודה שלך חזרה. אפשר לחבר מחדש את חשבון ה-{provider} שלך מהגדרות → אפליקציות כדי שהעמיתים שלך יוכלו להשתמש בו שוב.",
+        "trialEndsSoon": "המשבצת החינמית שלך ב-{provider} מסתיימת ב-{endsAt, date, long}. לאחר מכן היא הופכת למשבצת בתשלום בתוכנית שלך. אם אינך רוצה לשמור את החשבון, יש לנתק אותו מהגדרות → אפליקציות לפני כן.",
+        "trialEndedPlanInactive": "המשבצת החינמית שלך ב-{provider} הסתיימה כשהתוכנית שלך לא פעילה, ולכן {account, select, none {החשבון} other {{account}}} מושהה. אפשר להוסיף משבצת בחיוב תוך שבוע כדי לשמור עליו, אחרת הוא ינותק.",
+        "trialEndedDeclined": "המשבצת החינמית שלך ב-{provider} הסתיימה והכרטיס נדחה, ולכן {account, select, none {החשבון} other {{account}}} מושהה. אפשר להוסיף משבצת בחיוב תוך שבוע כדי לשמור עליו, אחרת הוא ינותק.",
+        "rateLimited": "{provider} ביקש להאט את {account, select, none {אחד החשבונות שלך} other {{account}}}. העמיתים שלך לא ישתמשו בו במשך 24 שעות, כדי שהחשבון יישאר בטוח.",
+        "signedOut": "{provider} ניתק את {account, select, none {אחד החשבונות שלך} other {{account}}}. אפשר לחבר אותו מחדש מהגדרות → אפליקציות כדי שהעמיתים שלך יוכלו להשתמש בו שוב.",
+        "budgetExhausted": "הקרדיטים של {brand} שלך לחודש הזה נגמרו. הרצות מתוזמנות ומופעלות על מודלים של {brand} מושהות, והעמיתים לא יכולים לקנות לידים, נתוני SEO או נתונים מרשתות חברתיות, עד שהם יתאפסו או שתוסיף קרדיטים.",
+        "rerunCreditNotIncluded": "המנוי שלך לא כולל קרדיטים של {brand}, ולכן העמיתים לא יכולים לרוץ על מודלים של {brand} ולא לקנות לידים, נתוני SEO או נתונים מרשתות חברתיות. אפשר להריץ אותם על AI משלך בספקי AI, או לקנות קרדיטים של {brand}.",
+        "managedCreditOut": "הקרדיטים של סביבת העבודה הזו נגמרו. יש לפנות אל {manager} כדי לקבל עוד: עד אז ההרצות המתוזמנות וההרצות המופעלות מושהות, והעמיתים לא יכולים לקנות נתוני לידים, SEO או רשתות חברתיות.",
+        "managedCreditNotGiven": "{manager} לא נתנו קרדיטים לסביבת העבודה הזו, ולכן העמיתים לא יכולים לרוץ על מודלים של {manager} ולא לקנות לידים, נתוני SEO או נתונים מרשתות חברתיות. אפשר להריץ אותם על AI משלך בספקי AI.",
+        "vaultLost": "{app} הפסיק לעבוד. חבר אותו מחדש ב-Vault כדי שהעמיתים שלך יוכלו להשתמש בו שוב.",
+        "runAlertFailures": "{count, plural, one {הרצה אחת נכשלה} two {שתי הרצות נכשלו} other {# הרצות נכשלו}} {hours, select, 1 {בשעה האחרונה} 24 {ב-24 השעות האחרונות} other {ב-7 הימים האחרונים}}{agent, select, none {} other {, אצל {agent}}}.",
+        "runAlertRoutine": "{count, plural, one {{routine} נכשלה אצל {agent}.} two {{routine} נכשלה פעמיים ברציפות אצל {agent}.} other {{routine} נכשלה # פעמים ברציפות אצל {agent}.}}",
+        "runAlertApprovals": "{count, plural, one {בקשה אחת ממתינה} two {שתי בקשות ממתינות} other {# בקשות ממתינות}} מעל {hours, plural, =24 {יום אחד} =48 {יומיים} one {שעה אחת} two {שעתיים} other {# שעות}}{agent, select, none {} other {, אצל {agent}}}."
+    }
+}

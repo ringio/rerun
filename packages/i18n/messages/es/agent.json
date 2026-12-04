@@ -15,7 +15,12 @@
         "share": "Compartir",
         "close": "Cerrar la tarjeta",
         "nameField": "Nombre del coworker",
-        "rename": "Renombrar a {name}"
+        "rename": "Renombrar a {name}",
+        "customize": "Personalizar",
+        "customizeMe": "¡Personalízame!",
+        "customizeName": "Personalizar a {name}",
+        "lookTitle": "Apariencia de {name}",
+        "lookDescription": "Su color, material y cara"
     },
     "agentChatsList": {
         "title": "Hilos",
@@ -37,7 +42,27 @@
         "emptyAutomations": "Aún no hay ejecuciones automáticas.",
         "running": "En curso",
         "startedBy": "Iniciado por {name}",
-        "moreFor": "Más opciones de {title}"
+        "moreFor": "Más opciones de {title}",
+        "loadOlderFailed": "No se pudieron cargar los hilos anteriores. Reintentar",
+        "fromSlack": "Iniciado en Slack",
+        "archive": "Archivar",
+        "stopAndArchive": "Detener y archivar",
+        "archiveFor": "Archivar {title}",
+        "restore": "Restaurar",
+        "delete": "Eliminar",
+        "archived": "Archivados",
+        "toast": {
+            "archived": "Hilo archivado",
+            "restored": "Hilo restaurado",
+            "deleted": "Hilo eliminado",
+            "undo": "Deshacer",
+            "dismiss": "Cerrar"
+        },
+        "deleteConfirm": {
+            "title": "¿Eliminar este hilo?",
+            "description": "Sus mensajes desaparecen para siempre. Archívalo en su lugar para conservarlos.",
+            "confirm": "Eliminar"
+        }
     },
     "agentComputerThumbnail": {
         "working": "Trabajando en su computadora",
@@ -80,6 +105,11 @@
         "newThread": "Nuevo hilo",
         "general": "General"
     },
+    "resumeChat": {
+        "continue": "<verb>Continuar</verb> <name>{title}</name>",
+        "dismiss": "Descartar",
+        "untitled": "Nueva conversación"
+    },
     "sessionRename": {
         "rename": "Renombrar",
         "label": "Nombre de la conversación",
@@ -106,28 +136,29 @@
         "alternativeLoadFailed": "No se pudo cargar {name}.",
         "signInHint": "Inicia sesión en {host} para que el coworker pueda usar sus herramientas.",
         "searchPlaceholder": "Buscar apps…",
-        "allCategories": "Todas",
         "installed": "Instaladas",
         "library": "Biblioteca",
+        "libraryHint": "Conecta una nueva app.",
+        "vault": "Vault",
+        "noMatch": "Ninguna app coincide con «{query}»",
         "needsAuthHint": "Esta app necesita que inicies sesión antes de que el coworker pueda usarla. Haz clic en Conectar.",
         "needsConfigHint": "Esta app necesita credenciales antes de que el coworker pueda usarla. Haz clic en Configurar.",
+        "errorHint": "Esta app dejó de funcionar. Ábrela para configurarla de nuevo.",
         "configure": "Configurar",
         "connect": "Conectar",
         "account": "Cuenta",
         "reconnect": "Reconectar",
-        "uninstall": "Desinstalar {name}",
-        "uninstallLabeled": "Desinstalar {name} ({label})",
+        "edit": "Editar",
+        "accounts": "{count, plural, one {# cuenta} other {# cuentas}}",
         "uninstallConfirm": "¿Desinstalar {name}?",
         "uninstallLabeledConfirm": "¿Desinstalar {name} ({label})?",
         "uninstallDescription": "El coworker pierde este servicio y sus herramientas. Su conexión se revoca, así que reinstalarlo implica volver a conectarse.",
         "uninstallAction": "Desinstalar",
         "requestHint": "¿Sigues buscando? Podemos añadir la app que necesitas.",
         "requestApp": "Pedir una app",
-        "vaultBadge": "Vault",
-        "fromVault": "Desde el Vault",
         "vaultAdd": "Añadir",
         "vaultShared": "Todos los coworkers la reciben del Vault. Cámbiala allí.",
-        "vaultRemove": "Quitar {name} de este coworker",
+        "vaultReady": "Disponible para este coworker",
         "vaultRemoveConfirm": "¿Quitar {name} de este coworker?",
         "vaultRemoveDescription": "Sigue en el Vault, para los otros coworkers y para más adelante.",
         "vaultRemoveAction": "Quitar",
@@ -139,7 +170,8 @@
         "new": "Nuevo",
         "emptyTitle": "Aún no hay servidores MCP",
         "emptyDescription": "Los servidores MCP dan a tu coworker herramientas extra además de las apps integradas. Añade uno para ampliar lo que puede hacer.",
-        "appBadge": "App"
+        "appBadge": "App",
+        "count": "{count, plural, one {# servidor MCP} other {# servidores MCP}}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "Falló el descubrimiento",
@@ -149,7 +181,10 @@
         "connected": "Conectado",
         "retry": "Reintentar",
         "waiting": "Esperando la autorización…",
-        "connect": "Conectar"
+        "connect": "Conectar",
+        "askCoworker": "Pedir al coworker",
+        "askNamed": "Pedir a {name}",
+        "useBrowserPrompt": "{app} no deja que {brand} se conecte a su servidor MCP. Abre {app} en tu navegador y pídeme que inicie sesión cuando haga falta."
     },
     "mcpServerEditor": {
         "invalidName": "El nombre debe tener de 1 a 64 caracteres: letras, dígitos, guiones bajos o guiones.",
@@ -182,7 +217,12 @@
         "deleteConfirmUnnamed": "¿Eliminar este servidor?",
         "deleteDescription": "El coworker pierde todas las herramientas de este servidor. Sus variables guardadas se van con él.",
         "saveChanges": "Guardar cambios",
-        "createServer": "Crear servidor"
+        "createServer": "Crear servidor",
+        "nameProposed": "{source, select, address {Propuesto a partir de la dirección, cámbialo si quieres} other {Propuesto a partir del paquete, cámbialo si quieres}}",
+        "transportGuessed": "Deducido de la dirección",
+        "incomplete": "Dale a cada servidor un nombre y un comando o una dirección",
+        "duplicateName": "Dos servidores se llaman \"{name}\"",
+        "addServers": "Añadir {count} servidores"
     },
     "mcpVariableToken": {
         "editVariable": "Editar la variable {name}",
@@ -203,6 +243,7 @@
     "agentPanelTools": {
         "unreachable": "No se pudo contactar con el engine de este coworker.",
         "updateFailed": "No se pudo actualizar",
+        "lockedByKind": "El Chief of Staff siempre la conserva.",
         "unavailableTitle": "Capacidades no disponibles",
         "intro": "Elige qué puede hacer este coworker. Los cambios se aplican en el próximo run.",
         "about": "Acerca de {capability}",
@@ -290,7 +331,7 @@
             "aiProviders": {
                 "label": "Ver sus proveedores de IA",
                 "blurb": "Modelo en uso, crédito y cuotas",
-                "help": "Permite al coworker saber con qué proveedor de IA y qué modelo funciona, qué otros proveedores están conectados al workspace y cuánto queda en cada uno: el crédito de Rerun y los límites de una suscripción de Claude, Codex u OpenCode. No puede cambiar nada."
+                "help": "Permite al coworker saber con qué proveedor de IA y qué modelo funciona, qué otros proveedores están conectados al workspace y cuánto queda en cada uno: el crédito de {brand} y los límites de una suscripción de Claude, Codex u OpenCode. No puede cambiar nada."
             },
             "askUser": {
                 "label": "Hacerte preguntas",
@@ -317,10 +358,15 @@
                 "blurb": "Ver y manejar su propia pantalla",
                 "help": "Permite al coworker mirar su propio escritorio y hacer clic, escribir y desplazarse en su navegador, sus archivos y su terminal, para el trabajo que hay que hacer a mano en una app o un sitio. Puedes verlo en directo, y se pausa mientras tú manejas la pantalla."
             },
+            "remoteComputers": {
+                "label": "Usar computadoras vinculadas",
+                "blurb": "Trabajar en las PC vinculadas",
+                "help": "Permite al coworker ejecutar comandos, leer y escribir archivos e iniciar trabajos largos en las computadoras que las personas vincularon al workspace desde la app de escritorio de {brand}, nombradas con #. Cada comando y cada carpeta fuera de las permitidas espera el sí de la persona en el chat, salvo que el propietario de la computadora haya decidido otra cosa."
+            },
             "paidData": {
-                "label": "Leads, SEO y datos sociales",
-                "blurb": "Se paga con tus créditos de Rerun",
-                "help": "Permite al coworker encontrar prospectos, sus correos de trabajo, teléfonos y datos de empresa, consultar volúmenes de búsqueda, ideas de palabras clave y backlinks, leer resultados de Google y negocios locales, y leer perfiles y publicaciones públicos en LinkedIn, TikTok, Instagram, X, YouTube, Facebook y Reddit, sin una suscripción a Apollo, Semrush o de scraping. Cada llamada se paga con tus créditos de Rerun, y el coworker te pide primero que apruebes un costo estimado."
+                "label": "Leads, datos y medios",
+                "blurb": "Se paga con tus créditos de {brand}",
+                "help": "Permite al coworker encontrar prospectos, sus correos de trabajo, teléfonos y datos de empresa, consultar volúmenes de búsqueda, ideas de palabras clave y backlinks, leer resultados de Google y negocios locales, y leer perfiles y publicaciones públicos en LinkedIn, TikTok, Instagram, X, YouTube, Facebook y Reddit, sin una suscripción a Apollo, Semrush o de scraping. También crea videos, pistas de música e imágenes a pedido, sin una cuenta de Pika o fal.ai. Cada llamada se paga con tus créditos de {brand}, y el coworker te pide primero que apruebes un costo estimado."
             },
             "requestSecret": {
                 "label": "Pedir una credencial",
@@ -339,7 +385,8 @@
         "emptyDescription": "Un trigger da a tu coworker una URL pública. Cada vez que otro servicio la llama, el coworker se ejecuta con los datos recibidos.",
         "summary": "{methods} · {count, plural, one {# llamada} other {# llamadas}}",
         "paused": "en pausa",
-        "neverCalled": "Nunca llamado"
+        "neverCalled": "Nunca llamado",
+        "count": "{count, plural, one {# trigger} other {# triggers}}"
     },
     "triggerEditor": {
         "saveFailed": "No se pudo guardar",
@@ -425,6 +472,35 @@
             "testRun": "Probar",
             "saveChanges": "Guardar cambios",
             "create": "Crear tarea"
+        },
+        "count": "{count, plural, one {# tarea programada} other {# tareas programadas}}",
+        "script": {
+            "runInstead": "Ejecutar un comando en su lugar, sin modelo",
+            "instructionInstead": "Escribir una instrucción en su lugar",
+            "runsOn": "Se ejecuta en",
+            "workspaceMachine": "Máquina del espacio de trabajo",
+            "linkedComputer": "{name} (ordenador vinculado)",
+            "unlinkedComputer": "Un ordenador que ya no está vinculado",
+            "onlineOnly": "Solo se ejecuta mientras este ordenador está en línea.",
+            "command": "Comando",
+            "folder": "Carpeta",
+            "stopAfter": "Detener tras",
+            "timeoutMinutes": "{minutes} min",
+            "timeoutHours": "{hours, plural, one {# hora} other {# horas}}",
+            "notifyFailures": "Avisar solo cuando falle",
+            "notifyHelper": "Cada ejecución guarda su salida y su código de salida.",
+            "runNow": "Ejecutar ahora",
+            "neverRan": "Nunca se ejecutó",
+            "rowSucceeded": "Código 0 en {duration} · {time}",
+            "rowFailed": "Falló, código {code} · {time}",
+            "rowFailedNoCode": "Falló · {time}",
+            "cardSucceeded": "Correcta",
+            "cardFailed": "Falló, código de salida {code}",
+            "cardFailedNoCode": "Falló",
+            "running": "En curso",
+            "exitCode": "código {code}",
+            "noExitCode": "sin código",
+            "noOutput": "No mostró nada."
         }
     },
     "taskNotifyField": {
@@ -439,7 +515,8 @@
     },
     "modelsShared": {
         "boxManageReason": "Solo un admin o un manager de esta Box puede cambiar esto",
-        "creditPaused": "Los créditos de Rerun están en pausa"
+        "creditPaused": "Los créditos de {brand} están en pausa",
+        "creditNotIncluded": "Tu plan no incluye créditos de {brand}"
     },
     "modelSelector": {
         "setUp": "Configura un modelo",
@@ -449,9 +526,26 @@
         "empty": "No hay modelos disponibles",
         "workspaceDefault": "Predeterminado del workspace",
         "coworkerDefault": "Predeterminado del coworker",
-        "setCoworkerDefault": "Usar como predeterminado del coworker",
-        "makeDefault": "Hacer de {model} el modelo predeterminado de este coworker",
-        "refused": "{model} · {reason}. Elige otro modelo abajo."
+        "refused": "{model} · {reason}. Elige otro modelo abajo.",
+        "refusedLocked": "{model} · {reason}. Solo un admin o un manager de esta Box puede elegir otro modelo.",
+        "pillWithEffort": "{model} · {effort}",
+        "reasoning": "Razonamiento",
+        "reasoningOf": "Razonamiento de {model}",
+        "effortDefault": "Predeterminado",
+        "effortLow": "Bajo",
+        "effortMedium": "Medio",
+        "effortHigh": "Alto",
+        "effortXhigh": "Muy alto",
+        "effortMax": "Max",
+        "effortUltra": "Ultra",
+        "effortDefaultHint": "Elección del proveedor",
+        "effortLowHint": "Respuestas rápidas",
+        "effortMediumHint": "Equilibrado",
+        "effortHighHint": "Piensa más tiempo",
+        "defaultFor": "Predeterminado para {name}",
+        "effortXhighHint": "Piensa mucho más tiempo",
+        "effortMaxHint": "Razonamiento más profundo",
+        "effortUltraHint": "Más largo y costoso"
     },
     "modelPickerProviders": {
         "pitch": {
@@ -464,6 +558,11 @@
                 "plan": "ChatGPT Plus o Pro",
                 "hint": "Inicia sesión con tu cuenta de ChatGPT",
                 "nudge": "¿Tienes ChatGPT Plus o Pro?"
+            },
+            "grok": {
+                "plan": "SuperGrok",
+                "hint": "Inicia sesión con tu cuenta de xAI",
+                "nudge": "¿Tienes SuperGrok?"
             }
         },
         "hints": {
@@ -472,7 +571,8 @@
             "anthropic": "Modelos Claude",
             "openai": "Modelos GPT",
             "google": "Modelos Gemini",
-            "openrouter": "Todos los modelos"
+            "openrouter": "Todos los modelos",
+            "grok": "SuperGrok"
         },
         "pitchHeading": "Usa el plan que ya pagas",
         "connect": "Conectar",
@@ -503,6 +603,7 @@
         "windowUsed": "{name}: {percent} usado",
         "windowResets": "{name}: {percent} usado, se reinicia {when}",
         "paused": "En pausa",
+        "notIncluded": "No incluido",
         "credit": {
             "usedUpOn": "Créditos del mes agotados, vuelven el {date}",
             "usedUpNextMonth": "Créditos del mes agotados, vuelven el mes que viene",
@@ -573,7 +674,23 @@
         "newSkill": "Nueva",
         "emptyTitle": "Aún no hay skills",
         "emptyDescription": "Las skills son instrucciones paso a paso reutilizables que tu coworker aprende, para hacer las tareas recurrentes siempre de la misma forma.",
-        "appBadge": "App"
+        "appBadge": "App",
+        "count": "{count, plural, one {# skill} other {# skills}}",
+        "ownGroup": "Solo {name}",
+        "brainGroup": "Del Brain",
+        "toBrain": "Al Brain",
+        "toBrainHint": "Muévela al Brain y elige quién más la usa",
+        "fromBrain": "Del Brain",
+        "fromBrainSearch": "Buscar en las skills del Brain",
+        "fromBrainHeading": "{name} aún no las usa",
+        "fromBrainEmpty": "{name} ya usa todas las skills del Brain.",
+        "usedBySummary": "Usada por {summary}",
+        "reasonWorkspace": "Workspace",
+        "remove": "Quitar",
+        "removeFromBox": "Viene con la Box {box}. Cámbialo en el Brain.",
+        "removeFromWorkspace": "Compartida con todo el workspace. Cámbialo en el Brain.",
+        "addedFromBrain": "{name} ahora usa {skill}",
+        "removedFromBrain": "{name} ya no usa {skill}"
     },
     "shareAgentDialog": {
         "titleLink": "Tu enlace para compartir",
@@ -814,7 +931,6 @@
     },
     "agentSheetChat": {
         "anotherCoworker": "otro coworker",
-        "messagePlaceholder": "Escribe a {name}...",
         "replyPlaceholder": "Responder en {title}...",
         "startedBy": "Esta sesión la inició <b>{name}</b>"
     },
@@ -855,6 +971,112 @@
         "delete": "Eliminar coworker",
         "saved": "Guardado",
         "save": "Guardar cambios"
+    },
+    "coworkerLook": {
+        "color": "Color",
+        "material": "Material",
+        "eyes": "Ojos",
+        "mouth": "Boca",
+        "face": "Cara",
+        "sticker": "Sticker",
+        "shuffle": "Al azar",
+        "reset": "Por defecto",
+        "customColor": "Color personalizado",
+        "materialOptions": {
+            "classic": "Clásico",
+            "fluffy": "Esponjoso",
+            "plush": "Peluche",
+            "felt": "Fieltro",
+            "knit": "Punto",
+            "clay": "Plastilina",
+            "rubber": "Goma",
+            "glass": "Cristal",
+            "chrome": "Cromo"
+        },
+        "colors": {
+            "sky": "Cielo",
+            "blue": "Azul",
+            "indigo": "Índigo",
+            "violet": "Violeta",
+            "purple": "Púrpura",
+            "pink": "Rosa",
+            "rose": "Frambuesa",
+            "orange": "Naranja",
+            "brown": "Marrón",
+            "lime": "Lima",
+            "green": "Verde",
+            "teal": "Verde azulado",
+            "graphite": "Grafito"
+        },
+        "eyesOptions": {
+            "pill": "Ojos de píldora",
+            "round": "Ojos redondos",
+            "happy": "Ojos felices",
+            "googly": "Ojos saltones",
+            "visor": "Visera",
+            "sleepy": "Ojos somnolientos",
+            "wink": "Guiño",
+            "pixel": "Ojos de píxel",
+            "star": "Ojos de estrella",
+            "heart": "Ojos de corazón",
+            "dot": "Ojos de punto",
+            "brows": "Ojos con cejas",
+            "cyclops": "Un solo ojo",
+            "shades": "Gafas de sol",
+            "glasses": "Gafas",
+            "sparkle": "Ojos brillantes",
+            "line": "Ojos cerrados"
+        },
+        "mouthOptions": {
+            "none": "Sin boca",
+            "smile": "Sonrisa",
+            "open": "Boca abierta",
+            "cat": "Boca de gato",
+            "flat": "Boca recta"
+        },
+        "tooClose": {
+            "working": "Parecido al color de un coworker trabajando. Igual rebotará y brillará mientras trabaja.",
+            "error": "Parecido al color de un coworker averiado: te costará más notar cuando falle.",
+            "waiting": "Parecido al color de un coworker que te espera: te costará más notar cuando espere."
+        },
+        "stickerPicker": {
+            "search": "Buscar stickers",
+            "searchIcons": "Buscar {count, number} iconos",
+            "searchEmoji": "Buscar {count, number} emojis",
+            "picturePlaceholder": "Tu propia imagen",
+            "sources": {
+                "icons": "Iconos",
+                "emoji": "Emojis",
+                "picture": "Imagen"
+            },
+            "popularIcons": "Iconos populares",
+            "allIcons": "Todos los iconos · {count, number}",
+            "icons": "Iconos",
+            "emoji": "Emojis",
+            "typedEmoji": "Tu emoji",
+            "categories": {
+                "people": "Caras y personas",
+                "nature": "Animales y naturaleza",
+                "food": "Comida y bebida",
+                "activities": "Actividades",
+                "travel": "Viajes y lugares",
+                "objects": "Objetos y trabajo",
+                "symbols": "Símbolos",
+                "flags": "Banderas"
+            },
+            "yourPicture": "Tu imagen",
+            "nothing": "Nada coincide con «{query}»",
+            "dropTitle": "Suelta una imagen o explora",
+            "replaceTitle": "Reemplazar la imagen",
+            "dropHint": "Un PNG con fondo transparente queda mejor. Reducida a {size}×{size}.",
+            "dropOverlay": "Suelta la imagen",
+            "counts": "{icons, number} iconos · {emoji, number} emojis",
+            "remove": "Quitar",
+            "errors": {
+                "unreadable": "Este archivo no se puede leer como imagen.",
+                "tooLarge": "Esta imagen es demasiado detallada para imprimirla. Prueba con una más sencilla."
+            }
+        }
     },
     "agentPanelLogs": {
         "empty": {
@@ -960,6 +1182,43 @@
         "everyDay": "Todos los días a las {time}",
         "weekdays": "Entre semana a las {time}",
         "everyWeekday": "Cada {day} a las {time}",
-        "monthly": "Cada mes el día {day} a las {time}"
+        "monthly": "Cada mes el día {day} a las {time}",
+        "everyWeeksWeekday": "{count, plural, =2 {Cada dos semanas, el {day} a las {time}} other {Cada # semanas, el {day} a las {time}}}",
+        "everyWeeks": "{count, plural, =2 {Cada dos semanas} other {Cada # semanas}}: {schedule}"
+    },
+    "mcpJsonPaste": {
+        "link": "Pegar una config JSON",
+        "linkVault": "o pega una config JSON",
+        "linkAgain": "Pegar otro JSON",
+        "boxLabel": "Config JSON del servidor MCP",
+        "placeholder": "Pega el JSON del README del servidor\n{example}",
+        "close": "Cerrar",
+        "unnamed": "sin nombre",
+        "keysStored": "{count, plural, one {# valor se guardará como clave, no en la config} other {# valores se guardarán como claves, no en la config}}",
+        "errors": {
+            "invalidJson": "JSON no válido: {detail}",
+            "notAnObject": "Pega un objeto JSON: {example}",
+            "containerNotObject": "\"mcpServers\" debe ser un objeto de servidores",
+            "noServer": "No se encontró ningún servidor: se esperaba \"mcpServers\", un servidor con nombre o un servidor con \"command\" o \"url\"",
+            "emptyContainer": "\"mcpServers\" está vacío",
+            "serverNotObject": "{scope, select, named {\"{server}\" debe ser un objeto} other {Un servidor debe ser un objeto}}",
+            "invalidName": "\"{server}\": un nombre solo admite letras, dígitos, - y _",
+            "unknownField": "{scope, select, named {\"{server}\": campo desconocido {fields}} other {Campo desconocido {fields}}}",
+            "notText": "{scope, select, named {\"{server}\": {field} debe ser texto} other {{field} debe ser texto}}",
+            "commandAndUrl": "{scope, select, named {\"{server}\" tiene a la vez un comando y una url} other {El servidor tiene a la vez un comando y una url}}",
+            "argsNotList": "{scope, select, named {\"{server}\": args debe ser una lista de textos} other {args debe ser una lista de textos}}",
+            "unknownTransport": "{scope, select, named {\"{server}\": transporte desconocido \"{transport}\"} other {Transporte desconocido \"{transport}\"}}",
+            "needsCommand": "{scope, select, named {\"{server}\": un servidor stdio necesita un comando} other {Un servidor stdio necesita un comando}}",
+            "needsUrl": "{scope, select, named {\"{server}\": un servidor {transport} necesita una url} other {Un servidor {transport} necesita una url}}",
+            "notMap": "{scope, select, named {\"{server}\": {field} debe ser un objeto de valores de texto} other {{field} debe ser un objeto de valores de texto}}",
+            "unresolvedRef": "{scope, select, named {\"{server}\": {field} usa {ref}, pon el valor real en su lugar} other {{field} usa {ref}, pon el valor real en su lugar}}",
+            "multiline": "{scope, select, named {\"{server}\": {field} debe caber en una línea} other {{field} debe caber en una línea}}"
+        }
+    },
+    "memberInstructions": {
+        "label": "Tus instrucciones",
+        "helper": "Cómo debe dirigirse a ti el Chief of Staff y trabajar contigo. Solo tú las ves, y las sigue en cada una de tus conversaciones. Hasta {max, number} caracteres.",
+        "dialogTitle": "Tus instrucciones al Chief of Staff",
+        "placeholder": "Nunca me llames por mi nombre. Respuestas cortas."
     }
 }

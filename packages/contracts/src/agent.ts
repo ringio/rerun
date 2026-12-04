@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { coworkerLookSchema } from './coworker-look.js'
 import { OPENCODE_DEFAULT_MODEL } from './opencode.js'
+import { reasoningEffortSchema } from './reasoning-effort.js'
 
 // Tools surface as "<server>_<tool>" and CLI providers key their config records by server name, so
 // anything outside this set (a dot, a space) makes every run of the agent fail at settings
@@ -47,6 +49,8 @@ export const toolsSchema = z.object({
     quickReplies: z.boolean().default(true),
     brain: z.boolean().default(true),
     computer: z.boolean().default(true),
+    // The computers people linked to the workspace: run commands, jobs and files there.
+    remoteComputers: z.boolean().default(true),
     paidData: z.boolean().default(true),
 })
 export type Tools = z.infer<typeof toolsSchema>
@@ -68,7 +72,7 @@ export type SelfImprovement = z.infer<typeof selfImprovementSchema>
 export type SelfImprovementKey = keyof SelfImprovement
 export const SELF_IMPROVEMENT_KEYS = Object.keys(selfImprovementSchema.shape) as SelfImprovementKey[]
 
-export const providerSchema = z.enum(['rerun', 'anthropic', 'claude', 'codex', 'openai', 'google', 'openrouter', 'opencode', 'custom'])
+export const providerSchema = z.enum(['rerun', 'anthropic', 'claude', 'codex', 'openai', 'google', 'openrouter', 'opencode', 'custom', 'grok'])
 export type Provider = z.infer<typeof providerSchema>
 
 // The names the boxes know the Rerun models by. Aliases, not OpenRouter ids: the hub proxy resolves
@@ -111,6 +115,7 @@ export const DEFAULT_PROVIDER_MODEL: Record<Provider, string> = {
     // A custom endpoint serves whatever its owner installed: there is no model to fall back on, so
     // a connection runs the first one it lists.
     custom: '',
+    grok: 'grok-4.6',
 }
 
 // How much prose the agent addresses to the user, independent of how much work it does. `normal`
@@ -139,6 +144,18 @@ export function isSetupAnswered(setup: { required: boolean | null; prompt: strin
     return setup.required === false || (setup.required === true && setup.prompt.trim().length > 0)
 }
 
+// The Chief of Staff's check-ins: it wakes on its own, reads the workspace and only ever suggests.
+// On for every workspace until an admin switches it off. `connectionId` and `model` pin what a
+// check-in runs on; null runs it on the Chief of Staff's own model. Only the foreman reads it.
+export const proactiveSchema = z.object({
+    enabled: z.boolean().default(true),
+    connectionId: z.string().nullable().default(null),
+    model: z.string().nullable().default(null),
+})
+export type Proactive = z.infer<typeof proactiveSchema>
+
+export const PINNED_DISPLAY_PATTERN = /^:\d+$/
+
 export const agentConfigSchema = z.object({
     name: z.string(),
     // `foreman` is the one built-in agent each engine writes for itself at boot. Never settable
@@ -163,11 +180,18 @@ export const agentConfigSchema = z.object({
     // the second, whatever stale connectionId or provider sits next to it: a pin is a model, those
     // two only say where to run it.
     model: z.string().nullable().default(null),
+    // How long that model thinks, set with it: a patch that changes the model without naming an
+    // effort drops it. Null leaves the provider's default.
+    effort: reasoningEffortSchema.nullable().default(null),
     verbosity: verbositySchema.default('normal'),
     // The language of the agent's workspace, a short BCP 47 tag ("fr"): what it writes in when a run
     // was not started by a person and nobody has written in the session yet. The hub writes it from
     // `workspaces.locale`; null keeps the language of the run's instruction.
     language: z.string().nullable().default(null),
+    // The IANA time zone of the agent's workspace ("Asia/Kolkata"): the one it gives dates and hours
+    // in, and the one a routine it creates without a zone runs in. The hub writes it from
+    // `workspaces.timezone`; null keeps everything in UTC.
+    timezone: z.string().nullable().default(null),
     tools: toolsSchema.prefault({}),
     mcpServers: z.array(mcpServerSchema).default([]),
     selfImprovement: selfImprovementSchema.prefault({}),
@@ -175,6 +199,11 @@ export const agentConfigSchema = z.object({
     // Set when the user picks "Always allow" on a spend approval: paid data then runs without asking
     // again, which is what lets a delegate spend credit with nobody watching.
     paidDataAlwaysAllow: z.boolean().default(false),
+    proactive: proactiveSchema.prefault({}),
+    // A self-hosted setting: the X display this agent always draws on (":0", the machine's own
+    // screen, or a fixed ":N" the engine starts an Xvfb on). Null takes the engine's DISPLAY, or an
+    // Xvfb on the first free number. It names this machine, so a copy never carries it.
+    pinnedDisplay: z.string().regex(PINNED_DISPLAY_PATTERN).nullable().default(null),
 })
 export type AgentConfig = z.infer<typeof agentConfigSchema>
 
@@ -191,6 +220,8 @@ export type CreateAgentInput = z.infer<typeof createAgentSchema>
 export const createCoworkerSchema = z.object({
     name: z.string().trim().min(1).max(60),
     description: z.string().trim().max(2000).optional(),
+    // Left out, its buddy is hashed from its id.
+    look: coworkerLookSchema.optional(),
     spaceId: z.string().uuid(),
 })
 export type CreateCoworkerInput = z.infer<typeof createCoworkerSchema>
@@ -207,7 +238,14 @@ export type CreatedCoworker = z.infer<typeof createdCoworkerSchema>
 
 // Renaming only changes what is displayed: the handle other coworkers mention it by stays put.
 export const renameCoworkerSchema = z.object({ name: z.string().trim().min(1).max(60) })
-export type RenameCoworkerInput = z.infer<typeof renameCoworkerSchema>
+
+// What PATCH /agents/:id changes, each field only when it is sent. A null look gives the buddy back
+// the one hashed from its id.
+export const updateCoworkerSchema = renameCoworkerSchema
+    .partial()
+    .extend({ look: coworkerLookSchema.nullable().optional() })
+    .refine(input => input.name !== undefined || input.look !== undefined, { message: 'Send a name or a look' })
+export type UpdateCoworkerInput = z.infer<typeof updateCoworkerSchema>
 
 // The caller's own rule for one coworker, the web bell's three choices. `default` follows the
 // caller's workspace-wide setting.
@@ -264,6 +302,8 @@ export const mcpTokenSchema = z.object({
     tokenEndpoint: z.string().optional(),
     clientId: z.string().optional(),
     clientSecret: z.string().optional(),
+    // The RFC 8707 resource the sign-in named: some authorization servers refuse a refresh without it.
+    resource: z.string().optional(),
     obtainedAt: z.number().optional(),
 })
 

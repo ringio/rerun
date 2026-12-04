@@ -7,8 +7,9 @@ const engineGetAgent = vi.fn()
 
 const selectMany = vi.fn<(...args: unknown[]) => Promise<{ data: { id: string; name?: string; disabled_at: string | null }[] }>>(async () => ({ data: [] }))
 const callableEngineAgentIds = vi.fn<(...args: unknown[]) => Promise<string[] | undefined>>(async () => undefined)
+const agentRowIdOfAnyId = vi.fn(async (agentId: string) => agentId)
 
-vi.mock('@/app/api/_auth/access', () => ({ workspaceActor: (workspaceId: number) => ({ kind: 'workspace', workspaceId }), callableEngineAgentIds }))
+vi.mock('@/app/api/_auth/access', () => ({ workspaceActor: (workspaceId: number) => ({ kind: 'workspace', workspaceId }), agentRowIdOfAnyId, callableEngineAgentIds }))
 vi.mock('@/app/api/_services/chat.service', () => ({ ensureSessionRow, resolveAgentTarget }))
 vi.mock('@/lib/engine/client', () => ({ chat: engineChat, getAgent: engineGetAgent }))
 vi.mock('@/supabase/supabase-helpers', () => ({ selectMany }))
@@ -37,6 +38,27 @@ describe('startAgentSetup', () => {
         engineGetAgent.mockResolvedValue(bespokeAgent())
         selectMany.mockResolvedValue({ data: [] })
         callableEngineAgentIds.mockResolvedValue(undefined)
+        agentRowIdOfAnyId.mockImplementation(async agentId => agentId)
+    })
+
+    // RER-662: the Chief of Staff's roster names a coworker by its engine id.
+    it('finds a coworker named by its engine id, and answers with its row', async () => {
+        agentRowIdOfAnyId.mockImplementation(async agentId => (agentId === 'eng-2' ? 'agent-2' : agentId))
+        engineChat.mockResolvedValue(accepted('engine-session-1'))
+        selectMany.mockResolvedValue({ data: [{ id: 'agent-1', disabled_at: null }, { id: 'agent-2', disabled_at: '2026-09-22T10:00:00Z' }] })
+
+        const result = (await startAgentSetup(CTX, {
+            agents: [
+                { agentId: 'agent-1', message: 'Triage the inbox' },
+                { agentId: 'eng-2', message: 'Write the weekly post' },
+            ],
+        })) as { agents: Record<string, unknown>[] }
+
+        expect(agentRowIdOfAnyId).toHaveBeenCalledWith('eng-2', 7)
+        expect(selectMany.mock.calls[0][3]).toEqual({ workspace_id: 7, id: ['agent-1', 'agent-2'] })
+        expect(result.agents[1]).toMatchObject({ agentId: 'agent-2', started: false, inactive: true })
+        expect(resolveAgentTarget).toHaveBeenCalledTimes(1)
+        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', 'use', { kind: 'workspace', workspaceId: 7 })
     })
 
     // The foreman of a member hands over with that member's access: a coworker in a Box closed to
@@ -48,7 +70,7 @@ describe('startAgentSetup', () => {
 
         await startAgentSetup({ ...BASE, actor: member } as never, { agents: [{ agentId: 'agent-1', message: 'Triage the inbox' }] })
 
-        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', member)
+        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', 'use', member)
         expect(callableEngineAgentIds).toHaveBeenCalledWith(member)
         expect(engineChat.mock.calls[0][2]).toMatchObject({ callableAgentIds: ['engine-1'] })
     })
@@ -108,7 +130,7 @@ describe('startAgentSetup', () => {
         const result = (await startAgentSetup(CTX, { agents: [{ agentId: 'agent-2', message: 'Triage the inbox' }] })) as { agents: { ranItsOwnInstall?: boolean }[] }
 
         expect(result.agents[0].ranItsOwnInstall).toBe(true)
-        expect(engineChat).toHaveBeenCalledWith({}, 'engine-1', { message: '<agent_install agent="Closer">\nRun your own setup\n</agent_install>', source: 'api', install: true })
+        expect(engineChat).toHaveBeenCalledWith({}, 'engine-1', { message: '<agent_install agent="Closer">\nRun your own setup\n</agent_install>', source: 'api', install: true, teamRequests: expect.any(Boolean) })
         expect(ensureSessionRow).toHaveBeenCalledWith('agent-2', 'engine-session-2', 'Install Closer', { source: 'api', status: 'working' })
     })
 
@@ -171,7 +193,7 @@ describe('startAgentSetup', () => {
 
         // The engine is only ever asked about the one that can actually work.
         expect(resolveAgentTarget).toHaveBeenCalledTimes(1)
-        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', { kind: 'workspace', workspaceId: 7 })
+        expect(resolveAgentTarget).toHaveBeenCalledWith('agent-1', 'use', { kind: 'workspace', workspaceId: 7 })
 
         expect(result.next).toContain('1 agent(s) are working')
         expect(result.next).toContain('1 are built but have no free slot')

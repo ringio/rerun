@@ -1,5 +1,7 @@
 'use client'
 
+import { useBrand } from '@/components/brand/BrandProvider'
+import { isWhiteLabel, MESSAGE_LINK_PARAM, SESSION_LINK_PARAM } from '@rerun/contracts'
 import { confirmTemplatePurchaseAction } from '@rerun/cloud/marketplace.client'
 import { EngineWaitlistDialog } from '@/components/dialogs/EngineWaitlistDialog'
 import { BuilderView } from '@/components/builder/BuilderView'
@@ -7,9 +9,11 @@ import { AgentPanel } from '@/components/agent/AgentPanel'
 import { SimplePhoneHome } from '@/components/workspace-view/SimplePhoneHome'
 import { SimpleWorkspace } from '@/components/workspace-view/SimpleWorkspace'
 import { useWorkspaceView } from '@/components/workspace-view/WorkspaceViewProvider'
+import { useWorkspaceFeatures } from '@/components/workspace/workspace-features'
 import { FOREMAN_COLUMN_QUERY } from '@/lib/foreman-open'
 import { useResolvedIsMobile } from '@rerun/ui/primitives'
 import { ForemanDock } from '@/components/foreman/ForemanDock'
+import { useForemanSurfaceOnFirstBox } from '@/components/foreman/useForemanSurfaceOnFirstBox'
 import { PhoneVerificationDialog } from '@rerun/cloud/phone.client'
 import { PostPaymentDialog, TemplatePurchaseSuccessDialog } from '@rerun/cloud/billing.client'
 import { AgentShareDeepLinkDialog } from '@/components/dialogs/AgentShareDeepLinkDialog'
@@ -19,7 +23,8 @@ import { WorkspaceDialogs } from '@/components/layout/WorkspaceDialogs'
 import { WorkspaceSwitcher } from '@/components/layout/WorkspaceSwitcher'
 import { ChangelogDialog } from '@/components/changelog/ChangelogDialog'
 import { ControlCenter } from '@/components/control-center/ControlCenter'
-import { useChangelogLauncher } from '@/components/changelog/useChangelogLauncher'
+import { CoworkerDockPublisher } from '@/components/desktop-shell/CoworkerDockPublisher'
+import { useChangelogFeed } from '@/components/changelog/useChangelogFeed'
 import { useEnsureSandboxSpace } from '@/lib/sandbox/useEnsureSandboxSpace'
 import { useAgentHealthSync } from '@/hooks/useAgentHealthSync'
 import { useAgentSchedulesSync } from '@/hooks/useAgentSchedulesSync'
@@ -29,26 +34,36 @@ import { useSessionsRealtime } from '@/hooks/useSessionsRealtime'
 import { useSpaceAccessSync } from '@/hooks/useSpaceAccessSync'
 import { useSpacesRealtime } from '@/hooks/useSpacesRealtime'
 import { useUnseenRunsSync } from '@/hooks/useUnseenRunsSync'
+import { useMentionsSync } from '@/hooks/useMentionsSync'
 import { useAccountStore } from '@/stores/account.store'
 import { useAppBootStore } from '@/stores/app-boot.store'
 import { useBillingStore } from '@/stores/billing.store'
+import { settleLifetimeMachineCheckoutAction } from '@/ee/actions/billing.actions'
+import { MACHINE_CHECKOUT_PARAM } from '@/ee/lib/billing/lifetime-addons'
 import { useBoardStore } from '@/stores/board.store'
 import { useCreatorStore } from '@/stores/creator.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { useAgentsRealtime } from '@/supabase/useAgentsRealtime'
 import { hasPendingStart, useOnboardingStore } from '@/stores/onboarding.store'
 import { useAgentShareStore } from '@/stores/agent-share.store'
+import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
 import { useTemplateFlowStore } from '@/stores/template-flow.store'
 import { selectForemanVisible, useForemanStore } from '@/stores/foreman.store'
 import { clearSearchParams } from '@/lib/clear-search-params'
 import { settleSlotsCheckoutAction } from '@/app/api/_actions/apps.actions'
 import { PAID_APP_PARAM, SLOTS_CHECKOUT_PARAM, isAppSlug } from '@/lib/apps/types'
 import { usePaidAppsStore } from '@rerun/cloud/apps.client'
+import { RECONNECT_PARAM } from '@/lib/engine/ai-sources'
+import { lostVaultEntryOf, VAULT_ENTRY_PARAM } from '@/lib/vault/alert'
+import { openRunAlert } from '@/lib/notifications/open-run-alert'
+import { runAlertOf } from '@/lib/notifications/run-alerts'
 import { openConversationFromNotification } from '@/lib/notifications/open-conversation'
+import { scriptRoutineSlugOf } from '@/lib/notifications/inbound'
 import { createClient } from '@/supabase/client'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { AGENT_FOCUS_TABS, type AgentFocusTab, type SpacePublic } from '@/lib/board/types'
 import { useSearchParams } from 'next/navigation'
+import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { WORKSPACE_PARAM } from '@/lib/workspace/workspace-header'
 import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_LINK_ERROR_PARAM, ACCOUNT_LINK_PROVIDER_PARAM, ACCOUNT_PARAM, linkErrorMessage } from '@/lib/auth/link-intent'
@@ -56,10 +71,6 @@ import { isOAuthProvider } from '@/lib/auth/oauth-providers'
 import { oauthErrorCode, withoutOAuthError } from '@/lib/auth/oauth-error'
 import { toast } from 'sonner'
 import { useTranslations } from 'next-intl'
-
-// Durée minimale d'affichage du loader : le temps que le R se trace (45% d'un
-// cycle de 2.8s) pour que l'animation soit perceptible et pas un simple flash.
-const MIN_LOADER_MS = 1300
 
 function clearTemplateParam() {
     clearSearchParams('template')
@@ -71,24 +82,17 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
     const { user, workspace, loading, phoneStep } = useSession()
     const foremanVisible = useForemanStore(selectForemanVisible)
     const foremanFunnel = useForemanStore(state => state.funnel)
-    const foremanOpen = useForemanStore(state => state.open)
-    const foremanArrival = useForemanStore(state => state.arrival)
     const foremanWaitlisted = useForemanStore(state => state.waitlisted)
     const searchParams = useSearchParams()
+    const features = useWorkspaceFeatures()
     const [postPaymentOpen, setPostPaymentOpen] = useState(false)
-    // Arrivé sur une template ou un partage : la colonne demande elle-même le code du téléphone, avec
-    // ce qu'il a cliqué sous les yeux, et le mur lui cède la place. Le lien parké tient la
-    // supposition le temps que la phase revienne, sinon le mur du téléphone surgit avant la reprise
-    // du tunnel.
-    const readyMadeParked = useOnboardingStore(s => s.pendingTemplateLink !== null || s.pendingShareLink !== null)
-    const arrivalHoldsTheWall = foremanArrival ? foremanFunnel === 'guided' && !foremanArrival.installed && foremanOpen !== false : foremanFunnel === 'unknown' && readyMadeParked && !workspace?.onboarded_at
-    const phoneWallOpen = phoneStep === 'pending' && !arrivalHoldsTheWall
+    const phoneWallOpen = phoneStep === 'pending'
     const templateLinkSlug = useTemplateFlowStore(s => s.linkSlug)
     const shareLinkToken = useAgentShareStore(s => s.token)
     const purchase = useTemplateFlowStore(s => s.purchase)
     const hydrated = useBoardStore(s => s.hydrated)
     const hydrate = useBoardStore(s => s.hydrate)
-    const { view, enabled: simpleViewEnabled } = useWorkspaceView()
+    const { view } = useWorkspaceView()
     // Under `md` the Simple view is the phone's Home, the coworker's panel opening over it as on the
     // board. Unknown until the window is measured, so neither frame mounts for a frame on the wrong side.
     const phone = useResolvedIsMobile(FOREMAN_COLUMN_QUERY)
@@ -102,16 +106,6 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
         s.selectedAgentId !== null &&
         s.agents.some(a => a.id === s.selectedAgentId && a.status === 'working')
     )
-
-    // Si la session charge plus vite que l'animation du logo, l'écran de
-    // chargement disparaît en un flash : on le tient un minimum de temps
-    // (seulement s'il a commencé à s'afficher, pas de délai artificiel sinon).
-    const [holdLoader, setHoldLoader] = useState(loading)
-    useEffect(() => {
-        if (!holdLoader) return
-        const t = setTimeout(() => setHoldLoader(false), MIN_LOADER_MS)
-        return () => clearTimeout(t)
-    }, [holdLoader])
 
     const hydratedWorkspaceId = useRef<number | null>(null)
     useEffect(() => {
@@ -148,11 +142,34 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
     }, [searchParams, loading])
 
     // Every end-of-access email links here: open billing straight away, once the account is known.
+    // Back from the Checkout of a lifetime workspace's first machine size, the size is settled first,
+    // without waiting for the webhook, and billing opens on it.
+    // The email about a disk filling up links to `billing=storage`, which opens on the storage.
     useEffect(() => {
-        if (searchParams.get('billing') !== '1' || loading) return
-        useBillingStore.getState().openBilling(undefined, 'email_link')
-        clearSearchParams('billing')
-    }, [searchParams, loading])
+        const billing = searchParams.get('billing')
+        if ((billing !== '1' && billing !== 'storage') || loading || !workspace) return
+        const machineSession = searchParams.get(MACHINE_CHECKOUT_PARAM)
+        clearSearchParams('billing', MACHINE_CHECKOUT_PARAM)
+        if (isManagedWorkspace(workspace)) return
+        if (!machineSession) return useBillingStore.getState().openBilling(billing === 'storage' ? 'storage_pack' : undefined, 'email_link')
+        void settleLifetimeMachineCheckoutAction(machineSession).finally(() => useBillingStore.getState().openBilling('machine', 'machine_checkout'))
+    }, [searchParams, loading, workspace])
+
+    // The email about a connection of the Vault that stopped links here: the Vault opens on it.
+    useEffect(() => {
+        const entryId = searchParams.get(VAULT_ENTRY_PARAM)
+        if (!entryId || loading || !features.vault) return
+        useWorkspaceSettingsStore.getState().openVault(entryId)
+        clearSearchParams(VAULT_ENTRY_PARAM)
+    }, [searchParams, loading, features.vault])
+
+    // The email about an AI account that stopped links here: its sign-in opens straight away.
+    useEffect(() => {
+        const connectionId = searchParams.get(RECONNECT_PARAM)
+        if (!connectionId || loading || !features.aiProviders) return
+        useWorkspaceSettingsStore.getState().reconnectAiProvider(connectionId)
+        clearSearchParams(RECONNECT_PARAM)
+    }, [searchParams, loading, features.aiProviders])
 
     // Connecting a provider from the account settings leaves the app and comes back here: the
     // settings reopen where they were left, with the reason when the connection was refused.
@@ -303,6 +320,14 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
         const agentId = searchParams.get('agent')
         if (!agentId || agentLinkOpened.current || !hydrated) return
         agentLinkOpened.current = true
+        // A link copied from a message of a conversation: that conversation opens on that message.
+        const sessionId = searchParams.get(SESSION_LINK_PARAM)
+        if (sessionId) {
+            useBoardStore.getState().openAgentChat(agentId)
+            useBoardStore.getState().setPendingOpenSession({ agentId, sessionId, runId: null, messageId: searchParams.get(MESSAGE_LINK_PARAM) ?? undefined })
+            clearSearchParams('agent', SESSION_LINK_PARAM, MESSAGE_LINK_PARAM)
+            return
+        }
         const tab = searchParams.get('tab')
         useBoardStore.getState().openAgentTab(agentId, AGENT_FOCUS_TABS.includes(tab as AgentFocusTab) ? (tab as AgentFocusTab) : 'chat')
         clearSearchParams('agent', 'tab')
@@ -315,12 +340,17 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
         const notificationId = searchParams.get('notification')
         if (!notificationId || notificationLinkOpened.current || !hydrated) return
         notificationLinkOpened.current = true
+        const vault = features.vault
         clearSearchParams('notification')
-        void selectMaybeSingle(createClient(), 'notifications', ['agent_id', 'engine_session_id', 'engine_run_id'] as const, { id: notificationId }).then(({ data }) => {
+        void selectMaybeSingle(createClient(), 'notifications', ['event', 'agent_id', 'engine_agent_id', 'engine_session_id', 'engine_run_id', 'metadata'] as const, { id: notificationId }).then(({ data }) => {
             if (!data) return
-            void openConversationFromNotification({ agentId: data.agent_id, engineSessionId: data.engine_session_id, engineRunId: data.engine_run_id })
+            const lostEntry = lostVaultEntryOf(data)
+            if (lostEntry) return vault ? useWorkspaceSettingsStore.getState().openVault(lostEntry.itemId) : undefined
+            const runAlert = runAlertOf(data)
+            if (runAlert) return openRunAlert(runAlert)
+            void openConversationFromNotification({ agentId: data.agent_id, engineAgentId: data.engine_agent_id, engineSessionId: data.engine_session_id, engineRunId: data.engine_run_id, scriptSlug: scriptRoutineSlugOf(data.metadata) })
         })
-    }, [searchParams, hydrated])
+    }, [searchParams, hydrated, features.vault])
 
     // Le lien est consommé : le param ne doit plus rien porter, sinon un refresh (après un import
     // réussi comme après une annulation) redemande l'import. Un seul nettoyage ne suffit pas, le
@@ -354,27 +384,31 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
         return () => window.removeEventListener('beforeunload', handleBeforeUnload)
     }, [selectedAgentWorking])
 
-    // Le changelog ne s'ouvre jamais par-dessus un parcours qui tient déjà l'écran (mur du téléphone,
-    // onboarding, deep link de template ou de partage).
-    const changelogReady = hydrated && !phoneWallOpen && Boolean(workspace?.onboarded_at) && !templateLinkSlug && !shareLinkToken && !purchase
-    useChangelogLauncher(user?.id, changelogReady)
+    // Le fil du changelog attend qu'aucun parcours ne tienne l'écran (mur du téléphone, onboarding, deep
+    // link de template ou de partage) : sa vignette n'arrive pas par-dessus. Il raconte Rerun : une
+    // organisation n'en a pas.
+    const whiteLabel = isWhiteLabel(useBrand())
+    const changelogReady = !whiteLabel && hydrated && !phoneWallOpen && Boolean(workspace?.onboarded_at) && !templateLinkSlug && !shareLinkToken && !purchase
+    useChangelogFeed(user?.id, changelogReady)
 
     useEnsureSandboxSpace()
     useAgentHealthSync(hydrated ? workspace?.id : undefined)
     useAgentSchedulesSync(hydrated ? workspace?.id : undefined)
     useAgentsRealtime(hydrated ? workspace?.id : undefined)
     useSpacesRealtime(hydrated ? workspace?.id : undefined)
+    useForemanSurfaceOnFirstBox()
     useSpaceAccessSync(hydrated ? workspace?.id : undefined)
     useSessionsRealtime(hydrated)
     useNotificationsRealtime(hydrated ? workspace?.id : undefined)
     useUnseenRunsSync(hydrated ? workspace?.id : undefined, user?.id)
-    useCoworkerPreviewsSync(hydrated && simpleViewEnabled ? workspace?.id : undefined)
+    useMentionsSync(hydrated ? workspace?.id : undefined, user?.id)
+    useCoworkerPreviewsSync(hydrated ? workspace?.id : undefined)
 
     // The page load names no workspace, so the server prefetched the stored one. A tab pinned
     // elsewhere shows neither those spaces nor an empty board in their place (the recruit
     // placeholder): it keeps the loader until the store holds its own.
     const serverBoardMatchesTab = initialWorkspaceId === workspace?.id
-    const boardLoading = loading || holdLoader || (!serverBoardMatchesTab && !hydrated)
+    const boardLoading = loading || (!serverBoardMatchesTab && !hydrated)
     useEffect(() => {
         useAppBootStore.getState().setBoardReady(!boardLoading)
     }, [boardLoading])
@@ -417,6 +451,7 @@ export function HomeContent({ initialSpaces = [], initialWorkspaceId = null }: {
             <ChangelogDialog />
             <ControlCenter />
             <WorkspaceDialogs />
+            {hydrated && <CoworkerDockPublisher />}
         </div>
     )
 }

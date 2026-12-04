@@ -7,26 +7,38 @@ import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { COMPOSIO_COOKIE_PATH, COMPOSIO_COOKIE_PREFIX, type ComposioOAuthContext, composioCallbackUrl, createComposioState, encodeComposioContext } from '@/lib/composio/oauth'
 import { MANAGED_COOKIE_PATH, MANAGED_COOKIE_PREFIX, type ManagedOAuthContext, buildManagedAuthorizeUrl, createPkceState, encodeManagedContext, managedCallbackUrl } from '@/lib/managed/oauth'
 import { getManagedProvider } from '@/lib/managed/registry'
-import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, type OAuthContext, buildAuthorizeUrl, callbackUrl, createPkce, discoverAuthServer, encodeContext, resolveClient } from '@/lib/mcp-oauth'
+import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, type OAuthContext, buildAuthorizeUrl, callbackUrl, createPkce, discoverAuthServer, encodeContext, resolveClient, withExtraScopes } from '@/lib/mcp-oauth'
 import { appReturnUrl } from '@/lib/oauth/app-return'
 import { mintCallbackGrant, verifyConnectTicket, type ConnectTicket } from '@/lib/oauth/mobile-ticket'
-import { openPendingGrant } from '@/lib/oauth/pending-grant'
-import { NextResponse } from 'next/server'
+import { openPendingGrant, purgeExpiredGrants } from '@/lib/oauth/pending-grant'
+import { beginVaultComposio, beginVaultManaged, discardVaultComposioAccount } from '@/app/api/_services/vault-sign-in.service'
+import { vaultContext } from '@/app/api/_services/vault.service'
+import { type ContextCookie, setContextCookie } from '@/lib/oauth/context-cookie'
+import { getVaultItem } from '@/lib/engine/vault-client'
+import { AppError } from '@/lib/i18n/action-error'
+import { after, NextResponse } from 'next/server'
 
 export const dynamic = 'force-dynamic'
 
-type Cookie = { name: string; value: string; path: string }
-
-function redirect(url: string, cookie?: Cookie): NextResponse {
+function redirect(url: string, cookie?: ContextCookie): NextResponse {
     const res = new NextResponse(null, { status: 302, headers: { Location: url } })
-    if (cookie) res.cookies.set(cookie.name, cookie.value, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: cookie.path, maxAge: 600 })
-    return res
+    return cookie ? setContextCookie(res, cookie) : res
 }
 
-async function mcpOAuthRedirect(req: Request, target: { agentId: string; serverName: string; url: string; mobileGrant: string }): Promise<NextResponse> {
-    const metadata = await discoverAuthServer(target.url)
-    const clientInfo = await resolveClient(metadata, target.url, req)
+// A sign-in nobody came back to claim leaves with its row.
+async function dropUnclaimedSignIns(): Promise<void> {
+    try {
+        await Promise.all((await purgeExpiredGrants()).map(discardVaultComposioAccount))
+    } catch (err) {
+        console.warn('[oauth] expired sign-ins left in place:', err instanceof Error ? err.message : err)
+    }
+}
+
+async function mcpOAuthRedirect(req: Request, target: { agentId: string; serverName: string; url: string; mobileGrant: string; vault?: OAuthContext['vault']; extraScopes?: string[] }): Promise<NextResponse> {
+    const discovered = withExtraScopes(await discoverAuthServer(target.url), target.extraScopes)
+    const clientInfo = await resolveClient(discovered, target.url, req)
     if (!clientInfo?.clientId) throw new Error('No OAuth client available for this provider')
+    const metadata = withExtraScopes({ ...discovered, ...clientInfo.signIn }, target.extraScopes)
 
     const { verifier, challenge, state } = createPkce()
     const ctx: OAuthContext = {
@@ -34,11 +46,13 @@ async function mcpOAuthRedirect(req: Request, target: { agentId: string; serverN
         agentId: target.agentId,
         serverName: target.serverName,
         mcpUrl: target.url,
+        resource: discovered.resource,
         tokenEndpoint: metadata.tokenEndpoint,
         clientId: clientInfo.clientId,
         clientSecret: clientInfo.clientSecret,
         redirectUri: callbackUrl(req),
         mobileGrant: target.mobileGrant,
+        ...(target.vault ? { vault: target.vault } : {}),
     }
     return redirect(buildAuthorizeUrl(metadata, ctx, challenge, state), { name: OAUTH_COOKIE_PREFIX + state, value: encodeContext(ctx), path: OAUTH_COOKIE_PATH })
 }
@@ -55,14 +69,26 @@ export async function GET(req: Request) {
         return redirect(appReturnUrl({ ok: false, error: err instanceof Error ? err.message : 'Invalid sign-in ticket' }))
     }
 
+    after(dropUnclaimedSignIns)
+
     const { agentId, workspaceId, userId, jti } = ticket
-    // The ticket is only minted for someone who manages the coworker's Box, and its claim checks that again.
+    // The ticket is only minted for someone who manages the coworker's Box, or who may add to the Vault
+    // for an entry, and its claim checks that again.
     const actor = workspaceActor(workspaceId)
     try {
         // The ticket is spent here: the row it opens is where the callback parks the token, and what
         // the app claims afterwards with its bearer.
         await openPendingGrant(ticket)
-        const mobileGrant = mintCallbackGrant({ agentId, workspaceId, userId, jti, desktop: ticket.desktop })
+        const mobileGrant = mintCallbackGrant({ agentId, vaultItem: ticket.vaultItem, workspaceId, userId, jti, desktop: ticket.desktop })
+
+        if (ticket.vaultItem !== undefined) {
+            const { conn } = await vaultContext(actor)
+            const item = await getVaultItem(conn, ticket.vaultItem)
+            const brokered = item.composio ? await beginVaultComposio(req, workspaceId, item, mobileGrant) : item.managed ? await beginVaultManaged(req, workspaceId, item, mobileGrant) : null
+            if (brokered) return redirect(brokered.url, brokered.cookie)
+            if (!item.oauth) throw new AppError('vaultEntryOtherServer')
+            return await mcpOAuthRedirect(req, { agentId, serverName: item.oauth.serverName, url: item.oauth.url, mobileGrant, vault: { itemId: item.id, workspaceId }, extraScopes: item.oauth.extraScopes })
+        }
 
         // The server's url is read off the agent now, never carried from the app: it is where the
         // token will be sent.
@@ -95,7 +121,7 @@ export async function GET(req: Request) {
             if (!method?.composio) throw new Error(`${details.name} has no Composio connection to set up.`)
 
             const state = createComposioState()
-            const { conn, engineAgentId } = await resolveAgentTarget(agentId, actor, 'manage')
+            const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'manage', actor)
             const userId = await composioUserForKey(conn, workspaceId, engineAgentId, agentId, key)
             const { connectedAccountId, redirectUrl } = await initiateConnectedAccount(userId, method.composio.authConfigId, composioCallbackUrl(req, state))
             const ctx: ComposioOAuthContext = { agentId, key, toolkit: method.composio.toolkit, serverName: details.composio.serverName, connectedAccountId, mobileGrant }

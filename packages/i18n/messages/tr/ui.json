@@ -1,0 +1,35 @@
+{
+    "close": "Kapat",
+    "back": "Geri",
+    "deleteConfirmTitle": "{label}?",
+    "command": {
+        "title": "Komut paleti",
+        "description": "Çalıştırılacak bir komut arayın..."
+    },
+    "phone": {
+        "code": "Ülke telefon kodu, bir kod ya da ülke yazın",
+        "noCountry": "Ülke bulunamadı"
+    },
+    "markdown": {
+        "openEditor": "Tam düzenleyiciyi aç",
+        "done": "Bitti"
+    },
+    "upload": {
+        "menu": "Yükle",
+        "files": "Dosya yükle",
+        "folder": "Klasör yükle",
+        "failed": "Yükleme başarısız oldu",
+        "finishing": "Tamamlanıyor",
+        "waiting": "Bekliyor · {size}",
+        "uploadingFile": "Yükleniyor: {name}",
+        "totalProgress": "Toplam yükleme ilerlemesi",
+        "retry": "Yeniden dene",
+        "cancel": "İptal",
+        "cancelAll": "Tümünü iptal et",
+        "dismiss": "Kapat",
+        "headingFailed": "{total} dosyadan {failed} tanesi yüklenemedi",
+        "headingDone": "{count, plural, one {# dosya yüklendi} other {# dosya yüklendi}}",
+        "headingUploading": "Yükleniyor: {current}/{total}",
+        "more": "+ {count} tane daha"
+    }
+}

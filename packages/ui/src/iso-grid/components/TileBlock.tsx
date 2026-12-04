@@ -3,9 +3,9 @@
 import { memo } from 'react'
 import { HandIcon, LockIcon, TriangleAlertIcon } from '../../icons'
 import { Badge } from '../../primitives/badge'
-import { BLOCK_HEIGHT, DEFAULT_SPAN, DIAMOND, ISO_DIM_MS, ISO_DIM_OPACITY, ISO_HALO_COLOR, TILE_H, TILE_W, buddyFootprintShare, hashUnit, isoPosition, tileTopLift, tileZ } from '../iso'
+import { BLOCK_HEIGHT, DEFAULT_SPAN, DIAMOND, ISO_DIM_MS, ISO_DIM_OPACITY, ISO_HALO_COLOR, TILE_H, TILE_W, hashUnit, isoPosition, tileTopLift, tileZ } from '../iso'
 import { TileHalo } from './TileHalo'
-import { BUDDY_BADGE_GAP, TileBuddy } from './TileBuddy'
+import { TileBuddy, buddyBadgeTop } from './TileBuddy'
 import { TileCountdownBadge } from './TileCountdownBadge'
 import { buddyColor, buddyLook, buddyMood } from './buddy/buddy-look'
 import type { Tile } from '../types'
@@ -55,6 +55,7 @@ type TileBlockProps = {
     reducedMotion?: boolean
     // The board is frozen on its current frame (`data-iso-paused`): what a timer drives must hold too.
     paused?: boolean
+    closesEyesAtRest?: boolean
     // La tile vient d'être posée → joue l'animation d'atterrissage à l'apparition (fade + slide down).
     justPlaced?: boolean
 }
@@ -76,7 +77,7 @@ function ShimmerStrip({ animation, shade }: { animation: string | undefined; sha
     )
 }
 
-export const TileBlock = memo(function TileBlock({ tile, selected, hovered, isDragging, dragPosition, worldOffset, ghost, onSelect, reducedMotion, paused, justPlaced }: TileBlockProps) {
+export const TileBlock = memo(function TileBlock({ tile, selected, hovered, isDragging, dragPosition, worldOffset, ghost, onSelect, reducedMotion, paused, closesEyesAtRest, justPlaced }: TileBlockProps) {
     const t = useKitTranslations()
     const s = tile.style
     const span = tile.span ?? DEFAULT_SPAN
@@ -128,7 +129,10 @@ export const TileBlock = memo(function TileBlock({ tile, selected, hovered, isDr
     const PinnedIcon = pinnedStatus?.icon === 'hand' ? HandIcon : pinnedStatus?.icon === 'warning' ? TriangleAlertIcon : null
     // Pendant du TileStatusBubble que l'IsoGrid pose au-dessus de la tile survolée.
     const statusBubbleShowing = !ghost && !!hovered && !!s.status
-    const badgeTop = buddy ? (AH / 2) * (1 - buddyFootprintShare(s)) - rise - BUDDY_BADGE_GAP : -18
+    const badgeTop = buddy ? buddyBadgeTop(s, span, selected && !ghost) : -18
+    // A coworker waiting on you can have finished other work too: the hand moves into the results
+    // pill instead of hiding it.
+    const waitingWithResults = s.badge === 'hand' && !!s.results?.count
 
     return (
         <div
@@ -180,31 +184,31 @@ export const TileBlock = memo(function TileBlock({ tile, selected, hovered, isDr
                 se pose à sa place et dit en toutes lettres ce que le pictogramme suggérait. Le fondu
                 est porté par l'enveloppe, le clignotement restant sur l'élément intérieur — les deux
                 jouent sur l'opacité et se disputeraient le même élément. */}
-            {s.badge === 'hand' && (
-                <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center" style={{ top: badgeTop, opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms` }}>
+            {s.badge === 'hand' && !waitingWithResults && (
+                <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center" style={{ top: badgeTop, opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms, top 200ms ease-out` }}>
                     {/* 2.5 itérations : finit pile sur la keyframe 50% (opacité 1 = base), donc le
                         gel est invisible et aucun fill-mode n'est nécessaire. */}
                     <span className="flex" style={{ animation: anim('agent-waiting-dot 1.5s ease-in-out 2.5') }}>
-                        <HandIcon className="size-3 text-cyan-400" />
+                        <HandIcon className="size-3 text-info" />
                     </span>
                 </div>
             )}
 
             {/* Badge « lock » : tile éteinte, aucune animation (rien n'est en cours). */}
             {s.badge === 'lock' && (
-                <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center" style={{ top: badgeTop, opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms` }}>
+                <div className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center" style={{ top: badgeTop, opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms, top 200ms ease-out` }}>
                     <LockIcon className="size-3 text-neutral-400" />
                 </div>
             )}
 
-            {(s.countdown || s.results) && !s.badge && !ghost && (
-                <div className="absolute inset-x-0 flex justify-center" style={{ top: badgeTop, transform: 'translateY(-50%)', opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms` }}>
-                    <TileCountdownBadge countdown={s.countdown} results={s.results} />
+            {(s.countdown || s.results) && (!s.badge || waitingWithResults) && !ghost && (
+                <div className="absolute inset-x-0 flex justify-center" style={{ top: badgeTop, transform: 'translateY(-50%)', opacity: statusBubbleShowing ? 0 : 1, transition: `opacity ${BADGE_FADE_MS}ms ease ${statusBubbleShowing ? 0 : BADGE_RETURN_DELAY_MS}ms, top 200ms ease-out` }}>
+                    <TileCountdownBadge countdown={waitingWithResults ? undefined : s.countdown} results={s.results} waiting={waitingWithResults} />
                 </div>
             )}
 
             {buddy ? (
-                <TileBuddy id={tile.id} style={s} width={AW} height={AH} floorOffset={blockHeight} active={selected || !!hovered} stretched={selected && !ghost} ghost={ghost} reducedMotion={reducedMotion} paused={paused} />
+                <TileBuddy id={tile.id} style={s} width={AW} height={AH} floorOffset={blockHeight} active={selected || !!hovered} stretched={selected && !ghost} ghost={ghost} reducedMotion={reducedMotion} paused={paused} closesEyesAtRest={closesEyesAtRest} />
             ) : (
                 <>
                 {/* Top face */}

@@ -25,7 +25,28 @@
         "providerStatus.headlineLong.one": "Same as headline.one, with a second sentence, on wide screens.",
         "providerStatus.headlineLong.many": "Same as headline.many, with a second sentence, on wide screens.",
         "workspaceMenu.summary.limits": "Under the workspace name. {agents} is a number. {seats} is already translated (\"3 seats\").",
-        "workspaceMenu.summary.limitsUnlimited": "Under the workspace name, when the plan has no coworker limit. {seats} is already translated (\"3 seats\")."
+        "workspaceMenu.summary.limitsUnlimited": "Under the workspace name, when the plan has no coworker limit. {seats} is already translated (\"3 seats\").",
+        "site.title": "Browser tab title and link preview title of the app's pages that have none of their own. Keep \"{brand} | \" at the start.",
+        "site.description": "Meta description of the app's pages, shown under the title in search results and link previews. {trialDays} is a number of days.",
+        "controlCenter.description": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "controlCenter.askRerun": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "controlCenter.headings.assistant": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "controlCenter.placeholder.rootAssistant": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "controlCenter.commands.ask_assistant": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "controlCenter.sources.all": "Chip of the global search: every source at once. Followed by a number of results.",
+        "controlCenter.sources.coworker": "Chip of the global search: results in the coworkers (AI agents), their name or their soul (system prompt).",
+        "controlCenter.headings.bestMatches": "Heading above the results of the global search mixed from every source.",
+        "controlCenter.notice.unavailable": "Under the results of the global search, when the workspace's machine did not answer: only names and conversation titles were searched. A soul is a coworker's system prompt.",
+        "controlCenter.notice.partial": "Under the results of the global search, when it ran out of time before reading everything.",
+        "controlCenter.hints.nextSource": "Footer hint next to the Tab key: shows the results of the next source (Coworkers, Skills, Files…).",
+        "controlCenter.hit.sourceWhere": "Beside a search result. {source} is a source name (\"Files\"), {where} where the result sits (\"Shared · marketing/ · line 42\").",
+        "controlCenter.hit.shared": "Owner of a file or a table the whole workspace shares, as opposed to one coworker's.",
+        "controlCenter.hit.soul": "Where a word was found: the soul (system prompt) of a coworker. {box} is the name of the Box (group) the coworker is in.",
+        "controlCenter.hit.skill": "Where a word was found: a skill file of a coworker. {owner} is the coworker's name. Keep SKILL.md as is.",
+        "controlCenter.hit.brainSkill": "Where a word was found: a skill of the Brain (the workspace's shared knowledge base). Keep SKILL.md as is.",
+        "controlCenter.hit.file": "Where a word was found in a file. {owner} is a coworker's name or the 'shared' text, {folder} a folder path (\"marketing/\"), {line} a line number.",
+        "controlCenter.hit.table": "Where a word was found in a database table. {owner} is a coworker's name, {table} the table name, {row} the row number.",
+        "controlCenter.hit.conversation": "Beside a conversation found by its title. {agent} is the coworker's name, {when} how long ago (\"2d ago\")."
     },
     "loading": "Loading...",
     "theme": "Theme",
@@ -120,12 +141,15 @@
         },
         "adminOnly": {
             "apiKeys": "Only an admin can manage API keys",
+            "webhooks": "Only an admin can manage webhooks",
             "settings": "Only an admin can change the workspace settings",
             "servers": "Only an admin can manage servers",
-            "billing": "Only an admin can manage billing"
+            "billing": "Only an admin can manage billing",
+            "auditLog": "Only an admin can read the audit log"
         },
         "needsPlan": "Available once your free trial starts",
         "apiKeys": "API keys & MCP",
+        "webhooks": "Webhooks",
         "settings": "Settings",
         "members": "Members",
         "brain": "Brain",
@@ -133,8 +157,13 @@
         "aiProviders": "AI providers",
         "vault": "Vault",
         "vaultSignedOut": "An app of the Vault is signed out",
+        "computers": "Computers",
+        "usage": "Usage",
+        "auditLog": "Audit log",
         "servers": "Servers",
         "billing": "Billing",
+        "inviteFriends": "Invite friends",
+        "freeMonth": "Free month",
         "newWorkspace": "New workspace",
         "templates": "Templates",
         "myTemplates": "My templates",
@@ -153,18 +182,18 @@
         "reload": "Reload",
         "available": {
             "title": "New version available",
-            "description": "Reload to get the latest Rerun."
+            "description": "Reload to get the latest {brand}."
         },
         "required": {
-            "title": "Rerun was updated",
+            "title": "{brand} was updated",
             "description": "A new version is live. Reload to continue."
         }
     },
     "controlCenter": {
         "title": "Control center",
-        "description": "Jump to an agent, a setting or a conversation, or ask your Chief of Staff.",
+        "description": "{named, select, yes {Jump to an agent, a setting or a conversation, or ask {name}.} other {Jump to an agent, a setting or a conversation, or ask your Chief of Staff.}}",
         "back": "Back",
-        "askRerun": "Ask your Chief of Staff",
+        "askRerun": "{named, select, yes {Ask {name}} other {Ask your Chief of Staff}}",
         "quotedQuery": "“{query}”",
         "unnamedBox": "Untitled Box",
         "pro": "Pro",
@@ -185,9 +214,10 @@
             "boxes": "Boxes",
             "conversations": "Conversations",
             "recentConversations": "Recent conversations",
-            "assistant": "Chief of Staff",
+            "assistant": "{named, select, yes {{name}} other {Chief of Staff}}",
             "open": "Open",
-            "moveTo": "Move to"
+            "moveTo": "Move to",
+            "bestMatches": "Best matches"
         },
         "agent": {
             "desktop": "Desktop",
@@ -197,8 +227,8 @@
             "notificationsDetail": "When this agent reaches you"
         },
         "placeholder": {
-            "rootAssistant": "Search or ask your Chief of Staff…",
-            "root": "Search agents, settings, conversations…",
+            "rootAssistant": "{named, select, yes {Search or ask {name}…} other {Search or ask your Chief of Staff…}}",
+            "root": "Search everything in the workspace…",
             "agent": "Search in {name}…",
             "agentUnknown": "Search in this agent…",
             "box": "Search agents in this Box…",
@@ -206,18 +236,24 @@
         },
         "empty": {
             "box": "No agents in this Box yet.",
-            "noMatch": "Nothing matches."
+            "noMatch": "Nothing matches.",
+            "nothingMentions": "Nothing in this workspace mentions “{query}”."
+        },
+        "notice": {
+            "unavailable": "Souls, skills, files, the Brain and tables could not be searched.",
+            "partial": "The search stopped early, some results may be missing."
         },
         "hints": {
             "open": "Open",
             "more": "More",
-            "searchPage": "<keys></keys> again to search in the page"
+            "searchPage": "<keys></keys> again to search in the page",
+            "nextSource": "Next source"
         },
         "commands": {
             "new_agent": "New agent",
             "browse_templates": "Browse templates",
             "new_box": "New Box",
-            "ask_assistant": "Ask your Chief of Staff",
+            "ask_assistant": "{named, select, yes {Ask {name}} other {Ask your Chief of Staff}}",
             "contact_support": "Contact Support",
             "recenter_board": "Recenter the board",
             "toggle_theme_light": "Switch to light theme",
@@ -227,17 +263,73 @@
             "billing": "Billing",
             "ai_providers": "AI providers",
             "api_keys": "API keys & MCP",
+            "webhooks": "Webhooks",
             "company_brain": "Company Brain",
             "shared_files": "Shared files",
             "account": "Account",
             "notifications": "Notifications",
             "shortcuts": "Keyboard shortcuts",
             "whats_new": "What's new"
+        },
+        "sources": {
+            "all": "All",
+            "coworker": "Coworkers",
+            "skill": "Skills",
+            "file": "Files",
+            "brain": "Brain",
+            "table": "Tables",
+            "conversation": "Conversations"
+        },
+        "hit": {
+            "sourceWhere": "{source} · {where}",
+            "shared": "Shared",
+            "soul": "{box} · Soul",
+            "skill": "{owner} · SKILL.md",
+            "brainSkill": "Brain · SKILL.md",
+            "file": "{owner}{hasFolder, select, yes { · {folder}} other {}}{hasLine, select, yes { · line {line}} other {}}",
+            "table": "{hasOwner, select, yes {{owner} · } other {}}{table}{hasRow, select, yes { · row {row}} other {}}",
+            "conversation": "{agent} · {when}"
         }
     },
     "boxNameSuggestions": "Or pick a name",
     "dashboard": {
         "metaTitle": "Dashboard",
-        "metaDescription": "Your Boxes and coworkers on Rerun."
+        "metaDescription": "Your Boxes and coworkers on {brand}."
+    },
+    "site": {
+        "title": "{brand} | Get your tasks done by AI, even while you sleep",
+        "description": "Pick a ready-to-run AI agent from the library or build your own, connect your tools, and it runs 24/7 on your own private machine in the cloud. Free {trialDays}-day trial."
+    },
+    "machineDisk": {
+        "warn": {
+            "title": "Your machine’s disk is {percent} full",
+            "canAdd": "{used} of {total} GB used. Add storage before it fills up: the disk grows at once, nothing restarts.",
+            "cannotAdd": "{used} of {total} GB used. Delete the files your coworkers no longer need before it fills up."
+        },
+        "full": {
+            "title": "Your machine’s disk is nearly full",
+            "canAdd": "{used} of {total} GB used. Once it is full, your coworkers can no longer save their work. Add storage: the disk grows at once, nothing restarts.",
+            "cannotAdd": "{used} of {total} GB used. Once it is full, your coworkers can no longer save their work. Delete the files they no longer need."
+        },
+        "addStorage": "Add {gb} GB · {price}/mo",
+        "dismiss": "Dismiss the disk warning",
+        "cleaned": "The machine already emptied {size} GB of caches on its own."
+    },
+    "machineHealth": {
+        "saturated": {
+            "title": "Your machine is saturated",
+            "description": "It is too busy to answer: too much runs on it at once. It catches up on its own once the load drops; people who write stay first in line."
+        },
+        "memory": {
+            "title": "Your machine’s memory is full",
+            "description": "Commands are stopped when the {limit} GB the coworkers share run out. Close the browsers they no longer need, or give them smaller steps.",
+            "top": "{name} holds the most: {size} GB."
+        },
+        "cpu": {
+            "title": "Your machine runs at full capacity",
+            "description": "Every processor is busy: the coworkers run slower, and people who write keep the priority over routines."
+        },
+        "upgrade": "Larger machine",
+        "noUpgrade": "Ask an admin of the workspace for a larger machine."
     }
 }

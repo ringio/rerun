@@ -7,14 +7,24 @@
         "actsAs": "Age como",
         "accountName": "Conta {provider}",
         "selected": "Este coworker age como esta conta",
+        "lastAccount": "Desinstale {app} para remover a última conta deste coworker",
         "appAccount": "Conta {app}",
         "needsAttention": "Requer atenção no {app}",
         "wakeWhen": "Acordar este coworker quando",
+        "wakeWhenAccount": "Acordar este coworker por {account} quando",
+        "done": "Concluído",
         "timing": {
             "rightAway": "Na hora",
             "everyFewHours": "Verificado a cada poucas horas"
         },
-        "unavailable": "{app} ainda não está disponível neste workspace."
+        "unavailable": "{app} ainda não está disponível neste workspace.",
+        "wakeEvents": {
+            "message_received": "Uma mensagem chega",
+            "accepted_invitation": "Um convite é aceito",
+            "invitation_received": "Um convite é recebido"
+        },
+        "slackOwnApp": "No Slack, o coworker é um app próprio, com o nome dele. Adicione-o pelo Slack Pro.",
+        "slackOpen": "Abrir o Slack Pro"
     },
     "authMethod": {
         "label": {
@@ -78,7 +88,7 @@
         "configured": "{name} configurado",
         "connectTitle": "Conectar {name}",
         "signInOAuth": "Entre em {name} para que seu agente possa usá-lo.",
-        "signInManaged": "Entre com {name} para que seu agente possa usá-lo. O Rerun cuida da conexão para você.",
+        "signInManaged": "Entre com {name} para que seu agente possa usá-lo. O {brand} cuida da conexão para você.",
         "setUp": "Configurar {name}",
         "authentication": "Autenticação",
         "backToMethods": "Voltar aos métodos",
@@ -90,30 +100,86 @@
         "noTarget": "Este serviço exige login, mas não retornou um destino de conexão.",
         "missingFields": "Ainda faltam alguns campos obrigatórios."
     },
+    "connectionTest": {
+        "title": {
+            "testing": "Testando",
+            "success": "Aprovado",
+            "danger": "Falhou",
+            "warning": "Sem resposta"
+        },
+        "step": {
+            "key": "Chave",
+            "server": "Servidor",
+            "tools": "Ferramentas"
+        },
+        "running": {
+            "key": "Verificando a chave…",
+            "server": "Contatando o servidor…",
+            "tools": "Listando ferramentas…"
+        },
+        "value": {
+            "key": "Chave completa"
+        },
+        "problem": {
+            "masked": {
+                "title": "Esta chave parece mascarada.",
+                "detail": "Copie a chave completa no {name}."
+            },
+            "rejected": {
+                "title": "{name} recusou esta chave.",
+                "detail": "Confira se você copiou a chave certa."
+            },
+            "forbidden": {
+                "title": "Permissão ausente.",
+                "detail": "Esta chave não consegue ler sua conta do {name}."
+            },
+            "unreachable": {
+                "title": "Servidor inacessível.",
+                "detail": "Nada responde em {host}."
+            },
+            "outage": {
+                "title": "{name} não está respondendo.",
+                "detail": "Chave mantida. Tente de novo em um minuto."
+            },
+            "failed": {
+                "title": "{name} não passou no teste.",
+                "detail": "{reason}"
+            }
+        },
+        "passed": "Teste de conexão aprovado.",
+        "connected": "{name} está conectado",
+        "tools": "{count, plural, one {# ferramenta} other {# ferramentas}}",
+        "badge": {
+            "testing": "Testando",
+            "connected": "Conectado",
+            "notTested": "Não testado",
+            "notConnected": "Não conectado"
+        },
+        "close": "Fechar",
+        "tryAgain": "Tentar de novo"
+    },
     "fields": {
-        "selectPlaceholder": "Selecione…"
+        "selectPlaceholder": "Selecione…",
+        "chooseFile": "ou escolha o arquivo",
+        "dropFile": "Solte o arquivo para preencher este campo",
+        "fileTooLarge": "Este arquivo é grande demais para ser uma credencial."
     },
     "installed": {
         "title": "{name} instalado",
         "nextTurn": "Disponível no próximo turno: {tools}"
     },
     "list": {
-        "emptyTitle": "Nenhum app encontrado",
-        "emptyDescription": "Não encontramos nenhum app para a sua busca.",
-        "request": "Pedir um app",
-        "installed": "Instalado",
         "addAccount": "Adicionar conta",
         "needsSignIn": "Requer login",
         "needsSetup": "Requer configuração",
-        "removeApp": "Remover app",
-        "finishSetup": "Concluir configuração",
-        "install": "Instalar"
+        "add": "Adicionar"
     },
     "suggestion": {
         "loading": "Carregando apps sugeridos…",
         "loadFailed": "Não foi possível carregar {name}.",
         "notFoundSkipped": "Não encontrado no catálogo, pulado.",
         "notNow": "Agora não",
+        "unreachable": "Não é possível acessar este coworker a partir deste chat.",
         "connect": "Conectar",
         "cancel": "Cancelar",
         "connected": "{name} conectado",
@@ -125,10 +191,20 @@
         "nextApp": "Próximo app",
         "fromVault": "Já no Vault",
         "useAccount": "Usar {label}",
-        "connectNew": "Nova conta"
+        "connectNew": "Nova conta",
+        "otherAccountHint": "Saia do {name} neste navegador para escolher outra conta.",
+        "computer": {
+            "divider": "Ou de graça",
+            "or": "Ou",
+            "use": "Usar {site} no computador",
+            "chosenTitle": "No computador, em {site}",
+            "chosenHint": "Eu abro e passo o login para você."
+        }
     },
     "signInPopup": {
-        "connecting": "Conectando a {name}…"
+        "connecting": "Conectando a {name}…",
+        "connected": "Conectado. Você pode fechar esta janela.",
+        "connectedAs": "Conectado como {account}. Você pode fechar esta janela."
     },
     "categories": {
         "payments": "Pagamentos",
@@ -140,5 +216,15 @@
         "dev": "Desenvolvedor",
         "productivity": "Produtividade",
         "other": "Outros"
+    },
+    "thirdParty": {
+        "filter": "Filtrar",
+        "direct": "Diretas",
+        "premium": "Premium",
+        "through": "Passa por {name}",
+        "directHint": "Sem intermediários",
+        "premiumHint": "Apps pagas como o LinkedIn Pro",
+        "hiddenByFilter": "{count, plural, one {# app está oculta pelo filtro} other {# apps estão ocultas pelo filtro}}",
+        "clearFilters": "Limpar filtros"
     }
 }

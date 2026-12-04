@@ -1,19 +1,24 @@
-import { FOREMAN_AGENT_ID, type SessionKind } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, parseHitlReply, reasoningEffortSchema, SESSION_ARCHIVED, type SessionKind } from '@rerun/contracts'
 
-import { actorFromContext, callableEngineAgentIds } from '@/app/api/_auth/access'
+import { actorFromContext, assertRunInReach, runSessionsInReach } from '@/app/api/_auth/access'
+import { resolveAgentTarget, type AgentChatTarget } from '@/app/api/_services/chat.service'
+import { sendTurn } from '@/lib/chat/send-turn'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { isPhoneStepPending } from '@rerun/cloud/phone.server'
 import { messageAuthorOf } from '@/app/api/_services/me.service'
+import { requestTimeZone } from '@/lib/i18n/request-locale'
 import { getWorkspaceConnection, NoEngineError } from '@/app/api/_services/workspace-engine.service'
-import { QUEUED_RETRY_DELAYS_MS, startChat } from '@/lib/chat/start-chat'
-import { cancelRun, reconnectRun } from '@/lib/engine/client'
-import { cancelForemanSessionRuns, engineSessionOf, findForemanGeneral, ForemanGeneralAlreadyOpenError, loadForemanConversation, loadForemanConversationById, startEngineConversation, touchForemanConversation } from '@/lib/foreman/conversation'
-import { foremanEngineBrief } from '@/lib/foreman/engine-brief'
+import { embedTextShared } from '@/lib/services/embed'
+import { cancelRun, getRun } from '@/lib/engine/client'
+import { cancelForemanSessionRuns, copyToShippedForemanRow, engineSessionOf, findForemanGeneral, loadForemanConversation, loadForemanConversationById, startEngineConversation } from '@/lib/foreman/conversation'
+import { foremanTurnParams } from '@/lib/foreman/engine-turn'
 import { isKickoffText } from '@/lib/foreman/kickoff-marker'
 import { readAnswers, writeAnswers } from '@/lib/foreman/profile'
-import { mintForemanHubToken } from '@/lib/foreman/hub-token'
+import { shownLanguage } from '@/lib/foreman/language'
 import { loadForemanState } from '@/lib/foreman/state'
 import { resolveForemanSurface } from '@/lib/foreman/surface.server'
+import { drawsPlanCard } from '@/lib/foreman/subscription-offer'
+import { clientOf } from '@/app/api/v1/_lib/client-platform'
 import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
 
 // The foreman of every workspace past its onboarding, running on the workspace's engine. The loop,
@@ -22,18 +27,7 @@ import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
 // does for an agent. The model is picked as
 // for an agent, a Claude or Codex subscription included, which the hub cannot reach.
 
-type EngineForemanBody = { sessionId?: unknown; text?: unknown; connectionId?: unknown; model?: unknown; queued?: unknown; kind?: unknown }
-
-// `X-Session-Id` is the conversation the message landed in: the one the client named, unless it
-// opened a General that another tab had opened a moment before.
-function streamResponse(engineRes: Response, runId: string | null, sessionId: string): Response {
-    const headers = new Headers()
-    headers.set('Content-Type', engineRes.headers.get('content-type') ?? 'text/event-stream')
-    headers.set('x-vercel-ai-ui-message-stream', engineRes.headers.get('x-vercel-ai-ui-message-stream') ?? 'v1')
-    if (runId) headers.set('X-Run-Id', runId)
-    headers.set('X-Session-Id', sessionId)
-    return new Response(engineRes.body, { headers })
-}
+type EngineForemanBody = { sessionId?: unknown; text?: unknown; connectionId?: unknown; model?: unknown; effort?: unknown; queued?: unknown; kind?: unknown }
 
 function requestedKind(kind: unknown): SessionKind | null {
     return kind === 'general' || kind === 'thread' ? kind : null
@@ -65,14 +59,22 @@ export async function POST(req: Request): Promise<Response> {
     let sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
     const text = typeof body.text === 'string' ? body.text.trim() : ''
     if (!sessionId || !text) return Response.json({ error: 'Missing session id or message' }, { status: 400 })
+    // Like a coworker, the foreman recalls its memories with the embedding of this message before it
+    // calls its model: asked for now, it is under way by the time the engine does.
+    embedTextShared(ctx.workspace.id, text).catch(() => {})
     const connectionId = typeof body.connectionId === 'string' ? body.connectionId : undefined
     const model = typeof body.model === 'string' ? body.model : undefined
+    const effort = reasoningEffortSchema.nullable().optional().catch(undefined).parse(body.effort)
     const queued = body.queued === true
 
+    // The zone only helps the Chief of Staff: a request it cannot be read from still sends.
+    const timezone = await requestTimeZone().catch(() => undefined)
     let existing = await engineSessionOf(ctx, sessionId)
-    if (existing?.backend === 'hub') return Response.json({ error: 'hub_conversation' }, { status: 409 })
+    if (existing?.archived) return Response.json({ error: SESSION_ARCHIVED }, { status: 409 })
 
-    const state = await loadForemanState(ctx, req.headers.get('accept-language'))
+    // The app sends its platform (`x-rerun-client`), the web nothing.
+    const state = await loadForemanState(ctx, shownLanguage(req.headers), clientOf(req)?.platform ?? 'web')
+    const relaunch = !!state.subscriptionRelaunch && drawsPlanCard(state.client, 'dashboard')
     if (!existing && (await resolveForemanSurface(ctx.workspace.id, state, { canClaim: true })) !== 'engine') return Response.json({ error: 'foreman_unavailable' }, { status: 409 })
 
     // The first words the welcome page left owed: said once, and spent only once the engine took the
@@ -89,82 +91,62 @@ export async function POST(req: Request): Promise<Response> {
         kind = requestedKind(body.kind) ?? (general ? 'thread' : 'general')
         if (kind === 'general' && general) {
             sessionId = general.id
-            existing = { backend: 'engine', engineSessionId: general.engineSessionId }
+            existing = { engineSessionId: general.engineSessionId, archived: false }
         }
     }
 
-    // Two rounds at most: the second one continues the General another tab opened during the first.
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let engineRes: Response
-        let conn: Awaited<ReturnType<typeof getWorkspaceConnection>>
-        try {
-            conn = await getWorkspaceConnection(ctx.workspace.id)
-            engineRes = await startChat(conn, FOREMAN_AGENT_ID, { sessionId: existing?.engineSessionId ?? undefined, message: text, connectionId, model, source: 'dashboard', foreman: { ...foremanEngineBrief(state, { greeting }), hubToken: mintForemanHubToken(ctx.workspace.id, ctx.userId) ?? undefined }, author: messageAuthorOf(ctx), callableAgentIds: await callableEngineAgentIds(actorFromContext(ctx)) }, queued ? QUEUED_RETRY_DELAYS_MS : null)
-        } catch (err) {
-            // The machine went away under a conversation that was already going: the browser hides the
-            // foreman, which only exists beside a machine.
-            if (err instanceof NoEngineError) return Response.json({ error: 'foreman_unavailable' }, { status: 409 })
-            return Response.json({ error: `Engine error: ${err instanceof Error ? err.message : 'Failed to start chat'}` }, { status: 502 })
-        }
+    let target: AgentChatTarget
+    try {
+        target = await resolveAgentTarget(FOREMAN_AGENT_ID, 'use', actorFromContext(ctx))
+    } catch (err) {
+        // The machine went away under a conversation that was already going: the browser hides the
+        // foreman, which only exists beside a machine.
+        if (err instanceof NoEngineError) return Response.json({ error: 'foreman_unavailable' }, { status: 409 })
+        return Response.json({ error: `Engine error: ${err instanceof Error ? err.message : 'Failed to start chat'}` }, { status: 502 })
+    }
 
-        // Same contract as an agent chat. A send that raced a run already under way tails that run
-        // instead of starting a second one; a queued message carries text nobody has read yet, so it is
-        // handed back for the column to queue again rather than dropped.
-        if (engineRes.status === 409) {
-            const busy = (await engineRes.json().catch(() => null)) as { runId?: string; startedAt?: string | null } | null
-            const busyResponse = () => Response.json({ error: 'run_in_flight', runId: busy?.runId ?? null, startedAt: busy?.startedAt ?? null }, { status: 409 })
-            if (queued || !busy?.runId) return busyResponse()
-            const tail = await reconnectRun(conn, FOREMAN_AGENT_ID, busy.runId).catch(() => null)
-            if (!tail || tail.status === 204 || !tail.ok || !tail.body) return busyResponse()
-            return streamResponse(tail, busy.runId, sessionId)
-        }
-        if (!engineRes.ok || !engineRes.body) {
-            const errBody = await engineRes.text().catch(() => '')
-            return Response.json({ error: `Engine error: ${engineRes.status} ${errBody}` }, { status: 502 })
-        }
-        if (greeting && attempt === 0) {
+    return sendTurn({
+        target,
+        text,
+        sender: ctx,
+        author: await messageAuthorOf(ctx, timezone),
+        queued,
+        engine: () => foremanTurnParams(ctx, state, target, { connectionId, model, effort, source: 'dashboard', greeting, typed: !greeting && !parseHitlReply(text) }),
+        conversationId: sessionId,
+        engineSessionId: existing?.engineSessionId ?? undefined,
+        log: 'agent=foreman',
+        preview: greeting ? null : text,
+        // The first words the welcome page left owed, and the one relaunch of the plan card where it is
+        // drawn, are spent once the engine took the turn.
+        started: async () => {
+            if (!greeting && !relaunch) return
             const answers = await readAnswers(ctx)
-            await writeAnswers(ctx, { ...answers, onboarding: { ...answers.onboarding, greetPending: false } }, false)
-        }
-
-        if (existing) {
-            await touchForemanConversation(sessionId)
-        } else {
-            const engineSessionId = engineRes.headers.get('x-session-id')
-            if (!engineSessionId) return Response.json({ error: 'Engine did not return a session id' }, { status: 502 })
-            try {
-                await startEngineConversation(ctx, sessionId, engineSessionId, text, kind)
-            } catch (err) {
-                // Another tab opened General a moment ago: the run just started belongs to no row. It
-                // is cancelled, and the message starts over on the General that won.
-                if (err instanceof ForemanGeneralAlreadyOpenError && attempt === 0) {
-                    void engineRes.body.cancel().catch(() => {})
-                    const orphanRunId = engineRes.headers.get('x-run-id')
-                    if (orphanRunId) void cancelRun(conn, FOREMAN_AGENT_ID, orphanRunId).catch(() => {})
-                    sessionId = err.general.id
-                    existing = { backend: 'engine', engineSessionId: err.general.engineSessionId }
-                    continue
-                }
-                return Response.json({ error: 'Failed to persist the conversation' }, { status: 500 })
-            }
-        }
-
-        return streamResponse(engineRes, engineRes.headers.get('x-run-id'), sessionId)
-    }
-    return Response.json({ error: 'Failed to persist the conversation' }, { status: 500 })
+            const onboarding = greeting ? { ...answers.onboarding, greetPending: false } : answers.onboarding
+            const foreman = relaunch ? { ...answers.foreman, subscriptionOffer: { ...answers.foreman?.subscriptionOffer, relaunchedAt: new Date().toISOString() } } : answers.foreman
+            await writeAnswers(ctx, { ...answers, onboarding, foreman }, false)
+        },
+        open: async engineSessionId => {
+            await startEngineConversation(ctx, sessionId, engineSessionId, text, kind)
+            return sessionId
+        },
+        recorded: copyToShippedForemanRow,
+    })
 }
 
 // The conversation the column opens on: this person's General on the engine. With a session id,
 // that conversation, General or a thread, with its transcript and the run still going in it.
+// `paged=1` (the web column) reads its last turns only; the app, which never sends it, the whole of it.
 export async function GET(req: Request): Promise<Response> {
     const ctx = await authorize()
     if (ctx instanceof Response) return ctx
 
     // A transcript that cannot be read, the machine asleep or gone, is not an error the column can
     // act on: it opens empty.
-    const sessionId = new URL(req.url).searchParams.get('sessionId')
+    const params = new URL(req.url).searchParams
+    const sessionId = params.get('sessionId')
+    const options = { paged: params.get('paged') === '1' }
     if (sessionId) {
-        const conversation = await loadForemanConversationById(ctx, sessionId).catch(err => {
+        const conversation = await loadForemanConversationById(ctx, sessionId, options).catch(err => {
             console.error('[foreman] failed to read the engine conversation:', err)
             return null
         })
@@ -172,7 +154,7 @@ export async function GET(req: Request): Promise<Response> {
         return Response.json(conversation ?? { messages: [] })
     }
 
-    const conversation = await loadForemanConversation(ctx, 'engine').catch(err => {
+    const conversation = await loadForemanConversation(ctx, options).catch(err => {
         console.error('[foreman] failed to read the engine conversation:', err)
         return null
     })
@@ -196,7 +178,13 @@ export async function DELETE(req: Request): Promise<Response> {
         // away too. The run this tab streamed is then stopped by name, which also works on an engine
         // that cannot list the foreman's runs yet.
         if (sessionId) await cancelForemanSessionRuns(ctx, sessionId).catch(err => (runId ? undefined : Promise.reject(err)))
-        if (runId) await cancelRun(await getWorkspaceConnection(ctx.workspace.id), FOREMAN_AGENT_ID, runId)
+        if (runId) {
+            const conn = await getWorkspaceConnection(ctx.workspace.id)
+            // A run is stopped by the member whose conversation it runs in, never by another.
+            const run = await getRun(conn, FOREMAN_AGENT_ID, runId)
+            assertRunInReach(await runSessionsInReach(FOREMAN_AGENT_ID, [run.sessionId], actorFromContext(ctx)), run)
+            await cancelRun(conn, FOREMAN_AGENT_ID, runId)
+        }
     } catch (err) {
         return Response.json({ error: err instanceof Error ? err.message : 'Failed to stop the run' }, { status: 502 })
     }

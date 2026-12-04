@@ -1,29 +1,40 @@
 {
     "_context": {
-        "switch.label": "Name of the setting that picks how the workspace is drawn: as the 3D board, or as the Simple view (a list of coworkers beside the chat).",
-        "switch.board": "The isometric 3D board of the workspace. Keep it short, it labels an icon.",
-        "switch.simple": "The Simple view of the workspace: a list of coworkers on the left, the chat in the middle. Keep it short, it labels an icon.",
+        "switch.label": "Name of the setting that picks how the workspace is drawn: as the isometric board, or as the classic view (a list of coworkers beside the chat).",
+        "switch.board": "The isometric board of the workspace, where coworkers sit on Boxes. Keep it short, it labels an icon and a tile of the onboarding.",
+        "switch.simple": "The classic view of the workspace: a list of coworkers on the left, the chat in the middle. Keep it short, it labels an icon and a tile of the onboarding.",
         "list.label": "Accessible name of the list of the workspace's coworkers.",
         "list.newBox": "Tooltip and accessible name of the button that creates a Box (a group of coworkers) from the list's header.",
         "list.emptyBox": "Shown under a Box of the list that holds no coworker yet.",
         "list.boxMore": "Accessible name of the '…' button on a Box's header in the list. {name} is the Box's name.",
         "tile.more": "Accessible name of the '…' button on a coworker's row. {name} is the coworker's name.",
-        "chat.pick": "Shown in the middle of the Simple view when no coworker is open.",
+        "chat.pick": "Shown in the middle of the classic view when no coworker is open.",
         "line.workingOn": "Status line under a coworker's name: it is running, {detail} is the title of its conversation or its description.",
         "line.asleepAbout": "Status line under a coworker's name: its machine is off, {about} is its description.",
         "line.waiting": "Line under a coworker's name in the list, when it waits on the person and its conversation has no title.",
         "foreman.line": "Line under the Chief of Staff's name at the top of the list of coworkers: it invites the person to ask it anything.",
-        "foreman.card": "Tooltip and accessible name of the button at the end of the Chief of Staff's chat bar that opens the column beside it (its name and the workspace's routines). The same button opens a coworker's card: keep the wording of chat.card.",
+        "foreman.card": "Tooltip and accessible name of the button at the end of the Chief of Staff's chat bar that opens the column beside it (its name and the workspace's routines). The same button opens a coworker's card: keep the wording of chat.card. {named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
         "line.you": "Line under a coworker's name: the last message of its latest conversation, written by the person reading. {message} is that message, cut to one line.",
         "details.close": "Accessible name of the veil behind the coworker's card when it lies over the chat on a narrow window: clicking it closes the card.",
         "details.label": "Accessible name of the column showing a coworker's card. {name} is the coworker's name.",
         "phone.section": "Accessible name of a collapsible Box header in the phone's list: the Box's name and how many coworkers it holds.",
-        "phone.byBox": "Option of the phone's list: the coworkers grouped by Box (a group of coworkers) rather than by recency."
+        "phone.byBox": "Option of the phone's list: the coworkers grouped by Box (a group of coworkers) rather than by recency.",
+        "foreman.name": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
+        "foreman.rename": "Accessible label of the name of the Chief of Staff (the workspace's AI assistant) on its card, which an admin clicks to give it a name of their own. Emptying the field gives it back its default name.",
+        "checkins.title": "Row of the Chief of Staff's card (the workspace's AI assistant), and title of the screen it opens, about its check-ins: it wakes up on its own, reads the workspace and writes to someone only when something is worth their time.",
+        "checkins.next": "{when} is a short relative time such as 'in 3h' or 'now'. The next time the assistant looks at the workspace on its own.",
+        "checkins.waiting": "Shown when check-ins are on but nobody has written in the workspace yet, so the assistant does not know when someone's day starts.",
+        "checkins.unavailable": "The server the workspace runs on has check-ins switched off by its operator.",
+        "checkins.switchedOff": "Tooltip of the disabled Check in now button while check-ins are off.",
+        "checkins.recent": "Heading of the timeline of its past check-ins, on the Check-ins screen of the Chief of Staff's card.",
+        "checkins.reasons.pulse": "A line in the list of past check-ins: the daily one found nothing worth saying.",
+        "checkins.running": "A line in the list of check-ins: this one is under way right now.",
+        "checkins.stopped": "A line in the list of past check-ins: someone stopped this one before it finished."
     },
     "switch": {
         "label": "View",
-        "board": "3D",
-        "simple": "Simple"
+        "board": "Board",
+        "simple": "Classic"
     },
     "list": {
         "label": "Coworkers",
@@ -57,9 +68,10 @@
         "you": "You: {message}"
     },
     "foreman": {
-        "name": "Chief of Staff",
+        "name": "{named, select, yes {{name}} other {Chief of Staff}}",
         "line": "Ask anything",
-        "card": "Chief of Staff card"
+        "card": "{named, select, yes {{name}'s card} other {Chief of Staff card}}",
+        "rename": "Name your Chief of Staff"
     },
     "details": {
         "label": "Card of {name}"
@@ -69,5 +81,26 @@
         "recent": "Recent",
         "byBox": "By Box",
         "section": "{label}, {count}"
+    },
+    "checkins": {
+        "title": "Check-ins",
+        "toggle": "Check in on its own",
+        "next": "Next look {when}",
+        "waiting": "Waits for someone to write first",
+        "off": "Off",
+        "unavailable": "Switched off on this server",
+        "switchedOff": "Turn check-ins on first",
+        "recent": "Recent",
+        "runNow": "Check in now",
+        "started": "Checking in. It writes to you only if there is something to say.",
+        "empty": "No check-in yet",
+        "reasons": {
+            "pulse": "Daily look, nothing to say",
+            "promise": "Came back as promised, nothing new",
+            "manual": "Checked in, nothing to say"
+        },
+        "failed": "Check-in did not finish",
+        "running": "Checking in",
+        "stopped": "Check-in stopped"
     }
 }

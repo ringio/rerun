@@ -9,13 +9,25 @@
         "settings.channels.toast.label": "A toast is the small popup notification in the app.",
         "inbox.rowMenu.unfollow": "Menu item on a coworker's inbox row.",
         "inbox.detail.seeAllCount": "Button that opens the whole inbox. {count} is how many items it holds.",
-        "inbox.markAll.description": "{count} is how many items the inbox holds.",
+        "inbox.markAll.label": "Label of the button that opens the menu below.",
+        "inbox.markAll.markRead": "Menu item: marks the notifications that only inform. {count} is how many of them there are.",
+        "inbox.markAll.clearAll": "Menu item: empties the inbox. {count} is how many requests still wait for an answer among what leaves.",
+        "inbox.markAll.confirmDescription": "{count} is how many requests still wait for an answer.",
         "inbox.detail.status.awaiting_ack": "Kind of a notification: something a coworker flagged that the user has not read yet.",
         "notices": "Notices the app sends the whole workspace (in-app and by email) about a paid app (LinkedIn Pro, WhatsApp Pro) or the credits. {provider} is LinkedIn or WhatsApp, {account} the name of the connected account. Settings → Apps names a screen of the app.",
+        "notices.vaultLost": "Sent to the admins when an app or MCP server of the Vault stops working: its sign-in was refused or a test found its server refusing it. {app} is its name.",
         "notices.trialEndsSoon": "{endsAt} is the day the free slot ends.",
         "toast.coworker": "Title of a notification from a coworker whose name is not known.",
         "toast.scheduledTask": "Title of a notification from a scheduled run. {name} is the coworker.",
-        "inbox.reasons": "Line under a notification row: why it reached the user. {agentName} is a coworker."
+        "inbox.reasons": "Line under a notification row: why it reached the user. {agentName} is a coworker.",
+        "notices.managedCreditOut": "{manager} is the name of the organization (an agency) that runs the workspace and gives it its AI credits.",
+        "notices.managedCreditNotGiven": "{manager} is the name of the organization (an agency) that runs the workspace. It gave the workspace no AI credits: its people run their coworkers on their own Claude or ChatGPT.",
+        "inbox.quickReply.start": "Small button beside the « 5 need you » count of the inbox: answers every waiting request one after the other, like flashcards, without opening the conversations.",
+        "inbox.quickReply.progress": "Counter of a Quick reply pass: {position} is the request on screen, {total} how many the pass holds.",
+        "inbox.quickReply.skip": "Leaves the request waiting and moves to the next one. Nothing is sent to the coworker.",
+        "inbox.quickReply.summary": "End of a Quick reply pass: how many requests were answered and how many skipped. {which} says which of the two counts show: both, answered or skipped.",
+        "inbox.quickReply.passDone": "End of a Quick reply pass when some requests were skipped and still wait.",
+        "inbox.quickReply.waitingInConversation": "{agent} is a coworker. Shown when its pause (an update to read, a message) is not a form that can be answered from the inbox."
     },
     "toast": {
         "close": "Close notification",
@@ -52,13 +64,32 @@
             "sent": "Sent to {agent}",
             "stale": "This was already answered.",
             "openToAnswer": "Open the conversation to answer.",
+            "answeredInConversation": "This one is answered in the conversation.",
             "busy": "{agent} is still working. Try again in a moment.",
             "failed": "Your answer did not go through. Try again."
         },
+        "quickReply": {
+            "start": "Quick reply",
+            "title": "Needs you",
+            "progress": "{position} / {total}",
+            "progressLabel": "Request {position} of {total}",
+            "skip": "Skip",
+            "waitingInConversation": "{agent} is waiting on you in the conversation.",
+            "allCaughtUp": "You’re all caught up",
+            "passDone": "Pass done",
+            "summary": "{which, select, both {{answered, plural, one {# answered} other {# answered}} · {skipped, plural, one {# skipped} other {# skipped}}} answered {{answered, plural, one {# answered} other {# answered}}} skipped {{skipped, plural, one {# skipped} other {# skipped}}} other {}}",
+            "stillWaiting": "Still waiting on you",
+            "backToInbox": "Back to the inbox",
+            "goThroughSkipped": "Go through skipped"
+        },
         "markAll": {
-            "title": "Mark everything as read?",
-            "description": "{count, plural, one {# item} other {# items}} will leave this list. Requests still waiting on an answer are cleared too, without being answered.",
-            "confirm": "Mark all as read"
+            "label": "Mark notifications as read",
+            "markRead": "{count, plural, one {Mark # notification as read} other {Mark # notifications as read}}",
+            "nothingToMark": "No notification to mark",
+            "clearAll": "{count, plural, one {Clear all, including # request} other {Clear all, including # requests}}",
+            "confirmTitle": "Clear all notifications?",
+            "confirmDescription": "{count, plural, one {# waiting request leaves the inbox without an answer, and your coworker keeps waiting on it.} other {# waiting requests leave the inbox without an answer, and your coworkers keep waiting on them.}}",
+            "confirm": "Clear all"
         },
         "rowMenu": {
             "options": "Notification options",
@@ -76,7 +107,12 @@
             "followed": "You follow {agentName}'s scheduled tasks",
             "allActivity": "You get all activity from {agentName}",
             "everything": "You get every run in the workspace",
-            "workspace": "This is about your workspace"
+            "workspace": "This is about your workspace",
+            "mentioned": "You were mentioned"
+        },
+        "mention": {
+            "title": "{name} mentioned you",
+            "body": "In {agent} · {message}"
         }
     },
     "settings": {
@@ -94,7 +130,7 @@
             },
             "needed": {
                 "label": "Only when I am needed",
-                "detail": "Questions, approvals and errors in my runs. A finished run stays quiet."
+                "detail": "Questions, approvals and errors in my runs, and mentions. A finished run stays quiet."
             },
             "nothing": {
                 "label": "Nothing",
@@ -137,7 +173,7 @@
             "title": "How",
             "toast": {
                 "label": "Toast in the app",
-                "description": "Pops up above your inbox while Rerun is open."
+                "description": "Pops up above your inbox while {brand} is open."
             },
             "sound": {
                 "label": "Sound",
@@ -146,14 +182,14 @@
             },
             "email": {
                 "label": "Email",
-                "description": "When it needs you while you are away. One email per incident, never one per run."
+                "description": "When it needs you while you are away. One email per incident, never more than 3 a day."
             }
         },
         "accountEmails": {
             "title": "Account emails",
             "billing": {
                 "label": "Trial & billing",
-                "description": "Trial reminders and billing notices about your subscription."
+                "description": "Trial reminders, billing notices, and alerts when an AI account or your credits stop your coworkers."
             },
             "product": {
                 "label": "Product updates",
@@ -161,13 +197,78 @@
             }
         },
         "saveFailed": "Could not save your notification settings",
-        "networkError": "Network error"
+        "networkError": "Network error",
+        "alerts": {
+            "title": "Alert me when",
+            "detail": "Counted on the runs you can see.",
+            "kinds": {
+                "failures": {
+                    "label": "Runs fail"
+                },
+                "routine": {
+                    "label": "A routine does not succeed"
+                },
+                "approvals": {
+                    "label": "Approvals wait"
+                }
+            },
+            "windowNames": {
+                "1": "1 hour",
+                "24": "24 hours",
+                "168": "7 days"
+            },
+            "summary": {
+                "failures": "<b>{count, plural, one {# run fails} other {# runs fail}}</b> within <b>{window}</b>, for <b>{scope}</b>",
+                "routine": "<b>{count, plural, one {A routine fails} other {A routine fails # times in a row}}</b>, for <b>{scope}</b>",
+                "approvals": "An approval waits more than <b>{wait}</b>, for <b>{scope}</b>"
+            },
+            "scope": {
+                "every": "Every coworker",
+                "inSentence": "every coworker",
+                "many": "{count, plural, one {# coworker} other {# coworkers}}"
+            },
+            "channel": {
+                "app": "In the app",
+                "email": "App and email",
+                "appInSentence": "in the app",
+                "emailInSentence": "in the app and by email"
+            },
+            "estimate": "{count, plural, =0 {Would not have gone off in the last 7 days.} one {Would have gone off once in the last 7 days.} other {Would have gone off # times in the last 7 days.}}",
+            "rules": {
+                "add": "New alert",
+                "toggle": "Turn this alert on or off",
+                "fired": "{count, plural, =0 {Quiet this week} one {Went off once this week} other {Went off # times this week}}",
+                "startTitle": "Start with one",
+                "startDetail": "Pick one, then adjust it.",
+                "use": "Use this alert",
+                "limit": "You can set up to {max} alerts. Delete one to add another."
+            },
+            "values": {
+                "failures": "{count, plural, one {# run} other {# runs}}",
+                "routine": "{count, plural, one {a routine fails} other {a routine fails # times in a row}}",
+                "approvals": "{count, plural, =24 {1 day} =48 {2 days} one {# hour} other {# hours}}"
+            },
+            "sentence": {
+                "failures": "Tell me when <countToken></countToken> {count, plural, one {fails} other {fail}} within <windowToken></windowToken>, for <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "routine": "Tell me when <countToken></countToken>, for <scopeToken></scopeToken>, <channelToken></channelToken>.",
+                "approvals": "Tell me when an approval waits more than <countToken></countToken>, for <scopeToken></scopeToken>, <channelToken></channelToken>."
+            },
+            "editor": {
+                "description": "Saved as you go.",
+                "back": "Alerts",
+                "delete": "Delete alert",
+                "confirmTitle": "Delete this alert?",
+                "confirmDescription": "You will no longer be told when it happens."
+            },
+            "loadFailed": "Could not load your alerts.",
+            "retry": "Try again"
+        }
     },
     "emailPreferences": {
         "coworkerTitle": "Coworker notifications",
         "email": {
             "label": "Email",
-            "description": "When a coworker needs you or breaks while you are away. One email per incident, never one per run."
+            "description": "When a coworker needs you or breaks while you are away. One email per incident, never more than 3 a day."
         },
         "saveFailed": "Could not save preferences",
         "saving": "Saving…",
@@ -181,6 +282,13 @@
         "trialEndedDeclined": "Your free {provider} slot ended and the card was declined, so {account, select, none {the account} other {{account}}} is paused. Add a slot in Billing within a week to keep it, or it will be disconnected.",
         "rateLimited": "{provider} asked {account, select, none {one of your accounts} other {{account}}} to slow down. Your coworkers will not use it for 24 hours, so the account stays safe.",
         "signedOut": "{provider} signed {account, select, none {one of your accounts} other {{account}}} out. Reconnect it from Settings → Apps so your coworkers can use it again.",
-        "budgetExhausted": "Your Rerun credits for this month are used up. Scheduled and triggered runs on Rerun models are paused, and coworkers cannot buy leads, SEO or social data, until they reset or you add credits."
+        "budgetExhausted": "Your {brand} credits for this month are used up. Scheduled and triggered runs on {brand} models are paused, and coworkers cannot buy leads, SEO or social data, until they reset or you add credits.",
+        "rerunCreditNotIncluded": "Your plan includes no {brand} credits, so coworkers cannot run on {brand} models nor buy leads, SEO or social data. Run them on your own AI in AI providers, or buy {brand} credits.",
+        "managedCreditOut": "This workspace is out of credits. Contact {manager} to get more: until then, scheduled and triggered runs are paused, and coworkers cannot buy leads, SEO or social data.",
+        "managedCreditNotGiven": "{manager} gave this workspace no credits, so coworkers cannot run on {manager} models nor buy leads, SEO or social data. Run them on your own AI in AI providers.",
+        "vaultLost": "{app} stopped working. Reconnect it in the Vault so your coworkers can use it again.",
+        "runAlertFailures": "{count, plural, one {# run} other {# runs}} failed in the last {hours, select, 1 {hour} 24 {24 hours} other {7 days}}{agent, select, none {} other {, on {agent}}}.",
+        "runAlertRoutine": "{count, plural, one {{routine} failed on {agent}.} other {{routine} failed # times in a row on {agent}.}}",
+        "runAlertApprovals": "{count, plural, one {A request has} other {# requests have}} waited more than {hours, plural, =24 {1 day} =48 {2 days} one {# hour} other {# hours}}{agent, select, none {} other {, on {agent}}}."
     }
 }

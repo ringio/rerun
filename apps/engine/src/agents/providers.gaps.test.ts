@@ -25,6 +25,13 @@ vi.mock('ai-sdk-provider-codex-cli', async importOriginal => {
     }
 })
 
+const codexCli = vi.hoisted(() => ({ hasAgentsSwitch: false }))
+
+vi.mock('../runtime/codex-cli.js', async importOriginal => ({
+    ...(await importOriginal<typeof import('../runtime/codex-cli.js')>()),
+    codexHasAgentsSwitch: () => codexCli.hasAgentsSwitch,
+}))
+
 const claudeCalls = vi.hoisted(() => [] as Array<{ defaultSettings: Record<string, any> }>)
 
 vi.mock('ai-sdk-provider-claude-code', async importOriginal => {
@@ -42,7 +49,7 @@ const { afterEach, beforeEach, describe, expect, it } = await import('vitest')
 const { generateText, tool } = await import('ai')
 const { z } = await import('zod')
 const { agentConfigSchema, connectionConfigSchema } = await import('@rerun/contracts')
-const { CLAUDE_HARNESS_ENV, CODEX_HARNESS_OVERRIDES, CODEX_ONE_SHOT_INSTRUCTIONS, modelFor, resolveModel } = await import('./providers.js')
+const { CLAUDE_COMPACTION_ENV, CLAUDE_HARNESS_ENV, CODEX_HARNESS_OVERRIDES, CODEX_ONE_SHOT_INSTRUCTIONS, modelFor, resolveModel } = await import('./providers.js')
 const { applyCaching } = await import('./caching.js')
 const { codexHomeDir, workspaceDir } = await import('../config/paths.js')
 
@@ -103,6 +110,7 @@ beforeEach(() => {
     globalThis.fetch = fetchMock as unknown as typeof fetch
     codexAppServerCalls.length = 0
     claudeCalls.length = 0
+    codexCli.hasAgentsSwitch = false
 })
 
 afterEach(() => {
@@ -271,7 +279,7 @@ describe('modelFor', () => {
             cwd: workspaceDir('agent-codex'),
             configOverrides: { ...CODEX_HARNESS_OVERRIDES, instructions: CODEX_ONE_SHOT_INSTRUCTIONS },
         })
-        expect(model.settings.env).toMatchObject({ CODEX_HOME: codexHomeDir('codex-cnx'), AGENT_SECRET: 's', RERUN_WORKSPACE: workspaceDir('agent-codex'), PATH: process.env.PATH })
+        expect(model.settings.env).toMatchObject({ CODEX_HOME: codexHomeDir('codex-cnx'), AGENT_SECRET: 's', RERUN_WORKSPACE: workspaceDir('agent-codex'), PATH: expect.stringContaining(process.env.PATH!) })
         expect(model.settings.env).toMatchObject({ RERUN_API_KEY: '', RERUN_HUB_BASE_URL: '', RERUN_DATA_DIR: '' })
     })
 
@@ -291,7 +299,7 @@ describe('resolveModel on the claude subscription', () => {
         expect(settings.cwd).toBe(workspaceDir('agent-claude'))
         expect(settings.tools).toEqual(['WebSearch'])
         expect(settings.persistSession).toBe(false)
-        expect(settings.env).toMatchObject({ ...CLAUDE_HARNESS_ENV, CLAUDE_CODE_OAUTH_TOKEN: 'oauth-token', MCP_TOOL_TIMEOUT: '3600000', AGENT_SECRET: 's' })
+        expect(settings.env).toMatchObject({ ...CLAUDE_HARNESS_ENV, ...CLAUDE_COMPACTION_ENV, CLAUDE_CODE_OAUTH_TOKEN: 'oauth-token', MCP_TOOL_TIMEOUT: '3600000', AGENT_SECRET: 's' })
         expect(settings.env.ANTHROPIC_API_KEY).toBeUndefined()
         expect(settings).not.toHaveProperty('mcpServers')
     })
@@ -321,6 +329,23 @@ describe('resolveModel on the claude subscription', () => {
 })
 
 describe('resolveModel on the codex subscription', () => {
+    it('closes the native sub-agents of a Codex that knows the switch, on both transports', () => {
+        codexCli.hasAgentsSwitch = true
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), {}, {}, [], { system: 'You are Rerun.' })
+        const oneShot = modelFor(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' })) as any
+
+        expect(codexAppServerCalls[0]!.defaultSettings.configOverrides['agents.enabled']).toBe(false)
+        expect(oneShot.settings.configOverrides['agents.enabled']).toBe(false)
+    })
+
+    it('leaves the switch out for an older Codex, which would refuse to start on it', () => {
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), {}, {}, [], { system: 'You are Rerun.' })
+        const oneShot = modelFor(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' })) as any
+
+        expect(codexAppServerCalls[0]!.defaultSettings.configOverrides).not.toHaveProperty('agents.enabled')
+        expect(oneShot.settings.configOverrides).not.toHaveProperty('agents.enabled')
+    })
+
     it('streams through the app-server, with the run prompt as its base instructions', async () => {
         const tools = { fs_read: tool({ description: 'read', inputSchema: z.object({ path: z.string() }), execute: async () => 'ok' }) }
         const resolved = resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), { model: 'gpt-5.5-mini' }, tools, [], { system: 'You are Rerun.' })
@@ -333,8 +358,14 @@ describe('resolveModel on the codex subscription', () => {
         expect(settings.configOverrides).not.toHaveProperty('instructions')
         expect(settings.configOverrides).toMatchObject({ ...CODEX_HARNESS_OVERRIDES, web_search: 'live', prefix_mcp_tool_names: true, 'mcp_servers.rerun.tool_timeout_sec': 3600, model_reasoning_summary: 'auto' })
         expect(Object.keys(settings.mcpServers)).toEqual(['rerun'])
-        expect(resolved.contextUsage).toBeUndefined()
+        expect(resolved.contextUsage).toBeTypeOf('function')
         await expect(resolved.close()).resolves.toBeUndefined()
+    })
+
+    it('runs its own shell with full access in a conversation, and in a sandbox that writes nowhere in a check-in', () => {
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }))
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), undefined, undefined, [], { readOnly: true })
+        expect(codexAppServerCalls.map(call => call.defaultSettings.sandboxPolicy)).toEqual(['danger-full-access', 'read-only'])
     })
 
     it('keeps the web search off for an agent without the web', () => {
