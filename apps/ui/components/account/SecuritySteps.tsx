@@ -14,7 +14,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 const CODE_LENGTH = 6
 
 // The body every step of the Security tab opens on. Its title and its way back are in the dialog's
-// header (useAccountSubPage).
+// header (useSettingsSubPage).
 function Step({ children }: { children: ReactNode }) {
     return (
         <PanelEditorShell>
@@ -49,7 +49,6 @@ export function AuthenticatorAppStep({ qrCode, secret, onConfirm, onCopyKey }: {
             <div className="space-y-5">
                 <div className="flex flex-col items-center gap-3">
                     {/* Supabase hands the QR code over as an SVG document, drawn black on white. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={qrCode} alt={t('qrAlt')} className="size-40 rounded-lg border border-border bg-white" />
                     {!wrong && (
                         <>

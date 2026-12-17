@@ -20,27 +20,34 @@
         "customizeMe": "תעצב אותי!",
         "customizeName": "להתאים אישית את {name}",
         "lookTitle": "המראה של {name}",
-        "lookDescription": "הצבע, החומר והפנים"
+        "lookDescription": "הצבע, החומר והפנים",
+        "presets": {
+            "readOnly": "קריאה בלבד",
+            "chatOnly": "צ'אט בלבד"
+        }
     },
     "agentChatsList": {
         "title": "שרשורים",
         "newThread": "שרשור חדש",
         "close": "סגירה",
-        "filters": {
-            "all": "הכול",
+        "places": {
+            "needsYou": "מחכה לך",
             "chats": "צ'אטים",
-            "automations": "אוטומציות",
-            "needs": "מחכה לך"
+            "fromCoworkers": "מעמיתים",
+            "automations": "אוטומציות"
         },
+        "search": "חיפוש בשרשורים",
+        "noMatch": "אין שרשור תואם.",
         "markAllRead": {
             "title": "לסמן הכול כנקרא?",
             "description": "{count, plural, one {שרשור אחד ייצא} two {שני שרשורים ייצאו} other {# שרשורים ייצאו}} מהרשימה הזו. גם בקשות שעדיין ממתינות לתשובה יימחקו, בלי לקבל תשובה.",
             "confirm": "לסמן הכול כנקרא"
         },
         "emptyNeeds": "שום דבר לא מחכה לך.",
+        "emptyChats": "עדיין אין צ'אטים.",
         "emptyThreads": "עדיין אין שרשורים.",
-        "emptyAutomations": "עדיין אין הרצה אוטומטית.",
         "running": "פועל",
+        "notOpened": "עדיין לא נפתח",
         "startedBy": "הותחל על ידי {name}",
         "moreFor": "עוד עבור {title}",
         "loadOlderFailed": "לא הצלחנו לטעון שרשורים ישנים יותר. כדאי לנסות שוב",
@@ -95,13 +102,13 @@
             "monitoring": "ניטור",
             "logs": "יומנים",
             "settings": "כללי",
-            "tools": "יכולות",
-            "setup": "התקנה"
+            "tools": "יכולות"
         }
     },
     "openChatsTabs": {
         "closeTab": "לסגור את {title}",
         "closeTabMenu": "לסגור את הלשונית",
+        "closeOtherTabs": "לסגור את שאר הלשוניות",
         "newThread": "שרשור חדש",
         "general": "כללי"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "עדיין אין שרתי MCP",
         "emptyDescription": "שרתי MCP נותנים לעמית שלך כלים נוספים מעבר לאפליקציות המובנות. אפשר להוסיף אחד כדי להרחיב את מה שהוא יכול לעשות.",
         "appBadge": "אפליקציה",
-        "count": "{count, plural, one {שרת MCP אחד} two {שני שרתי MCP} other {# שרתי MCP}}"
+        "count": "{count, plural, one {שרת MCP אחד} two {שני שרתי MCP} other {# שרתי MCP}}",
+        "summaryOnComputer": "{command} · ב-{computer}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "האיתור נכשל",
@@ -222,7 +230,8 @@
         "transportGuessed": "נגזר מהכתובת",
         "incomplete": "לכל שרת צריך שם ופקודה או כתובת",
         "duplicateName": "לשני שרתים יש אותו שם, \"{name}\"",
-        "addServers": "{count, plural, one {להוסיף שרת אחד} two {להוסיף שני שרתים} other {להוסיף # שרתים}}"
+        "addServers": "{count, plural, one {להוסיף שרת אחד} two {להוסיף שני שרתים} other {להוסיף # שרתים}}",
+        "runsOnHelper": "מופעל במחשב הזה כל עוד אפליקציית {brand} פועלת בו, אם ההגדרות שלו מתירות את התוכנה."
     },
     "mcpVariableToken": {
         "editVariable": "לערוך את המשתנה {name}",
@@ -239,6 +248,23 @@
         "removeConfirm": "להסיר את {name}?",
         "removeDescription": "הערך נמחק מהמנוע. כל שרת שמשתמש במשתנה הזה יפסיק לעבוד עד שתגדיר אותו שוב.",
         "removeAction": "להסיר"
+    },
+    "agentVariables": {
+        "title": "משתנים",
+        "hint": "המפתחות שהעמית הזה שומר במכונה שלו. הערכים אף פעם לא מוצגים.",
+        "usedBy": "בשימוש של {names}",
+        "unused": "אף אפליקציה לא משתמשת בו",
+        "ownedByApp": "הוגדר על ידי {app}. שנו זאת מהלשונית Apps.",
+        "empty": "עדיין לא נשמר כלום. מפתח שהעמית מבקש בצ'אט יופיע כאן.",
+        "replaceLabel": "החלפת {name}",
+        "placeholder": "הדביקו את הערך החדש",
+        "replaceHelper": "דורס את הערך במכונה. הוא אף פעם לא מוצג.",
+        "save": "שמירה",
+        "cancel": "ביטול",
+        "removeLabel": "מחיקת {name}",
+        "removeConfirm": "למחוק את {name}?",
+        "removeDescription": "הערך נמחק מהמכונה. מה שמשתמש בו יפסיק לעבוד עד שיוגדר שוב.",
+        "removeAction": "מחיקה"
     },
     "agentPanelTools": {
         "unreachable": "לא הצלחנו להגיע למנוע של העמית הזה.",
@@ -268,6 +294,11 @@
                 "blurb": "לעבוד עם קבצים בסביבת העבודה שלו",
                 "help": "מאפשר לעמית לפתוח, ליצור ולערוך קבצים בסביבת העבודה שלו."
             },
+            "shared": {
+                "label": "קבצים משותפים",
+                "blurb": "לעבוד עם הקבצים שכל העמיתים משתפים",
+                "help": "מאפשר לעמית לפתוח, ליצור ולערוך קבצים בתיקייה שכל העמיתים בסביבת העבודה משתפים."
+            },
             "shell": {
                 "label": "להריץ פקודות",
                 "blurb": "להריץ פקודות על המכונה שלו",
@@ -277,6 +308,11 @@
                 "label": "לגלוש באינטרנט",
                 "blurb": "לחפש ולקרוא דפי אינטרנט",
                 "help": "מאפשר לעמית לחפש באינטרנט ולקרוא דפי אינטרנט כדי למצוא מידע."
+            },
+            "browser": {
+                "label": "להשתמש בדפדפן",
+                "blurb": "לפתוח אתרים בדפדפן אמיתי",
+                "help": "מאפשר לעמית לפתוח דפים בדפדפן Chromium אמיתי, כולל אתרים שדורשים JavaScript או התחברות, לצלם מסך ולהעביר אליך את הדפדפן להתחברות או ל-captcha."
             },
             "memory": {
                 "label": "לזכור דברים",
@@ -328,6 +364,11 @@
                 "blurb": "לקרוא את השגרות וההרצות שלהם",
                 "help": "מאפשר לעמית לבדוק את שאר העמיתים בסביבת העבודה: הסטטוס, המשימות המתוזמנות, הטריגרים וההרצות האחרונות שלהם, עם הכלים שכל הרצה הפעילה כשהוא צריך להבין כישלון. הוא לא יכול לשנות כלום. הרצה יכולה להכיל נתונים מהאפליקציות המחוברות של העמית האחר."
             },
+            "createAgent": {
+                "label": "ליצור עמיתים אחרים",
+                "blurb": "להוסיף עמיתים ל-Box",
+                "help": "מאפשר לעמית ליצור עמיתים חדשים בכל Box של סביבת העבודה, עם שם, תפקיד והוראות. הם מקבלים את היכולות של העמית הזה, מלבד היכולת הזו. אם לא ביקשת זאת בעצמך, הוא מבקש קודם את אישורך. כבוי כברירת מחדל."
+            },
             "aiProviders": {
                 "label": "לראות את ספקי ה-AI שלו",
                 "blurb": "המודל בשימוש, קרדיט ומכסות",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "להוציא בלי לשאול",
             "description": "לדלג על אישור העלות, כדי שהרצות מתוזמנות ומשימות שהואצלו יוכלו להשתמש בנתונים בתשלום כשאתה לא זמין."
+        },
+        "keepConsentBanners": {
+            "label": "השארת באנרים של עוגיות",
+            "description": "משאיר את באנרי ההסכמה בדף בלי לאשר דבר, כדי לראות אתר כמו מבקר ראשון."
+        },
+        "freshSession": {
+            "label": "התחלת כל ביקור בלי עוגיות",
+            "description": "פותח כל דף בלי העוגיות וההתחברויות שהדפדפן שומר, שנשארים כפי שהם."
+        },
+        "allowedSites": {
+            "title": "אתרים מורשים",
+            "subdomains": "תת-דומיינים כלולים. לחץ Enter כדי להוסיף.",
+            "inputLabel": "אתר להרשאה",
+            "placeholderEnter": "להוסיף אתר, למשל yorby.ai",
+            "remove": "להסיר את {site}",
+            "modeAny": "כל אתר",
+            "modeOnly": "רק אתרים אלה",
+            "invalid": "הזן אתר כמו yorby.ai."
+        },
+        "presets": {
+            "label": "הגדרה מוכנה",
+            "full": {
+                "label": "גישה מלאה",
+                "description": "כל היכולות פועלות. הוא קורא, כותב, מריץ ופועל בשבילך."
+            },
+            "readOnly": {
+                "label": "קריאה בלבד",
+                "description": "קורא קבצים, את הרשת ואת האפליקציות שלו. לא כותב, לא שולח ולא מריץ דבר.",
+                "needsUpdate": "המכונה של סביבת העבודה שלך תוכל להציע זאת בעדכון הבא שלה.",
+                "notForKind": "ה-Chief of Staff שומר על הכלים שלו: הוא מנהל את סביבת העבודה בשבילך."
+            },
+            "chatOnly": {
+                "label": "צ'אט בלבד",
+                "description": "עונה בשיחה עם הזיכרון והמיומנויות שלו. בלי קבצים, רשת או פקודות."
+            },
+            "custom": {
+                "label": "מותאם אישית",
+                "description": "היכולות מוגדרות אחת אחת למטה."
+            },
+            "readsOnly": "קורא בלבד"
+        },
+        "approver": {
+            "label": "מאשר/ת",
+            "inChat": "האדם בשיחה",
+            "owner": "בעלים"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "פעיל",
         "prompt": "הנחיית הטריגר",
         "promptDialogTitle": "לערוך את הנחיית הטריגר",
-        "promptHelper": "מה שהעמית מריץ כשקוראים ל-URL (סשן חדש בכל פעם). המטען של הקורא מצורף מתחתיה.",
+        "promptHelper": "מה שהעמית מריץ כשקוראים ל-URL. המטען של הקורא מצורף מתחתיה.",
         "promptPlaceholder": "קומיט נכנס עכשיו. לבדוק את ה-diff במטען ולפרסם סיכום ב-Slack.",
         "delete": "למחוק את הטריגר",
         "deleteConfirm": "למחוק את {name}?",
         "deleteConfirmUnnamed": "למחוק את הטריגר הזה?",
         "deleteDescription": "כתובת ה-webhook שלו מפסיקה להגיב מיד. כל מה שעדיין קורא לה יתחיל להיכשל.",
         "saveChanges": "לשמור שינויים",
-        "create": "ליצור טריגר"
+        "create": "ליצור טריגר",
+        "verification": "לאמת את השולח",
+        "verificationNone": "כתובת בלבד",
+        "verificationHmac": "חתימה (HMAC-SHA256)",
+        "verificationBodyToken": "טוקן בגוף הבקשה",
+        "verificationNoneHelper": "כל מי שמחזיק בכתובת יכול להפעיל הרצה.",
+        "verificationHmacHelper": "השולח חותם על גוף הבקשה הגולמי בסוד משותף. קריאה עם חתימה שגויה או חסרה נדחית.",
+        "verificationBodyTokenHelper": "השולח מציב בגוף הבקשה טוקן משותף. הוא נבדק ואז מוסר לפני שהעמית רואה את הנתונים.",
+        "secret": "סוד מה-Vault",
+        "secretPlaceholder": "לבחור משתנה",
+        "secretHelper": "מוצגים רק משתנים המשויכים לעמית הזה.",
+        "secretNone": "קודם צריך לשייך לעמית הזה סוד מה-Vault.",
+        "secretDetached": "{name} כבר לא משויך לעמית הזה, ולכן כל קריאה נדחית.",
+        "signatureHeader": "כותרת החתימה",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "קידומת החתימה",
+        "signaturePrefixHelper": "הטקסט שלפני החתימה, כמו sha256=. חתימות hex ו-base64 שתיהן עובדות.",
+        "tokenField": "שדה הטוקן",
+        "tokenFieldHelper": "השדה בגוף ה-JSON או הטופס שנושא את הטוקן.",
+        "deliveryHeader": "כותרת מזהה המשלוח",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "משלוח שנשלח פעמיים מפעיל הרצה אחת בלבד.",
+        "headerInvalid": "אותיות, ספרות, מקפים וקווים תחתונים בלבד.",
+        "conversationKey": "מפתח שיחה",
+        "conversationKeyHelper": "קריאות עם אותו מפתח ממשיכות שיחה אחת.",
+        "conversationKeyInvalid": "יש לקרוא לפחות '{field}' אחד מהמטען.",
+        "conversationKeyNeedsUpdate": "המנוע של העמית הזה ישן מדי לשמירת מפתח שיחה. צריך לעדכן אותו ואז לשמור שוב.",
+        "verificationNeedsUpdate": "המנוע של העמית הזה ישן מדי לאימות קריאות. צריך לעדכן אותו ואז לשמור שוב.",
+        "verificationUnreadableTitle": "כל קריאה נדחית",
+        "verificationUnreadable": "לא ניתן לקרוא את האימות של הטריגר הזה, ולכן אף קריאה לא מתחילה הרצה. יש לבחור מצב למטה ולשמור כדי להחליף אותו."
     },
     "triggerUrlField": {
         "label": "כתובת Webhook",
@@ -424,6 +539,7 @@
         "noSecret": "לטריגר הזה עדיין אין סוד, ולכן אין לו URL.",
         "getUrl": "לקבל URL",
         "helper": "כל מי שמחזיק את ה-URL הזה יכול להתחיל הרצה. יש להתייחס אליו כאל סוד. העתקה, תצוגה מקדימה בצ'אט או פתיחה בדפדפן לא מתחילות כלום.",
+        "verifiedHelper": "רק קריאות שעוברות את האימות למטה מתחילות הרצה. העתקה, תצוגה מקדימה בצ'אט או פתיחה בדפדפן לא מתחילות כלום.",
         "copy": "להעתיק את כתובת ה-webhook",
         "rotateConfirm": "להחליף את סוד ה-webhook?",
         "rotateDescription": "ה-URL הנוכחי מפסיק לעבוד מיד. צריך להדביק את החדש בכל מקום שממנו קוראים לטריגר הזה.",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "להריץ פקודה במקום, בלי מודל",
             "instructionInstead": "לכתוב הנחיה במקום",
-            "runsOn": "רץ על",
-            "workspaceMachine": "מכונת סביבת העבודה",
-            "linkedComputer": "{name} (מחשב מקושר)",
-            "unlinkedComputer": "מחשב שכבר לא מקושר",
             "onlineOnly": "רץ רק כשהמחשב הזה מחובר.",
             "command": "פקודה",
             "folder": "תיקייה",
@@ -525,7 +637,14 @@
         "loading": "טוען",
         "empty": "אין מודלים זמינים",
         "workspaceDefault": "ברירת המחדל של סביבת העבודה",
-        "coworkerDefault": "ברירת המחדל של העמית",
+        "smartRouting": "ניתוב חכם",
+        "smartRoutingLead": "שולח כל שיחה למודל המתאים",
+        "smartRoutingFallback": "חוזר אל {model} דרך {connection}",
+        "smartRoutingFallbackModel": "חוזר אל {model}",
+        "smartRoutingNoRoute": "קודם צריך להוסיף נתיב בספקי AI",
+        "pinned": "מוצמדים",
+        "pin": "הצמדת {model}",
+        "unpin": "ביטול הצמדה של {model}",
         "refused": "{model} · {reason}. אפשר לבחור מודל אחר למטה.",
         "refusedLocked": "{model} · {reason}. רק מנהל מערכת או מנהל של ה-Box הזה יכולים לבחור מודל אחר.",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "התחברו עם חשבון ה-xAI שלכם",
                 "nudge": "יש לכם SuperGrok?"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro או Ultra",
+                "hint": "התחברו עם חשבון Google שלכם",
+                "nudge": "יש לכם Google AI Pro?"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "מודלים של GPT",
             "google": "מודלים של Gemini",
             "openrouter": "כל המודלים",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro או Ultra"
         },
         "pitchHeading": "לפעול על התוכנית שאתה כבר משלם עליה",
         "connect": "להתחבר",
@@ -584,12 +709,27 @@
         "connected": "מחובר",
         "manage": "לנהל חיבורים"
     },
+    "coworkerRoutes": {
+        "title": "נתיבים",
+        "workspaceRoutes": "הנתיבים של סביבת העבודה",
+        "ownRoutes": "נתיבים משלו",
+        "followsReason": "אפשר להתאים אישית כדי לשנות את הנתיבים של העמית הזה",
+        "customize": "להתאים אישית",
+        "reset": "להשתמש בנתיבים של סביבת העבודה",
+        "editWorkspace": "לערוך את הנתיבים של סביבת העבודה",
+        "full": "עד {max} נתיבים"
+    },
     "runModelField": {
         "label": "מודל",
         "placeholder": "לבחור מודל",
         "coworkerDefault": "ברירת המחדל של העמית",
         "coworkerDefaultWithModel": "ברירת המחדל של העמית · {model}",
-        "current": "נוכחי"
+        "current": "נוכחי",
+        "smartRouting": "ניתוב חכם",
+        "smartRoutingHint": "בוחר נתיב בזמן השמירה",
+        "smartRoutingRoute": "ניתוב חכם ← {route} ({model})",
+        "smartRoutingOther": "ניתוב חכם ← כל דבר אחר ({model})",
+        "smartRoutingNoRoute": "קודם צריך להוסיף נתיב בספקי AI"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "יומנים",
             "description": "יומני פעילות והרצות"
         },
-        "setup": {
-            "label": "התקנה",
-            "description": "מה העמית הזה עושה בפעם הראשונה שמישהו מתקין אותו"
-        },
         "settings": {
             "label": "הגדרות",
             "description": "להגדיר את העמית הזה"
@@ -852,15 +988,17 @@
             "subscribeToResume": "אפשר להירשם למינוי, ו-{name} ימשיך בדיוק מאיפה שעצר.",
             "updatePaymentToResume": "אפשר לעדכן את אמצעי התשלום, ו-{name} ימשיך בדיוק מאיפה שעצר.",
             "updatePayment": "לעדכן תשלום",
-            "subscribe": "להירשם כדי לשחזר"
-        },
-        "sandboxArchived": {
-            "title": "{name} בארכיון יחד עם סביבת הניסוי שלך",
-            "requestReactivation": "אפשר לבקש הפעלה מחדש מהלוח, ו-{name} ימשיך בדיוק מאיפה שעצר."
+            "subscribe": "להירשם כדי לשחזר",
+            "backOn": "{name} חוזר עם סביבת העבודה שלך ב-{date}."
         },
         "restoring": {
             "title": "{name} בדרך חזרה",
             "description": "סביבת העבודה שלך משוחזרת. {name} יתעורר יחד איתה בעוד דקה או שתיים."
+        },
+        "switchedOff": {
+            "title": "{name} כבוי",
+            "nothingLost": "הוא לא פועל ולא עולה כלום. ה-SOUL, הזיכרונות, המיומנויות, השגרות והקבצים שלו נשמרים כולם.",
+            "switchOn": "הפעלה"
         },
         "slot": {
             "activateFailed": "לא הצלחנו להפעיל את העמית הזה",
@@ -938,19 +1076,22 @@
         "notSetUp": "העמית הזה עדיין לא הוגדר",
         "setUp": "להגדיר אותו"
     },
-    "agentPanelSetup": {
-        "unreachable": "לא הצלחנו להגיע למנוע של העמית הזה.",
-        "saveFailed": "השמירה נכשלה",
-        "intro": "עותק של הסוכן הזה מגיע לחשבון של מישהו אחר בלי פרטי גישה ובלי שום דבר מחובר. ההוראות האלה הן מה שהוא מריץ, בעצמו, בפעם הראשונה שהם פותחים אותו.",
-        "saved": "נשמר",
-        "saving": "שומר...",
-        "save": "לשמור"
-    },
     "agentPanelSettings": {
         "unreachable": "לא הצלחנו להגיע למנוע של העמית הזה.",
         "saveFailed": "השמירה נכשלה",
         "name": "שם",
         "inactive": "העמית הזה לא פעיל, ולכן אי אפשר לטעון או לשנות את ההגדרות שלו.",
+        "active": {
+            "onLabel": "פועל",
+            "offLabel": "כבוי",
+            "onHelper": "הוא עונה, מריץ את השגרות שלו ומגיב לטריגרים שלו.",
+            "offHelper": "הוא לא פועל ולא עולה כלום. הכול נשמר.",
+            "noFreeSlot": "אין מקום פנוי לעמית בתוכנית שלך: כבה עמית אחר או שדרג.",
+            "switchedOn": "{name} הופעל",
+            "switchedOff": "{name} כובה",
+            "switchOnFailed": "לא ניתן היה להפעיל את העמית הזה",
+            "switchOffFailed": "לא ניתן היה לכבות את העמית הזה"
+        },
         "soul": {
             "label": "נשמה (הנחיית מערכת)",
             "dialogTitle": "לערוך את הנחיית המערכת",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "ראשי תיבות",
+        "upload": "להעלות",
+        "replaceUpload": "להחליף",
+        "uploaded": "התמונה שלך"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "כל דבר אחר",
+        "routeWhy": "ניתוב חכם, בוודאות של {confidence}%, על סמך {boundary}",
+        "routeBoundary": {
+            "first-message": "ההודעה הראשונה",
+            "compaction": "ההודעה הראשונה אחרי סיכום",
+            "idle": "ההודעה הראשונה אחרי הפסקה"
+        },
+        "routeUnsure": "הניתוב החכם לא מצא התאמה ברורה: מודל הגיבוי",
+        "routeUnavailable": "הניתוב החכם לא הגיב: מודל הגיבוי",
         "empty": {
             "title": "עדיין אין הרצות",
             "description": "כל הרצה של העמית שלך מתועדת כאן, כדי שתוכל לבדוק שלב אחר שלב מה הוא עשה ולמה."
         },
         "tokens": "{total} טוקנים",
-        "tokensShort": "{total} טוק'",
+        "cacheWrite": "{total} נכתבו למטמון",
         "stepCount": "{count, plural, one {שלב אחד} two {שני שלבים} other {# שלבים}}",
         "step": "שלב {number}",
         "noSteps": "לא תועדו שלבים בהרצה הזו.",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "המשתמש מעדיף תשובות תמציתיות.",
             "kindPlaceholder": "סוג (לדוגמה העדפה)",
             "tagsPlaceholder": "תגיות, מופרדות,בפסיק",
-            "save": "לשמור זיכרון"
+            "save": "לשמור זיכרון",
+            "tooLong": "{count, number} / {max, number} תווים. יש לפצל את הטקסט הזה לכמה זיכרונות."
         },
         "empty": {
             "noMatches": "אין התאמות",
@@ -1176,7 +1333,6 @@
         "add": "להוסיף ללוח שלי"
     },
     "schedule": {
-        "once": "פעם אחת · {date}",
         "onceOn": "פעם אחת, {date}",
         "everyMinutes": "כל {count} דקות",
         "everyDay": "כל יום ב-{time}",
@@ -1220,5 +1376,73 @@
         "helper": "איך ה-Chief of Staff צריך לפנות אליך ולעבוד איתך. רק אתה רואה אותן, והוא פועל לפיהן בכל אחת מהשיחות שלך. עד {max, number} תווים.",
         "dialogTitle": "ההנחיות שלך ל-Chief of Staff",
         "placeholder": "אל תקרא לי אף פעם בשם הפרטי שלי. תשובות קצרות."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "שרשרת סביבת העבודה",
+        "ownChain": "שרשרת משלו",
+        "editWorkspace": "לערוך את שרשרת סביבת העבודה",
+        "path": {
+            "title": "כאשר {model} נגמר",
+            "main": "מודל ראשי",
+            "via": "דרך {source}",
+            "notReady": "{source} לא מוכן, מדלגים",
+            "noBackup": "אין גיבוי: ההרצה ממתינה לאיפוס המגבלה",
+            "credit": "קרדיט {brand}",
+            "creditNote": "מוצא אחרון, מוגדר לכל סביבת העבודה",
+            "customize": "להתאים אישית",
+            "reset": "להשתמש בשרשרת סביבת העבודה",
+            "add": "להוסיף גיבוי",
+            "full": "עד {max} גיבויים",
+            "noneLeft": "אין מודל אחר מוכן. צריך להוסיף מנוי או מפתח API קודם.",
+            "moveUp": "להזיז את {model} למעלה",
+            "moveDown": "להזיז את {model} למטה",
+            "remove": "להסיר את {model}"
+        }
+    },
+    "resetGeneral": {
+        "menu": "איפוס כללי…",
+        "title": "לאפס את כללי?",
+        "description": "מנקה את השיחה עבור כולם.",
+        "descriptionOwn": "מנקה את השיחה שלך.",
+        "goes": {
+            "title": "יימחק",
+            "messages": "{count, plural, one {הודעה #} two {# הודעות} other {# הודעות}}",
+            "messagesUnknown": "הודעות",
+            "context": "הקשר, {percent}%",
+            "contextUnknown": "הקשר"
+        },
+        "stays": {
+            "title": "יישאר",
+            "memory": "זיכרון",
+            "skills": "מיומנויות",
+            "files": "קבצים",
+            "routines": "שגרות",
+            "threads": "שיחות אחרות"
+        },
+        "confirm": "איפוס",
+        "cancel": "ביטול",
+        "done": "כללי אופס",
+        "formerTitle": "כללי, {date}"
+    },
+    "coworkerEmail": {
+        "title": "אימייל",
+        "open": "אימייל {address}, מי יכול לכתוב",
+        "addressLabel": "הכתובת של {name}",
+        "copy": "העתקת הכתובת",
+        "allowedLabel": "מורשים נוספים",
+        "allowedHelper": "חברי סביבת העבודה תמיד יכולים לכתוב.",
+        "addSender": "הוספת שולח",
+        "addPlaceholder": "name@company.com או @company.com",
+        "add": "הוספה",
+        "remove": "הסרת {sender}",
+        "senderError": {
+            "invalid": "יש להזין כתובת, או דומיין כמו @company.com",
+            "duplicate": "כבר ברשימה"
+        },
+        "unknownLabel": "כל השאר",
+        "unknown": {
+            "ask": "לשאול אותי קודם",
+            "ignore": "להתעלם"
+        }
     }
 }

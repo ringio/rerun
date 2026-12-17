@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeSupabase, type FakeSupabase } from '@/test/supabase-fake'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/capacity.service', () => ({ assertEngineEntitlement: vi.fn() }))
 vi.mock('@rerun/cloud/engines', () => ({ claimPoolEngine: vi.fn() }))
 vi.mock('@/lib/brain/request-seed', () => ({ requestCompanyBrainSeed: vi.fn() }))
@@ -33,8 +33,8 @@ describe('authenticateEngineToken', () => {
     })
 
     it('looks the engine up by its key and answers the workspace that claimed it', async () => {
-        enginePoolRow = { claimed_by_workspace_id: 7, workspace: { id: 7, is_sandbox: true } }
-        await expect(authenticateEngineToken('secret')).resolves.toEqual({ workspaceId: 7, isSandbox: true })
+        enginePoolRow = { claimed_by_workspace_id: 7, workspace: { id: 7 } }
+        await expect(authenticateEngineToken('secret')).resolves.toEqual({ workspaceId: 7 })
         expect(filtersOf('engine_pool')).toEqual([['engine_api_key', 'secret']])
     })
 
@@ -103,7 +103,7 @@ describe('the short memory of a machine', () => {
     })
 
     it('reads the workspace of an engine key once, and again once its machine is forgotten', async () => {
-        enginePoolRow = { claimed_by_workspace_id: 7, workspace: { id: 7, is_sandbox: false } }
+        enginePoolRow = { claimed_by_workspace_id: 7, workspace: { id: 7 } }
         await authenticateEngineToken('secret-memory')
         await authenticateEngineToken('secret-memory')
         expect(db.chainsOn('engine_pool')).toHaveLength(1)

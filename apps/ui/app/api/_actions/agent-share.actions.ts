@@ -8,6 +8,8 @@ import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { assertCanManageShare, shareManageableAgentIds } from '@/lib/agents/share-access'
 import { createAgentShare, planAgentShare, type AgentSharePlan } from '@/lib/agents/share-create'
 import { installAgentShare, type AgentShareInstallOutcome } from '@/lib/agents/share-install'
+import { readBoardAgents } from '@/app/api/_services/agent.service'
+import type { IsoAgent } from '@/lib/board/types'
 import { listWorkspaceShares, readAgentShare, revokeAgentShare, type WorkspaceShare } from '@/lib/agents/share-read'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
@@ -15,9 +17,8 @@ import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { AppError, failureOf, type ActionFailure } from '@/lib/i18n/action-error'
 import { requireFeatureContext } from '@/lib/workspace/features.server'
 
-// Unlike a template capture, none of this is gated on the sandbox: a share is a transfer to one
-// person behind an unguessable, revocable token, not a page anyone installs from. What replaces
-// that gate is the freeze (the snapshot cannot grow after it is sent), the redaction (the engine
+// A share is a transfer to one person behind an unguessable, revocable token, not a page anyone
+// installs from. What keeps it safe is the freeze (the snapshot cannot grow after it is sent), the redaction (the engine
 // strips every credential on the way out) and revocation (the object is deleted, not flagged).
 
 type ActionResult<T = unknown> = ({ ok: true } & T) | ActionFailure
@@ -87,7 +88,7 @@ const installInputSchema = z.object({
     position: z.object({ col: z.number().int(), row: z.number().int() }).optional(),
 })
 
-export type InstallSharedAgentResult = ({ ok: true } & AgentShareInstallOutcome) | ActionFailure
+export type InstallSharedAgentResult = ({ ok: true; agents: IsoAgent[] } & AgentShareInstallOutcome) | ActionFailure
 
 // The target space comes from the client but its workspace never does: assertSpaceAccess resolves
 // it from the session, so an id from somewhere else resolves to "Box not found".
@@ -109,7 +110,8 @@ export async function installSharedAgentAction(input: unknown): Promise<InstallS
             if (status !== 'active' && status !== 'trialing') throw new AppError(isManagedWorkspace(workspace) ? 'managedWorkspacePaused' : 'noActivePlan')
         }
 
-        return { ok: true, ...(await installAgentShare(supabase, token, { workspaceId: workspace_id, spaceId, actor, position })) }
+        const outcome = await installAgentShare(supabase, token, { workspaceId: workspace_id, spaceId, actor, position })
+        return { ok: true, ...outcome, agents: await readBoardAgents([outcome.agentId]) }
     } catch (err) {
         return failureOf(err, 'addSharedCoworkerFailed')
     }

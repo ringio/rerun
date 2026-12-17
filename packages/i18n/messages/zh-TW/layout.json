@@ -1,9 +1,6 @@
 {
     "loading": "載入中...",
-    "theme": "主題",
-    "language": "語言",
     "signIn": "登入",
-    "purchaseCancelled": "已取消購買",
     "help": {
         "label": "說明",
         "contactSupport": "聯絡客服"
@@ -16,7 +13,9 @@
         "shortcuts": "快捷鍵",
         "installApp": "安裝 App",
         "desktopApp": "下載桌面版 App",
-        "hireExpert": "聘請專家"
+        "hireExpert": "聘請專家",
+        "mobileApp": "下載行動版 App",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "重新啟動機器",
@@ -47,30 +46,15 @@
         "resize": "調整面板大小"
     },
     "paused": {
-        "title": "工作區已暫停。",
         "paymentFailed": "付款失敗，工作區已暫停。",
-        "saved": "您的同事及其資料都已保留。",
         "savedUntil": "您的同事及其資料會保留到 {date}。",
         "updatePayment": "更新付款方式",
-        "subscribe": "訂閱以恢復"
-    },
-    "sandboxArchived": {
-        "title": "沙盒閒置 30 天後已封存。",
-        "requested": "已申請重新啟用。",
-        "declined": "重新啟用的申請未獲核准。",
-        "declinedHint": "如果您認為這是誤判，請與我們聯絡。",
-        "savedUntil": "您的同事及其資料會保留到 {date}。",
-        "expired": "保留的資料已過期，重新啟用後會是一個空的沙盒。",
-        "requestedReason": "我們正在審核您的申請",
-        "request": "申請重新啟用"
+        "pausedUntil": "已暫停至 {date}。您的同事和他們的檔案會保留，在此之前不會扣款。"
     },
     "restoring": {
-        "title": "正在還原您的工作區…",
-        "waitingApproved": "重新啟用已核准，您排在第一位。",
         "waitingPaid": "已收到付款，您排在第一位。",
         "waitingHint": "幾分鐘內就會自動恢復。",
         "failed": "您的還原需要我們這邊檢查一下。",
-        "failedApproved": "我們已收到通知，正在手動恢復您的沙盒。",
         "failedPaid": "已收到付款。我們已收到通知，正在手動恢復您的工作區。",
         "steps": {
             "machine": "已分配機器",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "工作區",
+        "rename": "重新命名工作區",
         "summary": {
-            "sandbox": "專家沙盒",
             "seats": "{count, plural, other {# 個席次}}",
             "unlimitedSeats": "不限席次",
             "limits": "{agents} 位同事 · {seats}",
@@ -95,11 +79,11 @@
             "settings": "只有管理員可以變更工作區設定",
             "servers": "只有管理員可以管理伺服器",
             "billing": "只有管理員可以管理帳務",
-            "auditLog": "只有管理員可以檢視稽核記錄",
-            "webhooks": "只有管理員可以管理 Webhook"
+            "auditLog": "只有管理員可以檢視稽核記錄"
         },
         "needsPlan": "免費試用開始後即可使用",
         "apiKeys": "API 金鑰與 MCP",
+        "webhooks": "Webhook",
         "settings": "設定",
         "members": "成員",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "Vault 中有一個 App 已登出",
         "computers": "電腦",
-        "usage": "用量",
-        "auditLog": "稽核記錄",
         "servers": "伺服器",
-        "billing": "帳務",
         "inviteFriends": "邀請朋友",
         "freeMonth": "免費一個月",
         "newWorkspace": "新增工作區",
-        "templates": "範本",
-        "myTemplates": "我的範本",
-        "newTemplate": "新增範本",
-        "expert": "專家",
-        "sandbox": "沙盒",
-        "preparingSandbox": "正在準備沙盒…",
-        "publicProfile": "公開個人檔案",
         "admin": "管理",
         "adminPanel": "管理後台",
-        "notifications": "通知",
         "account": "帳號",
-        "signOut": "登出",
-        "webhooks": "Webhook"
+        "signOut": "登出"
     },
     "update": {
         "reload": "重新載入",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "控制中心",
         "description": "{named, select, yes {前往 AI 代理、設定或對話，或詢問 {name}。} other {前往 AI 代理、設定或對話，或詢問您的 Chief of Staff。}}",
+        "descriptionWithoutAssistant": "前往同事、設定或對話。",
         "back": "返回",
         "askRerun": "{named, select, yes {詢問 {name}} other {詢問您的 Chief of Staff}}",
         "quotedQuery": "「{query}」",
@@ -214,13 +187,13 @@
             "billing": "帳務",
             "ai_providers": "AI 供應商",
             "api_keys": "API 金鑰與 MCP",
+            "webhooks": "Webhook",
             "company_brain": "公司 Brain",
             "shared_files": "共用檔案",
             "account": "帳號",
             "notifications": "通知",
             "shortcuts": "鍵盤快捷鍵",
-            "whats_new": "最新消息",
-            "webhooks": "Webhook"
+            "whats_new": "最新消息"
         },
         "sources": {
             "all": "全部",
@@ -264,6 +237,7 @@
         },
         "addStorage": "新增 {gb} GB · {price}/月",
         "dismiss": "關閉磁碟提醒",
+        "seeWhat": "查看佔用內容",
         "cleaned": "機器已自行清空 {size} GB 快取。"
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "更大的機器",
         "noUpgrade": "請工作區管理員換一台更大的機器。"
+    },
+    "machineRecap": {
+        "summary": "<strong>機器累計飽和 {duration}</strong><extra>（近 24 小時）{count, plural, =0 {} other { · # 個工作失敗}}</extra>",
+        "action": "切換到{size}",
+        "dismiss": "關閉"
+    },
+    "mobileApp": {
+        "title": "下載行動版 App",
+        "description": "您的同事，就在手機上",
+        "scan": "用手機相機掃描",
+        "qrLabel": "下載行動版 App 的 QR 碼",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "下載行動版 App",
+        "cornerTitle": "下載 App",
+        "scanShort": "用手機掃描",
+        "action": "下載 App",
+        "dismiss": "以後再說"
+    },
+    "discordCard": {
+        "title": "在 Discord 上加入我們",
+        "description": "{brand} 社群",
+        "join": "加入",
+        "dismiss": "以後再說"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "簡短影片，幫你更善用同事。",
+        "openOnSite": "開啟 Academy",
+        "play": "播放 {title}",
+        "meta": "{topic} · {duration}",
+        "next": "接下來",
+        "readGuide": "閱讀指南",
+        "empty": "目前還沒有影片。",
+        "loadFailed": "無法載入 Academy。"
+    },
+    "settings": {
+        "title": "設定",
+        "description": "您的工作區和帳號，集中在同一處。",
+        "scopes": {
+            "workspace": "工作區",
+            "account": "我的帳號"
+        },
+        "entries": {
+            "general": {
+                "label": "一般",
+                "description": "名稱、標誌、語言和時區。"
+            },
+            "members": {
+                "label": "成員",
+                "description": "工作區裡有誰，以及他們的角色。"
+            },
+            "billing": {
+                "label": "帳務",
+                "description": "方案、點數和發票。"
+            },
+            "usage": {
+                "label": "用量",
+                "description": "同事每天的花費。"
+            },
+            "storage": {
+                "label": "儲存空間",
+                "description": "佔用機器磁碟的內容。"
+            },
+            "developers": {
+                "label": "API 與 MCP",
+                "description": "API 金鑰、MCP 和 Webhook。"
+            },
+            "apiKeys": {
+                "label": "API 金鑰",
+                "title": "API 金鑰與 MCP",
+                "description": "供您的工具使用的金鑰和 MCP 伺服器。"
+            },
+            "webhooks": {
+                "label": "Webhook",
+                "title": "Webhook",
+                "description": "傳送到您自有端點的事件。"
+            },
+            "auditLog": {
+                "label": "稽核記錄",
+                "description": "誰在何時變更了什麼。"
+            },
+            "profile": {
+                "label": "個人資料",
+                "description": "您的照片、名稱和登入方式。"
+            },
+            "security": {
+                "label": "安全性",
+                "description": "兩步驟驗證、密碼金鑰和工作階段。"
+            },
+            "emails": {
+                "label": "電子郵件",
+                "description": "選擇您要接收哪些帳號電子郵件。"
+            },
+            "notifications": {
+                "label": "通知",
+                "description": "哪些內容會送達您，以及送到哪裡。"
+            },
+            "coworkerNotifications": {
+                "label": "同事",
+                "title": "同事通知",
+                "description": "哪些事值得打擾您。變更會自動儲存。"
+            },
+            "alerts": {
+                "label": "提醒",
+                "title": "執行提醒",
+                "description": "執行失敗或核准堆積時通知您。"
+            },
+            "preferences": {
+                "label": "偏好設定",
+                "description": "語言、主題和文字大小。"
+            }
+        },
+        "signOut": "登出",
+        "dangerZone": "危險區域",
+        "sections": {
+            "signIn": "登入方式",
+            "display": "顯示",
+            "desktop": "桌面應用程式"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "正在進行夜間備份",
+            "description": "備份資料時，你的同事正在休眠。"
+        },
+        "updating": {
+            "title": "正在更新你的機器",
+            "description": "你的同事將取得最新引擎。"
+        },
+        "restarting": {
+            "title": "正在重新啟動你的機器",
+            "description": "你的同事稍後就會醒來。"
+        },
+        "archived": {
+            "title": "你的機器已封存",
+            "description": "你的同事和他們的資料都安全保存。重新啟用即可喚醒他們。"
+        },
+        "restoring": {
+            "title": "正在重新啟用你的機器",
+            "description": "資料恢復後，你的同事就會醒來。"
+        },
+        "back": {
+            "title": "你的機器已恢復",
+            "description": "你的同事已重新醒來。"
+        },
+        "eta": "約 {minutes, plural, other {# 分鐘}}後恢復",
+        "etaSoon": "稍後恢復",
+        "etaUnknown": "幾分鐘內恢復",
+        "reactivate": "重新啟用",
+        "tile": {
+            "backup": "備份期間休眠",
+            "updating": "更新期間休眠",
+            "restarting": "重新啟動後正在醒來",
+            "archived": "隨機器一起封存",
+            "restoring": "正在醒來"
+        },
+        "modelWaiting": "正在等待機器",
+        "composer": "機器恢復後，你就可以傳送訊息了。"
     }
 }

@@ -1,5 +1,6 @@
 import { actorFromContext, callableEngineAgentIds, type UserActor } from '@/app/api/_auth/access'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
+import { approverOnlyRefusal, refusedForApprover, startPastDepartedApprover } from '@/app/api/_services/approver.service'
 import { claimWaitingSession, getExistingSession, recordMessageSent, resolveAgentTarget, updateSessionStatus } from '@/app/api/_services/chat.service'
 import { readSessionTranscript } from '@/app/api/_services/conversation.service'
 import { messageAuthorOf } from '@/app/api/_services/me.service'
@@ -11,6 +12,7 @@ import { turnRulesFor } from '@/lib/workspace/features.server'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { ENGINE_SESSION_NOT_FOUND, findPendingHitl, needsHuman, sessionStatusSchema, type ConversationReply, type ConversationReplyResult, type MessageAuthor, type SessionStatus } from '@rerun/contracts'
+import { discardBody } from '@/lib/net/discard-body'
 
 const alreadyAnswered = () => new ApiError(409, refusal('requestAlreadyAnswered'))
 
@@ -50,20 +52,24 @@ export async function replyAs(actor: UserActor, author: MessageAuthor, sessionId
     const giveBack = async () => {
         if (waitingAs) await updateSessionStatus(session.sessionId, waitingAs)
     }
-    const response = await startChat(target.conn, target.engineAgentId, { sessionId: session.engineSessionId, message: text, author, callableAgentIds, ...(privateSetup ? { privateSetup } : {}) }, QUEUED_RETRY_DELAYS_MS).catch(async error => {
+    const engineSessionId = session.engineSessionId
+    const send = () => startChat(target.conn, target.engineAgentId, { sessionId: engineSessionId, message: text, author, callableAgentIds, ...(privateSetup ? { privateSetup } : {}) }, QUEUED_RETRY_DELAYS_MS)
+    const response = await startPastDepartedApprover(target.conn, target.engineAgentId, send).catch(async error => {
         await giveBack()
         throw error
     })
     if (!response.ok) {
+        const stillRefused = await refusedForApprover(response)
         const archived = await refusedAsArchived(response)
         const body = await response.text().catch(() => '')
         await giveBack()
         if (archived) throw new ApiError(409, refusal('conversationArchived'))
+        if (stillRefused) throw new ApiError(403, await approverOnlyRefusal(stillRefused))
         if (response.status === 409) throw toolCallId ? alreadyAnswered() : new ApiError(409, refusal('coworkerStillWorking'))
         if (response.status === 404 && body.includes(ENGINE_SESSION_NOT_FOUND)) throw new ApiError(404, refusal('conversationNotFound'))
         throw new ApiError(502, refusal('boxDidNotAnswer'))
     }
-    void response.body?.cancel().catch(() => {})
+    discardBody(response)
 
     await recordMessageSent(session.sessionId, actor, text)
     return { runId: response.headers.get('x-run-id') }

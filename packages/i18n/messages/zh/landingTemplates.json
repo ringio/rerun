@@ -1,19 +1,15 @@
 {
     "price": {
-        "free": "免费",
-        "monthly": "{amount}/月",
-        "useForFree": "免费使用",
-        "hire": "{count, plural, other {雇用这 # 位同事 · {price}}}",
-        "hireCard": "雇用 · {price}"
+        "useForFree": "免费使用"
     },
     "categories": {
         "agencies": "代理机构",
-        "ecommerce": "电子商务",
+        "ecommerce": "电商",
         "saas": "SaaS",
         "sales": "销售",
         "recruiting": "招聘",
         "real-estate": "房地产",
-        "legal": "法律与合规",
+        "legal": "法务与合规",
         "creators": "创作者",
         "productivity": "效率",
         "other": "其他"

@@ -1,4 +1,6 @@
 import type { AddonKey } from '@rerun/contracts'
+import type { LinkupLinkCode } from './linkup/client'
+import type { ConnectAllowance } from './slots'
 
 // Paid apps follow the workspace the way a Shopify app follows its store: frozen while the box is
 // archived, uninstalled once the box is gone for good.
@@ -12,6 +14,17 @@ export type AppSlug = (typeof APP_SLUGS)[number]
 
 export const APP_ADDON_KEYS: Record<AppSlug, AddonKey> = { linkedin: 'linkedin_slot', whatsapp: 'whatsapp_slot', slack: 'slack_slot' }
 
+// The paid apps an organization may hand its client workspaces. It gives each one a number of slots
+// (accounts, or coworkers in the client's Slack) from its console, held in `workspace_apps.slots` and
+// billed to the organization.
+export const ORGANIZATION_APP_SLUGS = ['whatsapp', 'linkedin', 'slack'] as const satisfies readonly AppSlug[]
+
+export type OrganizationAppSlug = (typeof ORGANIZATION_APP_SLUGS)[number]
+
+export function isOrganizationAppSlug(slug: AppSlug): slug is OrganizationAppSlug {
+    return (ORGANIZATION_APP_SLUGS as readonly AppSlug[]).includes(slug)
+}
+
 export function isAppSlug(value: string | null | undefined): value is AppSlug {
     return !!value && (APP_SLUGS as readonly string[]).includes(value)
 }
@@ -20,6 +33,8 @@ export function isAppSlug(value: string | null | undefined): value is AppSlug {
 // `slots_session` is the session to settle without waiting for the webhook.
 export const PAID_APP_PARAM = 'app'
 export const SLOTS_CHECKOUT_PARAM = 'slots_session'
+// How long the "Add to Slack" link a coworker is given still lets it in.
+export const SLACK_ALLOW_LINK_TTL_MS = 60 * 60_000
 // Back from Slack's allow page: how it went, and for which coworker.
 export const SLACK_RESULT_PARAM = 'slack_result'
 export const SLACK_COWORKER_PARAM = 'slack_coworker'
@@ -44,3 +59,50 @@ export const APP_CONNECTION_COLUMNS = [
     'last_event_at',
     'created_at',
 ] as const
+
+export type AppConnectionView = {
+    id: string
+    label: string | null
+    status: AppConnectionStatus
+    pauseReason: string | null
+    pausedUntil: string | null
+    createdAt: string
+    agents: { id: string; name: string }[]
+}
+
+export type AppsOverview = {
+    slug: AppSlug
+    name: string
+    stripeSlots: number
+    heldSlots: number
+    slotPriceCents: number
+    // The plan a slot is billed on top of, over the same interval: a trial names both prices.
+    planPriceCents: number
+    interval: 'monthly' | 'yearly'
+    workspaceTrialing: boolean
+    subscribed: boolean
+    // A lifetime workspace with no slots subscription yet: its next slot is bought through Checkout,
+    // with `slotsCheckoutTrialDays` free when it is its first one.
+    slotsCheckout: boolean
+    slotsCheckoutTrialDays: number
+    // Lifetime: slots are given back from the app, and every one ends with the period once the last
+    // is given back.
+    lifetime: boolean
+    // The accounts are given by the organization that runs the workspace: no price, nothing to buy.
+    managed: boolean
+    slotsEndAt: string | null
+    paused: boolean
+    subscriberTrialEndsAt: string | null
+    allowance: ConnectAllowance
+    // The accounts a paid slot holds: the subscriber trial's and the ones paused for want of a slot
+    // are not on the bill, so they do not hold the billing dialog's "−" back.
+    slotsInUse: number
+    canRemoveSlot: boolean
+    connections: AppConnectionView[]
+}
+
+export type ConnectOutcome =
+    | { status: 'connected'; connectionId: string; label: string | null; trialEndsAt: string | null }
+    | { status: 'checkpoint'; connectionId: string; checkpointType: string; sentTo: string | null; link: LinkupLinkCode | null }
+
+export type AgentAppAccount = { connectionId: string; label: string | null; status: string; wakeOnEvents: string[] }

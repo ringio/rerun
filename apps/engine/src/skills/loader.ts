@@ -1,10 +1,11 @@
 import { cp, readFile, readdir, mkdir, rename, writeFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { join, posix, relative, resolve, sep } from 'node:path'
+import { engineSlug } from '@rerun/contracts'
 import matter from 'gray-matter'
 import { parseFrontmatter } from './frontmatter.js'
 import { agentDir, pathSegment, skillsDir } from '../config/paths.js'
-import { newId, slugify } from '../lib/ids.js'
+import { newId } from '../lib/ids.js'
 import { resolveWithinReal } from '../tools/sandbox.js'
 
 export type Skill = {
@@ -102,7 +103,7 @@ export async function listShelfSkillSummaries(shelf: SkillShelf): Promise<SkillS
 // disk. A failure anywhere leaves the existing skill exactly as it was. Files already in the
 // folder and not supplied here are carried over.
 export async function writeShelfSkillFolder(shelf: SkillShelf, input: SkillFolderInput): Promise<Skill> {
-    const slug = input.slug ?? slugify(input.name)
+    const slug = input.slug ?? engineSlug(input.name)
     const target = shelfSkillDir(shelf, slug)
     const staging = resolve(shelf.staging, newId())
 
@@ -133,16 +134,21 @@ export function shelfSkillExists(shelf: SkillShelf, slug: string): boolean {
     return existsSync(shelfSkillFile(shelf, slug))
 }
 
+// A name in a script engineSlug drops (Chinese, Japanese, Cyrillic, emoji) still needs a folder. One
+// made of punctuation alone comes back empty and the caller decides: a coworker refuses it, the Brain
+// draws a slug. Edits rewrite a skill from its name, so such a name first finds the folder a skill of
+// that name already has.
+export async function skillSlugFor(shelf: SkillShelf, name: string, proposed?: string | null): Promise<string> {
+    const derived = engineSlug(name)
+    if (derived || !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name)) return derived
+    const named = (await listShelfSkillSummaries(shelf)).find(skill => skill.name === name)
+    if (named) return named.slug
+    const fallback = engineSlug(proposed ?? '')
+    return fallback && !shelfSkillExists(shelf, fallback) ? fallback : `skill-${newId().slice(0, 8)}`
+}
+
 export async function deleteShelfSkill(shelf: SkillShelf, slug: string): Promise<void> {
     await rm(shelfSkillDir(shelf, slug), { recursive: true, force: true })
-}
-
-export function resolveSkillFile(agentId: string, slug: string, path: string): Promise<string> {
-    return resolveShelfSkillFile(agentSkillShelf(agentId), slug, path)
-}
-
-export function listSkillFiles(agentId: string, slug: string): Promise<string[]> {
-    return listShelfSkillFiles(agentSkillShelf(agentId), slug)
 }
 
 export function listSkills(agentId: string): Promise<Skill[]> {
@@ -170,7 +176,7 @@ export function readSkill(agentId: string, slug: string): Promise<Skill> {
 
 export async function writeSkill(agentId: string, name: string, description: string, body: string): Promise<Skill> {
     const shelf = agentSkillShelf(agentId)
-    const slug = slugify(name)
+    const slug = await skillSlugFor(shelf, name)
     await mkdir(shelfSkillDir(shelf, slug), { recursive: true })
     const front = matter.stringify(`\n${body.trim()}\n`, { name, description })
     await writeFile(shelfSkillFile(shelf, slug), front, 'utf8')
@@ -181,19 +187,26 @@ export function writeSkillFolder(agentId: string, input: SkillFolderInput): Prom
     return writeShelfSkillFolder(agentSkillShelf(agentId), input)
 }
 
-export async function writeSkillFile(agentId: string, slug: string, path: string, content: string): Promise<void> {
-    const shelf = agentSkillShelf(agentId)
+export async function writeShelfSkillFile(shelf: SkillShelf, slug: string, path: string, content: string): Promise<void> {
     const target = await resolveWithinReal(shelfSkillDir(shelf, slug), path)
     if (target === shelfSkillFile(shelf, slug)) throw new Error('Use the skill body to change SKILL.md')
     await mkdir(resolve(target, '..'), { recursive: true })
     await writeFile(target, content, 'utf8')
 }
 
-export async function deleteSkillFile(agentId: string, slug: string, path: string): Promise<void> {
-    const shelf = agentSkillShelf(agentId)
+export async function deleteShelfSkillFile(shelf: SkillShelf, slug: string, path: string): Promise<void> {
     const target = await resolveWithinReal(shelfSkillDir(shelf, slug), path, { followLast: false })
     if (target === shelfSkillFile(shelf, slug)) throw new Error('Delete the whole skill instead of its SKILL.md')
+    if (target === shelfSkillDir(shelf, slug)) throw new Error('Name a file bundled with the skill, not the skill itself')
     await rm(target, { recursive: true, force: true })
+}
+
+export function writeSkillFile(agentId: string, slug: string, path: string, content: string): Promise<void> {
+    return writeShelfSkillFile(agentSkillShelf(agentId), slug, path, content)
+}
+
+export function deleteSkillFile(agentId: string, slug: string, path: string): Promise<void> {
+    return deleteShelfSkillFile(agentSkillShelf(agentId), slug, path)
 }
 
 export function skillExists(agentId: string, slug: string): boolean {

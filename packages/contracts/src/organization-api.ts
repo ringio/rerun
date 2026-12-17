@@ -1,303 +1,80 @@
 import { z } from 'zod'
 
 import type { HubMethod } from './hub-endpoint.js'
-import { CREDITS_PER_USD } from './credits.js'
 import { WEBHOOK_MAX_ENDPOINTS } from './webhooks.js'
-import { organizationModelsSchema, updateOrganizationModelsSchema } from './organization-models.js'
-import { workspaceSettingsSchema } from './workspace-features.js'
+import { COWORKER_IMAGE_LIMIT, organizationCoworkerImageSchema } from './organization-images.js'
+import { organizationModelsSchema, updateOrganizationModelsSchema, updateWorkspaceModelsSchema, workspaceModelsSchema } from './organization-models.js'
+import { workspaceSettingsInputSchema, workspaceSettingsSchema } from './workspace-features.js'
+
+import { captureOrganizationTemplateSchema, confirmation, createOrganizationTemplateSchema, creditChangeSchema, creditMovementSchema, emailSchema, imageUploadSchema, installedOrganizationTemplatesSchema, installOrganizationTemplatesSchema, operation, organizationTemplateSchema, organizationUsageSchema, organizationViewSchema, organizationWebhookSchema, pageQuery, teamInvitationSchema, teamMemberSchema, teamRoleSchema, toolArgumentsSchema, toolResultSchema, updateOrganizationBrandSchema, updateOrganizationTemplateSchema, templatePath, workspacePath, workspaceToolSchema, workspaceUsageSchema } from './organization-api-schemas.js'
+import { domainOperations } from './organization-api-domains.js'
+import { workspaceOperations } from './organization-api-workspaces.js'
 
 // The API of an organization: what an agency runs from its own code (a script, Zapier, its backend) or
 // from an AI agent, on its clients' workspaces. Every operation is declared once here, and the hub
 // serves it twice from that declaration: as a REST route under ORGANIZATION_API_BASE and as a tool of
 // the organization's MCP server, both answering through the same handler.
 
-export const ORGANIZATION_API_BASE = '/api/organization/v1'
+export {
+    ORGANIZATION_API_BASE,
+    ORGANIZATION_MCP_PATH,
+    ORGANIZATION_API_KEY_PREFIX,
+    ORGANIZATION_API_ACCESS,
+    ORGANIZATION_API_ERROR_CODES,
+    organizationApiErrorSchema,
+    organizationWorkspaceIdSchema,
+    externalIdSchema,
+    organizationBrandSchema,
+    organizationViewSchema,
+    updateOrganizationBrandSchema,
+    WORKSPACE_SETUP_STATES,
+    workspaceSetupSchema,
+    organizationWorkspaceSchema,
+    newWorkspaceMemberSchema,
+    newBoxSchema,
+    newCoworkerSchema,
+    ORGANIZATION_TEMPLATE_REACHES,
+    organizationTemplateReachSchema,
+    organizationTemplateSchema,
+    templateNameSchema,
+    templateDescriptionSchema,
+    createOrganizationTemplateSchema,
+    captureOrganizationTemplateSchema,
+    updateOrganizationTemplateSchema,
+    templateToInstallSchema,
+    installOrganizationTemplatesSchema,
+    installedOrganizationTemplatesSchema,
+    createOrganizationWorkspaceSchema,
+    createdOrganizationWorkspaceSchema,
+    updateOrganizationWorkspaceSchema,
+    workspaceListQuerySchema,
+    teamMemberSchema,
+    teamInvitationSchema,
+    creditMovementSchema,
+    workspaceUsageSchema,
+    organizationUsageSchema,
+    boxSummarySchema,
+    BOX_ACCESS_LEVELS,
+    workspaceToolSchema,
+    organizationWebhookSchema,
+} from './organization-api-schemas.js'
+export type {
+    OrganizationApiAccess,
+    OrganizationApiErrorCode,
+    OrganizationApiError,
+    OrganizationView,
+    WorkspaceSetup,
+    OrganizationWorkspace,
+    OrganizationRegion,
+    OrganizationTemplateReachKind,
+    OrganizationTemplateReach,
+    OrganizationTemplate,
+    CreateOrganizationTemplateInput,
+    CreateOrganizationWorkspaceInput,
+} from './organization-api-schemas.js'
 
-export const ORGANIZATION_MCP_PATH = '/api/mcp/organization'
-
-// Told apart from a workspace key (`rk_`) at a glance, in a log or a leak report.
-export const ORGANIZATION_API_KEY_PREFIX = 'rko_'
-
-// A read key lists and reads; a write key also changes. The console creates both.
-export const ORGANIZATION_API_ACCESS = ['read', 'write'] as const
-export type OrganizationApiAccess = (typeof ORGANIZATION_API_ACCESS)[number]
-
-export const ORGANIZATION_API_ERROR_CODES = [
-    'unauthorized',
-    'forbidden',
-    'not_found',
-    'method_not_allowed',
-    'invalid_request',
-    'read_only_key',
-    'organization_suspended',
-    'workspace_limit_reached',
-    'rate_limited',
-    'conflict',
-    'refused',
-    'internal',
-] as const
-export type OrganizationApiErrorCode = (typeof ORGANIZATION_API_ERROR_CODES)[number]
-
-// The body of every failure. `reason` is the hub's own code for a refusal (`seatLimit`,
-// `alreadyMember`…), stable enough to branch on; `message` is English, meant for a person.
-export const organizationApiErrorSchema = z.object({
-    error: z.object({
-        code: z.enum(ORGANIZATION_API_ERROR_CODES),
-        message: z.string(),
-        reason: z.string().optional(),
-        issues: z.array(z.unknown()).optional(),
-    }),
-})
-export type OrganizationApiError = z.infer<typeof organizationApiErrorSchema>
-
-// Booleans and numbers reach a REST route as query strings and an MCP tool as JSON: both read.
-const queryBoolean = () => z.preprocess(value => (value === 'true' ? true : value === 'false' ? false : value), z.boolean())
-const confirmation = z.preprocess(value => (value === 'true' ? true : value), z.literal(true)).describe('Must be true: the change cannot be undone.')
-
-export const organizationWorkspaceIdSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)
-
-// The partner's own id for a client, unique within the organization: a second creation with the same
-// one answers the workspace already made instead of a new one.
-export const externalIdSchema = z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .regex(/^[^\p{C}]+$/u, 'No control characters')
-
-const emailSchema = z.string().trim().toLowerCase().max(320).email()
-const workspaceRoleSchema = z.enum(['admin', 'member'])
-const boxScopeSchema = z.enum(['all', 'assigned']).describe('`all`: every Box open to the workspace; `assigned`: only the Boxes the member is given.')
-const teamRoleSchema = z.enum(['owner', 'admin'])
-const creditsSchema = z.number().int().min(1).max(10_000_000).describe(`Whole credits: ${CREDITS_PER_USD} credits = $1.`)
-const requestIdSchema = z.guid().describe('Drawn once per intent and sent again on every retry of it: the same id never moves credit twice.')
-
-const pageQuery = z.object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
-    cursor: z.string().max(200).optional().describe('The `nextCursor` of the previous page.'),
-})
-
-function pageOf<T extends z.ZodType>(item: T) {
-    return z.object({ data: z.array(item), nextCursor: z.string().nullable() })
-}
-
-const workspacePath = { workspaceId: organizationWorkspaceIdSchema }
-
-export const organizationBrandSchema = z.object({
-    name: z.string(),
-    color: z.string().nullable(),
-    iconUrl: z.string().nullable(),
-    supportEmail: z.string().nullable(),
-    docsUrl: z.string().nullable(),
-    termsUrl: z.string().nullable(),
-    privacyUrl: z.string().nullable(),
-    billingUrl: z.string().nullable(),
-})
-
-export const organizationViewSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    slug: z.string(),
-    status: z.enum(['active', 'suspended']),
-    brand: organizationBrandSchema,
-    // `max` is the quantity paid for: creating past it answers `workspace_limit_reached`.
-    workspaces: z.object({ used: z.number().int(), max: z.number().int() }),
-    credit: z.object({ balanceMicros: z.number().int() }),
-})
-export type OrganizationView = z.infer<typeof organizationViewSchema>
-
-const httpsUrl = z.string().trim().max(500).url().startsWith('https://')
-
-export const updateOrganizationBrandSchema = z
-    .object({
-        name: z.string().trim().min(1).max(40),
-        color: z
-            .string()
-            .regex(/^#[0-9a-fA-F]{6}$/)
-            .nullable(),
-        supportEmail: emailSchema.nullable(),
-        docsUrl: httpsUrl.nullable(),
-        termsUrl: httpsUrl.nullable(),
-        privacyUrl: httpsUrl.nullable(),
-        billingUrl: httpsUrl.nullable(),
-    })
-    .partial()
-    .refine(input => Object.keys(input).length > 0, { message: 'Send at least one field' })
-
-export const WORKSPACE_SETUP_STATES = ['pending', 'running', 'ready', 'failed'] as const
-
-// Where the provisioning of a workspace created with Boxes or coworkers stands, step by step.
-export const workspaceSetupSchema = z.object({
-    status: z.enum(WORKSPACE_SETUP_STATES),
-    steps: z.array(z.object({ name: z.string(), status: z.enum(WORKSPACE_SETUP_STATES), error: z.string().optional() })),
-    updatedAt: z.string(),
-})
-export type WorkspaceSetup = z.infer<typeof workspaceSetupSchema>
-
-export const organizationWorkspaceSchema = z.object({
-    id: z.number().int(),
-    name: z.string().nullable(),
-    externalId: z.string().nullable(),
-    locale: z.string(),
-    // `suspended`: cut off with the whole organization, not put away on its own.
-    status: z.enum(['active', 'archived', 'suspended']),
-    // `none` until a first Box claims a machine for it.
-    machine: z.enum(['none', 'running', 'archiving', 'archived', 'restoring', 'error']),
-    createdAt: z.string(),
-    lastActiveAt: z.string().nullable(),
-    memberCount: z.number().int(),
-    coworkerCount: z.number().int(),
-    // Spent since its month began and what it can still spend, in millionths of a dollar.
-    credit: z.object({ usedMicros: z.number(), leftMicros: z.number(), given: z.boolean() }),
-    setup: workspaceSetupSchema.nullable(),
-})
-export type OrganizationWorkspace = z.infer<typeof organizationWorkspaceSchema>
-
-export const newWorkspaceMemberSchema = z.object({
-    email: emailSchema,
-    role: workspaceRoleSchema.default('member'),
-    boxScope: boxScopeSchema.default('all'),
-    notify: z
-        .boolean()
-        .default(true)
-        .describe('False: Rerun sends no email. The person joins by signing in with this address on your address, or with `inviteUrl`, which you pass on yourself.'),
-})
-
-const workspaceInvitationSchema = z.object({
-    id: z.string(),
-    email: z.string(),
-    role: workspaceRoleSchema,
-    boxScope: boxScopeSchema,
-    createdAt: z.string(),
-})
-
-const workspaceMemberSchema = z.object({
-    userId: z.string(),
-    email: z.string().nullable(),
-    name: z.string().nullable(),
-    role: workspaceRoleSchema,
-    boxScope: boxScopeSchema,
-})
-
-const invitedMemberSchema = z.object({ email: z.string(), inviteUrl: z.string().nullable() })
-
-export const newBoxSchema = z.object({ name: z.string().trim().min(1).max(60) })
-
-export const newCoworkerSchema = z
-    .looseObject({
-        name: z.string().trim().min(1).max(60),
-        box: z.string().trim().min(1).max(60).describe('The name of a Box of `boxes`, or of one the workspace already has.'),
-        soul: z.string().max(50_000).optional().describe('Who the coworker is: its system prompt.'),
-    })
-    .describe('Every other argument of the MCP tool create_agent is accepted too.')
-
-export const createOrganizationWorkspaceSchema = z.object({
-    name: z.string().trim().min(1).max(60),
-    locale: z.string().max(10).optional().describe('The language of the workspace, as a language code (`fr`, `es`, `zh-TW`…). Defaults to English.'),
-    externalId: externalIdSchema.optional(),
-    credits: creditsSchema.optional().describe('Credit moved from the organization to the new workspace.'),
-    members: z.array(newWorkspaceMemberSchema).max(50).default([]),
-    boxes: z.array(newBoxSchema).max(20).default([]).describe('Created once the machine of the workspace is up: follow `setup`.'),
-    coworkers: z.array(newCoworkerSchema).max(50).default([]).describe('Created in their Box once the Boxes are up: follow `setup`.'),
-})
-export type CreateOrganizationWorkspaceInput = z.infer<typeof createOrganizationWorkspaceSchema>
-
-export const createdOrganizationWorkspaceSchema = z.object({
-    workspace: organizationWorkspaceSchema,
-    members: z.array(invitedMemberSchema),
-    // True when `externalId` named a workspace made before: nothing was created.
-    replayed: z.boolean(),
-    // False when the starting credit could not move: give it again with allocateCredit.
-    creditMoved: z.boolean(),
-})
-
-export const updateOrganizationWorkspaceSchema = z
-    .object({
-        name: z.string().trim().min(1).max(60),
-        locale: z.string().max(10),
-        externalId: externalIdSchema.nullable(),
-    })
-    .partial()
-    .refine(input => Object.keys(input).length > 0, { message: 'Send at least one field' })
-
-export const workspaceListQuerySchema = pageQuery.extend({
-    externalId: externalIdSchema.optional(),
-    status: z.enum(['active', 'archived', 'suspended']).optional(),
-})
-
-export const teamMemberSchema = z.object({ userId: z.string(), email: z.string().nullable(), name: z.string().nullable(), role: teamRoleSchema })
-export const teamInvitationSchema = z.object({ id: z.string(), email: z.string(), role: teamRoleSchema, createdAt: z.string(), expiresAt: z.string() })
-
-export const creditMovementSchema = z.object({
-    id: z.string(),
-    kind: z.enum(['purchase', 'adjustment', 'allocation', 'take_back']),
-    micros: z.number(),
-    balanceAfterMicros: z.number(),
-    workspaceId: z.number().int().nullable(),
-    createdAt: z.string(),
-})
-
-const creditChangeSchema = z.object({ credits: creditsSchema, requestId: requestIdSchema })
-
-export const workspaceUsageSchema = z.object({
-    period: z.object({ start: z.string(), end: z.string() }),
-    days: z.array(z.object({ day: z.string(), aiMicros: z.number(), dataMicros: z.number() })),
-    bySource: z.array(z.object({ kind: z.enum(['ai', 'data']), source: z.string(), micros: z.number(), calls: z.number() })),
-    byCoworker: z.array(z.object({ coworker: z.object({ id: z.string(), name: z.string() }).nullable(), aiMicros: z.number(), dataMicros: z.number() })),
-})
-
-export const organizationUsageSchema = z.object({
-    workspaces: z.array(z.object({ workspaceId: z.number().int(), name: z.string().nullable(), usedMicros: z.number(), leftMicros: z.number(), spentPerDayMicros: z.number() })),
-})
-
-export const boxSummarySchema = z.object({ id: z.string(), name: z.string(), coworkerCount: z.number().int(), createdAt: z.string().nullable() })
-
-export const BOX_ACCESS_LEVELS = ['none', 'use', 'manage'] as const
-
-// What the account tools answer: the same objects as the MCP server of a workspace, documented with
-// each tool there.
-const toolResultSchema = z.looseObject({})
-const toolArgumentsSchema = z.looseObject({}).describe('The arguments of the tool, as its inputSchema lists them.')
-
-export const workspaceToolSchema = z.object({ name: z.string(), description: z.string(), access: z.enum(ORGANIZATION_API_ACCESS), inputSchema: z.looseObject({}) })
-
-export const organizationWebhookSchema = z.object({ id: z.string(), name: z.string(), url: z.string(), events: z.array(z.string()), enabled: z.boolean(), createdAt: z.string() })
-
-const coworkerPath = { ...workspacePath, coworkerId: z.guid() }
-const boxPath = { ...workspacePath, boxId: z.guid() }
-const memberPath = { ...workspacePath, userId: z.guid() }
-const invitationPath = { ...workspacePath, invitationId: z.guid() }
-
-type OperationInput = {
-    method: HubMethod
-    // Under ORGANIZATION_API_BASE, parameters in braces, each declared in `params`.
-    path: `/${string}`
-    access: OrganizationApiAccess
-    // The tool's description and the OpenAPI summary (its first sentence): the only documentation an
-    // AI agent reads, so what is surprising belongs here.
-    description: string
-    params?: z.ZodRawShape
-    query?: z.ZodObject
-    body?: z.ZodType
-    response: z.ZodType | 'none'
-    status?: number
-    // Only an owner of the organization may: the team, the brand.
-    ownerOnly?: true
-    // Runs this account tool in the workspace, its arguments the body: the same code as the workspace's
-    // own MCP server, acting as the organization's team.
-    accountTool?: string
-}
-
-// Also a HubEndpoint, so the hub checks what a route answers against it as it does for the app.
-function operation<const O extends OperationInput>(input: O) {
-    const { path, status, ...rest } = input
-    return {
-        ...rest,
-        route: path as O['path'],
-        path: `${ORGANIZATION_API_BASE}${path}` as `${typeof ORGANIZATION_API_BASE}${O['path']}`,
-        status: status ?? (input.response === 'none' ? 204 : 200),
-    }
-}
+const coworkerImagesViewSchema = z.object({ images: z.array(organizationCoworkerImageSchema), chiefOfStaffImageUrl: z.string().nullable() })
+const coworkerImagePath = { imageId: z.string().min(1).max(64) }
 
 export const organizationApi = {
     getOrganization: operation({
@@ -312,235 +89,121 @@ export const organizationApi = {
         path: '/organization/brand',
         access: 'write',
         ownerOnly: true,
-        description: 'Change what the clients read under the brand: the name of the product, its colour, the support address and the links to the docs, terms, privacy and billing pages. Only the fields sent change; null clears one. Owner keys only.',
+        description: 'Change what the clients read under the brand: the name of the product, its icon, its colour, the support address, the links to the docs, terms, privacy and billing pages, and the full theme. Only the fields sent change; null clears one. Owner keys only.',
         body: updateOrganizationBrandSchema,
         response: organizationViewSchema,
     }),
+    ...domainOperations,
 
-    listWorkspaces: operation({
+    listCoworkerImages: operation({
         method: 'GET',
-        path: '/workspaces',
+        path: '/organization/coworker-images',
         access: 'read',
-        description: 'List the workspaces of the organization, oldest first, a page at a time. Filter by `externalId` to find the workspace of one of your clients.',
-        query: workspaceListQuerySchema,
-        response: pageOf(organizationWorkspaceSchema),
+        description: 'List the images the clients give their coworkers in place of a character, in the order they are offered, and the picture of the Chief of Staff (null shows its initials). Every organization starts with 20 base images it can rename or remove. An `id` here is what `imageId` of create_agent and update_agent take.',
+        response: coworkerImagesViewSchema,
     }),
-    createWorkspace: operation({
+    addCoworkerImage: operation({
         method: 'POST',
-        path: '/workspaces',
+        path: '/organization/coworker-images',
         access: 'write',
-        description:
-            'Create a workspace for a client, with its members, and optionally its Boxes and coworkers. Refused with `workspace_limit_reached` past the quantity paid for: an owner adds workspaces in Billing. With `externalId`, calling again answers the workspace already made (`replayed: true`). Members are invited at once; Boxes and coworkers are created in the background once the machine is up: read `setup` with getWorkspace, or listen to `workspace.ready`.',
-        body: createOrganizationWorkspaceSchema,
-        response: createdOrganizationWorkspaceSchema,
+        ownerOnly: true,
+        description: `Add an image to the library, at its end: a PNG, JPEG or WebP file in base64 (some 6 MB at most), cut to its centred square and resized. ${COWORKER_IMAGE_LIMIT} images at most. Owner keys only.`,
+        body: imageUploadSchema.extend({ name: z.string().trim().max(40) }),
+        response: organizationCoworkerImageSchema,
         status: 201,
     }),
-    getWorkspace: operation({
-        method: 'GET',
-        path: '/workspaces/{workspaceId}',
-        access: 'read',
-        description: 'Read one workspace: its status, its machine, its members and coworkers count, its credit and the state of its setup.',
-        params: workspacePath,
-        response: organizationWorkspaceSchema,
-    }),
-    updateWorkspace: operation({
+    renameCoworkerImage: operation({
         method: 'PATCH',
-        path: '/workspaces/{workspaceId}',
+        path: '/organization/coworker-images/{imageId}',
         access: 'write',
-        description: 'Rename a workspace, change its language or the external id it is found by. Only the fields sent change.',
-        params: workspacePath,
-        body: updateOrganizationWorkspaceSchema,
-        response: organizationWorkspaceSchema,
+        ownerOnly: true,
+        description: 'Rename an image of the library. Owner keys only.',
+        params: coworkerImagePath,
+        body: z.object({ name: z.string().trim().max(40) }),
+        response: organizationCoworkerImageSchema,
     }),
-    archiveWorkspace: operation({
-        method: 'POST',
-        path: '/workspaces/{workspaceId}/archive',
-        access: 'write',
-        description: 'Put a workspace away: its people lose access and its machine is archived, nothing is deleted. It stops counting against the quantity paid for.',
-        params: workspacePath,
-        response: organizationWorkspaceSchema,
-    }),
-    restoreWorkspace: operation({
-        method: 'POST',
-        path: '/workspaces/{workspaceId}/restore',
-        access: 'write',
-        description: 'Bring an archived workspace back, while the quantity paid for leaves room for it.',
-        params: workspacePath,
-        response: organizationWorkspaceSchema,
-    }),
-    deleteWorkspace: operation({
+    removeCoworkerImage: operation({
         method: 'DELETE',
-        path: '/workspaces/{workspaceId}',
+        path: '/organization/coworker-images/{imageId}',
         access: 'write',
-        description: 'Delete a workspace and everything in it: its coworkers, their memory, its files and its machine. Its unspent credit goes back to the organization. Refused while a coworker is running. Requires confirm: true.',
-        params: workspacePath,
-        query: z.object({ confirm: confirmation }),
+        ownerOnly: true,
+        description: 'Take an image out of the library: it is no longer offered, and the coworkers that wear it keep it. Owner keys only.',
+        params: coworkerImagePath,
         response: 'none',
     }),
-
-    listWorkspaceMembers: operation({
-        method: 'GET',
-        path: '/workspaces/{workspaceId}/members',
-        access: 'read',
-        description: 'List the people of a workspace and the invitations still pending. Your own team never shows in it.',
-        params: workspacePath,
-        response: z.object({ members: z.array(workspaceMemberSchema), invitations: z.array(workspaceInvitationSchema) }),
-    }),
-    addWorkspaceMember: operation({
-        method: 'POST',
-        path: '/workspaces/{workspaceId}/members',
-        access: 'write',
-        description:
-            'Invite a person into a workspace. They join by signing in with this address on your address, or through `inviteUrl`. With `notify: false`, Rerun sends no email: you tell them yourself. Inviting an address already pending updates its role and scope.',
-        params: workspacePath,
-        body: newWorkspaceMemberSchema,
-        response: invitedMemberSchema,
-        status: 201,
-    }),
-    updateWorkspaceMember: operation({
-        method: 'PATCH',
-        path: '/workspaces/{workspaceId}/members/{userId}',
-        access: 'write',
-        description: 'Change the role of a member (`admin` runs the workspace, `member` uses it) or the Boxes they see (`boxScope`). A workspace always keeps one admin.',
-        params: memberPath,
-        body: z
-            .object({ role: workspaceRoleSchema, boxScope: boxScopeSchema })
-            .partial()
-            .refine(input => input.role !== undefined || input.boxScope !== undefined, { message: 'Send a role or a boxScope' }),
-        response: 'none',
-    }),
-    removeWorkspaceMember: operation({
-        method: 'DELETE',
-        path: '/workspaces/{workspaceId}/members/{userId}',
-        access: 'write',
-        description: 'Take a person out of a workspace. Their account stays: a workspace of their own is opened for them when they have none.',
-        params: memberPath,
-        response: 'none',
-    }),
-    resendWorkspaceInvitation: operation({
-        method: 'POST',
-        path: '/workspaces/{workspaceId}/invitations/{invitationId}/resend',
-        access: 'write',
-        description: 'Send a pending invitation again, valid seven more days from now.',
-        params: invitationPath,
-        query: z.object({ notify: queryBoolean().default(true).describe('False: extend it without an email, and read the link in `inviteUrl`.') }),
-        response: invitedMemberSchema,
-    }),
-    revokeWorkspaceInvitation: operation({
-        method: 'DELETE',
-        path: '/workspaces/{workspaceId}/invitations/{invitationId}',
-        access: 'write',
-        description: 'Cancel a pending invitation: its link stops working.',
-        params: invitationPath,
-        response: 'none',
-    }),
-
-    listBoxes: operation({
-        method: 'GET',
-        path: '/workspaces/{workspaceId}/boxes',
-        access: 'read',
-        description: 'List the Boxes of a workspace. A Box groups the coworkers of a team, a client or a project on the board; it holds no machine nor data of its own.',
-        params: workspacePath,
-        response: z.object({ boxes: z.array(boxSummarySchema) }),
-    }),
-    createBoxes: operation({
-        method: 'POST',
-        path: '/workspaces/{workspaceId}/boxes',
-        access: 'write',
-        description: 'Create one Box per name, in the order they read on the board. The first Box of a workspace also claims its machine, which takes a few seconds.',
-        params: workspacePath,
-        body: z.object({ names: z.array(z.string().trim().min(1).max(60)).min(1).max(20) }),
-        response: toolResultSchema,
-        status: 201,
-        accountTool: 'create_boxes',
-    }),
-    renameBox: operation({
-        method: 'PATCH',
-        path: '/workspaces/{workspaceId}/boxes/{boxId}',
-        access: 'write',
-        description: 'Rename a Box.',
-        params: boxPath,
-        body: z.object({ name: z.string().trim().min(1).max(60) }),
-        response: toolResultSchema,
-        accountTool: 'rename_box',
-    }),
-    deleteBox: operation({
-        method: 'DELETE',
-        path: '/workspaces/{workspaceId}/boxes/{boxId}',
-        access: 'write',
-        description: 'Delete a Box. It has to be empty: move or delete its coworkers first. Requires confirm: true.',
-        params: boxPath,
-        query: z.object({ confirm: confirmation }),
-        response: toolResultSchema,
-        accountTool: 'delete_box',
-    }),
-    listBoxMembers: operation({
-        method: 'GET',
-        path: '/workspaces/{workspaceId}/boxes/{boxId}/members',
-        access: 'read',
-        description: 'Who reaches a Box and how: `manage` changes its coworkers, `use` talks to them. Admins manage every Box; a member with `boxScope: all` uses every Box open to the workspace.',
-        params: boxPath,
-        response: z.object({ members: z.array(z.object({ userId: z.string(), access: z.enum(BOX_ACCESS_LEVELS) })) }),
-    }),
-    setBoxMemberAccess: operation({
+    setChiefOfStaffImage: operation({
         method: 'PUT',
-        path: '/workspaces/{workspaceId}/boxes/{boxId}/members/{userId}',
+        path: '/organization/chief-of-staff-image',
         access: 'write',
-        description: 'Give a member of the workspace `use` or `manage` on a Box, or take it back with `none`. Admins already manage every Box.',
-        params: { ...boxPath, userId: z.guid() },
-        body: z.object({ access: z.enum(BOX_ACCESS_LEVELS) }),
-        response: 'none',
+        ownerOnly: true,
+        description: 'Set the picture of the Chief of Staff in the workspaces of the organization that have one: a PNG, JPEG or WebP file in base64 (some 6 MB at most), cut to its centred square. `image: null` goes back to its initials. Owner keys only.',
+        body: z.object({ image: imageUploadSchema.nullable() }),
+        response: coworkerImagesViewSchema,
     }),
 
-    listCoworkers: operation({
+    ...workspaceOperations,
+
+    listTemplates: operation({
         method: 'GET',
-        path: '/workspaces/{workspaceId}/coworkers',
+        path: '/templates',
         access: 'read',
-        description: 'List the coworkers of a workspace: id, name, handle, description and Box.',
-        params: workspacePath,
-        query: z.object({ spaceId: z.guid().optional().describe('Only the coworkers of this Box.') }),
-        response: toolResultSchema,
-        accountTool: 'list_agents',
+        description: 'List the templates of your organization: their coworkers, who may install them and how many workspaces did.',
+        response: z.object({ data: z.array(organizationTemplateSchema) }),
     }),
-    getCoworker: operation({
+    getTemplate: operation({
         method: 'GET',
-        path: '/workspaces/{workspaceId}/coworkers/{coworkerId}',
+        path: '/templates/{templateId}',
         access: 'read',
-        description: 'Read one coworker whole: its SOUL, what it runs on, its tools, skills, scheduled tasks and apps.',
-        params: coworkerPath,
-        response: toolResultSchema,
-        accountTool: 'get_agent',
+        description: 'Read one template of your organization.',
+        params: templatePath,
+        response: organizationTemplateSchema,
     }),
-    createCoworker: operation({
+    createTemplate: operation({
         method: 'POST',
-        path: '/workspaces/{workspaceId}/coworkers',
+        path: '/templates',
         access: 'write',
-        description: 'Create a coworker in a Box (`spaceId`), with its name and SOUL. Takes every argument of the MCP tool create_agent.',
-        params: workspacePath,
-        body: toolArgumentsSchema,
-        response: toolResultSchema,
+        description:
+            'Make a template of coworkers of one of your workspaces: they are captured as they are now (soul, skills, files, schedules, tools), minus their secrets and the files the capture leaves out by default. Never reviewed, never public: only your organization sees it. Internal unless `reach` says otherwise.',
+        body: createOrganizationTemplateSchema,
+        response: organizationTemplateSchema,
         status: 201,
-        accountTool: 'create_agent',
     }),
-    updateCoworker: operation({
+    captureTemplate: operation({
+        method: 'POST',
+        path: '/templates/{templateId}/capture',
+        access: 'write',
+        description: 'Capture the template again: it becomes these coworkers as they are now. The coworkers already installed from it do not change, an installation is a copy.',
+        params: templatePath,
+        body: captureOrganizationTemplateSchema,
+        response: organizationTemplateSchema,
+    }),
+    updateTemplate: operation({
         method: 'PATCH',
-        path: '/workspaces/{workspaceId}/coworkers/{coworkerId}',
+        path: '/templates/{templateId}',
         access: 'write',
-        description: 'Change a coworker: its name, SOUL, model, tools or Box. Takes every argument of the MCP tool update_agent.',
-        params: coworkerPath,
-        body: toolArgumentsSchema,
-        response: toolResultSchema,
-        accountTool: 'update_agent',
+        description: 'Rename a template, change its description, or who may install it (`reach`).',
+        params: templatePath,
+        body: updateOrganizationTemplateSchema,
+        response: organizationTemplateSchema,
     }),
-    deleteCoworker: operation({
+    deleteTemplate: operation({
         method: 'DELETE',
-        path: '/workspaces/{workspaceId}/coworkers/{coworkerId}',
+        path: '/templates/{templateId}',
         access: 'write',
-        description: 'Delete a coworker with its memory, skills and conversations. Requires confirm: true.',
-        params: coworkerPath,
+        description: 'Delete a template. The coworkers installed from it stay. Requires confirm: true.',
+        params: templatePath,
         query: z.object({ confirm: confirmation }),
-        response: toolResultSchema,
-        accountTool: 'delete_agent',
+        response: 'none',
+    }),
+    installTemplates: operation({
+        method: 'POST',
+        path: '/workspaces/{workspaceId}/templates',
+        access: 'write',
+        description:
+            'Install templates of your organization in a workspace, whoever they are offered to: each adds a copy of its coworkers to a Box (the first one unless `box` names another; one is made if the workspace has none). A template already installed there answers the coworkers it put in.',
+        params: workspacePath,
+        body: installOrganizationTemplatesSchema,
+        response: installedOrganizationTemplatesSchema,
     }),
 
     listWorkspaceTools: operation({
@@ -608,15 +271,15 @@ export const organizationApi = {
         method: 'GET',
         path: '/access',
         access: 'read',
-        description: 'Read what the clients of your workspaces may do by default: each feature on or off, and how much of a coworker (its instructions, skills, memory and tools) they reach with `coworkerConfig` (`edit`, `view` or `hidden`). A workspace with no settings of its own follows these.',
+        description: 'Read what the clients of your workspaces may do by default: each feature on or off, and how much of a coworker (its instructions, skills, memory and tools) they reach with `coworkerConfig` (`edit`, `view` or `hidden`). `chiefOfStaff` gives the workspaces the Chief of Staff, off until you turn it on. A workspace with no settings of its own follows these.',
         response: z.object({ settings: workspaceSettingsSchema }),
     }),
     updateAccessDefaults: operation({
         method: 'PUT',
         path: '/access',
         access: 'write',
-        description: 'Replace the default access of your clients: every workspace that follows the defaults takes the change at once. A closed feature disappears from the app of the client and the hub refuses it; your own team keeps everything. `coworkerConfig: hidden` also closes `computer`, `shareLinks` and `apiKeys`.',
-        body: z.object({ settings: workspaceSettingsSchema }),
+        description: 'Replace the default access of your clients: every workspace that follows the defaults takes the change at once. A closed feature disappears from the app of the client and the hub refuses it; your own team keeps everything but a Chief of Staff the workspace was not given. `chiefOfStaff` left out keeps the value it has now. `coworkerConfig: hidden` also closes `computer`, `shareLinks` and `apiKeys`.',
+        body: z.object({ settings: workspaceSettingsInputSchema }),
         response: z.object({ settings: workspaceSettingsSchema }),
     }),
     getWorkspaceAccess: operation({
@@ -631,9 +294,9 @@ export const organizationApi = {
         method: 'PUT',
         path: '/workspaces/{workspaceId}/access',
         access: 'write',
-        description: 'Give one workspace settings of its own, or `settings: null` to put it back on your defaults.',
+        description: 'Give one workspace settings of its own, or `settings: null` to put it back on your defaults. `chiefOfStaff` left out keeps the value the workspace has now.',
         params: workspacePath,
-        body: z.object({ settings: workspaceSettingsSchema.nullable() }),
+        body: z.object({ settings: workspaceSettingsInputSchema.nullable() }),
         response: z.object({ followsDefaults: z.boolean(), settings: workspaceSettingsSchema }),
     }),
 
@@ -641,7 +304,7 @@ export const organizationApi = {
         method: 'GET',
         path: '/models',
         access: 'read',
-        description: 'Read where the coworkers of your workspaces get their models: `rerun_credit` (the credit you hand out) or `own_key` (your OpenRouter key, called by Rerun for them; the credit then only pays for paid data), the last 4 characters of the key, the OpenRouter model behind each tier and the monthly cap of each workspace in dollars.',
+        description: 'Read where the coworkers of your workspaces get their models: `rerun_credit` (the credit you hand out) or `own_key` (your OpenRouter key, called by Rerun for them; the credit then only pays for paid data), the last 4 characters of the key, your `catalog` and the default monthly cap of a workspace in dollars. The catalogue starts with the three Rerun tiers (`rerun-fast`, `rerun-max`, `rerun-smart`), then your own OpenRouter models; a null `name`, `description` or `model` on a tier is Rerun\'s own. On the credit, your clients pick from the three tiers on Rerun\'s models. `tiers` repeats the models of the tiers for clients written before the catalogue.',
         response: organizationModelsSchema,
     }),
     updateModels: operation({
@@ -649,9 +312,27 @@ export const organizationApi = {
         path: '/models',
         access: 'write',
         ownerOnly: true,
-        description: 'Change where your clients\' models come from. `key` sets your OpenRouter key (checked with OpenRouter first, never returned) or removes it with null, which puts every workspace back on the credit. `tiers` names the OpenRouter model behind `fast`, `balanced` and `smart` (null keeps Rerun\'s). `monthlyCapUsd` stops a workspace for the rest of the calendar month once it spent that much of your key. Owner keys only.',
+        description: 'Change where your clients\' models come from. `key` sets your OpenRouter key (checked with OpenRouter first, never returned) or removes it with null, which puts every workspace without a key of its own back on the credit. `catalog` replaces your catalogue: each entry has an `id` your clients\' coworkers are pinned on (lowercase letters, digits, dots and dashes), a `name`, a short `description` and an OpenRouter `model`, checked against OpenRouter\'s list, which also gives its context window. The three tiers always stay first, whatever you send. `tiers` only changes the model behind `fast`, `balanced` and `smart` (null keeps Rerun\'s). `monthlyCapUsd` stops a workspace that follows your defaults for the rest of the calendar month once it spent that much on a key. Owner keys only.',
         body: updateOrganizationModelsSchema,
         response: organizationModelsSchema,
+    }),
+    getWorkspaceModels: operation({
+        method: 'GET',
+        path: '/workspaces/{workspaceId}/models',
+        access: 'read',
+        description: 'Read the models of one workspace: `settings` null while it follows your Models page, else the entries of your catalogue it may pick (`allowed`, null for all), its default model and its monthly cap. Also the last 4 characters of its own OpenRouter key, why OpenRouter refused it if it did, and what it spent on a key since the month began, in dollars.',
+        params: workspacePath,
+        response: workspaceModelsSchema,
+    }),
+    updateWorkspaceModels: operation({
+        method: 'PUT',
+        path: '/workspaces/{workspaceId}/models',
+        access: 'write',
+        ownerOnly: true,
+        description: 'Give one workspace models of its own (`settings`), or `settings: null` to put it back on your Models page. `key` gives it its own OpenRouter key, which pays for its models instead of yours (checked with OpenRouter first, never returned, never reaches the client), or removes it with null. Either may be left out. A model it is not allowed is refused by Rerun and leaves its pickers. A new default model is set on its machine first: a machine that does not answer refuses the change, try again once it is up. Owner keys only.',
+        params: workspacePath,
+        body: updateWorkspaceModelsSchema,
+        response: workspaceModelsSchema,
     }),
 
     listWebhooks: operation({

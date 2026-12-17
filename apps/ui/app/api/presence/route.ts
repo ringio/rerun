@@ -1,5 +1,6 @@
-import { clearPresence, touchPresence, touchSandboxActivity } from '@/app/api/_services/presence.service'
-import { shouldStamp } from '@/lib/server/stamp-memory'
+import { recordActiveDay } from '@/app/api/_services/active-days.service'
+import { clearPresence, touchPresence } from '@/app/api/_services/presence.service'
+import { getRequestWorkspaceId } from '@/supabase/server'
 import { getSessionIdentity } from '@/supabase/session/getServerSession'
 
 // A route handler rather than a server action: only fetch(keepalive) can still reach the server
@@ -14,15 +15,12 @@ async function currentUserId(): Promise<string | null> {
     return identity.id
 }
 
-// The presence must stay fresh to the beat, the sandbox activity only to the hour: the database
-// already refuses a second stamp within the hour, so most calls are spared too. The memory is per
-// user while the database stamps the workspace that user is in now, so it stays short: a few minutes
-// in a sandbox right after another workspace must still count as a visit.
-const SANDBOX_ACTIVITY_INTERVAL_MS = 5 * 60_000
-
 export async function POST(): Promise<Response> {
     const userId = await currentUserId()
-    if (userId) await Promise.all([touchPresence(userId), shouldStamp(`presence-sandbox:${userId}`, SANDBOX_ACTIVITY_INTERVAL_MS) ? touchSandboxActivity(userId) : null])
+    if (!userId) return new Response(null, { status: 204 })
+    // The tab names its workspace in a header every same-origin call carries.
+    const workspaceId = await getRequestWorkspaceId()
+    await Promise.all([touchPresence(userId), workspaceId && workspaceId > 0 ? recordActiveDay(userId, workspaceId) : undefined])
     return new Response(null, { status: 204 })
 }
 

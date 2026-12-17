@@ -6,23 +6,25 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { CopyRecordsPrompt, DnsRecordFields } from '@/components/domains/DnsRecordFields'
 import { DialogHeaderBar } from '@/components/dialogs/DialogHeaderBar'
 import { Button } from '@/components/ui/button'
+import { CopyIconButton } from '@/components/ui/copy-icon-button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
-import { TooltipDisabledReason } from '@/components/ui/tooltip'
+import { TooltipDisabledReason, TooltipLabeled } from '@/components/ui/tooltip'
 import { useErrorText } from '@/hooks/useErrorText'
-import { EllipsisIcon, GlobeIcon, MailIcon, PlusIcon, Trash2Icon, type LucideIcon } from '@/lib/icons'
+import { EllipsisIcon, FileTextIcon, GlobeIcon, MailIcon, PlusIcon, RefreshCwIcon, Trash2Icon, type LucideIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 import { BrandScreenPreview } from './BrandScreenPreview'
 import { readHostname, type HostnameReading } from './input'
-import { CopyButton, Dot, Page, Section } from './parts'
-import type { ConsoleDomain, ConsoleEmailDomain, ConsoleEmailSending, ConsoleResult, DnsRecord, WriteBlock } from './types'
+import { Dot, Page, Section } from './parts'
+import type { ConsoleCoworkerEmail, ConsoleDomain, ConsoleEmailDomain, ConsoleEmailSending, ConsoleResult, WriteBlock } from './types'
 import { useBlockReason } from './useBlockReason'
 import { useHeldDialog, type Hold } from './useHeldDialog'
 
@@ -30,25 +32,35 @@ type DomainsViewProps = {
     brand: Brand
     defaultHostname: string
     domains: ConsoleDomain[]
+    pages: ConsoleDomain | null
+    // The shared domain the pages go under until the organization has its own. Null: pages have no host.
+    pagesDefaultHostname: string | null
     email: ConsoleEmailSending
+    // The domain its coworkers' addresses are on. Null where coworkers have no address.
+    coworkerEmail: ConsoleCoworkerEmail | null
     checkingId: string | null
     block: WriteBlock | null
     onAdd: (hostname: string) => Promise<ConsoleResult>
     onCheck: (domain: ConsoleDomain) => void
     onRemove: (domain: ConsoleDomain) => void
+    onAddPages: (hostname: string) => Promise<ConsoleResult>
     onSetEmail: (domain: string) => Promise<ConsoleResult>
     onCheckEmail: () => void
     onRemoveEmail: () => void
+    onSetCoworkerEmail: (domain: string) => Promise<ConsoleResult>
+    onCheckCoworkerEmail: () => void
+    onRemoveCoworkerEmail: () => void
 }
 
 // The id under which a check of the sending domain is pending.
 export const EMAIL_DOMAIN_CHECK = 'email'
+export const COWORKER_EMAIL_DOMAIN_CHECK = 'coworker-email'
 
 // Served and pointing here: nothing left to set up. One that is served and stopped pointing here shows
 // what to publish again.
 const isSettled = ({ status, error }: ConsoleDomain) => status === 'active' && !error
 
-export function DomainsView({ brand, defaultHostname, domains, email, checkingId, block, onAdd, onCheck, onRemove, onSetEmail, onCheckEmail, onRemoveEmail }: DomainsViewProps) {
+export function DomainsView({ brand, defaultHostname, domains, pages, pagesDefaultHostname, email, coworkerEmail, checkingId, block, onAdd, onCheck, onRemove, onAddPages, onSetEmail, onCheckEmail, onRemoveEmail, onSetCoworkerEmail, onCheckCoworkerEmail, onRemoveCoworkerEmail }: DomainsViewProps) {
     const t = useTranslations('organization.domains')
     const tDialog = useTranslations('organization.domains.dialog')
     const blockReason = useBlockReason(block)
@@ -86,7 +98,24 @@ export function DomainsView({ brand, defaultHostname, domains, email, checkingId
                         ))}
                         <AddressLine hostname={defaultHostname} />
                     </Section>
-                    <EmailSending email={email} checking={checkingId === EMAIL_DOMAIN_CHECK} blockReason={blockReason} onAdd={onSetEmail} onCheck={onCheckEmail} onRemove={onRemoveEmail} />
+                    {pagesDefaultHostname && (
+                        <PagesDomain pages={pages} defaultHostname={pagesDefaultHostname} checking={!!pages && pages.id === checkingId} blockReason={blockReason} onAdd={onAddPages} onCheck={() => pages && onCheck(pages)} onRemove={() => pages && onRemove(pages)} />
+                    )}
+                    <EmailDomainSection namespace="organization.domains.email" line={email.address} placeholder="mail.acme.com" domain={email.domain} available={email.available} checking={checkingId === EMAIL_DOMAIN_CHECK} blockReason={blockReason} onAdd={onSetEmail} onCheck={onCheckEmail} onRemove={onRemoveEmail} />
+                    {coworkerEmail && (
+                        <EmailDomainSection
+                            namespace="organization.domains.coworkerEmail"
+                            line={`@${coworkerEmail.current}`}
+                            placeholder="agents.acme.com"
+                            domain={coworkerEmail.domain}
+                            available={coworkerEmail.available}
+                            checking={checkingId === COWORKER_EMAIL_DOMAIN_CHECK}
+                            blockReason={blockReason}
+                            onAdd={onSetCoworkerEmail}
+                            onCheck={onCheckCoworkerEmail}
+                            onRemove={onRemoveCoworkerEmail}
+                        />
+                    )}
                 </div>
                 <BrandScreenPreview surface="auth" brand={brand} address={address} width={860} className="max-lg:hidden lg:sticky lg:top-10" frameClassName="aspect-[1.15]" />
             </div>
@@ -109,7 +138,7 @@ function AddressLine({ hostname, children }: { hostname: string; children?: Reac
                 <Dot tone="green" />
                 {t('status.active')}
             </span>
-            <CopyButton value={`https://${hostname}`} label={t('copyAddress')} />
+            <CopyIconButton value={`https://${hostname}`} label={t('copyAddress')} />
             {children}
         </div>
     )
@@ -140,7 +169,19 @@ function DomainMenu({ hostname, reason, onRemove, description }: { hostname: str
     )
 }
 
-function DomainSetup({ domain, checking, blockReason, onCheck, onRemove }: { domain: ConsoleDomain; checking: boolean; blockReason?: string; onCheck: () => void; onRemove: () => void }) {
+// An icon only: the section's title keeps the room the domain's name needs.
+function CheckButton({ checking, blockReason, onCheck }: { checking: boolean; blockReason?: string; onCheck: () => void }) {
+    const t = useTranslations('organization.domains')
+    const button = (
+        <Button variant="ghost" size="icon-sm" aria-label={t('check')} disabled={!!blockReason} loading={checking} onClick={onCheck}>
+            <RefreshCwIcon />
+        </Button>
+    )
+    if (blockReason) return <TooltipDisabledReason reason={blockReason}>{button}</TooltipDisabledReason>
+    return <TooltipLabeled label={t('check')}>{button}</TooltipLabeled>
+}
+
+function DomainSetup({ domain, checking, blockReason, onCheck, onRemove, removeDescription }: { domain: ConsoleDomain; checking: boolean; blockReason?: string; onCheck: () => void; onRemove: () => void; removeDescription?: string }) {
     const t = useTranslations('organization.domains')
     const locale = useLocale()
     const { hostname, status, error, records, lastCheckedAt } = domain
@@ -150,12 +191,9 @@ function DomainSetup({ domain, checking, blockReason, onCheck, onRemove }: { dom
             title={t(status === 'pending' ? 'moving' : 'lost', { hostname })}
             actions={
                 <>
-                    <TooltipDisabledReason reason={blockReason}>
-                        <Button variant="outline" size="sm" disabled={!!blockReason} loading={checking} onClick={onCheck}>
-                            {t('check')}
-                        </Button>
-                    </TooltipDisabledReason>
-                    <DomainMenu hostname={domain.hostname} reason={blockReason} onRemove={onRemove} />
+                    <CopyRecordsPrompt domain={hostname} records={records} />
+                    <CheckButton checking={checking} blockReason={blockReason} onCheck={onCheck} />
+                    <DomainMenu hostname={domain.hostname} reason={blockReason} onRemove={onRemove} description={removeDescription} />
                 </>
             }
         >
@@ -181,10 +219,74 @@ function DomainSetup({ domain, checking, blockReason, onCheck, onRemove }: { dom
     )
 }
 
-function EmailSending({ email, checking, blockReason, onAdd, onCheck, onRemove }: { email: ConsoleEmailSending; checking: boolean; blockReason?: string; onAdd: DomainsViewProps['onSetEmail']; onCheck: () => void; onRemove: () => void }) {
-    const t = useTranslations('organization.domains.email')
+// Where the pages coworkers publish open: the shared domain, then the organization's own, every page
+// one label under it.
+function PagesDomain({ pages, defaultHostname, checking, blockReason, onAdd, onCheck, onRemove }: { pages: ConsoleDomain | null; defaultHostname: string; checking: boolean; blockReason?: string; onAdd: DomainsViewProps['onAddPages']; onCheck: () => void; onRemove: () => void }) {
+    const t = useTranslations('organization.domains.pages')
     const [adding, setAdding] = useState(false)
-    const { domain, address, available } = email
+    const own = pages && isSettled(pages) ? pages : null
+    return (
+        <>
+            <Section
+                title={t('title')}
+                actions={
+                    !pages && (
+                        <TooltipDisabledReason reason={blockReason}>
+                            <Button variant="outline" size="sm" disabled={!!blockReason} onClick={() => setAdding(true)}>
+                                <FileTextIcon />
+                                {t('add')}
+                            </Button>
+                        </TooltipDisabledReason>
+                    )
+                }
+            >
+                <div className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1 truncate text-sm">{t('address', { hostname: own?.hostname ?? defaultHostname })}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{t(own ? 'own' : 'shared')}</span>
+                    {own && <DomainMenu hostname={own.hostname} reason={blockReason} onRemove={onRemove} description={t('removeDescription')} />}
+                </div>
+            </Section>
+            {pages && !own && <DomainSetup domain={pages} checking={checking} blockReason={blockReason} onCheck={onCheck} onRemove={onRemove} removeDescription={t('removeDescription')} />}
+            <AddDomainDialog
+                open={adding}
+                onOpenChange={setAdding}
+                onAdd={onAdd}
+                texts={{
+                    icon: FileTextIcon,
+                    title: t('dialog.title'),
+                    description: t('dialog.description'),
+                    label: t('dialog.domain'),
+                    placeholder: 'pages.acme-sites.com',
+                    submit: t('dialog.submit'),
+                    accepts: hostname => hostname.startsWith('pages.'),
+                    problem: (problem, hostname) => t(`dialog.${problem}`, { hostname }),
+                }}
+            />
+        </>
+    )
+}
+
+// The texts of a domain an organization's mail goes through: the one its emails leave from, the one its
+// coworkers' addresses are on. Both namespaces hold the same keys.
+type EmailNamespace = 'organization.domains.email' | 'organization.domains.coworkerEmail'
+
+type EmailDomainSectionProps = {
+    namespace: EmailNamespace
+    // What its mail is on today.
+    line: string
+    placeholder: string
+    domain: ConsoleEmailDomain | null
+    available: boolean
+    checking: boolean
+    blockReason?: string
+    onAdd: (domain: string) => Promise<ConsoleResult>
+    onCheck: () => void
+    onRemove: () => void
+}
+
+function EmailDomainSection({ namespace, line, placeholder, domain, available, checking, blockReason, onAdd, onCheck, onRemove }: EmailDomainSectionProps) {
+    const t = useTranslations(namespace)
+    const [adding, setAdding] = useState(false)
     const verified = domain?.status === 'verified'
     const addReason = blockReason ?? (available ? undefined : t('unavailable'))
     return (
@@ -203,25 +305,25 @@ function EmailSending({ email, checking, blockReason, onAdd, onCheck, onRemove }
                 }
             >
                 <div className="flex items-center gap-3 py-2.5">
-                    <span className="min-w-0 flex-1 truncate text-sm">{address}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{line}</span>
                     <span className="shrink-0 text-sm text-muted-foreground">{t(verified ? 'own' : 'shared')}</span>
                     {verified && <DomainMenu hostname={domain.domain} reason={blockReason} onRemove={onRemove} description={t('removeDescription')} />}
                 </div>
             </Section>
-            {domain && !verified && <EmailDomainSetup domain={domain} checking={checking} blockReason={blockReason} onCheck={onCheck} onRemove={onRemove} />}
+            {domain && !verified && <EmailDomainSetup namespace={namespace} domain={domain} checking={checking} blockReason={blockReason} onCheck={onCheck} onRemove={onRemove} />}
             <AddDomainDialog
                 open={adding}
                 onOpenChange={setAdding}
                 onAdd={onAdd}
-                texts={{ icon: MailIcon, title: t('dialog.title'), description: t('dialog.description'), label: t('dialog.domain'), placeholder: 'mail.acme.com', submit: t('dialog.submit'), problem: (problem, hostname) => t(`dialog.${problem}`, { hostname }) }}
+                texts={{ icon: MailIcon, title: t('dialog.title'), description: t('dialog.description'), label: t('dialog.domain'), placeholder, submit: t('dialog.submit'), problem: (problem, hostname) => t(`dialog.${problem}`, { hostname }) }}
             />
         </>
     )
 }
 
-function EmailDomainSetup({ domain, checking, blockReason, onCheck, onRemove }: { domain: ConsoleEmailDomain; checking: boolean; blockReason?: string; onCheck: () => void; onRemove: () => void }) {
+function EmailDomainSetup({ namespace, domain, checking, blockReason, onCheck, onRemove }: { namespace: EmailNamespace; domain: ConsoleEmailDomain; checking: boolean; blockReason?: string; onCheck: () => void; onRemove: () => void }) {
     const t = useTranslations('organization.domains')
-    const tEmail = useTranslations('organization.domains.email')
+    const tEmail = useTranslations(namespace)
     const locale = useLocale()
     const { status, error, records, lastCheckedAt } = domain
     return (
@@ -229,11 +331,8 @@ function EmailDomainSetup({ domain, checking, blockReason, onCheck, onRemove }: 
             title={tEmail('moving', { domain: domain.domain })}
             actions={
                 <>
-                    <TooltipDisabledReason reason={blockReason}>
-                        <Button variant="outline" size="sm" disabled={!!blockReason} loading={checking} onClick={onCheck}>
-                            {t('check')}
-                        </Button>
-                    </TooltipDisabledReason>
+                    <CopyRecordsPrompt domain={domain.domain} records={records} />
+                    <CheckButton checking={checking} blockReason={blockReason} onCheck={onCheck} />
                     <DomainMenu hostname={domain.domain} reason={blockReason} onRemove={onRemove} description={tEmail('removeDescription')} />
                 </>
             }
@@ -259,7 +358,7 @@ function EmailDomainSetup({ domain, checking, blockReason, onCheck, onRemove }: 
                 <li className="border-b border-border py-3">
                     <p className="flex items-center gap-3 text-sm text-muted-foreground">
                         <span className="flex w-5 shrink-0 justify-center tabular-nums">2</span>
-                        {tEmail('steps.verified', { address: domain.address })}
+                        {tEmail('steps.verified', { address: domain.address, domain: domain.domain })}
                     </p>
                 </li>
             </ol>
@@ -268,32 +367,8 @@ function EmailDomainSetup({ domain, checking, blockReason, onCheck, onRemove }: 
     )
 }
 
-function DnsRecordFields({ record }: { record: DnsRecord }) {
-    const t = useTranslations('organization.domains.record')
-    const cells = [
-        { label: t('type'), value: record.type, note: record.priority == null ? null : t('priority', { priority: record.priority }), copy: null },
-        { label: t('name'), value: record.name, note: null, copy: t('copyName') },
-        { label: t('value'), value: record.value, note: null, copy: t('copyValue') },
-    ]
-    return (
-        <dl className="grid grid-cols-[minmax(0,1fr)] rounded-lg bg-muted/60 max-sm:divide-y max-sm:divide-border sm:grid-cols-[5.5rem_minmax(0,0.8fr)_minmax(0,1fr)]">
-            {cells.map(({ label, value, note, copy }) => (
-                <div key={label} className="flex min-w-0 items-center gap-1 px-3 py-2.5">
-                    <div className="min-w-0 flex-1">
-                        <dt className="text-xs text-muted-foreground">{label}</dt>
-                        <dd className="truncate font-mono text-sm" title={value}>
-                            {value}
-                        </dd>
-                        {note && <dd className="truncate text-xs text-muted-foreground">{note}</dd>}
-                    </div>
-                    {copy && <CopyButton value={value} label={copy} />}
-                </div>
-            ))}
-        </dl>
-    )
-}
-
-type DomainDialogTexts = { icon: LucideIcon; title: string; description: string; label: string; placeholder: string; submit: string; problem: (problem: NonNullable<HostnameReading['problem']>, hostname: string) => string }
+// `accepts`: a further rule of the name, read as `invalid` when it fails.
+type DomainDialogTexts = { icon: LucideIcon; title: string; description: string; label: string; placeholder: string; submit: string; accepts?: (hostname: string) => boolean; problem: (problem: NonNullable<HostnameReading['problem']>, hostname: string) => string }
 
 function AddDomainDialog({ open, onOpenChange, onAdd, texts }: { open: boolean; onOpenChange: (open: boolean) => void; onAdd: DomainsViewProps['onAdd']; texts: DomainDialogTexts }) {
     const dialog = useHeldDialog(onOpenChange)
@@ -311,7 +386,9 @@ function AddDomainForm({ onAdd, texts, hold, onClose }: { onAdd: DomainsViewProp
     const [left, setLeft] = useState(false)
     const [sending, setSending] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const { hostname, problem } = readHostname(typed)
+    const reading = readHostname(typed)
+    const { hostname } = reading
+    const problem = reading.problem ?? (texts.accepts && !texts.accepts(hostname) ? 'invalid' : null)
     const problemText = problem && left && typed ? texts.problem(problem, hostname) : undefined
 
     const submit = async (event: FormEvent) => {

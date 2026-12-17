@@ -13,6 +13,8 @@ export const sessionSchema = z.object({
     originSessionId: z.string().nullable().default(null),
     createdAt: z.string(),
     updatedAt: z.string(),
+    // The messages a person sees, on the read of one session only. Absent from an older engine.
+    messageCount: z.number().nullish(),
 })
 export type Session = z.infer<typeof sessionSchema>
 
@@ -40,6 +42,9 @@ export type Message = z.infer<typeof messageSchema>
 export const messagesListSchema = z.object({ messages: z.array(messageSchema), olderCursor: z.string().nullish() })
 
 // How many turns a conversation opens on, and the most a page may ask for. A turn runs from a message of
-// the user to the next one, whatever it holds.
-export const MESSAGE_PAGE_TURNS = 30
+// the user to the next one, whatever it holds: 8 turns are some 16 to 30 messages.
+export const MESSAGE_PAGE_TURNS = 8
 export const MESSAGE_PAGE_MAX_TURNS = 200
+
+// How many pages a link to a message reads back before giving up: some 600 turns.
+export const MESSAGE_SEEK_PAGES = 75

@@ -12,7 +12,7 @@ const { writePage, readPageFile, listRevisions, revertPage, deletePage } = await
 const { acceptProposal, dismissProposal, listProposals, countOpenProposals, getProposal } = await import('../../brain/proposals.js')
 const { setAgentBoxes } = await import('../../brain/boxes.js')
 const { listFileMeta } = await import('../../brain/files.js')
-const { buildBrainSection, buildForemanBrainSection, BRAIN_NOTE, FOREMAN_BRAIN_NOTE, EMPTY_FOR_AGENTS, EMPTY_WHEN_CALLED } = await import('../../brain/prompt.js')
+const { buildBrainSection, buildForemanBrainSection, FOREMAN_BRAIN_NOTE, EMPTY_FOR_AGENTS, EMPTY_WHEN_CALLED } = await import('../../brain/prompt.js')
 
 const ctxFor = (id: string, name: string) => ({ agent: { id, config: { name } }, sessionId: 'session-1' }) as any
 const tools = brainTools(ctxFor('agent-sales', 'Sales'))
@@ -24,12 +24,12 @@ const propose = (set: typeof tools, args: Record<string, unknown>) =>
 
 describe('the company brain section of the prompt', () => {
     it('says the brain is empty before anything is written', async () => {
-        expect(await buildBrainSection()).toBe(`${BRAIN_NOTE}\n\n${EMPTY_FOR_AGENTS}`)
+        expect(await buildBrainSection()).toBe(EMPTY_FOR_AGENTS)
         expect(await buildForemanBrainSection()).toBe(`${FOREMAN_BRAIN_NOTE}\n\nThe company brain is still empty.`)
     })
 
     it('keeps a coworker called by another one from passing the question on', async () => {
-        expect(await buildBrainSection(true)).toBe(`${BRAIN_NOTE}\n\n${EMPTY_WHEN_CALLED}`)
+        expect(await buildBrainSection(true)).toBe(EMPTY_WHEN_CALLED)
         expect(EMPTY_WHEN_CALLED).not.toContain('call_agent')
     })
 })
@@ -227,8 +227,9 @@ describe("the foreman's brain tools", () => {
         await propose(tools, { slug: 'refunds', title: 'Refunds', type: 'decision', content: '45 days.', baseHash: page.hash })
         const section = await buildForemanBrainSection()
         expect(section.startsWith(FOREMAN_BRAIN_NOTE)).toBe(true)
-        expect(section).toContain(`Changes proposed by the coworkers, waiting for review: ${await countOpenProposals()} (brain_proposals).`)
+        expect(section).toContain(`Changes proposed by the coworkers, waiting for review: ${await countOpenProposals()} (brain_proposals). Mention them when they bear on what the user is doing.`)
         expect(await buildBrainSection()).not.toContain('waiting for review')
+        expect(FOREMAN_BRAIN_NOTE).not.toContain('Mention them')
     })
 
     it('deletes a page', async () => {
@@ -283,6 +284,13 @@ describe('unconfirmed sections, as the agents see them', () => {
         const found = await call(tools, 'brain_search', { query: 'recruiters list builders', limit: 5 })
         expect(found).toContain('> Audience / Presence (unconfirmed): Recruiters')
         expect(await buildBrainSection()).toContain('- [[icp]] Ideal customer (market, unconfirmed: Audience)')
+    })
+
+    // One rule, one place: the Chief of Staff reads the same line as a coworker, only when a section is unconfirmed.
+    it('say what an unconfirmed section is worth, to a coworker and to the Chief of Staff alike', async () => {
+        expect(await buildBrainSection()).toContain('A section marked unconfirmed was imported from the public web')
+        expect(await buildForemanBrainSection()).toContain('open your answer with one line naming that assumption')
+        expect(FOREMAN_BRAIN_NOTE).not.toContain('unconfirmed')
     })
 })
 

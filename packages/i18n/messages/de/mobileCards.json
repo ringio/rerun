@@ -53,6 +53,9 @@
     },
     "file": {
         "open": "{name} öffnen",
+        "play": "{name} abspielen",
+        "pause": "{name} pausieren",
+        "seek": "In {name} springen",
         "title": "{count, plural, =0 {Datei} one {Datei} other {# Dateien}}",
         "size": {
             "b": "{value} B",
@@ -76,7 +79,12 @@
         "count": "{count, plural, one {# Quelle} other {# Quellen}}"
     },
     "table": {
-        "partial": "{shown} von {total}"
+        "partial": "{shown} von {total}",
+        "open": "Tabelle öffnen",
+        "openTable": "Tabelle {table} öffnen",
+        "rowsAndColumns": "{rows, plural, one {# Zeile} other {# Zeilen}} · {columns, plural, one {# Spalte} other {# Spalten}}",
+        "boxDatabase": "Datenbank der Box",
+        "empty": "Diese Tabelle hat noch keine Zeilen."
     },
     "published": {
         "asksPublic": "{coworker} möchte, dass alle mit dem Link ihn öffnen können",
@@ -97,6 +105,15 @@
             "workspace": "Mitglieder von {workspace}",
             "password": "Alle mit dem Passwort",
             "invited": "Nur Personen, die du einlädst"
-        }
+        },
+        "reload": "Neu laden"
+    },
+    "routineOffer": {
+        "title": "{name} hat die erste Aufgabe erledigt",
+        "text": "Soll sie jeden Morgen automatisch wiederholt werden? Mit einem Klick wird daraus eine Routine.",
+        "accept": "Ja, jeden Morgen",
+        "notNow": "Nicht jetzt",
+        "created": "Routine erstellt: jeden Morgen um 8 Uhr",
+        "failed": "Die Routine konnte nicht erstellt werden. Versuch es gleich noch einmal."
     }
 }

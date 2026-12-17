@@ -189,13 +189,13 @@
                 "5": "{connectors}+ apps",
                 "6": "Your own AI at no extra cost"
             },
-            "extras": "LinkedIn Pro and WhatsApp Pro are paid apps, and more credits come in packs of {packCredits} for {packPrice}.",
+            "extras": "LinkedIn Pro, WhatsApp Pro and Slack Pro are paid apps, and more credits come in packs of {packCredits} for {packPrice}.",
             "cta": "See the plans"
         },
         "faq": {
             "1": {
                 "question": "Are all these features in one plan?",
-                "answer": "Yes. Pro has every feature on this page, with unlimited Coworkers and seats and {monthlyCredits} Rerun credits a month. Only LinkedIn Pro, WhatsApp Pro, extra credits and templates with a price of their own are billed apart."
+                "answer": "Yes. Pro has every feature on this page, with unlimited Coworkers and seats and {monthlyCredits} Rerun credits a month. Only LinkedIn Pro, WhatsApp Pro, Slack Pro and extra credits are billed apart."
             },
             "2": {
                 "question": "Can I try them before I pay?",
@@ -457,7 +457,7 @@
                 },
                 "3": {
                     "question": "Where do they keep what they share?",
-                    "answer": "In the shared database and the shared folder, both under Brain, common to every Coworker of the workspace. Each one also keeps a private database and folder that no other Coworker can read."
+                    "answer": "In the shared database and the shared folder, both under Brain, common to every Coworker of the workspace. Each one also keeps a database and a folder of its own, to keep its work apart from the others'."
                 },
                 "4": {
                     "question": "Can one Coworker split a big task?",
@@ -683,7 +683,7 @@
                 },
                 "approvals": {
                     "title": "Three approval modes",
-                    "line": "Ask, then remember (the default), Ask every time, or Full access. Never sudo, never a disk wipe."
+                    "line": "Ask, then remember (the default), Ask every time, or Full access. Sudo only if you allow it, never a disk wipe."
                 },
                 "pause": {
                     "title": "Pause in one click",
@@ -784,7 +784,7 @@
                 },
                 "3": {
                     "question": "Do connected apps cost extra?",
-                    "answer": "No. Every app of the library is in the plan, and so is any MCP server or API you wire yourself. Only LinkedIn Pro and WhatsApp Pro are sold apart, per connected account."
+                    "answer": "No. Every app of the library is in the plan, and so is any MCP server or API you wire yourself. Only LinkedIn Pro, WhatsApp Pro and Slack Pro are sold apart, per connected account or per Coworker put in Slack."
                 },
                 "4": {
                     "question": "How much do LinkedIn Pro and WhatsApp Pro cost?",
@@ -1030,7 +1030,7 @@
             "faq": {
                 "1": {
                     "question": "Is there an Android app?",
-                    "answer": "Yes. Rerun is on the App Store for iPhone and iPad, and on Google Play for Android. Both open the same workspace as the web app, and a message sent from one shows up on the other."
+                    "answer": "Yes. Rerun is on the App Store for iPhone and iPad (on TestFlight in the EU), and on Google Play for Android. Both open the same workspace as the web app, and a message sent from one shows up on the other."
                 },
                 "2": {
                     "question": "Can I approve something without opening the app?",
@@ -1053,10 +1053,10 @@
         },
         "runs-24-7": {
             "crumb": "Runs 24/7",
-            "title": "Runs 24/7, on servers in Europe.",
-            "lede": "Your workspace gets its own private machine in the cloud, in Europe. Your Coworkers run on their schedules and on events, whether your laptop is open or not.",
-            "metaTitle": "AI Agents That Run 24/7 on Servers in Europe",
-            "metaDescription": "Each Rerun workspace runs on its own private machine in Europe. Coworkers start on schedules, webhooks and LinkedIn or WhatsApp replies, laptop shut.",
+            "title": "Runs 24/7, on a machine of its own.",
+            "lede": "Your workspace gets its own private machine in the cloud. Your Coworkers run on their schedules and on events, whether your laptop is open or not.",
+            "metaTitle": "AI Agents That Run 24/7 on a Private Machine",
+            "metaDescription": "Each Rerun workspace runs on its own private machine in the cloud. Coworkers start on schedules, webhooks and LinkedIn or WhatsApp replies, laptop shut.",
             "caption": "The same workspace at 7am and at 3am: the run happens either way.",
             "plate": {
                 "name": "Uptime Monitor",
@@ -1098,8 +1098,8 @@
                     "line": "Isolated from every other account, it holds your Coworkers’ files, databases, sessions and screens."
                 },
                 "europe": {
-                    "title": "Hosted in Europe",
-                    "line": "Your workspace’s machine sits in Europe, and that is where your Coworkers work on your data."
+                    "title": "Europe or North America",
+                    "line": "Your workspace’s machine sits in a data center in Europe or North America, and that is where your Coworkers work on your data."
                 },
                 "schedules": {
                     "title": "Schedules in plain words",
@@ -1118,7 +1118,7 @@
                 },
                 "2": {
                     "question": "Where are the servers?",
-                    "answer": "In Europe. Each workspace has a private machine there, isolated from every other account, and that is where your Coworkers work and keep what they need between runs."
+                    "answer": "In a data center in Europe or North America. Each workspace has a private machine there, isolated from every other account, and that is where your Coworkers work and keep what they need between runs."
                 },
                 "3": {
                     "question": "Does a scheduled run remember the last one?",
@@ -1250,7 +1250,7 @@
                 },
                 "3": {
                     "title": "Add a backup",
-                    "body": "Under Backups, add the plans to fall back on when one hits its limit. The Coworker carries on in the same chat.",
+                    "body": "Under Backups, add the models to fall back on when a plan hits its limit or a model fails. The Coworker carries on in the same chat.",
                     "ui": {
                         "1": "AI providers",
                         "2": "Backups",
@@ -1270,7 +1270,7 @@
                 },
                 "backups": {
                     "title": "Backup models",
-                    "line": "Up to {maxBackups} backups, tried in order when a plan hits its limit, until the plan resets."
+                    "line": "Up to {maxBackups} backups, tried in order when a plan hits its limit or a model fails."
                 },
                 "reasoning": {
                     "title": "Reasoning effort",
@@ -1305,9 +1305,9 @@
         "security": {
             "crumb": "Security",
             "title": "Your data, backed up and kept apart.",
-            "lede": "Each workspace runs on a private machine in Europe, backed up and encrypted every night. Keys never reach the model, spending has a switch, and the code is open source.",
+            "lede": "Each workspace runs on a private machine, backed up and encrypted every night. Keys never reach the model, spending has a switch, and the code is open source.",
             "metaTitle": "Security: Backups, Secrets and Open Source",
-            "metaDescription": "Rerun backs up each paid workspace nightly, encrypted, away from its private machine in Europe. Secrets never reach the model, and the code is AGPL-3.0.",
+            "metaDescription": "Rerun backs up each paid workspace nightly, encrypted, away from its private machine. Secrets never reach the model, and the code is AGPL-3.0.",
             "caption": "A masked form: the key goes to the machine, the Coworker only learns its name.",
             "plate": {
                 "name": "Payroll Clerk",
@@ -1316,7 +1316,7 @@
             "steps": {
                 "1": {
                     "title": "A machine of your own",
-                    "body": "Your workspace runs on a private machine in Europe, isolated from every other account. Nothing crosses workspaces."
+                    "body": "Your workspace runs on a private machine, isolated from every other account. Nothing crosses workspaces."
                 },
                 "2": {
                     "title": "Keys in masked forms",
@@ -1355,7 +1355,7 @@
             "faq": {
                 "1": {
                     "question": "Where is my data stored?",
-                    "answer": "On your workspace’s private machine, in Europe, isolated from every other account. Credentials stay on that machine: Rerun’s database keeps only the name of each variable, never the value."
+                    "answer": "On your workspace’s private machine, isolated from every other account. Credentials stay on that machine: Rerun’s database keeps only the name of each variable, never the value."
                 },
                 "2": {
                     "question": "How are backups handled?",

@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "Le Brain n'est pas encore sur cette Box",
-        "description": "Votre Box exécute une version de {brand} antérieure au Brain. Il apparaîtra ici une fois la Box mise à jour."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "Entreprise",
@@ -174,12 +170,10 @@
         "noTableMatches": "Aucune table ne correspond",
         "proposals": "Propositions",
         "published": "Publiés",
-        "company": "Entreprise",
         "notOnBox": "Pas encore sur cette Box",
         "newPage": "Nouvelle page",
         "newPageIn": "Nouvelle page dans {name}",
         "products": "Produits",
-        "database": "Base de données",
         "noTables": "Aucune table pour l'instant",
         "emptyFolder": "Dossier vide",
         "noFiles": "Aucun fichier pour l'instant",
@@ -192,7 +186,19 @@
         "skills": "Skills",
         "shareSkill": "Partager le skill d'un coworker",
         "newSkill": "Nouveau skill",
-        "noSkills": "Aucun skill pour l'instant"
+        "noSkills": "Aucun skill pour l'instant",
+        "tabs": {
+            "label": "Ce qu'on affiche",
+            "pages": "Pages",
+            "skills": "Skills",
+            "files": "Fichiers",
+            "data": "Données"
+        },
+        "sharedOutside": "Partagé à l'extérieur",
+        "skillsHint": "Tous les coworkers peuvent les utiliser",
+        "filesHint": "Le dossier partagé",
+        "dataHint": "Tables de la base de données partagée",
+        "closeSearch": "Fermer la recherche"
     },
     "workspace": {
         "unreachableFallback": "Impossible de joindre la machine de ce workspace.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, d'après votre site web",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "Lu en premier par",
         "noCoworkers": "Aucun coworker dans cette Box pour l’instant",
         "empty": "Rien n’est encore rangé dans cette Box",
+        "newPage": "Nouvelle page",
         "import": "Importer"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "Aucun skill dans le Brain pour l'instant",
         "emptyDescription": "Écrivez-en un ici, ou partagez celui d'un coworker.",
         "usedBy": "Utilisé par",
+        "canEdit": "Peut modifier",
         "addedBy": "Ajouté par",
         "files": "Fichiers",
         "edit": "Modifier",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "Tout le workspace",
             "edit": "Modifier",
             "search": "Rechercher une Box ou un coworker",
+            "searchCoworker": "Rechercher un coworker",
             "empty": "Aucun résultat.",
             "boxes": "Boxes",
             "coworkers": "Coworkers",
@@ -329,6 +338,10 @@
             "remove": "Retirer {name}",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} other {# coworkers}}",
             "nobody": "Personne pour l'instant"
+        },
+        "editors": {
+            "peopleOnly": "Personnes uniquement",
+            "adminOnly": "Seul un admin choisit les coworkers qui peuvent le modifier"
         },
         "shareDialog": {
             "title": "Partager {name} dans le Brain",

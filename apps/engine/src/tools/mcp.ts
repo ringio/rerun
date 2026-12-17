@@ -6,13 +6,14 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { extractWWWAuthenticateParams } from '@modelcontextprotocol/sdk/client/auth.js'
 import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.js'
 import type { FetchLike, Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
-import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
-import type { Provider } from '@rerun/contracts'
-import { CLI_PROVIDERS, type LoadedAgent, type McpServer } from '../agents/types.js'
+import { CallToolResultSchema, ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import { bestEffort, type Provider } from '@rerun/contracts'
+import { CLI_PROVIDERS, type McpServer } from '../agents/types.js'
 import { agentMcpCredentialsDir, vaultMcpCredentialsDir, workspaceDir } from '../config/paths.js'
-import { withAuth } from './mcp-auth.js'
+import { serverCarriesCredential, withAuth } from './mcp-auth.js'
 import { withHubHeaders } from './mcp-hub-headers.js'
 import { withInstalledPackage } from './mcp-packages.js'
+import { RemoteStdioTransport } from './mcp-remote-transport.js'
 import { fileVariables, materializeFileSecrets } from './mcp-file-secrets.js'
 import { resolveServerSecrets } from './mcp-resolve.js'
 import { findVaultItem } from '../vault/store.js'
@@ -46,12 +47,15 @@ export function resolveTransport(server: McpServer): McpTransport {
 // A server that grants little at sign-in answers a call needing more with 403 insufficient_scope and
 // the scopes it wants in its challenge (MCP step-up authorization). The SDK reads it only for a client
 // that signs in by itself; the engine's bearer comes from the hub, so the scopes are handed up instead.
-export type McpDialHooks = { onInsufficientScope?: (scopes: string[]) => void }
+// A 401 is handed up too: some servers (Google's) open their handshake to anyone and only check the
+// caller on a tool call.
+export type McpDialHooks = { onInsufficientScope?: (scopes: string[]) => void; onUnauthorized?: () => void }
 
-function scopeChallengeFetch(onInsufficientScope: (scopes: string[]) => void): FetchLike {
+function challengeFetch({ onInsufficientScope, onUnauthorized }: McpDialHooks): FetchLike {
     return async (url, init) => {
         const res = await fetch(url, init)
-        if (res.status !== 403) return res
+        if (res.status === 401) onUnauthorized?.()
+        if (res.status !== 403 || !onInsufficientScope) return res
         const { error, scope } = extractWWWAuthenticateParams(res)
         const scopes = scope?.split(/\s+/).filter(Boolean) ?? []
         if (error === 'insufficient_scope' && scopes.length > 0) onInsufficientScope(scopes)
@@ -59,10 +63,27 @@ function scopeChallengeFetch(onInsufficientScope: (scopes: string[]) => void): F
     }
 }
 
+// The addresses that refused a tool call made with no credential at all. Their handshake answering is
+// no sign they are connected: the probe reads them as a sign-in to make. Kept by address rather than
+// by coworker, so every coworker and Vault entry dialing it bare reads the same refusal.
+const refusedWithoutCredential = new Set<string>()
+
+const dialedBare = (server: McpServer): server is McpServer & { url: string } => resolveTransport(server) === 'http' && !!server.url && Object.keys(server.headers).length === 0
+
+export function noteRefusedCall(server: McpServer): void {
+    if (dialedBare(server)) refusedWithoutCredential.add(server.url)
+}
+
+export function clearRefusedCall(server: McpServer): void {
+    if (dialedBare(server)) refusedWithoutCredential.delete(server.url)
+}
+
 function buildTransport(server: McpServer, spawn: McpSpawn, hooks?: McpDialHooks): Transport | null {
     const kind = resolveTransport(server)
     if (kind === 'stdio') {
         if (!server.command) return null
+        // Only what the server declares goes to the computer: the engine's spawn environment is its own.
+        if (server.runsOn) return new RemoteStdioTransport({ name: server.name, command: server.command, args: server.args, env: server.env, runsOn: server.runsOn })
         const env = { ...spawn.env, ...server.env }
         return new StdioClientTransport({ command: server.command, args: server.args, env, cwd: spawn.cwd })
     }
@@ -70,20 +91,20 @@ function buildTransport(server: McpServer, spawn: McpSpawn, hooks?: McpDialHooks
     const url = new URL(server.url)
     const headers = Object.keys(server.headers).length > 0 ? server.headers : undefined
     if (kind === 'http') {
-        const onInsufficientScope = hooks?.onInsufficientScope
-        return new StreamableHTTPClientTransport(url, { ...(headers ? { requestInit: { headers } } : {}), ...(onInsufficientScope ? { fetch: scopeChallengeFetch(onInsufficientScope) } : {}) })
+        const hooked = hooks?.onInsufficientScope || hooks?.onUnauthorized
+        return new StreamableHTTPClientTransport(url, { ...(headers ? { requestInit: { headers } } : {}), ...(hooked ? { fetch: challengeFetch(hooks) } : {}) })
     }
     return new SSEClientTransport(url, headers ? { requestInit: { headers } } : undefined)
 }
 
 // A server may split its tools over several pages: ElevenLabs serves 245 in five, and its first page
 // holds nothing but the voice-agent tools.
-async function listAllTools(client: Client): Promise<McpTool[]> {
+export async function listAllTools(client: Client, options?: RequestOptions): Promise<McpTool[]> {
     const tools: McpTool[] = []
     const seenCursors = new Set<string>()
     let cursor: string | undefined
     do {
-        const page = await client.listTools(cursor ? { cursor } : undefined)
+        const page = await client.listTools(cursor ? { cursor } : undefined, options)
         tools.push(...page.tools)
         cursor = page.nextCursor && !seenCursors.has(page.nextCursor) ? page.nextCursor : undefined
         if (cursor) seenCursors.add(cursor)
@@ -100,7 +121,7 @@ export async function openMcpClient(server: McpServer, spawn: McpSpawn, hooks?: 
         return { client, tools: await listAllTools(client) }
     } catch (e) {
         await client.close().catch(() => {})
-        throw e
+        throw transport instanceof RemoteStdioTransport && transport.stopReason ? transport.stopReason : e
     }
 }
 
@@ -125,15 +146,37 @@ export function modelReadyMcpTool(serverName: string, tool: McpTool): McpTool {
     return { ...tool, description: note ? `${description}\n\n${note}` : description, inputSchema: schema as McpTool['inputSchema'] }
 }
 
+// A tool the model is not sent is sometimes called before its schema was read: with `schemaOnError`
+// its first refusal in the run carries the schema, so the next call is the right one. The refusals
+// after it find the schema in the conversation already, and leave it out.
+function callCarryingSchema(call: McpCall, tool: McpTool): (args: Record<string, unknown>) => Promise<string> {
+    let schemaGiven = false
+    const refused = (error: unknown): string => {
+        const answer = schemaGiven ? { error } : { error, inputSchema: tool.inputSchema }
+        schemaGiven = true
+        return JSON.stringify(answer)
+    }
+    return async args => {
+        try {
+            const result = await call(tool.name, args)
+            return result.isError ? refused(result.content) : JSON.stringify(result.content)
+        } catch (error) {
+            if (error instanceof McpError && error.code === ErrorCode.InvalidParams) return refused(error.message)
+            throw error
+        }
+    }
+}
+
 // The server's tools as AI SDK tools named `<server>_<tool>`, for the providers the engine drives itself.
-export function mcpToolSet(serverName: string, tools: McpTool[], call: McpCall): ToolSet {
+export function mcpToolSet(serverName: string, tools: McpTool[], call: McpCall, schemaOnError = false): ToolSet {
     const set: ToolSet = {}
     for (const original of tools) {
         const t = modelReadyMcpTool(serverName, original)
+        const run = schemaOnError ? callCarryingSchema(call, t) : async (args: Record<string, unknown>) => JSON.stringify((await call(t.name, args)).content)
         set[mcpToolNameFor(undefined, serverName, t.name)] = dynamicTool({
             description: t.description ?? t.name,
             inputSchema: jsonSchema(t.inputSchema),
-            execute: async args => JSON.stringify((await call(t.name, args as Record<string, unknown>)).content),
+            execute: async args => run(args as Record<string, unknown>),
         })
     }
     return set
@@ -151,6 +194,11 @@ export function mcpToolSet(serverName: string, tools: McpTool[], call: McpCall):
 // names the coworker calling, which an item shared by several cannot carry as a literal.
 export async function prepareMcpServer(agentId: string, server: AgentMcpServer, env: Record<string, string>, hubAgentId = agentId): Promise<McpServer> {
     const { vaultItemId, ...plain } = server
+    // A server on a linked computer starts there as declared: no package installed on this machine,
+    // no secret written to a file of its disk.
+    const onComputer = server.runsOn !== undefined && resolveTransport(server) === 'stdio'
+    const installed = (prepared: McpServer) => (onComputer ? prepared : withInstalledPackage(prepared))
+    const asFileSecrets = (prepared: McpServer, resolvable: Record<string, string>, dir: string) => (onComputer ? Promise.resolve(prepared) : materializeFileSecrets(prepared, resolvable, dir))
     if (vaultItemId) {
         const item = findVaultItem(vaultItemId)
         const resolvable = { ...(item?.env ?? {}), RERUN_WORKSPACE: workspaceDir(agentId), RERUN_AGENT_ID: hubAgentId }
@@ -161,15 +209,15 @@ export async function prepareMcpServer(agentId: string, server: AgentMcpServer, 
         const asFiles = fileVariables(authed)
         const itemEnv = Object.fromEntries(Object.entries(item?.env ?? {}).filter(([key]) => !asFiles.has(key)))
         const withItemEnv = authed.command ? { ...authed, env: { ...itemEnv, ...authed.env } } : authed
-        const withFiles = await materializeFileSecrets(withItemEnv, resolvable, vaultMcpCredentialsDir(vaultItemId))
-        return withInstalledPackage(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId, vaultItemId))
+        const withFiles = await asFileSecrets(withItemEnv, resolvable, vaultMcpCredentialsDir(vaultItemId))
+        return installed(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId, vaultItemId))
     }
     const resolvable = { ...env, RERUN_WORKSPACE: workspaceDir(agentId) }
-    const withFiles = await materializeFileSecrets(await withAuth(agentId, plain), resolvable, agentMcpCredentialsDir(agentId))
-    return withInstalledPackage(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId))
+    const withFiles = await asFileSecrets(await withAuth(agentId, plain), resolvable, agentMcpCredentialsDir(agentId))
+    return installed(withHubHeaders(resolveServerSecrets(withFiles, resolvable), hubAgentId))
 }
 
-export class McpProbeTimeoutError extends Error {
+class McpProbeTimeoutError extends Error {
     constructor(timeoutMs: number) {
         super(`no answer within ${Math.round(timeoutMs / 1000)}s`)
     }
@@ -186,7 +234,8 @@ async function withDeadline<T extends { client: Client }>(opening: Promise<T>, t
     try {
         return await Promise.race([opening, deadline])
     } catch (e) {
-        if (e instanceof McpProbeTimeoutError) opening.then(({ client }) => client.close()).catch(() => {})
+        // An opening that fails past the deadline was already reported as the timeout.
+        if (e instanceof McpProbeTimeoutError) void opening.then(({ client }) => bestEffort(client.close(), 'closing an MCP server that opened past its deadline failed'), () => {})
         throw e
     } finally {
         clearTimeout(timer)
@@ -208,10 +257,16 @@ function probeErrorMessage(e: unknown): string {
 export async function probeMcp(agentId: string, server: AgentMcpServer, env: Record<string, string>, opts: { spawn: McpSpawn; timeoutMs?: number }): Promise<McpProbe> {
     const transport = resolveTransport(server)
     try {
-        const opening = prepareMcpServer(agentId, server, env).then(prepared => openMcpClient(prepared, opts.spawn))
-        const { client, tools } = await withDeadline(opening, opts.timeoutMs)
+        const opening = prepareMcpServer(agentId, server, env).then(async prepared => ({
+            ...(await openMcpClient(prepared, opts.spawn)),
+            refused: dialedBare(prepared) && !serverCarriesCredential(server) && refusedWithoutCredential.has(prepared.url),
+        }))
+        const { client, tools, refused } = await withDeadline(opening, opts.timeoutMs)
         const toolNames = tools.map(t => t.name)
         await client.close().catch(() => {})
+        if (refused) {
+            return { ok: false, transport, toolNames: [], error: 'HTTP 401: the server refused a tool call made without credentials' }
+        }
         return { ok: true, transport, toolNames }
     } catch (e) {
         return { ok: false, transport, toolNames: [], error: probeErrorMessage(e) }

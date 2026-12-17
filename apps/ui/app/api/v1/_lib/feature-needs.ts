@@ -11,6 +11,7 @@ const aiProviders: FeatureNeed = { feature: 'aiProviders' }
 // its client. The app shows what the hub answers: a closed feature is a 403 it already handles.
 const CALL_NEEDS: Partial<Record<MobileCall, FeatureNeed>> = {
     createAgent: { feature: 'createCoworkers' },
+    createBox: { feature: 'createCoworkers' },
     deleteAgent: { feature: 'createCoworkers' },
     listAgentFiles: { feature: 'computer' },
     openDesktop: { feature: 'computer' },
@@ -27,6 +28,7 @@ const CALL_NEEDS: Partial<Record<MobileCall, FeatureNeed>> = {
     claimMcpSignIn: connectApps,
     listAgentRoutines: { feature: 'routines' },
     setAgentRoutineEnabled: { feature: 'routines' },
+    runAgentRoutine: { feature: 'routines' },
     listAgentSkills: { coworkerConfig: 'view' },
     getAgentKeys: { coworkerConfig: 'view' },
     updateAgentKeys: { coworkerConfig: 'edit' },
@@ -49,6 +51,8 @@ const CALL_NEEDS: Partial<Record<MobileCall, FeatureNeed>> = {
     pollCodexSignIn: aiProviders,
     startGrokSignIn: aiProviders,
     pollGrokSignIn: aiProviders,
+    startAntigravitySignIn: aiProviders,
+    finishAntigravitySignIn: aiProviders,
 }
 
 const NEEDS_BY_ENDPOINT = new Map<HubEndpoint, FeatureNeed>(Object.entries(CALL_NEEDS).map(([call, need]) => [mobileApi[call as MobileCall] as HubEndpoint, need]))

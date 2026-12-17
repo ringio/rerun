@@ -12,7 +12,6 @@ import { parseToolAccess, scopeOfAccess, type ApiKeyAccess, type ToolAccess } fr
 const KEY_PREFIX = 'rk_'
 const KEY_BYTES = 30
 const DISPLAY_PREFIX_LENGTH = 12
-const ACTIVITY_STAMP_INTERVAL_MS = 60 * 60_000
 const LAST_USED_STAMP_INTERVAL_MS = 5 * 60_000
 
 const API_KEY_AUTH_COLUMNS = ['id', 'name', 'workspace_id', 'revoked_at', 'created_by_user_id', 'expires_at', 'scope', 'bound_agent_id', 'tool_access'] as const
@@ -52,20 +51,6 @@ export function apiKeyPrefix(key: string): string {
     return key.slice(0, DISPLAY_PREFIX_LENGTH)
 }
 
-// A key in use is a human at work, which is what keeps a sandbox from being archived as idle.
-// Throttled to one write an hour, like the heartbeat's, and as best-effort as the marker above.
-async function stampSandboxActivity(workspaceId: number): Promise<void> {
-    try {
-        const staleBefore = new Date(Date.now() - ACTIVITY_STAMP_INTERVAL_MS).toISOString()
-        await createServiceRoleClient()
-            .from('workspaces')
-            .update<Database['public']['Tables']['workspaces']['Update']>({ last_active_at: new Date().toISOString() })
-            .eq('id', workspaceId)
-            .eq('is_sandbox', true)
-            .or(`last_active_at.is.null,last_active_at.lt.${staleBefore}`)
-    } catch {}
-}
-
 export async function authenticateApiKey(token: string): Promise<AuthenticatedApiKey | null> {
     if (!token.startsWith(KEY_PREFIX)) return null
 
@@ -81,7 +66,7 @@ export async function authenticateApiKey(token: string): Promise<AuthenticatedAp
     const toolAccess = scope === 'custom' ? parseToolAccess(data.tool_access) : null
     if (scope === 'custom' && !toolAccess) return null
 
-    const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['subscription_status', 'is_sandbox'] as const, { id: data.workspace_id })
+    const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['subscription_status'] as const, { id: data.workspace_id })
     if (!workspace || !isWorkspaceApiEntitled(workspace)) return null
 
     // Best-effort freshness marker: never let it fail or slow down the call it authenticates. Every
@@ -96,8 +81,6 @@ export async function authenticateApiKey(token: string): Promise<AuthenticatedAp
                 () => undefined,
             )
     }
-
-    if (workspace.is_sandbox && shouldStamp(`sandbox-activity:${data.workspace_id}`, ACTIVITY_STAMP_INTERVAL_MS)) void stampSandboxActivity(data.workspace_id)
 
     return {
         keyId: data.id,
@@ -164,11 +147,11 @@ export async function issueApiKey(input: {
 }
 
 // Makes the key an OAuth consent issued lasting, once: of two exchanges of the same code, only the
-// first finds it still pending.
-export async function settlePendingApiKey(keyId: string): Promise<boolean> {
+// first finds it still pending. A key of an organization (`rko_`) is settled the same way, in its table.
+export async function settlePendingApiKey(keyId: string, table: 'api_keys' | 'organization_api_keys' = 'api_keys'): Promise<boolean> {
     const { data, error } = await createServiceRoleClient()
-        .from('api_keys')
-        .update<Database['public']['Tables']['api_keys']['Update']>({ expires_at: null })
+        .from(table)
+        .update<Database['public']['Tables']['api_keys' | 'organization_api_keys']['Update']>({ expires_at: null })
         .eq('id', keyId)
         .not('expires_at', 'is', null)
         .gt('expires_at', new Date().toISOString())

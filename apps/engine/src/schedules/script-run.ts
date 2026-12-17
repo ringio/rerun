@@ -2,9 +2,10 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { constants } from 'node:os'
 import { resolve, sep } from 'node:path'
-import { SCRIPT_DEFAULT_FOLDER, SCRIPT_TIMEOUT_EXIT_CODE, scheduleScriptSchema, type ScheduleScript } from '@rerun/contracts'
+import { bestEffort, errorMessage, SCRIPT_DEFAULT_FOLDER, SCRIPT_TIMEOUT_EXIT_CODE, scheduleScriptSchema, type ScheduleScript } from '@rerun/contracts'
 import { agentProcessEnv } from '../agents/process-env.js'
 import type { LoadedAgent } from '../agents/types.js'
+import { fileAuthorOf, fileRunWrites } from '../brain/files.js'
 import { sharedDir } from '../config/paths.js'
 import { startScriptRun } from '../db/repos/runs.js'
 import { childProcessEnv } from '../lib/child-env.js'
@@ -128,20 +129,21 @@ export async function fireScript(agent: LoadedAgent, schedule: Schedule, opts?: 
     const firedAt = nowIso()
     if (stamped) await markFired(agent.id, schedule.slug, firedAt)
     const run = await startScriptRun(agent.id, schedule.slug)
-    void sendNotification({ event: 'agent.run.started', kind: 'info', agentId: agent.id, sessionId: null, runId: run.id, message: 'schedule', metadata: { starter: { kind: 'schedule', id: schedule.slug }, script: true }, source: 'schedule', title: schedule.name }).catch(() => {})
+    bestEffort(sendNotification({ event: 'agent.run.started', kind: 'info', agentId: agent.id, sessionId: null, runId: run.id, message: 'schedule', metadata: { starter: { kind: 'schedule', id: schedule.slug }, script: true }, source: 'schedule', title: schedule.name }), 'script routine start notification failed', { agent: agent.id, run: run.id })
     const { signal } = registerRunAbort(run.id, agent.id, { script: true })
     logger.info({ agent: agent.id, schedule: schedule.slug, runId: run.id, runsOn: script.runsOn ?? 'workspace' }, 'script routine fired')
 
     const execute = script.runsOn ? runOnComputer(agent, schedule.body, script, { runId: run.id, slug: schedule.slug, name: schedule.name, abort: signal }) : runOnWorkspaceMachine(agent, schedule.body, script, signal)
     const settled = execute
-        .catch((err: unknown) => failure(err instanceof Error ? err.message : String(err)))
+        .catch((err: unknown) => failure(errorMessage(err)))
         .then(async result => {
+            if (!script.runsOn) await fileRunWrites({ agentId: agent.id, author: fileAuthorOf(agent.config.name, schedule.name), sinceMs: Date.parse(firedAt) })
             await settleAndAnnounce(agent.id, run.id, { ...schedule, script }, result)
             if (result.cancelled) return
             if (result.exitCode !== 0) logger.warn({ agent: agent.id, schedule: schedule.slug, exitCode: result.exitCode, error: result.error }, 'script routine failed')
             if (result.exitCode === 0 && stamped && schedule.runAt) await deleteFiredOneOff(agent.id, schedule, firedAt)
         })
-        .catch(err => logger.error({ agent: agent.id, schedule: schedule.slug, err: String(err) }, 'script routine could not be settled'))
+        .catch(err => logger.error({ agent: agent.id, schedule: schedule.slug, err }, 'script routine could not be settled'))
         .finally(() => unregisterRunAbort(run.id))
     setRunCancel(run.id, () => settled)
     return { runId: run.id, settled }

@@ -62,3 +62,17 @@ export function whiteLabelStripeTiers(): WhiteLabelStripeTier[] {
 // and its owners are told this many days before they go.
 export const WHITE_LABEL_RETENTION_DAYS = 90
 export const WHITE_LABEL_DELETION_NOTICE_DAYS = 14
+
+// A new organization tries the white label for TRIAL_DAYS on this many workspaces before Stripe bills
+// the ones it chose (RER-1149). A trial never paid is deleted this many days after it ended.
+export const WHITE_LABEL_TRIAL_WORKSPACES = 1
+export const WHITE_LABEL_TRIAL_RETENTION_DAYS = 30
+
+// An agency's own apps under its brand (RER-1254), billed yearly. The pack is both for less than the two.
+export const WHITE_LABEL_APPS_PACKS = ['mobile', 'desktop', 'pack'] as const
+export type WhiteLabelAppsPack = (typeof WHITE_LABEL_APPS_PACKS)[number]
+
+export const WHITE_LABEL_APPS_YEARLY_CENTS: Record<WhiteLabelAppsPack, number> = { mobile: 480_000, desktop: 120_000, pack: 540_000 }
+
+// Shown as offered: nothing of it is billed.
+export const WHITE_LABEL_APPS_SETUP_CENTS = 100_000

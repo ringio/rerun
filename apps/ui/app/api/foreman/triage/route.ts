@@ -1,7 +1,8 @@
-import { checkinTriageRequestSchema } from '@rerun/contracts'
+import { DAY_MS, checkinTriageRequestSchema } from '@rerun/contracts'
 
 import { authenticateEngineToken } from '@/app/api/_services/workspace-engine.service'
 import { triageCheckin } from '@/lib/foreman/checkin-triage'
+import { chiefOfStaffRefusal, workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
 
 // A box asks whether today is worth a check-in of its Chief of Staff, with its engine key. Its
 // digest is numbers and short labels, held to a strict shape and a small size. A box asks once a day;
@@ -10,7 +11,6 @@ export const dynamic = 'force-dynamic'
 
 const BODY_MAX_BYTES = 8 * 1024
 const CALLS_PER_DAY = 4
-const DAY_MS = 24 * 60 * 60_000
 const calls = new Map<number, number[]>()
 
 function takeCall(workspaceId: number, now = Date.now()): boolean {
@@ -24,6 +24,7 @@ export async function POST(req: Request): Promise<Response> {
     const header = req.headers.get('authorization') ?? ''
     const engine = await authenticateEngineToken(header.startsWith('Bearer ') ? header.slice(7) : '')
     if (!engine) return new Response('Unauthorized', { status: 401 })
+    if (!(await workspaceHasChiefOfStaff(engine.workspaceId))) return chiefOfStaffRefusal()
 
     const raw = await req.text()
     if (raw.length > BODY_MAX_BYTES) return Response.json({ error: 'Digest too large' }, { status: 413 })

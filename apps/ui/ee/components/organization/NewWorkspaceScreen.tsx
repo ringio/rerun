@@ -1,5 +1,6 @@
 'use client'
 
+import type { WorkspaceRegion } from '@rerun/cloud/engines'
 import { isStableLocale } from '@rerun/i18n'
 import { useLocale } from 'next-intl'
 
@@ -9,22 +10,24 @@ import { runOrganizationSeatsChange } from '@/ee/lib/billing/plan-payment'
 
 import { useCanAddPlace, useConsole, useWriteBlock } from './ConsoleProvider'
 import { NewWorkspaceView, type NewWorkspace } from './NewWorkspaceView'
+import type { PickableTemplate } from './TemplatePicker'
 import { useConsoleChange } from './useConsoleChange'
 
-export function NewWorkspaceScreen({ email }: { email: string }) {
+export function NewWorkspaceScreen({ email, templates, regions }: { email: string; templates: PickableTemplate[]; regions: WorkspaceRegion[] }) {
     const locale = useLocale()
-    const { brand, placesTaken, maxWorkspaces, reserveMicros, reload } = useConsole()
+    const { brand, placesTaken, maxWorkspaces, reserveMicros, billingNotice, reload } = useConsole()
     const block = useWriteBlock()
     const canAddPlace = useCanAddPlace()
     const { submit } = useConsoleChange(reload)
 
-    const create = ({ name, adminEmail, logo, starting }: NewWorkspace) => {
+    const create = ({ name, adminEmail, logo, starting, templateIds, region }: NewWorkspace) => {
         const form = new FormData()
         form.append('name', name)
         form.append('adminEmail', adminEmail)
         if (isStableLocale(locale)) form.append('locale', locale)
         if (logo) form.append('logoFile', logo)
-        return submit(() => createOrganizationWorkspaceAction(form, starting ?? undefined))
+        if (region) form.append('region', region)
+        return submit(() => createOrganizationWorkspaceAction(form, starting ?? undefined, templateIds))
     }
 
     return (
@@ -33,8 +36,11 @@ export function NewWorkspaceScreen({ email }: { email: string }) {
             email={email}
             reserveMicros={reserveMicros}
             limitReached={placesTaken >= maxWorkspaces ? maxWorkspaces : null}
+            trialing={billingNotice?.status === 'trialing'}
             addPlace={canAddPlace ? { seats: maxWorkspaces, floor: placesTaken, onQuote: quoteOrganizationSeatsAction, onChange: seats => submit(() => runOrganizationSeatsChange(seats)) } : null}
             block={block}
+            templates={templates}
+            regions={regions}
             onCreate={create}
         />
     )

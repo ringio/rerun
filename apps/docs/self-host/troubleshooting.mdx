@@ -158,6 +158,13 @@ If the model answers but forgets its instructions, its context is too small. See
 
 The server of a **Custom endpoint** connection answered 402 (Payment Required). The message ends with what the server said, for example that its account has used all its credits or reached its spending limit. This is the account at that provider, not your Rerun credit: add credits there, or pick another model for the coworker.
 
+## A coworker on your own model stops on "exceeded token rate limit"
+
+The server of a **Custom endpoint** connection answered 429 (Too Many Requests): its quota of tokens or requests per minute was spent, often by several coworkers on the same deployment. The engine waits as long as the server asks (`Retry-After`, at least 2 seconds, twice as long each time the quota is still spent) and sends the request again, for up to a minute, three times over. The coworker stops only when the quota stays spent for about three minutes. It stops at once when the server asks to wait more than a minute, or says the account has no credit left (`insufficient_quota`): waiting would not help, add credits at the provider.
+
+- Raise the deployment's tokens-per-minute quota at the provider. On Azure, the models behind `model-router` have quotas of their own, often lower than the router's.
+- Or spread the coworkers over several deployments or connections.
+
 ## A coworker on OpenCode answers "Blocked by your OpenCode settings" or "No OpenCode Go subscription"
 
 OpenCode turned the model away because of the OpenCode account, not Rerun:
@@ -176,15 +183,34 @@ OpenCode turned the model away because of the OpenCode account, not Rerun:
 
 See [Grok](/self-host/models#grok).
 
+## A coworker on Google AI stops on "Google AI weekly limit reached" or a sign-in
+
+- **Google AI weekly limit reached**: a usage window of the plan is spent. The message says when it refills; until then coworkers move to your backup models, if you set any in **AI providers**, and routines wait for the reset. Gemini and Claude and GPT have their own windows: when one group runs out, the other keeps running.
+- **Google needs to verify this account**: Google holds the account back until its owner verifies it. Follow the link in the chat when Google gave one.
+- **Not in your Google AI plan**, or "Your Google AI plan doesn't include" a model: the account is not served that model. Pick another one of the connection.
+- **On the free quota of Antigravity**: a Google Workspace (work) account always gets the free quota, with only Gemini 4 Hydrogen. Sign in with a personal Google account to use Google AI Pro or Ultra.
+- The sign-in link expired or Google refused the code: click **Get a new link**.
+- **Sign in again**: Google turned the sign-in away. Open the connection in **AI providers** and sign in again.
+- **Google AI Pro or Ultra** missing from **Add subscription**: the engine is older than Google AI. Update it.
+- The machine could not download the command-line tool: it needs about 1.25 GB of free disk and must reach github.com and Google's hosts listed in [Google AI](/self-host/models#google-ai). Or set `RERUN_AGY_PATH` to a binary you installed.
+
+See [Google AI](/self-host/models#google-ai).
+
 ## A coworker on Claude stops on "Model not in your Claude plan"
 
 The Claude plan does not serve the model picked: a **1M** variant (such as **Opus 4.6 1M**) that it only serves with usage credits turned on, or a model it does not include, such as Fable. Click **Switch** and pick a model without **1M** (Opus 5.5, Sonnet 5.5, Sonnet 4.6…), or turn on usage credits in your Claude settings. The plan itself is not spent, so the coworker does not move to your backup models nor to the Rerun credit.
 
-See [Your Claude, ChatGPT or Grok plan](/self-host/models#your-claude-chatgpt-or-grok-plan).
+See [Your Claude, ChatGPT, Grok or Google AI plan](/self-host/models#your-claude-chatgpt-grok-or-google-ai-plan).
+
+## A coworker on ChatGPT stops on "Connection signed out"
+
+OpenAI no longer renews the ChatGPT sign-in: its refresh token was already used, expired or was revoked. An older version shows the Codex message instead: "Your access token could not be refreshed". The chat offers **Reconnect**, the connection shows as signed out in **AI providers**, and your backup models no longer pick it. Open the connection and click **Sign in again**. An older engine could lose a renewed sign-in when several coworkers used the same ChatGPT plan at once: update the engine. The same notice shows when the ChatGPT workspace of that sign-in was deactivated, a Team or Business plan that ended (`deactivated_workspace`): signing in again with the same account fails the same way, so sign in with an account whose plan is active, or pick another model for the coworker.
+
+See [Your Claude, ChatGPT, Grok or Google AI plan](/self-host/models#your-claude-chatgpt-grok-or-google-ai-plan).
 
 ## The Chief of Staff does not answer
 
-The Chief of Staff runs on the workspace's engine, on the model picked for it like any coworker. If it answers "Set OPENROUTER_API_KEY to run the Rerun models", set the key, or connect a provider or your Claude, ChatGPT or Grok plan from its model picker and pick it. Look for `[llm]` or OpenRouter errors in `docker compose logs app`: an empty balance or a spending limit on the key stops it too.
+The Chief of Staff runs on the workspace's engine, on the model picked for it like any coworker. If it answers "Set OPENROUTER_API_KEY to run the Rerun models", set the key, or connect a provider or your Claude, ChatGPT, Grok or Google AI plan from its model picker and pick it. Look for `[llm]` or OpenRouter errors in `docker compose logs app`: an empty balance or a spending limit on the key stops it too.
 
 ## "MOBILE_OAUTH_TICKET_SECRET is not configured on this server."
 
@@ -246,6 +272,11 @@ previous release, systemd starts the same one again 5 minutes later, and keeps t
 minutes: `journalctl -u rerun-rollback` says `starting rerun again in 300 s`. To keep it stopped, run
 `systemctl stop rerun`: it also cancels the next start.
 
+The unit also sets `TMPDIR=/tmp`, and `rerun install-layout` gives the releases under `/opt/rerun` to
+root and moves `config.env` to `/etc/rerun/`: a coworker's command that deletes everything its user
+owns, `rm -rf /*` without sudo, loses the data folder but not the engine, which starts again and can
+take back a backup. An update then needs passwordless sudo for the service user, as it already did.
+
 Each update writes the unit of the release it installs. An engine from before December 2026 writes
 its own, older one, and the new unit only arrives with the update after it: its log gives `cgroup
 not delegated` as the reason. To get the unit at once, run `rerun install-layout` as root with
@@ -265,7 +296,7 @@ docker compose exec engine node dist/cli/bin.js doctor
 An engine you started by hand, on a [server](/self-host/servers), may stop at start or go out of reach after an update. `docker compose` is not concerned: it already requires a key.
 
 - Its log says `no RERUN_API_KEY: refusing to answer every call`. An engine without a key and without a pairing token would answer anyone who reaches it, so it only starts on `127.0.0.1`, `localhost` or `::1`. Start it with `-e RERUN_API_KEY=<a long random string>` and enter that key in **Servers**, or pair it again with **Add server**.
-- It runs outside Docker, has a key, and the app no longer reaches it. `RERUN_HOST` now defaults to `127.0.0.1`. Write `RERUN_HOST=0.0.0.0` in its `config.env` (in its data folder) and restart the service, or leave it on `127.0.0.1` behind a reverse proxy on the same machine.
+- It runs outside Docker, has a key, and the app no longer reaches it. `RERUN_HOST` now defaults to `127.0.0.1`. Write `RERUN_HOST=0.0.0.0` in its `config.env` (`/etc/rerun/config.env` once `rerun install-layout` has run, its data folder before) and restart the service, or leave it on `127.0.0.1` behind a reverse proxy on the same machine.
 
 ## Still stuck
 

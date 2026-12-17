@@ -1,7 +1,7 @@
 # @rerun/emails
 
 The emails Rerun sends, written with React Email: sign-in codes, invitations, coworker notifications,
-failed runs, the trial and billing notices, the newsletters. One template per file in `emails/`
+the trial and billing notices, the newsletters. One template per file in `emails/`
 (newsletters in `emails/newsletters/`), the shared blocks in `components/`, the colors in `theme.ts`.
 `renderEmail()` (`src/render.ts`) turns a template into its HTML and plain-text bodies.
 
@@ -30,8 +30,8 @@ pnpm --filter rerun test lib/email/templates.test.ts   # every preview renders, 
 pnpm --filter @rerun/emails ts-check
 ```
 
-The tests live in the hub and walk `EMAIL_PREVIEWS` (`src/previews.tsx`): a new template gets a preview
-there. They refuse flexbox, colors with alpha and colors missing from `theme.ts`, which mail clients
+The tests live in the hub and walk `EMAIL_PREVIEWS` (`src/previews.tsx`): a new template gets a preview in the file of its group
+under `src/previews/`. They refuse flexbox, colors with alpha and colors missing from `theme.ts`, which mail clients
 render badly.
 
 ## Rules
@@ -41,7 +41,7 @@ render badly.
   newsletters are written in English only.
 - Every template takes a `brand` (`@rerun/contracts`, Rerun's without one) and hands it to `Layout`:
   the lockup, the footer and the origin of the artwork come from it. An organization's email names
-  Rerun nowhere, in the text nor in a link. Only `creator-invite`, `creator-pitch`, `lifetime-code` and
-  the newsletters are Rerun's alone.
+  Rerun nowhere, in the text nor in a link. Only `lifetime-code` and the
+  newsletters are Rerun's alone.
 - A sent email resolves its images against the production host, never `localhost`: only the preview
   overrides `ASSET_ORIGIN` (`assets.ts`). When the artwork changes, bump `ART_VERSION`.

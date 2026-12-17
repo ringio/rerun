@@ -1,10 +1,11 @@
-import { ORGANIZATION_AUTHOR_ID, SESSION_ARCHIVED, parseApprovalDecisions, type MessageAuthor } from '@rerun/contracts'
+import { ORGANIZATION_AUTHOR_ID, SESSION_ARCHIVED, parseApprovalDecisions, sleep, type MessageAuthor } from '@rerun/contracts'
 
 import { recordAudit, type AuditAuthor, type AuditBy } from '@/app/api/_services/audit.service'
 import { offersTeamRequests } from '@/lib/brand/connection'
 import { chat } from '@/lib/engine/client'
 import type { EngineConnection } from '@/lib/engine/types'
 import { emitReplyWebhook } from '@/lib/webhooks/hub-events'
+import { discardBody } from '@/lib/net/discard-body'
 
 export type ChatParams = Parameters<typeof chat>[2]
 
@@ -19,8 +20,8 @@ export async function startChat(conn: EngineConnection, engineAgentId: string, c
     let res = await chat(conn, engineAgentId, params)
     for (const delay of delays ?? []) {
         if (res.status !== 409 || (await refusedAsArchived(res))) break
-        await res.body?.cancel().catch(() => {})
-        await new Promise(resolve => setTimeout(resolve, delay))
+        discardBody(res)
+        await sleep(delay)
         res = await chat(conn, engineAgentId, params)
     }
     // Every answer to a card goes through here, from the web, the app and the API alike.

@@ -4,18 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ADMIN, AGENCY_HOME, CLIENT, CLIENT_ADMIN, EMAILS, HAVRE, memberRow, NORDLYS, organizationRow, organizationTables, organizationWorld, OWNER, RIVAL_WORKSPACE, STRANGER, workspaceRow, type OrganizationWorld } from '@/ee/test/organization-world'
 import type { SupabaseCall, SupabaseResult } from '@/test/supabase-fake'
 import { writeMethodOf } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 const mocks = vi.hoisted(() => ({
-    client: null as unknown,
     delivery: true,
     restore: vi.fn(async () => {}),
     archive: vi.fn(async () => {}),
     sync: vi.fn(async () => {}),
     sendWorkspaceInviteEmail: vi.fn(async () => ({ ok: true, id: null })),
     subscriptions: vi.fn(async () => ({ data: [] as { status: string }[] })),
+    retrieveSubscription: vi.fn(),
+    updateSubscription: vi.fn(),
     revokeComputers: vi.fn(async () => {}),
 }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => mocks.client }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => ({ getSessionIdentity: vi.fn() }))
 vi.mock('@rerun/cloud/organizations', () => ({ ORGANIZATIONS_ENABLED: true }))
 vi.mock('@rerun/cloud/organizations.server', () => ({ organizationBrandOfWorkspace: async () => null, archiveOrganizationMachine: mocks.archive, restoreOrganizationMachine: mocks.restore, restartOrganizationMachine: vi.fn(), readOrganizationMachine: vi.fn(), readOrganizationMachines: async () => new Map() }))
@@ -27,7 +29,7 @@ vi.mock('next/server', () => ({ after: (task: () => unknown) => void task() }))
 vi.mock('@/app/api/_services/remote-computers.service', () => ({ revokeMemberComputers: mocks.revokeComputers }))
 vi.mock('@/lib/workspace/read-logo', () => ({ readWorkspaceLogo: vi.fn() }))
 vi.mock('@/lib/apps/lifecycle', () => ({ syncWorkspaceAppsSafely: vi.fn() }))
-vi.mock('@/ee/lib/billing/stripe', () => ({ stripe: { subscriptions: { list: mocks.subscriptions } } }))
+vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({ ...(await importOriginal<object>()), stripe: { subscriptions: { list: mocks.subscriptions, retrieve: mocks.retrieveSubscription, update: mocks.updateSubscription } } }))
 vi.mock('@/ee/lib/billing/stop-billing', () => ({ stopBilling: vi.fn() }))
 vi.mock('@/trigger/sync-agent-activation', () => ({ requestAgentActivationSync: mocks.sync }))
 
@@ -49,7 +51,6 @@ const direct = (overrides: Record<string, unknown> = {}) =>
         organization_id: null,
         plan: 'base',
         subscription_status: 'canceled',
-        is_sandbox: false,
         stripe_customer_id: 'cus_1',
         stripe_subscription_id: 'sub_old',
         stripe_addons_subscription_id: null,
@@ -81,7 +82,7 @@ function open({ workspace = direct(), tables = {}, before }: { workspace?: Recor
         },
         before,
     )
-    mocks.client = world.client
+    withServiceRole(world)
     accounts = Object.entries(EMAILS).map(([id, email]) => ({ id, email, email_confirmed_at: '2026-01-01T00:00:00Z', is_anonymous: false, identities: [] }))
     Object.assign((world.client as unknown as { auth: { admin: object } }).auth.admin, { listUsers: async ({ page, perPage }: { page: number; perPage: number }) => ({ data: { users: accounts.slice((page - 1) * perPage, page * perPage) }, error: null }) })
 }
@@ -223,7 +224,7 @@ describe('the list', () => {
 })
 
 describe('what can be attached', () => {
-    const base = { organization_id: null, is_sandbox: false, plan: 'base', subscription_status: null, stripe_subscription_id: null, stripe_addons_subscription_id: null }
+    const base = { organization_id: null, plan: 'base', subscription_status: null, stripe_subscription_id: null, stripe_addons_subscription_id: null }
     it.each([
         [{}, null],
         [{ subscription_status: 'canceled', stripe_subscription_id: 'sub' }, null],
@@ -233,7 +234,6 @@ describe('what can be attached', () => {
         [{ subscription_status: 'trialing', stripe_subscription_id: 'sub' }, 'subscription'],
         [{ subscription_status: 'past_due', stripe_subscription_id: 'sub' }, 'subscription'],
         [{ stripe_addons_subscription_id: 'sub' }, 'subscription'],
-        [{ is_sandbox: true, subscription_status: 'active' }, 'sandbox'],
         [{ plan: 'lifetime', subscription_status: 'active' }, 'lifetime'],
         [{ plan: 'lifetime_restricted', subscription_status: 'active' }, 'lifetime'],
         [{ organization_id: HAVRE }, 'inOrganization'],
@@ -274,6 +274,27 @@ describe('attaching a workspace', () => {
         expect(mocks.restore).toHaveBeenCalledExactlyOnceWith(DIRECT)
     })
 
+    it('arrives with no Pro apps account given, whatever it bought on its plan', async () => {
+        world.rows('workspace_apps').push(
+            { workspace_id: DIRECT, app_slug: 'whatsapp', slots: 2, status: 'active' },
+            { workspace_id: DIRECT, app_slug: 'linkedin', slots: 1, status: 'active' },
+            { workspace_id: DIRECT, app_slug: 'slack', slots: 1, status: 'active' },
+        )
+        await attachWorkspace(await nordlys(), DIRECT)
+        expect(Object.fromEntries(world.rows('workspace_apps').map(row => [row.app_slug, row.slots]))).toEqual({ whatsapp: 0, linkedin: 0, slack: 0 })
+    })
+
+    it('puts the larger machine it brings on the bill of the organization, from the next invoice', async () => {
+        open({ workspace: direct({ machine_size: 'medium' }) })
+        Object.assign(world.rows('organizations').find(row => row.id === NORDLYS)!, { billing: 'stripe', stripe_subscription_id: 'sub_org' })
+        mocks.retrieveSubscription.mockResolvedValue({ id: 'sub_org', status: 'active', items: { data: [] } })
+
+        await attachWorkspace(await nordlys(), DIRECT)
+
+        expect(workspace(DIRECT).machine_size).toBe('medium')
+        expect(mocks.updateSubscription).toHaveBeenCalledExactlyOnceWith('sub_org', { items: [{ price: 'price_machine_medium', quantity: 1, metadata: { kind: 'organization_machine' } }], proration_behavior: 'none' }, undefined)
+    })
+
     it('leaves it the credit it bought, and none of the credit it was given', async () => {
         world.tables.rerun_credit_purchases = [{ workspace_id: DIRECT, micros: credits(300), refunded_micros: credits(100) }]
         await attachWorkspace(await nordlys(), DIRECT)
@@ -281,7 +302,6 @@ describe('attaching a workspace', () => {
     })
 
     it.each([
-        ['sandbox', { is_sandbox: true }],
         ['lifetime', { plan: 'lifetime', subscription_status: 'active', stripe_subscription_id: null }],
         ['subscription', { subscription_status: 'trialing' }],
         ['inOrganization', { organization_id: HAVRE }],
@@ -382,6 +402,16 @@ describe('detaching a workspace', () => {
         expect(world.rows('agents')[0].disabled_at).not.toBeNull()
         expect(mocks.sync).toHaveBeenCalledWith(['a1'])
         expect(mocks.archive).not.toHaveBeenCalled()
+    })
+
+    it('takes the Pro apps accounts it was given off the bill of the organization', async () => {
+        Object.assign(world.rows('organizations').find(row => row.id === NORDLYS)!, { billing: 'stripe', stripe_subscription_id: 'sub_org' })
+        world.rows('workspace_apps').push({ workspace_id: CLIENT, app_slug: 'whatsapp', slots: 2, status: 'active' })
+        mocks.retrieveSubscription.mockResolvedValue({ id: 'sub_org', status: 'active', items: { data: [{ id: 'si_wa', price: { id: 'price_whatsapp_slot' }, quantity: 2, metadata: {} }] } })
+
+        await detachWorkspace(await nordlys(), CLIENT)
+
+        expect(mocks.updateSubscription).toHaveBeenCalledExactlyOnceWith('sub_org', { items: [{ id: 'si_wa', deleted: true }], proration_behavior: 'none' }, undefined)
     })
 
     it('takes its team out, whatever they have open', async () => {

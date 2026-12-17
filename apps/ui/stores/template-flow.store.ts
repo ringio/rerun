@@ -1,41 +1,34 @@
 import { create } from 'zustand'
 import type { LibraryTemplate } from '@/lib/templates/library'
 
-// Les deux parcours d'installation qui prennent l'écran : la fiche d'un lien partagé
-// (`?template=<slug>`) et le retour d'un checkout de template (`?purchase=success`). Ils vivent
-// dans un store plutôt que dans HomeContent parce que le board doit savoir qu'un d'eux tient
-// l'écran : sinon il ouvre sa library par-dessus.
+// The install flow that takes over the screen: the sheet of a shared link (`?template=<slug>`). It
+// lives in a store rather than in HomeContent because the board must know that it holds the screen,
+// otherwise it opens its library on top.
 //
-// Non persisté : ce qui doit survivre à un aller-retour Google ou Stripe est parké dans
-// onboarding.store, pas ici.
+// Not persisted: what must survive a round trip to Google or Stripe is parked in onboarding.store,
+// not here.
 type TemplateFlowState = {
-    // Posé dès la lecture du param, avant même le fetch de la template : sans ça l'auto-ouverture
-    // de la library s'engouffre dans le temps de la requête.
+    // Set as soon as the param is read, before the template fetch: otherwise the library's auto-open
+    // slips into the time of the request.
     linkSlug: string | null
     linkTemplate: LibraryTemplate | null
-    purchase: { slug: string; sessionId: string | null } | null
     openLink: (slug: string) => void
     resolveLink: (template: LibraryTemplate) => void
     closeLink: () => void
-    openPurchase: (purchase: { slug: string; sessionId: string | null }) => void
-    closePurchase: () => void
 }
 
 export const useTemplateFlowStore = create<TemplateFlowState>()(set => ({
     linkSlug: null,
     linkTemplate: null,
-    purchase: null,
-    // Une template déjà résolue pour ce slug est gardée : le parcours d'onboarding la précharge
-    // pendant la survey, et la jeter ici rendrait la fiche à son skeleton.
+    // A template already resolved for this slug is kept: the onboarding flow preloads it during the
+    // survey, and throwing it away here would send the sheet back to its skeleton.
     openLink: slug => set(state => ({ linkSlug: slug, linkTemplate: state.linkTemplate?.slug === slug ? state.linkTemplate : null })),
     resolveLink: template => set({ linkTemplate: template }),
     closeLink: () => set({ linkSlug: null, linkTemplate: null }),
-    openPurchase: purchase => set({ purchase }),
-    closePurchase: () => set({ purchase: null }),
 }))
 
-// Un parcours d'installation est à l'écran, ou en route : rien d'autre ne doit s'ouvrir, et ce qui
-// l'est déjà se referme. La fiche gagne toujours, c'est la seule à porter une intention explicite.
-export function isTemplateFlowBusy(state: Pick<TemplateFlowState, 'linkSlug' | 'purchase'>): boolean {
-    return !!state.linkSlug || !!state.purchase
+// The install flow is on screen, or on its way: nothing else must open, and whatever already is
+// closes. The sheet always wins, it is the only one carrying an explicit intent.
+export function isTemplateFlowBusy(state: Pick<TemplateFlowState, 'linkSlug'>): boolean {
+    return !!state.linkSlug
 }

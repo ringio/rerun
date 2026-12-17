@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const counts = { source: 0, user: 0 }
-let devices: { token: string; platform: string; web_push_p256dh?: string | null; web_push_auth?: string | null }[] = []
+let devices: { token: string; platform: string; web_push_p256dh?: string | null; web_push_auth?: string | null; workspace_ids?: number[] | null }[] = []
 let userLocale: string | null = null
 let agentRow: { data: { look: unknown } | null; error?: unknown } = { data: { look: null } }
 vi.mock('@/supabase/supabase-helpers', () => ({
     selectMaybeSingle: async (_supabase: unknown, table: string) => (table === 'agents' ? agentRow : { data: table === 'users' ? { locale: userLocale } : { locale: 'en' } }),
     selectCount: async (_supabase: unknown, _table: string, filter: Record<string, unknown>) => ({ data: 'source_key' in filter ? counts.source : counts.user }),
-    selectMany: async () => ({ data: devices }),
+    selectMany: async () => ({ data: devices.map(device => ({ workspace_ids: null, ...device })) }),
 }))
 
 const warmImage = vi.fn()
@@ -16,7 +16,7 @@ vi.mock('@/lib/og/warm', () => ({ warmImage }))
 const sendNotification = vi.fn()
 vi.mock('web-push', () => ({ default: { sendNotification } }))
 
-const { pushNotification } = await import('./push.service')
+const { pushNotification, pushWorkspaceNotice } = await import('./push.service')
 
 const inserted: unknown[] = []
 const revoked: string[][] = []
@@ -70,6 +70,27 @@ describe('pushNotification', () => {
         expect(inserted).toEqual([{ table: 'notification_push_dispatches', row: { user_id: 'user-1', source_key: 'question:agent-1' } }])
     })
 
+    // RER-840: turned on in workspace 1 and not in 2, a phone rings only for 1. A browser, or a token an
+    // older build registered, holds no list and rings for every workspace.
+    it('rings only the devices turned on for the workspace the notification comes from', async () => {
+        devices = [
+            { token: 'ExponentPushToken[here]', platform: 'ios', workspace_ids: [1, 3] },
+            { token: 'ExponentPushToken[elsewhere]', platform: 'ios', workspace_ids: [2] },
+            { token: 'ExponentPushToken[none]', platform: 'android', workspace_ids: [] },
+            { token: 'ExponentPushToken[every]', platform: 'android', workspace_ids: null },
+        ]
+        expo.mockResolvedValue(new Response(JSON.stringify({ data: [{ status: 'ok' }, { status: 'ok' }] })))
+        await pushNotification(supabase, context())
+        expect(JSON.parse(expo.mock.calls[0][1].body).map((message: { to: string }) => message.to)).toEqual(['ExponentPushToken[here]', 'ExponentPushToken[every]'])
+    })
+
+    it('sends nothing and counts nothing when no device rings for the workspace', async () => {
+        devices = [{ token: 'ExponentPushToken[elsewhere]', platform: 'ios', workspace_ids: [2] }]
+        await pushNotification(supabase, context())
+        expect(expo).not.toHaveBeenCalled()
+        expect(inserted).toEqual([])
+    })
+
     it('puts the approval buttons and the card they answer on both platforms', async () => {
         devices = [
             { token: 'ExponentPushToken[ios]', platform: 'ios' },
@@ -105,6 +126,62 @@ describe('pushNotification', () => {
         devices = []
         await pushNotification(supabase, context())
         expect(expo).not.toHaveBeenCalled()
+    })
+
+    // RER-1112: the Live Activity reads the crew again only when a push wakes the app. A run that ended past
+    // the cap left the coworker on the lock screen as waiting on you.
+    describe('a notification that changes the crew', () => {
+        const refresh = { workspaceId: 1, agentId: null, conversationId: null, kind: 'refresh' }
+
+        beforeEach(() => {
+            devices = [
+                { token: 'ExponentPushToken[ios]', platform: 'ios' },
+                { token: 'ExponentPushToken[android]', platform: 'android' },
+                { token: 'https://web.push.apple.com/x', platform: 'web', web_push_p256dh: 'p', web_push_auth: 'a' },
+            ]
+            expo.mockResolvedValue(new Response(JSON.stringify({ data: [{ status: 'ok' }, { status: 'ok' }] })))
+        })
+
+        it('wakes the phones the cap keeps quiet, without a word, a sound or a count', async () => {
+            counts.source = 3
+            await pushNotification(supabase, context({ refreshesCrew: true, notification: { kind: 'done', message: 'Here is the list.', event: 'agent.message.completed' } }))
+            expect(expo).toHaveBeenCalledTimes(1)
+            expect(JSON.parse(expo.mock.calls[0][1].body)).toEqual([
+                { to: 'ExponentPushToken[ios]', contentAvailable: true, priority: 'normal', data: refresh },
+                { to: 'ExponentPushToken[android]', priority: 'high', data: refresh },
+            ])
+            expect(sendNotification).not.toHaveBeenCalled()
+            expect(inserted).toEqual([])
+        })
+
+        it('wakes the phones of a member whose scope says nothing, and of one the notification does not name', async () => {
+            await pushNotification(supabase, context({ refreshesCrew: true, recipients: {}, members: [{ id: 'user-1', prefs: { version: 2, scope: 'nothing' } }, { id: 'user-2', prefs: null }] }))
+            expect(expo).toHaveBeenCalledTimes(1)
+            expect(JSON.parse(expo.mock.calls[0][1].body).map((message: { data: unknown }) => message.data)).toEqual([refresh, refresh])
+        })
+
+        // An Android phone shows a push that has a title without running the app: it rang, and is still woken.
+        it('wakes again an Android phone the push rang, not an iPhone it rang nor one turned off for the workspace', async () => {
+            devices = [
+                { token: 'ExponentPushToken[ios]', platform: 'ios' },
+                { token: 'ExponentPushToken[android]', platform: 'android' },
+                { token: 'ExponentPushToken[elsewhere]', platform: 'ios', workspace_ids: [2] },
+            ]
+            await pushNotification(supabase, context({ refreshesCrew: true }))
+            expect(expo).toHaveBeenCalledTimes(2)
+            const [rung, woken] = expo.mock.calls.map(call => JSON.parse(call[1].body))
+            expect(rung.map((message: { to: string; body: string }) => [message.to, message.body])).toEqual([
+                ['ExponentPushToken[ios]', 'Which list first?'],
+                ['ExponentPushToken[android]', 'Which list first?'],
+            ])
+            expect(woken).toEqual([{ to: 'ExponentPushToken[android]', priority: 'high', data: refresh }])
+        })
+
+        it('wakes the phones in requests of 100 at most, the most Expo takes', async () => {
+            devices = Array.from({ length: 101 }, (_, index) => ({ token: `ExponentPushToken[${index}]`, platform: 'android' }))
+            await pushNotification(supabase, context({ refreshesCrew: true, recipients: {} }))
+            expect(expo.mock.calls.map(call => JSON.parse(call[1].body).length)).toEqual([100, 1])
+        })
     })
 
     it('revokes a token Expo says is gone, and does not count a batch nobody received', async () => {
@@ -220,7 +297,7 @@ describe('pushNotification', () => {
             const [subscription, , options] = sendNotification.mock.calls[0]
             expect(subscription).toEqual({ endpoint: BROWSER.token, keys: { p256dh: 'BPkey', auth: 'secret' } })
             expect(options).toMatchObject({ vapidDetails: { publicKey: 'public-key', privateKey: 'private-key', subject: 'mailto:push@example.com' }, urgency: 'high', timeout: 10_000 })
-            expect(payloadOf()).toEqual({ title: 'Scout · Question', body: 'Which list first?', tag: 'notif-1', url: expect.stringMatching(/\/\?notification=notif-1$/), silent: false, workspaceId: 1 })
+            expect(payloadOf()).toEqual({ title: 'Scout · Question', body: 'Which list first?', tag: 'notif-1', badge: '/icon-192.png', url: expect.stringMatching(/\/\?notification=notif-1$/), silent: false, workspaceId: 1 })
             expect(inserted).toEqual([{ table: 'notification_push_dispatches', row: { user_id: 'user-1', source_key: 'question:agent-1' } }])
         })
 
@@ -267,5 +344,34 @@ describe('pushNotification', () => {
     it('never throws when Expo is unreachable', async () => {
         expo.mockRejectedValue(new Error('offline'))
         await expect(pushNotification(supabase, context())).resolves.toBeUndefined()
+    })
+})
+
+describe('pushWorkspaceNotice', () => {
+    beforeEach(() => {
+        devices = [
+            { token: 'ExponentPushToken[ios]', platform: 'ios' },
+            { token: 'ExponentPushToken[android]', platform: 'android' },
+            { token: 'https://fcm.googleapis.com/x', platform: 'web', web_push_p256dh: 'p', web_push_auth: 'a' },
+        ]
+        sendNotification.mockReset()
+        expo.mockReset().mockResolvedValue(new Response(JSON.stringify({ data: [{ status: 'ok' }, { status: 'ok' }] })))
+        vi.stubGlobal('fetch', expo)
+    })
+
+    it('rings the phones of the member, never the browser, with nothing for the app to open but itself', async () => {
+        expect(await pushWorkspaceNotice(supabase, { workspaceId: 1, userId: 'user-1', title: 'Payment', body: 'Update your card.' })).toBe(true)
+        const notice = { workspaceId: 1, agentId: null, conversationId: null, kind: 'notice' }
+        expect(JSON.parse(expo.mock.calls[0][1].body)).toEqual([
+            { to: 'ExponentPushToken[ios]', title: 'Payment', body: 'Update your card.', sound: 'default', data: notice },
+            { to: 'ExponentPushToken[android]', title: 'Payment', body: 'Update your card.', channelId: 'messages', priority: 'high', data: notice },
+        ])
+        expect(sendNotification).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing to someone without the mobile app', async () => {
+        devices = [{ token: 'https://fcm.googleapis.com/x', platform: 'web', web_push_p256dh: 'p', web_push_auth: 'a' }]
+        expect(await pushWorkspaceNotice(supabase, { workspaceId: 1, userId: 'user-1', title: 'Payment', body: 'Update your card.' })).toBe(false)
+        expect(expo).not.toHaveBeenCalled()
     })
 })

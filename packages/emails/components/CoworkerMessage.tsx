@@ -1,4 +1,3 @@
-import * as React from "react";
 import type { Brand } from "@rerun/contracts";
 import { Heading, Section, Text } from "@react-email/components";
 import { Bubble } from "./Bubble";
@@ -47,7 +46,7 @@ export function CoworkerMessage({
         {message}
       </Bubble>
       <Section style={{ margin: "24px 0 0" }}>
-        <Button href={conversationUrl ?? appUrl}>{conversationUrl ? action : t("common.openRerun")}</Button>
+        <Button brand={brand} href={conversationUrl ?? appUrl}>{conversationUrl ? action : t("common.openRerun")}</Button>
       </Section>
       {reason ? <Text style={{ ...text.footnote, margin: "16px 0 0" }}>{reason}</Text> : null}
     </Layout>

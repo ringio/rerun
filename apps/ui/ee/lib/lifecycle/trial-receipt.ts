@@ -1,7 +1,7 @@
 // The one lifecycle email the sweeper does not own. A receipt that lands fifteen minutes after the
 // fact is a worse receipt, so this goes out inline from the billing service.
 //
-// No 'server-only': billing.service.ts is a Next module, but this file also has to stay importable
+// No 'server-only': ee/services/billing is a Next module, but this file also has to stay importable
 // from the sweeper's bundle so both paths share the same guards.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { selectWorkspaceMembers } from '@/app/api/_auth/workspace-members'
@@ -32,8 +32,8 @@ const SEQUENCE_KEY = 'trial_started' as const
  */
 export async function sendTrialStartedReceipt(supabase: SupabaseClient<Database>, workspaceId: number, trialEndsAt: string, trialDays: number, hasCard: boolean): Promise<void> {
     try {
-        const { data: workspace } = await selectSingle(supabase, 'workspaces', ['id', 'name', 'is_sandbox', 'organization_id'] as const, { id: workspaceId })
-        if (!workspace || workspace.is_sandbox || isManagedWorkspace(workspace)) return
+        const { data: workspace } = await selectSingle(supabase, 'workspaces', ['id', 'name', 'organization_id'] as const, { id: workspaceId })
+        if (!workspace || isManagedWorkspace(workspace)) return
 
         const { data: members } = await selectWorkspaceMembers(supabase, ['user_id'] as const, { workspace_id: workspaceId })
         const owner = members?.[0]

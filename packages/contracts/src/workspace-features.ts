@@ -2,10 +2,12 @@ import { z } from 'zod'
 
 import { isRecord } from './record.js'
 
-// What an organization may switch off in the workspaces it runs for its clients. A switched-off feature
+// What an organization may switch off in the workspaces it runs for its clients. `rerunTemplates` is the
+// library of Rerun's own free templates, next to the ones the organization offers. A switched-off feature
 // is gone for every account of the client: hidden in the app, refused by the hub. The organization's
 // own team and its API key are never held back: they set up what the client does not see. A workspace
-// outside any organization has every feature, always.
+// outside any organization has every feature, always. `chiefOfStaff` is the one an organization opens
+// rather than closes: closed until it gives it, and closed for its own team too where it did not.
 
 export const WORKSPACE_FEATURES = [
     'billing',
@@ -17,9 +19,11 @@ export const WORKSPACE_FEATURES = [
     'usage',
     'auditLog',
     'createCoworkers',
+    'rerunTemplates',
     'computer',
     'connectApps',
     'routines',
+    'chiefOfStaff',
     'shareLinks',
     'publish',
     'apiKeys',
@@ -34,7 +38,7 @@ export type CoworkerConfigAccess = (typeof COWORKER_CONFIG_ACCESS)[number]
 
 export const WORKSPACE_FEATURE_GROUPS = {
     workspace: ['billing', 'aiProviders', 'modelPicker', 'inviteMembers', 'brain', 'vault', 'usage', 'auditLog'],
-    coworkers: ['createCoworkers', 'computer', 'connectApps', 'routines'],
+    coworkers: ['chiefOfStaff', 'createCoworkers', 'rerunTemplates', 'computer', 'connectApps', 'routines'],
     sharing: ['shareLinks', 'publish', 'apiKeys', 'webhooks'],
 } as const satisfies Record<string, readonly WorkspaceFeature[]>
 
@@ -44,9 +48,19 @@ export const workspaceFeaturesSchema = z.object({
 })
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>
 
-// One schema for everything an organization sets on a workspace; the models join it later.
+// What an organization sets on the access of a workspace. A workspace stores it under `features` of
+// `organization_settings`, next to its `models`: each part absent follows the organization on its own.
 export const workspaceSettingsSchema = z.object({ features: workspaceFeaturesSchema })
 export type WorkspaceSettings = z.infer<typeof workspaceSettingsSchema>
+
+// What a client of the organization API sends. One written before `chiefOfStaff` leaves it out, and the
+// Chief of Staff keeps what it has rather than being turned off by a call that never named it.
+export const workspaceSettingsInputSchema = z.object({ features: workspaceFeaturesSchema.extend({ chiefOfStaff: z.boolean().optional() }) })
+export type WorkspaceSettingsInput = z.infer<typeof workspaceSettingsInputSchema>
+
+export function withChiefOfStaffOf(input: WorkspaceSettingsInput, current: WorkspaceSettings): WorkspaceSettings {
+    return { features: { ...input.features, chiefOfStaff: input.features.chiefOfStaff ?? current.features.chiefOfStaff } }
+}
 
 export const FULL_ACCESS: WorkspaceFeatures = {
     ...(Object.fromEntries(WORKSPACE_FEATURES.map(feature => [feature, true])) as Record<WorkspaceFeature, boolean>),
@@ -64,7 +78,10 @@ export const WORKSPACE_ACCESS_PRESETS = {
 } as const satisfies Record<string, WorkspaceFeatures>
 export type WorkspaceAccessPreset = keyof typeof WORKSPACE_ACCESS_PRESETS
 
-export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = { features: FULL_ACCESS }
+export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = { features: { ...FULL_ACCESS, chiefOfStaff: false } }
+
+// The organization's own team keeps every feature but a Chief of Staff the workspace was not given.
+export const organizationStaffFeatures = ({ chiefOfStaff }: Pick<WorkspaceFeatures, 'chiefOfStaff'>): WorkspaceFeatures => ({ ...FULL_ACCESS, chiefOfStaff })
 
 // With the make-up hidden, these would read it anyway: the terminal and the files open the SOUL, a
 // share link or an API key exports it.
@@ -86,3 +103,32 @@ export function readWorkspaceSettings(stored: unknown, fallback: WorkspaceSettin
     if (coworkerConfig) merged.coworkerConfig = coworkerConfig
     return { features: merged }
 }
+
+// The access a workspace has of its own, null while it follows its organization's defaults.
+export function ownWorkspaceSettings(stored: unknown): WorkspaceSettings | null {
+    return isRecord(stored) && isRecord(stored.features) ? readWorkspaceSettings(stored) : null
+}
+
+// `organization_settings` with one part set, or taken away (null) so it follows the organization again.
+// Null when nothing of its own is left.
+export function withOrganizationSetting(stored: unknown, part: 'features' | 'models' | 'replays', value: unknown): Record<string, unknown> | null {
+    const next: Record<string, unknown> = { ...(isRecord(stored) ? stored : {}) }
+    if (value === null) delete next[part]
+    else next[part] = value
+    return Object.keys(next).length ? next : null
+}
+
+// Whether PostHog records the screen of a workspace. An organization may turn it off for one of its
+// workspaces (`replays: false`); its events and errors are still captured, they are what keeps it debuggable.
+export function sessionReplaysOf(stored: unknown): boolean {
+    return !(isRecord(stored) && stored.replays === false)
+}
+
+// On <html>, for what runs before React: nothing measured on this page at all (a page published by a
+// coworker, read by whoever the link reaches).
+export const ANALYTICS_OFF_ATTRIBUTE = 'data-analytics-off'
+// On <html>, for what runs before React: no session replay on this page.
+export const SESSION_REPLAY_OFF_ATTRIBUTE = 'data-no-replay'
+// On <html>: the workspace the page was drawn for, whose answer the attribute above gives. A tab in
+// another workspace asks for its own.
+export const SESSION_REPLAY_WORKSPACE_ATTRIBUTE = 'data-replay-workspace'

@@ -14,6 +14,7 @@
         "copy": "להעתיק",
         "copyLink": "להעתיק קישור",
         "link": "קישור",
+        "fork": "פיצול",
         "delete": "למחוק",
         "editHint": "התשובות שאחרי ההודעה הזו יוחלפו.",
         "cancel": "ביטול",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "יש לפתוח את העמית הזה מהלוח כדי לעיין במסד הנתונים שלו."
     },
+    "tableLinks": {
+        "action": "{action, select, created {טבלה נוצרה} updated {טבלה עודכנה} other {טבלה נקראה}}",
+        "openTable": "פתיחת הטבלה {table}"
+    },
     "conversation": {
         "emptyTitle": "אין עדיין הודעות",
         "emptyDescription": "התחל שיחה כדי לראות כאן הודעות",
@@ -147,11 +152,6 @@
         "showLess": "להציג פחות",
         "showMore": "להציג עוד",
         "openFile": "לפתוח את {path}",
-        "branch": {
-            "previous": "הענף הקודם",
-            "next": "הענף הבא",
-            "page": "{current} מתוך {total}"
-        },
         "goodResponse": "תשובה טובה",
         "badResponse": "תשובה גרועה",
         "regenerate": "ליצור מחדש",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, one {סוכמה הודעה קודמת #} two {סוכמו # הודעות קודמות} other {סוכמו # הודעות קודמות}}",
         "recovered": "שוחררו ~{tokens} טוקנים"
     },
+    "routeDivider": {
+        "label": "ניתוב חכם",
+        "otherwise": "כל דבר אחר",
+        "modelOn": "{model} דרך {connection}",
+        "why": "למה",
+        "whyTitle": "למה {route}",
+        "boundary": {
+            "first-message": "הניתוב החכם קרא את ההודעה הראשונה בשיחה הזו.",
+            "compaction": "הניתוב החכם קרא שוב את ההודעה אחרי שהשיחה הזו סוכמה.",
+            "idle": "הניתוב החכם קרא שוב את ההודעה אחרי הפסקה ארוכה מהזמן שהמטמון שומר שיחה."
+        },
+        "matched": "ההודעה התאימה לנתיב:",
+        "matchedSure": "ההודעה התאימה לנתיב, בוודאות של {percent}%:",
+        "unsure": "אף נתיב לא התאים בבירור, ולכן השיחה הזו רצה על {model}, מודל הגיבוי.",
+        "unavailable": "הניתוב החכם לא הגיב בזמן, ולכן השיחה הזו רצה על {model}, מודל הגיבוי.",
+        "stays": "השיחה הזו נשארת על {model} עד ההפסקה או הסיכום הבאים, כדי שהמטמון שלה ימשיך לעבוד."
+    },
     "providerSwitch": {
         "limit": "הגעת למגבלת {plan} · {model}",
         "limitUntil": "הגעת למגבלת {plan} · {model} עד {time}",
         "limitUntilDate": "הגעת למגבלת {plan} · {model} עד {date}, {time}",
-        "back": "{plan} התאפס. חזרה ל-{model}."
+        "back": "{plan} התאפס. חזרה ל-{model}.",
+        "failed": "{plan} לא זמין · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "ימשיך ב-{time}",
+        "resumesOn": "ימשיך ב-{date}, {time}",
+        "resuming": "ממשיך עכשיו",
+        "switch": "החלפת מודל"
     },
     "scheduledRun": {
         "label": "הרצה מתוזמנת",
@@ -346,6 +370,25 @@
         "promptTitle": "ההנחיה של {name}",
         "payloadTitle": "התוכן של {name}"
     },
+    "triggerOrigin": {
+        "active": "פעיל",
+        "paused": "מושהה",
+        "url": "URL",
+        "copyUrl": "להעתיק את ה-URL",
+        "calls": "קריאות",
+        "callsValue": "{count, plural, one {קריאה אחת} two {שתי קריאות} other {# קריאות}}, האחרונה {when}",
+        "callsNever": "לא נקרא אף פעם",
+        "when": "מתי",
+        "lastRun": "הרצה אחרונה",
+        "lastRunNever": "לא הורץ אף פעם",
+        "instruction": "הוראה",
+        "openInTriggers": "לפתוח בטריגרים",
+        "openInScheduled": "לפתוח במתוזמנות",
+        "webhookDeleted": "ה-Webhook הזה כבר לא קיים",
+        "routineDeleted": "המשימה המתוזמנת הזו כבר לא קיימת",
+        "webhookDeletedDescription": "הוא נמחק אחרי ההרצה הזו.",
+        "routineDeletedDescription": "היא נמחקה אחרי ההרצה הזו."
+    },
     "question": {
         "tooManyFiles": "אפשר לצרף עד {max} קבצים. {rejected} לא נוספו.",
         "uploadsFailed": "{count, plural, one {לא ניתן היה להעלות קובץ מצורף #. יש לנסות שוב או להסיר אותו לפני המענה.} two {לא ניתן היה להעלות # קבצים מצורפים. יש לנסות שוב או להסיר אותם לפני המענה.} other {לא ניתן היה להעלות # קבצים מצורפים. יש לנסות שוב או להסיר אותם לפני המענה.}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "להמשיך את ההרצה",
             "cta": "להמשיך",
-            "description": "ממשיך מהמקום שבו העמית נקטע."
+            "description": "ממשיך את ההרצה מהמקום שבו היא נקטעה."
         },
         "retry": {
             "title": "לנסות שוב",
@@ -476,14 +519,14 @@
             "cta": "לחדש"
         },
         "preTrial": {
-            "body": "ניצלת את {credits} שמגיעים עם חשבון חדש. מנוי פותח את השאר.",
+            "body": "ניצלת את {credits, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}} שמגיעים עם חשבון חדש. מנוי פותח את השאר.",
             "actionDescription": "העמיתים שלך ממשיכים לעבוד, אפשר לבטל בכל עת."
         },
         "subscribe": {
             "title": "להירשם למנוי עכשיו",
             "cta": "להירשם",
-            "descriptionTrial": "מסיים את תקופת הניסיון היום. {credits} כלולים בכל חודש.",
-            "description": "{credits} כלולים בכל חודש."
+            "descriptionTrial": "מסיים את תקופת הניסיון היום. {credits, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}} כלולים בכל חודש.",
+            "description": "{credits, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}} כלולים בכל חודש."
         },
         "topUp": {
             "title": "להטעין את הקרדיטים של {brand}",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "לסביבת העבודה הזו אין עדיין קרדיטים של {brand}.",
-            "trial": "ניצלת את {credits} של תקופת הניסיון החינמית.",
+            "trial": "ניצלת את {credits, plural, one {קרדיט אחד} two {# קרדיטים} other {# קרדיטים}} של תקופת הניסיון החינמית.",
             "period": "ניצלת את הקרדיטים של {brand} לתקופה הזו."
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, one {{names} גדול מדי לצירוף.} =2 {{names} גדולים מדי לצירוף.} two {{names} גדולים מדי לצירוף.} other {{names} ועוד {more} גדולים מדי לצירוף.}}",
-        "addFiles": "להוסיף תמונות או קבצים",
-        "takeScreenshot": "לצלם מסך",
         "noMatchingFiles": "אין קבצים שתואמים לסוגים המותרים.",
         "tooManyFiles": "אפשר לצרף עד {max} קבצים. {rejected} לא נוספו.",
         "uploadFiles": "להעלות קבצים",
@@ -649,7 +690,17 @@
         "inFolder": "ב-{folder}",
         "titleWindow": "{coworker, select, none {להשתמש ב-{app} ב-<computer></computer>} other {{coworker} רוצה להשתמש ב-{app} ב-<computer></computer>}}",
         "onlyThisWindow": "רק החלון הזה",
-        "screenNote": "הוא משתמש בעכבר ובמקלדת שלך עד שיסיים. הזיזו את העכבר כדי לקחת אותם בחזרה."
+        "screenNote": "הוא משתמש בעכבר ובמקלדת שלך עד שיסיים. הזיזו את העכבר כדי לקחת אותם בחזרה.",
+        "screenGrant": {
+            "allowOnce": "לאפשר פעם אחת",
+            "moreDurations": "לאפשר לזמן ארוך יותר",
+            "routinesOff": "שגרות עדיין לא ישתמשו בו: המחשב הזה פועל רק כשמישהו נמצא בצ'אט",
+            "menu": {
+                "hour": "לשעה אחת",
+                "tonight": "עד הערב",
+                "always": "תמיד"
+            }
+        }
     },
     "computerLink": {
         "title": "לקשר את המחשב שלך",
@@ -684,6 +735,11 @@
         "label": "המשימה הסתיימה ב-<computer>#{handle}</computer>",
         "viewReport": "להציג דוח",
         "reportTitle": "מה #{computer} דיווח"
+    },
+    "callEnd": {
+        "failed": "נכשל",
+        "answered": "השיב",
+        "viewReport": "הצגת הדוח"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "ביקש את המסך של #{computer}",
             "outsideWindow": "לחיצה מחוץ ל-{app} נדחתה",
             "locked": "#{computer} נעול",
-            "asleep": "#{computer} במצב שינה",
+            "asleep": "המסך של #{computer} כבוי",
             "paused": "#{computer} מושהה",
             "offline": "#{computer} לא מחובר",
             "screenRecordingOff": "הקלטת מסך כבויה ב-#{computer}",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "רק החלון שנבחר: {title}",
             "locked": "יש לבטל את הנעילה ואז לבקש שוב",
-            "asleep": "יש להעיר אותו ואז לבקש שוב",
+            "asleep": "מישהו ליד המחשב יזיז את העכבר, ואז יש לבקש שוב",
             "paused": "מישהו השהה אותו מהמחשב עצמו",
             "offline": "אפליקציית {brand} לא רצה עליו",
             "screenRecordingOff": "הפעילו אותה בחשבון, בלשונית אפליקציית מחשב",
@@ -743,5 +799,16 @@
         },
         "captureGone": "הצילום כבר לא נשמר",
         "captureAlt": "החלון שהעמית ראה"
+    },
+    "audio": {
+        "play": "להפעיל את {name}",
+        "pause": "להשהות את {name}",
+        "seek": "לדלג בתוך {name}",
+        "download": "להוריד את {name}"
+    },
+    "fork": {
+        "forkedNew": "פוצל לשרשור חדש",
+        "open": "לפתוח",
+        "forkedFrom": "פוצל מתוך"
     }
 }

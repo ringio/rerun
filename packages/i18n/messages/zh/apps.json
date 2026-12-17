@@ -17,7 +17,7 @@
     "slots": {
         "footer": "<b>已使用 {used} / {total, plural, other {# 个名额}}</b>，{description}",
         "subscriberTrial": "第一个免费至 {date}，之后 {price}",
-        "workspaceTrial": "试用期内 $0，之后随套餐计费",
+        "workspaceTrial": "试用期内 $0，之后每个 {price}，另加您的 Pro 套餐（{planPrice}）",
         "paid": "每个 {price}，随套餐计费",
         "lifetime": "每个 {price}，按月计费",
         "lifetimeTrial": "试用期内免费，之后每个 {price}",
@@ -30,7 +30,7 @@
         },
         "workspaceTrial": {
             "headline": "试用期内 $0",
-            "detail": "之后每个账号 {price}，随套餐计费"
+            "detail": "之后每个账号 {price}，另加您的 Pro 套餐（{planPrice}）"
         },
         "lifetimeTrial": {
             "detail": "之后每个账号 {price}，按月计费"
@@ -50,7 +50,7 @@
         },
         "perCoworker": {
             "subscriberTrial": "之后每位同事 {price}，随您的套餐计费",
-            "workspaceTrial": "之后每位同事 {price}，随您的套餐计费",
+            "workspaceTrial": "之后每位同事 {price}，另加您的 Pro 套餐（{planPrice}）",
             "lifetimeTrial": "之后每位同事 {price}，按月计费",
             "buySlot": "每位同事 {price}"
         }
@@ -58,7 +58,8 @@
     "connectHint": {
         "reconnect": "以 {label} 重新登录",
         "subscriberTrial": "免费 {days} 天，之后 {price}",
-        "workspaceTrial": "试用期内 $0，之后随套餐 {price}",
+        "workspaceTrial": "试用期内 $0，之后 {price} + Pro 套餐（{planPrice}）",
+        "lifetimeTrial": "试用期内 $0，之后 {price}",
         "default": "您的同事用来操作的账号"
     },
     "addSlot": {
@@ -242,5 +243,15 @@
             "codeLabel": "验证码 {code}",
             "qrAlt": "用于关联 WhatsApp 的二维码"
         }
+    },
+    "managed": {
+        "slots": "由 {organization} 提供",
+        "given": "由 {organization} 提供",
+        "full": "所有账号均已使用",
+        "fullCoworkers": "所有 Slack 名额均已使用",
+        "askMore": "请 {organization} 增加一个账号",
+        "askMoreCoworker": "请 {organization} 再增加一个 Slack 名额",
+        "disconnectDescription": "其 coworker 会立即失去 {provider} 工具。名额将空出给其他账号。",
+        "disconnectDescriptionCoworker": "它会立即离开你的 Slack。它的名额会空出来，留给另一位同事。"
     }
 }

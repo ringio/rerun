@@ -1,6 +1,5 @@
 {
     "_context": {
-        "title": "Title of the dialog that shows how much every AI coworker of the workspace used: tokens, models and spend, per run.",
         "live": "Badge next to the title: the numbers refresh on their own while the dialog is open.",
         "lessThan": "An amount too small to show, such as \"<$0.01\". {amount} is already formatted.",
         "noPrice": "Badge in place of a cost: the run used a model Rerun cannot price (a subscription billed by its provider, the customer's own API key, a custom endpoint). Never translate as \"free\".",
@@ -13,8 +12,6 @@
         "coverage": "Warning under the rankings about the runs whose cost or starter is unknown.",
         "model.subscription": "A model used through a Claude or ChatGPT subscription, billed flat by its provider. {model} is the model name."
     },
-    "title": "Usage",
-    "description": "Tokens, models and spend of every coworker, as they run.",
     "live": "Live",
     "truncated": "Only the most recent runs of this period are shown. Pick a shorter period to see them all.",
     "lessThan": "<{amount}",
@@ -90,6 +87,7 @@
         "tokens": "Input · output",
         "inOut": "{input} · {output}",
         "tokensDetail": "Tokens read and written",
+        "cachedDetail": "{cached} cached",
         "notPriced": "Not priced",
         "notPricedDetail": "Subscription or custom model",
         "notRecorded": "Not recorded",
@@ -141,10 +139,12 @@
         "startedBy": "Started by",
         "model": "Model",
         "input": "Input",
+        "cached": "Cached",
         "output": "Output",
         "cost": "Cost",
         "running": "Running",
         "inOut": "{input} in · {output} out",
+        "inCachedOut": "{input} in ({cached} cached) · {output} out",
         "none": "No run matches these filters.",
         "more": "Show {count} more"
     },

@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AGENCY_HOME, CLIENT, CLIENT_ADMIN, memberRow, NORDLYS, organizationContext, organizationTables, organizationWorld, OWNER, RIVAL_WORKSPACE, workspaceRow, type OrganizationWorld } from '@/ee/test/organization-world'
 import { type SupabaseCall, type SupabaseResult, writeMethodOf } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
+import type { RegionPlace, WorkspaceRegion } from '@rerun/cloud/engines'
 
 const mocks = vi.hoisted(() => ({
-    client: null as unknown,
     archive: vi.fn(async () => {}),
     restore: vi.fn(async () => {}),
     restart: vi.fn(async () => {}),
@@ -16,8 +17,10 @@ const mocks = vi.hoisted(() => ({
     stopBilling: vi.fn(async () => null as string | null),
     uninstallApps: vi.fn(async () => {}),
     sync: vi.fn(async () => {}),
+    regions: vi.fn(async () => [] as WorkspaceRegion[]),
+    readRegion: vi.fn(async (_workspaceId: number, _chosen: string | null) => null as RegionPlace | null),
 }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => mocks.client }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => ({ getSessionIdentity: vi.fn() }))
 vi.mock('@rerun/cloud/organizations', () => ({ ORGANIZATIONS_ENABLED: true }))
 vi.mock('@rerun/cloud/organizations.server', () => ({
@@ -28,6 +31,7 @@ vi.mock('@rerun/cloud/organizations.server', () => ({
     readOrganizationMachine: mocks.read,
     readOrganizationMachines: mocks.readMany,
 }))
+vi.mock('@rerun/cloud/engines', async importOriginal => ({ ...(await importOriginal<object>()), listWorkspaceRegions: mocks.regions, readWorkspaceRegion: mocks.readRegion }))
 vi.mock('@rerun/cloud/account', () => ({ destroyWorkspaceMachine: mocks.destroy, subscriptionStillCharges: async () => false }))
 vi.mock('@rerun/cloud/illustrations', () => ({ ILLUSTRATION_ENTRIES: [] }))
 vi.mock('@rerun/cloud/email', () => ({ EMAIL_DELIVERY: true, sendWorkspaceInviteEmail: mocks.sendWorkspaceInviteEmail, BANNER_WARM_BACKGROUND_MS: 0, emailBoardBanner: vi.fn(async () => 'https://app.test/og') }))
@@ -57,7 +61,7 @@ let world: OrganizationWorld
 
 function open(overrides: Parameters<typeof organizationWorld>[0] = {}, before?: (table: string, calls: readonly SupabaseCall[]) => SupabaseResult | undefined | void) {
     world = organizationWorld(overrides, before)
-    mocks.client = world.client
+    withServiceRole(world)
 }
 
 const ctx = () => organizationContext(world)
@@ -83,8 +87,12 @@ beforeEach(() => {
     mocks.stopBilling.mockResolvedValue(null)
     mocks.read.mockResolvedValue(null)
     mocks.readMany.mockResolvedValue(new Map())
+    mocks.regions.mockResolvedValue([])
+    mocks.readRegion.mockResolvedValue(null)
     open()
 })
+
+const REGION = (id: string, available: boolean): WorkspaceRegion => ({ id, country: id.toUpperCase(), city: 'City', timeZone: 'Europe/Paris', continent: 'europe', available })
 
 describe('creating a workspace', () => {
     it('counts the workspaces running against the maximum, never the archived ones', async () => {
@@ -129,6 +137,24 @@ describe('creating a workspace', () => {
         [{ locale: 'xx' }, 'unknownLanguage'],
     ])('refuses %o before writing anything', async (fields, code) => {
         await expect(createOrganizationWorkspace(ctx(), form(fields))).rejects.toMatchObject({ code })
+        expect(world.writes('workspaces')).toEqual([])
+    })
+
+    it('keeps the region it is made in, so its machine is only taken there', async () => {
+        mocks.regions.mockResolvedValue([REGION('de', true), REGION('ca', true)])
+        const { workspaceId } = await createOrganizationWorkspace(ctx(), form({ region: 'ca' }))
+        expect(workspace(workspaceId)).toMatchObject({ region: 'ca' })
+        const { workspaceId: anywhere } = await createOrganizationWorkspace(ctx(), form({ name: 'Initech' }))
+        expect(workspace(anywhere)).toMatchObject({ region: null })
+    })
+
+    it.each([
+        ['mars', [REGION('de', true)], 'regionUnknown'],
+        ['ca', [REGION('de', true), REGION('ca', false)], 'regionUnavailable'],
+        ['de', [], 'regionUnknown'],
+    ])('refuses the region %s before writing anything', async (region, regions, code) => {
+        mocks.regions.mockResolvedValue(regions)
+        await expect(createOrganizationWorkspace(ctx(), form({ region }))).rejects.toMatchObject({ code })
         expect(world.writes('workspaces')).toEqual([])
     })
 
@@ -240,6 +266,16 @@ describe('the list', () => {
         mocks.read.mockResolvedValue({ managed: true, running: true, disk: { usedMb: 4000, totalMb: 20000 } })
         expect(await loadOrganizationWorkspace(ctx(), CLIENT)).toMatchObject({ id: CLIENT, hardware: { disk: { usedMb: 4000 } } })
         await expect(loadOrganizationWorkspace(ctx(), RIVAL_WORKSPACE)).rejects.toMatchObject({ code: 'workspaceNotFound' })
+    })
+
+    it('adds where its machine runs to the detail of one, without counting the boxes free in each region', async () => {
+        expect(await loadOrganizationWorkspace(ctx(), CLIENT)).toMatchObject({ region: null })
+        expect(mocks.readRegion).toHaveBeenLastCalledWith(CLIENT, null)
+        workspace(CLIENT)!.region = 'de'
+        mocks.readRegion.mockResolvedValue({ id: 'de', country: 'DE', city: 'Falkenstein', timeZone: 'Europe/Berlin', continent: 'europe' })
+        expect(await loadOrganizationWorkspace(ctx(), CLIENT)).toMatchObject({ region: { id: 'de', country: 'DE' } })
+        expect(mocks.readRegion).toHaveBeenLastCalledWith(CLIENT, 'de')
+        expect(mocks.regions).not.toHaveBeenCalled()
     })
 })
 

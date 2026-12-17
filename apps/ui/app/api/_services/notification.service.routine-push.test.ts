@@ -4,14 +4,19 @@ import { memoryDatabase, type MemoryDatabase } from '@/ee/test/memory-database'
 import { memberRow } from '@/ee/test/organization-world'
 import { writeMethodOf } from '@/test/supabase-fake'
 
-const state = vi.hoisted(() => ({ db: null as unknown, pushed: [] as unknown[] }))
+const state = vi.hoisted(() => ({ db: null as unknown, pushed: [] as unknown[], refreshed: [] as unknown[] }))
 
 vi.mock('next/server', () => ({ after: (task: () => unknown) => void task() }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => (state.db as MemoryDatabase).client }))
-vi.mock('@rerun/cloud/email', () => ({ pushNotification: async (_db: unknown, push: { conversationId: string | null }) => void state.pushed.push(push.conversationId) }))
+vi.mock('@rerun/cloud/email', () => ({
+    pushNotification: async (_db: unknown, push: { conversationId: string | null; recipients: object; refreshesCrew?: boolean }) => {
+        if (Object.keys(push.recipients).length) state.pushed.push(push.conversationId)
+        if (push.refreshesCrew) state.refreshed.push(push.conversationId)
+    },
+}))
 vi.mock('@rerun/analytics/server', () => ({ captureServer: async () => {}, deterministicUuid: () => 'uuid' }))
 vi.mock('@/lib/ai/generate-run-title', () => ({ generateRunTitle: async () => null }))
-vi.mock('./workspace-engine.service', () => ({ authenticateEngineToken: async () => ({ workspaceId: WORKSPACE, isSandbox: false }) }))
+vi.mock('./workspace-engine.service', () => ({ authenticateEngineToken: async () => ({ workspaceId: WORKSPACE }) }))
 vi.mock('./workspace-owner.service', () => ({ resolveWorkspaceMemberEmail: async () => null, resolveWorkspaceOwner: async () => null }))
 vi.mock('./session-preview.service', () => ({ recordAgentReply: async () => {} }))
 vi.mock('./ai-account-alert.service', () => ({ alertSignedOutAccounts: async () => {}, closeReconnectedAccounts: async () => {} }))
@@ -21,13 +26,13 @@ vi.mock('@/lib/webhooks/emit', () => ({ emitWebhookEvent: async () => {}, worksp
 const WORKSPACE = 24
 const MEMBER = '00000000-0000-4000-8000-0000000c0001'
 
-function world() {
+function world(otherSessions: Record<string, unknown>[] = []) {
     const db = memoryDatabase(
         {
             workspace_members: [memberRow(MEMBER, WORKSPACE)],
-            users: [{ id: MEMBER, email_notification_prefs: { scope: 'all', email: true, coworkers: { 'agent-1': { follow: true } } } }],
+            users: [{ id: MEMBER, email_notification_prefs: { version: 2, scope: 'everything', email: true, coworkers: { 'agent-1': { follow: true } } } }],
             agents: [{ id: 'agent-1', name: 'SEO Writer', workspace_id: WORKSPACE, space_id: null, kind: 'coworker', engine_agent_id: 'writer' }],
-            sessions: [{ id: 'session-1', agent_id: 'agent-1', engine_session_id: 'engine-1', owner_user_id: null, source: 'schedule', status: 'working', title: 'Work approved briefs', automation_name: null }],
+            sessions: [{ id: 'session-1', agent_id: 'agent-1', engine_session_id: 'engine-1', owner_user_id: null, source: 'schedule', status: 'working', title: 'Work approved briefs', automation_name: null }, ...otherSessions.map(row => ({ ...row }))],
             session_participants: [],
             notifications: [],
             notification_incidents: [],
@@ -57,6 +62,7 @@ const record = (payload: object) => recordNotification('token', payload as never
 
 beforeEach(() => {
     state.pushed = []
+    state.refreshed = []
     vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -67,6 +73,23 @@ describe('the push of a routine that ended', () => {
         expect(state.pushed).toEqual([])
         expect(db.writes('notifications')).toHaveLength(1)
         expect(db.rows('sessions')[0].status).toBe('idle')
+    })
+
+    // RER-1112: the Live Activity reads the crew again only when a push wakes the app.
+    it('still wakes the phones when the routine said nothing, so the crew they show follows its end', async () => {
+        world()
+        await record(routineEnd)
+        expect(state.refreshed).toEqual(['session-1'])
+    })
+
+    it.each([
+        ['was stopped', { metadata: { ...routineEnd.metadata, status: 'cancelled' } }],
+        ['paused on its plan', { kind: 'error', metadata: { ...routineEnd.metadata, status: 'paused', resumesAt: '2026-12-01T12:00:00.000Z' } }],
+    ])('wakes the phones without ringing them when the run %s', async (_case, end) => {
+        world()
+        await record({ ...routineEnd, ...end })
+        expect(state.pushed).toEqual([])
+        expect(state.refreshed).toEqual(['session-1'])
     })
 
     it('is sent when the routine has an answer to read', async () => {
@@ -86,5 +109,28 @@ describe('the push of a routine that ended', () => {
         world()
         await record({ ...routineEnd, sessionId: null, metadata: { ...routineEnd.metadata, script: true, exitCode: 0, timedOut: false } })
         expect(state.pushed).toEqual([null])
+    })
+})
+
+// RER-884: an error says how a coworker is doing only while it is the last thing it did.
+describe('the end of a run on the coworker\'s earlier errors', () => {
+    const failedCall = { id: 'session-failed', agent_id: 'agent-1', engine_session_id: 'engine-0', status: 'error' }
+    const waiting = { id: 'session-asks', agent_id: 'agent-1', engine_session_id: 'engine-2', status: 'awaiting_question' }
+    const statuses = (db: MemoryDatabase) => Object.fromEntries(db.rows('sessions').map(row => [row.id, row.status]))
+
+    it('puts them aside once a run of it ended well, and leaves what waits on someone', async () => {
+        const db = world([failedCall, waiting])
+        await record(routineEnd)
+        expect(statuses(db)).toEqual({ 'session-1': 'idle', 'session-failed': 'idle', 'session-asks': 'awaiting_question' })
+    })
+
+    it.each([
+        ['failed', { kind: 'error', metadata: { ...routineEnd.metadata, status: 'error', error: 'timeout' } }],
+        ['was stopped', { metadata: { ...routineEnd.metadata, status: 'cancelled' } }],
+        ['paused on its plan', { kind: 'error', metadata: { ...routineEnd.metadata, status: 'paused', resumesAt: '2026-12-01T12:00:00.000Z' } }],
+    ])('keeps them when the run %s', async (_case, end) => {
+        const db = world([failedCall])
+        await record({ ...routineEnd, ...end })
+        expect(statuses(db)['session-failed']).toBe('error')
     })
 })

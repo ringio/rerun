@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { act, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { mountsConsoleView, button, buttons, render, text } from '../console-view.harness'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => '/organization', useSearchParams: () => new URLSearchParams() }))
 
@@ -16,36 +15,57 @@ vi.mock('@rerun/cloud/testimonials', () => ({
     testimonialCopy: (testimonial: { quote: string; role: string }) => testimonial,
 }))
 
-const actions = vi.hoisted(() => ({ checkOrganizationSlugAction: vi.fn(), startOrganizationAction: vi.fn(), readOrganizationCheckoutAction: vi.fn() }))
+// happy-dom cancels motion's animations between steps, and each cancel is an unhandled rejection: the
+// steps swap at once here.
+vi.mock('@rerun/ui/steps', async importOriginal => ({ ...(await importOriginal<object>()), StepTransition: ({ children }: { children: ReactNode }) => <>{children}</> }))
+
+// The app drawn in the brand step's preview reaches the board's stores: the fields are what is tested here.
+vi.mock('../preview/AppPreview', () => ({ AppPreview: () => <div data-app-preview /> }))
+vi.mock('../preview/AuthPreview', () => ({ AuthPreview: () => <div data-auth-preview /> }))
+vi.mock('../preview/PhonePreview', () => ({ PhonePreview: () => <div data-phone-preview /> }))
+
+const actions = vi.hoisted(() => ({ startOrganizationAction: vi.fn(), acceptOrganizationTermsAction: vi.fn(), readOrganizationCheckoutAction: vi.fn() }))
 vi.mock('@/ee/actions/organization-billing.actions', () => actions)
 
+// The card fields are Stripe's: the page only needs the session's confirm and its amounts, $165 with the
+// tax. A new object on every call, as Stripe's own hook does.
+const stripe = vi.hoisted(() => {
+    const confirm = vi.fn()
+    const amount = (minorUnitsAmount: number) => ({ minorUnitsAmount, amount: '' })
+    return { confirm, session: { total: { total: amount(16500) }, recurring: { dueNext: { total: amount(16500) }, trial: { trialEnd: Date.UTC(2026, 11, 22) / 1000 } } } }
+})
+vi.mock('@stripe/react-stripe-js/checkout', () => ({ useCheckout: () => ({ type: 'success', checkout: { ...stripe.session, confirm: stripe.confirm } }) }))
+vi.mock('@/ee/components/dialogs/billing/StripeCheckout', () => ({
+    StripeCheckoutProvider: ({ clientSecret, children }: { clientSecret: string; children: ReactNode }) => <div data-client-secret={clientSecret}>{children}</div>,
+    StripePaymentFields: () => <div data-stripe-fields />,
+    StripePaymentFieldsSkeleton: () => <div data-stripe-skeleton />,
+}))
+
+const analytics = vi.hoisted(() => ({ identifyPerson: vi.fn(), track: vi.fn(), getCookie: vi.fn() }))
+vi.mock('@rerun/analytics/client', () => analytics)
+
 const { StartView } = await import('./StartView')
-const { StartDoneScreen, StartDoneView } = await import('./StartScreens')
+const { StartDoneScreen, StartDoneView, StartScreen } = await import('./StartScreens')
 
-let container: HTMLDivElement
-let root: Root
-
-beforeEach(() => {
-    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-})
-
-afterEach(() => {
-    act(() => root.unmount())
-    document.body.innerHTML = ''
-    vi.useRealTimers()
-})
-
-const render = (node: ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
-const text = () => document.body.textContent ?? ''
-const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')]
-const button = (name: string) => buttons().find(candidate => candidate.textContent?.trim() === name || candidate.getAttribute('aria-label') === name)
+mountsConsoleView()
 const input = (id: string) => document.getElementById(id) as HTMLInputElement
 // A stop of the bar reads its count, then its price: `10$15`.
 const stop = (count: number) => buttons().find(candidate => new RegExp(`^${count}\\D`).test(candidate.textContent ?? ''))
 const slider = () => document.querySelector('[role="slider"]')!
+const submitForm = () => act(async () => (document.getElementById('white-label-start') as HTMLFormElement).requestSubmit())
+// The details, then the brand step: two steps to the payment.
+const continueToPayment = async () => {
+    await submitForm()
+    await submitForm()
+}
+const pickLogo = (file: File) =>
+    act(async () => {
+        const picker = document.querySelector('input[type="file"]') as HTMLInputElement
+        Object.defineProperty(picker, 'files', { value: [file], configurable: true })
+        picker.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+const tickTerms = () => act(async () => (document.querySelector('[role="checkbox"]') as HTMLButtonElement).click())
+const ctas = (label: string) => buttons().filter(candidate => candidate.textContent === label)
 
 // React listens to the native setter, not to `value =`.
 function type(element: HTMLInputElement, value: string) {
@@ -56,9 +76,28 @@ function type(element: HTMLInputElement, value: string) {
 
 describe('the white label sign-up', () => {
     const start = (overrides: Partial<Parameters<typeof StartView>[0]> = {}) => {
-        const onCheckSlug = vi.fn(async (slug: string) => (slug === 'nordlys' ? ('taken' as const) : ('available' as const)))
+        const onContinue = vi.fn(async () => ({ ok: true as const }))
+        const onAcceptTerms = vi.fn(async () => ({ ok: true as const }))
         const onStart = vi.fn(async () => ({ ok: true as const }))
-        return { onCheckSlug, onStart, rendered: render(<StartView initial={{ name: '', slug: '', workspaces: 10 }} canceled={false} rootDomain="rerun.work" email="founder@studio.test" closeHref="/" onCheckSlug={onCheckSlug} onStart={onStart} {...overrides} />) }
+        return {
+            onContinue,
+            onAcceptTerms,
+            onStart,
+            rendered: render(
+                <StartView
+                    initial={{ name: '', workspaces: 10, trial: true }}
+                    rootDomain="rerun.work"
+                    email="founder@studio.test"
+                    closeHref="/"
+                    payment={<div data-payment />}
+                    charge={{ todayCents: 15000, nextCents: 15000, trialEnd: null }}
+                    onContinue={onContinue}
+                    onAcceptTerms={onAcceptTerms}
+                    onStart={onStart}
+                    {...overrides}
+                />,
+            ),
+        }
     }
 
     it('prices every workspace at the total, as the count moves', async () => {
@@ -98,49 +137,262 @@ describe('the white label sign-up', () => {
         expect(text()).not.toContain('You save')
     })
 
-    it('makes the address from the name, checks it, and pays only once everything is right', async () => {
+    it('makes the address from the name, then pays once the terms are ticked', async () => {
         vi.useFakeTimers()
-        const { onCheckSlug, onStart, rendered } = start()
+        const { onContinue, onAcceptTerms, onStart, rendered } = start()
         await rendered
-        const submit = () => buttons().filter(candidate => candidate.textContent === 'Continue to payment')
-        expect(submit().every(candidate => candidate.disabled)).toBe(true)
+        expect(ctas('Continue').every(candidate => candidate.disabled)).toBe(true)
+        expect(document.querySelector('[role="checkbox"]')).toBeNull()
 
         await act(async () => type(input('white-label-name'), 'Nordlys'))
-        expect(input('white-label-slug').value).toBe('nordlys')
-        expect(document.querySelector('[role="status"]')).not.toBeNull()
-        await act(async () => vi.advanceTimersByTimeAsync(400))
-        expect(onCheckSlug).toHaveBeenLastCalledWith('nordlys')
-        expect(document.querySelector('[role="status"]')).toBeNull()
-        expect(text()).toContain('Already taken')
+        expect(document.getElementById('white-label-slug')).toBeNull()
+        expect(text()).toContain('nordlys.rerun.work')
+        expect(ctas('Continue').some(candidate => !candidate.disabled)).toBe(true)
 
-        await act(async () => type(input('white-label-slug'), 'nordlys-studio'))
-        await act(async () => vi.advanceTimersByTimeAsync(400))
-        expect(document.querySelector('[aria-label="Available"]')).not.toBeNull()
-        expect(text()).not.toContain('Available')
-        expect(submit().every(candidate => candidate.disabled)).toBe(true)
+        await submitForm()
+        expect(onContinue).not.toHaveBeenCalled()
+        expect(text()).toContain('Make it yours')
+        await submitForm()
+        const values = { name: 'Nordlys', workspaces: 10, trial: true }
+        expect(onContinue).toHaveBeenCalledExactlyOnceWith(values, { color: '#3B6BF6', icon: null })
+        expect(text()).toContain('Payment')
+        expect(text()).toContain('nordlys.rerun.work · 10 workspaces')
+        expect(text()).toContain('Cancel anytime')
+        expect(text()).toContain('No charge today')
+        expect(text()).toMatch(/Free until .+, then \$150 a month\./)
+        expect(ctas('Start my free trial').every(candidate => candidate.disabled)).toBe(true)
 
-        await act(async () => (document.querySelector('[role="checkbox"]') as HTMLButtonElement).click())
-        expect(submit().some(candidate => !candidate.disabled)).toBe(true)
-        await act(async () => (document.getElementById('white-label-start') as HTMLFormElement).requestSubmit())
-        expect(onStart).toHaveBeenCalledExactlyOnceWith({ name: 'Nordlys', slug: 'nordlys-studio', workspaces: 10 })
+        await tickTerms()
+        expect(onAcceptTerms).toHaveBeenCalledOnce()
+        expect(ctas('Start my free trial').some(candidate => !candidate.disabled)).toBe(true)
+        await submitForm()
+        expect(onStart).toHaveBeenCalledExactlyOnceWith(values, { email: null })
     })
 
-    it('says a canceled payment charged nothing, and keeps what was chosen', async () => {
-        await start({ canceled: true, initial: { name: 'Studio Nova', slug: 'studio-nova', workspaces: 20 } }).rendered
-        expect(text()).toContain('Payment canceled')
+    it('says what Stripe will charge, tax included, and waits for its fields to load', async () => {
+        vi.useFakeTimers()
+        const { onStart, rendered } = start({ charge: null, initial: { name: 'Studio', workspaces: 10, trial: false } })
+        await rendered
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        await continueToPayment()
+        await tickTerms()
+        expect(text()).toContain('$150 today, then every month.')
+        expect(text()).toContain('Cancel anytime')
+        expect(text()).not.toContain('No charge today')
+        expect(ctas('Subscribe').every(candidate => candidate.disabled)).toBe(true)
+        await submitForm()
+        expect(onStart).not.toHaveBeenCalled()
+
+        // The same view, once Stripe's session has loaded and the address put the tax in.
+        await start({ onStart, charge: { todayCents: 18000, nextCents: 18000, trialEnd: null }, initial: { name: 'Studio', workspaces: 10, trial: false } }).rendered
+        expect(text()).toContain('$180 today, then every month.')
+        expect(ctas('Subscribe').some(candidate => !candidate.disabled)).toBe(true)
+    })
+
+    it('dates the first charge of the trial from Stripe', async () => {
+        vi.useFakeTimers()
+        await start({ charge: { todayCents: 0, nextCents: 18000, trialEnd: new Date(Date.UTC(2026, 11, 22, 12)) }, initial: { name: 'Studio', workspaces: 10, trial: true } }).rendered
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        await continueToPayment()
+        expect(text()).toMatch(/Free until .*22.*, then \$180 a month\./)
+    })
+
+    it('asks an account without an address for one, and pays with it', async () => {
+        vi.useFakeTimers()
+        const { onStart, rendered } = start({ email: null, initial: { name: 'Studio', workspaces: 10, trial: true } })
+        await rendered
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        expect(input('white-label-email')).toBeNull()
+        await continueToPayment()
+        await tickTerms()
+        expect(ctas('Start my free trial').every(candidate => candidate.disabled)).toBe(true)
+        await act(async () => type(input('white-label-email'), 'not an address'))
+        expect(ctas('Start my free trial').every(candidate => candidate.disabled)).toBe(true)
+        await act(async () => type(input('white-label-email'), ' billing@studio.test '))
+        expect(ctas('Start my free trial').some(candidate => !candidate.disabled)).toBe(true)
+        await submitForm()
+        expect(onStart).toHaveBeenCalledExactlyOnceWith({ name: 'Studio', workspaces: 10, trial: true }, { email: 'billing@studio.test' })
+    })
+
+    it('keeps the payment mounted on the way back, and asks for the terms again', async () => {
+        vi.useFakeTimers()
+        await start({ initial: { name: 'Studio', workspaces: 10, trial: true } }).rendered
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        await continueToPayment()
+        await tickTerms()
+        await act(async () => button('Edit')!.click())
+        expect(input('white-label-name').value).toBe('Studio')
+        expect(document.querySelector('[data-payment]')).not.toBeNull()
+        await continueToPayment()
+        expect((document.querySelector('[role="checkbox"]') as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
+        await tickTerms()
+        await act(async () => button('Back')!.click())
+        expect(text()).toContain('Make it yours')
+        await submitForm()
+        expect((document.querySelector('[role="checkbox"]') as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
+    })
+
+    it('offers the free trial, with nothing due today', async () => {
+        await start().rendered
+        expect(text()).toContain('Continue')
+        expect(text()).toContain('Due today')
+        expect(text()).toContain('Free for 5 days with 1 client workspace')
+    })
+
+    it('subscribes with the first month paid today for a card that had its trial', async () => {
+        vi.useFakeTimers()
+        await start({ initial: { name: 'Studio', workspaces: 10, trial: false } }).rendered
+        expect(text()).not.toContain('Due today')
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        await continueToPayment()
+        expect(ctas('Subscribe').length).toBeGreaterThan(0)
+        expect(text()).toContain('$150 today, then every month.')
+    })
+
+    it('says a card that had its trial charged nothing, and leads to subscribing', async () => {
+        await render(<StartDoneView state="trialUsed" retryHref="/organization/start?workspaces=12&trial=0" closeHref="/" />)
+        expect(text()).toContain('This card already had a free trial')
+        expect(document.querySelector('a[href="/organization/start?workspaces=12&trial=0"]')?.textContent).toBe('Subscribe')
+    })
+
+    it('fills the form with what the address carries', async () => {
+        await start({ initial: { name: 'Studio Nova', workspaces: 20, trial: true } }).rendered
         expect(input('white-label-name').value).toBe('Studio Nova')
         expect(slider().getAttribute('aria-valuetext')).toBe('20 workspaces')
     })
 
-    it('says a refusal from the server, and lets the agency try again', async () => {
+    it('keeps a refusal on the step it came from, and lets the agency try again', async () => {
         vi.useFakeTimers()
-        const onStart = vi.fn(async () => ({ ok: false as const, error: 'taken', code: 'organizationSlugTaken' as const }))
-        await start({ onStart, initial: { name: 'Studio', slug: 'studio', workspaces: 10 } }).rendered
+        const onContinue = vi.fn(async () => ({ ok: false as const, error: 'taken', code: 'organizationAlreadyOwned' as const }))
+        await start({ onContinue, initial: { name: 'Studio', workspaces: 10, trial: true } }).rendered
+        await continueToPayment()
+        expect(text()).toContain('You already run an organization.')
+        expect(text()).toContain('Make it yours')
+        expect(document.querySelector('[role="checkbox"]')).toBeNull()
+        expect(ctas('Continue').some(candidate => !candidate.disabled)).toBe(true)
+    })
+
+    it('gives the logo and the colour picked on the brand step to the payment', async () => {
+        vi.useFakeTimers()
+        vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 512, height: 512 })))
+        const { onContinue, rendered } = start({ initial: { name: 'Studio', workspaces: 10, trial: true } })
+        await rendered
+        await submitForm()
+        const logo = new File(['png'], 'logo.png', { type: 'image/png' })
+        await pickLogo(logo)
+        expect(text()).toContain('Replace')
+        await act(async () => button('#7C3AED')!.click())
+        await submitForm()
+        expect(onContinue).toHaveBeenCalledExactlyOnceWith({ name: 'Studio', workspaces: 10, trial: true }, { color: '#7C3AED', icon: logo })
+        expect(text()).toContain('Payment')
+        expect(document.querySelector('img[src^="blob:"]')).not.toBeNull()
+        vi.unstubAllGlobals()
+    })
+
+    it('holds the way back while the payment is being prepared', async () => {
+        vi.useFakeTimers()
+        const onContinue = vi.fn(() => new Promise<never>(() => {}))
+        await start({ onContinue, initial: { name: 'Studio', workspaces: 10, trial: true } }).rendered
+        await continueToPayment()
+        expect(onContinue).toHaveBeenCalledOnce()
+        expect(button('Back')!.disabled).toBe(true)
+    })
+
+    it('refuses a logo it cannot use, and goes on without one or without a colour', async () => {
+        vi.useFakeTimers()
+        const { onContinue, rendered } = start({ initial: { name: 'Studio', workspaces: 10, trial: true } })
+        await rendered
+        await submitForm()
+        await pickLogo(new File(['gif'], 'logo.gif', { type: 'image/gif' }))
+        expect(text()).toContain('Use a PNG, JPEG or WebP image')
+        await act(async () => button('No color')!.click())
+        await submitForm()
+        expect(onContinue).toHaveBeenCalledExactlyOnceWith({ name: 'Studio', workspaces: 10, trial: true }, { color: null, icon: null })
+    })
+
+    it('unticks the terms they could not be recorded, and says a declined card', async () => {
+        vi.useFakeTimers()
+        const onAcceptTerms = vi.fn(async () => ({ ok: false as const, code: 'checkoutClosed' as const }))
+        const onStart = vi.fn(async () => ({ ok: false as const, error: 'Your card was declined.' }))
+        await start({ onAcceptTerms, onStart, initial: { name: 'Studio', workspaces: 10, trial: true } }).rendered
         await act(async () => vi.advanceTimersByTimeAsync(400))
-        expect(document.querySelector('[aria-label="Available"]')).not.toBeNull()
-        await act(async () => (document.querySelector('[role="checkbox"]') as HTMLButtonElement).click())
-        await act(async () => (document.getElementById('white-label-start') as HTMLFormElement).requestSubmit())
-        expect(text()).toContain('This address is already taken.')
+        await continueToPayment()
+        await tickTerms()
+        expect(text()).toContain('This checkout is already closed.')
+        expect((document.querySelector('[role="checkbox"]') as HTMLButtonElement).getAttribute('aria-checked')).toBe('false')
+
+        onAcceptTerms.mockResolvedValue({ ok: true } as never)
+        await tickTerms()
+        await submitForm()
+        expect(text()).toContain('Your card was declined.')
+        expect(ctas('Start my free trial').some(candidate => !candidate.disabled)).toBe(true)
+    })
+
+    it('opens the payment once, records the terms on it, then confirms it in the page', async () => {
+        vi.useFakeTimers()
+        const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+        analytics.getCookie.mockReturnValue('email')
+        actions.startOrganizationAction.mockResolvedValue({ ok: true, clientSecret: 'cs_1_secret', sessionId: 'cs_1' })
+        actions.acceptOrganizationTermsAction.mockResolvedValue({ ok: true })
+        stripe.confirm.mockResolvedValue({ type: 'success' })
+        await render(<StartScreen initial={{ name: 'Studio', workspaces: 12, trial: true }} rootDomain="rerun.work" email="founder@studio.test" closeHref="/" />)
+        expect(analytics.identifyPerson).toHaveBeenCalledWith('founder@studio.test', expect.objectContaining({ email: 'founder@studio.test' }))
+        expect(analytics.track).toHaveBeenCalledWith('white_label_start_viewed', { account: 'created' })
+        expect(document.querySelector('[data-stripe-skeleton]')).not.toBeNull()
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+
+        await continueToPayment()
+        expect(actions.startOrganizationAction).toHaveBeenCalledOnce()
+        const sent = actions.startOrganizationAction.mock.calls[0]![0] as FormData
+        expect(Object.fromEntries(sent)).toEqual({ name: 'Studio', workspaces: '12', trial: 'true', color: '#3B6BF6' })
+        expect(analytics.track).toHaveBeenCalledWith('white_label_start_submitted', { workspaces: 12, trial: true, logo: false, color: 'default' })
+        expect(text()).toContain('then $165 a month.')
+        expect(document.querySelector('[data-client-secret="cs_1_secret"] [data-stripe-fields]')).not.toBeNull()
+        await act(async () => button('Edit')!.click())
+        await continueToPayment()
+        expect(actions.startOrganizationAction).toHaveBeenCalledOnce()
+
+        await tickTerms()
+        expect(actions.acceptOrganizationTermsAction).toHaveBeenCalledExactlyOnceWith('cs_1')
+        await submitForm()
+        expect(stripe.confirm).toHaveBeenCalledExactlyOnceWith({ redirect: 'if_required' })
+        expect(analytics.track.mock.calls.filter(([event]) => event === 'white_label_start_submitted')).toHaveLength(1)
+        expect(assign).toHaveBeenCalledWith('/organization/start/done?session_id=cs_1')
+        assign.mockRestore()
+    })
+
+    it('opens a new payment for other details, and never leaves on a declined card', async () => {
+        vi.useFakeTimers()
+        vi.clearAllMocks()
+        const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+        actions.startOrganizationAction.mockResolvedValueOnce({ ok: true, clientSecret: 'cs_1_secret', sessionId: 'cs_1' }).mockResolvedValueOnce({ ok: true, clientSecret: 'cs_2_secret', sessionId: 'cs_2' })
+        actions.acceptOrganizationTermsAction.mockResolvedValue({ ok: true })
+        stripe.confirm.mockResolvedValue({ type: 'error', error: { message: 'Your card was declined.' } })
+        await render(<StartScreen initial={{ name: 'Studio', workspaces: 12, trial: true }} rootDomain="rerun.work" email={null} closeHref="/" />)
+        await act(async () => vi.advanceTimersByTimeAsync(400))
+        await continueToPayment()
+        await act(async () => button('Edit')!.click())
+        await act(async () => type(input('white-label-name'), 'Studio Nova'))
+        await continueToPayment()
+        expect(actions.startOrganizationAction).toHaveBeenCalledTimes(2)
+        expect(document.querySelector('[data-client-secret="cs_2_secret"]')).not.toBeNull()
+
+        await tickTerms()
+        expect(actions.acceptOrganizationTermsAction).toHaveBeenCalledExactlyOnceWith('cs_2')
+        await act(async () => type(input('white-label-email'), 'billing@studio.test'))
+        await submitForm()
+        expect(stripe.confirm).toHaveBeenCalledExactlyOnceWith({ redirect: 'if_required', email: 'billing@studio.test' })
+        expect(text()).toContain('Your card was declined.')
+        expect(assign).not.toHaveBeenCalled()
+        assign.mockRestore()
+    })
+
+    it('tells an account that was already signed in apart from one born on the way', async () => {
+        vi.clearAllMocks()
+        analytics.getCookie.mockReturnValue(undefined)
+        await render(<StartScreen initial={{ name: '', workspaces: 10, trial: true }} rootDomain={null} email={null} closeHref="/" />)
+        expect(analytics.identifyPerson).not.toHaveBeenCalled()
+        expect(analytics.track).toHaveBeenCalledWith('white_label_start_viewed', { account: 'signed_in' })
     })
 
     it('waits for the organization, then says when it takes long', async () => {

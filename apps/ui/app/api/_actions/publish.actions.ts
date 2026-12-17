@@ -22,11 +22,18 @@ import { auditByOfCaller } from '@/app/api/_services/audit.service'
 import { publishWithThumbnail } from '@/lib/services/publish-thumbnail'
 import { getPageData, updatePageData, type PageData } from '@/lib/services/published-data'
 import type { DataGrant } from '@/lib/published/data-grants'
+import { loadPublished, memberTicketUrl } from '@/lib/published/gate'
 import type { PublishedFile } from '@/lib/services/types'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
-import { failure, failureOf, refusalOf, type ActionRefusal } from '@/lib/i18n/action-error'
+import { AppError, failure, failureOf, refusalOf, type ActionRefusal } from '@/lib/i18n/action-error'
 import type { ActionResult } from './space.actions'
 import { requireFeatureContext } from '@/lib/workspace/features.server'
+import { isSubscriptionEntitled } from '@rerun/cloud/billing'
+import { addPageDomain, checkPageDomain, listPageDomains, pageDomainsAvailable, removePageDomain, setPageDomainPage } from '@rerun/cloud/page-domains.server'
+import type { WorkspaceDomain } from '@/lib/published/page-domain'
+import { publishBaseOf } from '@/lib/published/origin'
+import type { WorkspaceContext } from '@/app/api/_auth/ownership'
+import { z } from 'zod'
 
 async function reachablePublishedLink(slug: string): Promise<{ workspaceId: number; actor: Actor }> {
     const actor = await requireLightSessionActor()
@@ -65,6 +72,21 @@ export async function listWorkspacePublishedAction(): Promise<PublishedFile[]> {
 export async function getPublishedAction(slug: string): Promise<PublishedFile | null> {
     try {
         return await getPublishedInWorkspace(await reachablePublishedWorkspaceId(slug), slug)
+    } catch {
+        return null
+    }
+}
+
+// Where the chat's window loads a page: straight on its host with the member's ticket, so no page of
+// the app (and its session) ever runs inside the frame. Null when the link is gone or out of reach, and
+// where pages have no host of their own: the chat then shows the link as its card.
+export async function openPublishedFrameAction(slug: string): Promise<string | null> {
+    try {
+        const { workspaceId, actor } = await reachablePublishedLink(slug)
+        if (actor.kind !== 'user') return null
+        const entry = await loadPublished(slug)
+        if (!entry || entry.workspace_id !== workspaceId) return null
+        return await memberTicketUrl(entry, actor.userId, { framed: true })
     } catch {
         return null
     }
@@ -178,5 +200,79 @@ export async function updatePublishPolicyAction(policy: PublishPolicy): Promise<
         return { ok: true, closed }
     } catch (err) {
         return failureOf(err, 'savePolicyFailed')
+    }
+}
+
+// Who may point a domain at a page: an admin, of a workspace that pays (an organization pays for its
+// own), since every domain costs a certificate.
+type PageDomainBlock = 'adminOnly' | 'needsPlan'
+
+function pageDomainBlockOf({ role, workspace }: Pick<WorkspaceContext, 'role' | 'workspace'>): PageDomainBlock | null {
+    if (role !== 'admin') return 'adminOnly'
+    return isSubscriptionEntitled(workspace.subscription_status) || workspace.organization_id ? null : 'needsPlan'
+}
+
+export type PageDomains = { available: boolean; blocked: PageDomainBlock | null; domains: WorkspaceDomain[] }
+
+export async function listPageDomainsAction(): Promise<ActionResult<PageDomains>> {
+    try {
+        const ctx = await requireFeatureContext('publish')
+        if (!pageDomainsAvailable()) return { ok: true, available: false, blocked: null, domains: [] }
+        const [base, reach] = await Promise.all([publishBaseOf(ctx.workspace.id), requireLightSessionActor().then(visibleAgentIds)])
+        const domains = await listPageDomains(ctx.workspace.id, slug => (base ? `${slug}.${base}` : null), reach)
+        return { ok: true, available: true, blocked: pageDomainBlockOf(ctx), domains }
+    } catch (err) {
+        return failureOf(err)
+    }
+}
+
+async function requirePageDomainContext(): Promise<WorkspaceContext> {
+    const ctx = await requireFeatureContext('publish')
+    const blocked = pageDomainBlockOf(ctx)
+    if (blocked) throw new AppError(blocked === 'adminOnly' ? 'adminOnly' : 'pageDomainNeedsPlan')
+    return ctx
+}
+
+const hostnameSchema = z.string().max(300)
+const slugSchema = z.string().min(1).max(80)
+const domainIdSchema = z.string().uuid()
+
+export async function addPageDomainAction(hostname: string, slug: string): Promise<ActionResult> {
+    try {
+        const { workspace } = await requirePageDomainContext()
+        await addPageDomain(workspace.id, hostnameSchema.parse(hostname), slugSchema.parse(slug))
+        return { ok: true }
+    } catch (err) {
+        return failureOf(err)
+    }
+}
+
+export async function checkPageDomainAction(domainId: string): Promise<ActionResult> {
+    try {
+        const { workspace } = await requirePageDomainContext()
+        await checkPageDomain(workspace.id, domainIdSchema.parse(domainId))
+        return { ok: true }
+    } catch (err) {
+        return failureOf(err)
+    }
+}
+
+export async function changePageDomainPageAction(domainId: string, slug: string): Promise<ActionResult> {
+    try {
+        const { workspace } = await requirePageDomainContext()
+        await setPageDomainPage(workspace.id, domainIdSchema.parse(domainId), slugSchema.parse(slug))
+        return { ok: true }
+    } catch (err) {
+        return failureOf(err)
+    }
+}
+
+export async function removePageDomainAction(domainId: string): Promise<ActionResult> {
+    try {
+        const { workspace } = await requirePageDomainContext()
+        await removePageDomain(workspace.id, domainIdSchema.parse(domainId))
+        return { ok: true }
+    } catch (err) {
+        return failureOf(err)
     }
 }

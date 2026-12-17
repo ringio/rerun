@@ -39,7 +39,9 @@
     "approval": {
         "label": "需要核准",
         "approved": "已核准",
-        "approve": "核准"
+        "approve": "核准",
+        "waitingFor": "等待 {name}",
+        "onlyApprover": "只有 {name} 可以回覆"
     },
     "decline": {
         "placeholder": "為什麼不要？（選填）",
@@ -47,7 +49,7 @@
     },
     "fallback": {
         "replyBelow": "在下方回覆，或",
-        "typeOnWeb": "請在網頁版 Rerun 輸入，切勿在此對話中輸入。",
+        "typeOnWeb": "請在網頁版 {brand} 輸入，切勿在此對話中輸入。",
         "needsYou": "{name} 需要您"
     },
     "steps": {
@@ -162,7 +164,19 @@
         "interpreterWarning": "一律允許 {program} 等於允許它執行的任何程式碼",
         "alwaysFailed": "無法在電腦上保留此規則：僅允許這一次。",
         "inFolder": "位於 {folder}",
-        "folderNote": "「一律」會允許 {folder} 中的所有檔案"
+        "folderNote": "「一律」會允許 {folder} 中的所有檔案",
+        "screen": {
+            "title": "在 #{computer} 上使用 {app}",
+            "titleBy": "{coworker} 想在 #{computer} 上使用 {app}",
+            "note": "它會使用您的滑鼠和鍵盤，直到完成。移動滑鼠即可收回控制。",
+            "routinesOff": "例行工作仍不會使用它：這台電腦只在有人在對話中時運作",
+            "once": "允許一次",
+            "longer": "允許更長時間",
+            "hour": "1 小時",
+            "tonight": "直到今晚",
+            "always": "永遠",
+            "cancel": "取消"
+        }
     },
     "feature": {
         "kinds": {

@@ -6,10 +6,8 @@ import { ScrollFade } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { CheckIcon, CopyIcon, SearchIcon } from '@/lib/icons'
-import { useCopy } from '@/lib/use-copy'
+import { SearchIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 import { INITIALS } from './SquareLogo'
@@ -21,13 +19,14 @@ export function Face({ name, photo, className }: { name: string; photo?: string 
     return <CardAvatar src={photo} fileUrl={asIs} name={name} className={cn('size-8 shrink-0', INITIALS, className)} />
 }
 
-type PageProps = { width?: string; footer?: ReactNode; children: ReactNode }
+// `flush`: the page lays its own width and padding out, edge to edge of the panel.
+type PageProps = { width?: string; flush?: boolean; footer?: ReactNode; children: ReactNode }
 
-export function Page({ width = 'max-w-6xl', footer, children }: PageProps) {
+export function Page({ width = 'max-w-6xl', flush = false, footer, children }: PageProps) {
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <ScrollFade className="min-h-0 flex-1">
-                <div className={cn('mx-auto w-full px-4 py-6 sm:px-8 sm:py-10', width)}>{children}</div>
+                <div className={flush ? 'w-full' : cn('mx-auto w-full px-4 py-6 sm:px-8 sm:py-10', width)}>{children}</div>
             </ScrollFade>
             {footer}
         </div>
@@ -70,15 +69,6 @@ export function Search({ label, value, onChange, className }: { label: string; v
     )
 }
 
-export function CopyButton({ value, label }: { value: string; label: string }) {
-    const { copied, copy } = useCopy()
-    return (
-        <Button variant="ghost" size="icon-sm" aria-label={label} className="shrink-0 text-muted-foreground" onClick={() => copy(value)}>
-            {copied ? <CheckIcon className="text-success" /> : <CopyIcon />}
-        </Button>
-    )
-}
-
 export function Dot({ tone, className }: { tone: 'red' | 'amber' | 'green' | 'neutral'; className?: string }) {
     const color = { red: 'bg-destructive', amber: 'bg-warning', green: 'bg-success', neutral: 'bg-muted-foreground' }[tone]
     return <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', color, className)} />
@@ -100,11 +90,16 @@ function useNear<Element extends HTMLElement>() {
 
 export function ClientBoard({ workspace, maxZoom = 0.9, className }: { workspace: ConsoleWorkspace; maxZoom?: number; className?: string }) {
     const t = useTranslations('organization.workspaces')
+    return <CoworkersBoard coworkers={workspace.coworkers} label={t('board', { name: workspace.name, count: workspace.coworkerCount })} maxZoom={maxZoom} className={className} />
+}
+
+type BoardCoworker = Pick<ConsoleWorkspace['coworkers'][number], 'id' | 'name' | 'look'> & { status?: ConsoleWorkspace['coworkers'][number]['status'] }
+
+export function CoworkersBoard({ coworkers, label, maxZoom = 0.9, className }: { coworkers: BoardCoworker[]; label: string; maxZoom?: number; className?: string }) {
     const { ref, near } = useNear<HTMLDivElement>()
-    const { coworkers } = workspace
     const agents = useMemo<BoardAgent[]>(() => coworkers.map(({ id, name, look, status }) => ({ key: id, name, look, status, connectorSlugs: [] })), [coworkers])
     return (
-        <div ref={ref} role="img" aria-label={t('board', { name: workspace.name, count: workspace.coworkerCount })} className={cn('relative overflow-hidden bg-background', className)}>
+        <div ref={ref} role="img" aria-label={label} className={cn('relative overflow-hidden bg-background', className)}>
             <div inert className="size-full">
                 {near && <TemplateBoardPreview agents={agents} connectors={[]} maxZoom={maxZoom} className="pointer-events-none size-full" />}
             </div>

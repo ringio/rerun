@@ -3,17 +3,17 @@ import { WEBHOOK_EVENT_TYPES, WEBHOOK_MAX_ATTEMPTS, serializeApprovalDecisions, 
 
 import { sealSecret } from '@/lib/auth/two-step/seal'
 import type { NotificationPayload } from '@/lib/engine/types'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, writeMethodOf, type FakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 import { nextOutcome } from './deliver'
 import { emitWebhookEvent } from './emit'
-import { webhookEventOfEngineEvent, webhookEventsOfNotification } from './engine-events'
+import { scheduleFiredInConversation, webhookEventOfEngineEvent, webhookEventsOfNotification } from './engine-events'
 import { buildEnvelope } from './payload'
 import { generateWebhookSecret, webhookSecretSealer } from './secret'
 import { webhookSignatureHeader } from './signature'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@rerun/cloud/tasks', () => ({ triggerTask: vi.fn(async () => ({ id: 'run' })) }))
 
 const ORIGIN = 'https://app.rerun.test'
@@ -106,6 +106,13 @@ describe('what an engine message stands for', () => {
         expect(webhookEventsOfNotification(payload({ metadata: { status: 'cancelled' } }), AGENT, ORIGIN).map(event => event.type)).toEqual(['run.cancelled'])
     })
 
+    it('ends a run paused on its plan as failed, with the time the conversation carries on', () => {
+        const [paused] = webhookEventsOfNotification(payload({ kind: 'error', message: 'Message failed: usage limit', metadata: { status: 'paused', errorCode: 'provider_usage_limit', resumesAt: '2026-12-04T16:40:00.000Z' } }), AGENT, ORIGIN)
+        expect(paused).toMatchObject({ type: 'run.failed', data: { run: { status: 'failed', error_code: 'provider_usage_limit', resumes_at: '2026-12-04T16:40:00.000Z' } } })
+        const [failed] = webhookEventsOfNotification(payload({ kind: 'error', message: 'Stripe API returned 401' }), AGENT, ORIGIN)
+        expect(failed.data.run).not.toHaveProperty('resumes_at')
+    })
+
     it('reads the request from the tool the run stopped on', () => {
         const [event] = webhookEventsOfNotification(payload({ event: 'agent.notification', kind: 'approval', message: 'Send the invoice?', metadata: { toolName: 'mcp__rerun__request_approval', toolCallId: 'call-9' } }), AGENT, ORIGIN)
         expect(event).toMatchObject({ type: 'approval.requested', dedupKey: 'req:call-9', data: { request: { id: 'call-9', kind: 'approval', summary: 'Send the invoice?' } } })
@@ -132,6 +139,16 @@ describe('what an engine message stands for', () => {
         const skipped = { ...base, event: 'agent.schedule.skipped' as const, runId: null, message: 'budget_latched', metadata: { scheduleSlug: 'digest', reason: 'budget_latched', occurrence: '2026-12-01T08:00:00.000Z' } }
         expect(webhookEventOfEngineEvent(skipped, 'agent-row', ORIGIN)).toMatchObject({ type: 'run.skipped', dedupKey: 'skip:agent-row:digest:2026-12-01T08:00:00.000Z', data: { run: { status: 'skipped', reason: 'budget_latched' } } })
     })
+
+    it('counts a routine run in the chat it was created from as fired, once per run', () => {
+        const started = { event: 'agent.run.started' as const, agentId: 'engine-agent', sessionId: 'chat-1', runId: 'run-3', message: 'schedule', title: null, source: 'schedule', metadata: { scheduleSlug: 'retest', scheduleName: 'Retest' } }
+        expect(scheduleFiredInConversation(started, 'agent-row', ORIGIN)).toEqual({
+            type: 'schedule.fired',
+            agentId: 'agent-row',
+            dedupKey: 'sched:run:run-3',
+            data: { schedule: { name: 'Retest', slug: 'retest', conversation_id: 'chat-1', url: expect.stringContaining('chat-1') } },
+        })
+    })
 })
 
 describe('the envelope', () => {
@@ -156,7 +173,7 @@ describe('emitWebhookEvent', () => {
             if (table === 'webhook_events' && writeMethodOf(calls)) return { error: insertError }
             return undefined
         })
-        vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+        withServiceRole(db)
     })
 
     const emit = () => emitWebhookEvent(7, { type: 'run.failed', agentId: 'agent-row', dedupKey: 'run:r:run.failed', data: { run: { id: 'r' } } })

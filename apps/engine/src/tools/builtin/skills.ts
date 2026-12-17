@@ -3,10 +3,24 @@ import { cp, lstat, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
-import { FOREMAN_AGENT_ID, brainSkillReadOnlyError, connectorSkillReadOnlyError } from '@rerun/contracts'
+import { errorMessage, FOREMAN_AGENT_ID, brainSkillReadOnlyError, connectorSkillReadOnlyError } from '@rerun/contracts'
 import { parseFrontmatter } from '../../skills/frontmatter.js'
-import { deleteSkill, deleteSkillFile, readShelfSkill, readSkill, resolveShelfSkillFile, skillExists, writeSkill, writeSkillFile, agentSkillShelf, type SkillShelf } from '../../skills/loader.js'
-import { brainSkillExists, brainSkillShelf, brainSkillUsableBy, joinBrainSkill, listBrainSkillSummariesFor, listUsableSkillSummaries, shareAgentSkillToBrain } from '../../skills/brain.js'
+import { SKILL_STYLE } from '../../skills/style.js'
+import { deleteSkill, deleteSkillFile, readShelfSkill, readSkill, resolveShelfSkillFile, skillExists, skillSlugFor, writeSkill, writeSkillFile, agentSkillShelf, type SkillShelf } from '../../skills/loader.js'
+import {
+    brainSkillEditableBy,
+    brainSkillExists,
+    brainSkillShelf,
+    brainSkillUsableBy,
+    deleteBrainSkillFile,
+    joinBrainSkill,
+    listBrainSkillSummariesFor,
+    listUsableSkillSummaries,
+    readBrainSkill,
+    shareAgentSkillToBrain,
+    updateBrainSkill,
+    writeBrainSkillFile,
+} from '../../skills/brain.js'
 import { agentSpaceId } from '../../brain/boxes.js'
 import { listAgentIndex } from '../../db/repos/agents.js'
 import { callTargetsOf, resolveTargetAgent } from './call-agent.js'
@@ -14,12 +28,7 @@ import { paginateText } from '../../files/store.js'
 import { resolveWithinReal } from '../sandbox.js'
 import { skillDir, workspaceDir } from '../../config/paths.js'
 import { connectorSkillOwners } from '../../services/registry.js'
-import { slugify } from '../../lib/ids.js'
 import type { RunContext } from '../../runtime/context.js'
-
-function describeError(err: unknown): string {
-    return err instanceof Error ? err.message : String(err)
-}
 
 export function skillTools(ctx: RunContext): ToolSet {
     const id = ctx.agent.id
@@ -32,16 +41,36 @@ export function skillTools(ctx: RunContext): ToolSet {
     }
 
     // A coworker's own skill wins over the Brain's under the same slug, as everywhere else. A skill of
-    // the Brain it is not in the audience of is not its own to read until it joins it.
-    async function shelfOf(slug: string): Promise<{ shelf: SkillShelf; fromBrain: boolean } | { refusal: string }> {
-        if (skillExists(id, slug)) return { shelf: agentSkillShelf(id), fromBrain: false }
-        if (await brainSkillUsableBy(id, slug)) return { shelf: brainSkillShelf(), fromBrain: true }
+    // the Brain it is not in the audience of is not its own to read until it joins it, unless it is one
+    // of its editors.
+    async function shelfOf(slug: string): Promise<{ shelf: SkillShelf; fromBrain: boolean; editor: boolean } | { refusal: string }> {
+        if (skillExists(id, slug)) return { shelf: agentSkillShelf(id), fromBrain: false, editor: false }
+        const editor = await brainSkillEditableBy(id, slug)
+        if (editor || (await brainSkillUsableBy(id, slug))) return { shelf: brainSkillShelf(), fromBrain: true, editor }
         if (brainSkillExists(slug)) return { refusal: `You do not use the Brain skill "${slug}" yet. Join it with skill_brain_join if you need it.` }
         return { refusal: `Skill not found: ${slug}` }
     }
 
     // A write names a skill the coworker does not hold: the Brain's is shared and read-only here.
     const notOwn = (slug: string): string => (brainSkillExists(slug) ? brainSkillReadOnlyError(slug) : `Skill not found: ${slug}`)
+
+    // Where a write of the content lands: the coworker's own skill, or a skill of the Brain an admin
+    // named it an editor of, changed in place so every coworker that uses it reads the new version.
+    async function writableShelf(slug: string): Promise<'own' | 'brain' | { refusal: string }> {
+        if (skillExists(id, slug)) {
+            const readOnly = await readOnlyReason(slug)
+            return readOnly ? { refusal: readOnly } : 'own'
+        }
+        if (await brainSkillEditableBy(id, slug)) return 'brain'
+        return { refusal: notOwn(slug) }
+    }
+
+    // Creating a skill under the name of a Brain skill it edits would hide that skill behind a copy.
+    async function editedBrainSkillUnder(name: string): Promise<string | null> {
+        const slug = await skillSlugFor(agentSkillShelf(id), name)
+        if (!slug || skillExists(id, slug) || !(await brainSkillEditableBy(id, slug))) return null
+        return `The Brain already has the skill "${slug}", and you can edit it: change it with skill_edit (or skill_update for a full rewrite) instead of creating a copy.`
+    }
 
     return {
         skill_list: tool({
@@ -54,7 +83,7 @@ export function skillTools(ctx: RunContext): ToolSet {
                 return skills
                     .map(s => {
                         const service = owners.get(s.slug)
-                        const origin = s.fromBrain ? ' [read-only, shared from the Brain]' : service ? ` [read-only, installed by the ${service} app]` : ''
+                        const origin = s.fromBrain ? (s.editor ? ' [shared from the Brain, you can edit it]' : ' [read-only, shared from the Brain]') : service ? ` [read-only, installed by the ${service} app]` : ''
                         return `- ${s.name} (${s.slug}): ${s.description}${origin}`
                     })
                     .join('\n')
@@ -67,7 +96,7 @@ export function skillTools(ctx: RunContext): ToolSet {
                 const own = new Set((await listUsableSkillSummaries(id)).map(skill => skill.slug))
                 const available = (await listBrainSkillSummariesFor(id, false)).filter(skill => !own.has(skill.slug))
                 if (available.length === 0) return 'You already use every skill of the Brain.'
-                return available.map(skill => `- ${skill.name} (${skill.slug}): ${skill.description}`).join('\n')
+                return available.map(skill => `- ${skill.name} (${skill.slug}): ${skill.description}${skill.editor ? ' [you can edit it]' : ''}`).join('\n')
             },
         }),
         skill_brain_join: tool({
@@ -117,7 +146,9 @@ export function skillTools(ctx: RunContext): ToolSet {
                 const skill = await readShelfSkill(found.shelf, slug)
                 const service = found.fromBrain ? undefined : (await connectorSkillOwners(id)).get(slug)
                 const origin = found.fromBrain
-                    ? `_This skill is shared from the Brain and is read-only._\n\n`
+                    ? found.editor
+                        ? `_This skill is shared from the Brain. You can edit its content (skill_edit, skill_update, skill_write_file, skill_delete_file): every coworker that uses it reads your change. Only a person removes it or changes who uses it._\n\n`
+                        : `_This skill is shared from the Brain and is read-only._\n\n`
                     : service
                       ? `_This skill was installed by the ${service} app and is read-only._\n\n`
                       : ''
@@ -148,7 +179,7 @@ export function skillTools(ctx: RunContext): ToolSet {
                     const continuation = page.nextOffset === null ? 'End of file.' : `Call skill_read_file again with offset ${page.nextOffset} to continue.`
                     return `[Reading ${path}: ${range} of ${page.totalChars}. ${continuation}]\n\n${page.content}`
                 } catch (err) {
-                    return `Could not read ${path} in ${slug}: ${describeError(err)}`
+                    return `Could not read ${path} in ${slug}: ${errorMessage(err)}`
                 }
             },
         }),
@@ -161,14 +192,14 @@ export function skillTools(ctx: RunContext): ToolSet {
                 content: z.string(),
             }),
             execute: async ({ slug, path, content }) => {
-                if (!skillExists(id, slug)) return notOwn(slug)
-                const readOnly = await readOnlyReason(slug)
-                if (readOnly) return readOnly
+                const target = await writableShelf(slug)
+                if (typeof target === 'object') return target.refusal
                 try {
-                    await writeSkillFile(id, slug, path, content)
+                    if (target === 'brain') await writeBrainSkillFile(slug, path, content)
+                    else await writeSkillFile(id, slug, path, content)
                     return `Wrote ${path} in skill ${slug}`
                 } catch (err) {
-                    return `Could not write ${path} in ${slug}: ${describeError(err)}`
+                    return `Could not write ${path} in ${slug}: ${errorMessage(err)}`
                 }
             },
         }),
@@ -176,29 +207,31 @@ export function skillTools(ctx: RunContext): ToolSet {
             description: 'Delete a file bundled with a skill.',
             inputSchema: z.object({ slug: z.string(), path: z.string() }),
             execute: async ({ slug, path }) => {
-                if (!skillExists(id, slug)) return notOwn(slug)
-                const readOnly = await readOnlyReason(slug)
-                if (readOnly) return readOnly
+                const target = await writableShelf(slug)
+                if (typeof target === 'object') return target.refusal
                 try {
-                    await deleteSkillFile(id, slug, path)
+                    if (target === 'brain') await deleteBrainSkillFile(slug, path)
+                    else await deleteSkillFile(id, slug, path)
                     return `Deleted ${path} from skill ${slug}`
                 } catch (err) {
-                    return `Could not delete ${path} in ${slug}: ${describeError(err)}`
+                    return `Could not delete ${path} in ${slug}: ${errorMessage(err)}`
                 }
             },
         }),
         skill_create: tool({
             description:
-                'Create a new reusable skill as a SKILL.md file. Capture a procedure you want to reuse later. Keep the body short and actionable; if it needs a long corpus, checklist or example bank, put that in a references/ file with skill_write_file and point at it from the body.',
+                `Create a new reusable skill as a SKILL.md file, only when the user asks for a skill outright or tells you to go ahead: never on your own initiative, which is what skill_propose is for. Write it in this style: ${SKILL_STYLE} Move a long checklist, example bank or corpus into a references/ file with skill_write_file, point at it from the procedure, and read it back with skill_read_file only at the step that needs it.`,
             inputSchema: z.object({
                 name: z.string(),
                 description: z.string().describe('One line describing when to use this skill'),
                 body: z.string().describe('The full markdown procedure'),
             }),
             execute: async ({ name, description, body }) => {
+                const edited = await editedBrainSkillUnder(name)
+                if (edited) return edited
                 // writeSkill overwrites whatever sits at that slug, so a colliding name would
                 // silently replace a connector's SKILL.md.
-                const readOnly = await readOnlyReason(slugify(name))
+                const readOnly = await readOnlyReason(await skillSlugFor(agentSkillShelf(id), name))
                 if (readOnly) return readOnly
                 const skill = await writeSkill(id, name, description, body)
                 return `Created skill ${skill.slug}`
@@ -223,7 +256,9 @@ export function skillTools(ctx: RunContext): ToolSet {
                 const fallbackName = isDir ? basename(sourcePath) : basename(sourcePath).replace(/\.md$/, '')
                 const finalName = name ?? (typeof data.name === 'string' ? data.name : fallbackName)
                 const finalDescription = description ?? (typeof data.description === 'string' ? data.description : '')
-                const readOnly = await readOnlyReason(slugify(finalName))
+                const edited = await editedBrainSkillUnder(finalName)
+                if (edited) return edited
+                const readOnly = await readOnlyReason(await skillSlugFor(agentSkillShelf(id), finalName))
                 if (readOnly) return readOnly
                 const skill = await writeSkill(id, finalName, finalDescription, body)
                 if (!isDir) return `Imported skill ${skill.slug}`
@@ -249,16 +284,16 @@ export function skillTools(ctx: RunContext): ToolSet {
                 replaceAll: z.boolean().default(false).describe('Replace every occurrence instead of requiring a unique match'),
             }),
             execute: async ({ slug, oldString, newString, replaceAll }) => {
-                if (!skillExists(id, slug)) return notOwn(slug)
-                const readOnly = await readOnlyReason(slug)
-                if (readOnly) return readOnly
+                const target = await writableShelf(slug)
+                if (typeof target === 'object') return target.refusal
                 if (oldString === newString) return 'oldString and newString are identical; nothing to do.'
-                const current = await readSkill(id, slug)
+                const current = target === 'brain' ? await readBrainSkill(slug) : await readSkill(id, slug)
                 const occurrences = current.body.split(oldString).length - 1
                 if (occurrences === 0) return `oldString not found in ${slug}`
                 if (occurrences > 1 && !replaceAll) return `oldString matches ${occurrences} times in ${slug}; pass replaceAll or provide a more specific string.`
                 const body = replaceAll ? current.body.split(oldString).join(newString) : current.body.replace(oldString, newString)
-                await writeSkill(id, current.name, current.description, body)
+                if (target === 'brain') await updateBrainSkill(slug, { body })
+                else await writeSkill(id, current.name, current.description, body)
                 return `Edited skill ${slug} (${occurrences} replacement${occurrences === 1 ? '' : 's'})`
             },
         }),
@@ -267,9 +302,12 @@ export function skillTools(ctx: RunContext): ToolSet {
                 'Overwrites the entire skill, discarding all of its existing content. Use ONLY for a deliberate full rewrite. For ANY partial change — adding, refining or fixing part of a skill — use skill_edit instead, never this.',
             inputSchema: z.object({ slug: z.string(), description: z.string(), body: z.string() }),
             execute: async ({ slug, description, body }) => {
-                if (!skillExists(id, slug)) return notOwn(slug)
-                const readOnly = await readOnlyReason(slug)
-                if (readOnly) return readOnly
+                const target = await writableShelf(slug)
+                if (typeof target === 'object') return target.refusal
+                if (target === 'brain') {
+                    await updateBrainSkill(slug, { description, body })
+                    return `Updated skill ${slug} in the Brain`
+                }
                 const current = await readSkill(id, slug)
                 await writeSkill(id, current.name, description, body)
                 return `Updated skill ${slug}`
@@ -279,7 +317,10 @@ export function skillTools(ctx: RunContext): ToolSet {
             description: 'Delete a skill you no longer need.',
             inputSchema: z.object({ slug: z.string() }),
             execute: async ({ slug }) => {
-                if (!skillExists(id, slug)) return notOwn(slug)
+                if (!skillExists(id, slug)) {
+                    if (await brainSkillEditableBy(id, slug)) return `"${slug}" is shared from the Brain: you can edit its content, but only a person removes it or changes who uses it.`
+                    return notOwn(slug)
+                }
                 const readOnly = await readOnlyReason(slug)
                 if (readOnly) return readOnly
                 await deleteSkill(id, slug)

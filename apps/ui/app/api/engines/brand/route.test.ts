@@ -3,16 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: vi.fn() }))
 vi.mock('@/lib/brand/workspace', () => ({ workspaceBrand: vi.fn() }))
+vi.mock('@/lib/workspace/features.server', async () => ({ workspaceFeaturesOf: vi.fn(async () => (await import('@rerun/contracts')).DEFAULT_WORKSPACE_SETTINGS.features) }))
 
 const { authenticateEngineToken } = await import('@/app/api/_services/workspace-engine.service')
 const { workspaceBrand } = await import('@/lib/brand/workspace')
+const { workspaceFeaturesOf } = await import('@/lib/workspace/features.server')
 const { GET } = await import('./route')
 
 const ask = (token?: string) => GET(new Request('https://app.example/api/engines/brand', { headers: token ? { authorization: `Bearer ${token}` } : {} }))
 
 describe('GET /api/engines/brand', () => {
     beforeEach(() => {
-        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === 'box-key' ? { workspaceId: 7, isSandbox: false } : null))
+        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === 'box-key' ? { workspaceId: 7 } : null))
         vi.mocked(workspaceBrand).mockResolvedValue(RERUN_BRAND)
     })
 
@@ -28,7 +30,14 @@ describe('GET /api/engines/brand', () => {
 
     it('answers the organization of the workspace, and nothing more of it', async () => {
         vi.mocked(workspaceBrand).mockResolvedValue({ ...RERUN_BRAND, organizationId: 'org', name: 'Nordlys', supportEmail: 'help@nordlys.example', color: '#123456', iconUrl: 'https://cdn.example/nordlys.png', appUrl: 'https://app.nordlys.example' })
-        expect(await (await ask('box-key')).json()).toEqual({ name: 'Nordlys', whiteLabel: true, supportEmail: 'help@nordlys.example', color: '#123456', iconUrl: 'https://cdn.example/nordlys.png' })
+        expect(await (await ask('box-key')).json()).toEqual({ name: 'Nordlys', whiteLabel: true, supportEmail: 'help@nordlys.example', color: '#123456', iconUrl: 'https://cdn.example/nordlys.png', chiefOfStaff: false })
         expect(workspaceBrand).toHaveBeenCalledWith(7)
+    })
+
+    it('says the organization gave the workspace its Chief of Staff', async () => {
+        vi.mocked(workspaceBrand).mockResolvedValue({ ...RERUN_BRAND, organizationId: 'org', name: 'Nordlys' })
+        vi.mocked(workspaceFeaturesOf).mockResolvedValueOnce({ ...(await import('@rerun/contracts')).FULL_ACCESS, chiefOfStaff: true })
+        expect(await (await ask('box-key')).json()).toMatchObject({ whiteLabel: true, chiefOfStaff: true })
+        expect(workspaceFeaturesOf).toHaveBeenCalledWith(7)
     })
 })

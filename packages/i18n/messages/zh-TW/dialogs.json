@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "最後一步",
-        "subtitle": "新增您的電話號碼。"
-    },
     "boxAccess": {
         "title": "{box} 的存取權",
         "description": "存取權適用於此 Box 中的每位同事",
@@ -289,12 +285,24 @@
         "nameTooLong": "請少於 {max} 個字元"
     },
     "newAgent": {
-        "title": "新同事",
-        "description": "描述工作內容，或從建議或範本開始。",
         "headingNamed": "{name} 應該做什麼？",
         "heading": "您的新同事應該做什麼？",
         "suggestionsForBox": "或從為 {boxName} 挑選的建議開始",
         "model": "模型：{model}"
+    },
+    "newCoworker": {
+        "title": "新增同事",
+        "description": "為它取個名字、選個外觀，再選一個 Box。接著它會在聊天中詢問您這份工作的內容。",
+        "nameLabel": "名稱",
+        "namePlaceholder": "Ada",
+        "next": "下一步",
+        "back": "返回",
+        "create": "與 {name} 聊天",
+        "stage": {
+            "name": "我叫什麼名字？",
+            "look": "我長什麼樣子？",
+            "box": "我在哪裡工作？"
+        }
     },
     "renameAgent": {
         "title": "重新命名同事",
@@ -309,17 +317,6 @@
         "description": "這會永久刪除這位同事及其在 engine 上的資料。此操作無法復原。",
         "typeToConfirm": "輸入 <b>{name}</b> 以確認。",
         "confirm": "刪除"
-    },
-    "importAgent": {
-        "title": "匯入同事",
-        "description": "您的代理會自行搬到這裡，連同其技能、任務與記憶。",
-        "connectorUrl": "連接器網址",
-        "copyConnectorUrl": "複製連接器網址",
-        "pasteIn": "貼到 {source}",
-        "expires": "24 小時後失效。",
-        "copyPrompt": "複製提示詞",
-        "otherSource": "其他",
-        "grokConnectorStep": "在 grok.com/connectors 將此網址新增為自訂連接器，然後貼上提示詞。"
     },
     "agentShare": {
         "unavailable": "此分享連結已無法使用",
@@ -336,7 +333,6 @@
         "description": "查看此範本會安裝的內容，然後將其同事放到您的看板上。"
     },
     "createTemplate": {
-        "defaultDescription": "從您的沙盒草擬範本。Rerun 團隊會在上線前審閱。",
         "title": "新範本",
         "doneLabel": "開啟範本",
         "titleField": "標題",
@@ -346,15 +342,8 @@
         "titleRequired": "請輸入標題",
         "continue": "繼續"
     },
-    "expertProfile": {
-        "title": "您的公開個人檔案",
-        "submit": "儲存並發布",
-        "submitting": "儲存中…",
-        "saved": "您的公開個人檔案已更新。"
-    },
     "apiKeys": {
         "title": "API 金鑰",
-        "description": "將 Claude Code 或任何 MCP 用戶端連結到此工作區。",
         "connectSection": "連結用戶端",
         "keysSection": "金鑰",
         "docsLink": "API 金鑰",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "Webhook",
-        "description": "將執行與核准事件傳送到您自己的工具。",
         "adminOnly": "只有管理員可以管理 Webhook",
         "endpointsSection": "端點",
         "emptyTitle": "尚無 Webhook",
@@ -617,17 +605,6 @@
         "confirm": "清空"
     },
     "notifications": {
-        "title": "通知",
-        "tabs": {
-            "coworkers": "同事",
-            "alerts": "提醒",
-            "account": "帳號"
-        },
-        "descriptions": {
-            "coworkers": "哪些事值得打擾您。變更會自動儲存。",
-            "alerts": "執行失敗或核准堆積時通知您。",
-            "account": "選擇您要接收哪些帳號電子郵件。"
-        },
         "pickCoworker": "選擇同事"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "開啟控制中心",
             "askRerun": "{named, select, yes {在對話外詢問 {name}} other {在對話外詢問您的 Chief of Staff}}",
+            "askRerunAnywhere": "{named, select, yes {隨時隨地詢問 {name}} other {隨時隨地詢問您的 Chief of Staff}}",
             "holdToTalk": "{named, select, yes {按住以與 {name} 交談} other {按住以與您的 Chief of Staff 交談}}",
             "searchInPage": "在頁面中搜尋",
             "newConversation": "新對話",
             "closeTab": "關閉目前分頁",
             "sendMessage": "傳送訊息",
             "newLine": "換行",
+            "sendNow": "立即傳送，並停止目前的執行",
             "selectMessage": "選取訊息",
             "editMessage": "編輯選取的訊息",
             "regenerateReply": "重新產生選取的回覆",
@@ -736,33 +715,6 @@
         "signedInAs": "已登入為 <b>{email}</b>",
         "signOut": "登出"
     },
-    "sandboxReactivation": {
-        "title": "申請重新啟用",
-        "description": "我們核准您的申請後，您的沙盒就會恢復。",
-        "asideTitle": "為什麼我的沙盒被封存了？",
-        "points": {
-            "archived": {
-                "label": "30 天未使用即封存",
-                "description": "沙盒會讓一台機器持續運作，因此沒人開啟的沙盒會把機器釋出。"
-            },
-            "kept": {
-                "label": "沒有任何東西被丟棄",
-                "description": "您的同事、他們的記憶與檔案都隨封存一併保存。"
-            },
-            "reviewed": {
-                "label": "我們會審閱每份申請",
-                "description": "告訴我們您正在打造什麼，我們就會恢復您的沙盒。"
-            },
-            "restored": {
-                "label": "完全恢復成您離開時的樣子",
-                "description": "核准後，還原只需幾分鐘。"
-            }
-        },
-        "noteLabel": "您打算打造什麼？",
-        "noteHint": "一兩句話就夠了。",
-        "submit": "送出申請",
-        "failed": "無法送出您的申請，請再試一次。"
-    },
     "paidApp": {
         "slotAdded": "已將名額新增至您的方案。",
         "slotAddedTrial": "已新增名額，試用期間為 {price}。",
@@ -813,30 +765,50 @@
             "unlistedTitle": "未列在上方的號碼",
             "unlistedHint": "客戶、供應商或任何新聯絡人",
             "everyone": "這個號碼上的所有同事",
-            "nobody": "無人回覆，忽略"
+            "nobody": "無人回覆，忽略",
+            "coworkers": "同事",
+            "reach": "可檢視 {total} 個對話中的 {seen} 個",
+            "readOnly": "唯讀",
+            "coworkersHint": "每位同事讀取哪些內容，以及是否回覆",
+            "sendersHint": "他們的訊息會喚醒所選的同事",
+            "anyoneElseHint": "其他所有傳訊息的號碼"
+        },
+        "access": {
+            "seesOf": "可檢視 {total} 個對話中的 {count} 個",
+            "hideAll": "全部隱藏",
+            "showAll": "全部顯示",
+            "hide": "隱藏 {name}",
+            "show": "顯示 {name}",
+            "keyword": "關鍵字",
+            "removeKeyword": "移除 {word}",
+            "anyWord": "任何字詞",
+            "anyType": "任何類型",
+            "type": {
+                "text": "文字",
+                "voice": "語音",
+                "document": "文件",
+                "image": "圖片"
+            },
+            "canReply": "可以回覆",
+            "wakesOn": "喚醒條件",
+            "wakesOnHint": "僅限符合的訊息",
+            "chats": "可讀取的對話",
+            "chatsHint": "隱藏的對話會保持私密",
+            "replies": "回覆",
+            "repliesHint": "關閉時僅讀取",
+            "group": "群組",
+            "noChats": "還沒有對話"
         }
     },
     "subscriptionOffer": {
-        "title": "讓您的同事使用您的 Claude 或 ChatGPT 方案",
-        "titleWithoutClaude": "讓您的同事使用您的 ChatGPT 方案或 API 金鑰",
-        "back": "返回",
         "connect": "連結",
         "or": "或",
         "useApiKey": "使用 API 金鑰",
         "plans": {
             "claude": "Claude Pro 或 Max",
             "codex": "ChatGPT Plus 或 Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "我想繼續使用 {brand} 點數",
-            "selfHosted": "我想繼續使用 OpenRouter"
-        },
-        "offer": {
-            "title": "搭配您的 Claude 或 ChatGPT 訂閱，{brand} 會更好用",
-            "description": "連結後，您的同事就會使用您已付費的方案。",
-            "titleWithoutClaude": "您的同事使用您自己的 AI",
-            "descriptionWithoutClaude": "連結您的 ChatGPT 方案或 API 金鑰，您的同事就會使用它。"
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "會計"
             }
         },
-        "plan": {
-            "title": "連結您的 {name} 方案",
-            "linked": "您的同事使用 {name}",
-            "switching": "您的同事將改用 {name}"
-        },
-        "key": {
-            "title": "使用 API 金鑰",
-            "detail": "您的同事使用您的金鑰，由其供應商按 Token 計費。",
-            "opencodeTitle": "連結 OpenCode",
-            "opencodeDetail": "貼上您的 OpenCode 金鑰：Go 模型使用您的方案，Console 模型使用您的點數。",
-            "field": "API 金鑰",
-            "placeholder": "貼上您的金鑰",
-            "add": "新增金鑰",
-            "connecting": "連結中…",
-            "failed": "無法新增金鑰",
-            "somethingWentWrong": "發生錯誤，請再試一次。"
-        },
-        "connected": {
-            "title": "{name} 已連結",
-            "planDetail": "您的同事現在使用您的 {name} 方案。",
-            "opencodeDetail": "您的同事現在使用您的 OpenCode Go 方案。",
-            "keyDetail": "您的同事現在使用此金鑰。",
-            "done": "完成"
+        "nudge": {
+            "title": "讓您的同事用上您自己的 AI",
+            "description": "連結您已在付費的 AI 方案：您的同事將使用更強的模型，不再消耗您的 {brand} 點數。",
+            "later": "稍後"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "變更了誰可以使用 {target}",
             "soulChanged": "編輯了 {target} 的靈魂"
         }
+    },
+    "phonePrompt": {
+        "title": "試用期間在 WhatsApp 獲得協助",
+        "description": "我們會透過 WhatsApp 傳送一些小技巧，幫您充分運用試用，並附上行動應用程式的連結。",
+        "later": "稍後",
+        "descriptionUnblock": "當您的同事缺少開始所需的東西時，例如您的 AI 或要連結的工具，會透過 WhatsApp 聯絡您。"
     }
 }

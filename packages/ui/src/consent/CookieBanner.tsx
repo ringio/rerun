@@ -1,6 +1,6 @@
 'use client'
 
-import { CONSENT_ATTRIBUTE, type ConsentDecision, detectConsentStatus, writeConsentCookie } from '@rerun/contracts'
+import { CONSENT_ATTRIBUTE, type ConsentDecision, detectConsentStatus, writeConsentCookie } from '@rerun/contracts/browser'
 import { Cookie } from '../icons'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../cn'
@@ -9,7 +9,8 @@ import { COOKIE_SETTINGS_EVENT } from './consent-events'
 import { useKitTranslations } from '../locale'
 
 type CookieBannerProps = {
-    policyHref: string
+    // Null for a brand with no policy of its own: the link and its label are left out.
+    policyHref: string | null
     // Where an advertising pixel loads (Rerun Cloud), the banner has to say so.
     ads?: boolean
     onGrant: () => void
@@ -99,11 +100,12 @@ export function CookieBanner({ policyHref, ads = false, onGrant, onRevoke, class
         </>
     )
 
-    const policy = (chunks: ReactNode) => (
-        <a href={policyHref} className="text-foreground underline underline-offset-4">
-            {chunks}
-        </a>
-    )
+    const policy = (chunks: ReactNode) =>
+        policyHref && (
+            <a href={policyHref} className="text-foreground underline underline-offset-4">
+                {chunks}
+            </a>
+        )
 
     if (isMobile) {
         return (

@@ -11,10 +11,6 @@ export function PhoneSignIn(_props: { onSignedIn: (created: boolean) => void | P
     return null
 }
 
-export function PhoneVerificationStep(_props: { active: boolean }) {
-    return null
-}
-
-export function PhoneVerificationDialog(_props: { open: boolean }) {
+export function PhoneVerifyPrompt(_props: { blocked: boolean }) {
     return null
 }

@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, fillBrand, mergeMessages, type Locale } from '@rerun/i18n'
+import { DEFAULT_BRAND_NAME, DEFAULT_LOCALE, fillBrand, mergeMessages, type Locale } from '@rerun/i18n'
 
 import enChatErrors from '@rerun/i18n/messages/en/chatErrors.json'
 import enErrors from '@rerun/i18n/messages/en/errors.json'
@@ -195,6 +195,51 @@ import nlMobileSettings from '@rerun/i18n/messages/nl/mobileSettings.json'
 import nlMobileSteps from '@rerun/i18n/messages/nl/mobileSteps.json'
 import nlSubRuns from '@rerun/i18n/messages/nl/subRuns.json'
 import nlTools from '@rerun/i18n/messages/nl/tools.json'
+import jaChatErrors from '@rerun/i18n/messages/ja/chatErrors.json'
+import jaErrors from '@rerun/i18n/messages/ja/errors.json'
+import jaMobileAuth from '@rerun/i18n/messages/ja/mobileAuth.json'
+import jaMobileCards from '@rerun/i18n/messages/ja/mobileCards.json'
+import jaMobileChat from '@rerun/i18n/messages/ja/mobileChat.json'
+import jaMobileCommon from '@rerun/i18n/messages/ja/mobileCommon.json'
+import jaMobileCoworker from '@rerun/i18n/messages/ja/mobileCoworker.json'
+import jaMobileHitl from '@rerun/i18n/messages/ja/mobileHitl.json'
+import jaMobileHome from '@rerun/i18n/messages/ja/mobileHome.json'
+import jaMobileOnboarding from '@rerun/i18n/messages/ja/mobileOnboarding.json'
+import jaMobileProviders from '@rerun/i18n/messages/ja/mobileProviders.json'
+import jaMobileSettings from '@rerun/i18n/messages/ja/mobileSettings.json'
+import jaMobileSteps from '@rerun/i18n/messages/ja/mobileSteps.json'
+import jaSubRuns from '@rerun/i18n/messages/ja/subRuns.json'
+import jaTools from '@rerun/i18n/messages/ja/tools.json'
+import itChatErrors from '@rerun/i18n/messages/it/chatErrors.json'
+import itErrors from '@rerun/i18n/messages/it/errors.json'
+import itMobileAuth from '@rerun/i18n/messages/it/mobileAuth.json'
+import itMobileCards from '@rerun/i18n/messages/it/mobileCards.json'
+import itMobileChat from '@rerun/i18n/messages/it/mobileChat.json'
+import itMobileCommon from '@rerun/i18n/messages/it/mobileCommon.json'
+import itMobileCoworker from '@rerun/i18n/messages/it/mobileCoworker.json'
+import itMobileHitl from '@rerun/i18n/messages/it/mobileHitl.json'
+import itMobileHome from '@rerun/i18n/messages/it/mobileHome.json'
+import itMobileOnboarding from '@rerun/i18n/messages/it/mobileOnboarding.json'
+import itMobileProviders from '@rerun/i18n/messages/it/mobileProviders.json'
+import itMobileSettings from '@rerun/i18n/messages/it/mobileSettings.json'
+import itMobileSteps from '@rerun/i18n/messages/it/mobileSteps.json'
+import itSubRuns from '@rerun/i18n/messages/it/subRuns.json'
+import itTools from '@rerun/i18n/messages/it/tools.json'
+import ruChatErrors from '@rerun/i18n/messages/ru/chatErrors.json'
+import ruErrors from '@rerun/i18n/messages/ru/errors.json'
+import ruMobileAuth from '@rerun/i18n/messages/ru/mobileAuth.json'
+import ruMobileCards from '@rerun/i18n/messages/ru/mobileCards.json'
+import ruMobileChat from '@rerun/i18n/messages/ru/mobileChat.json'
+import ruMobileCommon from '@rerun/i18n/messages/ru/mobileCommon.json'
+import ruMobileCoworker from '@rerun/i18n/messages/ru/mobileCoworker.json'
+import ruMobileHitl from '@rerun/i18n/messages/ru/mobileHitl.json'
+import ruMobileHome from '@rerun/i18n/messages/ru/mobileHome.json'
+import ruMobileOnboarding from '@rerun/i18n/messages/ru/mobileOnboarding.json'
+import ruMobileProviders from '@rerun/i18n/messages/ru/mobileProviders.json'
+import ruMobileSettings from '@rerun/i18n/messages/ru/mobileSettings.json'
+import ruMobileSteps from '@rerun/i18n/messages/ru/mobileSteps.json'
+import ruSubRuns from '@rerun/i18n/messages/ru/subRuns.json'
+import ruTools from '@rerun/i18n/messages/ru/tools.json'
 import ukChatErrors from '@rerun/i18n/messages/uk/chatErrors.json'
 import ukErrors from '@rerun/i18n/messages/uk/errors.json'
 import ukMobileAuth from '@rerun/i18n/messages/uk/mobileAuth.json'
@@ -210,9 +255,24 @@ import ukMobileSettings from '@rerun/i18n/messages/uk/mobileSettings.json'
 import ukMobileSteps from '@rerun/i18n/messages/uk/mobileSteps.json'
 import ukSubRuns from '@rerun/i18n/messages/uk/subRuns.json'
 import ukTools from '@rerun/i18n/messages/uk/tools.json'
+import viChatErrors from '@rerun/i18n/messages/vi/chatErrors.json'
+import viErrors from '@rerun/i18n/messages/vi/errors.json'
+import viMobileAuth from '@rerun/i18n/messages/vi/mobileAuth.json'
+import viMobileCards from '@rerun/i18n/messages/vi/mobileCards.json'
+import viMobileChat from '@rerun/i18n/messages/vi/mobileChat.json'
+import viMobileCommon from '@rerun/i18n/messages/vi/mobileCommon.json'
+import viMobileCoworker from '@rerun/i18n/messages/vi/mobileCoworker.json'
+import viMobileHitl from '@rerun/i18n/messages/vi/mobileHitl.json'
+import viMobileHome from '@rerun/i18n/messages/vi/mobileHome.json'
+import viMobileOnboarding from '@rerun/i18n/messages/vi/mobileOnboarding.json'
+import viMobileProviders from '@rerun/i18n/messages/vi/mobileProviders.json'
+import viMobileSettings from '@rerun/i18n/messages/vi/mobileSettings.json'
+import viMobileSteps from '@rerun/i18n/messages/vi/mobileSteps.json'
+import viSubRuns from '@rerun/i18n/messages/vi/subRuns.json'
+import viTools from '@rerun/i18n/messages/vi/tools.json'
 
 // Only the app's own namespaces ship in the bundle: the web's strings would weigh on every launch.
-const english = fillBrand({ chatErrors: enChatErrors, errors: enErrors, mobileAuth: enMobileAuth, mobileCards: enMobileCards, mobileChat: enMobileChat, mobileCommon: enMobileCommon, mobileCoworker: enMobileCoworker, mobileHitl: enMobileHitl, mobileHome: enMobileHome, mobileOnboarding: enMobileOnboarding, mobileProviders: enMobileProviders, mobileSettings: enMobileSettings, mobileSteps: enMobileSteps, subRuns: enSubRuns, tools: enTools })
+const english = { chatErrors: enChatErrors, errors: enErrors, mobileAuth: enMobileAuth, mobileCards: enMobileCards, mobileChat: enMobileChat, mobileCommon: enMobileCommon, mobileCoworker: enMobileCoworker, mobileHitl: enMobileHitl, mobileHome: enMobileHome, mobileOnboarding: enMobileOnboarding, mobileProviders: enMobileProviders, mobileSettings: enMobileSettings, mobileSteps: enMobileSteps, subRuns: enSubRuns, tools: enTools }
 const french = { chatErrors: frChatErrors, errors: frErrors, mobileAuth: frMobileAuth, mobileCards: frMobileCards, mobileChat: frMobileChat, mobileCommon: frMobileCommon, mobileCoworker: frMobileCoworker, mobileHitl: frMobileHitl, mobileHome: frMobileHome, mobileOnboarding: frMobileOnboarding, mobileProviders: frMobileProviders, mobileSettings: frMobileSettings, mobileSteps: frMobileSteps, subRuns: frSubRuns, tools: frTools }
 const spanish = { chatErrors: esChatErrors, errors: esErrors, mobileAuth: esMobileAuth, mobileCards: esMobileCards, mobileChat: esMobileChat, mobileCommon: esMobileCommon, mobileCoworker: esMobileCoworker, mobileHitl: esMobileHitl, mobileHome: esMobileHome, mobileOnboarding: esMobileOnboarding, mobileProviders: esMobileProviders, mobileSettings: esMobileSettings, mobileSteps: esMobileSteps, subRuns: esSubRuns, tools: esTools }
 const portuguese = { chatErrors: ptChatErrors, errors: ptErrors, mobileAuth: ptMobileAuth, mobileCards: ptMobileCards, mobileChat: ptMobileChat, mobileCommon: ptMobileCommon, mobileCoworker: ptMobileCoworker, mobileHitl: ptMobileHitl, mobileHome: ptMobileHome, mobileOnboarding: ptMobileOnboarding, mobileProviders: ptMobileProviders, mobileSettings: ptMobileSettings, mobileSteps: ptMobileSteps, subRuns: ptSubRuns, tools: ptTools }
@@ -226,20 +286,25 @@ const korean = { chatErrors: koChatErrors, errors: koErrors, mobileAuth: koMobil
 const romanian = { chatErrors: roChatErrors, errors: roErrors, mobileAuth: roMobileAuth, mobileCards: roMobileCards, mobileChat: roMobileChat, mobileCommon: roMobileCommon, mobileCoworker: roMobileCoworker, mobileHitl: roMobileHitl, mobileHome: roMobileHome, mobileOnboarding: roMobileOnboarding, mobileProviders: roMobileProviders, mobileSettings: roMobileSettings, mobileSteps: roMobileSteps, subRuns: roSubRuns, tools: roTools }
 const ukrainian = { chatErrors: ukChatErrors, errors: ukErrors, mobileAuth: ukMobileAuth, mobileCards: ukMobileCards, mobileChat: ukMobileChat, mobileCommon: ukMobileCommon, mobileCoworker: ukMobileCoworker, mobileHitl: ukMobileHitl, mobileHome: ukMobileHome, mobileOnboarding: ukMobileOnboarding, mobileProviders: ukMobileProviders, mobileSettings: ukMobileSettings, mobileSteps: ukMobileSteps, subRuns: ukSubRuns, tools: ukTools }
 const dutch = { chatErrors: nlChatErrors, errors: nlErrors, mobileAuth: nlMobileAuth, mobileCards: nlMobileCards, mobileChat: nlMobileChat, mobileCommon: nlMobileCommon, mobileCoworker: nlMobileCoworker, mobileHitl: nlMobileHitl, mobileHome: nlMobileHome, mobileOnboarding: nlMobileOnboarding, mobileProviders: nlMobileProviders, mobileSettings: nlMobileSettings, mobileSteps: nlMobileSteps, subRuns: nlSubRuns, tools: nlTools }
+const vietnamese = { chatErrors: viChatErrors, errors: viErrors, mobileAuth: viMobileAuth, mobileCards: viMobileCards, mobileChat: viMobileChat, mobileCommon: viMobileCommon, mobileCoworker: viMobileCoworker, mobileHitl: viMobileHitl, mobileHome: viMobileHome, mobileOnboarding: viMobileOnboarding, mobileProviders: viMobileProviders, mobileSettings: viMobileSettings, mobileSteps: viMobileSteps, subRuns: viSubRuns, tools: viTools }
+const japanese = { chatErrors: jaChatErrors, errors: jaErrors, mobileAuth: jaMobileAuth, mobileCards: jaMobileCards, mobileChat: jaMobileChat, mobileCommon: jaMobileCommon, mobileCoworker: jaMobileCoworker, mobileHitl: jaMobileHitl, mobileHome: jaMobileHome, mobileOnboarding: jaMobileOnboarding, mobileProviders: jaMobileProviders, mobileSettings: jaMobileSettings, mobileSteps: jaMobileSteps, subRuns: jaSubRuns, tools: jaTools }
+const italian = { chatErrors: itChatErrors, errors: itErrors, mobileAuth: itMobileAuth, mobileCards: itMobileCards, mobileChat: itMobileChat, mobileCommon: itMobileCommon, mobileCoworker: itMobileCoworker, mobileHitl: itMobileHitl, mobileHome: itMobileHome, mobileOnboarding: itMobileOnboarding, mobileProviders: itMobileProviders, mobileSettings: itMobileSettings, mobileSteps: itMobileSteps, subRuns: itSubRuns, tools: itTools }
+const russian = { chatErrors: ruChatErrors, errors: ruErrors, mobileAuth: ruMobileAuth, mobileCards: ruMobileCards, mobileChat: ruMobileChat, mobileCommon: ruMobileCommon, mobileCoworker: ruMobileCoworker, mobileHitl: ruMobileHitl, mobileHome: ruMobileHome, mobileOnboarding: ruMobileOnboarding, mobileProviders: ruMobileProviders, mobileSettings: ruMobileSettings, mobileSteps: ruMobileSteps, subRuns: ruSubRuns, tools: ruTools }
 
 export type MobileMessages = typeof english
 
-const PACKS: Record<Locale, Partial<Record<keyof MobileMessages, object>>> = { en: english, fr: french, es: spanish, pt: portuguese, de: german, tr: turkish, ar: arabic, zh: chinese, 'zh-TW': taiwanese, he: hebrew, ko: korean, ro: romanian, uk: ukrainian, nl: dutch }
+const PACKS: Record<Locale, Partial<Record<keyof MobileMessages, object>>> = { en: english, fr: french, es: spanish, pt: portuguese, de: german, tr: turkish, ar: arabic, zh: chinese, 'zh-TW': taiwanese, he: hebrew, ko: korean, ro: romanian, uk: ukrainian, nl: dutch, vi: vietnamese, ja: japanese, it: italian, ru: russian }
 
-const merged = new Map<Locale, MobileMessages>()
+const merged = new Map<string, MobileMessages>()
 
-// The English source under the pack, so a key the pack lacks still reads in English.
-export function messagesFor(locale: Locale): MobileMessages {
-    if (locale === DEFAULT_LOCALE) return english
-    let messages = merged.get(locale)
+// The English source under the pack, so a key the pack lacks still reads in English. `brandName` is what
+// the strings call the product (`{brand}`): the organization's, in a workspace it runs.
+export function messagesFor(locale: Locale, brandName: string = DEFAULT_BRAND_NAME): MobileMessages {
+    const key = `${locale}\n${brandName}`
+    let messages = merged.get(key)
     if (!messages) {
-        messages = fillBrand(mergeMessages(english, PACKS[locale] as Record<string, never>))
-        merged.set(locale, messages)
+        messages = fillBrand(locale === DEFAULT_LOCALE ? english : mergeMessages(english, PACKS[locale] as Record<string, never>), brandName)
+        merged.set(key, messages)
     }
     return messages
 }

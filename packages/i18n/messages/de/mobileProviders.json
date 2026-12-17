@@ -1,8 +1,4 @@
 {
-    "sheet": {
-        "back": "Zurück",
-        "close": "Schließen"
-    },
     "badge": {
         "creditsUsedUp": "Guthaben aufgebraucht",
         "signInAgain": "Neu anmelden",
@@ -14,7 +10,7 @@
         "agentsFallBack": "{agents} fallen auf das Standardmodell des Workspace zurück.",
         "automationsFallBack": "{count, plural, one {1 Automatisierung fällt} other {# Automatisierungen fallen}} auf das Standardmodell des Workspace zurück.",
         "agentsAndAutomationsFallBack": "{agents} und {count, plural, one {1 Automatisierung} other {# Automatisierungen}} fallen auf das Standardmodell des Workspace zurück.",
-        "holdsDefault": "Es ist das Standardmodell des Workspace, das entfernt wird: Jeder Coworker ohne eigenes Modell fällt auf Rerun zurück.",
+        "holdsDefault": "Es ist das Standardmodell des Workspace, das entfernt wird: Jeder Coworker ohne eigenes Modell fällt auf {brand} zurück.",
         "nothingRuns": "Die Zugangsdaten werden entfernt. Nichts läuft darüber."
     },
     "list": {
@@ -29,8 +25,8 @@
         "apiKeysPitch": "Bezahl deinen Anbieter direkt, pro Token.",
         "addApiKey": "API-Schlüssel hinzufügen",
         "via": "Über {name}",
-        "creditsUsedUpPickModel": "Das Rerun-Guthaben ist aufgebraucht, bis es {backOn} zurück ist, daher sind Coworker ohne eigenes Modell pausiert. Wähle ein anderes Modell, damit sie weiterarbeiten.",
-        "creditsUsedUpAddSource": "Das Rerun-Guthaben ist aufgebraucht, bis es {backOn} zurück ist, daher sind Coworker ohne eigenes Modell pausiert. Füge einen Tarif oder einen API-Schlüssel hinzu, damit sie weiterarbeiten.",
+        "creditsUsedUpPickModel": "Das {brand}-Guthaben ist aufgebraucht, bis es {backOn} zurück ist, daher sind Coworker ohne eigenes Modell pausiert. Wähle ein anderes Modell, damit sie weiterarbeiten.",
+        "creditsUsedUpAddSource": "Das {brand}-Guthaben ist aufgebraucht, bis es {backOn} zurück ist, daher sind Coworker ohne eigenes Modell pausiert. Füge einen Tarif oder einen API-Schlüssel hinzu, damit sie weiterarbeiten.",
         "defaultBroken": "Coworker ohne eigenes Modell sind gestoppt. Repariere {name} oder wähle ein anderes Modell.",
         "signInAgain": "Neu anmelden",
         "addKey": "Schlüssel hinzufügen"
@@ -60,8 +56,8 @@
     "credit": {
         "title": "Guthaben diesen Monat",
         "percent": "{percent} %",
-        "usedUp": "Coworker, die mit Rerun laufen, sind pausiert, bis das Guthaben {backOn} zurück ist. Wähle ein anderes Standardmodell, damit sie weiterarbeiten.",
-        "included": "In deinem Rerun-Tarif enthalten. Kein Schlüssel, nichts einzurichten."
+        "usedUp": "Coworker, die mit {brand} laufen, sind pausiert, bis das Guthaben {backOn} zurück ist. Wähle ein anderes Standardmodell, damit sie weiterarbeiten.",
+        "included": "In deinem {brand}-Tarif enthalten. Kein Schlüssel, nichts einzurichten."
     },
     "reconnect": {
         "signInRejected": "Diese Anmeldung wurde abgelehnt. Coworker, die sie nutzen, sind gestoppt, bis du dich neu anmeldest.",
@@ -109,13 +105,20 @@
         "connect": "Verbinden"
     },
     "modelSheet": {
-        "close": "Schließen",
         "title": "Modell auswählen",
         "notAnswering": "Die Maschine dieses Workspace antwortet nicht. Versuch es gleich noch einmal.",
         "workspaceDefault": "Workspace-Standard",
+        "smartRouting": "Intelligentes Routing",
+        "smartRoutingLead": "Schickt jeden Chat an das passende Modell",
+        "smartRoutingFallback": "Weicht auf {model} über {connection} aus",
+        "smartRoutingFallbackModel": "Weicht auf {model} aus",
+        "smartRoutingNoRoute": "Füge zuerst im Web eine Route unter KI-Anbieter hinzu",
         "addProvider": "Anbieter hinzufügen",
         "reasoning": "Denkaufwand",
-        "reasoningOf": "Denkaufwand von {model}",
+        "pinned": "Angeheftet",
+        "pinToTop": "Oben anheften",
+        "unpin": "Lösen",
+        "rowMenu": "Optionen für {model}",
         "effortDefault": "Standard",
         "effortLow": "Niedrig",
         "effortMedium": "Mittel",
@@ -136,7 +139,7 @@
     "claude": {
         "claudeTokenIsApiKey": "Das ist ein Anthropic-API-Schlüssel. Füge ihn stattdessen als Anthropic-(API-)Verbindung hinzu.",
         "claudeTokenIsCode": "Das ist der Code von Claude. Klick zuerst auf Get token und füge dann den Code hier ein.",
-        "approve": "Rerun bei Claude zulassen",
+        "approve": "{brand} bei Claude zulassen",
         "open": "Claude öffnen",
         "openAgain": "Claude erneut öffnen",
         "pasteStep": "Code einfügen",
@@ -155,7 +158,7 @@
         "enterStep": "Code bei OpenAI eingeben",
         "copied": "Kopiert",
         "copyAdminMessage": "Nachricht für den Admin kopieren",
-        "adminMessage": "Hallo! Könntest du \"Device code authorization for Codex\" in den Einstellungen unseres ChatGPT-Workspace aktivieren? Ich brauche das, um meinen ChatGPT-Tarif mit Rerun zu verbinden.",
+        "adminMessage": "Hallo! Könntest du \"Device code authorization for Codex\" in den Einstellungen unseres ChatGPT-Workspace aktivieren? Ich brauche das, um meinen ChatGPT-Tarif mit {brand} zu verbinden.",
         "copyCode": "Code kopieren",
         "openOpenAI": "OpenAI öffnen",
         "enterHint": "Gib ihn auf der Seite von OpenAI ein und bestätige. Dieser Bildschirm erkennt es von selbst.",
@@ -191,5 +194,22 @@
         "enterHint": "Füge den Code auf der Seite von xAI ein und bestätige. Dieser Bildschirm erkennt es von selbst.",
         "plans": "Funktioniert mit einem Grok-Abo, das Grok Build enthält, etwa SuperGrok.",
         "expired": "Dieser Code ist abgelaufen. Hol dir einen neuen."
+    },
+    "nudge": {
+        "heading": "Gib deinen Coworkern deine eigene KI",
+        "description": "Verbinde den KI-Tarif, den du schon bezahlst: Deine Coworker nutzen stärkere Modelle und verbrauchen kein {brand}-Guthaben mehr.",
+        "apiKey": "API-Schlüssel nutzen",
+        "later": "Später"
+    },
+    "antigravity": {
+        "signInStep": "Bei Google anmelden",
+        "open": "Mit Google anmelden",
+        "openAgain": "Google erneut öffnen",
+        "newLink": "Neuen Link holen",
+        "pasteStep": "Code einfügen",
+        "codeLabel": "Code von Google",
+        "checking": "Code wird geprüft…",
+        "paste": "Einfügen",
+        "connect": "Verbinden"
     }
 }

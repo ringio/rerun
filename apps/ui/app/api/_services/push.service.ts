@@ -1,10 +1,11 @@
 import type { Database, Json } from '@/app/api/database.types'
 import type { StoredNotification } from '@/lib/notifications/inbound'
+import { appIconUrl } from '@/lib/brand/icons'
 import { brandAppUrl, brandNotificationUrl } from '@/lib/brand/urls'
 import { workspaceBrand } from '@/lib/brand/workspace'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
 import { translatorFor } from '@/lib/i18n/server-translator'
-import { coworkerPortraitUrl } from '@/lib/og/coworker-portrait'
+import { coworkerPortraitUrl, whiteLabelPortraitUrl } from '@/lib/og/coworker-portrait'
 import { warmImage } from '@/lib/og/warm'
 import { noticeText } from '@/lib/notifications/notice-copy'
 import { mentionPushCopyOf, pushCopyOf } from '@/lib/notifications/push-copy'
@@ -14,7 +15,7 @@ import { wantsPush, type NotificationRecipients, type RoutedMember } from '@/lib
 import { isApplePushEndpoint, WEB_PUSH_PLATFORM, webPushKeys } from '@/lib/notifications/web-push-config'
 import { conversationUrl } from '@/lib/webhooks/payload'
 import { selectCount, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
-import { ANDROID_PUSH_CHANNELS, FOREMAN_AGENT_ID, parseCoworkerLook, type AndroidPushChannel, type Brand, type PushCategory, type PushData, type PushSender } from '@rerun/contracts'
+import { ANDROID_PUSH_CHANNELS, FOREMAN_AGENT_ID, isWhiteLabel, parseCoworkerLook, type AndroidPushChannel, type Brand, type PushCategory, type PushData, type PushSender } from '@rerun/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
 
@@ -27,11 +28,13 @@ const PORTRAIT_WARM_MS = 20_000
 const WEB_PUSH_TTL_SECONDS = 24 * 60 * 60
 // The engine's webhook waits for the push: a push service that does not answer must not hold it.
 const WEB_PUSH_TIMEOUT_MS = 10_000
-const DEVICE_COLUMNS = ['token', 'platform', 'web_push_p256dh', 'web_push_auth'] as const
+const DEVICE_COLUMNS = ['token', 'platform', 'web_push_p256dh', 'web_push_auth', 'workspace_ids'] as const
+// Expo refuses a whole request of more messages than this.
+const EXPO_BATCH_MAX = 100
 
 // Expo holds the APNs and FCM credentials, so the hub sends a plain POST rather than keeping an HTTP/2
 // connection open to Apple, which a route handler is in no position to do.
-type ExpoMessage = { to: string; title: string; subtitle?: string; body?: string; sound?: 'default'; channelId?: AndroidPushChannel; priority?: 'high'; categoryId?: PushCategory; _contentAvailable?: true; mutableContent?: true; data: PushData }
+type ExpoMessage = { to: string; title?: string; subtitle?: string; body?: string; sound?: 'default'; channelId?: AndroidPushChannel; priority?: 'high' | 'normal'; categoryId?: PushCategory; _contentAvailable?: true; contentAvailable?: true; mutableContent?: true; data: PushData }
 
 // On Android the channel, not the message, decides whether a push rings, and a normal-priority FCM
 // message waits for a sleeping phone to wake on its own: a question would sit unseen for minutes.
@@ -55,13 +58,21 @@ export type PushContext = {
     // The row of `notifications` each recipient's tab rings for: the browser push takes the same tag,
     // so a hidden tab and the service worker showing it both leave one notification on screen.
     notificationIds?: Record<string, string>
+    // The notification moves a conversation to another status, which the crew a phone shows outside the
+    // app follows: every member it does not ring still gets their phones woken (`refreshPhones`).
+    refreshesCrew?: boolean
 }
 
-type Device = { token: string; platform: string; web_push_p256dh: string | null; web_push_auth: string | null }
+type Device = { token: string; platform: string; web_push_p256dh: string | null; web_push_auth: string | null; workspace_ids: number[] | null }
+
+// A phone rings only for the workspaces it was turned on in; null is every workspace (RER-840).
+function ringsFor(device: Device, workspaceId: number): boolean {
+    return device.workspace_ids === null || device.workspace_ids.includes(workspaceId)
+}
 
 // What the service worker reads (`public/sw.js`). A browser has no subtitle: the title carries the state.
 // A tab showing `workspaceId` on screen shows it as a toast instead; `mustShow` overrides that.
-type WebPushPayload = { title: string; body?: string; tag: string; icon?: string; url: string; silent: boolean; workspaceId: number; mustShow?: boolean }
+type WebPushPayload = { title: string; body?: string; tag: string; icon?: string; badge: string; url: string; silent: boolean; workspaceId: number; mustShow?: boolean }
 
 // Beside the email, and just as best-effort: the notification is already stored, and a push that
 // fails to leave must never fail the webhook that recorded it.
@@ -71,37 +82,89 @@ export async function pushNotification(supabase: SupabaseClient<Database>, conte
         const userIds = Object.entries(context.recipients)
             .filter(([userId, reason]) => wantsPush(prefsOf.get(userId), reason, context.notification.kind, context.agentId))
             .map(([userId]) => userId)
-        if (!userIds.length) return
-        const now = new Date()
-        const portrait = await portraitOf(supabase, context.agentId)
-        // Not waited for: the push leaves at once, and the phone asking for the picture joins the capture.
-        if (portrait) void warmImage(portrait, PORTRAIT_WARM_MS)
-        await Promise.allSettled(userIds.map(userId => pushToUser(supabase, userId, now, context, portrait)))
+        const wokenIphones = new Set<string>()
+        if (userIds.length) {
+            const now = new Date()
+            const portrait = await portraitOf(supabase, context.agentId, context.agentName, await workspaceBrand(context.workspaceId))
+            // Not waited for: the push leaves at once, and the phone asking for the picture joins the capture.
+            if (portrait) void warmImage(portrait, PORTRAIT_WARM_MS)
+            const outcomes = await Promise.allSettled(userIds.map(userId => pushToUser(supabase, userId, now, context, portrait)))
+            for (const outcome of outcomes) if (outcome.status === 'fulfilled') outcome.value.forEach(token => wokenIphones.add(token))
+        }
+        if (context.refreshesCrew) await refreshPhones(supabase, context.workspaceId, context.members.map(member => member.id), wokenIphones)
     } catch (err) {
         console.error('[push] failed to dispatch', err)
     }
 }
 
-// The Chief of Staff wears no look: it is drawn as its orb. A look that cannot be read costs
-// the push its own portrait, never the push.
-async function portraitOf(supabase: SupabaseClient<Database>, agentId: string | null): Promise<string | null> {
-    if (!agentId) return null
-    if (agentId === FOREMAN_AGENT_ID) return coworkerPortraitUrl(agentId, null)
-    const { data: agent, error } = await selectMaybeSingle(supabase, 'agents', ['look'] as const, { id: agentId })
-    if (error) console.error('[push] failed to read the look of a coworker', error)
-    return agent ? coworkerPortraitUrl(agentId, parseCoworkerLook(agent.look)) : null
+// A notice of the workspace no coworker sends (a declined payment), to the phones of one member
+// that run the mobile app: a browser has the email. No agent nor conversation: a tap opens the app.
+// Best-effort like every push; true when one left.
+export async function pushWorkspaceNotice(supabase: SupabaseClient<Database>, notice: { workspaceId: number; userId: string; title: string; body: string }): Promise<boolean> {
+    try {
+        const { data: active, error } = await selectMany(supabase, 'device_tokens', DEVICE_COLUMNS, { user_id: notice.userId, revoked_at: { isNull: true } })
+        if (error) throw error
+        const phones = (active ?? []).filter(device => device.platform !== WEB_PUSH_PLATFORM && ringsFor(device, notice.workspaceId))
+        if (!phones.length) return false
+        const data: PushData = { workspaceId: notice.workspaceId, agentId: null, conversationId: null, kind: 'notice' }
+        const message = { title: notice.title, body: notice.body, data }
+        return await sendToExpo(
+            supabase,
+            phones.map((device): ExpoMessage => (device.platform === 'android' ? { ...message, ...androidFieldsOf(false), to: device.token } : { ...message, sound: 'default', to: device.token })),
+        )
+    } catch (err) {
+        console.error('[push] failed to send a workspace notice', err)
+        return false
+    }
 }
 
-async function pushToUser(supabase: SupabaseClient<Database>, userId: string, now: Date, context: PushContext, portrait: string | null): Promise<void> {
+// The Live Activity, the Live Update and the widgets read the crew again only when the app is open or a push
+// wakes it (RER-1112). Every phone the change did not already wake gets a push with nothing to show, which
+// counts against no cap: past the cap, kept quiet by the person's settings, left by a routine that ended in
+// silence, or an Android one that rang, since Android shows a push that has a title without running the app.
+// iOS only takes a background push at the normal priority; Android needs the high one to wake a sleeping phone.
+async function refreshPhones(supabase: SupabaseClient<Database>, workspaceId: number, userIds: string[], wokenIphones: ReadonlySet<string>): Promise<void> {
+    if (!userIds.length) return
+    try {
+        const { data: active, error } = await selectMany(supabase, 'device_tokens', DEVICE_COLUMNS, { user_id: userIds, revoked_at: { isNull: true } })
+        if (error) throw error
+        const phones = (active ?? []).filter(device => device.platform !== WEB_PUSH_PLATFORM && ringsFor(device, workspaceId) && !wokenIphones.has(device.token))
+        if (!phones.length) return
+        const data: PushData = { workspaceId, agentId: null, conversationId: null, kind: 'refresh' }
+        const messages = phones.map((device): ExpoMessage => (device.platform === 'android' ? { to: device.token, priority: 'high', data } : { to: device.token, contentAvailable: true, priority: 'normal', data }))
+        const batches = Array.from({ length: Math.ceil(messages.length / EXPO_BATCH_MAX) }, (_, index) => messages.slice(index * EXPO_BATCH_MAX, (index + 1) * EXPO_BATCH_MAX))
+        await Promise.all(batches.map(batch => sendToExpo(supabase, batch)))
+    } catch (err) {
+        console.error('[push] failed to wake the phones', err)
+    }
+}
+
+// The Chief of Staff wears no look: it is drawn as its orb. In a white label workspace a coworker
+// wears its picture or its initials, and the Chief of Staff its agency's picture. A look that cannot be
+// read costs the push its own portrait, never the push.
+async function portraitOf(supabase: SupabaseClient<Database>, agentId: string | null, name: string, brand: Brand): Promise<string | null> {
+    if (!agentId) return null
+    const whiteLabel = isWhiteLabel(brand)
+    if (agentId === FOREMAN_AGENT_ID) return whiteLabel ? whiteLabelPortraitUrl({ imageUrl: brand.chiefOfStaffImageUrl, name, color: brand.color }, brandAppUrl(brand)) : coworkerPortraitUrl(agentId, null)
+    const { data: agent, error } = await selectMaybeSingle(supabase, 'agents', ['look'] as const, { id: agentId })
+    if (error) console.error('[push] failed to read the look of a coworker', error)
+    if (!agent) return null
+    const look = parseCoworkerLook(agent.look)
+    return whiteLabel ? whiteLabelPortraitUrl({ imageUrl: look?.image?.url ?? null, name, color: brand.color }, brandAppUrl(brand)) : coworkerPortraitUrl(agentId, look)
+}
+
+// The iPhones the push rang, which it woke too (`_contentAvailable`): every other phone is left to `refreshPhones`.
+async function pushToUser(supabase: SupabaseClient<Database>, userId: string, now: Date, context: PushContext, portrait: string | null): Promise<string[]> {
     const since = pushWindowStart(now).toISOString()
     const [sourceCount, userCount] = await Promise.all([
         selectCount(supabase, 'notification_push_dispatches', { user_id: userId, source_key: context.sourceKey, created_at: { gte: since } }),
         selectCount(supabase, 'notification_push_dispatches', { user_id: userId, created_at: { gte: since } }),
     ])
-    if (!pushAllowed({ sourceCount: sourceCount.data ?? 0, userCount: userCount.data ?? 0 })) return
+    if (!pushAllowed({ sourceCount: sourceCount.data ?? 0, userCount: userCount.data ?? 0 })) return []
 
-    const { data: devices } = await selectMany(supabase, 'device_tokens', DEVICE_COLUMNS, { user_id: userId, revoked_at: { isNull: true } })
-    if (!devices?.length) return
+    const { data: active } = await selectMany(supabase, 'device_tokens', DEVICE_COLUMNS, { user_id: userId, revoked_at: { isNull: true } })
+    const devices = active?.filter(device => ringsFor(device, context.workspaceId))
+    if (!devices?.length) return []
 
     const { notification } = context
     const [locale, brand] = await Promise.all([recipientLocale(supabase, userId, context.workspaceId), workspaceBrand(context.workspaceId)])
@@ -129,15 +192,16 @@ async function pushToUser(supabase: SupabaseClient<Database>, userId: string, no
     const phones = devices.filter(device => device.platform !== WEB_PUSH_PLATFORM)
     const browsers = devices.filter(device => device.platform === WEB_PUSH_PLATFORM)
     const notificationId = context.notificationIds?.[userId]
-    const webPayload: WebPushPayload = { title: androidTitle, body, tag: notificationId ?? context.sourceKey, ...(portrait ? { icon: portrait } : {}), url: webPushUrl(context, notificationId, brand), silent, workspaceId: context.workspaceId }
+    const webPayload: WebPushPayload = { title: androidTitle, body, tag: notificationId ?? context.sourceKey, ...(portrait ? { icon: portrait } : {}), badge: appIconUrl(brand), url: webPushUrl(context, notificationId, brand), silent, workspaceId: context.workspaceId }
     const [sentToPhones, sentToBrowsers] = await Promise.all([
         phones.length ? sendToExpo(supabase, phones.map(device => ({ ...(device.platform === 'android' ? androidMessage : iosMessage), to: device.token }))) : false,
         browsers.length ? sendToWebPush(supabase, browsers, webPayload) : false,
     ])
-    if (!sentToPhones && !sentToBrowsers) return
+    if (!sentToPhones && !sentToBrowsers) return []
 
     const { error } = await supabase.from('notification_push_dispatches').insert<DispatchInsert>({ user_id: userId, source_key: context.sourceKey })
     if (error) console.error('[push] failed to record the dispatch', error)
+    return sentToPhones ? phones.filter(device => device.platform !== 'android').map(device => device.token) : []
 }
 
 // A token Expo reports as dead is revoked rather than retried: the app was uninstalled, and keeping

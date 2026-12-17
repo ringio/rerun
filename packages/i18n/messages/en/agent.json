@@ -1,6 +1,8 @@
 {
     "untitledBox": "Untitled Box",
     "_context": {
+        "modelSelector.smartRoutingFallbackModel": "Same line as modelSelector.smartRoutingFallback, for the product's own models: {model} already carries the product name (e.g. \"Falls back to Rerun Smart\"), so no connection is named. No final period.",
+        "modelSelector.smartRoutingFallback": "Under \"Smart routing\" in the model picker, once it is on: the model and the AI connection (as the user named it in AI providers) a chat runs on when no route fits it, e.g. \"Falls back to GPT-6 Astra on OpenAI\". No final period.",
         "mcpOAuthAuthorize.useBrowserPrompt": "Sent in the chat as the person's own message to a coworker (an AI agent): informal, addressed to the coworker. {app} is the app's name, {brand} the product name. MCP is a protocol name, kept as is.",
         "mcpOAuthAuthorize.askNamed": "Button that sends that message to {name}, a coworker or the Chief of Staff.",
         "shareCta.planAdd": "Button adding a coworker shared through a link. {price} is the monthly plan price like \"$49\".",
@@ -13,6 +15,7 @@
         "agentChatsList.filters.needs": "Filter chip: threads waiting on the user's answer.",
         "agentChatsList.moreFor": "Accessible name of the three-dot button opening the actions of one conversation; {title} is its title.",
         "openChatsTabs.closeTabMenu": "Right-click menu item on the tab of an open conversation.",
+        "openChatsTabs.closeOtherTabs": "Right-click menu item on the tab of an open conversation: closes every other open conversation tab, keeping this one.",
         "sessionRename.rename": "Menu item: give this conversation another title.",
         "sessionRename.label": "Accessible name of the field where the title of a conversation is typed.",
         "agentComputerThumbnail.computer": "Label above the preview of the coworker's virtual computer screen.",
@@ -25,6 +28,7 @@
         "agentPanelMemories.dormant": "Badge on a memory the coworker no longer recalls by itself.",
         "agentPanelMemories.form.kindPlaceholder": "Free-text category of a memory; keep the lowercase look.",
         "agentPanelMemories.form.tagsPlaceholder": "Tags field: comma-separated values.",
+        "agentPanelMemories.form.tooLong": "Under the text of a new memory once it is over the limit. {count} is its length, {max} the most a memory holds, both in characters.",
         "agentPanelMemories.recalled": "{query} is what the user searched for.",
         "agentPanelMonitoring.ranges.24h.short": "Short label of a time-range button (24 hours).",
         "agentPanelScheduled.editor.testRun": "Button: run the scheduled task once now, to test it.",
@@ -43,7 +47,6 @@
         "coworkerLook.stickerPicker.dropHint": "Under the area where a picture is dropped; {size} is a number of pixels, like 64.",
         "coworkerLook.stickerPicker.counts": "Footer of the sticker picker: how many icons and emoji it offers.",
         "coworkerLook.stickerPicker.remove": "Button that takes the sticker off the coworker's character.",
-        "agentPanelSetup.intro": "Shown to the author of a coworker template, above the install instructions.",
         "agentPanelSkills.appBadge": "Badge on a skill provided by a connected app.",
         "agentPanelSkills.newSkill": "Button that creates a new skill.",
         "agentPanelSkills.upload": "Button opening a menu to import skills from files.",
@@ -57,7 +60,6 @@
         "agentTabs.memories.label": "Tab of what the coworker has learned and remembers.",
         "agentTabs.scheduled.label": "Tab of recurring tasks the coworker runs on a schedule.",
         "agentTabs.services.label": "Tab of the third-party apps (Gmail, Slack...) connected to the coworker.",
-        "agentTabs.setup.label": "Tab where a template author writes what happens when someone installs the coworker.",
         "agentTabs.tools.label": "Tab of built-in abilities the user can switch on or off (web search, browser...).",
         "agentView.tabs.scheduled": "Tab listing the scheduled tasks (routines) of the coworker.",
         "agentView.tabs.settings": "Tab of the coworker settings screen holding the general settings (name, model...).",
@@ -95,7 +97,6 @@
         "threadBranch.opener.askedBy": "Stands in for the first message of a thread another coworker asked for. {name} is that coworker's name.",
         "threadBranch.opener.schedule": "Stands in for the first message of a thread a schedule started. {name} is the routine's name.",
         "threadBranch.opener.trigger": "Stands in for the first message of a thread a webhook started. {name} is the trigger's name.",
-        "schedule.once": "Description of a task that runs a single time. {date} is a formatted date and time.",
         "schedule.everyMinutes": "{count} is a number of minutes, such as 15.",
         "schedule.everyWeekday": "{day} is a weekday name such as Monday; {time} a clock time such as 9:00 AM.",
         "schedule.monthly": "{day} is a day of the month, a number such as 1 or 15; {time} a clock time.",
@@ -110,7 +111,9 @@
         "memberInstructions.label": "Field in the Chief of Staff's settings where a person writes their own standing instructions to it (an AI assistant).",
         "memberInstructions.helper": "Under that field. \"it\" is the Chief of Staff. {max} is a number of characters.",
         "memberInstructions.placeholder": "Example instructions, written by the person to the Chief of Staff, in the first person.",
-        "modelSelector.defaultFor": "Shown for a few seconds in the model pill of the chat composer, with a check, once the picked model is saved as the coworker's own model for every conversation. {name} is the coworker's name."
+        "modelSelector.defaultFor": "Shown for a few seconds in the model pill of the chat composer, with a check, once the picked model is saved as the coworker's own model for every conversation. {name} is the coworker's name.",
+        "resetGeneral.formerTitle": "Name given to a coworker's former main conversation (General) once it was reset and archived, so it can be told apart from the new General. {date} is a short day and month already formatted for the language, e.g. \"Dec 15\".",
+        "modelPickerProviders.pitch.antigravity.plan": "Google AI Pro and Google AI Ultra are the names of Google's paid AI plans: keep them as they are."
     },
     "agentCard": {
         "destinations": {
@@ -132,27 +135,34 @@
         "customizeMe": "Customize me!",
         "customizeName": "Customize {name}",
         "lookTitle": "{name}’s look",
-        "lookDescription": "Its color, material and face"
+        "lookDescription": "Its color, material and face",
+        "presets": {
+            "readOnly": "Read only",
+            "chatOnly": "Chat only"
+        }
     },
     "agentChatsList": {
         "title": "Threads",
         "newThread": "New thread",
         "close": "Close",
-        "filters": {
-            "all": "All",
+        "places": {
+            "needsYou": "Needs you",
             "chats": "Chats",
-            "automations": "Automations",
-            "needs": "Needs you"
+            "fromCoworkers": "From coworkers",
+            "automations": "Automations"
         },
+        "search": "Search threads",
+        "noMatch": "No thread matches.",
         "markAllRead": {
             "title": "Mark everything as read?",
             "description": "{count, plural, one {# thread} other {# threads}} will leave this list. Requests still waiting on an answer are cleared too, without being answered.",
             "confirm": "Mark all as read"
         },
         "emptyNeeds": "Nothing waits on you.",
+        "emptyChats": "No chat yet.",
         "emptyThreads": "No thread yet.",
-        "emptyAutomations": "No automated run yet.",
         "running": "Running",
+        "notOpened": "Not opened yet",
         "startedBy": "Started by {name}",
         "moreFor": "More for {title}",
         "loadOlderFailed": "Couldn't load older threads. Try again",
@@ -207,13 +217,13 @@
             "monitoring": "Monitoring",
             "logs": "Logs",
             "settings": "General",
-            "tools": "Capabilities",
-            "setup": "Install"
+            "tools": "Capabilities"
         }
     },
     "openChatsTabs": {
         "closeTab": "Close {title}",
         "closeTabMenu": "Close tab",
+        "closeOtherTabs": "Close other tabs",
         "newThread": "New thread",
         "general": "General"
     },
@@ -283,7 +293,8 @@
         "emptyTitle": "No MCP servers yet",
         "emptyDescription": "MCP servers give your coworker extra tools beyond built-in apps. Add one to extend what it can do.",
         "appBadge": "App",
-        "count": "{count, plural, one {# MCP server} other {# MCP servers}}"
+        "count": "{count, plural, one {# MCP server} other {# MCP servers}}",
+        "summaryOnComputer": "{command} · on {computer}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "Discovery failed",
@@ -334,7 +345,8 @@
         "transportGuessed": "Guessed from the address",
         "incomplete": "Give each server a name and a command or an address",
         "duplicateName": "Two servers are named \"{name}\"",
-        "addServers": "Add {count} servers"
+        "addServers": "Add {count} servers",
+        "runsOnHelper": "Starts on that computer while the {brand} app runs there, if its settings allow the program."
     },
     "mcpVariableToken": {
         "editVariable": "Edit variable {name}",
@@ -351,6 +363,23 @@
         "removeConfirm": "Remove {name}?",
         "removeDescription": "The value is deleted from the engine. Any server using this variable stops working until you set it again.",
         "removeAction": "Remove"
+    },
+    "agentVariables": {
+        "title": "Variables",
+        "hint": "Keys this coworker keeps on its machine. Values are never shown.",
+        "usedBy": "Used by {names}",
+        "unused": "Not used by any app",
+        "ownedByApp": "Set by {app}. Change it from the Apps tab.",
+        "empty": "Nothing saved yet. A key the coworker asks for in the chat lands here.",
+        "replaceLabel": "Replace {name}",
+        "placeholder": "Paste the new value",
+        "replaceHelper": "Overwrites the value on the machine. It is never shown.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "removeLabel": "Delete {name}",
+        "removeConfirm": "Delete {name}?",
+        "removeDescription": "The value is erased from the machine. Whatever uses it stops working until it is set again.",
+        "removeAction": "Delete"
     },
     "agentPanelTools": {
         "unreachable": "Could not reach the engine for this coworker.",
@@ -380,6 +409,11 @@
                 "blurb": "Work with files in its workspace",
                 "help": "Lets the coworker open, create and edit files in its own workspace."
             },
+            "shared": {
+                "label": "Shared files",
+                "blurb": "Work with the files every coworker shares",
+                "help": "Lets the coworker open, create and edit the files of the folder every coworker of the workspace shares."
+            },
             "shell": {
                 "label": "Run commands",
                 "blurb": "Execute commands on its machine",
@@ -389,6 +423,11 @@
                 "label": "Browse the web",
                 "blurb": "Search and read web pages",
                 "help": "Lets the coworker search the internet and read web pages to find information."
+            },
+            "browser": {
+                "label": "Use a browser",
+                "blurb": "Open sites in a real browser",
+                "help": "Lets the coworker open pages in a real Chromium browser, including sites that need JavaScript or a sign-in, take screenshots, and hand the browser to you for a sign-in or a captcha."
             },
             "memory": {
                 "label": "Remember things",
@@ -440,6 +479,11 @@
                 "blurb": "Read their routines and runs",
                 "help": "Lets the coworker check the other coworkers of the workspace: their status, scheduled tasks, triggers and recent runs, with the tools each run called when it needs to understand a failure. It cannot change anything. A run can hold data from the other coworker's connected apps."
             },
+            "createAgent": {
+                "label": "Create other coworkers",
+                "blurb": "Add coworkers to a Box",
+                "help": "Lets the coworker create new coworkers in any Box of the workspace, with a name, a role and instructions. They get the capabilities this coworker has, except this one. Unless you asked for it, it asks for your approval first. Off by default."
+            },
             "aiProviders": {
                 "label": "See its AI providers",
                 "blurb": "Model in use, credit and quotas",
@@ -489,6 +533,51 @@
         "paidDataAlwaysAllow": {
             "label": "Spend without asking",
             "description": "Skip the cost approval, so scheduled runs and delegated tasks can use paid data while you are away."
+        },
+        "keepConsentBanners": {
+            "label": "Keep cookie banners",
+            "description": "Leave consent banners on the page and accept nothing, to see a site as a first visitor does."
+        },
+        "freshSession": {
+            "label": "Start each visit without cookies",
+            "description": "Open every page without the cookies and sign-ins the browser keeps, which stay as they are."
+        },
+        "allowedSites": {
+            "title": "Allowed sites",
+            "subdomains": "Subdomains are included. Press Enter to add.",
+            "inputLabel": "Site to allow",
+            "placeholderEnter": "Add a site, e.g. yorby.ai",
+            "remove": "Remove {site}",
+            "modeAny": "Any site",
+            "modeOnly": "Only these sites",
+            "invalid": "Enter a site like yorby.ai."
+        },
+        "presets": {
+            "label": "Preset",
+            "full": {
+                "label": "Full access",
+                "description": "Every capability on: it reads, writes, runs and acts for you."
+            },
+            "readOnly": {
+                "label": "Read only",
+                "description": "Reads files, the web and its apps. Writes, sends and runs nothing.",
+                "needsUpdate": "Your workspace's machine can offer this with its next update.",
+                "notForKind": "The Chief of Staff keeps its tools: it runs the workspace for you."
+            },
+            "chatOnly": {
+                "label": "Chat only",
+                "description": "Answers in the conversation with its memory and skills. No files, web or commands."
+            },
+            "custom": {
+                "label": "Custom",
+                "description": "Capabilities set one by one below."
+            },
+            "readsOnly": "Reads only"
+        },
+        "approver": {
+            "label": "Approved by",
+            "inChat": "Person in the chat",
+            "owner": "Owner"
         }
     },
     "agentPanelTriggers": {
@@ -521,14 +610,43 @@
         "enabled": "Enabled",
         "prompt": "Trigger prompt",
         "promptDialogTitle": "Edit the trigger prompt",
-        "promptHelper": "What the coworker runs when the URL is called (a fresh session each time). The caller payload is attached below it.",
+        "promptHelper": "What the coworker runs when the URL is called. The caller payload is attached below it.",
         "promptPlaceholder": "A commit just landed. Review the diff in the payload and post a summary to Slack.",
         "delete": "Delete trigger",
         "deleteConfirm": "Delete {name}?",
         "deleteConfirmUnnamed": "Delete this trigger?",
         "deleteDescription": "Its webhook URL stops responding right away. Anything still calling it starts failing.",
         "saveChanges": "Save changes",
-        "create": "Create trigger"
+        "create": "Create trigger",
+        "verification": "Verify the sender",
+        "verificationNone": "URL only",
+        "verificationHmac": "Signature (HMAC-SHA256)",
+        "verificationBodyToken": "Token in the body",
+        "verificationNoneHelper": "Anyone holding the URL can start a run.",
+        "verificationHmacHelper": "The sender signs the raw body with a shared secret. A call with a wrong or missing signature is refused.",
+        "verificationBodyTokenHelper": "The sender puts a shared token in the body. It is checked, then removed before the coworker sees the payload.",
+        "secret": "Secret from the Vault",
+        "secretPlaceholder": "Pick a variable",
+        "secretHelper": "Only variables attached to this coworker are listed.",
+        "secretNone": "Attach a secret from the Vault to this coworker first.",
+        "secretDetached": "{name} is no longer attached to this coworker, so every call is refused.",
+        "signatureHeader": "Signature header",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "Signature prefix",
+        "signaturePrefixHelper": "Text before the signature, like sha256=. Hex and base64 signatures both work.",
+        "tokenField": "Token field",
+        "tokenFieldHelper": "The field of the JSON or form body that carries the token.",
+        "deliveryHeader": "Delivery ID header",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "A delivery sent twice starts only one run.",
+        "headerInvalid": "Letters, digits, dashes and underscores only.",
+        "conversationKey": "Conversation key",
+        "conversationKeyHelper": "Calls with the same key continue one conversation.",
+        "conversationKeyInvalid": "Read at least one '{field}' of the payload.",
+        "conversationKeyNeedsUpdate": "This coworker's engine is too old to keep a conversation key. Update it, then save again.",
+        "verificationNeedsUpdate": "This coworker's engine is too old to verify calls. Update it, then save again.",
+        "verificationUnreadableTitle": "Every call is refused",
+        "verificationUnreadable": "This trigger's verification can't be read, so no call starts a run. Pick a mode below and save to replace it."
     },
     "triggerUrlField": {
         "label": "Webhook URL",
@@ -536,6 +654,7 @@
         "noSecret": "This trigger has no secret yet, so it has no URL.",
         "getUrl": "Get URL",
         "helper": "Anyone holding this URL can start a run. Treat it as a secret. Copying it, previewing it in a chat or opening it in a browser starts nothing.",
+        "verifiedHelper": "Only calls that pass the check below start a run. Copying it, previewing it in a chat or opening it in a browser starts nothing.",
         "copy": "Copy the webhook URL",
         "rotateConfirm": "Rotate the webhook secret?",
         "rotateDescription": "The current URL stops working right away. You have to paste the new one wherever this trigger is called from.",
@@ -589,10 +708,6 @@
         "script": {
             "runInstead": "Run a command instead, without a model",
             "instructionInstead": "Write an instruction instead",
-            "runsOn": "Runs on",
-            "workspaceMachine": "Workspace machine",
-            "linkedComputer": "{name} (linked computer)",
-            "unlinkedComputer": "A computer no longer linked",
             "onlineOnly": "Runs only while this computer is online.",
             "command": "Command",
             "folder": "Folder",
@@ -637,7 +752,14 @@
         "loading": "Loading",
         "empty": "No models available",
         "workspaceDefault": "Workspace default",
-        "coworkerDefault": "Coworker default",
+        "smartRouting": "Smart routing",
+        "smartRoutingLead": "Sends each chat to the right model",
+        "smartRoutingFallback": "Falls back to {model} on {connection}",
+        "smartRoutingFallbackModel": "Falls back to {model}",
+        "smartRoutingNoRoute": "Add a route in AI providers first",
+        "pinned": "Pinned",
+        "pin": "Pin {model}",
+        "unpin": "Unpin {model}",
         "refused": "{model} · {reason}. Pick another model below.",
         "refusedLocked": "{model} · {reason}. Only an admin or a manager of this Box can pick another model.",
         "pillWithEffort": "{model} · {effort}",
@@ -675,6 +797,11 @@
                 "plan": "SuperGrok",
                 "hint": "Sign in with your xAI account",
                 "nudge": "Have SuperGrok?"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro or Ultra",
+                "hint": "Sign in with your Google account",
+                "nudge": "Have Google AI Pro?"
             }
         },
         "hints": {
@@ -684,7 +811,8 @@
             "openai": "GPT models",
             "google": "Gemini models",
             "openrouter": "Every model",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro or Ultra"
         },
         "pitchHeading": "Run on the plan you already pay for",
         "connect": "Connect",
@@ -696,12 +824,27 @@
         "connected": "Connected",
         "manage": "Manage connections"
     },
+    "coworkerRoutes": {
+        "title": "Routes",
+        "workspaceRoutes": "Workspace routes",
+        "ownRoutes": "Own routes",
+        "followsReason": "Customize to change the routes of this coworker",
+        "customize": "Customize",
+        "reset": "Use the workspace routes",
+        "editWorkspace": "Edit workspace routes",
+        "full": "Up to {max} routes"
+    },
     "runModelField": {
         "label": "Model",
         "placeholder": "Select a model",
         "coworkerDefault": "Coworker default",
         "coworkerDefaultWithModel": "Coworker default · {model}",
-        "current": "Current"
+        "current": "Current",
+        "smartRouting": "Smart routing",
+        "smartRoutingHint": "Picks a route when you save",
+        "smartRoutingRoute": "Smart routing → {route} ({model})",
+        "smartRoutingOther": "Smart routing → Anything else ({model})",
+        "smartRoutingNoRoute": "Add a route in AI providers first"
     },
     "planLimitHint": {
         "windows": {
@@ -937,10 +1080,6 @@
             "label": "Logs",
             "description": "Activity and run logs"
         },
-        "setup": {
-            "label": "Install",
-            "description": "What this coworker does the first time someone installs it"
-        },
         "settings": {
             "label": "Settings",
             "description": "Configure this coworker"
@@ -964,15 +1103,17 @@
             "subscribeToResume": "Subscribe and {name} picks up exactly where it stopped.",
             "updatePaymentToResume": "Update your payment and {name} picks up exactly where it stopped.",
             "updatePayment": "Update payment",
-            "subscribe": "Subscribe to restore"
-        },
-        "sandboxArchived": {
-            "title": "{name} is archived with your sandbox",
-            "requestReactivation": "Request a reactivation from the board and {name} picks up exactly where it stopped."
+            "subscribe": "Subscribe to restore",
+            "backOn": "{name} comes back with your workspace on {date}."
         },
         "restoring": {
             "title": "{name} is on its way back",
             "description": "Your workspace is being restored. {name} wakes up with it in a minute or two."
+        },
+        "switchedOff": {
+            "title": "{name} is switched off",
+            "nothingLost": "It does not run and costs nothing. Its SOUL, memories, skills, routines and files are all kept.",
+            "switchOn": "Switch on"
         },
         "slot": {
             "activateFailed": "Could not activate this coworker",
@@ -1050,19 +1191,22 @@
         "notSetUp": "This coworker has not been set up yet",
         "setUp": "Set it up"
     },
-    "agentPanelSetup": {
-        "unreachable": "Could not reach the engine for this coworker.",
-        "saveFailed": "Failed to save",
-        "intro": "A copy of this agent arrives on someone else's account with no credentials and nothing connected. These instructions are what it runs, on its own, the first time they open it.",
-        "saved": "Saved",
-        "saving": "Saving...",
-        "save": "Save"
-    },
     "agentPanelSettings": {
         "unreachable": "Could not reach the engine for this coworker.",
         "saveFailed": "Failed to save",
         "name": "Name",
         "inactive": "This coworker is inactive, so its configuration cannot be loaded or changed.",
+        "active": {
+            "onLabel": "Switched on",
+            "offLabel": "Switched off",
+            "onHelper": "It answers, runs its routines and reacts to its triggers.",
+            "offHelper": "It does not run and costs nothing. Everything is kept.",
+            "noFreeSlot": "No free coworker slot on your plan: switch another coworker off or upgrade.",
+            "switchedOn": "{name} is switched on",
+            "switchedOff": "{name} is switched off",
+            "switchOnFailed": "Could not switch this coworker on",
+            "switchOffFailed": "Could not switch this coworker off"
+        },
         "soul": {
             "label": "Soul (system prompt)",
             "dialogTitle": "Edit the system prompt",
@@ -1190,13 +1334,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "Initials",
+        "upload": "Upload",
+        "replaceUpload": "Replace",
+        "uploaded": "Your image"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "Anything else",
+        "routeWhy": "Smart routing, {confidence}% sure, on {boundary}",
+        "routeBoundary": {
+            "first-message": "the first message",
+            "compaction": "the first message after a summary",
+            "idle": "the first message after a pause"
+        },
+        "routeUnsure": "Smart routing found no clear match: the fallback model",
+        "routeUnavailable": "Smart routing did not answer: the fallback model",
         "empty": {
             "title": "No runs yet",
             "description": "Every run of your coworker is recorded here, so you can inspect step by step what it did and why."
         },
         "tokens": "{total} tokens",
-        "tokensShort": "{total} tok",
+        "cacheWrite": "{total} written to cache",
         "stepCount": "{count, plural, one {# step} other {# steps}}",
         "step": "Step {number}",
         "noSteps": "No steps recorded for this run.",
@@ -1223,7 +1382,8 @@
             "contentPlaceholder": "The user prefers concise answers.",
             "kindPlaceholder": "kind (e.g. preference)",
             "tagsPlaceholder": "tags, comma,sep",
-            "save": "Save memory"
+            "save": "Save memory",
+            "tooLong": "{count, number} / {max, number} characters. Split this text into several memories."
         },
         "empty": {
             "noMatches": "No matches",
@@ -1288,7 +1448,6 @@
         "add": "Add to my board"
     },
     "schedule": {
-        "once": "once · {date}",
         "onceOn": "Once, {date}",
         "everyMinutes": "Every {count} minutes",
         "everyDay": "Every day at {time}",
@@ -1332,5 +1491,73 @@
         "helper": "How the Chief of Staff should address you and work with you. Only you see them, and it follows them in every one of your conversations. Up to {max, number} characters.",
         "dialogTitle": "Your instructions to the Chief of Staff",
         "placeholder": "Never call me by my first name. Keep answers short."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "Workspace chain",
+        "ownChain": "Own chain",
+        "editWorkspace": "Edit the workspace chain",
+        "path": {
+            "title": "When {model} runs out",
+            "main": "Main model",
+            "via": "via {source}",
+            "notReady": "{source} is not ready, skipped",
+            "noBackup": "No backup: the run waits for the limit to reset",
+            "credit": "{brand} credit",
+            "creditNote": "Last resort, set for the workspace",
+            "customize": "Customize",
+            "reset": "Use the workspace chain",
+            "add": "Add backup",
+            "full": "Up to {max} backups",
+            "noneLeft": "No other model is ready. Add a plan or an API key first.",
+            "moveUp": "Move {model} up",
+            "moveDown": "Move {model} down",
+            "remove": "Remove {model}"
+        }
+    },
+    "resetGeneral": {
+        "menu": "Reset General…",
+        "title": "Reset General?",
+        "description": "Clears the conversation for everyone.",
+        "descriptionOwn": "Clears your conversation.",
+        "goes": {
+            "title": "Leaves",
+            "messages": "{count, plural, one {# message} other {# messages}}",
+            "messagesUnknown": "Messages",
+            "context": "Context, {percent}%",
+            "contextUnknown": "Context"
+        },
+        "stays": {
+            "title": "Stays",
+            "memory": "Memory",
+            "skills": "Skills",
+            "files": "Files",
+            "routines": "Routines",
+            "threads": "Other conversations"
+        },
+        "confirm": "Reset",
+        "cancel": "Cancel",
+        "done": "General reset",
+        "formerTitle": "General, {date}"
+    },
+    "coworkerEmail": {
+        "title": "Email",
+        "open": "Email {address}, who can write",
+        "addressLabel": "{name}'s address",
+        "copy": "Copy the address",
+        "allowedLabel": "Also allowed",
+        "allowedHelper": "Workspace members can always write.",
+        "addSender": "Add a sender",
+        "addPlaceholder": "name@company.com or @company.com",
+        "add": "Add",
+        "remove": "Remove {sender}",
+        "senderError": {
+            "invalid": "Enter an address, or a domain like @company.com",
+            "duplicate": "Already in the list"
+        },
+        "unknownLabel": "Anyone else",
+        "unknown": {
+            "ask": "Ask me first",
+            "ignore": "Ignore"
+        }
     }
 }

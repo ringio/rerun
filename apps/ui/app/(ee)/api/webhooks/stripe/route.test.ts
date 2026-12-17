@@ -7,14 +7,15 @@ import {
     markSubscriptionCanceled,
     markSubscriptionPastDue,
     stampFirstPlanPayment,
-} from '@/ee/services/billing.service'
-import { reportPlanInvoicePaid, reportSubscriptionCancelRequested } from '@/ee/services/billing-analytics.service'
+} from '@/ee/services/billing'
+import { reportPlanInvoicePaid, reportSubscriptionCancelRequested, reportWhiteLabelCheckoutAbandoned } from '@/ee/services/billing-analytics.service'
+import { reportPlanPaymentAdConversions, reportPlanTrialAdConversion } from '@/ee/services/billing-ad-conversions.service'
 import { markPaymentMethodAdded } from '@/app/api/_services/getting-started.service'
 import { enforceTrialCardClaim } from '@/ee/services/trial-card.service'
-import { applyTemplateSubscription, recordTemplatePurchase, recordTemplateRenewal, refundTemplatePurchase, revokeTemplateSubscription } from '@/ee/services/template-purchase.service'
 import { recordCreditCheckoutSession, recordCreditInvoice, refundCreditPurchase } from '@/ee/services/credit-purchase.service'
 import { recordOrganizationCreditCheckoutSession, refundOrganizationCreditPurchase } from '@/ee/services/organization-credit-purchase.service'
 import { deliverLifetimeCheckout, refundLifetimePurchase } from '@/ee/services/lifetime-deal.service'
+import { deliverPartnerOfferCheckout } from '@/ee/services/partner-offer.service'
 import { applyLifetimeAddonsSubscription, finishPendingLifetimeMachineChange } from '@/ee/services/lifetime-addons.service'
 import { rewardReferral } from '@/ee/services/referral.service'
 import { stripe, subscriptionOfInvoice } from '@/ee/lib/billing/stripe'
@@ -27,7 +28,7 @@ vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({
     stripe: (await import('@/ee/test/stripe-fake')).fakeStripe(),
     subscriptionOfInvoice: vi.fn(),
 }))
-vi.mock('@/ee/services/billing.service', () => ({
+vi.mock('@/ee/services/billing', () => ({
     PLAN_CARD_SETUP_KIND: 'plan_card_setup',
     adoptCheckoutPaymentMethodAsDefault: vi.fn(),
     applyCardSetupSession: vi.fn(),
@@ -37,16 +38,10 @@ vi.mock('@/ee/services/billing.service', () => ({
     markSubscriptionPastDue: vi.fn(),
     stampFirstPlanPayment: vi.fn(),
 }))
-vi.mock('@/ee/services/billing-analytics.service', () => ({ reportPlanInvoicePaid: vi.fn(), reportSubscriptionCancelRequested: vi.fn() }))
+vi.mock('@/ee/services/billing-analytics.service', () => ({ reportPlanInvoicePaid: vi.fn(), reportSubscriptionCancelRequested: vi.fn(), reportWhiteLabelCheckoutAbandoned: vi.fn() }))
+vi.mock('@/ee/services/billing-ad-conversions.service', () => ({ reportOrganizationPaymentAdConversions: vi.fn(), reportPlanPaymentAdConversions: vi.fn(), reportPlanTrialAdConversion: vi.fn() }))
 vi.mock('@/app/api/_services/getting-started.service', () => ({ markPaymentMethodAdded: vi.fn() }))
 vi.mock('@/ee/services/trial-card.service', () => ({ enforceTrialCardClaim: vi.fn() }))
-vi.mock('@/ee/services/template-purchase.service', () => ({
-    applyTemplateSubscription: vi.fn(),
-    recordTemplatePurchase: vi.fn(),
-    recordTemplateRenewal: vi.fn(),
-    refundTemplatePurchase: vi.fn(),
-    revokeTemplateSubscription: vi.fn(),
-}))
 vi.mock('@/ee/services/credit-purchase.service', async importOriginal => ({
     isCreditCheckoutSession: (await importOriginal<typeof import('@/ee/services/credit-purchase.service')>()).isCreditCheckoutSession,
     recordCreditCheckoutSession: vi.fn(),
@@ -62,6 +57,10 @@ vi.mock('@/ee/services/lifetime-deal.service', async importOriginal => ({
     isLifetimeCheckoutSession: (await importOriginal<typeof import('@/ee/services/lifetime-deal.service')>()).isLifetimeCheckoutSession,
     deliverLifetimeCheckout: vi.fn(),
     refundLifetimePurchase: vi.fn(),
+}))
+vi.mock('@/ee/services/partner-offer.service', async importOriginal => ({
+    isPartnerOfferCheckoutSession: (await importOriginal<typeof import('@/ee/services/partner-offer.service')>()).isPartnerOfferCheckoutSession,
+    deliverPartnerOfferCheckout: vi.fn(),
 }))
 vi.mock('@/ee/services/lifetime-addons.service', () => ({ applyLifetimeAddonsSubscription: vi.fn(), finishPendingLifetimeMachineChange: vi.fn() }))
 vi.mock('@/ee/services/referral.service', () => ({ rewardReferral: vi.fn() }))
@@ -111,7 +110,7 @@ describe('stripe webhook verification', () => {
         const res = await deliver('charge.refunded', { id: 'ch_1' })
         expect(res.status).toBe(200)
         await expect(res.json()).resolves.toEqual({ received: true, duplicate: true })
-        expect(refundTemplatePurchase).not.toHaveBeenCalled()
+        expect(refundCreditPurchase).not.toHaveBeenCalled()
         expect(markStripeEventProcessed).not.toHaveBeenCalled()
     })
 
@@ -119,12 +118,12 @@ describe('stripe webhook verification', () => {
         vi.mocked(claimStripeEvent).mockResolvedValue('in_flight')
         const res = await deliver('charge.refunded', { id: 'ch_1' })
         expect(res.status).toBe(409)
-        expect(refundTemplatePurchase).not.toHaveBeenCalled()
+        expect(refundCreditPurchase).not.toHaveBeenCalled()
         expect(releaseStripeEvent).not.toHaveBeenCalled()
     })
 
     it('releases the claim and answers 500 when a handler throws, so Stripe retries', async () => {
-        vi.mocked(refundTemplatePurchase).mockRejectedValue(new Error('db down'))
+        vi.mocked(refundCreditPurchase).mockRejectedValue(new Error('db down'))
         const res = await deliver('charge.refunded', { id: 'ch_1' })
         expect(res.status).toBe(500)
         expect(releaseStripeEvent).toHaveBeenCalledWith('evt_1')
@@ -139,20 +138,21 @@ describe('stripe webhook verification', () => {
 })
 
 describe('checkout.session.completed', () => {
-    it('records a template purchase', async () => {
-        const session = { id: 'cs_1', mode: 'payment', payment_status: 'paid', metadata: { kind: 'template_purchase' } }
-        await deliver('checkout.session.completed', session)
-        expect(recordTemplatePurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }))
-        expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled()
-    })
-
     it('delivers the code of a lifetime deal, and nothing else', async () => {
         const session = { id: 'cs_1', mode: 'payment', payment_status: 'paid', metadata: { kind: 'lifetime_deal' } }
         const res = await deliver('checkout.session.completed', session)
         expect(res.status).toBe(200)
         expect(deliverLifetimeCheckout).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }))
-        expect(recordTemplatePurchase).not.toHaveBeenCalled()
         expect(recordCreditCheckoutSession).not.toHaveBeenCalled()
+        expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
+    })
+
+    it('sends a paid partner offer its claim link, and leaves its subscription to the claim', async () => {
+        const session = { id: 'cs_1', mode: 'subscription', payment_status: 'paid', subscription: 'sub_offer', metadata: { kind: 'partner_offer', partner: 'joinsecret' } }
+        const res = await deliver('checkout.session.completed', session)
+        expect(res.status).toBe(200)
+        expect(deliverPartnerOfferCheckout).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }))
+        expect(enforceTrialCardClaim).not.toHaveBeenCalled()
         expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
     })
 
@@ -164,20 +164,10 @@ describe('checkout.session.completed', () => {
         expect(markStripeEventProcessed).not.toHaveBeenCalled()
     })
 
-    it('refuses to grant a template purchase whose session payment_status is unpaid', async () => {
-        const session = { id: 'cs_1', mode: 'payment', status: 'complete', payment_status: 'unpaid', metadata: { kind: 'template_purchase' } }
-        const res = await deliver('checkout.session.completed', session)
-        expect(res.status).toBe(200)
-        expect(recordTemplatePurchase).not.toHaveBeenCalled()
-        expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled()
-        expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
-    })
-
     it('grants the Rerun credit bought on a Checkout page, without touching the plan', async () => {
         const session = { id: 'cs_1', mode: 'payment', payment_status: 'paid', metadata: { kind: 'credit_purchase', workspace_id: '7', packs: '2' } }
         await deliver('checkout.session.completed', session)
         expect(recordCreditCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }))
-        expect(recordTemplatePurchase).not.toHaveBeenCalled()
         expect(stripe.subscriptions.retrieve).not.toHaveBeenCalled()
     })
 
@@ -221,6 +211,7 @@ describe('checkout.session.completed', () => {
         expect(enforceTrialCardClaim).toHaveBeenCalledWith(planSubscription, expect.objectContaining({ id: 'cs_1' }))
         expect(applySubscriptionToWorkspace).toHaveBeenCalledWith(settled)
         expect(adoptCheckoutPaymentMethodAsDefault).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_1' }), settled)
+        expect(reportPlanTrialAdConversion).toHaveBeenCalledWith(settled)
         const order = [enforceTrialCardClaim, applySubscriptionToWorkspace, adoptCheckoutPaymentMethodAsDefault].map(fn => vi.mocked(fn).mock.invocationCallOrder[0])
         expect(order).toEqual([...order].sort((a, b) => a - b))
     })
@@ -235,6 +226,22 @@ describe('checkout.session.completed', () => {
         expect(stripe.subscriptions.retrieve).toHaveBeenCalledWith('sub_plan')
         expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
         expect(adoptCheckoutPaymentMethodAsDefault).not.toHaveBeenCalled()
+        expect(reportPlanTrialAdConversion).not.toHaveBeenCalled()
+    })
+})
+
+describe('checkout.session.expired', () => {
+    it('reports the white label checkout left unpaid', async () => {
+        const session = { id: 'cs_org', mode: 'subscription', status: 'expired', metadata: { kind: 'organization_subscription', user_id: 'u1', name: 'Acme', slug: 'acme', workspaces: '12', terms_version: '1' } }
+        const res = await deliver('checkout.session.expired', session)
+        expect(res.status).toBe(200)
+        expect(reportWhiteLabelCheckoutAbandoned).toHaveBeenCalledWith(expect.objectContaining({ id: 'cs_org' }))
+    })
+
+    it('ignores any other checkout that expired', async () => {
+        const res = await deliver('checkout.session.expired', { id: 'cs_plan', mode: 'subscription', status: 'expired', metadata: { workspace_id: '7', plan: 'base' } })
+        expect(res.status).toBe(200)
+        expect(reportWhiteLabelCheckoutAbandoned).not.toHaveBeenCalled()
     })
 })
 
@@ -268,9 +275,8 @@ describe('lifetime add-ons subscription', () => {
 })
 
 describe('customer.subscription.*', () => {
-    it('hands a created template subscription to the marketplace', async () => {
+    it('ignores a created template subscription left from the retired marketplace', async () => {
         await deliver('customer.subscription.created', templateSubscription)
-        expect(applyTemplateSubscription).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_tpl' }))
         expect(enforceTrialCardClaim).not.toHaveBeenCalled()
         expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
     })
@@ -288,9 +294,8 @@ describe('customer.subscription.*', () => {
         expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
     })
 
-    it('hands an updated template subscription to the marketplace', async () => {
+    it('ignores an updated template subscription', async () => {
         await deliver('customer.subscription.updated', templateSubscription)
-        expect(applyTemplateSubscription).toHaveBeenCalledOnce()
         expect(applySubscriptionToWorkspace).not.toHaveBeenCalled()
     })
 
@@ -298,6 +303,11 @@ describe('customer.subscription.*', () => {
         await deliver('customer.subscription.updated', planSubscription)
         expect(applySubscriptionToWorkspace).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_plan' }), { adopt: false })
         expect(reportSubscriptionCancelRequested).not.toHaveBeenCalled()
+    })
+
+    it('hands the sync the status the event left behind, so a delivery sent again still knows a trial just ended', async () => {
+        await deliver('customer.subscription.updated', planSubscription, { previous_attributes: { status: 'trialing' } })
+        expect(applySubscriptionToWorkspace).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_plan' }), { adopt: false, statusBeforeEvent: 'trialing' })
     })
 
     it('reports a cancellation requested from the portal', async () => {
@@ -310,16 +320,14 @@ describe('customer.subscription.*', () => {
         expect(reportSubscriptionCancelRequested).not.toHaveBeenCalled()
     })
 
-    it('revokes a deleted template subscription', async () => {
+    it('ignores a deleted template subscription', async () => {
         await deliver('customer.subscription.deleted', templateSubscription)
-        expect(revokeTemplateSubscription).toHaveBeenCalledOnce()
         expect(markSubscriptionCanceled).not.toHaveBeenCalled()
     })
 
     it('cancels the workspace plan when its subscription is deleted', async () => {
         await deliver('customer.subscription.deleted', planSubscription)
         expect(markSubscriptionCanceled).toHaveBeenCalledWith(expect.objectContaining({ id: 'sub_plan' }))
-        expect(revokeTemplateSubscription).not.toHaveBeenCalled()
     })
 
     it('finishes the plan change the bank held once its pending update is applied', async () => {
@@ -340,16 +348,16 @@ describe('customer.subscription.*', () => {
 })
 
 describe('invoice.*', () => {
-    it('records a credit purchase, the renewal, reports the payment, stamps the first payment and rewards a referral, in that order', async () => {
+    it('records a credit purchase, reports the payment to analytics and the ads, stamps the first payment and rewards a referral, in that order', async () => {
         await deliver('invoice.paid', { id: 'in_1' })
-        const fns = [recordCreditInvoice, recordTemplateRenewal, reportPlanInvoicePaid, stampFirstPlanPayment, rewardReferral]
+        const fns = [recordCreditInvoice, reportPlanInvoicePaid, reportPlanPaymentAdConversions, stampFirstPlanPayment, rewardReferral]
         for (const fn of fns) expect(fn).toHaveBeenCalledWith(expect.objectContaining({ id: 'in_1' }))
         const order = fns.map(fn => vi.mocked(fn).mock.invocationCallOrder[0])
         expect(order).toEqual([...order].sort((a, b) => a - b))
     })
 
-    it('stamps the first plan payment even when recording a template renewal throws, and still fails the delivery', async () => {
-        vi.mocked(recordTemplateRenewal).mockRejectedValue(new Error('ledger down'))
+    it('stamps the first plan payment even when recording the credit invoice throws, and still fails the delivery', async () => {
+        vi.mocked(recordCreditInvoice).mockRejectedValue(new Error('ledger down'))
 
         const response = await deliver('invoice.paid', { id: 'in_1' })
 
@@ -360,10 +368,9 @@ describe('invoice.*', () => {
         expect(markStripeEventProcessed).not.toHaveBeenCalled()
     })
 
-    it('refreshes a template subscription whose invoice failed', async () => {
+    it('leaves alone a template subscription whose invoice failed', async () => {
         vi.mocked(subscriptionOfInvoice).mockResolvedValue(templateSubscription as never)
         await deliver('invoice.payment_failed', { id: 'in_1' })
-        expect(applyTemplateSubscription).toHaveBeenCalledWith(templateSubscription)
         expect(markSubscriptionPastDue).not.toHaveBeenCalled()
     })
 
@@ -378,20 +385,14 @@ describe('invoice.*', () => {
         const res = await deliver('invoice.payment_failed', { id: 'in_1' })
         expect(res.status).toBe(200)
         expect(markSubscriptionPastDue).not.toHaveBeenCalled()
-        expect(applyTemplateSubscription).not.toHaveBeenCalled()
     })
 })
 
 describe('charge.refunded', () => {
-    it('refunds the template purchase', async () => {
-        await deliver('charge.refunded', { id: 'ch_1' })
-        expect(refundTemplatePurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'ch_1' }))
-        expect(markStripeEventProcessed).toHaveBeenCalledWith('evt_1')
-    })
-
     it('takes back the Rerun credit of a refunded purchase', async () => {
         await deliver('charge.refunded', { id: 'ch_1' })
         expect(refundCreditPurchase).toHaveBeenCalledWith(expect.objectContaining({ id: 'ch_1' }))
+        expect(markStripeEventProcessed).toHaveBeenCalledWith('evt_1')
     })
 
     it('takes back what an organization bought from its reserve', async () => {

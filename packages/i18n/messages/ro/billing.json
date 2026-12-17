@@ -25,8 +25,6 @@
             "creditsLeft": "{credits} rămase"
         },
         "referrals": {
-            "title": "Recomandați unui prieten",
-            "pitch": "Când un prieten se abonează cu linkul dvs., primiți amândoi o lună gratuită.",
             "linkLabel": "Linkul dvs. de recomandare",
             "copy": "Copiați",
             "copied": "Copiat",
@@ -34,11 +32,9 @@
             "freeMonths": "Luni gratuite",
             "monthsOf": "{earned} din {cap}",
             "progressLabel": "{earned} din {cap} luni gratuite obținute",
-            "firstPayment": "Aplicate la prima plată",
             "friends": "Prieteni",
             "empty": "Prietenii care se înscriu cu linkul dvs. apar aici.",
             "more": "+{count}",
-            "loadFailed": "Nu am putut încărca recomandările.",
             "status": {
                 "subscribed": "+1 lună",
                 "trial": "Probă",
@@ -87,15 +83,6 @@
             "addedTitle": "Credite adăugate",
             "addedBody": "{count, plural, one {# credit este} few {# credite sunt} other {# de credite sunt}} în spațiul de lucru. Nu expiră niciodată, iar coworkerii dvs. continuă de unde au rămas.",
             "title": "Cumpărați credite {brand}",
-            "eachPack": "Fiecare pachet adaugă {count, plural, one {# credit} few {# credite} other {# de credite}} pentru {price}, plătit o singură dată. Nu expiră niciodată.",
-            "packs": "{count, plural, one {# pachet} few {# pachete} other {# de pachete}}",
-            "packCredits": "{count, plural, one {# credit} few {# credite} other {# de credite}}, fără expirare",
-            "lessAria": "Un pachet mai puțin",
-            "moreAria": "Un pachet în plus",
-            "dueBeforeTax": "De plată azi, fără taxe",
-            "buy": "Cumpărați credite",
-            "payOnStripe": "Plătiți pe Stripe",
-            "chargedOnce": "Plată unică pe acest card.",
             "checkoutFootnote": "Plătiți pe o pagină Stripe securizată, apoi reveniți aici."
         }
     },
@@ -217,20 +204,6 @@
             "finalizing": "Se finalizează abonamentul"
         }
     },
-    "templatePurchase": {
-        "title": "Vă mulțumim pentru achiziție",
-        "waiting": "Finalizăm achiziția, durează doar o clipă.",
-        "timeout": "Plata a fost efectuată. Apariția ei durează mai mult decât de obicei, reîncărcați pagina peste câteva momente.",
-        "fallbackTitle": "șablonul dvs.",
-        "readyOne": "„{title}” este al dvs. Plasăm coworkerul său?",
-        "readyMany": "„{title}” este al dvs. Plasăm {count, plural, one {coworkerul său} few {cei # coworkeri ai săi} other {cei # de coworkeri ai săi}}?",
-        "needsPlan": "„{title}” este al dvs. Pentru a-l instala este nevoie de un plan {brand} activ.",
-        "finalizing": "Se finalizează achiziția",
-        "close": "Închideți",
-        "placeOne": "Plasați coworkerul",
-        "placeMany": "{count, plural, one {Plasați # coworker} few {Plasați # coworkeri} other {Plasați # de coworkeri}}",
-        "subscribe": "Abonați-vă"
-    },
     "checkout": {
         "trialEndFallback": "sfârșitul perioadei de probă",
         "badge": {
@@ -277,7 +250,7 @@
                 "title": "Începeți proba gratuită",
                 "subtitle": "Card necesar, $0 azi. Se plătesc {price} pe {date}, dacă nu anulați înainte.",
                 "cta": "Începeți proba gratuită",
-                "footnote": "$0 azi. Anulați înainte de {date} și nu plătiți nimic."
+                "footnote": "0 $ astăzi. Vă trimitem un e-mail cu o zi înainte de prima debitare, pe {date}, iar anulați dintr-un clic."
             },
             "trialCardless": {
                 "title": "Treceți la Pro",
@@ -544,7 +517,7 @@
             "sunkPaidDescription": "Rămâne al dvs. până pe {date} oricum. Creditele pe care nu le folosiți se pierd odată cu el.",
             "reasonTitle": "De ce plecați?",
             "reasonDescription": "Cu propriile cuvinte. Așa aflăm ce să reparăm mai întâi.",
-            "offerDescription": "Planul și coworkerii dvs. rămân exact cum sunt.",
+            "offerDescription": "Nu se percepe nimic cât timp doarme și nu se pierde nimic.",
             "farewellTitle": "Coworkerii dvs. se opresc pe {date}",
             "farewellDescription": "Programările se opresc, iar spațiul de lucru e suspendat.",
             "claimedTitle": "Vă mulțumim că rămâneți",
@@ -552,12 +525,15 @@
             "remindedTitle": "Vă reamintim pe {date}",
             "remindedDescription": "Nimic nu se schimbă până atunci. Coworkerii dvs. lucrează în continuare.",
             "cancelledTitle": "Anulare confirmată",
-            "cancelledDescription": "Nu veți mai fi facturat. Coworkerii dvs. lucrează până pe {date}."
+            "cancelledDescription": "Nu veți mai fi facturat. Coworkerii dvs. lucrează până pe {date}.",
+            "offerTrialDescription": "Proba și coworkerii dumneavoastră rămân exact așa cum sunt.",
+            "pausedTitle": "Spațiul dumneavoastră de lucru va face o pauză",
+            "pausedDescription": "Nu se percepe nimic în timpul pauzei."
         },
         "offerTitle": {
-            "too_expensive": "Preferăm să reducem prețul decât să vă pierdem",
-            "unused": "Mai acordați-i o lună",
-            "too_complex": "Luați-vă încă o lună pentru configurare",
+            "too_expensive": "Faceți o pauză în loc să plătiți",
+            "unused": "Puneți pe pauză până când aveți nevoie",
+            "too_complex": "Puneți-l pe pauză și reveniți mai târziu",
             "low_quality": "Ne pare rău că v-a dezamăgit",
             "missing_features": "Lansăm noutăți în fiecare săptămână",
             "switched_service": "Înainte să schimbați",
@@ -591,22 +567,20 @@
             "runsSoFar": "{count, plural, one {<figure>#</figure> rulare până acum} few {<figure>#</figure> rulări până acum} other {<figure>#</figure> de rulări până acum}}",
             "runsThisWeek": "{count, plural, one {<figure>#</figure> rulare săptămâna aceasta} few {<figure>#</figure> rulări săptămâna aceasta} other {<figure>#</figure> de rulări săptămâna aceasta}}"
         },
-        "offerCard": {
-            "billedOn": "pe {date}"
-        },
         "offer": {
-            "trialHalf": {
-                "headline": "50% reducere la prima lună",
-                "terms": "Apoi {full}/lună de la {fullFrom}. Vă trimitem un e-mail înainte de {endsOn} și puteți anula gratuit până atunci.",
-                "claim": "Obțineți 50% reducere",
-                "claimed": "Prima factură este de {price} pe {endsOn}, apoi {full}/lună."
+            "trialDays": {
+                "headline": "{count, plural, one {# zi de probă în plus} few {# zile de probă în plus} other {# de zile de probă în plus}}",
+                "terms": "Proba se încheie acum pe {date}, nu pe {endsOn}. Nu se debitează nimic până atunci, iar puteți anula oricând dintr-un clic.",
+                "claim": "{count, plural, one {Luați încă # zi} few {Luați încă # zile} other {Luați încă # de zile}}",
+                "claimedTitle": "{count, plural, one {# zi adăugată} few {# zile adăugate} other {# de zile adăugate}}",
+                "claimed": "Proba se încheie acum pe {date}. Vă trimitem un e-mail cu o zi înainte."
             },
-            "nextMonth": {
-                "headline": "Luna viitoare pentru $1",
-                "terms": "Apoi {full}/lună de la {fullFrom}.",
-                "termsWithAddons": "Suplimentele rămân la {addons}/lună. Apoi {full}/lună de la {fullFrom}.",
-                "claim": "Luna viitoare pentru $1",
-                "claimed": "Următoarea factură este de {price}. Facturarea revine la {full}/lună pe {fullFrom}."
+            "pause": {
+                "headline": "Pauză în loc de plecare",
+                "terms": "Nu se percepe nimic cât timp este pus pe pauză. Spațiul dumneavoastră de lucru funcționează până pe {startsOn}, apoi doarme, cu coworkerii și fișierele lor păstrate, și revine singur când se termină pauza.",
+                "claim": "{count, plural, one {Pauză de # lună, revine pe {date}} few {Pauză de # luni, revine pe {date}} other {Pauză de # de luni, revine pe {date}}}",
+                "claimedTitle": "Pus pe pauză până pe {date}",
+                "claimed": "Spațiul dumneavoastră de lucru funcționează până pe {startsOn}, apoi doarme până pe {date}, când facturarea reîncepe. Nu se percepe nimic înainte, și puteți relua mai devreme din board."
             }
         },
         "sunk": {
@@ -646,6 +620,20 @@
             "noThanks": "Nu, mulțumesc",
             "cancelTrial": "Anulați proba",
             "cancelSubscription": "Anulați abonamentul"
+        },
+        "trialOfferTitle": {
+            "too_expensive": "AI-ul poate fi al dumneavoastră",
+            "unused": "Luați câteva zile în plus ca să îl încercați",
+            "too_complex": "Luați câteva zile în plus ca să îl configurați",
+            "low_quality": "Ne pare rău că v-a dezamăgit",
+            "missing_features": "Lansăm noutăți în fiecare săptămână",
+            "switched_service": "Înainte să schimbați",
+            "other": "Înainte să plecați"
+        },
+        "ownAi": {
+            "title": "Fără factură de AI peste plan",
+            "description": "Conectați abonamentul Claude sau ChatGPT, sau o cheie API: coworkerii dumneavoastră rulează pe ea, deci AI-ul nu vă costă nimic peste plan.",
+            "button": "Conectați AI-ul meu"
         }
     },
     "usage": {
@@ -985,6 +973,7 @@
                 "endsTitle": "Planul dvs. se încheie pe {date}.",
                 "trialEndsTitle": "Proba se încheie pe {date}.",
                 "endsBody": "Apoi spațiul de lucru intră în pauză și e păstrat {days} zile.",
+                "pauseTitle": "În pauză de la {start} până la {end}",
                 "resumePro": "Reluați Pro",
                 "resumeTrial": "Reluați proba",
                 "trialResumedTitle": "Probă reluată",
@@ -1027,11 +1016,10 @@
             "machine": {
                 "title": "Mașină",
                 "change": "Schimbați dimensiunea",
-                "startPro": "Începeți Pro acum",
-                "trialReason": "Dimensiunile de mașină vin cu Pro. Începeți Pro acum pentru a alege una.",
                 "locked": {
                     "pastDue": "Plătiți mai întâi factura refuzată.",
-                    "canceling": "Reluați Pro pentru a schimba mașina."
+                    "canceling": "Reluați Pro pentru a schimba mașina.",
+                    "paused": "Reluați Pro pentru a schimba mașina."
                 },
                 "from": "{size} de la {date}",
                 "usage": {
@@ -1098,7 +1086,8 @@
             "yourRenewal": "reînnoirea dvs.",
             "locked": {
                 "pastDue": "Plătiți factura refuzată înainte de a schimba facturarea.",
-                "canceling": "Reluați Pro înainte de a schimba facturarea."
+                "canceling": "Reluați Pro înainte de a schimba facturarea.",
+                "paused": "Reluați Pro înainte de a schimba facturarea."
             },
             "success": {
                 "proTitle": "Bun venit în Pro",
@@ -1118,16 +1107,7 @@
             "thisMonthResets": "Luna aceasta, resetare pe {date}",
             "monthOf": "{left} din {total}",
             "fromPacks": "Din pachete, fără expirare",
-            "packs": "Pachete de credite",
-            "packLine": "{count, plural, one {# credit} few {# credite} other {# de credite}} pentru {price}, plătit o dată",
-            "lessAria": "Un pachet mai puțin",
-            "moreAria": "Un pachet în plus",
-            "addsCredits": "+<n></n> {count, plural, one {credit} few {credite} other {de credite}}",
             "seeUsage": "Vedeți consumul",
-            "pay": "Plătiți <amount></amount>",
-            "payOnStripe": "Plătiți pe Stripe",
-            "chargedOnce": "Plată unică. Creditele ajung imediat.",
-            "checkoutFootnote": "Plătiți pe o pagină Stripe securizată, apoi reveniți aici.",
             "acceptTerms": "Acceptați mai întâi termenii",
             "trialLeft": "Credite de probă rămase, din {trial}. Pro adaugă încă {monthly} în fiecare lună.",
             "packsAfterTrial": "Pachetele de credite apar odată cu Pro.",
@@ -1140,7 +1120,10 @@
                 "title": "{count, plural, one {# credit adăugat} few {# credite adăugate} other {# de credite adăugate}}",
                 "body": "Acum aveți {count, plural, one {# credit} few {# credite} other {# de credite}}.",
                 "chargedTo": "Debitat de pe {card}"
-            }
+            },
+            "popular": "Cel mai popular",
+            "creditsWord": "{count, plural, one {credit} few {credite} other {de credite}}",
+            "payAmount": "Plătiți {amount}"
         },
         "usage": {
             "lastDays": "{count, plural, one {Ultima zi} few {Ultimele # zile} other {Ultimele # de zile}} · credite: {credits}",
@@ -1172,7 +1155,8 @@
             "yourRenewal": "reînnoirea dvs.",
             "locked": {
                 "pastDue": "Plătiți factura refuzată înainte de a schimba locurile.",
-                "canceling": "Reluați Pro înainte de a schimba locurile."
+                "canceling": "Reluați Pro înainte de a schimba locurile.",
+                "paused": "Reluați Pro înainte de a schimba locurile."
             },
             "success": {
                 "title": "Locuri actualizate",
@@ -1220,10 +1204,6 @@
             "empty": "Nicio factură încă.",
             "emptyTrial": "Nicio factură încă. Prima vine când începe Pro."
         },
-        "referral": {
-            "monthsEarned": "Luni gratuite obținute",
-            "takenOff": "Se scad din următoarea factură Pro."
-        },
         "cancel": {
             "periodEnd": "sfârșitul perioadei",
             "trial": {
@@ -1269,12 +1249,11 @@
             "more": "Încă un pachet de stocare",
             "max": "Cel mult {count, plural, one {# pachet} few {# pachete} other {# de pachete}}."
         },
-        "trialReason": "Dimensiunile de mașină vin cu Pro. Începeți Pro acum pentru a alege una.",
         "lifetimeTrialReason": "Proba aplicațiilor este încă în curs. Alegeți o dimensiune de mașină după ce se încheie.",
-        "startPro": "Începeți Pro acum",
         "locked": {
             "pastDue": "Plătiți mai întâi factura refuzată.",
-            "canceling": "Reluați Pro pentru a schimba mașina."
+            "canceling": "Reluați Pro pentru a schimba mașina.",
+            "paused": "Reluați Pro pentru a schimba mașina."
         },
         "yourRenewal": "reînnoirea dvs.",
         "tooFull": "Mașina dvs. conține {used} GB, prea mult pentru {size} GB.",
@@ -1282,8 +1261,6 @@
         "nothingToday": "Nimic de plată azi.",
         "rows": {
             "storage": "Stocare",
-            "memory": "Memorie",
-            "processor": "Procesor",
             "change": "{from} → {to} {unit}",
             "dueToday": "De plată azi",
             "until": "Până la {date}",
@@ -1293,7 +1270,6 @@
             "perMonth": "{amount} pe lună"
         },
         "notes": {
-            "restart": "Mașina repornește o singură dată, în mai puțin de un minut, imediat ce niciun coworker nu rulează. Fișierele, coworkerii și conversațiile rămân neschimbate.",
             "diskLive": "Discul crește pe loc. Nimic nu repornește.",
             "partLater": "Ce returnați rămâne disponibil până la {date}.",
             "move": "Pe {date}, spațiul de lucru se mută pe o mașină nouă de această dimensiune: câteva minute de indisponibilitate, iar totul vine cu el.",
@@ -1301,14 +1277,17 @@
             "resizing": "Mașina dvs. este redimensionată. Va fi gata în câteva minute.",
             "diskUsed": "Disc folosit: {used} din {total} GB. O mașină mai mare oferă mai mult spațiu pentru fișiere și mai mulți coworkeri simultan.",
             "lifetimeCheckout": "Facturat lunar împreună cu locurile pentru aplicații, de azi.",
-            "lifetimeProrated": "Facturat azi pentru restul lunii, apoi lunar împreună cu locurile pentru aplicații."
+            "lifetimeProrated": "Facturat azi pentru restul lunii, apoi lunar împreună cu locurile pentru aplicații.",
+            "restartShort": "Mașina dvs. repornește o singură dată, în mai puțin de un minut. Fișierele, coworkerii și conversațiile rămân."
         },
         "cta": {
             "upgrade": "Măriți · plătiți <amount></amount>",
             "upgradePlain": "Măriți",
             "keep": "Păstrați {size}",
             "switchOn": "Schimbați pe {date}",
-            "subscribe": "Abonați-vă · {amount} pe lună"
+            "subscribe": "Abonați-vă · {amount} pe lună",
+            "startPro": "Începeți Pro · plătiți <amount></amount>",
+            "startProPlain": "Începeți Pro"
         },
         "success": {
             "upTitle": "Mașina {size} este pe drum",
@@ -1316,8 +1295,67 @@
             "keptTitle": "Mașina {size} a fost păstrată",
             "keptBody": "Nimic nu se schimbă pe factură.",
             "downTitle": "Mașina {size} de la {date}",
-            "downBody": "Păstrați mașina mai mare până atunci."
+            "downBody": "Păstrați mașina mai mare până atunci.",
+            "proTitle": "Pro a început, mașina {size} este pe drum"
         },
-        "lifetimeTitle": "Mașină"
+        "lifetimeTitle": "Mașină",
+        "trial": {
+            "body": "Alegeți o dimensiune mai mare pentru a începe Pro azi, facturat împreună."
+        },
+        "total": {
+            "then": "Apoi <amount></amount>",
+            "startsProBadge": "Pro începe azi"
+        },
+        "payment": {
+            "needed": "Adăugați mai întâi o metodă de plată.",
+            "add": "Adăugați o metodă de plată",
+            "change": "Schimbați"
+        }
+    },
+    "actionLink": {
+        "pageTitle": "Spațiul dumneavoastră de lucru",
+        "yourWorkspace": "spațiul dumneavoastră de lucru",
+        "openApp": "Deschideți {brand}",
+        "invalid": {
+            "title": "Acest link nu mai funcționează",
+            "subtitle": "A expirat sau era destinat altui cont. Deschideți aplicația pentru a continua de unde ați rămas."
+        },
+        "checkout": {
+            "title": "Păstrați coworkerii în funcțiune",
+            "subtitle": "Adăugați un card pentru {workspace} pe pagina securizată Stripe. Planul dumneavoastră continuă cu totul așa cum l-ați lăsat.",
+            "button": "Continuați la plată",
+            "doneTitle": "Planul dumneavoastră este deja activ",
+            "doneSubtitle": "Nu aveți nimic de făcut aici: coworkerii dumneavoastră continuă să lucreze."
+        },
+        "trial": {
+            "title": "Începeți perioada de probă gratuită",
+            "subtitle": "Începeți acum perioada de probă pentru {workspace}, fără card.",
+            "button": "Începeți proba gratuită",
+            "doneTitle": "Perioada dumneavoastră de probă a început deja",
+            "doneSubtitle": "Deschideți aplicația pentru a vă vedea coworkerii."
+        },
+        "more_time": {
+            "title": "Luați încă 3 zile de probă",
+            "subtitle": "Ați revenit des la {workspace}: proba primește încă 3 zile, fără costuri. Cardul este debitat doar când se încheie.",
+            "button": "Adăugați 3 zile la proba mea",
+            "doneTitle": "Cele 3 zile suplimentare au fost adăugate",
+            "doneSubtitle": "Proba dumneavoastră durează cu 3 zile mai mult. Deschideți aplicația ca să continuați cu coworkerii dumneavoastră.",
+            "subtitleLight": "Proba pentru {workspace} primește încă 3 zile, fără costuri. Cardul este debitat doar când se încheie."
+        }
+    },
+    "moreTime": {
+        "title": "Aveți nevoie de mai mult timp?",
+        "description": "Proba se încheie în mai puțin de o zi. {count, plural, one {Luați încă # zi} few {Luați încă # zile} other {Luați încă # de zile}}, fără costuri.",
+        "claim": "{count, plural, one {Adăugați # zi} few {Adăugați # zile} other {Adăugați # de zile}}",
+        "notNow": "Nu acum",
+        "addedTitle": "{count, plural, one {# zi adăugată} few {# zile adăugate} other {# de zile adăugate}}",
+        "addedDescription": "Proba se încheie acum pe {date}.",
+        "close": "Închide",
+        "failed": "Zilele nu au putut fi adăugate"
+    },
+    "pause": {
+        "resumeNow": "Reluați acum",
+        "resumed": "Spațiul dumneavoastră de lucru revine",
+        "resumeFailed": "Nu s-a putut relua spațiul dumneavoastră de lucru"
     }
 }

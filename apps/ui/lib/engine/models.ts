@@ -6,7 +6,7 @@
 // per-agent API key that must be set for its models to be "available". Edit freely to
 // add/remove models.
 
-import { DEFAULT_CONNECTION_MODELS, MODEL_LABEL, OPENCODE_SNAPSHOT, RERUN_BRAND, isFreeOpencodeModel, modelLabel } from '@rerun/contracts'
+import { AGY_DEFAULT_MODEL, DEFAULT_CONNECTION_MODELS, MODEL_LABEL, agyModelId, OPENCODE_SNAPSHOT, RERUN_BRAND, isFreeOpencodeModel, modelLabel } from '@rerun/contracts'
 
 import { RERUN_DEMO_MODEL_IDS } from './constants'
 
@@ -75,6 +75,7 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
         // natively and take none. Fable 5.2 needs Claude Code 2.1.321: the binary is the one the Agent SDK
         // ships inside the engine release.
         models: [
+            model('claude-sonnet-5-5', 4),
             model('claude-opus-5-5', 5),
             model('claude-fable-5-2', 6),
             model('claude-fable-5-1', 6),
@@ -83,7 +84,6 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
             model('claude-opus-4-8[1m]', 4),
             model('claude-opus-4-7[1m]', 4),
             model('claude-opus-4-6[1m]', 3),
-            model('claude-sonnet-5-5', 4),
             model('claude-sonnet-5[1m]', 4),
             model('claude-sonnet-4-6[1m]', 3),
             model('claude-sonnet-4-6', 3),
@@ -98,9 +98,9 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
         section: 'subscription',
         apiKeyUrl: 'https://developers.openai.com/codex/cli',
         // `gpt-6.1-sol` and `gpt-6.1-terra` need Codex CLI 0.159.1, `gpt-6.2-sol` and `gpt-6.2-astra`
-        // 0.170.0. A model the box's Codex does not list for the account is locked (`cliModels`),
-        // whether the binary or the plan lacks it. `gpt-5.5` left Codex for ChatGPT sign-ins on
-        // 2026-10-14. GPT-6.2 rolls out plan by plan (off by default on Enterprise and Edu), so
+        // 0.170.0, `gpt-6.3-astra` 0.177.0. A model the box's Codex does not list for the account is
+        // locked (`cliModels`), whether the binary or the plan lacks it. `gpt-5.5` left Codex for
+        // ChatGPT sign-ins on 2026-10-14. GPT-6.2 rolls out plan by plan (off by default on Enterprise and Edu), so
         // `gpt-6-sol` stays first: the backend can answer 400 "not supported when using Codex with a
         // ChatGPT account" on a plan that does not have it yet.
         models: [
@@ -108,6 +108,7 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
             model('gpt-6.1-sol', 5),
             model('gpt-6.2-sol', 5),
             model('gpt-6.2-astra', 6),
+            model('gpt-6.3-astra', 6),
             model('gpt-6-astra', 6),
             model('gpt-6.1-terra', 4),
             model('gpt-6-luna', 3),
@@ -127,6 +128,24 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
         models: [model('grok-4.6', 4), model('grok-4.7', 5), model('grok-4.7-build-fast', 5), model('grok-4.5', 3)],
     },
     {
+        provider: 'antigravity',
+        label: 'Gemini (Subscription)',
+        keyName: 'ANTIGRAVITY_OAUTH_REFRESH_TOKEN',
+        section: 'subscription',
+        apiKeyUrl: 'https://antigravity.google/docs/plans',
+        // What Antigravity lists for the account decides (`cliModels`): Hydrogen on every tier, Neon,
+        // Carbon and the two Claude from Google AI Pro, Argon and GPT-OSS from Ultra.
+        models: [
+            model(AGY_DEFAULT_MODEL, 4),
+            model(agyModelId('gemini-4-neon'), 5),
+            model(agyModelId('gemini-4-carbon'), 5),
+            model(agyModelId('claude-sonnet-5-5'), 4),
+            model(agyModelId('claude-opus-5-5'), 5),
+            model(agyModelId('gemini-4-argon'), 6),
+            model(agyModelId('gpt-oss-120b'), 3),
+        ],
+    },
+    {
         provider: 'openai',
         label: 'OpenAI',
         keyName: 'OPENAI_API_KEY',
@@ -136,6 +155,7 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
             model('gpt-6-astra', 6),
             model('gpt-6.2-astra', 6),
             model('gpt-6.2-sol', 5),
+            model('gpt-6.3-astra', 6),
             model('gpt-6.1-sol', 5),
             model('gpt-6-sol', 5),
             model('gpt-6.1-terra', 4),
@@ -153,7 +173,9 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
         section: 'api',
         apiKeyUrl: 'https://aistudio.google.com/apikey',
         models: [
-            model('gemini-4-argon', 5),
+            model('gemini-4-carbon', 5),
+            model('gemini-4-neon', 5),
+            model('gemini-4-hydrogen', 4),
             model('gemini-3.8-flash', 4),
             model('gemini-3.6-flash', 3),
             model('gemini-3.5-flash-lite', 2),
@@ -172,6 +194,7 @@ export const ENGINE_MODEL_CATALOG: CatalogProvider[] = [
             model('anthropic/claude-sonnet-5.5', 4),
             model('openai/gpt-6.2-astra', 6),
             model('openai/gpt-6.2-sol', 5),
+            model('openai/gpt-6.3-astra', 6),
             model('openai/gpt-6-astra', 6),
             model('openai/gpt-6.1-sol', 5),
             model('openai/gpt-6-sol', 5),
@@ -228,9 +251,6 @@ const MODEL_POWER: Record<string, number> = Object.fromEntries(ENGINE_MODEL_CATA
 export function modelPower(id: string | null | undefined): number | undefined {
     return id ? MODEL_POWER[id] : undefined
 }
-
-// Every model id known to the catalog.
-export const ALL_CATALOG_MODEL_IDS: string[] = ENGINE_MODEL_CATALOG.flatMap(p => p.models.map(m => m.id))
 
 const CATALOG_BY_PROVIDER: Record<string, CatalogProvider> = Object.fromEntries(ENGINE_MODEL_CATALOG.map(p => [p.provider, p]))
 

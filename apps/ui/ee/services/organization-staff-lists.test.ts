@@ -43,19 +43,22 @@ vi.mock('@rerun/cloud/email', () => ({
     sendIncidentResolvedEmail: told('resolved email', { ok: true }),
     pushNotification: async (_db: unknown, push: { recipients: unknown; members: unknown }) => void state.heard.push(['push', push.recipients, push.members]),
 }))
-vi.mock('@/lib/email/board-banner', () => ({ BANNER_WARM_BACKGROUND_MS: 0, BANNER_WARM_INLINE_MS: 0, emailBoardBanner: async () => undefined, teamBoardBanner: async () => undefined }))
+vi.mock('@/lib/email/board-banner', () => ({ BANNER_WARM_BACKGROUND_MS: 0, BANNER_WARM_INLINE_MS: 0, emailBoardBanner: async () => undefined, teamBoardBanner: async () => undefined, alertBanner: async () => undefined }))
 vi.mock('@/app/api/_services/email.service', () => ({ sendBudgetExhaustedEmail: told('budget email', { ok: true }) }))
 vi.mock('@/ee/lib/email/lifecycle-emails', () => ({ sendTrialStartedEmail: told('trial email', { ok: true }), sendPaymentFailedEmail: told('payment email', { ok: true }) }))
 vi.mock('@/lib/email/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/email/client')>()), getResendClient: () => ({ emails: { send: told('email', { data: {} }) } }), redirectDelivery: (to: string, subject: string) => ({ to, subject }) }))
 vi.mock('@/lib/email/throttle', () => ({ sendThrottled: (send: () => unknown) => send() }))
-vi.mock('@/lib/whatsapp/send', () => ({ deliverWhatsApp: async (_db: unknown, message: { userId: string }) => (state.heard.push(['whatsapp', message.userId]), { sent: true, id: 'row' }) }))
-vi.mock('@/lib/whatsapp/recipient', () => ({ loadWhatsAppRecipient: async (_db: unknown, userId: string) => (state.heard.push(['whatsapp recipient', userId]), { ok: false, reason: 'no_phone' }) }))
+vi.mock('@/lib/whatsapp/send', () => ({ deliverWhatsApp: async (_db: unknown, message: { userId: string }) => (state.heard.push(['whatsapp', message.userId]), { sent: true, id: 'row' }), loadWhatsAppLanguage: async () => 'en' }))
+vi.mock('@/lib/whatsapp/recipient', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/lib/whatsapp/recipient')>()),
+    loadWhatsAppRecipient: async (_db: unknown, userId: string) => (state.heard.push(['whatsapp recipient', userId]), { ok: false, reason: 'no_phone' }),
+}))
 vi.mock('@rerun/analytics/server', () => ({ captureServer: told('analytics'), deterministicUuid: () => 'uuid' }))
 vi.mock('@/lib/og/board-image', () => ({ boardImageUrl: () => 'https://app.test/board' }))
 vi.mock('@/lib/templates/recommend', () => ({ loadRecommendCandidates: async () => [], recommendContext: () => ({}), shortlistTemplates: () => [] }))
 vi.mock('@/lib/ai/generate-run-title', () => ({ generateRunTitle: async () => null }))
 vi.mock('@/lib/foreman/agent-row', () => ({ ensureForemanAgentRow: async () => 'agent-cos' }))
-vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: async () => ({ workspaceId: 20, isSandbox: false }), findWorkspaceEngine: async () => null, getWorkspaceConnection: async () => ({}) }))
+vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: async () => ({ workspaceId: 20 }), findWorkspaceEngine: async () => null, getWorkspaceConnection: async () => ({}) }))
 vi.mock('@/app/api/_services/chat.service', () => ({ ensureSessionRow: async () => 'session-1' }))
 vi.mock('@/app/api/_services/remote-computers.service', () => ({ revokeMemberComputers: async () => {}, hasLinkedComputers: async () => true, listWorkspaceComputers: async () => ({ engine: 'ok', computers }) }))
 vi.mock('@/app/api/_services/naming.service', () => ({ ensureWorkspaceNamed: async () => {} }))
@@ -74,7 +77,7 @@ function world(tables: MemoryTables = {}) {
     const member = memberRow(MEMBER, WORKSPACE)
     const db = memoryDatabase(
         {
-            workspaces: [workspaceRow(WORKSPACE, { name: 'Acme', is_sandbox: false, organization_id: null, subscription_cancel_at: null, trial_started_at: null, trial_ends_at: null, onboarded_at: null, first_paid_at: null })],
+            workspaces: [workspaceRow(WORKSPACE, { name: 'Acme', organization_id: null, subscription_cancel_at: null, trial_started_at: null, trial_ends_at: null, onboarded_at: null, first_paid_at: null })],
             workspace_members: [staff, member],
             users: [user(STAFF), user(MEMBER)],
             workspace_invitations: [],
@@ -126,7 +129,6 @@ const LISTS: Case[] = [
     { list: 'who hears that the credit is out', run: async () => (await import('@/ee/services/budgetNotification.service')).notifyBudgetExhausted(WORKSPACE) },
     { list: 'the emails of a paid app', run: async db => (await import('@/lib/apps/notify')).notifyWorkspace(db.client, WORKSPACE, { appName: 'LinkedIn', message: 'Paused', copy: { key: 'budgetExhausted' } as never, email: true }) },
     { list: 'the person behind the analytics of a paid app', run: async db => (await import('@/lib/apps/analytics')).reportWorkspaceEvent(db.client, WORKSPACE, 'app_connected' as never, {} as never) },
-    { list: 'the WhatsApp message of an ending access', workspace: { subscription_cancel_at: soon }, run: async db => (await import('@/lib/whatsapp/access-ending')).sweepAccessEnding(db.client, NOW) },
     { list: 'the WhatsApp sequence of a trial', workspace: { subscription_status: 'trialing', trial_started_at: new Date(NOW.getTime() - 26 * 60 * 60_000).toISOString(), trial_ends_at: new Date(NOW.getTime() + 46 * 60 * 60_000).toISOString() }, run: async db => (await import('@/lib/whatsapp/trial-sequence')).sweepTrialSequence(db.client, NOW) },
     { list: 'the person a company exploration looks for', run: async db => (await import('@/trigger/explore-company')).readSignup(db.client, WORKSPACE) },
     { list: 'the receipt of a trial', run: async db => (await import('@/ee/lib/lifecycle/trial-receipt')).sendTrialStartedReceipt(db.client, WORKSPACE, soon, 3, true) },

@@ -8,7 +8,7 @@ import { Shot, Loop } from '/snippets/media.jsx'
 
 The Vault is where your workspace keeps the accounts and keys its coworkers share: the apps you signed in to, the secrets you added and the MCP servers you registered. You sign in to an app once, then switch it on for the coworkers that need it, or for every coworker.
 
-Values never leave your workspace's machine and are never shown again once saved, in the Vault or anywhere else. See [Where credentials live](/agents/apps#where-credentials-live).
+Values never leave your workspace's machine and are never shown again once saved, in the Vault or anywhere else. A coworker with the shell can still read them on the machine: see [What members share](/teams#what-members-share) and [Where credentials live](/agents/apps#where-credentials-live).
 
 ## Open the Vault
 
@@ -20,21 +20,23 @@ The Vault lives on your workspace's machine. On Rerun Cloud, the entry stays dis
 
 | Entry | What it is |
 | --- | --- |
-| **Apps** | Apps of the library you signed in to, shown as tiles with their logo, and the accounts of paid apps |
+| **Apps** | Apps of the library you signed in to, one entry per account, and the accounts of paid apps |
 | **MCP server** | A server of your own, by address or by command |
 | **Secret** | A key or a token your coworkers read as a variable |
 
-Each entry says who uses it: **Every coworker**, the names of the coworkers, or **No coworker yet**. From 8 entries on, a search field appears on top.
+The Vault lists its entries in a column on the left, with **Add** on top: first **Needs a hand**, the entries signed out or waiting on a setup, then **Apps**, then **Servers and keys**. Each entry reads on two lines: the account's name, then its app and who uses it, like `Gmail · Lea, Max`, `Notion · Every coworker` or `GitHub · No coworker yet`. The first entry opens beside the column; click another to open it.
 
-<Shot src="/images/vault/vault-list" alt="The Vault with three connected apps, Gmail, HubSpot and Stripe, and a secret, each tile showing the coworkers that use it" />
+On a phone, the Vault is a single list: one card per app, its accounts under it when it has several, then **Servers and keys**. From 8 entries on, a search field appears on top. An entry opens on its own page, with a back arrow.
+
+<Shot src="/images/vault/vault-list" alt="The Vault with its column of accounts on the left, each with its app and the coworkers that use it, and the first account open beside it" />
 
 ### Statuses
 
-Each app and each MCP server shows its status, on its tile and in its entry. A secret shows none while it works. The status is the one the Vault last recorded: run a [connection test](#test-a-connection) to check it now.
+Each app and each MCP server shows its status in its entry. The column of the Vault only shows the statuses that need a hand, like **Signed out**. A secret shows none while it works. The status is the one the Vault last recorded: run a [connection test](#test-a-connection) to check it now.
 
 | Badge | What it means |
 | --- | --- |
-| **Connected** | It is signed in and has not been tested yet, or it passed its last test but no coworker uses it. A paid app's account shows it once it is ready. Before any test, and for a paid app's account, the list shows it as a green dot, the entry as the word |
+| **Connected** | It is signed in and has not been tested yet, or it passed its last test but no coworker uses it. A paid app's account shows it once it is ready. Before any test, and for a paid app's account, the phone list shows it as a green dot, the entry as the word |
 | **Operational** | It passed its last test: its server listed tools, and at least one coworker uses it |
 | **No tools** | Its server answered its last test but listed no tool: its coworkers have nothing to call |
 | **No answer** | Its server was down or too slow at its last test. The key is kept: test it again later |
@@ -44,6 +46,10 @@ Each app and each MCP server shows its status, on its tile and in its entry. A s
 | **Not set up** | The app is waiting for a credential. Open the entry and fill in its form |
 
 To sign in to a connected account again, open its entry and click **Reconnect** at the top right.
+
+### Change an app's key or password
+
+An app connected with an API key or a password, like Email (IMAP/SMTP), has no sign-in to redo. To type a new one, open its entry and click **Change credentials** next to **Variables**: its form opens filled in with what the entry keeps, like an address or a server, and the key or password field is empty. Type the new one and save. The entry keeps its coworkers and the names of its variables, so they use the new value with nothing else to change. The button is greyed out for a member who may not change the entry (see [Who can do what](#who-can-do-what)). An app with a remote server is tested when saved, with the same steps as when it was added. A key it refuses is not kept: the entry is left to set up again, for every coworker, until you type one it accepts. A server your workspace's machine starts itself, like Email (IMAP/SMTP), is not dialed when saved: **Connected** only means the entry is set up, so ask a coworker to read a message to check the new password.
 
 ### A coworker needs more permissions
 
@@ -87,12 +93,15 @@ Signing in again, or a test that passes, closes the alert: the next time the con
   <Step title="Sign in or fill the form">
     For an app, search it with **Search apps**, or narrow the list with the filter button (a funnel icon) next to it: **Direct** hides the apps that [go through a third party](/agents/apps#apps-that-go-through-a-third-party), **Premium** keeps only the paid apps, when your plan offers them. Then sign in or paste its key. A key is [tested](/agents/apps#the-connection-test) before the app shows **Connected**. Apps like Gmail, Google Drive and Outlook sign in here too, with no coworker needed. In the [desktop app](/desktop-app), the sign-in opens in your browser and the app picks it up once you approve. LinkedIn Pro and WhatsApp Pro come first in the list and open their own window, where you connect the account and its slot: the account then opens in the Vault. See the forms below for a server or a secret.
   </Step>
+  <Step title="Name the account">
+    Once an app is signed in, **Name this account** asks for its **Account name**, filled with what the sign-in reported, like its email, or with the app and a number, like `Gmail 2`. Pick one that tells it apart, type your own or click **Work** or **Personal**, then **Save**. **Save** stays off while the name is empty or already taken by another account of the same app. Leave the page without saving and the account keeps the name its sign-in reported: you can [rename it](#rename-an-account) later.
+  </Step>
   <Step title="Pick its coworkers">
-    The entry opens once it is added: switch it on for the coworkers that should use it. See [Share an entry](#share-an-entry).
+    The entry opens once it is named (an MCP server or a secret opens once it is added): switch it on for the coworkers that should use it. See [Share an entry](#share-an-entry).
   </Step>
 </Steps>
 
-Any app with an account can be added several times, one entry per account, and a coworker can use them all: it goes by the name of each account, and asks you which one when several fit. The accounts of the [paid apps](#paid-apps) are connected in their own window. The second one is named after the app and a number, like `GitHub 2`, until its sign-in reports an email or a workspace name. To tell them apart, [rename them](#rename-an-account).
+Any app with an account can be added several times, one entry per account, and a coworker can use them all: it goes by the name of each account, and asks you which one when several fit. The accounts of the [paid apps](#paid-apps) are connected in their own window. Each new account of an app is [named](#add-to-the-vault) right after its sign-in, so two accounts never look alike; [rename them](#rename-an-account) any time.
 
 ### Add a secret
 
@@ -104,7 +113,7 @@ Any app with an account can be added several times, one entry per account, and a
 
 Click **Add secret**.
 
-A coworker the secret is lent to sees the variable's name and the entry it comes from, never its value. It uses that variable in its commands and scripts before it asks you for a key. An MCP server the coworker registers itself cannot read it: to give a server the key, add that server to the Vault with the key as its **Header** value.
+A coworker the secret is lent to is told the variable's name and the entry it comes from, not its value. It uses that variable in its commands and scripts before it asks you for a key. An MCP server the coworker registers itself cannot read it: to give a server the key, add that server to the Vault with the key in its **API key** field.
 
 ### Add an MCP server
 
@@ -112,11 +121,23 @@ A coworker the secret is lent to sees the variable's name and the entry it comes
 | --- | --- |
 | **Name** | What people read, like `Company docs` |
 | **Address or command** | An `https` address, or the command the machine starts |
-| **Header** and **Value** | Optional: a header the server needs, like `Authorization`, and its value. The value is kept as a variable of the entry |
+| **Runs on** | For a command, once a computer is linked: the workspace machine, or a [linked computer](/computers#an-mcp-server-on-the-computer) the server starts on |
+| **How to connect** | For an `https` address, three tabs: **API key**, **OAuth app** and **Headers** |
+| **API key** | In the **API key** tab, optional: the key the server takes. The menu in the field says where it goes: **Bearer** sends it on every call as `Authorization: Bearer <key>` (a pasted `Bearer ` is not doubled), **In the URL** adds it to the address under the **Parameter name** you give, `api_key` by default. The key is kept as a variable of the entry, never written in the address shown |
+| **OAuth app** | In the **OAuth app** tab, for a server that registers no app on its own (X Ads, Plutio): copy the **Redirect URI** into the OAuth app you create with the provider, then paste its **Client ID** and, if it has one, its **Client secret**. The menu in the secret field says how the secret reaches the provider: **Body** (`client_secret_post`, the default) or **Basic** (`client_secret_basic`). The secret is kept as a variable of the entry |
+| **Header** and **Value** | In the **Headers** tab, and for a command: a header the server needs and its value. The value is kept as a variable of the entry |
 
-Click **Add server**. A remote server added with a header is tested at once, with the same [steps as an app](/agents/apps#the-connection-test): Rerun calls it with your header and lists its tools. When nothing answers at its address (no such host, a refused connection, a 404), the address is outlined with **Server unreachable** and the entry is not added; when it refuses the header (401 or 403), the header's value is outlined. A server that is down or slow is added all the same, marked **No answer**: **Close** opens its entry. A remote server with no key offers to sign in from its entry. One that turns away a call without a sign-in opens on **Sign-in required**: click **Connect**. One that answers without it shows **Connected**, and you can still sign in with **Reconnect** at the top right, then **Connect**. A coworker that needs the sign-in sends you there, it cannot start it from the chat. See [what a server of your own needs](/agents/apps#missing-an-app) to sign in by OAuth.
+Click **Add server**. A server added with an API key or a header never tries a browser sign-in: it is tested at once, with the same [steps as an app](/agents/apps#the-connection-test), Rerun calls it with your key and lists its tools. When nothing answers at its address (no such host, a refused connection, a 404), the address is outlined with **Server unreachable** and the entry is not added; when it refuses the key (401 or 403), the key is outlined. When its bot protection turns Rerun's servers away (a Cloudflare challenge: a 403 with a "Just a moment..." page, while your own browser gets through), the step **Server** fails on **… blocks Rerun** and the entry is not added, whatever the key: ask whoever runs the server to let Rerun through, or [run it from your computer](/computers#an-mcp-server-on-the-computer). A server that is down or slow is added all the same, marked **No answer**: **Close** opens its entry. A remote server added with the API key left empty offers to sign in from its entry. One that turns away a call without a key opens on **Sign-in required**, even when it answers so only once Rerun lists its tools: click **Connect**, or add it again with its API key. One that answers without it shows **Connected**, and you can still sign in with **Reconnect** at the top right, then **Connect**. A server added with an OAuth app opens on **Sign-in required**: **Connect** opens the provider's consent page for your app, from the same Rerun address as the **Redirect URI**, and the token is then renewed with your secret, sent the way you chose. A coworker that needs the sign-in sends you there, it cannot start it from the chat. See [what a server of your own needs](/agents/apps#missing-an-app) to sign in by OAuth.
+
+Once signed in, the server's token is renewed for you, once for every coworker using the entry: before a call made in the last minute of its life, and as soon as the server refuses it, in which case the call is made again once with the new token. A conversation that lasts longer than the token goes on without a new sign-in. Only a token the server still refuses after it was renewed sends the coworker back to you, to connect the entry again. Rerun waits 20 seconds for a server to answer when it connects, and 60 seconds for a tool that gives no news; a tool that keeps reporting its progress is waited on for up to an hour.
 
 To copy a server's JSON config instead, click **or paste a JSON config** under **Address or command** and paste it, or paste it straight into **Name** or **Address or command**. The fields fill in, with one line per header and per environment variable: check each value and change it before adding, they are kept as variables of the entry. Change the address or the command to another server's and those lines go away. A config with several servers adds one entry per server with **Add N servers**. If one fails, the ones before it are already in the Vault and the form keeps the rest. The formats accepted are the same as [for a coworker](/agents/apps#missing-an-app).
+
+### Edit an MCP server
+
+To fix a wrong address or rename a server, open its entry and click **Edit** in its **Server** group. The fields of the add form come back filled in: the name, the address or command, and one line per header and per environment variable. Their values are never shown again: a value left empty keeps the one stored, and a value you type replaces it. Remove a line to drop a header, or click **Add a header**. A header already stored keeps its name: to rename it, remove its line and add a new one. Click **Save**.
+
+The entry keeps its coworkers, and their tools keep their names. A remote server is tested again, with the same steps as when it was added: if nothing answers at the new address, or the server refuses the header, the address or the header is outlined and the entry stays as it was, except that a server you had signed in to asks for its sign-in again. At a new address, or when you add or remove a header, the old sign-in is forgotten: a server that asks for one opens on **Sign-in required**, and you click **Connect** to sign in again. A change of name alone keeps the sign-in.
 
 ## Share an entry
 
@@ -125,9 +146,10 @@ Open an entry to see its **Coworkers**:
 <Loop src="/images/vault/vault-share-entry" alt="The Gmail entry of the Vault, where switching on Invoice Chaser gives it the app" />
 
 - Switch on **Every coworker** to give it to the whole workspace. Coworkers added later get it too.
-- Or switch it on coworker by coworker. The Chief of Staff comes first, then the coworkers under the name of their Box, in the order of the **Classic** view.
+- Or switch it on coworker by coworker, one tile per coworker. The Chief of Staff and the coworkers outside a Box come first, then the coworkers under the name of their Box, in the order of the **Classic** view.
+- Or switch on a whole Box: the switch next to its name gives the entry to every coworker of the Box you manage, and switched off it takes it back from all of them. Under the name, a line says how many have it, like `2 of 3 have it`. The switch is on once they all have it.
 
-Click a Box to fold it or open it. The number next to its name says how many of its coworkers have the entry, like `1/4`. The Boxes with at least one open on their own, the others stay folded, and all of them do while **Every coworker** is on. A workspace whose coworkers all sit in one Box shows them in a plain list.
+While **Every coworker** is on, every switch below shows on and is locked. A workspace whose coworkers all sit in one Box shows them without its header.
 
 A coworker cannot get the same variable or the same server name from two entries: the Vault refuses with **already gets {name} from another Vault entry**. An account added while its app took a single account shares its names with the first one: delete it and add it again to give it names of its own.
 
@@ -137,7 +159,7 @@ The entry also lists the names of its **Variables**, never their values.
 
 Open an app's entry and click the pencil next to its name, at the top. Type a name, up to 60 characters, like `Acme org` or `Personal`, then press Enter or click elsewhere. Escape cancels.
 
-The name replaces the account line under the app's name everywhere: on its tile, in a coworker's **Apps** tab, on the **Use** button of an app card in the chat, and in what coworkers read about their apps. Signing in to the account again keeps it.
+The name replaces the account line under the app's name everywhere: in the Vault, in a coworker's **Apps** tab, on the **Use** button of an app card in the chat, and in what coworkers read about their apps. Signing in to the account again keeps it.
 
 To go back to the name the account had, empty the field and press Enter: the field shows that name while it is empty.
 
@@ -145,15 +167,15 @@ To go back to the name the account had, empty the field and press Enter: the fie
 
 Open the secret and click the pencil next to its name, at the top. Type the new name, up to 120 characters, then press Enter or click elsewhere. Escape cancels, and so does an empty field: a secret always keeps a name.
 
-Only the name changes. The values, the variable coworkers read them under, and the coworkers that use it stay as they are, so nothing has to be typed again and the coworkers keep working. The new name shows on its tile, in a coworker's **Apps** tab and in what coworkers read about their Vault.
+Only the name changes. The values, the variable coworkers read them under, and the coworkers that use it stay as they are, so nothing has to be typed again and the coworkers keep working. The new name shows in the Vault, in a coworker's **Apps** tab and in what coworkers read about their Vault.
 
 ### Delete an entry
 
-Click **Delete** at the bottom of an entry. The confirmation names the coworkers that lose it.
+Click **Delete** in the footer of an entry. The confirmation names the coworkers that lose it.
 
 ## Ask the Chief of Staff
 
-The [Chief of Staff](/chief-of-staff) manages the Vault for you. Ask it "what is in the Vault?", "give the Gmail account to Lea" or "take Notion back from the Support coworker": it reads the entries, lends them, takes them back and renames an account or a secret, with your rights. Ask it to "add Notion to the Vault" or "add our docs server": it adds the entry, then opens the Vault on it so you sign in or type the key yourself. It does the same for an entry whose sign-in expired. Ask it to "add our OpenAI key to the Vault and give it to Lea": it shows a masked form, and the key you type goes straight to the Vault, lent to Lea, without ever entering the chat. The [iPhone app](/iphone-app) does not show that form yet: it links to the conversation on the web. It asks you before it deletes an entry, naming the coworkers that lose it.
+The [Chief of Staff](/chief-of-staff) manages the Vault for you. Ask it "what is in the Vault?", "give the Gmail account to Lea" or "take Notion back from the Support coworker": it reads the entries, lends them, takes them back and renames an account or a secret, with your rights. When two accounts of an app read alike, it names them on its own, from the email or the organization they signed in with, and tells you. Ask it to "add Notion to the Vault" or "add our docs server": it adds the entry, then opens the Vault on it so you sign in or type the key yourself. It does the same for an entry whose sign-in expired, and for an app whose key or password changed, which you type again with **Change credentials**. Ask it to "add our OpenAI key to the Vault and give it to Lea": it shows a masked form, and the key you type goes straight to the Vault, lent to Lea, without ever entering the chat. The [iPhone app](/iphone-app) does not show that form yet: it links to the conversation on the web. It asks you before it deletes an entry, naming the coworkers that lose it.
 
 ## From a coworker
 
@@ -164,12 +186,17 @@ Apps you install for a coworker, from its **Apps** tab or from a suggestion in t
 - An entry still waiting on its sign-in, or connected but used by no coworker any more, is taken back and set up for the coworker, as long as you may change it.
 - Otherwise the app gets a new entry, switched on for that coworker only.
 
+A custom MCP server you add from a coworker's **MCP** tab, with **New**, goes to the Vault too: an entry of its own, lent to that coworker alone, its headers, variables and the key of its address kept in the entry. Lend it to another coworker from the Vault, nothing to type again. A server that signs in by OAuth opens its entry in the Vault, where you sign in once for every coworker that gets it. The server stays the coworker's own, as before, when it reads one of the coworker's variables (`${NAME}`), when a key sits in the arguments of its command or in the path or the password of its address, when its name holds more than lowercase letters, digits and dashes (`GitHub`, `brave_search`), when it takes the name of a server the coworker already has, and in a workspace without the Vault. Servers pasted together go as one: if one of them has to stay with the coworker, they all do. A server the coworker registers itself in a chat stays its own too.
+
 The apps a coworker is given when it is created, or that an AI assistant attaches to it through the [Rerun API](/api/introduction), follow the same rules: an account already connected is lent at once, the others wait in the Vault until you connect them, unless they need nothing to connect. Paid apps stay with the coworker. Open the Vault to hand them to other coworkers.
 
 In a coworker's **Apps** tab:
 
 - An app, server or secret lent by the Vault is a tile under **Installed**, like the coworker's own apps. **Remove** in its menu only takes it away from that coworker: it stays in the Vault, for the other coworkers and for later, and installing the app again gives the coworker that same entry. An entry shared with every coworker cannot be removed there: **Every coworker gets it from the Vault. Change it there.**
+- An entry of the Vault still waiting on its sign-in reads **Needs sign-in**, and its **Connect** opens it in the Vault.
 - **Vault** lists every entry the coworker does not have yet, each with **Add**.
+
+Its **MCP** tab lists the servers the Vault lends it with its own, each marked **Vault**: a click opens its entry in the Vault, where it is changed.
 
 When a coworker suggests an app in the chat and the Vault already holds an account of it, the card offers **Use** that account in one click, or **New account**, which connects another account of the app, kept in the Vault as an entry of its own. In the web app, the card of an app the coworker already holds through one account still offers **Use** for the Vault's other accounts of that app, and **New account** when the app takes several accounts, except a paid app, whose other accounts are picked in its own window, so a coworker that needs two accounts gets the second from the chat too. Some apps, like Instagram, sign in with the account your browser is already signed in to: to connect another one, sign out of the app in that browser first.
 

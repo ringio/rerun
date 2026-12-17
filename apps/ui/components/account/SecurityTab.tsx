@@ -17,7 +17,7 @@ import type { ActionResult } from '@/app/api/_actions/space.actions'
 import { SecurityPanel } from '@/components/account/SecurityPanel'
 import { syncWebPush } from '@/lib/notifications/web-push'
 import { AuthenticatorAppStep, BackupCodesStep, PasskeyNameStep } from '@/components/account/SecuritySteps'
-import { useAccountSubPage } from '@/components/account/account-sub-page'
+import { useSettingsSubPage } from '@/components/settings/settings-sub-page'
 import { useBrand } from '@/components/brand/BrandProvider'
 import { PanelSteps } from '@/components/ui/panel-steps'
 import { useErrorText } from '@/hooks/useErrorText'
@@ -28,7 +28,7 @@ import { useSession } from '@/supabase/session/SessionProvider'
 import { isWhiteLabel } from '@rerun/contracts'
 import { startRegistration } from '@simplewebauthn/browser'
 import { useTranslations } from 'next-intl'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 type Step =
@@ -84,16 +84,16 @@ export function SecurityTab() {
     // One read per opening: the one that finishes a cut-short setup hands its codes back once only, so
     // an effect run twice (React's strict mode) shares it rather than asking again.
     const firstLoad = useRef<ReturnType<typeof getSecurityAction> | null>(null)
+    const applyFirstLoad = useEffectEvent(applyLoad)
     useEffect(() => {
         let mounted = true
         firstLoad.current ??= getSecurityAction()
         void firstLoad.current.then(result => {
-            if (mounted) applyLoad(result)
+            if (mounted) applyFirstLoad(result)
         })
         return () => {
             mounted = false
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
     // The desktop app's window reaches a security key but not always Touch ID: a passkey is then added
@@ -243,7 +243,7 @@ export function SecurityTab() {
         URL.revokeObjectURL(link.href)
     }
 
-    useAccountSubPage(
+    useSettingsSubPage(
         step.kind === 'app'
             ? { key: 'app', icon: Smartphone, title: t('setup.app.title'), onBack: () => void leaveAppSetup() }
             : step.kind === 'codes'

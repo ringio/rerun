@@ -32,7 +32,7 @@ import {
     type RerunCredit,
     type SourceCopy,
 } from '@/lib/engine/ai-sources'
-import { runsOnOrganizationKey } from '@/ee/services/organization-models.service'
+import { assertModelOffered, runsOnOrganizationKey, withOrganizationCatalog } from '@/ee/services/organization-workspace-models.service'
 import { type ClaudeOAuthStart, buildClaudeAuthorize, exchangeClaudeCode } from '@/lib/engine/claude-oauth'
 import {
     EngineRequestError,
@@ -41,12 +41,17 @@ import {
     deleteConnection as engineDeleteConnection,
     getConnectionUsage as engineGetConnectionUsage,
     probeCustomEndpoint as engineProbeCustomEndpoint,
+    supportsCustomHeaders,
     supportsCustomProvider,
     supportsGrok,
+    supportsAntigravity,
+    supportsModelRoutes,
+    supportsOpenaiBaseUrl,
     supportsOpencode,
     listConnections as engineListConnections,
     patchConnection as enginePatchConnection,
     setBoxBackups as engineSetBoxBackups,
+    setBoxRoutes as engineSetBoxRoutes,
     setBoxDefault as engineSetBoxDefault,
     updateConnectionKeys as engineUpdateConnectionKeys,
 } from '@/lib/engine/client'
@@ -62,7 +67,7 @@ import { assertPublicUrl } from '@/lib/net/public-fetch'
 import { AppError, type ActionFailure, type ErrorCode, type ErrorParams } from '@/lib/i18n/action-error'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
 import { translatorFor } from '@/lib/i18n/server-translator'
-import { CONNECTION_SATELLITE_KEYS, CONNECTION_TOKEN_KEY, CUSTOM_MODELS_ON_AT_CONNECT, DEFAULT_CONNECTION_MODELS, NO_BOX_BACKUPS, RERUN_CONNECTION_ID, canonicalModelId, canonicalModelIds, claudeTokenIssue, customProbeResultSchema, probeRefusalStatus, type AddableProvider, type AiConnectionView, type AiConnectionsView, type CustomProbeInput, type CustomProbeResult } from '@rerun/contracts'
+import { type BoxRoutes, type ModelRoute, NO_BOX_ROUTES, CLOUDFLARE_ACCESS_DETAIL, CONNECTION_SATELLITE_KEYS, CONNECTION_TOKEN_KEY, CUSTOM_MODELS_ON_AT_CONNECT, DEFAULT_CONNECTION_MODELS, NO_BOX_BACKUPS, RERUN_CONNECTION_ID, canonicalModelId, canonicalModelIds, claudeTokenIssue, customHeadersOf, customHeadersProblem, customProbeResultSchema, probeRefusalStatus, urlHost, type AddableProvider, type AiConnectionView, type AiConnectionsView, type CustomProbeInput, type CustomProbeResult } from '@rerun/contracts'
 import { z } from 'zod'
 
 // The AI providers of a workspace, for both the web dialog's server actions and the app's /api/v1
@@ -88,7 +93,7 @@ class MachineUnavailableError extends Error {
 
 // A workspace on a plan only claims its machine the first time something needs it, and plugging in
 // a provider can be that first time.
-async function connectionForCreate(workspaceId: number): Promise<EngineConnection> {
+export async function connectionForCreate(workspaceId: number): Promise<EngineConnection> {
     const engine = await findWorkspaceEngine(workspaceId)
     if (engine) return engine.conn
     const claimed = await ensureWorkspaceEngine(workspaceId)
@@ -101,7 +106,7 @@ async function connectionForCreate(workspaceId: number): Promise<EngineConnectio
 // its next boot; doing it here too is what spares a fleet update, and the engine's own patch moves
 // the box default off the old spelling at the same time.
 function carriesAliasedModel(connection: BoxConnection): boolean {
-    return [...connection.models, ...connection.extraModels].some(id => canonicalModelId(id) !== id)
+    return [...connection.models, ...connection.extraModels].some(id => canonicalModelId(id, connection.provider) !== id)
 }
 
 async function renameAliasedModels(conn: EngineConnection, list: BoxConnectionsList): Promise<BoxConnectionsList> {
@@ -109,7 +114,7 @@ async function renameAliasedModels(conn: EngineConnection, list: BoxConnectionsL
     if (stale.length === 0) return list
     try {
         for (const connection of stale) {
-            await enginePatchConnection(conn, connection.id, { models: canonicalModelIds(connection.models), extraModels: canonicalModelIds(connection.extraModels) })
+            await enginePatchConnection(conn, connection.id, { models: canonicalModelIds(connection.models, connection.provider), extraModels: canonicalModelIds(connection.extraModels, connection.provider) })
         }
         return await engineListConnections(conn)
     } catch {
@@ -122,15 +127,26 @@ async function renameAliasedModels(conn: EngineConnection, list: BoxConnectionsL
 export async function listAiConnections(workspaceId: number, { fresh = false }: { fresh?: boolean } = {}): Promise<BoxConnectionsList> {
     const conn = await getWorkspaceConnection(workspaceId)
     const [brand, list] = await Promise.all([getBrand(), engineListConnections(conn, {}, { fresh })])
-    return brandConnections(await renameAliasedModels(conn, list), brand)
+    return withOrganizationCatalog(brandConnections(await renameAliasedModels(conn, list), brand), workspaceId)
 }
 
 export async function setWorkspaceDefaultModel(workspaceId: number, pick: BoxDefault | null): Promise<void> {
+    if (pick) await assertModelOffered(workspaceId, pick)
     await engineSetBoxDefault(await getWorkspaceConnection(workspaceId), pick)
 }
 
 export async function setWorkspaceBackupModels(workspaceId: number, next: BoxBackupModels): Promise<void> {
     await engineSetBoxBackups(await getWorkspaceConnection(workspaceId), next)
+}
+
+// A route runs on a model the workspace may pick, like the default: an organization's catalogue holds.
+export async function assertRoutesOffered(workspaceId: number, routes: readonly ModelRoute[]): Promise<void> {
+    for (const route of routes) if (route.pick) await assertModelOffered(workspaceId, route.pick)
+}
+
+export async function setWorkspaceRoutes(workspaceId: number, next: BoxRoutes): Promise<void> {
+    await assertRoutesOffered(workspaceId, next.routes)
+    await engineSetBoxRoutes(await getWorkspaceConnection(workspaceId), next)
 }
 
 // The widget already refuses these; this is the guard for every other caller.
@@ -171,22 +187,36 @@ export async function isGrokOffered(conn: EngineConnection | null | undefined): 
     return !conn || (await supportsGrok(conn))
 }
 
+// A Google AI plan runs through Antigravity's CLI, which only an engine that announces it installs and
+// signs in. Offered without a machine yet, for the same reason as OpenCode.
+async function isAntigravityOffered(conn: EngineConnection | null | undefined): Promise<boolean> {
+    return !conn || (await supportsAntigravity(conn))
+}
+
+// Smart routing needs an engine that keeps the routes and picks one per conversation. Not offered
+// without a machine: there is nothing to route yet.
+async function isRoutingOffered(conn: EngineConnection | null | undefined): Promise<boolean> {
+    return !!conn && (await supportsModelRoutes(conn))
+}
+
 // `opencodeOffered`: whether this workspace's engine runs OpenCode. `customOffered`: whether it runs
-// custom endpoints. `grokOffered`: whether it runs a Grok plan.
-export type AiConnectionsList = BoxConnectionsList & { opencodeOffered: boolean; customOffered: boolean; grokOffered: boolean }
+// custom endpoints. `grokOffered`: whether it runs a Grok plan. `antigravityOffered`: whether it runs a
+// Google AI plan. `routingOffered`: whether it routes.
+export type AiConnectionsList = BoxConnectionsList & { opencodeOffered: boolean; customOffered: boolean; grokOffered: boolean; antigravityOffered: boolean; routingOffered: boolean }
 
 // A workspace whose machine is not claimed yet has nothing plugged in, and is offered every provider.
 export async function listAiConnectionsWithOffers(workspaceId: number, { fresh = false }: { fresh?: boolean } = {}): Promise<AiConnectionsList> {
     const engine = await findWorkspaceEngine(workspaceId)
-    const [list, opencodeOffered, customOffered, grokOffered] = await Promise.all([
-        engine ? listAiConnections(workspaceId, { fresh }) : { connections: [], default: null, backups: NO_BOX_BACKUPS },
+    const [list, opencodeOffered, customOffered, grokOffered, antigravityOffered, routingOffered] = await Promise.all([
+        engine ? listAiConnections(workspaceId, { fresh }) : { connections: [], default: null, backups: NO_BOX_BACKUPS, routes: NO_BOX_ROUTES },
         isOpencodeOffered(engine?.conn).catch(() => false),
         isCustomOffered(engine?.conn).catch(() => false),
         isGrokOffered(engine?.conn).catch(() => false),
+        isAntigravityOffered(engine?.conn).catch(() => false),
+        isRoutingOffered(engine?.conn).catch(() => false),
     ])
-    return { ...list, opencodeOffered, customOffered, grokOffered }
+    return { ...list, opencodeOffered, customOffered, grokOffered, antigravityOffered, routingOffered }
 }
-
 
 // The mobile app and the routes reach this without the web's list, so the rule is held here too.
 async function assertClaudePlanOffered(workspaceId: number, provider: CreateBoxConnectionInput['provider']): Promise<void> {
@@ -198,6 +228,7 @@ async function assertClaudePlanOffered(workspaceId: number, provider: CreateBoxC
 async function assertProviderOffered(provider: CreateBoxConnectionInput['provider'], conn: EngineConnection): Promise<void> {
     if (provider === 'custom' && !(await supportsCustomProvider(conn))) throw new ConnectionInputError('customNeedsUpdate')
     if (provider === 'grok' && !(await supportsGrok(conn))) throw new ConnectionInputError('grokNeedsUpdate')
+    if (provider === 'antigravity' && !(await supportsAntigravity(conn))) throw new ConnectionInputError('antigravityNeedsUpdate')
     if (provider !== 'opencode') return
     if (!(await supportsOpencode(conn))) throw new ConnectionInputError('opencodeNeedsUpdate')
 }
@@ -208,17 +239,42 @@ function assertNotPastedGrok(provider: CreateBoxConnectionInput['provider'], { s
     if (provider === 'grok' && !signedIn) throw new ConnectionInputError('grokSignInOnly')
 }
 
+// A Google AI plan only arrives through the machine's own sign-in, which creates the connection there:
+// nothing the hub or a person hands over ever becomes one.
+function assertNotPastedAntigravity(provider: CreateBoxConnectionInput['provider']): void {
+    if (provider === 'antigravity') throw new ConnectionInputError('antigravitySignInOnly')
+}
+
 type SignInOrigin = { signedIn?: boolean }
+
+// An engine that predates regional OpenAI endpoints would keep the address and still send every
+// request to api.openai.com, outside the data residency the person switched it on for.
+async function assertOpenaiBaseUrlSupported(conn: EngineConnection, provider: string, baseUrl: string | undefined): Promise<void> {
+    if (provider !== 'openai' || !baseUrl) return
+    if (!(await supportsOpenaiBaseUrl(conn))) throw new ConnectionInputError('openaiRegionNeedsUpdate')
+}
+
+// Headers of a custom endpoint are keys of the connection (`CUSTOM_HEADER_<name>`). An engine that
+// does not send them would keep them without a word, so it is asked first.
+async function assertCustomHeaders(conn: EngineConnection, headers: Record<string, string>): Promise<void> {
+    if (Object.keys(headers).length === 0) return
+    const found = customHeadersProblem(headers)
+    if (found) throw new ConnectionInputError('customHeaderInvalid', { header: found.header })
+    if (!(await supportsCustomHeaders(conn))) throw new ConnectionInputError('customHeadersNeedUpdate')
+}
 
 // Throws NoPlanError (capacity.service) when the workspace has no plan: without one there is no machine to hold a
 // credential, whatever the user pastes.
 export async function createAiConnection(workspaceId: number, params: CreateBoxConnectionInput, origin: SignInOrigin = {}): Promise<BoxConnection> {
     assertNotPastedGrok(params.provider, origin)
+    assertNotPastedAntigravity(params.provider)
     assertValidClaudeToken(params.keys)
     await assertPublicBaseUrl(params.baseUrl)
     await assertClaudePlanOffered(workspaceId, params.provider)
     const conn = await connectionForCreate(workspaceId)
     await assertProviderOffered(params.provider, conn)
+    await assertOpenaiBaseUrlSupported(conn, params.provider, params.baseUrl)
+    await assertCustomHeaders(conn, customHeadersOf(params.keys ?? {}))
     const keyProblem = await providerKeyProblem(params.provider, params.keys, params.baseUrl)
     if (keyProblem) throw new ConnectionInputError(keyProblem.code, keyProblem.params)
     return engineCreateConnection(conn, params)
@@ -230,34 +286,45 @@ export async function probeCustomEndpoint(workspaceId: number, input: CustomProb
     await assertPublicBaseUrl(input.baseUrl)
     const conn = await connectionForCreate(workspaceId)
     if (!(await supportsCustomProvider(conn))) throw new ConnectionInputError('customNeedsUpdate')
+    await assertCustomHeaders(conn, input.headers ?? {})
     return engineProbeCustomEndpoint(conn, input)
 }
 
 export async function updateAiConnection(workspaceId: number, id: string, patch: UpdateBoxConnectionInput): Promise<BoxConnection> {
     await assertPublicBaseUrl(patch.baseUrl)
+    const conn = await getWorkspaceConnection(workspaceId)
+    if (patch.baseUrl) {
+        const target = (await engineListConnections(conn)).connections.find(c => c.id === id)
+        if (target) await assertOpenaiBaseUrlSupported(conn, target.provider, patch.baseUrl)
+    }
     try {
-        return brandConnection(await enginePatchConnection(await getWorkspaceConnection(workspaceId), id, patch), await getBrand())
+        return brandConnection(await enginePatchConnection(conn, id, patch), await getBrand())
     } catch (err) {
         throw editedAddressRefusal(err) ?? err
     }
 }
 
-const editedAddressRefusalSchema = z.object({ probe: customProbeResultSchema, model: z.string().optional(), keyGiven: z.boolean().default(true) })
+const notRegionalRefusalSchema = z.object({ notRegional: z.object({ host: z.string() }) })
+const editedAddressRefusalSchema = z.object({ probe: customProbeResultSchema, model: z.string().optional(), keyGiven: z.boolean().default(true), headersGiven: z.boolean().default(false) })
 
-// The engine refuses an edited custom endpoint address with what its probe found there, said here
-// the way the form says it at creation.
+// The engine refuses an edited custom endpoint address with what its probe found there, and a regional
+// OpenAI host the stored key has no data residency for, said here the way the form says it at creation.
 function editedAddressRefusal(err: unknown): ConnectionInputError | null {
     if (!(err instanceof EngineRequestError) || err.status !== 422) return null
+    const notRegional = notRegionalRefusalSchema.safeParse(engineErrorBody(err))
+    if (notRegional.success) return new ConnectionInputError('openaiKeyNotRegional', notRegional.data.notRegional)
     const parsed = editedAddressRefusalSchema.safeParse(engineErrorBody(err))
-    return parsed.success ? probeRefusal(parsed.data.probe, parsed.data.model, parsed.data.keyGiven) : null
+    return parsed.success ? probeRefusal(parsed.data.probe, parsed.data.model, { keyGiven: parsed.data.keyGiven, headersGiven: parsed.data.headersGiven }) : null
 }
 
 export async function updateAiConnectionKeys(workspaceId: number, id: string, body: { set?: Record<string, string>; remove?: string[] }, origin: SignInOrigin = {}): Promise<void> {
     assertValidClaudeToken(body.set)
     const conn = await getWorkspaceConnection(workspaceId)
+    await assertCustomHeaders(conn, customHeadersOf(body.set ?? {}))
     if (body.set && Object.keys(body.set).length > 0) {
         const target = (await engineListConnections(conn)).connections.find(c => c.id === id)
         if (target) assertNotPastedGrok(target.provider, origin)
+        if (target) assertNotPastedAntigravity(target.provider)
         const keyProblem = target ? await providerKeyProblem(target.provider, body.set, target.baseUrl) : null
         if (keyProblem) throw new ConnectionInputError(keyProblem.code, keyProblem.params)
     }
@@ -404,31 +471,25 @@ export async function addAiConnection(workspaceId: number, provider: AddableProv
 // provider). `model` is the one typed after a server that does not list its models.
 async function probedCustomEndpoint(workspaceId: number, baseUrl: string, apiKey: string | undefined, model: string | undefined): Promise<{ baseUrl: string; models: string[] }> {
     const probed = await probeCustomEndpoint(workspaceId, { baseUrl, apiKey: apiKey || undefined, model })
-    const refusal = probeRefusal(probed, model, !!apiKey)
+    const refusal = probeRefusal(probed, model, { keyGiven: !!apiKey, headersGiven: false })
     if (refusal) throw refusal
     return { baseUrl: probed.baseUrl, models: probed.models.slice(0, CUSTOM_MODELS_ON_AT_CONNECT).map(entry => entry.id) }
 }
 
-function probeRefusal(probed: CustomProbeResult, model: string | undefined, keyGiven: boolean): ConnectionInputError | null {
+function probeRefusal(probed: CustomProbeResult, model: string | undefined, { keyGiven, headersGiven }: { keyGiven: boolean; headersGiven: boolean }): ConnectionInputError | null {
     switch (probed.problem) {
         case null:
             return null
         case 'unreachable':
-            return new ConnectionInputError(RERUN_CLOUD ? 'customUnreachableCloud' : 'customUnreachableLocal', { host: hostOf(probed.baseUrl) })
+            return new ConnectionInputError(RERUN_CLOUD ? 'customUnreachableCloud' : 'customUnreachableLocal', { host: urlHost(probed.baseUrl) ?? probed.baseUrl })
         case 'unauthorized':
+            if (headersGiven) return new ConnectionInputError('customUnauthorizedHeaders', { status: probeRefusalStatus(probed.detail) })
+            if (probed.detail === CLOUDFLARE_ACCESS_DETAIL) return new ConnectionInputError('customCloudflareAccess')
             return keyGiven ? new ConnectionInputError('customUnauthorized') : new ConnectionInputError('customForbiddenNoKey', { status: probeRefusalStatus(probed.detail) })
         case 'not_listed':
             return new ConnectionInputError('customNotListed')
         case 'model_refused':
             return probed.detail ? new ConnectionInputError('customModelRefused', { model: model ?? '', detail: probed.detail }) : new ConnectionInputError('customModelRefusedPlain', { model: model ?? '' })
-    }
-}
-
-function hostOf(baseUrl: string): string {
-    try {
-        return new URL(baseUrl).host
-    } catch {
-        return baseUrl
     }
 }
 
@@ -445,7 +506,7 @@ export async function storeSignInKeys(workspaceId: number, provider: AddableProv
     return existing.id
 }
 
-async function takenNames(workspaceId: number): Promise<string[]> {
+export async function takenNames(workspaceId: number): Promise<string[]> {
     const engine = await findWorkspaceEngine(workspaceId)
     if (!engine) return []
     return (await engineListConnections(engine.conn)).connections.map(connection => connection.name)
@@ -481,7 +542,7 @@ function connectionView(source: BoxConnection, list: BoxConnectionsList, credit:
 export async function readAiConnectionsView(ctx: WorkspaceContext): Promise<AiConnectionsView> {
     const engine = await findWorkspaceEngine(ctx.workspace.id)
     const brand = await getBrand()
-    const list = engine ? brandConnections(await renameAliasedModels(engine.conn, await engineListConnections(engine.conn)), brand) : { connections: [], default: null, backups: NO_BOX_BACKUPS }
+    const list = engine ? await withOrganizationCatalog(brandConnections(await renameAliasedModels(engine.conn, await engineListConnections(engine.conn)), brand), ctx.workspace.id) : { connections: [], default: null, backups: NO_BOX_BACKUPS, routes: NO_BOX_ROUTES }
     const credit = rerunCreditOf(ctx.workspace, { modelsOnOrganizationKey: await runsOnOrganizationKey(ctx.workspace) })
     const pick = effectiveDefault(list.default)
     const taken = list.connections.map(connection => connection.name)
@@ -495,7 +556,7 @@ export async function readAiConnectionsView(ctx: WorkspaceContext): Promise<AiCo
             .map(source => connectionView(source, list, credit, t, locale, brand.name)),
         default: { ...pick, label: modelName(pick.connectionId, pick.model, brand.name) },
         credit: { percent: credit.percent, usedUp: isCreditUsedUp(credit), backOn: creditResetPhrase(credit, t, locale) },
-        addable: [...planProviders(await isOpencodeOffered(engine?.conn), { claude: isClaudePlanOffered(ctx.workspace), grok: await isGrokOffered(engine?.conn) }), ...keyProviders(await isCustomOffered(engine?.conn))].map(provider => ({
+        addable: [...planProviders(await isOpencodeOffered(engine?.conn), { claude: isClaudePlanOffered(ctx.workspace), grok: await isGrokOffered(engine?.conn), antigravity: await isAntigravityOffered(engine?.conn) }), ...keyProviders(await isCustomOffered(engine?.conn))].map(provider => ({
             provider,
             kind: sourceKind(provider),
             ...providerPitch(provider, t),

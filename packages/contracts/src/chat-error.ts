@@ -1,8 +1,9 @@
 import { ENGINE_SECRETS_LOCKED_CODE } from './engine-data-key.js'
+import { RERUN_BUDGET_ERROR_CODE } from './run-errors.js'
 
 // What the chat can say something useful about. `generic` is the catch-all, and still gets a block
 // of its own rather than the raw provider text.
-export type ChatErrorKind = 'budget' | 'usage_limit' | 'unauthorized' | 'overloaded' | 'context_window' | 'provider_error' | 'thinking_replay' | 'interrupted' | 'run_in_flight' | 'session_gone' | 'session_archived' | 'machine_memory' | 'machine_disk' | 'machine_busy' | 'machine_starting' | 'generic'
+export type ChatErrorKind = 'budget' | 'usage_limit' | 'unauthorized' | 'overloaded' | 'context_window' | 'provider_error' | 'thinking_replay' | 'interrupted' | 'run_in_flight' | 'session_gone' | 'session_archived' | 'machine_memory' | 'machine_disk' | 'machine_busy' | 'machine_starting' | 'tool_loop' | 'generic'
 
 // The AI SDK throws `new Error(await response.text())` on a failed /api/chat request, so
 // what reaches the UI is the raw response body: the `Response.json({ error })` envelope of
@@ -58,6 +59,15 @@ export const GROK_WEEKLY_LIMIT = 'Grok weekly limit reached'
 export const GROK_NO_SUBSCRIPTION = 'No Grok subscription on this xAI account'
 export const GROK_MODEL_NOT_IN_PLAN = 'Grok plan does not include'
 
+// What the engine stores when a Google AI plan refuses a run, in place of Antigravity's own words: a
+// spent window of the model's quota group ("Google AI plan limit reached: weekly window, Gemini models
+// · resets Dec 23, 10:09 AM UTC"), a model the account's tier does not serve ("Google AI plan does not
+// include `agy/gemini-4-neon`"), or an account Google wants verified before it serves it, with the link
+// Google gave ("Google needs to verify this account · https://accounts.google.com/…").
+export const ANTIGRAVITY_LIMIT = 'Google AI plan limit reached'
+export const ANTIGRAVITY_MODEL_NOT_IN_PLAN = 'Google AI plan does not include'
+export const ANTIGRAVITY_VERIFY_ACCOUNT = 'Google needs to verify this account'
+
 // What the engine stores when a custom endpoint answers 402, ahead of the server's own sentence. What
 // a 402 means is up to each server, so the chat shows that sentence as it is.
 export const CUSTOM_ENDPOINT_REFUSED = 'Custom endpoint refused the request'
@@ -73,7 +83,7 @@ export const CUSTOM_ENDPOINT_REFUSED = 'Custom endpoint refused the request'
 // "The 'gpt-6-astra' model is not supported when using Codex with a ChatGPT account".
 // Shared with the engine's `classifyProviderError`, so both ends agree.
 export const SUBSCRIPTION_LIMIT =
-    /hit your (?:session|weekly|opus|sonnet|usage) limit|usage limit reached|usage_limit_exceeded|5-hour limit|quota exceeded|monthly spend limit|usage credits|not supported when using codex with a chatgpt account|does not exist or you do not have access|opencode console credits used up|opencode go limit reached|active opencode go subscription is required|openai api credits used up|no credits remaining|insufficient_quota|credit balance is too low|workspace is out of credits\. (?:add credits to continue|ask your workspace owner)|hit your spend cap set (?:in|by)|grok weekly limit reached|no grok subscription on this xai account|grok plan does not include/i
+    /hit your (?:session|weekly|opus|sonnet|usage) limit|usage limit reached|usage_limit_exceeded|5-hour limit|quota exceeded|monthly spend limit|usage credits|not supported when using codex with a chatgpt account|does not exist or you do not have access|opencode console credits used up|opencode go limit reached|active opencode go subscription is required|openai api credits used up|no credits remaining|insufficient_quota|credit balance is too low|workspace is out of credits\. (?:add credits to continue|ask your workspace owner)|hit your spend cap set (?:in|by)|grok weekly limit reached|no grok subscription on this xai account|grok plan does not include|google ai plan limit reached|google ai plan does not include|google needs to verify this account/i
 
 // The subset of `SUBSCRIPTION_LIMIT` that names OpenAI: the engine's sentence, or OpenAI's own one,
 // which points at platform.openai.com. An OpenAI-compatible gateway answering `insufficient_quota`
@@ -98,7 +108,7 @@ export const CHATGPT_SPEND_CAP = /hit your spend cap set (?:in|by)/i
 // window that ran out. The chat words both the same way, but the engine reports it under its own
 // code: waiting for a reset does not bring the model back, and the funnel must not read it as a
 // spent quota.
-export const MODEL_NOT_IN_PLAN = /not supported when using codex with a chatgpt account|does not exist or you do not have access|requires usage credits|usage credits required|model_not_found|active opencode go subscription is required|grok plan does not include/i
+export const MODEL_NOT_IN_PLAN = /not supported when using codex with a chatgpt account|does not exist or you do not have access|requires usage credits|usage credits required|model_not_found|active opencode go subscription is required|grok plan does not include|google ai plan does not include/i
 
 // OpenCode turns a Go model away when the account's privacy settings exclude it: served outside
 // Europe and the United States, or by an endpoint that trains on what it is sent. Only the account
@@ -107,18 +117,43 @@ export const MODEL_NOT_IN_PLAN = /not supported when using codex with a chatgpt 
 export const OPENCODE_PRIVACY_REFUSAL = /(?:this opencode go model|every provider serving this model) (?:is hosted outside|trains on request data)|opencode\.ai\/\S*\/settings\/privacy#(?:training|regions)\b/i
 
 // Claude Code reports a dead OAuth token as "Failed to authenticate. API Error: 401 Invalid bearer
-// token", OpenRouter as "No auth credentials found".
-const PROVIDER_UNAUTHORIZED =
-    /not logged in|please login|invalid api key|invalid x-api-key|unauthorized|authentication failed|failed to authenticate|authentication_error|invalid bearer token|oauth token has expired|been revoked|no auth credentials|\b401\b/
+// token", OpenRouter as "No auth credentials found", the Codex CLI a ChatGPT sign-in it cannot renew
+// as "Your access token could not be refreshed because your refresh token was already used" (or has
+// expired, or was revoked). Codex answers `deactivated_workspace` for a ChatGPT workspace whose plan
+// ended: the sign-in has to move to an account whose plan is active. Shared with the engine's
+// `classifyProviderError`.
+export const PROVIDER_UNAUTHORIZED =
+    /not logged in|please login|invalid api key|invalid x-api-key|unauthorized|authentication failed|failed to authenticate|authentication_error|invalid bearer token|oauth token has expired|been revoked|no auth credentials|access token could not be refreshed|deactivated_workspace|\b401\b/i
 
 // A provider with no room for the request right now. Codex says so in its own words: "Selected
 // model is at capacity. Please try a different model.", Gemini "This model is currently experiencing
 // high demand." Shared with the engine's `classifyProviderError`.
 export const PROVIDER_OVERLOADED = /overloaded|rate.?limit|too many requests|at capacity|high demand|service unavailable/i
 
+// Google answers every quota with "You exceeded your current quota" (which `SUBSCRIPTION_LIMIT` reads
+// as a spent plan), then one line per quota the request ran into. A limit of 0 is a model the key's
+// tier does not serve at all (Gemini 4 Carbon on a free AI Studio key): waiting never brings it back,
+// and only a free-tier metric says that billing would. A per-minute quota frees up within the minute,
+// a per-day one is a spent allowance (RER-1158).
+export type GoogleQuota = { kind: 'model_excluded' | 'per_day' | 'per_minute'; model: string; freeTier: boolean }
+
+const GOOGLE_QUOTA_LINE = /quota exceeded for metric: generativelanguage\.googleapis\.com\/([^,\s]+), limit: (\d+), model: ([^,\s]+)(?:, description: ([^\n]*))?/gi
+
+export function googleQuotaOf(message: string): GoogleQuota | null {
+    const lines = [...message.matchAll(GOOGLE_QUOTA_LINE)].map(([, metric, limit, model, description = '']) => ({ limit: Number(limit), model: model!, freeTier: /free_tier/i.test(metric!), description: description.toLowerCase() }))
+    const quota = (kind: GoogleQuota['kind'], line: (typeof lines)[number]): GoogleQuota => ({ kind, model: line.model, freeTier: line.freeTier })
+    const excluded = lines.find(line => line.limit === 0)
+    if (excluded) return quota('model_excluded', excluded)
+    const daily = lines.find(line => line.description.includes('per day'))
+    if (daily) return quota('per_day', daily)
+    const perMinute = lines.find(line => line.description.includes('per minute'))
+    return perMinute ? quota('per_minute', perMinute) : null
+}
+
 // A conversation that no longer fits the model. Sending it again hits the same wall, so the way out
 // is a larger model or a fresh conversation. Shared with the engine's `classifyProviderError`.
-export const CONTEXT_WINDOW = /context.?window|too many tokens|prompt is too long/i
+// The last one is `codex app-server` refusing a turn over 1,048,576 characters (JSON-RPC -32602).
+export const CONTEXT_WINDOW = /context.?window|too many tokens|prompt is too long|input exceeds the maximum length/i
 
 // The machine of the workspace, not the model: its memory or its disk ran out (the engine's own
 // sentences, SQLite, the kernel), or it was too busy to finish a request in time. A bare ENOSPC is not
@@ -128,6 +163,10 @@ export const CONTEXT_WINDOW = /context.?window|too many tokens|prompt is too lon
 export const MACHINE_MEMORY = /memory of the machine (is full|filled up)|cannot allocate memory|\benomem\b/i
 export const MACHINE_DISK = /disk of the machine is full|sqlite_full|database or disk is full|\bdisk_full\b/i
 export const MACHINE_BUSY = /machine was too busy/i
+
+// The engine's sentence for a run it stopped because the model kept sending the same call and
+// getting the same answer back (`ToolLoopError`).
+export const TOOL_LOOP = /times in a row with the same input/i
 
 // The API quotes the field names ("Invalid `signature` in `thinking` block"), a copy pasted out of a
 // chat often loses the backticks.
@@ -142,15 +181,24 @@ export const SESSION_NOT_FOUND = 'session_not_found'
 // it is restored.
 export const SESSION_ARCHIVED = 'session_archived'
 
+// The engine's code for a message sent under an approval card its coworker addressed to another member
+// (`approver` of its config): that member alone answers it, and nothing else lands in the conversation
+// until they do. The body names them (`approver`).
+export const APPROVER_ONLY = 'approver_only'
+
 // A bare 402 is the Rerun proxy's: the SDK drops its `rerun_budget_exhausted` body for the status
 // text. A custom endpoint's 402 comes under the engine's own sentence: what the server wrote after it
 // can quote a "402" of its own (a team id) and says nothing of the Rerun credit. Neither does a "402"
-// inside a provider's item id ("fc_…afbf402050…") or a message index ("messages.402").
+// inside a provider's item id ("fc_…afbf402050…") or a message index ("messages.402"). Nor does the
+// 402 of ChatGPT's own backend, which a Codex sign-in reaches without going through Rerun: its URL, or
+// its `deactivated_workspace` code when Codex leaves the URL out.
 const HTTP_402 = /(?<![\w.])402\b/
+const CHATGPT_BACKEND = 'chatgpt.com/backend-api'
+const DEACTIVATED_WORKSPACE = 'deactivated_workspace'
 
 function isRerunCreditRefusal(m: string): boolean {
-    if (m.includes('rerun_budget_exhausted')) return true
-    if (m.includes(CUSTOM_ENDPOINT_REFUSED.toLowerCase())) return false
+    if (m.includes(RERUN_BUDGET_ERROR_CODE)) return true
+    if (m.includes(CUSTOM_ENDPOINT_REFUSED.toLowerCase()) || m.includes(CHATGPT_BACKEND) || m.includes(DEACTIVATED_WORKSPACE)) return false
     return m.includes('payment required') || HTTP_402.test(m)
 }
 
@@ -163,10 +211,12 @@ export function classifyChatError(message: string): ChatErrorKind {
     // Anthropic refusing a thinking block the engine replayed against another tool list: the engine
     // built the request wrong, so another model fails the same way while a fresh run starts clean.
     if (THINKING_REPLAY_REJECTED.test(m)) return 'thinking_replay'
+    if (TOOL_LOOP.test(m)) return 'tool_loop'
     if (isRerunCreditRefusal(m)) return 'budget'
     if (m.includes('run_in_flight')) return 'run_in_flight'
     if (m.includes(SESSION_ARCHIVED)) return 'session_archived'
     if (m.includes(SESSION_NOT_FOUND) || m.includes(ENGINE_SESSION_NOT_FOUND)) return 'session_gone'
+    if (googleQuotaOf(m)?.kind === 'per_minute') return 'overloaded'
     if (SUBSCRIPTION_LIMIT.test(m)) return 'usage_limit'
     if (m.includes('interrupted: engine restarted') || m.includes('interrupted: claude sign-in renewed') || m.includes('ended the turn without a result')) return 'interrupted'
     if (PROVIDER_UNAUTHORIZED.test(m) || ANTHROPIC_KEY_NOT_SCOPED.test(m)) return 'unauthorized'

@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "Preferencias",
-        "close": "Cerrar",
         "yourAccount": "Tu cuenta",
         "workspace": "Workspace",
         "aiProviders": "Proveedores de IA",
@@ -9,15 +8,18 @@
         "appearanceSystem": "Sistema",
         "appearanceLight": "Claro",
         "appearanceDark": "Oscuro",
+        "holidayTheme": "Tema navideño",
         "coworkers": "Coworkers",
         "groupRecent": "Recientes",
         "groupByBox": "Por Box",
         "openLinksIn": "Abrir enlaces en",
         "linksBrowser": "Navegador",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "Idioma",
         "notifications": "Notificaciones",
         "pushOff": "Push desactivado",
+        "storage": "Almacenamiento",
+        "computers": "Computadoras",
         "support": "Soporte",
         "contactSupport": "Contactar con soporte",
         "privacy": "Política de privacidad",
@@ -27,7 +29,8 @@
         "environment": "Entorno",
         "signOut": "Cerrar sesión",
         "deleteAccount": "Eliminar cuenta",
-        "server": "Servidor"
+        "server": "Servidor",
+        "voice": "Voz de llamada"
     },
     "notifications": {
         "title": "Notificaciones",
@@ -39,7 +42,9 @@
             "off": "Desactivadas",
             "turnOn": "Activar",
             "openSettings": "{platform, select, android {Abrir ajustes de Android} other {Abrir Ajustes de iOS}}",
-            "footnote": "{platform, select, android {Nada de lo siguiente llega a este teléfono hasta que actives el push.} other {Nada de lo siguiente llega a este iPhone hasta que actives el push.}}"
+            "footnote": "{platform, select, android {Nada de lo siguiente llega a este teléfono hasta que actives el push.} other {Nada de lo siguiente llega a este iPhone hasta que actives el push.}}",
+            "workspaceOn": "{platform, select, android {Este teléfono suena para {workspace}. Cada uno de tus workspaces tiene su propio interruptor.} other {Este iPhone suena para {workspace}. Cada uno de tus workspaces tiene su propio interruptor.}}",
+            "workspaceOff": "{platform, select, android {Nada de {workspace} llega a este teléfono hasta que actives el push aquí.} other {Nada de {workspace} llega a este iPhone hasta que actives el push aquí.}}"
         },
         "channels": {
             "messages": {
@@ -136,8 +141,121 @@
             "deny": "Rechazado. {agent} no lo hará.",
             "reply": "Enviado. {agent} se encarga.",
             "failed": "No enviado: {reason}",
-            "signedOut": "Abre Rerun para volver a iniciar sesión.",
+            "signedOut": "Abre {brand} para volver a iniciar sesión.",
             "fallbackAgent": "Tu coworker"
         }
+    },
+    "storage": {
+        "title": "Almacenamiento",
+        "of": "de {total}",
+        "free": "{percent} · {free} libres",
+        "measured": "Medido {ago}",
+        "measuring": "Midiendo el disco…",
+        "tabs": {
+            "overview": "Resumen",
+            "files": "Archivos más grandes"
+        },
+        "freeNow": "Liberar {size} ahora",
+        "overview": "Lo que llena el disco",
+        "kinds": {
+            "coworker": "Coworkers",
+            "shared": "Archivos compartidos",
+            "brain": "Brain",
+            "uploads": "Archivos del chat",
+            "caches": "Cachés",
+            "logs": "Logs",
+            "system": "Sistema"
+        },
+        "hints": {
+            "coworker": "Sus archivos, bases de datos, memoria y skills",
+            "shared": "La carpeta y la base de datos compartidas",
+            "brain": "Páginas de la empresa y skills compartidos",
+            "uploads": "Archivos enviados en los chats",
+            "caches": "Descargas de instalación, se vuelven a bajar si hace falta",
+            "logs": "Lo que escribieron el engine y los comandos",
+            "system": "Necesario para que funcione la máquina"
+        },
+        "parts": {
+            "files": "Archivos",
+            "database": "Base de datos",
+            "memory": "Memoria",
+            "skills": "Skills",
+            "browser": "Navegador"
+        },
+        "otherCoworkers": "Otros coworkers",
+        "grew": "+{size} esta semana",
+        "empty": "Nada grande por aquí",
+        "clear": "Vaciar",
+        "delete": "Eliminar",
+        "cancel": "Cancelar",
+        "confirm": {
+            "deleteTitle": "¿Eliminar {name}?",
+            "deleteBody": "Esto libera {size}. No se puede deshacer.",
+            "deleteFolderBody": "La carpeta y todo su contenido se eliminan, lo que libera {size}. No se puede deshacer.",
+            "clearTitle": "¿Vaciar {name}?",
+            "clearBody": "Esto libera {size}. Los coworkers vuelven a descargar lo que necesiten en su próxima instalación.",
+            "clearLogsBody": "Esto libera {size}. Los logs de las últimas horas se conservan."
+        },
+        "freeAdminOnly": "Solo un admin del workspace puede liberar espacio.",
+        "freeFailed": "No se pudo liberar este espacio. Vuelve a intentarlo en un momento.",
+        "error": {
+            "noEngine": {
+                "title": "Aún no hay máquina",
+                "description": "El almacenamiento aparece cuando la máquina del workspace ejecuta su primer coworker."
+            },
+            "unreachable": {
+                "title": "El almacenamiento no está disponible ahora",
+                "description": "La máquina del workspace no respondió. Vuelve a intentarlo en un momento."
+            },
+            "outdated": {
+                "title": "El almacenamiento necesita una máquina más reciente",
+                "description": "La máquina del workspace usa una versión antigua. El almacenamiento aparece cuando se actualice."
+            }
+        }
+    },
+    "computers": {
+        "title": "Computadoras",
+        "loadFailed": "No se pudieron cargar las computadoras",
+        "empty": "Ninguna computadora vinculada",
+        "perCoworker": "Por coworker",
+        "everyoneElse": "Los demás coworkers siguen {mode}",
+        "add": "Agregar un coworker",
+        "modeOf": "Modo de aprobación de {name}",
+        "durationOf": "Cuánto tiempo mantiene {name} su modo",
+        "remove": "Volver al modo de la computadora",
+        "modes": {
+            "ask": {
+                "label": "Preguntar siempre",
+                "description": "Cada comando espera un sí"
+            },
+            "remember": {
+                "label": "Preguntar y recordar",
+                "description": "Permite un programa para siempre cuando confíes en él"
+            },
+            "full": {
+                "label": "Acceso completo",
+                "description": "Se ejecuta sin preguntar, salvo carpetas sensibles"
+            }
+        },
+        "durations": {
+            "none": "Sin fecha de fin",
+            "hour": "Durante 1 hora",
+            "tonight": "Hasta esta noche",
+            "week": "Durante 7 días"
+        },
+        "noEnd": "Sin fecha de fin",
+        "endsIn": "{unit, select, minute {Termina en {count} min} hour {Termina en {count} h} other {Termina en {count} d}}",
+        "ended": "Terminado",
+        "exclusions": "Siempre pregunta",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "Dejar de preguntar por {label}",
+        "managersOnly": "Solo un admin o la persona que la vinculó puede cambiar esto",
+        "needsEngine": "Disponible cuando la máquina del workspace responda"
+    },
+    "voice": {
+        "title": "Voz de llamada",
+        "phone": "Voz del teléfono",
+        "preview": "Hola, soy {name}. ¿En qué puedo ayudarte?",
+        "previewPhone": "Hola, soy la voz de tu teléfono. ¿En qué puedo ayudarte?"
     }
 }

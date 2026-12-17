@@ -1,6 +1,6 @@
 import type { Usage } from '@rerun/contracts'
 import type { LanguageModelUsage, UIMessageChunk, UIMessageStreamWriter } from 'ai'
-import { PROVIDER_SWITCH_PART, QUICK_REPLIES_TOOL, withHitlVersion } from '@rerun/contracts'
+import { bestEffort, PROVIDER_SWITCH_PART, QUICK_REPLIES_TOOL, ROUTE_PART, withHitlVersion } from '@rerun/contracts'
 import { canonicalHitlName, isHitlToolName } from '../tools/builtin/hitl.js'
 import type { QuickRepliesCapture } from '../agents/quick-replies-stream.js'
 import { sum } from '../lib/sum.js'
@@ -95,7 +95,7 @@ export function cutOffWhenSettled(body: ReadableStream<UIMessageChunk>, settled:
             const finish = (outcome?: AttemptOutcome): void => {
                 if (closed) return
                 closed = true
-                void reader.cancel().catch(() => {})
+                bestEffort(reader.cancel(), 'run stream: backup reader not cancelled')
                 if (outcome?.kind === 'handover' && continueWith) {
                     void carryOn(outcome.next)
                     return
@@ -183,7 +183,8 @@ function attemptStream(run: AgentRun): ReadableStream<UIMessageChunk> {
         run.attempt,
         attemptStream,
     )
-    return run.providerSwitch ? withLeadingPart(body, { type: PROVIDER_SWITCH_PART, data: run.providerSwitch }) : body
+    const switched = run.providerSwitch ? withLeadingPart(body, { type: PROVIDER_SWITCH_PART, data: run.providerSwitch }) : body
+    return run.route ? withLeadingPart(switched, { type: ROUTE_PART, data: run.route }) : switched
 }
 
 export function mergeRunStream(writer: UIMessageStreamWriter, run: AgentRun): void {

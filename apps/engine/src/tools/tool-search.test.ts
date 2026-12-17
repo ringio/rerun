@@ -83,14 +83,15 @@ describe('tool_search', () => {
 
 describe('tool_call', () => {
     const callTool = toolCallTool(
-        groups,
         name => name === 'fs_read',
         name => name === 'linear_list_issues',
+        name => (name === 'shell_exec' ? 'shell' : null),
     )[TOOL_CALL_TOOL]
     const call = (asked: string) => callTool.execute!({ tool: asked }, { toolCallId: 'c', messages: [] }) as Promise<{ error: string }>
 
-    it('lists in its schema the names of the tools it runs', () => {
-        expect((asSchema(callTool.inputSchema).jsonSchema as { properties: { tool: { enum: string[] } } }).properties.tool.enum).toEqual(['trigger_create', 'trigger_delete', 'trigger_rotate_token', 'schedule_create', 'schedule_list'])
+    // The names ride in tools_on_demand: an enum here was paid on every step.
+    it('leaves the names of the tools it runs out of its schema', () => {
+        expect((asSchema(callTool.inputSchema).jsonSchema as { properties: { tool: { enum?: string[] } } }).properties.tool.enum).toBeUndefined()
     })
 
     it('says a tool of the list is called directly', async () => {
@@ -107,6 +108,13 @@ describe('tool_call', () => {
         const { error } = await call('trigger_explode')
         expect(error).toContain('None of your tools is named "trigger_explode". Nothing was run.')
         expect(error).toContain(TOOL_SEARCH_TOOL)
+    })
+
+    it('says a tool of a family a person switched off is switched off, and where to turn it back on', async () => {
+        const { error } = await call('shell_exec')
+        expect(error).toContain('"shell_exec" belongs to shell, a capability a person switched off for you. Nothing was run.')
+        expect(error).toContain('switch it back on in your Capabilities')
+        expect(error).not.toContain('None of your tools')
     })
 })
 
@@ -134,7 +142,11 @@ describe('tool_call on the bridge of a CLI', () => {
             },
         }),
     }
-    const bridged = bridgedToolCallTool(name => held[name as keyof typeof held], name => name === 'fs_read')[TOOL_CALL_TOOL]
+    const bridged = bridgedToolCallTool(
+        name => held[name as keyof typeof held],
+        name => name === 'fs_read',
+        name => (name === 'shell_exec' ? 'shell' : null),
+    )[TOOL_CALL_TOOL]
     const call = (input: { tool: string; arguments?: Record<string, unknown> }) => bridged.execute!(input, { toolCallId: 'c', messages: [] }) as Promise<Record<string, unknown>>
 
     it('runs the tool it names with its arguments, under the name a CLI gives it too', async () => {
@@ -162,6 +174,10 @@ describe('tool_call on the bridge of a CLI', () => {
     it('tells a name that is no tool from a tool of the list', async () => {
         expect((await call({ tool: 'trigger_explode' })).error).toContain('None of your tools is named "trigger_explode"')
         expect((await call({ tool: 'mcp__rerun__fs_read' })).error).toContain('is in your tool list: call it directly')
+    })
+
+    it('says a tool of a switched-off family is switched off, under the name a CLI gives it too', async () => {
+        expect((await call({ tool: 'mcp__rerun__shell_exec' })).error).toContain('"mcp__rerun__shell_exec" belongs to shell, a capability a person switched off for you')
     })
 })
 
@@ -257,4 +273,51 @@ describe('a tool_search in the history of a Responses provider', () => {
             expect(body?.input).toContainEqual(expect.objectContaining({ type: 'function_call_output', call_id: 'call_1' }))
         })
     }
+})
+
+// The box's journal is the only place a tool the model could not reach shows: a search, a name that
+// is no tool, arguments refused.
+describe('the journal of the tools held back', () => {
+    const recorder = () => {
+        const lines: { level: 'info' | 'warn'; fields: Record<string, unknown>; message: string }[] = []
+        const logger = { info: (fields: object, message: string) => void lines.push({ level: 'info', fields: fields as Record<string, unknown>, message }), warn: (fields: object, message: string) => void lines.push({ level: 'warn', fields: fields as Record<string, unknown>, message }) }
+        return { lines, log: { logger, agent: 'foreman' } as never }
+    }
+    const options = { toolCallId: 'c', messages: [] }
+
+    it('writes each search with what it found', async () => {
+        const { lines, log } = recorder()
+        await toolSearchTool(groups, log)[TOOL_SEARCH_TOOL].execute!({ query: 'trigger_create' }, options)
+        await toolSearchTool(groups, log)[TOOL_SEARCH_TOOL].execute!({ group: 'nothing' }, options)
+        expect(lines).toEqual([
+            { level: 'info', fields: { agent: 'foreman', query: 'trigger_create', group: undefined, found: ['trigger_create'], total: 1 }, message: 'held tool search' },
+            { level: 'info', fields: { agent: 'foreman', query: undefined, group: 'nothing', found: [], total: 0 }, message: 'held tool search' },
+        ])
+    })
+
+    it('writes a name the call tool could not run, with why', async () => {
+        const { lines, log } = recorder()
+        const callTool = toolCallTool(name => name === 'fs_read', name => name === 'linear_list_issues', name => (name === 'shell_exec' ? 'shell' : null), log)[TOOL_CALL_TOOL]
+        for (const asked of ['fs_read', 'linear_list_issues', 'shell_exec', 'trigger_explode']) await callTool.execute!({ tool: asked }, options)
+        expect(lines.map(line => [line.level, line.message, line.fields.asked, line.fields.reason])).toEqual([
+            ['warn', 'held tool not found', 'fs_read', 'inList'],
+            ['warn', 'held tool not found', 'linear_list_issues', 'mcp'],
+            ['warn', 'held tool not found', 'shell_exec', 'switchedOff'],
+            ['warn', 'held tool not found', 'trigger_explode', 'none'],
+        ])
+    })
+
+    it('writes arguments a tool refused, on the engine loop and on the bridge of a CLI', async () => {
+        const { lines, log } = recorder()
+        const create = checkingItsArguments('trigger_create', tool({ description: 'Create a webhook trigger.', inputSchema: z.object({ slug: z.string() }), execute: async () => 'created' }), log)
+        await create.execute!({ name: 'stripe' } as never, options)
+        const bridged = bridgedToolCallTool(name => (name === 'trigger_create' ? tool({ description: 'Create.', inputSchema: z.object({ slug: z.string() }), execute: async () => 'created' }) : undefined), () => false, undefined, log)[TOOL_CALL_TOOL]
+        await expect(bridged.execute!({ tool: 'trigger_create', arguments: { name: 'stripe' } }, options)).rejects.toThrow('These arguments do not fit trigger_create')
+        await bridged.execute!({ tool: 'trigger_explode' }, options)
+        expect(lines.map(line => [line.message, line.fields.tool ?? line.fields.asked])).toEqual([
+            ['held tool arguments rejected', 'trigger_create'],
+            ['held tool arguments rejected', 'trigger_create'],
+            ['held tool not found', 'trigger_explode'],
+        ])
+    })
 })

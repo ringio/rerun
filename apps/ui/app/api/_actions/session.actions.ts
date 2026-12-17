@@ -1,16 +1,21 @@
 'use server'
 
+import { reportBestEffortFailure, THREAD_PAGE_SIZE, type SessionHistoryEntry, type SessionHistoryPage, type ThreadPage, type ThreadPlaces, type ForkedThread } from '@rerun/contracts'
 import { assertSessionInWorkspace } from '@/app/api/_auth/access'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { clearSessionAlert, findIdleSessions, findSessionActiveRun, runHeldSessionMessage } from '@/app/api/_services/chat.service'
 import { ApiError } from '@/lib/api-error'
 import { failure, failureOf, type ActionFailure, type ErrorCode } from '@/lib/i18n/action-error'
-import { historyCursorSchema, sessionHistoryFilterSchema, type SessionHistoryFilter } from '@/lib/chat/history-filter'
+import { historyCursorSchema, historyOptionsSchema, sessionHistoryFilterSchema, type HistoryOptions, type SessionHistoryFilter } from '@/lib/chat/history-filter'
 import type { PendingRequestPeek } from '@/lib/chat/pending-request-peek'
-import { adoptEngineSession, archiveConversation, cancelSessionRuns, clearGeneralConversation, conversationsDeletable, conversationTakesMessageEdits, deleteConversation, deleteConversationMessage, finalizeSession, listAgentSessions, listAgentThreads, listArchivedAgentSessions, readPendingRequest, renameSession, restoreConversation, searchWorkspaceConversations, type ConversationHit, type SessionHistoryEntry, type SessionHistoryPage, type ThreadPage } from '@/app/api/_services/conversation.service'
+import { listAgentThreadPlaces } from '@/app/api/_services/thread-places.service'
+import { adoptEngineSession, archiveConversation, cancelSessionRuns, conversationsDeletable, conversationTakesMessageEdits, deleteConversation, deleteConversationMessage, finalizeSession, generalMessageCount, readPendingRequest, renameSession, resetGeneral, restoreConversation, searchWorkspaceConversations, type ConversationHit } from '@/app/api/_services/conversation.service'
+import { listAgentSessions, listArchivedAgentSessions } from '@/app/api/_services/session-history.service'
+import { listAgentThreads } from '@/app/api/_services/general-threads.service'
+import { forkConversationMessage } from '@/app/api/_services/conversation-fork.service'
 
 export async function finalizeSessionAction(sessionId: string, status: 'idle' | 'error', options?: { onlyWhileWorking?: boolean }): Promise<void> {
-    await finalizeSession(sessionId, status, options).catch(() => {})
+    await finalizeSession(sessionId, status, options).catch(err => reportBestEffortFailure(err, 'session not finalized', { sessionId }))
 }
 
 export async function acknowledgeSessionAlertAction(sessionId: string): Promise<void> {
@@ -28,8 +33,16 @@ export async function runHeldMessageAction(sessionId: string): Promise<{ ok: tru
     }
 }
 
-export async function listAgentSessionsAction(agentId: string, filter: SessionHistoryFilter = 'all', before?: string): Promise<SessionHistoryPage> {
-    return listAgentSessions(agentId, undefined, sessionHistoryFilterSchema.parse(filter), historyCursorSchema.parse(before))
+export async function listAgentSessionsAction(agentId: string, filter: SessionHistoryFilter = 'all', before?: string, options?: HistoryOptions): Promise<SessionHistoryPage> {
+    return listAgentSessions(agentId, undefined, sessionHistoryFilterSchema.parse(filter), historyCursorSchema.parse(before), historyOptionsSchema.parse(options), THREAD_PAGE_SIZE)
+}
+
+// Null when the read failed: the places then show without their counts.
+export async function listAgentThreadPlacesAction(agentId: string): Promise<ThreadPlaces | null> {
+    return listAgentThreadPlaces(agentId).catch(err => {
+        reportBestEffortFailure(err, 'thread places not read', { agentId })
+        return null
+    })
 }
 
 // Null when the read failed: the threads General holds stay, and a page asked by scrolling can be retried.
@@ -83,8 +96,13 @@ export async function deleteConversationAction(sessionId: string): Promise<Threa
     return threadAction(() => deleteConversation(sessionId))
 }
 
-export async function clearGeneralConversationAction(sessionId: string): Promise<ThreadActionResult> {
-    return threadAction(() => clearGeneralConversation(sessionId), 'generalNotClearable')
+export async function resetGeneralAction(sessionId: string): Promise<ThreadActionResult> {
+    return threadAction(() => resetGeneral(sessionId), 'generalNotResettable')
+}
+
+// Null when the machine cannot count: the reset dialog then says what goes without a number.
+export async function generalMessageCountAction(sessionId: string): Promise<number | null> {
+    return generalMessageCount(sessionId)
 }
 
 export async function renameSessionAction(sessionId: string, title: string): Promise<boolean> {
@@ -117,6 +135,15 @@ export async function cancelSessionRunsAction(sessionId: string): Promise<boolea
 export async function deleteConversationMessageAction(sessionId: string, messageId: string): Promise<{ ok: true; deletedIds: string[] } | ActionFailure> {
     try {
         return { ok: true, deletedIds: await deleteConversationMessage(sessionId, messageId) }
+    } catch (err) {
+        if (err instanceof ApiError && err.code) return failure(err.code)
+        return failureOf(err)
+    }
+}
+
+export async function forkConversationMessageAction(sessionId: string, messageId: string): Promise<({ ok: true } & ForkedThread) | ActionFailure> {
+    try {
+        return { ok: true, ...(await forkConversationMessage(sessionId, messageId)) }
     } catch (err) {
         if (err instanceof ApiError && err.code) return failure(err.code)
         return failureOf(err)

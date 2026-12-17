@@ -5,6 +5,7 @@ import { readBoxDefault, writeBoxDefault } from '../connections/default.js'
 import { findConnection, listConnections } from '../connections/registry.js'
 import { isConnected } from '../connections/loader.js'
 import { resolveConnection, servesModel } from '../connections/resolve.js'
+import { rerunCatalog } from './rerun-upstream.js'
 import type { LoadedConnection } from '../connections/types.js'
 import { logger } from '../lib/logger.js'
 import type { ModelOverride } from './providers.js'
@@ -67,6 +68,9 @@ function pick(connection: LoadedConnection, model: string): RunModel {
 export async function boxDefaultModel(): Promise<RunModel> {
     const configured = await readBoxDefault()
     const direct = await findConnection(configured?.connectionId)
+    // A default on a model of the organization's catalogue is only known once the hub has named it,
+    // which a box that just started has not asked yet.
+    if (configured && direct?.id === RERUN_CONNECTION_ID && !servesModel(direct, configured.model)) await rerunCatalog()
     if (configured && isUsable(direct, configured.model)) return pick(direct!, configured.model)
     // The owner's connection is fine, only its model is refused: walking the ladder would start on
     // the keyless Rerun connection and move the bill.
@@ -111,6 +115,8 @@ export async function resolveRunModel(agent: LoadedAgent, override?: ModelOverri
 // Falling back to the agent's own pair when nothing is usable is deliberate: a box with no
 // credentials at all keeps failing exactly as it does today rather than on a surprise substitute.
 export async function resolveAutomationModel(agent: LoadedAgent, requested?: ModelOverride): Promise<ModelOverride> {
+    // A model of the organization's catalogue is served once the hub has named it: read before judging.
+    await rerunCatalog()
     const asked = requested?.model ? await resolveRunModel(agent, requested) : null
     if (asked && isUsable(asked.connection, asked.model)) return toOverride(asked)
     if (isUsable(agent.resolved.connection, agent.resolved.model)) return toOverride(agent.resolved)
@@ -122,12 +128,19 @@ export function toOverride(run: RunModel): ModelOverride {
     return { connectionId: run.connection?.id, provider: run.provider, model: run.model }
 }
 
+// An effort picked for one model and carried to another (a backup, a fallback): `runEffort` brings it
+// down to what that model takes, except on a custom endpoint, whose server nobody vouches reads the
+// field and a strict one answers 400. There the run takes the agent's own effort for it, or none.
+export function withCarriedEffort(override: ModelOverride, effort: ReasoningEffort | null | undefined): ModelOverride {
+    return override.provider === 'custom' ? override : { ...override, effort }
+}
+
 type Automation = { slug: string; connectionId: string | null; model: string | null; effort?: ReasoningEffort | null }
 
 // What a schedule or a trigger runs under. `warn` rather than `info` on the fallback: a connection
 // swapped without anyone asking changes both the bill and the quality of the answer. An effort of its
-// own rides along, and `runEffort` brings it down to the model the run really lands on; without one,
-// the run takes the agent's.
+// own rides along, and `runEffort` brings it down to the model the run really lands on (on a fallback,
+// see `withCarriedEffort`); without one, the run takes the agent's.
 export async function automationModel(agent: LoadedAgent, automation: Automation, source: 'schedule' | 'trigger' | 'checkin'): Promise<ModelOverride> {
     const requested = automation.model ? { connectionId: automation.connectionId ?? undefined, model: automation.model } : undefined
     const resolved = await resolveAutomationModel(agent, requested)
@@ -135,5 +148,6 @@ export async function automationModel(agent: LoadedAgent, automation: Automation
     const using = `${resolved.connectionId ?? 'none'}:${resolved.model}`
     const fields = { agent: agent.id, source, slug: automation.slug, requested: asked, using }
     if (asked !== using) logger.warn(fields, 'connection unavailable, falling back')
-    return automation.effort ? { ...resolved, effort: automation.effort } : resolved
+    if (!automation.effort) return resolved
+    return asked === using ? { ...resolved, effort: automation.effort } : withCarriedEffort(resolved, automation.effort)
 }

@@ -3,37 +3,52 @@
 // of the copy, and it has no business being assembled at the call site.
 import * as React from 'react'
 import {
+    AgencyWhiteLabel,
     AgentIdle,
     AgentRecommendations,
     ArchiveExpiring,
     AutomateAgent,
-    CreatorPitch,
+    CardAbandoned,
+    ConnectAi,
+    ConnectTool,
+    MoreTime,
     OnboardingResume,
+    PauseResuming,
+    ReferralInvite,
     PaymentFailed,
     RenewalReminder,
-    SandboxIdle,
     SubscriptionEnding,
+    SwitchToYearly,
     TeamInvite,
     TrialEnded,
     TrialEnding,
     TrialFinalNotice,
     TrialStarted,
+    TrustpilotInvite,
+    UsageDrop,
+    UsageReview,
+    WorkspacePaused,
+    founderNote,
     renderEmail,
+    type AgencyWhiteLabelVariant,
+    type OnboardingResumeStep,
     type RecommendedTemplate,
     type TrialEndedReason,
     type TrialSummary,
+    type UsageHighlight,
 } from '@rerun/emails'
-import { RERUN_BRAND, type Brand } from '@rerun/contracts'
+import { RERUN_BRAND, TRIAL_DAYS, type Brand } from '@rerun/contracts'
 import { emailTranslator, type EmailTranslator } from '@rerun/emails/i18n'
 import type { Locale } from '@rerun/i18n'
 import { brandAppUrl } from '@/lib/brand/urls'
-import { MARKETING_FROM, TRANSACTIONAL_FROM, getResendClient, redirectDelivery, type SendEmailResult } from '@/lib/email/client'
+import { MARKETING_FROM, REPLY_TO, TRANSACTIONAL_FROM, getResendClient, redirectDelivery, type SendEmailResult } from '@/lib/email/client'
+import { FOUNDER_SENDER } from '@rerun/cloud/senders'
 import { emailSender } from '@/lib/email/sender'
 import { failureMarker, sendThrottled } from '@/lib/email/throttle'
 import { listUnsubscribeHeaders } from '@/lib/email/unsubscribeToken'
 import { LIFECYCLE_SEQUENCES, type LifecycleSequenceKey } from '@/ee/lib/lifecycle/sequences'
 
-export type { RecommendedTemplate, TrialEndedReason, TrialSummary }
+export type { RecommendedTemplate, TrialEndedReason, TrialSummary, UsageHighlight }
 
 // `unsubscribeUrl` is null for the mandatory end-of-access notices. They travel without a
 // List-Unsubscribe header rather than offering an opt-out the sweeper then ignores. Without a locale
@@ -82,7 +97,27 @@ async function deliver(recipient: Recipient, key: LifecycleSequenceKey, subject:
     return { ok: true, id: data?.id ?? null }
 }
 
-export function sendOnboardingResumeEmail(recipient: Recipient, input: { firstName: string | null; resumeUrl: string }): Promise<SendEmailResult> {
+// The founder's note: plain text from a person, the answer going to the help inbox. Not sent where no
+// founder writes (a self-hosted install) nor under an organization's brand.
+export async function sendFounderNoteEmail(recipient: Recipient, input: { firstName: string | null; videoUrl: string }): Promise<SendEmailResult> {
+    const resend = getResendClient()
+    if (!resend) return { ok: true, id: null, skipped: true }
+    if (!FOUNDER_SENDER || !recipient.unsubscribeUrl) return { ok: false, error: 'no founder sender' }
+    const brand = recipient.brand ?? RERUN_BRAND
+    const { subject, text } = founderNote({ ...input, unsubscribeUrl: recipient.unsubscribeUrl, locale: recipient.locale, brand })
+    const name = FOUNDER_SENDER.names[recipient.locale ?? 'en'] ?? FOUNDER_SENDER.names.en
+    const delivery = redirectDelivery(recipient.to, subject)
+    const { data, error } = await sendThrottled(() =>
+        resend.emails.send({ from: `${name} <${FOUNDER_SENDER!.address}>`, replyTo: REPLY_TO, to: delivery.to, subject: delivery.subject, text, headers: listUnsubscribeHeaders(recipient.unsubscribeUrl!) }),
+    )
+    if (error) {
+        console.error('[email] failed to send founder_note email', error)
+        return { ok: false, error: failureMarker(error) }
+    }
+    return { ok: true, id: data?.id ?? null }
+}
+
+export function sendOnboardingResumeEmail(recipient: Recipient, input: { firstName: string | null; step?: OnboardingResumeStep; resumeUrl: string; videoUrl?: string }): Promise<SendEmailResult> {
     return deliver(recipient, 'onboarding_resume', translatorFor(recipient)('subjects.onboardingResume'), React.createElement(OnboardingResume, { ...input, ...frameOf(recipient) }))
 }
 
@@ -99,15 +134,15 @@ export function sendAgentIdleEmail(recipient: Recipient, input: { agentName: str
     return deliver(recipient, 'agent_idle', translatorFor(recipient)('subjects.agentIdle', { agentName: input.agentName }), React.createElement(AgentIdle, { ...input, ...frameOf(recipient) }))
 }
 
-export function sendTeamInviteEmail(recipient: Recipient, input: { workspaceName: string; agentName: string; inviteUrl: string; boardUrl?: string }): Promise<SendEmailResult> {
+export function sendTeamInviteEmail(recipient: Recipient, input: { workspaceName: string; agentName: string; inviteUrl: string; dayOnUs: boolean; boardUrl?: string }): Promise<SendEmailResult> {
     return deliver(recipient, 'team_invite', translatorFor(recipient)('subjects.teamInvite', { workspaceName: input.workspaceName }), React.createElement(TeamInvite, { ...input, ...frameOf(recipient) }))
 }
 
 export function sendAutomateAgentEmail(
     recipient: Recipient,
-    input: { agentName: string; manualRuns: number; periodLabel: string; lastResult?: string; scheduleUrl: string; boardUrl?: string },
+    input: { agentName: string; scheduleUrl: string; boardUrl?: string },
 ): Promise<SendEmailResult> {
-    const subject = translatorFor(recipient)('subjects.automateAgent', { agentName: input.agentName, manualRuns: input.manualRuns })
+    const subject = translatorFor(recipient)('subjects.automateAgent')
     return deliver(recipient, 'automate_agent', subject, React.createElement(AutomateAgent, { ...input, ...frameOf(recipient) }))
 }
 
@@ -115,18 +150,42 @@ export function sendTrialStartedEmail(recipient: Recipient, input: { workspaceNa
     return deliver(recipient, 'trial_started', translatorFor(recipient)('subjects.trialStarted', { trialDays: input.trialDays }), React.createElement(TrialStarted, { ...input, ...frameOf(recipient) }))
 }
 
-export function sendTrialEndingEmail(recipient: Recipient, input: { workspaceName: string | null; trialEndsLabel: string; daysLeft: number; keptUntilLabel: string; billingUrl: string; boardUrl?: string }): Promise<SendEmailResult> {
+export function sendConnectAiEmail(recipient: Recipient, input: { agentName: string; connectUrl: string; dayOnUs: boolean; boardUrl?: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'connect_ai', translatorFor(recipient)('subjects.connectAi'), React.createElement(ConnectAi, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendCardAbandonedEmail(recipient: Recipient, input: { variant: 'reminder' | 'cardless'; actionUrl: string }): Promise<SendEmailResult> {
+    const key = input.variant === 'reminder' ? 'card_abandoned_1h' : 'card_abandoned_24h'
+    const subject = input.variant === 'reminder' ? translatorFor(recipient)('subjects.cardAbandonedReminder') : translatorFor(recipient)('subjects.cardAbandonedCardless', { days: TRIAL_DAYS })
+    return deliver(recipient, key, subject, React.createElement(CardAbandoned, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendMoreTimeEmail(recipient: Recipient, input: { light: boolean; agentName: string; days: number; claimUrl: string; boardUrl?: string }): Promise<SendEmailResult> {
+    const subject = translatorFor(recipient)(input.light ? 'subjects.moreTimeLight' : 'subjects.moreTime', { count: input.days })
+    return deliver(recipient, 'more_time', subject, React.createElement(MoreTime, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendConnectToolEmail(recipient: Recipient, input: { agentName: string; toolName?: string; connectUrl: string; videoUrl?: string; dayOnUs: boolean; boardUrl?: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'connect_tool', input.toolName ? translatorFor(recipient)('subjects.connectTool', { tool: input.toolName }) : translatorFor(recipient)('subjects.connectToolAny'), React.createElement(ConnectTool, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendWorkspacePausedEmail(recipient: Recipient, input: { workspaceName: string | null; pausedLabel: string; keptUntilLabel: string; billingUrl: string; boardUrl?: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'workspace_paused', translatorFor(recipient)('subjects.workspacePaused', { keptUntil: input.keptUntilLabel }), React.createElement(WorkspacePaused, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendTrialEndingEmail(
+    recipient: Recipient,
+    input: { workspaceName: string | null; trialEndsLabel: string; daysLeft: number; keptUntilLabel: string; billingUrl: string; hasCard: boolean; chargeLabel: string; amountLabel?: string; boardUrl?: string },
+): Promise<SendEmailResult> {
     const subject = translatorFor(recipient)('subjects.trialEnding', { daysLeft: input.daysLeft })
     return deliver(recipient, 'trial_ending_3d', subject, React.createElement(TrialEnding, { ...input, ...frameOf(recipient) }))
 }
 
 export function sendTrialFinalNoticeEmail(
     recipient: Recipient,
-    input: { hasCard: boolean; workspaceName: string | null; trialEndsLabel: string; pausedLabel: string; keptUntilLabel: string; billingUrl: string; boardUrl?: string },
+    input: { workspaceName: string | null; trialEndsLabel: string; pausedLabel: string; keptUntilLabel: string; billingUrl: string; boardUrl?: string },
 ): Promise<SendEmailResult> {
-    const t = translatorFor(recipient)
-    const subject = input.hasCard ? t('subjects.trialFinalNoticeCard') : t('subjects.trialFinalNoticeNoCard')
-    return deliver(recipient, 'trial_ending_2h', subject, React.createElement(TrialFinalNotice, { ...input, ...frameOf(recipient) }))
+    return deliver(recipient, 'trial_ending_2h', translatorFor(recipient)('subjects.trialFinalNoticeNoCard'), React.createElement(TrialFinalNotice, { ...input, ...frameOf(recipient) }))
 }
 
 export function sendTrialEndedEmail(
@@ -161,14 +220,10 @@ export function sendSubscriptionEndingEmail(
 
 export function sendArchiveExpiringEmail(
     recipient: Recipient,
-    input: { workspaceName: string | null; pausedLabel: string; deletionLabel: string; agentCount: number; billingUrl: string; sandbox?: boolean; boardUrl?: string },
+    input: { workspaceName: string | null; pausedLabel: string; deletionLabel: string; agentCount: number; billingUrl: string; boardUrl?: string },
 ): Promise<SendEmailResult> {
-    const subject = translatorFor(recipient)('subjects.archiveExpiring', { kind: input.sandbox ? 'sandbox' : 'workspace', date: input.deletionLabel })
+    const subject = translatorFor(recipient)('subjects.archiveExpiring', { date: input.deletionLabel })
     return deliver(recipient, 'workspace_archive_expiring', subject, React.createElement(ArchiveExpiring, { ...input, ...frameOf(recipient) }))
-}
-
-export function sendSandboxIdleEmail(recipient: Recipient, input: { lastActiveLabel: string; archiveLabel: string; agentCount: number; sandboxUrl: string; boardUrl?: string }): Promise<SendEmailResult> {
-    return deliver(recipient, 'sandbox_idle_warning', translatorFor(recipient)('subjects.sandboxIdle', { date: input.archiveLabel }), React.createElement(SandboxIdle, { ...input, ...frameOf(recipient) }))
 }
 
 export function sendRenewalReminderEmail(
@@ -179,6 +234,46 @@ export function sendRenewalReminderEmail(
     return deliver(recipient, 'renewal_reminder_7d', subject, React.createElement(RenewalReminder, { ...input, ...frameOf(recipient) }))
 }
 
-export function sendCreatorPitchEmail(recipient: Recipient, input: { firstName: string | null; agentName: string | null; creatorUrl: string }): Promise<SendEmailResult> {
-    return deliver(recipient, 'creator_pitch', translatorFor(recipient)('subjects.creatorPitch'), React.createElement(CreatorPitch, { ...input, ...frameOf(recipient) }))
+
+export function sendPauseResumingEmail(
+    recipient: Recipient,
+    input: { workspaceName: string | null; backLabel: string; daysLeft: number; amountLabel?: string; billingUrl: string; boardUrl?: string },
+): Promise<SendEmailResult> {
+    const subject = translatorFor(recipient)('subjects.pauseResuming', { daysLeft: Math.max(input.daysLeft, 1), date: input.backLabel })
+    return deliver(recipient, 'pause_resuming_3d', subject, React.createElement(PauseResuming, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendSwitchToYearlyEmail(recipient: Recipient, input: { firstName: string | null; percent: number; activeDays: number; billingUrl: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'switch_to_yearly', translatorFor(recipient)('subjects.switchToYearly', { percent: input.percent }), React.createElement(SwitchToYearly, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendReferralInviteEmail(recipient: Recipient, input: { firstName: string | null; link: string; cap: number; referralsUrl: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'referral_invite', translatorFor(recipient)('subjects.referralInvite'), React.createElement(ReferralInvite, { ...input, ...frameOf(recipient) }))
+}
+
+// One email for the four quarters, so the rung it was sent for travels with it.
+export function sendUsageReviewEmail(
+    recipient: Recipient,
+    key: LifecycleSequenceKey,
+    input: { firstName: string | null; months: number; runs?: number; coworkers?: number; highlight?: UsageHighlight; actionUrl: string; referral?: { link: string; cap: number }; boardUrl?: string },
+): Promise<SendEmailResult> {
+    return deliver(recipient, key, translatorFor(recipient)('subjects.usageReview', { months: input.months }), React.createElement(UsageReview, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendUsageDropEmail(recipient: Recipient, input: { firstName: string | null; runs?: number; idea?: { title: string; line: string; url: string } }): Promise<SendEmailResult> {
+    return deliver(recipient, 'usage_drop', translatorFor(recipient)('subjects.usageDrop'), React.createElement(UsageDrop, { ...input, ...frameOf(recipient) }))
+}
+
+const AGENCY_KEYS: Record<AgencyWhiteLabelVariant, LifecycleSequenceKey> = { intro: 'agency_white_label', cancelled: 'agency_cancelled' }
+const AGENCY_SUBJECTS = { intro: 'subjects.agencyWhiteLabelIntro', cancelled: 'subjects.agencyWhiteLabelCancelled' } as const
+
+export function sendAgencyWhiteLabelEmail(
+    recipient: Recipient,
+    input: { variant: AgencyWhiteLabelVariant; firstName: string | null; videoUrl: string; thumbnailUrl: string; whiteLabelUrl: string; callUrl: string },
+): Promise<SendEmailResult> {
+    return deliver(recipient, AGENCY_KEYS[input.variant], translatorFor(recipient)(AGENCY_SUBJECTS[input.variant]), React.createElement(AgencyWhiteLabel, { ...input, ...frameOf(recipient) }))
+}
+
+export function sendTrustpilotInviteEmail(recipient: Recipient, input: { firstName: string | null; reviewUrl: string }): Promise<SendEmailResult> {
+    return deliver(recipient, 'trustpilot_invite', translatorFor(recipient)('subjects.trustpilotInvite'), React.createElement(TrustpilotInvite, { ...input, ...frameOf(recipient) }))
 }

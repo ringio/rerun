@@ -1,12 +1,13 @@
+import { isRecord } from '@rerun/contracts'
+
 export type SignupMethod = 'google' | 'apple' | 'email' | 'phone'
 
 // Holds the SignupMethod of an account about to be born, until the app sees it born and emits
 // `account_created`. Shared across the subdomains, so whoever clears it server-side needs the domain.
 export const SIGNUP_INTENT_COOKIE = 'rr_signup_intent'
 
-export function sharedCookieDomain(hostname: string): string | undefined {
-    return hostname.endsWith('rerun.build') ? '.rerun.build' : undefined
-}
+export { sharedCookieDomain } from '@rerun/contracts'
+
 // Where the account form was shown. Every account is born on the sign-in page since 17/11/2026: the
 // other surfaces (`welcome_wall`, `foreman_intake`, `signin_dialog`, `ready_made_arrival`) only remain
 // in the events sent before.
@@ -28,19 +29,23 @@ export type ExpertProps = {
     expert_slug: string
 }
 
-// One PostHog person per expert, shared by the admin app and the landing claim flow: the invite
-// address is the stable key across both. Reads of `email` must happen before a claim can rewrite it.
+// One PostHog person per expert, shared by the admin app and the landing (application, unsubscribe):
+// the application address is the stable key across both.
 export function expertDistinctId(expert: { id: string; email?: string | null }): string {
     return expert.email?.trim().toLowerCase() || `expert:${expert.id}`
 }
 
-// A phone number typed to sign in, the one the wall asks of an account that already exists, or the
-// one an account moves to from its settings.
-export type PhoneVerificationContext = 'sign_in' | 'wall' | 'settings'
+// A phone number typed to sign in, the one the prompt asks a trial owner for after their first
+// coworker, or the one an account moves to from its settings.
+export type PhoneVerificationContext = 'sign_in' | 'prompt' | 'settings'
 export type CaptchaProvider = 'turnstile' | 'hcaptcha'
 export type PhoneDeliveryStatus = 'sent' | 'delivered' | 'undelivered' | 'failed' | 'verified'
 
 export type OnboardingArrival = 'template' | 'share' | 'prompt' | 'none'
+
+// How a coworker came to be: a template installed, built from nothing (a prompt, a suggestion, the
+// Chief of Staff), a copy of another one, or a share link.
+export type CoworkerOrigin = 'template' | 'blank' | 'duplicate' | 'share'
 
 export type AgentRunProps = {
     agent_id: string
@@ -52,10 +57,67 @@ export type AgentRunProps = {
     cost_micros?: number
 }
 
-export type Attribution = {
-    referrer_domain?: string
-    utm_source?: string
-    utm_campaign?: string
+// The click ids are the ones the ad networks append (Meta, Google, X, LinkedIn): without them two ads
+// of the same campaign cannot be told apart.
+export const ATTRIBUTION_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'fbclid', 'gclid', 'twclid', 'li_fat_id', 'referrer_domain'] as const
+export type AttributionKey = (typeof ATTRIBUTION_KEYS)[number]
+export type Attribution = Partial<Record<AttributionKey, string>>
+
+// The visit a person first came on, never rewritten, and the last one a campaign or an ad brought
+// them on, which is the first one until another comes.
+export type AttributionTouches = { first: Attribution; last: Attribution }
+
+export const ATTRIBUTION_COOKIE = 'rr_attribution'
+export const LAST_ATTRIBUTION_COOKIE = 'rr_last_attribution'
+
+// Every key at this length, once the JSON is URL-encoded, stays under the 4 KB of a cookie, and under
+// the 500 characters Stripe takes per metadata value. A real click id is under 200.
+const ATTRIBUTION_VALUE_MAX = 255
+
+// A control character (NUL) or half of an emoji makes `jsonb` refuse the whole row, and the workspace
+// would never be born: both are dropped, and the cut never splits a character in two.
+function cleanAttributionValue(value: string): string {
+    let cleaned = ''
+    for (const char of value.trim()) {
+        const code = char.codePointAt(0) ?? 0
+        if (code < 0x20 || code === 0x7f || (code >= 0xd800 && code <= 0xdfff)) continue
+        if (cleaned.length + char.length > ATTRIBUTION_VALUE_MAX) break
+        cleaned += char
+    }
+    return cleaned.trim()
+}
+
+export function toAttribution(value: unknown): Attribution {
+    if (!isRecord(value)) return {}
+    const attribution: Attribution = {}
+    for (const key of ATTRIBUTION_KEYS) {
+        const field = value[key]
+        const cleaned = typeof field === 'string' ? cleanAttributionValue(field) : ''
+        if (cleaned) attribution[key] = cleaned
+    }
+    return attribution
+}
+
+// Read on both sides: the browser for the events, the server when the workspace is born.
+export function parseAttribution(raw: string | null | undefined): Attribution {
+    if (!raw) return {}
+    try {
+        return toAttribution(JSON.parse(raw))
+    } catch {
+        return {}
+    }
+}
+
+// `last` is the first touch until a campaign brings the person back. Null when nothing is known.
+export function attributionTouches(first: Attribution, last: Attribution): AttributionTouches | null {
+    if (Object.keys(first).length === 0 && Object.keys(last).length === 0) return null
+    return { first, last: Object.keys(last).length > 0 ? last : first }
+}
+
+export type PrefixedAttribution<P extends string> = { [K in AttributionKey as `${P}${K}`]?: string }
+
+export function prefixedAttribution<P extends string>(prefix: P, attribution: Attribution): PrefixedAttribution<P> {
+    return Object.fromEntries(Object.entries(attribution).map(([key, value]) => [`${prefix}${key}`, value])) as PrefixedAttribution<P>
 }
 
 // The shared payload of every server-side Stripe lifecycle event, so any of them can be joined
@@ -75,25 +137,14 @@ export type SubscriptionLifecycleProps = {
     trial_end?: string
 }
 
-// Le bras tiré pour chaque dimension du test A/B de la landing. Le sac reste ouvert parce qu'il suit
-// `EXPERIMENT_VALUES` : le typer clé par clé obligerait ce fichier à connaître le catalogue des
-// tests en cours, qui change à chaque expérience.
+// The arm drawn for each dimension of the landing A/B test. The bag stays open because it follows
+// `EXPERIMENT_VALUES`: typing it key by key would force this file to know the catalogue of running
+// tests, which changes with every experiment.
 export type ExperimentExposure = Record<string, string>
 
-// `composer` et `video` sont des appels à l'action à part entière : la bande visuelle et le champ de
-// saisie remplacent les deux boutons plutôt que de s'y ajouter. Sur mobile le hero n'a pas de
-// composer, ce sont les deux boutons (`start_trial`, `explore_library`) qui le remplacent.
-export type HeroCta =
-    | 'start_trial'
-    | 'explore_library'
-    | 'mockup'
-    | 'video'
-    | 'composer'
-
 export type AppDownloadPlatform = 'mac' | 'windows' | 'linux' | 'ios' | 'android'
-// Where the link sits: the top bar, a hero, a section's own button, the tiles of the download section
-// or of the /download page, the devices named under the workspace picture.
-export type AppDownloadPlacement = 'nav' | 'hero' | 'section' | 'tiles' | 'devices' | 'download_page'
+// Where the link sits: the web app's own dialog, or the install banner on a phone's browser.
+type AppDownloadPlacement = 'web_app' | 'install_banner'
 
 // A paying customer, or a trial whose end charges a card.
 export type CancelFlowPhase = 'paid' | 'trial'
@@ -101,17 +152,20 @@ export type CancelFlowPhase = 'paid' | 'trial'
 // `oauth` is a sign-in the app ran (Claude's "Get token", Codex's device code), `token` a Claude
 // setup-token pasted by hand, `api_key` any provider billed per token.
 export type AiConnectionMethod = 'oauth' | 'token' | 'api_key'
-// The AI providers panel, the sign-in again of a connection the provider turned away, or the offer
-// made over the first install.
-export type AiConnectionSurface = 'add_provider' | 'reconnect' | 'subscription_offer'
+// The AI providers panel, or the sign-in again of a connection the provider turned away.
+export type AiConnectionSurface = 'add_provider' | 'reconnect'
 // `rejected` is the engine or the hub refusing the credential; the others fail in the browser,
 // before anything is saved.
 export type AiConnectionFailureReason = 'rejected' | 'invalid_token' | 'oauth_exchange_failed' | 'code_expired' | 'device_auth_failed' | 'start_failed'
 
 export type AiConnectionProps = { provider: string; method: AiConnectionMethod; surface: AiConnectionSurface }
 
+// `workspaces`: how many client workspaces the end of the trial bills.
+export type WhiteLabelTrialProps = { organization_id: string; subscription_id: string; workspaces: number }
+
 export interface AnalyticsEventMap {
-    account_created: { method: SignupMethod } & Attribution
+    // The first touch rides every event as `ft_*`; this one adds the last.
+    account_created: { method: SignupMethod } & PrefixedAttribution<'last_'>
     // The card form opening. The lifecycle events below come from the webhook, so this is the only
     // place an abandoned checkout leaves a trace. A trial started without a card never opens it,
     // and is not counted here.
@@ -119,12 +173,32 @@ export interface AnalyticsEventMap {
     paywall_viewed: { trigger: string; addon_shown?: string; variant?: string }
     // `origin` is where the trial was started: the app's are all cardless, whatever the test's arm.
     trial_started: SubscriptionLifecycleProps & { trial_type: TrialType; origin?: 'web' | 'ios' | 'android' }
+    // The trial turning into the plan, before its first charge: read as a funnel into `trial_converted`
+    // or `trial_payment_failed`. The counts are what the trial ran, taken before the coworkers its cap
+    // switched off come back on, to see whether trials convert from the fourth coworker (RER-1054).
+    // Absent when they could not be read.
+    trial_ended: SubscriptionLifecycleProps & { active_coworkers?: number; switched_off_coworkers?: number }
     trial_converted: SubscriptionLifecycleProps
     trial_payment_failed: SubscriptionLifecycleProps & { invoice_id: string; amount_due: number }
     // A trial ended the second it began, because the card had already spent one elsewhere. Not a
     // fraud verdict: one person with one card and two workspaces lands here too, and is simply
     // billed from day one. The card fingerprint stays out of it, PostHog has no business holding it.
     trial_skipped_card_reused: SubscriptionLifecycleProps
+    // The free trial of the white label (RER-1149), told apart from a workspace plan's: an organization
+    // opened on it, paid its first invoice, cancelled before its end, or had its first invoice refused.
+    white_label_trial_started: WhiteLabelTrialProps
+    white_label_trial_converted: WhiteLabelTrialProps
+    white_label_trial_canceled: WhiteLabelTrialProps
+    white_label_trial_failed: WhiteLabelTrialProps
+    // The way to it, from the landing to Stripe (RER-1272): the landing's click is a `cta_clicked` with
+    // `cta_id` `white_label_start`, plus this one on the price card, the only one that carries the count
+    // of workspaces picked. `created` on the form is an account born on the way to it.
+    white_label_cta_clicked: { placement: 'pricing'; workspaces: number; locale: string }
+    white_label_start_viewed: { account: 'signed_in' | 'created' }
+    white_label_start_submitted: { workspaces: number; trial: boolean; logo: boolean; color: 'default' | 'picked' | 'none' }
+    // A Checkout of the white label that expired unpaid. `organization_id` is an ended organization
+    // renewing; without it, an agency that never opened one.
+    white_label_checkout_abandoned: { checkout_session_id: string; workspaces: number; organization_id?: string }
     // A subscription that opens directly on `active`, without a trial. The trial path emits
     // `trial_started` then `trial_converted` instead.
     subscription_started: SubscriptionLifecycleProps
@@ -168,13 +242,11 @@ export interface AnalyticsEventMap {
     captcha_puzzle_solved: Record<string, never>
     // `code` is the one typed in the form, `link` the button of the same email.
     email_verification_completed: { via: 'code' | 'link'; delay_seconds?: number }
-    // The wall a new account meets once it exists, whichever door it was born through. Viewed is not
-    // sent: the gap between the two is the accounts that stop at the phone number.
-    phone_wall_viewed: Record<string, never>
-    // "Skip for now" on the wall: the account enters without a number, the checklist asks again.
-    phone_wall_skipped: Record<string, never>
-    // A number given on the wall, kept as typed without a code.
-    phone_wall_submitted: { country: string }
+    // The number asked once in the app, right after the first coworker of a trial. Viewed and
+    // dismissed here, its code sent and verified under `phone_verification_*` with context `prompt`.
+    // `ab_phone_copy` is the arm of the test on the prompt's sentence (`results` | `unblock`).
+    phone_prompt_viewed: { ab_phone_copy: 'results' | 'unblock' }
+    phone_prompt_dismissed: { ab_phone_copy: 'results' | 'unblock' }
     phone_verification_sent: { channel: 'sms' | 'whatsapp'; context: PhoneVerificationContext }
     phone_verification_completed: { channel: 'sms' | 'whatsapp'; context: PhoneVerificationContext }
     // A "Send by…" that sent nothing: `reason` is the server's refusal, or `captcha_timeout`,
@@ -188,19 +260,13 @@ export interface AnalyticsEventMap {
     signup_abandoned: { last_step: SignupStep; seconds_spent: number; surface?: SignupSurface; trigger: SignupAbandonTrigger }
 
     expert_application_submitted: ExpertProps & { expert_type: string }
-    expert_invite_sent: ExpertProps & { email_id?: string }
-    expert_profile_published: ExpertProps
     expert_invite_declined: ExpertProps
 
-    creator_application_accepted: ExpertProps & { email_id?: string }
+    creator_application_accepted: ExpertProps
     creator_application_rejected: ExpertProps
-    creator_sandbox_claimed: ExpertProps
-    creator_terms_accepted: ExpertProps
 
     template_link_opened: { slug: string; has_space: boolean }
     template_import_completed: { slug: string; imported: number; failed: number }
-    template_purchase_started: { slug: string; price_kind: string; amount_cents: number }
-    template_purchase_completed: { slug: string }
 
     // Sending an agent to someone by link. `carries_*` is what will say, in a month, whether the
     // safe defaults held or whether everybody turns everything on.
@@ -220,21 +286,27 @@ export interface AnalyticsEventMap {
     // `via` is only on the plan step, which closes four ways: the plan card confirmed, a template
     // picked on its own card, coworkers hired off the starter pack, or the one coworker they
     // described instead of picking. `skipped` on the welcome page's site and team steps, `view` on its
-    // step that picks the board or the classic view.
-    onboarding_step_completed: { step: string; via?: 'plan_card' | 'template' | 'starter_pack' | 'custom'; skipped?: boolean; view?: 'board' | 'simple' }
+    // step that picks the board or the classic view. `answer` is what the step was answered with (RER-1313):
+    // the line of work picked or typed on `industry`, the role on the app's `role`; `industry` the bucket
+    // that answer was filed under; `invites` the invitations sent on `team`.
+    onboarding_step_completed: { step: string; via?: 'plan_card' | 'template' | 'starter_pack' | 'custom'; skipped?: boolean; view?: 'board' | 'simple'; answer?: string; industry?: string; invites?: number }
     // The welcome page handed over to the Chief of Staff. `engine` is false when they went in while
     // their machine had not answered yet.
     onboarding_completed: { engine: boolean }
     // The chips under a freshly built team: 'open_chat', 'billing', or the label of a request sent to the foreman.
     onboarding_next_step_clicked: { step: string }
     // The board's getting-started checklist. `completed` is server-side, the moment the thing exists;
-    // `clicked` is the step handed to the Foreman. Kept apart from `onboarding_step_*`, the funnel's.
+    // `clicked` is the step handed to the Foreman, `skipped` one passed by someone who works alone,
+    // never reported as completed. Kept apart from `onboarding_step_*`, the funnel's.
     getting_started_step_completed: { step: string }
     getting_started_step_clicked: { step: string }
+    getting_started_step_skipped: { step: string }
     // The 3D board or the Simple view, picked by hand in the workspace menu.
     workspace_view_switched: { view: 'board' | 'simple' }
     // Days added to a running trial, and what earned them.
-    trial_extended: { days: number; source: 'getting_started' }
+    trial_extended: { days: number; source: 'getting_started' | 'more_time'; step?: 'ai_provider' | 'work_tool' | 'invite' }
+    // The logos ticked under the line of work: how many, and whether they changed the guess of the sector.
+    onboarding_tools_answered: { count: number; changed: boolean }
     // The welcome card's submit. `industry` is where the card ended: picked by hand, or decided from
     // their site while they answered.
     onboarding_website_submitted: { provided: boolean; industry?: string }
@@ -263,6 +335,9 @@ export interface AnalyticsEventMap {
     // returning anything; `failed` counts the agents that could not be created in a build that did.
     onboarding_team_built: { agents: number; failed: number; error: boolean }
     first_agent_created: { template: string }
+    // Every coworker, sent by the hub where its row is created, so each path counts: web, mobile, the
+    // Chief of Staff, the MCP. `first_agent_created` stays for the funnels that read it.
+    coworker_created: { workspace_id: number; origin: CoworkerOrigin }
     agent_run_started: { agent_id: string }
     // A chat run that ended, captured by the hub when the engine reports it, so it counts whether or
     // not a tab was open: the lead's first run is started by the server. Activation is the first of
@@ -277,6 +352,16 @@ export interface AnalyticsEventMap {
     agent_install_skipped: { agent_id: string }
 
     connection_cta_clicked: { source: string }
+    // The pop-in asking a workspace that runs on nothing of its own to connect its plan (RER-1053).
+    // `show` is 1 the first time, 2 the one return; a pick goes out as `connection_cta_clicked` with
+    // `source: 'plan_nudge_<plan>'` (`ios_plan_nudge_<plan>` on the phone), and whether it ended
+    // connected as `ai_connection_connected`.
+    plan_nudge_shown: { show: number; plans: string[] }
+    plan_nudge_later: { show: number }
+    // The desktop app's one-time offer to connect an AI plan it found signed in on this computer
+    // (RER-1281). A pick goes out as `connection_cta_clicked` with `source: 'found_plans_<plan>'`.
+    found_plans_shown: { plans: string[] }
+    found_plans_later: { plans: string[] }
     // A workspace's own AI credential saved, which is what `connection_cta_clicked` cannot say. A
     // `reconnect` is the same connection signed in again, so a first connection is the first of
     // these for a person, or any with another surface.
@@ -292,20 +377,26 @@ export interface AnalyticsEventMap {
     api_key_created: { type: 'read_only' | 'full' | 'custom' }
     agent_import_prepared: { source: string }
 
-    // L'exposition au test, premier pas de tout funnel découpé par bras.
+    // A section of a landing page, once per pageview, the first time half of it (or half of the screen)
+    // shows. `order` is its rank on the page from 1, `page` the path without its locale.
+    section_viewed: { section: string; order: number; page: string }
+    // One stretch of that section on screen ending: scrolled away, tab hidden, page left. A section
+    // seen twice sends two, so its time on screen is the sum over the pageview. `page` is the page it
+    // was seen on: after a client-side navigation the event leaves once the URL already shows the next.
+    section_left: { section: string; page: string; ms_visible: number }
+    // Every call to action of the landing. `cta_id` names the button, `section` where it sits;
+    // `destination` is the link without its query, so neither UTM nor a prompt rides along.
+    cta_clicked: { cta_id: string; section: string | null; page: string; destination: string | null; label: string }
+
+    // Exposure to the test, the first step of every funnel split by arm.
     experiment_viewed: ExperimentExposure
-    // Le prompt est tronqué à la source : c'est du texte libre, et il vaut surtout pour ce qu'il dit
-    // des agents que les gens veulent, pas pour sa longueur exacte. Le reste est ce que le composer a
-    // lu dans ce prompt, ou la suggestion dont il est parti.
-    hero_cta_clicked: { cta: HeroCta; prompt?: string; prompt_length?: number; agent_name?: string; apps_count?: number; scheduled?: boolean; suggestion?: string }
-    // A link of the landing that downloads the desktop app or opens the mobile app's store. `arch` is the
-    // desktop build's; a phone has none.
-    app_download_clicked: { platform: AppDownloadPlatform; arch?: 'arm64' | 'x64'; placement: AppDownloadPlacement }
-    // Émis une fois par visite. Sans lui on ne sait pas distinguer « le champ n'attire personne » de
-    // « le champ attire mais ne convertit pas », deux verdicts opposés sur la même variante.
+    // A link of the web app that opens the mobile app's store. The landing's are a `cta_clicked`.
+    app_download_clicked: { platform: AppDownloadPlatform; placement: AppDownloadPlacement }
+    // Emitted once per visit. Without it, "the field attracts nobody" cannot be told from "the field
+    // attracts but does not convert", two opposite verdicts on the same variant.
     hero_composer_engaged: { via: 'typing' | 'suggestion' }
-    // La preview jouable du workspace sous le hero. `agent` est l'id de tuile du plateau du tour,
-    // stable d'une version à l'autre, pas le nom affiché.
+    // The playable workspace preview under the hero. `agent` is the tour board's tile id, stable
+    // from one version to the next, not the displayed name.
     workspace_preview_agent_opened: { agent: string }
     workspace_preview_hitl_answered: { agent: string; kind: 'question' | 'permission' | 'approval' }
     workspace_preview_cta_clicked: { agent: string }
@@ -314,20 +405,19 @@ export interface AnalyticsEventMap {
     workspace_preview_foreman_asked: { prompt: string }
     workspace_preview_foreman_tab: { tab: 'assistant' | 'routines' }
 
-    // La relance d'un onglet laissé en arrière-plan. `tab_nudge_shown` ne part qu'une fois le titre
-    // effectivement en train d'alterner, jamais au montage : c'est le dénominateur, et l'écart avec
-    // `tab_nudge_returned` est le nombre d'onglets jamais rouverts, que rien d'autre ne sait compter.
+    // The nudge to a tab left in the background. `tab_nudge_shown` only fires once the title is
+    // actually alternating, never on mount: it is the denominator, and the gap with
+    // `tab_nudge_returned` is the number of tabs never reopened, which nothing else can count.
     tab_nudge_shown: { path: string; reduced_motion: boolean }
-    // `away_seconds` se mesure sur l'horloge et pas sur les ticks : les timers d'un onglet caché sont
-    // clampés à la minute au bout de cinq minutes, les compter donnerait n'importe quoi.
+    // `away_seconds` is measured on the clock, not in ticks: timers of a hidden tab are clamped to
+    // one minute after five minutes, so counting them would give nonsense.
     tab_nudge_returned: { away_seconds: number; nudge_index: number; bar_shown: boolean }
-    tab_nudge_cta_clicked: { signed_in: boolean; away_seconds: number }
-    // Le signal négatif : une barre fermée à la main dit autre chose qu'une barre ignorée, donc
-    // l'auto-masquage n'émet rien.
+    // The negative signal: a bar closed by hand says something other than an ignored bar, so
+    // auto-hiding emits nothing.
     tab_nudge_dismissed: { seconds_visible: number }
 
-    // Le panneau d'une template en mode lead magnet, sur un téléphone arrivé droit sur la page. Son
-    // clic part dans `template_cta_clicked` avec `placement: 'lead_magnet'`.
+    // A template's lead magnet panel, on a phone that landed straight on the page. Its click goes
+    // out in `cta_clicked` with `cta_id` `use_template` and `section` `lead_magnet`.
     template_lead_magnet_shown: { slug: string }
     template_lead_magnet_dismissed: { slug: string; seconds_visible: number }
 
@@ -335,7 +425,8 @@ export interface AnalyticsEventMap {
     // workspace trial's, the subscriber's free week. `app_trial_converted` reads the end of that week.
     // `restored_coworkers` and `restore_failures`: a number or profile connected again after a
     // disconnect, given back to the coworkers that held it (RER-734).
-    app_connected: { app: string; allowance: string; reconnect: boolean; restored_coworkers?: number; restore_failures?: number }
+    // `workspace_id` so a connection reads against its workspace, the distinct_id being its owner's.
+    app_connected: { workspace_id: number; app: string; allowance: string; reconnect: boolean; restored_coworkers?: number; restore_failures?: number }
     app_slot_added: { app: string; trial_slot: boolean }
     // A lifetime workspace sent to Checkout for its first slot.
     app_slot_checkout: { app: string; trial: boolean }
@@ -356,6 +447,26 @@ export interface AnalyticsEventMap {
     // how many items or fields went, once per call for as long as the app runs. A hub change a shipped
     // build does not know shows here first.
     api_answer_salvaged: { call: string; dropped: number }
+    // A voice call from the mobile app, once it hangs up: how long it lasted, how many turns the caller
+    // spoke, and the median wait from the end of their sentence to the first sound of the answer, the
+    // latency people feel (null when no answer was heard). `voice`: ElevenLabs or the phone's own.
+    call_ended: { seconds: number; turns: number; median_reply_ms: number | null; voice: 'hub' | 'phone'; foreman: boolean }
 }
 
 export type EventName = keyof AnalyticsEventMap
+
+// The PostHog group every event of a workspace belongs to, keyed by the workspace id.
+export const WORKSPACE_GROUP = 'workspace'
+
+export type OnboardingProfile = { onboarding_sector?: string; onboarding_industry?: string; onboarding_role?: string; onboarding_invites?: number }
+
+// The onboarding's answers as they are set on the person and on the workspace group. A question not
+// answered leaves its key out, so it never clears an answer given before.
+export function onboardingProfile(answers: { sector?: string | null; industry?: string | null; role?: string | null; invites?: number }): OnboardingProfile {
+    const profile: OnboardingProfile = {}
+    if (answers.sector) profile.onboarding_sector = answers.sector
+    if (answers.industry) profile.onboarding_industry = answers.industry
+    if (answers.role) profile.onboarding_role = answers.role
+    if (answers.invites !== undefined) profile.onboarding_invites = answers.invites
+    return profile
+}

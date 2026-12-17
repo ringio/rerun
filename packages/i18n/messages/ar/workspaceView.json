@@ -7,6 +7,7 @@
     "list": {
         "label": "الزملاء",
         "search": "بحث",
+        "templates": "القوالب",
         "empty": "لا يوجد زملاء بعد",
         "newBox": "Box جديد",
         "emptyBox": "لا يوجد زملاء",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "المزيد لـ {name}",
         "newConversation": "محادثة جديدة",
-        "allConversations": "كل المحادثات",
         "card": "بطاقة الزميل",
         "pin": "تثبيت في الأعلى",
-        "unpin": "إلغاء التثبيت"
+        "unpin": "إلغاء التثبيت",
+        "clearError": "مسح الخطأ"
     },
     "chat": {
         "allConversations": "كل المحادثات",
@@ -34,6 +35,12 @@
         "asleep": "نائم",
         "asleepAbout": "نائم · {about}",
         "you": "أنت: {message}"
+    },
+    "state": {
+        "waiting": "دورك",
+        "waitingOn": "دورك · {detail}",
+        "done": "انتهى",
+        "doneWith": "انتهى · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "تابع الآن",
         "started": "تجري المتابعة. لن يكتب إليك إلا إذا كان هناك ما يستحق القول.",
         "empty": "لا متابعات بعد",
+        "clear": "مسح",
+        "clearTitle": "مسح المتابعات الأخيرة؟",
+        "clearDescription": "ستُزال من هذه القائمة، ولن تعرف المتابعات التالية ما أخبرتك به هذه من قبل. تبقى محادثاتها في عام.",
+        "nothingToClear": "لا شيء لمسحه",
+        "clearUnsupported": "حدّث الجهاز لمسح المتابعات",
+        "cleared": "تم مسح المتابعات",
         "reasons": {
             "pulse": "نظرة يومية، لا جديد",
             "promise": "عاد كما وعد، لا جديد",
@@ -70,5 +83,30 @@
         "failed": "لم تكتمل المتابعة",
         "running": "تجري المتابعة",
         "stopped": "أُوقفت المتابعة"
+    },
+    "glance": {
+        "kind": {
+            "question": "سؤال",
+            "approval": "الموافقة",
+            "connector": "تطبيق للربط",
+            "headsUp": "تنبيه",
+            "error": "خطأ",
+            "mention": "إشارة",
+            "done": "انتهى",
+            "waiting": "بانتظارك"
+        },
+        "action": {
+            "approve": "موافقة",
+            "decline": "رفض",
+            "markRead": "تعليم كمقروء"
+        },
+        "openChat": "فتح المحادثة",
+        "working": "يعمل · {detail}",
+        "last": "آخر نشاط · {detail}",
+        "asleep": "نائم",
+        "paused": "متوقف مؤقتًا",
+        "nothing": "لا شيء بانتظارك",
+        "replyTo": "الرد على {name}…",
+        "send": "إرسال"
     }
 }

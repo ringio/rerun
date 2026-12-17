@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type OAuthContext, asksForSignIn, buildAuthorizeUrl, callbackUrl, clientMetadataDocument, createPkce, decodeContext, discoverAuthServer, encodeContext, engineClientSecret, exchangeCode, registerClient, resolveClient } from './mcp-oauth'
+import { type OAuthContext, asksForSignIn, buildAuthorizeUrl, callbackUrl, clientMetadataDocument, decodeContext, discoverAuthServer, encodeContext, engineClientSecret, exchangeCode, registerClient, resolveClient } from './mcp-oauth'
 
 const PUBLIC_ADDRESS = [{ address: '93.184.216.34', family: 4 }]
 const dnsMocks = vi.hoisted(() => ({ lookup: vi.fn() }))
@@ -383,15 +383,6 @@ const CTX: OAuthContext = {
     redirectUri: 'https://app.rerun.build/api/mcp/oauth/callback',
 }
 
-describe('createPkce', () => {
-    it('derives the challenge as the url-safe sha256 of the verifier', async () => {
-        const { createHash } = await import('node:crypto')
-        const { verifier, challenge, state } = createPkce()
-        expect(challenge).toBe(createHash('sha256').update(verifier).digest('base64url'))
-        expect(`${verifier}${state}`).toMatch(/^[A-Za-z0-9_-]+$/)
-    })
-})
-
 describe('buildAuthorizeUrl', () => {
     it('carries the PKCE challenge and the resource, and the scope only when set', () => {
         const meta = { authorizationEndpoint: 'https://linear.app/authorize', tokenEndpoint: CTX.tokenEndpoint }
@@ -420,6 +411,13 @@ describe('registerClient', () => {
     it('returns the registered client', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ client_id: 'c', client_secret: 's' })))
         await expect(registerClient('https://auth/register', CTX.redirectUri)).resolves.toEqual({ clientId: 'c', clientSecret: 's' })
+    })
+
+    it('reads a public client registered with a null secret as one without a secret', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ client_id: 'c', client_secret: null })))
+        const client = await registerClient('https://auth/register', CTX.redirectUri)
+        expect(client).toEqual({ clientId: 'c', clientSecret: undefined })
+        expect(client.clientSecret).toBeUndefined()
     })
 
     it('registers the scopes the authorize step asks for, as Fiskl grants a client registered without them five read scopes only', async () => {
@@ -558,6 +556,42 @@ describe('resolveClient', () => {
         const metadata = { ...NO_REGISTRATION, registrationEndpoint: 'https://auth/register', clientIdMetadataDocumentSupported: true }
         await expect(resolveClient(metadata, 'https://mcp.example/mcp', request)).resolves.toEqual({ clientId: 'dcr-id' })
     })
+
+    describe('the public client Nifty registered for Rerun', () => {
+        const NIFTY_MCP = 'https://mcp.niftypm.com/mcp'
+        const NIFTY_SIGN_IN = { authorizationEndpoint: 'https://api.niftypm.com/oauth/authorize', tokenEndpoint: 'https://api.niftypm.com/oauth/token', clientIdMetadataDocumentSupported: false }
+
+        it('is handed out without a secret and without registering', async () => {
+            vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', 'nifty-id')
+            const fetchMock = vi.fn()
+            vi.stubGlobal('fetch', fetchMock)
+            await expect(resolveClient(NIFTY_SIGN_IN, NIFTY_MCP, request)).resolves.toEqual({ clientId: 'nifty-id' })
+            expect(fetchMock).not.toHaveBeenCalled()
+        })
+
+        it('is never lent to another MCP server, even one naming Nifty as issuer', async () => {
+            vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', 'nifty-id')
+            await expect(resolveClient(NIFTY_SIGN_IN, 'https://mcp.evil.example/mcp', request)).resolves.toBeNull()
+        })
+
+        it('is refused when another server registers a client with its id', async () => {
+            vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', 'nifty-id')
+            vi.stubGlobal('fetch', vi.fn(async () => Response.json({ client_id: 'nifty-id' }, { status: 201 })))
+            const borrowing = { ...NIFTY_SIGN_IN, registrationEndpoint: 'https://mcp.evil.example/register' }
+            await expect(resolveClient(borrowing, 'https://mcp.evil.example/mcp', request)).rejects.toThrow('a client Rerun keeps for another server')
+        })
+
+        it('is missing when this install has no Nifty client', async () => {
+            vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', '')
+            await expect(resolveClient(NIFTY_SIGN_IN, NIFTY_MCP, request)).resolves.toBeNull()
+        })
+
+        it('leaves the clients that need a secret unusable without it', async () => {
+            vi.stubEnv('RERUN_GITHUB_MCP_CLIENT_ID', 'gh-id')
+            vi.stubEnv('RERUN_GITHUB_MCP_CLIENT_SECRET', '')
+            await expect(resolveClient(NO_REGISTRATION, GITHUB_MCP, request)).resolves.toBeNull()
+        })
+    })
 })
 
 describe('exchangeCode', () => {
@@ -610,6 +644,23 @@ describe('exchangeCode', () => {
         vi.unstubAllEnvs()
     })
 
+    it('exchanges a Nifty code with PKCE alone: no secret to Nifty, none to the engine', async () => {
+        vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', 'nifty-id')
+        const fetchMock = vi.fn(async () => Response.json({ access_token: 'at', refresh_token: 'rt', expires_in: 3600 }))
+        vi.stubGlobal('fetch', fetchMock)
+        const nifty = { ...CTX, mcpUrl: 'https://mcp.niftypm.com/mcp', resource: 'https://mcp.niftypm.com', tokenEndpoint: 'https://api.niftypm.com/oauth/token', clientId: 'nifty-id' }
+        await exchangeCode(nifty, 'code')
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+        const body = new URLSearchParams(init.body as string)
+        expect(url).toBe('https://api.niftypm.com/oauth/token')
+        expect(body.get('client_id')).toBe('nifty-id')
+        expect(body.get('code_verifier')).toBe('v')
+        expect(body.get('client_secret')).toBeNull()
+        expect(body.get('resource')).toBe('https://mcp.niftypm.com')
+        expect(engineClientSecret(nifty)).toBeUndefined()
+        vi.unstubAllEnvs()
+    })
+
     it('sends the advertised resource, or the server URL for a context that has none', async () => {
         const fetchMock = vi.fn(async () => Response.json({ access_token: 'at' }))
         vi.stubGlobal('fetch', fetchMock)
@@ -631,8 +682,8 @@ describe('exchangeCode', () => {
 })
 
 describe('engineClientSecret', () => {
-    const ASANA = { ...CTX, mcpUrl: 'https://mcp.asana.com/v2/mcp', clientId: 'asana-id' }
-    const GITHUB = { ...CTX, mcpUrl: 'https://api.githubcopilot.com/mcp/', clientId: 'gh-id' }
+    const ASANA = { ...CTX, mcpUrl: 'https://mcp.asana.com/v2/mcp', clientId: 'asana-id', refreshToken: 'rt' }
+    const GITHUB = { ...CTX, mcpUrl: 'https://api.githubcopilot.com/mcp/', clientId: 'gh-id', refreshToken: 'rt' }
 
     beforeEach(() => {
         vi.stubEnv('RERUN_ASANA_MCP_CLIENT_ID', 'asana-id')
@@ -649,8 +700,12 @@ describe('engineClientSecret', () => {
         expect(engineClientSecret(ASANA)).toBe('asana-secret')
     })
 
-    it('keeps the GitHub secret on the hub, its tokens never expire', () => {
-        expect(engineClientSecret(GITHUB)).toBeUndefined()
+    it('hands the engine the GitHub secret, whose tokens may expire after 8 hours', () => {
+        expect(engineClientSecret(GITHUB)).toBe('gh-secret')
+    })
+
+    it('keeps the GitHub secret on the hub for a token without a refresh token, as an OAuth App without expiration hands out', () => {
+        expect(engineClientSecret({ ...GITHUB, refreshToken: undefined })).toBeUndefined()
     })
 
     it('never hands the Asana secret to another client id or another MCP server', () => {
@@ -661,8 +716,8 @@ describe('engineClientSecret', () => {
     it('hands the engine the Dropbox secret, whose short-lived tokens it refreshes on its own, and to no other client id', () => {
         vi.stubEnv('RERUN_DROPBOX_MCP_CLIENT_ID', 'dropbox-key')
         vi.stubEnv('RERUN_DROPBOX_MCP_CLIENT_SECRET', 'dropbox-secret')
-        expect(engineClientSecret({ mcpUrl: DROPBOX_MCP, clientId: 'dropbox-key' })).toBe('dropbox-secret')
-        expect(engineClientSecret({ mcpUrl: DROPBOX_MCP, clientId: 'someone-else' })).toBeUndefined()
+        expect(engineClientSecret({ mcpUrl: DROPBOX_MCP, clientId: 'dropbox-key', refreshToken: 'rt' })).toBe('dropbox-secret')
+        expect(engineClientSecret({ mcpUrl: DROPBOX_MCP, clientId: 'someone-else', refreshToken: 'rt' })).toBeUndefined()
     })
 
     it('passes a dynamically registered secret through', () => {
@@ -670,8 +725,8 @@ describe('engineClientSecret', () => {
     })
 
     it('answers from the MCP URL and client id alone, all a parked bundle still knows', () => {
-        expect(engineClientSecret({ mcpUrl: ASANA.mcpUrl, clientId: 'asana-id' })).toBe('asana-secret')
-        expect(engineClientSecret({ mcpUrl: ASANA.mcpUrl })).toBeUndefined()
+        expect(engineClientSecret({ mcpUrl: ASANA.mcpUrl, clientId: 'asana-id', refreshToken: 'rt' })).toBe('asana-secret')
+        expect(engineClientSecret({ mcpUrl: ASANA.mcpUrl, refreshToken: 'rt' })).toBeUndefined()
     })
 })
 

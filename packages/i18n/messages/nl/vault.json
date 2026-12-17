@@ -78,6 +78,7 @@
         "moreScopes": "Een coworker heeft {count, plural, one {een toestemming} other {# toestemmingen}} nodig die {name} niet heeft gegeven. Verbind opnieuw om {count, plural, one {die} other {ze}} toe te staan.",
         "notSetUp": "{name} is nog niet ingesteld.",
         "reconnect": "Opnieuw verbinden",
+        "changeCredentials": "Inloggegevens wijzigen",
         "everyone": "Elke coworker",
         "everyoneHint": "Coworkers die later bijkomen, krijgen het ook.",
         "coworkers": "Coworkers",
@@ -88,7 +89,9 @@
         "accountName": "Accountnaam",
         "namePlaceholder": "Geef dit account een naam",
         "renameSecret": "Secret hernoemen",
-        "secretName": "Naam van het secret"
+        "secretName": "Naam van het secret",
+        "boxHolders": "{count, plural, =0 {Geen coworker van deze Box heeft het} other {{count} van {total} hebben het}}",
+        "wholeBox": "Alle coworkers van {box}"
     },
     "delete": {
         "button": "Verwijderen",
@@ -135,7 +138,48 @@
         "add": "Server toevoegen",
         "addServers": "{count} servers toevoegen",
         "incomplete": "Geef elke server een naam en een adres of commando",
-        "partlyAdded": "{count, plural, one {# server toegevoegd, de volgende mislukte: {reason}} other {# servers toegevoegd, de volgende mislukte: {reason}}}"
+        "partlyAdded": "{count, plural, one {# server toegevoegd, de volgende mislukte: {reason}} other {# servers toegevoegd, de volgende mislukte: {reason}}}",
+        "addHeader": "Header toevoegen",
+        "auth": {
+            "key": "API-sleutel",
+            "keyPlaceholder": "Plak de sleutel",
+            "keyHint": "Wordt met elke aanroep meegestuurd. Geen inlog via de browser.",
+            "emptyKeyHint": "Laat leeg om via de browser in te loggen als de server erom vraagt.",
+            "places": {
+                "bearer": "Authorization: Bearer",
+                "query": "In het adres",
+                "bearerShort": "Bearer",
+                "queryShort": "In de URL"
+            },
+            "param": "Parameternaam",
+            "tabs": {
+                "label": "Verbindingswijze",
+                "key": "API-sleutel",
+                "client": "OAuth-app",
+                "headers": "Headers"
+            },
+            "client": {
+                "redirect": "Redirect-URI",
+                "redirectHint": "Voeg deze toe aan de OAuth-app die je bij de provider maakt.",
+                "copy": "Redirect-URI kopiëren",
+                "id": "Client-ID",
+                "secret": "Client secret",
+                "methods": {
+                    "post": "Verzonden in de body van het verzoek",
+                    "basic": "HTTP Basic-header",
+                    "postShort": "Body",
+                    "basicShort": "Basic"
+                }
+            }
+        }
+    },
+    "editMcp": {
+        "title": "Server",
+        "edit": "Bewerken",
+        "save": "Opslaan",
+        "cancel": "Annuleren",
+        "unchanged": "Ongewijzigd",
+        "incomplete": "Geef de server een naam en een adres of commando"
     },
     "paid": {
         "managedInApp": "Het slot en de facturering staan in het {provider}-venster van het menu Apps.",
@@ -143,5 +187,22 @@
         "connecting": "Verbinden…",
         "disconnectDescription": "De coworkers verliezen meteen hun {provider}-tools. Het slot blijft in je abonnement, klaar voor een ander account.",
         "disconnected": "{name} losgekoppeld"
+    },
+    "list": {
+        "accounts": "{count, plural, one {# account} other {# accounts}}",
+        "others": "Servers en sleutels",
+        "unnamed": "Naamloos account",
+        "attention": "Heeft hulp nodig"
+    },
+    "naming": {
+        "title": "Geef dit account een naam",
+        "label": "Accountnaam",
+        "hint": "Jij en je coworkers zien deze naam overal waar {app} verschijnt, dus kies een naam die het onderscheidt.",
+        "work": "Werk",
+        "personal": "Persoonlijk",
+        "others": "Je andere {app}-accounts",
+        "required": "Geef dit account een naam.",
+        "taken": "Een ander {app}-account heeft deze naam al.",
+        "save": "Opslaan"
     }
 }

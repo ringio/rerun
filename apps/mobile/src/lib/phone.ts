@@ -6,12 +6,16 @@ import english from 'i18n-iso-countries/langs/en.json'
 import spanish from 'i18n-iso-countries/langs/es.json'
 import french from 'i18n-iso-countries/langs/fr.json'
 import hebrew from 'i18n-iso-countries/langs/he.json'
+import italian from 'i18n-iso-countries/langs/it.json'
+import japanese from 'i18n-iso-countries/langs/ja.json'
 import korean from 'i18n-iso-countries/langs/ko.json'
 import dutch from 'i18n-iso-countries/langs/nl.json'
 import portuguese from 'i18n-iso-countries/langs/pt.json'
 import romanian from 'i18n-iso-countries/langs/ro.json'
+import russian from 'i18n-iso-countries/langs/ru.json'
 import turkish from 'i18n-iso-countries/langs/tr.json'
 import ukrainian from 'i18n-iso-countries/langs/uk.json'
+import vietnamese from 'i18n-iso-countries/langs/vi.json'
 import chinese from 'i18n-iso-countries/langs/zh.json'
 import { getLocales } from 'expo-localization'
 import taiwanese from './countries-zh-TW.json'
@@ -32,8 +36,16 @@ countries.registerLocale(hebrew)
 countries.registerLocale(korean)
 countries.registerLocale(romanian)
 countries.registerLocale(ukrainian)
-// The Dutch list puts the official name first ("Bondsrepubliek Duitsland"): the picker shows the everyday one.
-countries.registerLocale({ locale: 'nl', countries: Object.fromEntries(Object.entries(dutch.countries).map(([code, names]) => [code, Array.isArray(names) ? names[1] : names])) })
+countries.registerLocale(russian)
+countries.registerLocale(japanese)
+// The Dutch, Vietnamese and Italian lists put the official name first ("Bondsrepubliek Duitsland", "Hợp chủng
+// quốc Hoa Kỳ", "Repubblica di Cina"): the picker shows the everyday one.
+function withEverydayNames({ locale, countries: names }: { locale: string; countries: Record<string, string | string[]> }) {
+    return { locale, countries: Object.fromEntries(Object.entries(names).map(([code, name]) => [code, Array.isArray(name) ? name[1] : name])) }
+}
+countries.registerLocale(withEverydayNames(dutch))
+countries.registerLocale(withEverydayNames(vietnamese))
+countries.registerLocale(withEverydayNames(italian))
 
 export type PhoneCountry = { code: CountryCode; name: string; callingCode: string; flag: string }
 
@@ -58,10 +70,33 @@ const MISSING_NAMES: Record<Locale, Partial<Record<CountryCode, string>>> = {
     ro: { AC: 'Insula Ascension', TA: 'Tristan da Cunha' },
     uk: { AC: 'Острів Вознесіння', TA: 'Тристан-да-Кунья' },
     nl: { AC: 'Ascension', TA: 'Tristan da Cunha' },
+    vi: { AC: 'Đảo Ascension', TA: 'Tristan da Cunha' },
+    ja: { AC: 'アセンション島', TA: 'トリスタン・ダ・クーニャ' },
+    it: { AC: 'Isola di Ascensione', TA: 'Tristan da Cunha' },
+    ru: { AC: 'Остров Вознесения', TA: 'Тристан-да-Кунья' },
 }
 
-// i18n-iso-countries only has European Portuguese: these are the names Brazil writes differently.
+// Where the i18n-iso-countries name is not the one people type: it only has European Portuguese, so
+// these are the names Brazil writes differently, its Japanese list gives the official long names, and
+// its Italian one glues two names for Myanmar and keeps the official one for the United States, and
+// its Russian one keeps the official names of Russia, China and the two Koreas.
 const REGIONAL_NAMES: Partial<Record<Locale, Partial<Record<CountryCode, string>>>> = {
+    it: { MM: 'Myanmar', US: 'Stati Uniti' },
+    ru: { CN: 'Китай', KP: 'Северная Корея', KR: 'Южная Корея', RU: 'Россия' },
+    ja: {
+        BN: 'ブルネイ',
+        BO: 'ボリビア',
+        CN: '中国',
+        IR: 'イラン',
+        KP: '北朝鮮',
+        KR: '韓国',
+        LA: 'ラオス',
+        MD: 'モルドバ',
+        RU: 'ロシア',
+        SY: 'シリア',
+        SZ: 'エスワティニ',
+        VE: 'ベネズエラ',
+    },
     pt: {
         AM: 'Armênia',
         BA: 'Bósnia e Herzegovina',

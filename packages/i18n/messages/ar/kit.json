@@ -8,7 +8,9 @@
             "decline": "ليس الآن",
             "explain": "توضيح",
             "approve": "موافقة",
-            "approved": "تمت الموافقة"
+            "approved": "تمت الموافقة",
+            "waitingFor": "في انتظار {name}",
+            "onlyApprover": "{name} فقط يمكنه الرد"
         },
         "alert": {
             "title": "إشعار",
@@ -94,6 +96,14 @@
             "empty": "لا توجد صفوف بعد.",
             "more": "+ {count} أخرى",
             "rating": "{value} من 5"
+        },
+        "routineOffer": {
+            "title": "أنهى {name} مهمته الأولى",
+            "text": "هل تريد تكرارها كل صباح دون طلب؟ حوّلها إلى روتين بنقرة واحدة.",
+            "accept": "نعم، كل صباح",
+            "notNow": "ليس الآن",
+            "created": "تم إنشاء الروتين: كل صباح الساعة 8",
+            "view": "عرض"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "رئيس النمو",
             "accountExecutive": "مدير حسابات",
             "operationsSpecialist": "أخصائي عمليات"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "احصل على تطبيق {brand}",
+            "title": "{brand}",
+            "line": "أفضل في التطبيق",
+            "install": "تنزيل"
         }
     }
 }

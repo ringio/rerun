@@ -2,7 +2,6 @@
 
 import { useAgentTabs } from '@/components/agent/agent-tabs'
 import { useBoxViewer, useManageableSpaceIds } from '@/hooks/useBoxAccess'
-import { useIsTemplateAuthor } from '@/hooks/useIsTemplateAuthor'
 import { useModKeyLabel } from '@/hooks/useModKeyLabel'
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess'
 import { isWorkspaceApiEntitled } from '@rerun/cloud/billing'
@@ -12,6 +11,7 @@ import { buildControlCommands, type ControlCommand, type ControlCommandId } from
 import { useSupport } from '@/components/brand/useSupport'
 import { useWorkspaceFeatures } from '@/components/workspace/workspace-features'
 import { parseQuery, searchItems } from '@/lib/control-center/search'
+import { doubleControlKey } from '@/lib/double-control'
 import { searchHitAllowed } from '@/lib/workspace/feature-tools'
 import { MACHINE_SOURCES, SEARCH_FILTERS, splitPath, stillSearching, type SearchFilter, type SearchSource } from '@/lib/control-center/global-search'
 import { BellIcon, BoxIcon, BrainIcon, CirclePlusIcon, CreditCardIcon, FileTextIcon, FocusCenterIcon, FolderIcon, GridIcon, HeadsetIcon, KeyboardIcon, KeyIcon, LayersIcon, LockKeyholeIcon, MegaphoneIcon, MessageCircle, MessageCircleQuestionIcon, MonitorIcon, MoonIcon, SettingsIcon, SunIcon, TableIcon, UserRoundIcon, UsersIcon, WebhookIcon } from '@/lib/icons'
@@ -22,7 +22,8 @@ import { useBuilderDialogsStore } from '@/stores/builder-dialogs.store'
 import { selectHasEntries, useChangelogStore } from '@/stores/changelog.store'
 import { useControlCenterStore } from '@/stores/control-center.store'
 import { useDesktopStore } from '@/stores/desktop.store'
-import { selectForemanOpen, selectForemanVisible, useForemanStore } from '@/stores/foreman.store'
+import { selectForemanOpen, useForemanStore } from '@/stores/foreman.store'
+import { useForemanVisible } from '@/components/foreman/useForemanVisible'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useShortcutsStore } from '@/stores/shortcuts.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
@@ -33,14 +34,19 @@ import { useLocale, useTranslations } from 'next-intl'
 import { useTheme } from 'next-themes'
 import { useEffect, useState, type ComponentType } from 'react'
 
-import { ControlCenterView } from './ControlCenterView'
+import dynamic from 'next/dynamic'
+import { useLazyMount } from '@/hooks/useLazyMount'
 import type { ControlRow, ControlSection, SourceChip } from './types'
 import { useConversationSearch } from './useConversationSearch'
 import { useWorkspaceSearch } from './useWorkspaceSearch'
-import { FOREMAN_AGENT_ID, type WorkspaceSearchHit } from '@rerun/contracts'
+import { createDoubleTapDetector, FOREMAN_AGENT_ID, type WorkspaceSearchHit } from '@rerun/contracts'
 import { shortRelativeTime } from '@rerun/ui/time'
 import { openForemanConversation } from '@/lib/notifications/open-inbox-item'
 import { isApplePlatform } from '@/lib/platform'
+
+// cmdk and the view around it load the first time the Control center opens, or once the page is idle.
+const loadControlCenterView = () => import('./ControlCenterView').then(module => module.ControlCenterView)
+const ControlCenterView = dynamic(loadControlCenterView, { ssr: false })
 
 type Page = { kind: 'root' } | { kind: 'agent'; agentId: string } | { kind: 'box'; spaceId: string } | { kind: 'move'; agentId: string }
 
@@ -102,6 +108,7 @@ export function ControlCenter() {
     const agentTabs = useAgentTabs()
     const features = useWorkspaceFeatures()
     const open = useControlCenterStore(s => s.open)
+    const viewMounted = useLazyMount(open, loadControlCenterView)
     const setOpen = useControlCenterStore(s => s.setOpen)
     const recentAgentIds = useControlCenterStore(s => s.recentAgentIds)
     const agents = useBoardStore(s => s.agents)
@@ -115,8 +122,8 @@ export function ControlCenter() {
     const support = useSupport()
     const workspaceAdmin = useIsWorkspaceAdmin()
     const { needsMachineReason, manager } = useWorkspaceAccess()
-    const isTemplateAuthor = useIsTemplateAuthor()
-    const assistantReady = useForemanStore(s => selectForemanVisible(s) && s.funnel === 'companion')
+    const foremanVisible = useForemanVisible()
+    const assistantReady = useForemanStore(s => s.funnel === 'companion') && foremanVisible
     const assistantOpen = useForemanStore(selectForemanOpen)
     const hasChangelog = useChangelogStore(selectHasEntries)
     const { resolvedTheme, setTheme } = useTheme()
@@ -152,11 +159,30 @@ export function ControlCenter() {
     // the center is open it only closes it, and the browser goes on to open its own search.
     // ⌘K goes to the assistant's composer, the pill of the parked one or the column's, except where
     // it already means something: an open agent panel (new conversation) and the Brain (its search).
-    // Without an assistant to write to (a phone, the onboarding) it toggles the center as ⌘F does.
+    // Without an assistant to write to (a phone, the onboarding, an organization's workspace) it toggles the center as ⌘F does.
     // The chats of closed panels stay mounted and listen for ⌘K on the document, hence the
     // stopPropagation.
+    // Ctrl tapped twice (⌃ on a Mac too) goes to the same place as ⌘K, from anywhere: alone, Ctrl
+    // means nothing else. Not while a shortcut field of the desktop settings records one.
     useEffect(() => {
         if (!available) return
+        const goToChiefOfStaff = () => {
+            const center = useControlCenterStore.getState()
+            const foreman = useForemanStore.getState()
+            if (foremanVisible && (foreman.pillAvailable || (selectForemanOpen(foreman) && foreman.funnel === 'companion'))) {
+                if (center.open) center.setOpen(false)
+                foreman.requestComposerFocus()
+                return
+            }
+            center.setOpen(!center.open)
+        }
+        const detectDoubleControl = createDoubleTapDetector()
+        const onControl = (event: KeyboardEvent) => {
+            const key = doubleControlKey(event)
+            if (key && detectDoubleControl(key) && !document.querySelector('[data-shortcut-recording]')) goToChiefOfStaff()
+        }
+        // Ctrl+click and Ctrl+wheel use Ctrl too: the taps around them are no double Ctrl.
+        const onPointer = () => detectDoubleControl('other')
         const onKey = (event: KeyboardEvent) => {
             // Chrome autofill fires keydown events without a key.
             const key = event.key?.toLowerCase()
@@ -168,13 +194,7 @@ export function ControlCenter() {
                 if (!center.open && (useBoardStore.getState().selectedAgentId || document.querySelector('[data-brain-workspace]'))) return
                 event.preventDefault()
                 event.stopPropagation()
-                const foreman = useForemanStore.getState()
-                if (foreman.pillAvailable || (selectForemanOpen(foreman) && foreman.funnel === 'companion')) {
-                    if (center.open) center.setOpen(false)
-                    foreman.requestComposerFocus()
-                    return
-                }
-                center.setOpen(!center.open)
+                goToChiefOfStaff()
                 return
             }
             if (center.open) {
@@ -185,8 +205,18 @@ export function ControlCenter() {
             center.setOpen(true)
         }
         window.addEventListener('keydown', onKey, true)
-        return () => window.removeEventListener('keydown', onKey, true)
-    }, [available])
+        window.addEventListener('keydown', onControl, true)
+        window.addEventListener('keyup', onControl, true)
+        window.addEventListener('pointerdown', onPointer, true)
+        window.addEventListener('wheel', onPointer, { capture: true, passive: true })
+        return () => {
+            window.removeEventListener('keydown', onKey, true)
+            window.removeEventListener('keydown', onControl, true)
+            window.removeEventListener('keyup', onControl, true)
+            window.removeEventListener('pointerdown', onPointer, true)
+            window.removeEventListener('wheel', onPointer, true)
+        }
+    }, [available, foremanVisible])
 
     useEffect(() => {
         if (selectedAgentId) useControlCenterStore.getState().rememberAgent(selectedAgentId)
@@ -343,7 +373,7 @@ export function ControlCenter() {
     }
 
     function rootSections(): ControlSection[] {
-        const commands = buildControlCommands({ features, isSandbox: workspace?.is_sandbox ?? false, managed: manager !== null, apiPausedReason: manager && workspace && !isWorkspaceApiEntitled(workspace) ? needsMachineReason : null, workspaceAdmin, apiEntitled: workspace ? isWorkspaceApiEntitled(workspace) : false, needsMachineReason, assistantReady, hasChangelog, darkTheme, supportAvailable: support.available }, { sandbox: tReasons('sandboxNone'), admin: tReasons('adminsOnly'), singleBox: tReasons('sandboxSingleBox') }).map(command => ({
+        const commands = buildControlCommands({ features, managed: manager !== null, apiPausedReason: manager && workspace && !isWorkspaceApiEntitled(workspace) ? needsMachineReason : null, workspaceAdmin, apiEntitled: workspace ? isWorkspaceApiEntitled(workspace) : false, needsMachineReason, assistantReady, hasChangelog, darkTheme, supportAvailable: support.available }, { admin: tReasons('adminsOnly') }).map(command => ({
             ...command,
             label: command.id === 'toggle_theme' ? t(darkTheme ? 'commands.toggle_theme_light' : 'commands.toggle_theme_dark') : t(`commands.${command.id}`, foremanName),
         }))
@@ -413,7 +443,7 @@ export function ControlCenter() {
         const board = useBoardStore.getState()
         // Same gate as the panel's rail: the agent's own status ranks `working` above what waits on a human.
         const hasToHandle = sessions.some(session => session.agentId === agent.id && ATTENTION_STATUSES.has(session.status))
-        const tabs = agentTabs.filter(tab => (tab.id !== 'actions' || hasToHandle) && (tab.id !== 'setup' || isTemplateAuthor))
+        const tabs = agentTabs.filter(tab => tab.id !== 'actions' || hasToHandle)
         const tabRows = searchItems(tabs, text).map((tab): ControlRow => ({ id: `tab-${tab.id}`, label: tab.label, detail: tab.description, leading: { kind: 'icon', icon: tab.icon }, onSelect: run(() => board.focusAgentOnBoard(agent.id, tab.id)) }))
 
         const actions: (ControlRow & { keywords?: string[] })[] = []
@@ -472,6 +502,8 @@ export function ControlCenter() {
                 ? t('placeholder.box')
                 : t('placeholder.move')
     const emptyLabel = page.kind === 'box' && !text ? t('empty.box') : t('empty.noMatch')
+
+    if (!viewMounted) return null
 
     return (
         <ControlCenterView

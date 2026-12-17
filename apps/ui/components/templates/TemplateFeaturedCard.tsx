@@ -4,7 +4,6 @@ import { templateCategoryLabel } from '@rerun/contracts'
 import { BorderBeam } from '@rerun/ui'
 import { TemplateCardBoard, useBoardOnHover } from '@rerun/ui/iso-grid'
 import { Badge } from '@rerun/ui/primitives'
-import { TemplateCardPrice } from '@/components/templates/TemplateCardPrice'
 import { TemplateCardThumbnail } from '@/components/templates/TemplateCardThumbnail'
 import { templateStatusLabel, templateStatusTone } from '@/lib/templates/status'
 import { templateCardImage } from '@/lib/templates/card-image'
@@ -60,7 +59,7 @@ export function TemplateFeaturedCard({ template, selected, showStatus, onSelect 
                     same scale, except this one draws itself and then lives. */}
                 <AnimatePresence>{live && <TemplateCardBoard agents={template.agents} connectors={template.connectors} />}</AnimatePresence>
                 {showStatus && template.status !== 'published' && (
-                    // Le fond soft du Badge seul ne tient pas au-dessus d'une cover : le wrapper opacifie.
+                    // The Badge's soft background alone does not hold over a cover: the wrapper makes it opaque.
                     <span className="absolute start-3 top-3 flex rounded-full bg-background/70 backdrop-blur">
                         <Badge size="xs" tone={templateStatusTone(template.status)} glow={false} className="font-medium">
                             {templateStatusLabel(template.status, tStatus)}
@@ -86,7 +85,6 @@ export function TemplateFeaturedCard({ template, selected, showStatus, onSelect 
                             {t('minutes', { minutes: template.setupMinutes })}
                         </span>
                     </span>
-                    <TemplateCardPrice pricing={template.pricing} access={template.access} />
                 </span>
             </span>
         </button>

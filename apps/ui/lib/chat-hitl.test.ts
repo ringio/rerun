@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findUnknownPendingCall, hitlVersionOf, withHitlVersion } from '@rerun/contracts'
-import { findPendingAlert, findPendingHitl, HITL_CANCELLED, hitlInputIsUsable, hitlKindOf, parseHitlReply, pendingApprovals, pendingComputerLink, serializeComputerLinked, pendingFeatureRequest, serializeFeatureRequestSent, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingSecretVault, pendingServices, pendingServiceTarget, pendingSpend, pendingTakeover, serializeAnswers, serializeApprovalDecisions, serializeMcpSignInResult, serializeSecretResult, serializeServiceSetupResult, serializeSpendDecision, serializeTakeoverResult } from './chat-hitl'
+import { findUnknownPendingCall, hitlVersionOf, pendingComputerAccess, withHitlVersion } from '@rerun/contracts'
+import { findPendingAlert, findPendingHitl, HITL_CANCELLED, hitlInputIsUsable, hitlKindOf, parseHitlReply, pendingApprovals, pendingComputerLink, serializeComputerLinked, pendingFeatureRequest, serializeFeatureRequestSent, pendingMcpSignIn, pendingQuestions, pendingSecrets, pendingServices, pendingServiceTarget, pendingSpend, pendingTakeover, serializeAnswers, serializeApprovalDecisions, serializeMcpSignInResult, serializeSecretResult, serializeServiceSetupResult, serializeSpendDecision, serializeTakeoverResult } from './chat-hitl'
 import { parseAttachments } from './chat/attachments-marker'
 
 describe('pendingQuestions', () => {
@@ -61,24 +61,6 @@ describe('pendingQuestions', () => {
     })
 })
 
-describe('pendingSecretVault', () => {
-    it('reads where the form sends the values, and nothing when it is the agent', () => {
-        expect(pendingSecretVault({ secrets: [] })).toBeNull()
-        expect(pendingSecretVault({ vault: '{"name":"OpenAI key","agentIds":["a1"],"sharedWithAll":false}' })).toEqual({ name: 'OpenAI key', agentIds: ['a1'], sharedWithAll: false })
-        expect(pendingSecretVault({ vault: { entryId: ' item-1 ' } })).toEqual({ entryId: 'item-1' })
-    })
-
-    it('keeps only the headers of a server that name a variable', () => {
-        const vault = pendingSecretVault({ vault: { name: 'Docs', mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN' }, { header: 'X-Bad', key: 'lower' }] } } })
-        expect(vault?.mcpServer).toEqual({ url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN' }] })
-    })
-
-    it('keeps the word a header carries before the value', () => {
-        const vault = pendingSecretVault({ vault: { mcpServer: { url: 'https://docs.acme.test/mcp', headers: [{ header: 'Authorization', key: 'DOCS_TOKEN', prefix: 'Bearer' }] } } })
-        expect(vault?.mcpServer?.headers).toEqual([{ header: 'Authorization', key: 'DOCS_TOKEN', prefix: 'Bearer' }])
-    })
-})
-
 describe('withHitlVersion', () => {
     // A build that only knows the first form would write a Vault key into the Chief of Staff's own variables.
     it('raises a form whose values go to the Vault past what older clients draw', () => {
@@ -113,6 +95,16 @@ describe('withHitlVersion', () => {
         expect(withHitlVersion('request_computer_access', screen)).toEqual({ ...screen, v: 2 })
         const commands = { computer: '#lea-mbp', reason: 'Encode', commands: ['ffmpeg -version'] }
         expect(withHitlVersion('request_computer_access', commands)).toBe(commands)
+        const filled = { ...commands, paths: [], screen: { app: 'not-used', window: 'not-used' } }
+        expect(withHitlVersion('request_computer_access', filled)).toBe(filled)
+    })
+
+    // RER-767: a model that fills every optional field names a window next to its commands.
+    it('reads a card for commands or paths as one, whatever window it also names', () => {
+        const filled = pendingComputerAccess({ computer: '#xmy', reason: 'saves', commands: ['Get-ChildItem'], paths: [], screen: { app: 'PowerShell', window: 'Windows PowerShell' } })
+        expect(filled).toMatchObject({ commands: ['Get-ChildItem'], screen: false, window: null })
+        expect(pendingComputerAccess({ computer: '#xmy', reason: 'saves', paths: ['D:\\Saves'], screen: { app: 'Explorer' } })).toMatchObject({ screen: false, window: null })
+        expect(pendingComputerAccess({ computer: '#lea-mbp', reason: 'x', commands: [], paths: [], screen: { app: 'Google Chrome', window: 'ChatGPT' } })).toMatchObject({ screen: true, window: { app: 'Google Chrome', title: 'ChatGPT' } })
     })
 
     it('leaves string options, other tools and an already versioned input untouched', () => {
@@ -552,6 +544,19 @@ describe('findPendingHitl', () => {
 
     it('finds nothing once the human has answered', () => {
         expect(findPendingHitl([assistant(question), { role: 'user', parts: [{ type: 'text', text: 'Q4' }] }])).toBeNull()
+    })
+
+    // RER-1133: the engine refused the screen of a computer whose display was off, and the card showed anyway.
+    it('skips a computer access the engine refused, which never reached the user', () => {
+        const access = { type: 'tool-request_computer_access', toolCallId: 'call-3', input: { computer: '#studio-pc', reason: 'Archive threads', screen: { app: 'Rerun', window: 'Rerun' } } }
+        expect(findPendingHitl([assistant({ ...access, state: 'output-available', output: { status: 'delivered' } })])).toMatchObject({ kind: 'computer', toolCallId: 'call-3' })
+        expect(findPendingHitl([assistant({ type: 'text', text: 'The display of #studio-pc is off.' }, { ...access, state: 'output-error', errorText: 'Not asked: the display of #studio-pc is off' })])).toBeNull()
+    })
+
+    it('skips apps suggested for a coworker the engine does not know, whose card never showed', () => {
+        const apps = { type: 'tool-suggest_service', toolCallId: 'call-4', input: { services: [{ slug: 'notion' }], agentId: 'wppsnn7tyoexjqj83uxok' } }
+        expect(findPendingHitl([assistant({ ...apps, state: 'output-available', output: { status: 'delivered' } })])).toMatchObject({ kind: 'service', toolCallId: 'call-4' })
+        expect(findPendingHitl([assistant({ ...apps, state: 'output-error', errorText: 'is not a coworker id' }, { type: 'text', text: 'Let me find the coworker first.' })])).toBeNull()
     })
 
     it('skips a sign-in the coworker was refused, whose card could not sign in', () => {

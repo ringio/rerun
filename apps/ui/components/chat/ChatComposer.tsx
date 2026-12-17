@@ -9,9 +9,10 @@ import { toast } from 'sonner'
 
 import { deleteFileAction } from '@/app/api/_actions/file.actions'
 import { deleteForemanFileAction } from '@/app/api/_actions/foreman-file.actions'
-import { PromptInput, PromptInputButton, PromptInputDropOverlay, PromptInputFooter, PromptInputSubmit, PromptInputTextarea, usePromptInputAttachments } from '@/components/ai-elements/prompt-input'
+import { PromptInput, PromptInputDropOverlay, PromptInputFooter, PromptInputTextarea, usePromptInputAttachments } from '@/components/ai-elements/prompt-input'
 import { AttachButton, ChatAttachments } from '@/components/chat/ChatAttachments'
 import { ComposerLinkMirror } from '@/components/chat/ComposerLinkMirror'
+import { ComposerSend } from '@/components/chat/ComposerSend'
 import { MentionCommandsButton, type MentionCommands } from '@/components/chat/MentionAutocomplete'
 import { QueuedMessagePill } from '@/components/chat/QueuedMessagePill'
 import { QuoteStrip } from '@/components/chat/quote/QuoteCards'
@@ -23,14 +24,15 @@ import { MarkdownEditorDialog } from '@/components/ui/markdown-editor-dialog'
 import { useComposerDraft } from '@/hooks/useComposerDraft'
 import { useComposerLinks } from '@/hooks/useComposerLinks'
 import { useFileUploads, type UploadItem, type UploadTarget } from '@/hooks/useFileUploads'
+import { useSendNowKey } from '@/hooks/useSendNowKey'
 import type { SideQuestionController } from '@/hooks/useSideQuestion'
-import { useVoiceMessage } from '@/hooks/useVoiceMessage'
+import { useVoiceMessage, type VoiceTake } from '@/hooks/useVoiceMessage'
 import { appendAttachmentsRef, buildAttachmentsRef, CHAT_ATTACHMENTS_DIR, uniqueAttachmentName } from '@/lib/chat/attachments-marker'
 import type { ComposerMention } from '@/lib/chat/composer-links'
 import type { QueuedMessage } from '@/lib/chat/queued-message'
 import { isLongMessage } from '@/lib/composer'
 import type { UploadEntry } from '@/lib/files/upload'
-import { Maximize2Icon, SendIcon, SquareIcon } from '@/lib/icons'
+import { Maximize2Icon, SendIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 // A refused send has to throw: PromptInput clears the composer on any submit that resolves, which
@@ -53,7 +55,7 @@ export type ComposerQueue = {
     items: QueuedMessage[]
     /** A stop is under way: the strip waits rather than firing twice. */
     pending: boolean
-    enqueue: (text: string) => void
+    enqueue: (text: string, options?: { sendNow?: boolean }) => void
     onSendNow: (id: string) => void
     onRemove: (id: string) => void
     onClear: () => void
@@ -65,6 +67,8 @@ export type ComposerGate = {
     /** A refused send or a refused recording: the caller arms whatever it shows to explain why. */
     onBlocked: () => void
     hint?: ReactNode
+    /** Nothing can be sent for now (the machine is away): the send button says why, the draft stays. */
+    disabledReason?: string
 }
 
 export type ChatComposerHandle = {
@@ -307,15 +311,12 @@ export function ChatComposer({
     )
 
     const deliver = useCallback(
-        (written: string) => {
+        (written: string, now = false) => {
             const text = prependQuote(written, quote)
             if (quote) onClearQuote?.()
             // A run still holds the conversation: the message waits rather than being dropped, and
             // leaves on its own once the run ends.
-            if (busy && queue) {
-                queue.enqueue(text)
-                return
-            }
+            if (busy && queue) return queue.enqueue(text, { sendNow: now })
             onSend(text)
             onSent?.()
         },
@@ -355,9 +356,11 @@ export function ChatComposer({
     )
 
     const sideMode = side?.mode ?? false
+    const { onKeyDown: onSendNowKey, take: takeSendNow } = useSendNowKey({ busy, queue, sideMode })
 
     const handleSubmit = useCallback(
         async ({ text, files }: { text: string; files: FileUIPart[] }) => {
+            const now = takeSendNow()
             // PromptInput has already emptied the textarea, and with it every label.
             const trimmed = expandLinks(text).trim()
             clearLinks()
@@ -379,14 +382,14 @@ export function ChatComposer({
 
             const messageText = await appendUploadedAttachments(trimmed, files.length)
             if (!messageText && !quote) return
-            deliver(messageText)
+            deliver(messageText, now)
             setAttachmentUploads({})
             uploads.clearFinished()
             clearDraft()
             setExpandable(false)
             setComposerEmpty(true)
         },
-        [gate, uploads, clearDraft, deliver, expandLinks, clearLinks, appendUploadedAttachments, quote, side]
+        [gate, uploads, clearDraft, deliver, expandLinks, clearLinks, appendUploadedAttachments, quote, side, takeSendNow]
     )
 
     // The chips live inside PromptInput, which only empties them on its own submit. A voice message
@@ -394,47 +397,38 @@ export function ChatComposer({
     const clearAttachmentChipsRef = useRef<() => void>(() => {})
 
     // The attachments ride along with the recording, after its voice marker, the same way they
-    // follow a typed message.
+    // follow a typed message. A dictation is a question on the side, and carries none.
     const sendVoiceMessage = useCallback(
-        async (voiceText: string) => {
+        async (voiceText: string, take: VoiceTake) => {
+            if (take === 'dictation') return side?.ask(voiceText)
             const messageText = await appendUploadedAttachments(voiceText, Object.keys(attachmentUploads).length)
             deliver(messageText)
             clearAttachmentChipsRef.current()
             setAttachmentUploads({})
             uploads.clearFinished()
         },
-        [appendUploadedAttachments, attachmentUploads, deliver, uploads]
+        [appendUploadedAttachments, attachmentUploads, deliver, uploads, side]
     )
 
     const voice = useVoiceMessage({ target: uploadTarget, dir: CHAT_ATTACHMENTS_DIR, onSend: sendVoiceMessage })
     const { start: startVoice, finish: finishVoice, retry: retryVoice, discard: discardVoice } = voice
 
     const startVoiceMessage = useCallback(() => {
-        if (gate && !gate.ready) {
-            gate.onBlocked()
-            return
-        }
+        if (sideMode) return void startVoice('dictation')
+        if (gate && !gate.ready) return gate.onBlocked()
         void startVoice()
-    }, [gate, startVoice])
+    }, [gate, startVoice, sideMode])
 
     // The microphone shows whenever nothing is typed, and a run in flight keeps its Stop button. It
     // takes the send button's place only when there is genuinely nothing to send: attachments alone
     // are a valid message, so with them it sits next to Send and the recording carries them along.
     const composerHasContent = !composerEmpty || Object.keys(attachmentUploads).length > 0 || !!quote
     const recording = voice.status !== 'idle'
-    const voiceControlsVisible = voiceEnabled && !sideMode && (recording || (composerEmpty && status === 'ready' && !uploading && !busy))
-    const submitVisible = !recording && !(voiceControlsVisible && !composerHasContent)
-
-    // The submit button reads the conversation, not this tab's stream. After a reload `status` is
-    // `ready` while the conversation is still busy, and the composer used to offer Send (or the
-    // microphone) with no way to stop the run holding it. With something to send it goes back to
-    // being a submit button, which is also what lets Enter queue the message; the Stop it displaced
-    // reappears next to it rather than leaving the run unstoppable.
-    const canQueue = busy && (composerHasContent || sideMode) && !uploading
-    const submitStatus: ChatStatus = uploading ? 'submitted' : canQueue ? 'ready' : busy && status === 'ready' ? 'streaming' : status
-    // A Stop of its own only when the send button cannot take that shape, which is when there is
-    // something to send over the run in flight.
-    const showStop = Boolean(onStop) && busy && !uploading && canQueue
+    // On the side, the question can be spoken too, run or no run.
+    const idleVoice = composerEmpty && !uploading && !gate?.disabledReason && (sideMode || (status === 'ready' && !busy))
+    const voiceControlsVisible = voiceEnabled && (recording || idleVoice)
+    const micReplacesSend = voiceControlsVisible && !composerHasContent && !busy
+    const submitVisible = !recording && !micReplacesSend
 
     return (
         <>
@@ -479,6 +473,7 @@ export function ChatComposer({
                                 }}
                                 onKeyDown={e => {
                                     textareaProps?.onKeyDown?.(e)
+                                    onSendNowKey(e, composerHasContent)
                                     if (!e.defaultPrevented && side?.mode && (e.key === 'Escape' || (e.key === 'Backspace' && e.currentTarget.value === ''))) {
                                         e.preventDefault()
                                         side.exit()
@@ -548,19 +543,14 @@ export function ChatComposer({
                         {voiceControlsVisible && (
                             <VoiceComposerControls
                                 status={voice.status}
-                                besideSend={submitVisible}
+                                besideSend={!micReplacesSend}
                                 onStart={startVoiceMessage}
                                 onFinish={() => void finishVoice()}
                                 onRetry={retryVoice}
                                 onDiscard={discardVoice}
                             />
                         )}
-                        {showStop && (
-                            <PromptInputButton tooltip={t('stop')} aria-label={t('stop')} onClick={onStop}>
-                                <SquareIcon className="size-4" />
-                            </PromptInputButton>
-                        )}
-                        {submitVisible && <PromptInputSubmit status={submitStatus} onStop={busy && !uploading ? onStop : undefined} />}
+                        <ComposerSend status={status} busy={busy} uploading={uploading} hasContent={composerHasContent} sideMode={sideMode && !recording} submitVisible={submitVisible} onStop={onStop} disabledReason={gate?.disabledReason} />
                     </div>
                 </PromptInputFooter>
             </PromptInput>

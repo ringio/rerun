@@ -1,15 +1,17 @@
 import 'server-only'
+import { markWorkToolConnected } from '@/app/api/_services/getting-started.service'
 
 import { after } from 'next/server'
 
-import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, serviceRegistryKey, VAULT_ACCOUNT_LABEL_MAX, VAULT_ENTRY_NAME_MAX, vaultItemHealthSchema, type UpdateVaultItemHealthInput, type VaultConflict, type VaultItemHealth, type VaultItemSummary, type VaultSkill } from '@rerun/contracts'
+import { errorMessage, FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME, serviceRegistryKey, VAULT_ACCOUNT_LABEL_MAX, VAULT_ENTRY_NAME_MAX, vaultItemHealthSchema, type CoworkerVault, type UpdateVaultItemHealthInput, type VaultConflict, type VaultCoworker, type VaultItemHealth, type VaultItemSummary, type VaultListing, type VaultSkill } from '@rerun/contracts'
 
 import { AccessDeniedError, assertAgentAccess, isAdminActor, manageableSpaceIds, requireLightSessionActor, visibleSpaceIds, type Actor, type BoxAccess } from '@/app/api/_auth/access'
 import { AuthorizationError } from '@/app/api/_auth/ownership'
 import { EngineRequestError, supportsForemanCoworker, supportsVault, supportsVaultInstance, supportsVaultRename } from '@/lib/engine/client'
 import type { EngineConnection } from '@/lib/engine/types'
 import { attachVaultItem, deleteVaultItem, detachVaultItem, getVaultItem, getVaultItemMcpStatuses, getVaultItemUsage, instanceVaultItem, listVaultItems, patchVaultItem, putVaultItemHealth } from '@/lib/engine/vault-client'
-import { ComposioApiError, getConnectedAccount } from '@/lib/composio/client'
+import { ComposioApiError } from '@/lib/composio/client'
+import { findConnectedAccount } from '@/lib/composio/project'
 import { judgeConnection, type ConnectionVerdict } from '@/lib/services/connection-test'
 import { instanceRenames, nextServiceInstance } from '@/lib/services/instances'
 import { revokeVaultComposioAccount } from '@/lib/vault/composio'
@@ -22,6 +24,7 @@ import { findWorkspaceEngine, NoEngineError } from './workspace-engine.service'
 import { alertLostVaultEntry, closeVaultAlert } from './vault-alert.service'
 import { sitsInABox } from '@/lib/agents/in-box'
 import { auditByOf, recordAudit, type AuditAuthor } from './audit.service'
+import { workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
 
 // The workspace's Vault, seen from the hub: who may do what (plan, section 4.5) and the box's ids of
 // coworkers turned into the hub's. Every value stays on the box; nothing here reads one.
@@ -59,9 +62,6 @@ export class VaultConflictError extends AppError {
     }
 }
 
-// A coworker as the Vault shows it: the hub's id, the box's id the engine knows it by, and its Box.
-export type VaultCoworker = { id: string; engineAgentId: string; name: string; spaceId: string }
-
 export type VaultContext = { actor: Actor; conn: EngineConnection; coworkers: VaultCoworker[]; byEngineId: Map<string, VaultCoworker> }
 
 // The foreman holds entries like a coworker, with no row and no Box: it is listed under its fixed
@@ -73,10 +73,12 @@ export async function vaultContext(actor?: Actor): Promise<VaultContext> {
     const engine = await findWorkspaceEngine(resolved.workspaceId)
     if (!engine) throw new NoEngineError()
     if (!(await supportsVault(engine.conn))) throw new VaultUnavailableError()
-    const [{ data }, withForeman] = await Promise.all([
+    const [{ data }, foremanCoworker, chiefOfStaff] = await Promise.all([
         selectAll(createServiceRoleClient(), 'agents', ['id', 'engine_agent_id', 'name', 'space_id'] as const, { workspace_id: resolved.workspaceId, kind: 'coworker' }),
         supportsForemanCoworker(engine.conn),
+        workspaceHasChiefOfStaff(resolved.workspaceId),
     ])
+    const withForeman = foremanCoworker && chiefOfStaff
     const coworkers = (data ?? []).filter(sitsInABox).flatMap(row => (row.engine_agent_id ? [{ id: row.id, engineAgentId: row.engine_agent_id, name: row.name, spaceId: row.space_id }] : []))
     if (withForeman) coworkers.unshift(FOREMAN_VAULT_COWORKER)
     return { actor: resolved, conn: engine.conn, coworkers, byEngineId: new Map(coworkers.map(c => [c.engineAgentId, c])) }
@@ -158,23 +160,6 @@ export async function readItem(ctx: VaultContext, id: string): Promise<VaultItem
     }
 }
 
-export type VaultEntryView = VaultItemSummary & {
-    // The attached coworkers the caller can see; the others are only counted.
-    coworkers: VaultCoworker[]
-    hiddenCoworkers: number
-    canChange: boolean
-}
-
-export type VaultListing = {
-    entries: VaultEntryView[]
-    // Every coworker the caller can see, and which of them it may attach things to.
-    coworkers: Array<VaultCoworker & { canManage: boolean }>
-    canAdd: boolean
-    isAdmin: boolean
-    // The box keeps the name given to an account; an older one would drop it.
-    canRename: boolean
-}
-
 // The box names an app it moved into the Vault on its own by its slug: it has no catalog to read.
 async function withCatalogNames(items: VaultItemSummary[]): Promise<VaultItemSummary[]> {
     const bare = (item: VaultItemSummary) => item.kind === 'service' && !!item.slug && item.name === item.slug
@@ -213,7 +198,10 @@ const holdersOf = (ctx: Pick<VaultContext, 'byEngineId'>, item: VaultItemSummary
     item.sharedWithAll ? 'All coworkers' : item.agentIds.map(id => ctx.byEngineId.get(id)?.name ?? id).join(', ') || 'No coworker'
 
 // `by`: who added it when the context's actor names only the workspace (a coworker's own install).
-export function recordVaultAdded(ctx: VaultContext, item: VaultItemSummary, by: AuditAuthor = auditByOf(ctx.actor)) {
+// `workTool`: whether it is a tool connected for the getting-started list: an entry still waiting for
+// its form or its sign-in is not, nor an app installed on its own with nothing typed.
+export function recordVaultAdded(ctx: VaultContext, item: VaultItemSummary, by: AuditAuthor = auditByOf(ctx.actor), workTool = item.status === 'active') {
+    if (workTool) markWorkToolConnected(ctx.actor.workspaceId)
     try {
         void recordAudit(ctx.actor.workspaceId, by, { action: 'vaultAppAdded', target: vaultAuditTarget(item), after: holdersOf(ctx, item), box: null })
     } catch (err) {
@@ -340,6 +328,14 @@ export async function detachVaultEntry(itemId: string, agentId: string, actor?: 
     return detached
 }
 
+// A whole Box at once: each coworker in turn, as one by one, stopping at the first refusal. Returns the
+// entry as the last change left it.
+export async function setVaultEntryCoworkers(itemId: string, agentIds: string[], on: boolean, actor?: Actor): Promise<VaultItemSummary | null> {
+    let last: VaultItemSummary | null = null
+    for (const agentId of agentIds) last = on ? await attachVaultEntry(itemId, agentId, actor) : await detachVaultEntry(itemId, agentId, actor)
+    return last
+}
+
 export async function shareVaultEntry(itemId: string, sharedWithAll: boolean, actor?: Actor): Promise<VaultItemSummary> {
     const ctx = await vaultContext(actor)
     requireAdmin(ctx.actor)
@@ -425,7 +421,7 @@ export async function testVaultEntry(itemId: string, actor?: Actor): Promise<Vau
     const servers = item.mcpServers.filter(server => server.url)
     if (item.kind === 'secret' || servers.length === 0) throw new AppError('vaultTestNothingToDial', { name: item.name })
 
-    const verdict = (await composioVerdict(item)) ?? (await serverVerdict(ctx, item, servers))
+    const verdict = (await composioVerdict(ctx.actor.workspaceId, item)) ?? (await serverVerdict(ctx, item, servers))
     const now = new Date().toISOString()
     const previous = item.health
     // Lost: it passed a test since it was last signed in, or it was signed in and Composio no longer
@@ -443,7 +439,11 @@ export async function testVaultEntry(itemId: string, actor?: Actor): Promise<Vau
                   ...(lost ? { lostAt: now } : {}),
               }
     if (verdict.outcome === 'refused' && item.composio && item.status === 'active') await patchVaultItem(ctx.conn, itemId, { status: 'needs_auth' })
-    const saved = await putVaultItemHealth(ctx.conn, itemId, findings)
+    // An engine older than `blocked` refuses it (400): the verdict is still answered, only not kept.
+    const saved = await putVaultItemHealth(ctx.conn, itemId, findings).catch(err => {
+        if (err instanceof EngineRequestError && err.status === 400 && findings.problem === 'blocked') return null
+        throw err
+    })
     const { workspaceId } = ctx.actor
     // After the answer: the alert reads the entry again on the machine and writes to the admins.
     if (findings.lostAt) after(() => alertLostVaultEntry(workspaceId, itemId))
@@ -454,16 +454,16 @@ export async function testVaultEntry(itemId: string, actor?: Actor): Promise<Vau
 type TestVerdict = ConnectionVerdict & { error?: string }
 
 // The hub's Composio proxy lists an app's tools whatever its account: only Composio tells a revoked one.
-async function composioVerdict(item: VaultItemSummary): Promise<TestVerdict | null> {
+async function composioVerdict(workspaceId: number, item: VaultItemSummary): Promise<TestVerdict | null> {
     const accountId = item.composio?.connectedAccountId
     if (!accountId) return null
     try {
-        const account = await getConnectedAccount(accountId)
+        const { account } = await findConnectedAccount(workspaceId, accountId)
         if (account.status === 'ACTIVE') return null
         return { outcome: 'refused', problem: 'rejected', host: null, error: `Composio account ${account.status}` }
     } catch (err) {
         if (err instanceof ComposioApiError && err.status === 404) return { outcome: 'refused', problem: 'rejected', host: null, error: 'Composio account not found' }
-        return { outcome: 'outage', host: null, error: err instanceof Error ? err.message : String(err) }
+        return { outcome: 'outage', host: null, error: errorMessage(err) }
     }
 }
 
@@ -486,14 +486,6 @@ export async function vaultSignedOutCount(actor?: Actor): Promise<number> {
     } catch {
         return 0
     }
-}
-
-// The Vault as one coworker's Apps tab shows it: the custom servers and secrets attached to it (its
-// catalog apps already come through its registry), and the entries it could be attached to.
-export type CoworkerVault = {
-    attached: VaultItemSummary[]
-    available: VaultItemSummary[]
-    canAttach: boolean
 }
 
 export async function coworkerVault(agentId: string, actor?: Actor): Promise<CoworkerVault | null> {

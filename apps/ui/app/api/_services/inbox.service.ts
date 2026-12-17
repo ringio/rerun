@@ -1,6 +1,7 @@
 import { actorFromContext, keepVisible, visibleSpaceIds } from '@/app/api/_auth/access'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
-import { markSessionsHandled, NOT_ARCHIVED } from '@/app/api/_services/conversation.service'
+import { markSessionsHandled } from '@/app/api/_services/conversation.service'
+import { NOT_ARCHIVED } from '@/app/api/_services/session-history.service'
 import { markMentionsRead } from '@/app/api/_services/mention.service'
 import { readNotificationPrefs } from '@/app/api/_services/notification-prefs.service'
 import type { Database } from '@/app/api/database.types'
@@ -53,7 +54,7 @@ export async function listWorkspaceInbox(ctx: WorkspaceContext, { foremanRuns }:
         agentIds.length ? selectCount(ctx.supabase, 'sessions', { agent_id: agentIds, status: 'working', ...NOT_ARCHIVED }) : Promise.resolve({ data: 0, error: null }),
         chief ? selectCount(ctx.supabase, 'sessions', { agent_id: chief.id, owner_user_id: ctx.userId, status: 'working', ...NOT_ARCHIVED }) : Promise.resolve({ data: 0, error: null }),
         Promise.all([recipientLocale(ctx.supabase, ctx.userId, ctx.workspace.id), getBrand()]).then(([locale, brand]) => translatorFor(locale, 'chatErrors', brand.name)),
-        readNotificationPrefs(ctx.userId),
+        readNotificationPrefs(ctx.userId, ctx.workspace.id),
     ])
     if (attention.error) throw attention.error
     if (chiefAttention.error) throw chiefAttention.error

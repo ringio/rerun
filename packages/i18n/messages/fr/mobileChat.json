@@ -3,16 +3,20 @@
         "attach": "Joindre",
         "camera": "Appareil photo",
         "coworkers": "Coworkers",
+        "people": "Personnes",
+        "coworkersAndPeople": "Coworkers et personnes",
+        "cantSee": "Ne voit pas {box}",
         "discardRecording": "Supprimer l'enregistrement",
         "files": "Fichiers",
         "modelLabel": "Modèle, {model}",
+        "modelUsageLabel": "Modèle, {model}, {usage}",
+        "windowUsed": "{name} : {percent} % utilisés",
         "photos": "Photos",
         "recordVoice": "Enregistrer un message vocal",
         "removeAttachment": "Retirer {name}",
         "retryRecording": "Renvoyer l'enregistrement",
         "send": "Envoyer",
         "sendRecording": "Envoyer l'enregistrement",
-        "sendTo": "Envoyer à {name}",
         "skills": "Skills",
         "stop": "Arrêter",
         "tooLargeBody": "{files} : {megabytes} Mo maximum.",
@@ -46,9 +50,6 @@
                 "description": "Question rapide, votre coworker continue de travailler"
             }
         },
-        "people": "Personnes",
-        "coworkersAndPeople": "Coworkers et personnes",
-        "cantSee": "Ne voit pas {box}",
         "defaultFor": "Par défaut pour {name}"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "Effacer l'erreur",
         "connectChatGpt": "Connecter ChatGPT",
         "connectClaude": "Connecter Claude",
-        "creditsBody": "Vous avez épuisé vos crédits Rerun pour cette période. Vous payez déjà Claude ou ChatGPT ? Faites tourner vos coworkers sur cet abonnement, sans frais supplémentaires ici.",
-        "creditsTitle": "Crédits Rerun",
+        "creditsBody": "Vous avez épuisé vos crédits {brand} pour cette période. Vous payez déjà Claude ou ChatGPT ? Faites tourner vos coworkers sur cet abonnement, sans frais supplémentaires ici.",
+        "creditsTitle": "Crédits {brand}",
         "fallbackTitle": "Une erreur est survenue",
         "reconnect": "Reconnecter",
         "switchModel": "Changer de modèle",
@@ -174,31 +176,28 @@
         "archiveConversation": "Archiver",
         "archiveFailed": "Impossible d’archiver",
         "back": "Retour",
-        "closeConversation": "Fermer la conversation",
-        "conversationCount": "{count, plural, one {# conversation} other {# conversations}}",
-        "conversations": "Conversations",
         "coworkerDetails": "Détails du coworker",
         "deleteConversation": "Supprimer",
         "deleteFailed": "Impossible de supprimer",
         "deleteMessage": "Ses messages disparaissent pour de bon. Archivez-le plutôt pour les garder.",
         "deleteTitle": "Supprimer ce fil ?",
-        "earlier": "Plus anciennes",
         "general": "Général",
+        "generalActions": "Actions de Général",
         "identityLabel": "{name}, {title}",
-        "newChat": "Nouvelle discussion",
-        "newConversation": "Nouvelle conversation",
         "newThread": "Nouveau fil",
         "rename": "Renommer",
         "renameConversation": "Renommer la conversation",
         "renameFailed": "Impossible de renommer",
+        "resetConfirm": "Réinitialiser",
+        "resetFailed": "Échec de la réinitialisation",
+        "resetGeneral": "Réinitialiser Général",
+        "resetMessage": "Efface la conversation pour tout le monde.",
+        "resetMessageOwn": "Efface votre conversation.",
+        "resetTitle": "Réinitialiser Général ?",
         "save": "Enregistrer",
-        "sections": {
-            "needs-you": "Vous attend",
-            "new": "Non lues",
-            "running": "En cours"
-        },
-        "threadCount": "{count, plural, one {# fil} other {# fils}}",
-        "threads": "Fils"
+        "threadActions": "Actions du fil",
+        "threads": "Fils",
+        "threadsWaiting": "Fils, {count} en attente de votre part"
     },
     "markdown": {
         "code": "code",
@@ -208,16 +207,13 @@
         "image": "Image"
     },
     "messages": {
-        "askRerun": "{named, select, yes {Demander à {name}} other {Demander à votre Chief of Staff}}",
         "badResponse": "Mauvaise réponse",
         "compacting": "Compactage",
         "copy": "Copier",
         "goodResponse": "Bonne réponse",
-        "needsYourAnswer": "Attend votre réponse",
         "open": "Ouvrir {name}",
         "photo": "Photo",
         "regenerate": "Régénérer",
-        "replyBelow": "Répondez ci-dessous.",
         "runningTool": "Exécution de {tool}",
         "scrollToLatest": "Aller au dernier message",
         "sentBy": "Envoyé par {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "Webhook reçu",
         "jobEnded": "Tâche terminée sur #{computer}",
         "viewReport": "Voir le rapport",
-        "reportOf": "Ce que #{computer} a renvoyé"
+        "reportOf": "Ce que #{computer} a renvoyé",
+        "callFailed": "Échec",
+        "callAnswered": "A répondu",
+        "smartRouting": "Routage intelligent",
+        "routeOtherwise": "Tout le reste",
+        "routeModelOn": "{model} via {connection}",
+        "routeWhy": "Pourquoi",
+        "routeWhyTitle": "Pourquoi {route}",
+        "routeBoundary": {
+            "first-message": "Le routage intelligent a lu le premier message de cette conversation.",
+            "compaction": "Le routage intelligent a relu le message une fois cette conversation résumée.",
+            "idle": "Le routage intelligent a relu le message après une pause plus longue que la durée du cache."
+        },
+        "routeMatched": "Le message correspond à la route :",
+        "routeMatchedSure": "Le message correspond à la route, avec {percent} % de certitude :",
+        "routeUnsure": "Aucune route ne correspondait clairement : cette conversation utilise donc {model}, son modèle de secours.",
+        "routeUnavailable": "Le routage intelligent n’a pas répondu à temps : cette conversation utilise donc {model}, son modèle de secours.",
+        "routeStays": "Cette conversation reste sur {model} jusqu’à la prochaine pause ou au prochain résumé, pour que son cache continue de servir."
     },
     "paidSources": {
         "count": "{count, plural, one {# source} other {# sources}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "Répondre à {name}",
         "attachFailed": "Impossible de joindre les fichiers",
+        "attachConnectionLost": "La connexion a coupé pendant l’envoi des fichiers. Réessayez avec une connexion plus stable.",
         "defaultModel": "Par défaut · {model}",
+        "smartRouting": "Routage intelligent",
         "loadFailed": "Impossible de charger cette conversation.",
         "loading": "Chargement de la conversation",
         "openBrowser": "Ouvrir le navigateur",
         "retry": "Réessayer",
         "stopTaskFailed": "Impossible d'arrêter cette tâche",
+        "stopRunFailed": "Impossible d'arrêter cette exécution",
         "takeControl": "Prendre la main"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "Ouvrir dans le navigateur",
         "copyLink": "Copier le lien",
         "backToChat": "Revenir à la conversation",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "Répondre à ce passage…",
@@ -365,10 +381,12 @@
         "showSource": "Aller au message cité"
     },
     "messageActions": {
+        "reply": "Répondre",
         "edit": "Modifier",
         "regenerate": "Régénérer",
         "copy": "Copier",
         "copyLink": "Copier le lien",
+        "fork": "Bifurquer",
         "delete": "Supprimer",
         "cancel": "Annuler",
         "editing": "Modification du message",
@@ -381,5 +399,56 @@
         "engineOutdated": "Mettez à jour la machine de ce workspace pour modifier les messages.",
         "notReady": "Ce message est encore en cours d'enregistrement. Réessayez dans un instant.",
         "failed": "Le message n'a pas pu être modifié. Réessayez."
+    },
+    "fork": {
+        "forkedNew": "Bifurqué vers un nouveau fil",
+        "open": "Ouvrir",
+        "dismiss": "OK",
+        "forkedFrom": "Bifurqué depuis",
+        "failed": "Le message n'a pas pu être bifurqué."
+    },
+    "limitPause": {
+        "resumesAt": "reprise à {time}",
+        "resumesOn": "reprise le {date}, {time}",
+        "resuming": "reprise en cours"
+    },
+    "threadsSheet": {
+        "close": "Fermer",
+        "emptyDescription": "Un fil s’ouvre quand vous en lancez un, ou quand une routine ou un autre coworker confie du travail à celui-ci.",
+        "emptyTitle": "Aucun fil pour l’instant",
+        "places": {
+            "needsYou": "Pour vous",
+            "chats": "Discussions",
+            "fromCoworkers": "Des coworkers"
+        },
+        "placesLabel": "Emplacements des fils",
+        "emptyNeeds": "Rien ne vous attend",
+        "emptyPlace": "Aucun fil ici pour l’instant",
+        "showOlder": "Voir les fils plus anciens",
+        "title": "Fils"
+    },
+    "call": {
+        "call": "Appeler",
+        "noMachine": "Les appels nécessitent la machine du workspace",
+        "calling": "Appel en cours…",
+        "listening": "À l’écoute",
+        "thinking": "Réflexion…",
+        "speaking": "Parle",
+        "muted": "Micro coupé",
+        "mute": "Couper le micro",
+        "unmute": "Réactiver le micro",
+        "end": "Raccrocher",
+        "showCaptions": "Afficher les sous-titres",
+        "hideCaptions": "Masquer les sous-titres",
+        "interrupt": "Interrompre",
+        "microphoneBlocked": "Autorisez le micro et la reconnaissance vocale dans les Réglages",
+        "recognitionFailed": "La reconnaissance vocale s’est arrêtée",
+        "stillAnswering": "Réponse en cours. Répétez.",
+        "sendFailed": "Envoi impossible. Répétez.",
+        "ack1": "Mm, d’accord.",
+        "ack2": "Bien sûr, je regarde.",
+        "ack3": "Hum, une seconde.",
+        "ack4": "D’accord, je vérifie.",
+        "hangingWords": "et, mais, donc, ou, car, parce, que, qui, le, la, les, un, une, de, du, des, pour, avec, alors, enfin, euh, heu, bah, ben"
     }
 }

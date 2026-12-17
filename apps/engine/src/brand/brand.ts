@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
-import { brandedText, brandDiscretionNote, engineBrandSchema, RERUN_ENGINE_BRAND, type EngineBrand } from '@rerun/contracts'
+import { brandedText, brandDiscretionNote, engineBrandSchema, engineHasChiefOfStaff, RERUN_ENGINE_BRAND, type EngineBrand } from '@rerun/contracts'
 import { boxBrandPath, dataDir } from '../config/paths.js'
-import { env } from '../config/env.js'
 import { logger } from '../lib/logger.js'
+import { HUB_ROUTES, hubRead } from '../runtime/hub-fetch.js'
 
 // One machine is one workspace, so its brand is one value for the whole process. It is asked of the
 // hub rather than pushed by it: a run the hub never starts (a routine, a webhook, a check-in) knows it
@@ -39,7 +39,10 @@ export const productText = (text: string): string => brandedText(text, boxBrand(
 
 export const brandNote = (): string => brandDiscretionNote(boxBrand())
 
-const sameBrand = (a: EngineBrand, b: EngineBrand): boolean => a.name === b.name && a.whiteLabel === b.whiteLabel && a.supportEmail === b.supportEmail && a.color === b.color && a.iconUrl === b.iconUrl
+// Every machine of Rerun has its Chief of Staff; an organization's once the organization gave it one.
+export const boxHasChiefOfStaff = (): boolean => engineHasChiefOfStaff(boxBrand())
+
+const sameBrand = (a: EngineBrand, b: EngineBrand): boolean => a.name === b.name && a.whiteLabel === b.whiteLabel && a.supportEmail === b.supportEmail && a.color === b.color && a.iconUrl === b.iconUrl && a.chiefOfStaff === b.chiefOfStaff
 
 const brandListeners = new Set<(brand: EngineBrand) => void>()
 
@@ -61,11 +64,12 @@ async function keep(next: EngineBrand): Promise<void> {
 }
 
 async function askHub(): Promise<void> {
-    const { RERUN_HUB_BASE_URL: hub, RERUN_API_KEY: token } = env()
-    if (!hub || !token) return
-    const res = await fetch(`${hub.replace(/\/$/, '')}/api/engines/brand`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-    if (!res.ok) throw new Error(`hub answered ${res.status}`)
-    await keep(engineBrandSchema.parse(await res.json()))
+    const answer = await hubRead(HUB_ROUTES.engineBrand, {}, { timeoutMs: FETCH_TIMEOUT_MS }, async res => {
+        if (!res.ok) throw new Error(`hub answered ${res.status}`)
+        return engineBrandSchema.parse(await res.json())
+    })
+    if (!answer) return
+    await keep(answer.value)
     answered = true
 }
 
@@ -76,7 +80,7 @@ export async function refreshBrand(): Promise<void> {
     if (Date.now() - askedAt >= FRESH_MS) {
         askedAt = Date.now()
         asking = askHub()
-            .catch(err => logger.warn({ err: String(err) }, 'brand unavailable'))
+            .catch(err => logger.warn({ err }, 'brand unavailable'))
             .finally(() => {
                 asking = null
             })

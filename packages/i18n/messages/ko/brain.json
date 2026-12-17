@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "이 머신에는 아직 브레인이 없어요",
-        "description": "이 머신에서 실행 중인 {brand} 버전은 브레인보다 오래됐어요. 머신을 업데이트하면 여기에 나타나요."
-    },
     "crumbs": {
         "brain": "브레인",
         "company": "회사",
@@ -174,12 +170,10 @@
         "noTableMatches": "일치하는 표가 없어요",
         "proposals": "제안",
         "published": "게시됨",
-        "company": "회사",
         "notOnBox": "이 머신에는 아직 없어요",
         "newPage": "새 페이지",
         "newPageIn": "새 페이지 ({name})",
         "products": "제품",
-        "database": "데이터베이스",
         "noTables": "아직 표가 없어요",
         "emptyFolder": "빈 폴더",
         "noFiles": "아직 파일이 없어요",
@@ -192,7 +186,19 @@
         "skills": "스킬",
         "shareSkill": "동료의 스킬 공유",
         "newSkill": "새 스킬",
-        "noSkills": "아직 스킬이 없어요"
+        "noSkills": "아직 스킬이 없어요",
+        "tabs": {
+            "label": "표시할 항목",
+            "pages": "페이지",
+            "skills": "스킬",
+            "files": "파일",
+            "data": "데이터"
+        },
+        "sharedOutside": "외부 공유",
+        "skillsHint": "모든 동료가 사용할 수 있어요",
+        "filesHint": "공유 폴더",
+        "dataHint": "공유 데이터베이스의 표",
+        "closeSearch": "검색 닫기"
     },
     "workspace": {
         "unreachableFallback": "이 워크스페이스의 머신에 연결하지 못했어요.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, 웹사이트에서",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "먼저 읽는 동료",
         "noCoworkers": "이 Box에 아직 동료가 없어요",
         "empty": "이 Box에 정리된 항목이 아직 없어요",
+        "newPage": "새 페이지",
         "import": "가져오기"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "브레인에 아직 스킬이 없어요",
         "emptyDescription": "여기서 직접 쓰거나, 동료가 이미 가진 스킬을 공유하세요.",
         "usedBy": "사용하는 동료",
+        "canEdit": "편집 가능",
         "addedBy": "추가한 사람",
         "files": "파일",
         "edit": "편집",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "워크스페이스 전체",
             "edit": "편집",
             "search": "Box 또는 동료 검색",
+            "searchCoworker": "동료 검색",
             "empty": "일치하는 항목이 없어요.",
             "boxes": "Boxes",
             "coworkers": "동료",
@@ -329,6 +338,10 @@
             "remove": "{name} 제거",
             "summary": "{boxCount, plural, =0 {} =1 {{boxName}} other {Boxes #개}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} =1 {{coworkerName}} other {동료 #명}}",
             "nobody": "아직 아무도 없어요"
+        },
+        "editors": {
+            "peopleOnly": "사람만",
+            "adminOnly": "편집할 수 있는 동료는 관리자만 고를 수 있어요"
         },
         "shareDialog": {
             "title": "{name}을(를) 브레인에 공유",

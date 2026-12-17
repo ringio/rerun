@@ -1,14 +1,15 @@
 import { FOREMAN_AGENT_ID, type AgentView, type Box, type CoworkerFiles, type InstalledServiceView, type RoutineView } from '@rerun/contracts'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 import { useTranslations } from 'use-intl'
 
 import { fetchBoxes } from '@/api/board'
 import { fetchAgentView } from '@/api/chat'
-import { deleteCoworker, fetchCoworkerFiles, fetchInstalledServices, fetchRoutines, renameCoworker } from '@/api/coworker'
+import { clearCoworkerErrors, deleteCoworker, fetchCoworkerEmail, fetchCoworkerFiles, fetchInstalledServices, fetchRoutines, renameCoworker } from '@/api/coworker'
 import { foremanManageLock, knownCoworkerAccess, manageLock } from '@/auth/access'
 import { useAuth, useIsWorkspaceAdmin } from '@/auth/AuthProvider'
+import { generalHref, LAST_CONVERSATION } from '@/components/chat/conversation-pages'
 import { CoworkerDetails } from '@/components/coworker/CoworkerDetails'
 import { ruleValue } from '@/components/notifications/NotificationCenter'
 import { promptText } from '@/components/ui/system-dialogs'
@@ -23,7 +24,8 @@ type Unavailable = Partial<Record<'files' | 'apps' | 'routines', boolean>>
 // The coworker's details, opened from its conversation. Every value is read again when the page comes
 // back on screen, so a routine switched off or an app connected one level down shows at once.
 export default function CoworkerDetailsScreen() {
-    const { id: agentId, name: nameParam } = useLocalSearchParams<{ id: string; name?: string }>()
+    // `from=chat`: the details were opened from the coworker's own chat, which Chat goes back to.
+    const { id: agentId, name: nameParam, from } = useLocalSearchParams<{ id: string; name?: string; from?: 'chat' }>()
     const { session, me } = useAuth()
     const t = useTranslations('mobileCoworker.details')
     const tCommon = useTranslations('mobileCommon')
@@ -39,6 +41,7 @@ export default function CoworkerDetailsScreen() {
     const [routines, setRoutines] = useState<RoutineView[] | null>(kept.routines ?? null)
     const [unavailable, setUnavailable] = useState<Unavailable>({})
     const [name, setName] = useState(kept.view?.agent.name ?? nameParam ?? '')
+    const [email, setEmail] = useState<string | null>(null)
     const accessToken = session?.access_token
     const workspaceId = me?.workspace.id
     const caller = accessToken && workspaceId ? { accessToken, workspaceId } : null
@@ -46,6 +49,8 @@ export default function CoworkerDetailsScreen() {
     const isForeman = agentId === FOREMAN_AGENT_ID
     const foremanName = useForemanName()
     const admin = useIsWorkspaceAdmin()
+    // A read of the coworker sent before its error was cleared would bring the card back.
+    const clears = useRef(0)
 
     useFocusEffect(
         useCallback(() => {
@@ -59,14 +64,17 @@ export default function CoworkerDetailsScreen() {
                 }, failed(key))
             const detail = <K extends keyof CoworkerDetailsRead>(part: K, fetch: () => Promise<NonNullable<CoworkerDetailsRead[K]>>) => loadCoworkerDetail(workspaceId, agentId, part, fetch)
             if (!isForeman) {
+                const clearsBefore = clears.current
                 detail('view', () => fetchAgentView(who, agentId))
                     .then(next => {
+                        if (clears.current !== clearsBefore) return
                         setView(next)
                         setName(next.agent.name)
                     })
                     .catch(() => {})
                 detail('boxes', () => fetchBoxes(who)).then(setBoxes, () => {})
             }
+            fetchCoworkerEmail(who, agentId).then(setEmail, () => {})
             read('files', detail('files', () => fetchCoworkerFiles(who, agentId)), setFiles)
             read('apps', detail('apps', () => fetchInstalledServices(who, agentId)), setApps)
             read('routines', detail('routines', () => fetchRoutines(who, agentId)), setRoutines)
@@ -129,11 +137,33 @@ export default function CoworkerDetailsScreen() {
         ])
     }
 
-    const page = (screen: 'files' | 'apps' | 'routines' | 'notifications') => router.push({ pathname: `/coworker/[id]/${screen}`, params: { id: agentId, name: shownName } })
+    // The mark goes away at once, then the coworker is read again, the copy the phone keeps with it: its
+    // status may still be waiting on someone. A refusal puts the card back as it was.
+    const clearError = () => {
+        const shownError = view?.lastError
+        const shownStatus = view?.agent.status
+        if (!caller || !shownError || !shownStatus) return
+        clears.current++
+        setView(current => (current ? { ...current, lastError: null, agent: current.agent.status === 'error' ? { ...current.agent, status: 'idle' } : current.agent } : current))
+        clearCoworkerErrors(caller, agentId).then(
+            () => loadCoworkerDetail(caller.workspaceId, agentId, 'view', () => fetchAgentView(caller, agentId)).then(setView, () => {}),
+            err => {
+                setView(current => (current && !current.lastError ? { ...current, lastError: shownError, agent: { ...current.agent, status: shownStatus } } : current))
+                Alert.alert(t('clearErrorFailed'), errorText(err))
+            }
+        )
+    }
+
+    const openChat = () => {
+        if (from === 'chat') return router.back()
+        router.push(isForeman ? { pathname: '/chat/[id]', params: { id: LAST_CONVERSATION } } : generalHref(agentId, null))
+    }
+
+    const page = (screen: 'files' | 'apps' | 'catalog' | 'routines' | 'notifications') => router.push({ pathname: `/coworker/[id]/${screen}`, params: { id: agentId, name: shownName } })
 
     return (
         <CoworkerDetails
-            coworker={{ id: agentId, kind: isForeman ? 'foreman' : 'coworker', name: shownName, status: switchedOff ? 'offline' : (agent?.status ?? 'idle'), boxName }}
+            coworker={{ id: agentId, kind: isForeman ? 'foreman' : 'coworker', name: shownName, status: switchedOff ? 'offline' : (agent?.status ?? 'idle'), boxName, email }}
             model={model}
             models={models}
             lastError={switchedOff ? null : (view?.lastError ?? null)}
@@ -147,8 +177,12 @@ export default function CoworkerDetailsScreen() {
             lock={lock}
             onBack={() => router.back()}
             onOpenConversation={conversationId => router.push({ pathname: '/chat/[id]', params: { id: conversationId, to: agentId } })}
+            onClearError={clearError}
             onModel={() => router.push({ pathname: '/model', params: { agent: agentId } })}
-            onEdit={rename}
+            onChat={openChat}
+            onAddApp={() => page('catalog')}
+            onRename={rename}
+            onLook={() => router.push({ pathname: '/coworker/[id]/look', params: { id: agentId } })}
             onDelete={remove}
             onFiles={() => page('files')}
             onApps={() => page('apps')}

@@ -1,21 +1,21 @@
 import type { SkillSummary } from '@rerun/contracts'
+import { formatList } from '@rerun/i18n/format'
 import { ActivityIndicator, Pressable, View } from 'react-native'
-import { useTranslations } from 'use-intl'
+import { useLocale, useTranslations } from 'use-intl'
 
 import { AppText } from '@/components/ui/AppText'
-import { CoworkerAvatar } from '@/components/ui/CoworkerAvatar'
 import { Icon, type IconName } from '@/components/ui/Icon'
-import { MenuItem, MenuSection, MenuToggle, NativeMenu, SubMenu } from '@/components/ui/NativeMenu'
+import { MenuItem, MenuSection, NativeMenu, SubMenu } from '@/components/ui/NativeMenu'
 import { ProviderLogo } from '@/components/ui/ProviderLogo'
-import type { Coworker } from '@/mocks/data'
-import type { Model } from '@/mocks/models'
 import { ctaRelief } from '@/theme/relief'
 import { useModelConfirmation } from '@/data/model-confirmation'
 import { useTheme } from '@/theme/theme'
 import { radius, spacing } from '@/theme/tokens'
+import type { Model } from '@/types/model'
 
 import { ConfirmingModelLabel } from './ConfirmingModelLabel'
 import { COMMAND_KEY, type MentionTrigger } from './mentions'
+import { UsageRing } from './UsageRing'
 
 export const CONTROL = 36
 
@@ -101,39 +101,20 @@ export function ModelChip({ model, onPress, confirmation }: { model: Model; onPr
     const t = useTranslations('mobileChat.composer')
     const doneLabel = t('defaultFor', { name: confirmation?.name ?? '' })
     const confirming = useModelConfirmation(confirmation?.agentId, doneLabel)
+    const locale = useLocale()
+    const { usage } = model
+    const usageSummary = usage && formatList(usage.windows.map(window => t('windowUsed', { name: window.name, percent: Math.round(window.usedPercent) })), locale)
+    const accessibilityLabel = usageSummary ? t('modelUsageLabel', { model: model.label, usage: usageSummary }) : t('modelLabel', { model: model.label })
     return (
-        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('modelLabel', { model: model.label })} hitSlop={6} style={({ pressed }) => ({ height: CONTROL, justifyContent: 'center', flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel} hitSlop={6} style={({ pressed }) => ({ height: CONTROL, justifyContent: 'center', flexShrink: 1, opacity: pressed ? 0.6 : 1 })}>
             <ConfirmingModelLabel confirmation={confirming} label={doneLabel} variant="callout" tinted style={{ height: 28, borderRadius: radius.sm, borderCurve: 'continuous', paddingHorizontal: spacing.sm }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-                    <ProviderLogo provider={model.provider} size={15} />
+                    {usage ? <UsageRing usage={usage} logo={size => <ProviderLogo provider={model.provider} size={size} />} /> : <ProviderLogo provider={model.provider} size={15} />}
                     <AppText variant="callout" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flexShrink: 1 }}>
                         {model.label}
                     </AppText>
                 </View>
             </ConfirmingModelLabel>
         </Pressable>
-    )
-}
-
-// Who a new chat goes to, picked before the first message like the repo of a Conductor workspace.
-export function TargetPicker({ target, choices, onPick }: { target: Coworker; choices: Coworker[]; onPick: (id: string) => void }) {
-    const theme = useTheme()
-    const t = useTranslations('mobileChat.composer')
-    return (
-        <NativeMenu
-            trigger={
-                <View accessibilityLabel={t('sendTo', { name: target.name })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 }}>
-                    <CoworkerAvatar coworker={target} size={18} facing="right" animated={false} />
-                    <AppText variant="footnote" tone="muted" medium numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                        {target.name}
-                    </AppText>
-                    <Icon name="chevron-down" size={10} bold color={theme.mutedForeground} />
-                </View>
-            }
-        >
-            {choices.map(coworker => (
-                <MenuToggle key={coworker.id} label={coworker.name} isOn={coworker.id === target.id} onChange={() => onPick(coworker.id)} />
-            ))}
-        </NativeMenu>
     )
 }

@@ -1,19 +1,23 @@
 import 'server-only'
-import { actorFromContext, type AccessLevel } from '@/app/api/_auth/access'
+import { AccessDeniedError, actorFromContext, isAdminActor, type AccessLevel, type Actor } from '@/app/api/_auth/access'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
 import { resolveRunTarget } from '@/app/api/_services/chat.service'
+import { readModelPins } from '@/app/api/_services/model-pins.service'
+import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
 import { ApiError } from '@/lib/api-error'
 import { getBrand } from '@/lib/brand/server'
-import { refusal } from '@/lib/i18n/action-error'
-import { getAgent as engineGetAgent, listConnections, patchAgent as enginePatchAgent } from '@/lib/engine/client'
+import { AppError, refusal } from '@/lib/i18n/action-error'
+import { getAgent as engineGetAgent, listConnections, patchAgent as enginePatchAgent, supportsModelRoutes } from '@/lib/engine/client'
 import { brandConnections, creditGatesModels, creditWindowView, planWindowView, rerunCreditOf } from '@/lib/engine/ai-sources'
-import { runsOnOrganizationKey } from '@/ee/services/organization-models.service'
+import { assertModelOffered, runsOnOrganizationKey, withOrganizationCatalog } from '@/ee/services/organization-workspace-models.service'
 import { boxDefaultPick, connectionGroups } from '@/lib/engine/model-groups'
 import type { EngineAgentConfigPatch, EngineConnection } from '@/lib/engine/types'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
 import { translatorFor } from '@/lib/i18n/server-translator'
-import { RERUN_CONNECTION_ID, type AgentModels, type ModelChoice, type PinnedModel, type ReasoningEffort, type SetAgentModelInput } from '@rerun/contracts'
+import { mapWithConcurrency, RERUN_CONNECTION_ID, routableRoutes, type AgentModels, type ModelChoice, type PinnedModel, type ReasoningEffort, type SetAgentModelInput } from '@rerun/contracts'
 import { emitCoworkerChange } from '@/lib/webhooks/hub-events'
+import { createServiceRoleClient } from '@/supabase/serviceRole'
+import { selectMany } from '@/supabase/supabase-helpers'
 
 // A coworker's model is part of what it is: setting it takes `manage`. On one whose conversations are
 // each member's own it stays every member's to set, as the web's picker has it.
@@ -27,14 +31,16 @@ const pinnedOf = (connectionId: string | null | undefined, model: string | null 
 }
 
 // The app's model picker for one coworker: the same groups as the web picker, with what the coworker
-// pinned and what it runs today.
+// pinned, what it runs today and the models the caller keeps at the top.
 export async function readAgentModels(ctx: WorkspaceContext, agentId: string): Promise<AgentModels> {
     const { conn, engineAgentId } = await targetOf(ctx, agentId, 'use')
     const brand = await getBrand()
-    const [detail, list, { locale, t }] = await Promise.all([
+    const [detail, list, { locale, t }, pinnedToTop] = await Promise.all([
         engineGetAgent(conn, engineAgentId),
-        listConnections(conn),
+        listConnections(conn).then(list => withOrganizationCatalog(list, ctx.workspace.id)),
         recipientLocale(ctx.supabase, ctx.userId, ctx.workspace.id).then(async locale => ({ locale, t: await translatorFor(locale, 'connections', brand.name) })),
+        // The pins only order the list: without them the picker still answers.
+        readModelPins(ctx.supabase, { workspaceId: ctx.workspace.id, userId: ctx.userId }).catch(() => []),
     ])
     const groups = connectionGroups(brandConnections(list, brand).connections, t, brand.name)
     const credit = rerunCreditOf(ctx.workspace, { modelsOnOrganizationKey: await runsOnOrganizationKey(ctx.workspace) })
@@ -51,7 +57,52 @@ export async function readAgentModels(ctx: WorkspaceContext, agentId: string): P
         pinned: pinnedOf(detail.config.connectionId, detail.config.model, detail.config.effort),
         resolved: choiceOf(detail.resolvedConnectionId, detail.resolvedModel),
         boxDefault: boxDefaultPick(list.default, groups),
+        backups: { own: detail.config.backups !== null, chain: detail.config.backups ?? list.backups.backups, rerunCredit: list.backups.rerunCreditLastResort },
+        pinnedToTop,
+        // Its own routes when it has them, the workspace's otherwise; the workspace's switch decides.
+        smartRouting: { on: detail.config.smartRouting === true, available: list.routes.enabled && routableRoutes(detail.config.routes ?? list.routes.routes).length > 0 },
     }
+}
+
+// Smart routing on or off for one coworker. Its model stays: it is the fallback of every conversation
+// no route fits. An engine older than Smart routing would drop the field without a word.
+export async function setAgentSmartRouting(ctx: WorkspaceContext, agentId: string, on: boolean): Promise<void> {
+    const { conn, engineAgentId } = await targetOf(ctx, agentId, 'manage')
+    if (on && !(await supportsModelRoutes(conn))) throw new ApiError(400, refusal('smartRoutingNeedsUpdate'))
+    await switchSmartRouting(conn, engineAgentId, agentId, on)
+}
+
+// Only the field goes: an engine patch that names a model takes the coworker off Smart routing.
+async function switchSmartRouting(conn: EngineConnection, engineAgentId: string, agentId: string, on: boolean): Promise<void> {
+    await enginePatchAgent(conn, engineAgentId, { smartRouting: on })
+    void emitCoworkerChange(agentId, 'coworker.updated', { fields: ['smartRouting'], smartRouting: on })
+}
+
+export type SmartRoutingForAll = { switched: number; alreadyOn: number; failed: string[] }
+
+// Every coworker of the workspace on Smart routing at once, each keeping its model as its fallback and
+// its own routes. One that fails is named, and the others still go.
+export async function enableSmartRoutingForAllCoworkers(actor: Actor, workspaceId: number): Promise<SmartRoutingForAll> {
+    if (!isAdminActor(actor)) throw new AccessDeniedError('adminOnlyAiProviders')
+    const conn = await getWorkspaceConnection(workspaceId)
+    if (!(await supportsModelRoutes(conn))) throw new AppError('smartRoutingNeedsUpdate')
+    const { routes } = await listConnections(conn)
+    if (!routes.enabled || routableRoutes(routes.routes).length === 0) throw new AppError('smartRoutingNoRoute')
+    const { data, error } = await selectMany(createServiceRoleClient(), 'agents', ['id', 'name', 'engine_agent_id'] as const, { workspace_id: workspaceId, kind: 'coworker' })
+    if (error) throw new Error(`Failed to read the workspace's coworkers: ${error.message}`)
+    const coworkers = (data ?? []).flatMap(({ id, name, engine_agent_id: engineAgentId }) => (engineAgentId ? [{ id, name, engineAgentId }] : []))
+    const outcomes = await mapWithConcurrency(coworkers, 4, async ({ id, name, engineAgentId }) => {
+        try {
+            if ((await engineGetAgent(conn, engineAgentId)).config.smartRouting === true) return { name, outcome: 'alreadyOn' as const }
+            await switchSmartRouting(conn, engineAgentId, id, true)
+            return { name, outcome: 'switched' as const }
+        } catch (err) {
+            console.warn('[smart-routing] a coworker stays off Smart routing', id, err instanceof Error ? err.message : err)
+            return { name, outcome: 'failed' as const }
+        }
+    })
+    const count = (outcome: string) => outcomes.filter(entry => entry.outcome === outcome).length
+    return { switched: count('switched'), alreadyOn: count('alreadyOn'), failed: outcomes.filter(entry => entry.outcome === 'failed').map(entry => entry.name) }
 }
 
 // Same patch as the web picker: a pin names its connection's provider, and following the box clears
@@ -60,6 +111,7 @@ export async function readAgentModels(ctx: WorkspaceContext, agentId: string): P
 // refuses the field on the Chief of Staff.
 export async function setAgentModel(ctx: WorkspaceContext, agentId: string, choice: SetAgentModelInput): Promise<void> {
     const { conn, engineAgentId } = await targetOf(ctx, agentId, 'manage')
+    await assertModelOffered(ctx.workspace.id, choice)
     await enginePatchAgent(conn, engineAgentId, choice.model === null ? { connectionId: null, provider: null, model: null } : await modelPinOnMachine(conn, choice))
     void emitCoworkerChange(agentId, 'coworker.updated', { fields: ['model'], model: choice.model })
 }

@@ -1,6 +1,19 @@
 import { RERUN_MODEL, type Provider } from './agent.js'
 import { RERUN_BRAND } from './brand.js'
 import { OPENCODE_SNAPSHOT } from './opencode-snapshot.js'
+import { agyModelId } from './antigravity.js'
+
+// The models of a Google AI plan, by the id Antigravity's CLI gives them, with the window its
+// `usage_update.size` reports (1,048,576 for Gemini 4, 16/12/2026) and the name it shows.
+const AGY_MODELS: Record<string, { window: number; label: string }> = {
+    'gemini-4-hydrogen': { window: 1_000_000, label: 'Gemini 4 Hydrogen' },
+    'gemini-4-neon': { window: 1_000_000, label: 'Gemini 4 Neon' },
+    'gemini-4-carbon': { window: 1_000_000, label: 'Gemini 4 Carbon' },
+    'gemini-4-argon': { window: 1_000_000, label: 'Gemini 4 Argon' },
+    'claude-sonnet-5-5': { window: 1_000_000, label: 'Claude Sonnet 5.5' },
+    'claude-opus-5-5': { window: 1_000_000, label: 'Claude Opus 5.5' },
+    'gpt-oss-120b': { window: 128_000, label: 'GPT-OSS 120B' },
+}
 
 // What each model accepts when reached through its own API.
 export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
@@ -28,6 +41,7 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     opus: 1_000_000,
     sonnet: 1_000_000,
     haiku: 200_000,
+    'gpt-6.3-astra': 922_000,
     'gpt-6.2-astra': 922_000,
     'gpt-6.2-sol': 922_000,
     'gpt-6-astra': 922_000,
@@ -43,6 +57,9 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     'gpt-5.4-mini': 400_000,
     'gpt-4o': 128_000,
     'gpt-4o-mini': 128_000,
+    'gemini-4-carbon': 1_000_000,
+    'gemini-4-neon': 1_000_000,
+    'gemini-4-hydrogen': 1_000_000,
     'gemini-4-argon': 1_000_000,
     'gemini-3.8-flash': 1_000_000,
     'gemini-3.6-flash': 1_000_000,
@@ -60,6 +77,7 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     'anthropic/claude-sonnet-5.5': 1_000_000,
     'anthropic/claude-haiku-5.5': 1_000_000,
     'anthropic/claude-sonnet-4.6': 1_000_000,
+    'openai/gpt-6.3-astra': 922_000,
     'openai/gpt-6.2-astra': 922_000,
     'openai/gpt-6.2-sol': 922_000,
     'openai/gpt-6-astra': 922_000,
@@ -101,6 +119,7 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
     // `go/…` and `console/…` collide with no other id. A model OpenCode publishes after this snapshot
     // is read off the engine's live catalog instead.
     ...Object.fromEntries(OPENCODE_SNAPSHOT.map(model => [model.id, model.contextWindow])),
+    ...Object.fromEntries(Object.entries(AGY_MODELS).map(([id, model]) => [agyModelId(id), model.window])),
 }
 
 // A CLI provider does not serve the model's own window: it serves whatever its client allows on
@@ -116,10 +135,28 @@ export const MODEL_CONTEXT_WINDOW: Record<string, number> = {
 //
 // The Grok subscription serves 256k of the 500k its models take (`context_window` of its
 // `/v1/models`, read 2026-11-26), the larger one only to a client that asks for it.
+//
+// Antigravity compacts a session on its own near 510k tokens of Gemini 4 (AG#1812): Rerun's window
+// stays under it, so Rerun is the one that summarises, and its history stays whole.
 const CLI_CONTEXT_WINDOW: Partial<Record<Provider, (id: string) => number>> = {
     codex: () => 272_000,
     claude: id => (id.endsWith('[1m]') ? 1_000_000 : 200_000),
     grok: () => 256_000,
+    antigravity: () => 500_000,
+}
+
+// Past this many tokens of prompt, cache reads included, the model bills every token of the call at a
+// higher rate: Haiku 5.5 five times over (a 93K read cost $0.00093, a 103K one $0.0052, 06/12/2026).
+// A Rerun tier follows the model the hub resolves it to (`RERUN_UPSTREAM_MODELS` in apps/ui), like
+// its window: when the hub swaps that model, this line moves with it.
+export const MODEL_PRICE_STEP_TOKENS: Record<string, number> = {
+    'anthropic/claude-haiku-5.5': 100_000,
+    'claude-haiku-5-5': 100_000,
+    'rerun-max': 100_000,
+}
+
+export function modelPriceStep(id: string | null | undefined): number | undefined {
+    return id ? MODEL_PRICE_STEP_TOKENS[id] : undefined
 }
 
 // `provider` is widened to string because the chat gauge reads it back off message metadata,
@@ -162,6 +199,7 @@ export const MODEL_LABEL: Record<string, string> = {
     'claude-opus-4-6[1m]': 'Opus 4.6 1M',
     'claude-sonnet-5[1m]': 'Sonnet 5 1M',
     'claude-sonnet-4-6[1m]': 'Sonnet 4.6 1M',
+    'gpt-6.3-astra': 'GPT-6.3 Astra',
     'gpt-6.2-astra': 'GPT-6.2 Astra',
     'gpt-6.2-sol': 'GPT-6.2 Sol',
     'gpt-6-astra': 'GPT-6 Astra',
@@ -175,6 +213,9 @@ export const MODEL_LABEL: Record<string, string> = {
     'gpt-5.5': 'GPT-5.5',
     'gpt-5.4': 'GPT-5.4',
     'gpt-5.4-mini': 'GPT-5.4 mini',
+    'gemini-4-carbon': 'Gemini 4 Carbon',
+    'gemini-4-neon': 'Gemini 4 Neon',
+    'gemini-4-hydrogen': 'Gemini 4 Hydrogen',
     'gemini-4-argon': 'Gemini 4 Argon',
     'gemini-3.8-flash': 'Gemini 3.8 Flash',
     'gemini-3.6-flash': 'Gemini 3.6 Flash',
@@ -187,6 +228,7 @@ export const MODEL_LABEL: Record<string, string> = {
     'anthropic/claude-opus-5': 'Opus 5',
     'anthropic/claude-sonnet-5': 'Sonnet 5',
     'anthropic/claude-sonnet-5.5': 'Sonnet 5.5',
+    'openai/gpt-6.3-astra': 'GPT-6.3 Astra',
     'openai/gpt-6.2-astra': 'GPT-6.2 Astra',
     'openai/gpt-6.2-sol': 'GPT-6.2 Sol',
     'openai/gpt-6-astra': 'GPT-6 Astra',
@@ -212,6 +254,7 @@ export const MODEL_LABEL: Record<string, string> = {
     'minimax/minimax-m3.1-flash': 'MiniMax M3.1 Flash',
     'minimax/minimax-m3': 'MiniMax M3',
     ...Object.fromEntries(OPENCODE_SNAPSHOT.map(model => [model.id, model.label])),
+    ...Object.fromEntries(Object.entries(AGY_MODELS).map(([id, model]) => [agyModelId(id), model.label])),
 }
 
 // Friendly label for a model id; falls back to the raw id for custom/unknown models. Rerun's own
@@ -227,12 +270,20 @@ export const MODEL_ALIAS: Record<string, string> = {
     'qwen/qwen3.7-max': RERUN_MODEL,
 }
 
-export function canonicalModelId(id: string): string {
-    return MODEL_ALIAS[id] ?? id
+// A model one provider retired in favour of another. Scoped to that provider: the same id on a custom
+// endpoint or an OpenRouter router is whatever that server serves, and moving it would change the
+// model it is sent.
+const PROVIDER_MODEL_ALIAS: Partial<Record<Provider, Record<string, string>>> = {
+    // Google stopped serving Argon to new API keys on 02/12/2026 and points them to Carbon.
+    google: { 'gemini-4-argon': 'gemini-4-carbon' },
+}
+
+export function canonicalModelId(id: string, provider?: Provider | null): string {
+    return (provider ? PROVIDER_MODEL_ALIAS[provider]?.[id] : undefined) ?? MODEL_ALIAS[id] ?? id
 }
 
 // A stored model list read under today's ids. Deduplicated: a list carrying both spellings of the
 // same model collapses to one entry.
-export function canonicalModelIds(ids: string[]): string[] {
-    return [...new Set(ids.map(canonicalModelId))]
+export function canonicalModelIds(ids: string[], provider?: Provider | null): string[] {
+    return [...new Set(ids.map(id => canonicalModelId(id, provider)))]
 }

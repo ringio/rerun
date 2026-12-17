@@ -1,3 +1,4 @@
+import { errorMessage, mapWithConcurrency } from '@rerun/contracts'
 import { firecrawl } from '../firecrawl'
 import { linkedinPeople, socialProfiles, type SocialProfiles } from './social'
 import type { Collector } from './types'
@@ -94,19 +95,6 @@ export function productUrlsOf(links: string[], homeUrl: string): string[] {
     return [...urls]
 }
 
-export async function mapWithConcurrency<T, R>(items: T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> {
-    const results: R[] = new Array(items.length)
-    let next = 0
-    const worker = async () => {
-        while (next < items.length) {
-            const index = next++
-            results[index] = await task(items[index])
-        }
-    }
-    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-    return results
-}
-
 type ScrapeResponse = {
     data?: {
         markdown?: string
@@ -161,7 +149,7 @@ export const siteCollector: Collector<'site'> = {
                 const markdown = page.data?.markdown?.trim()
                 return markdown ? { category, url, title: page.data?.metadata?.title ?? null, markdown: markdown.slice(0, MAX_PAGE_MARKDOWN) } : null
             } catch (error) {
-                failedPages.push({ url, error: error instanceof Error ? error.message : String(error) })
+                failedPages.push({ url, error: errorMessage(error) })
                 return null
             }
         })

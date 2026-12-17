@@ -6,6 +6,7 @@ import { ensureSessionRow, resolveAgentTarget } from '@/app/api/_services/chat.s
 import { offersTeamRequests } from '@/lib/brand/connection'
 import { chat as engineChat, getAgent as engineGetAgent } from '@/lib/engine/client'
 import type { EngineConnection } from '@/lib/engine/types'
+import { isSetupPending } from '@/lib/engine/setup-pending'
 import { buildInstallMessage, installSessionTitle } from '@/lib/chat/install-marker'
 import { preferredLanguage } from '@/lib/foreman/language'
 import { refusalOf, type ErrorCode, type ErrorParams } from '@/lib/i18n/action-error'
@@ -13,6 +14,7 @@ import { requireString } from '@/lib/mcp/args'
 import { turnRulesFor } from '@/lib/workspace/features.server'
 import { selectMany } from '@/supabase/supabase-helpers'
 import { headers } from 'next/headers'
+import { discardBody } from '@/lib/net/discard-body'
 
 // The end of the guided setup: the team asks for what it still needs, each agent in its own chat,
 // rather than the foreman walking the user through one Apps tab at a time. Every agent is started
@@ -42,8 +44,7 @@ function handoff(raw: unknown): Handoff {
 async function messageFor(conn: EngineConnection, engineAgentId: string, written: string, agentName: string | undefined): Promise<{ message: string; title: string; ranItsOwnInstall: boolean }> {
     try {
         const detail = await engineGetAgent(conn, engineAgentId)
-        const pending = detail.config.setup.required === true && detail.config.setup.completedAt === null && detail.install.trim().length > 0
-        if (!pending) return { message: written, title: written, ranItsOwnInstall: false }
+        if (!isSetupPending(detail)) return { message: written, title: written, ranItsOwnInstall: false }
         const name = agentName ?? detail.config.displayName ?? detail.config.name
         return { message: buildInstallMessage(detail.install, name), title: installSessionTitle(name), ranItsOwnInstall: true }
     } catch {
@@ -93,7 +94,7 @@ async function start(actor: Actor, { agentId, message }: Handoff, fresh: boolean
         const runId = res.headers.get('x-run-id')
         // Dropping the stream reads as one subscriber leaving: the agent carries on working, and
         // the user reads it live in its own chat.
-        await res.body?.cancel().catch(() => {})
+        discardBody(res)
 
         // The id handed back is the row's, never the engine's: that is the one the agent panel opens
         // a conversation on. Answering with both would be two ids for one conversation, and the

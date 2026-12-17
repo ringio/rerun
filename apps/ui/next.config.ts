@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: { bodySizeLimit: "64mb" },
+    // Barrels whose every export would otherwise reach the first load: the kit's entry points re-export
+    // charts, editors and forms, and the icon pack ten thousand files.
+    optimizePackageImports: ["@rerun/ui", "nucleo-ui-outline-18", "radix-ui"],
     agentUpgrade: "security",
   },
   // The brand pages live in the back office of Rerun Cloud, an app of its own.
@@ -42,6 +45,9 @@ const nextConfig: NextConfig = {
     ];
   },
   skipTrailingSlashRedirect: true,
+  // Behind a reverse proxy that compresses (Rerun Cloud's Traefik), Node leaves it to the proxy
+  // instead of spending its one event loop on gzip. Read when the server starts.
+  compress: process.env.RERUN_PROXY_COMPRESSES !== "true",
 };
 
 // A build that reports no errors (staging leaves the project token empty) has no source maps to upload.

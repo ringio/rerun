@@ -3,13 +3,14 @@
 import type { UIMessage } from 'ai'
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 
-import type { ThreadRow } from '@/app/api/_services/conversation.service'
+
 import { screenCaptureAction, stopScreenControlAction } from '@/app/api/_actions/remote-computers.actions'
 import { ScreenCaptureReader } from '@/components/chat/computer/ScreenStep'
 import { ThreadBranch } from '@/components/agent/sheet/ThreadBranch'
 import { AuthoredGroup } from '@/components/chat/AuthoredGroup'
 import { ChatTimeSeparator } from '@/components/chat/ChatTimeSeparator'
 import { MessageView } from '@/components/chat/MessageView'
+import { useTablesByTurn } from '@/hooks/useTablesByTurn'
 import type { useMessageFeedback } from '@/hooks/useMessageFeedback'
 import { useMessageTimes } from '@/hooks/useMessageTimes'
 import type { useSkillProposals } from '@/hooks/useSkillProposals'
@@ -17,7 +18,7 @@ import type { ComposerMention } from '@/lib/chat/composer-links'
 import { hitlCallBefore, hitlCallKind, isLatestUserMessage, screenSessionAfter, spentAfter } from '@/lib/chat/hitl-receipts'
 import { authorTurnsOf, type AuthorProfile } from '@/lib/chat/message-author'
 import { splitTurnsAtBreaks, timeBreaksOf } from '@/lib/chat/message-times'
-import { generalWindowOf, paidDataSourcesByTurn } from '@rerun/contracts'
+import { generalWindowOf, isUnwrittenCueMessage, paidDataSourcesByTurn, type ThreadRow } from '@rerun/contracts'
 
 type Feedback = ReturnType<typeof useMessageFeedback>
 type SkillProposals = ReturnType<typeof useSkillProposals>
@@ -118,8 +119,14 @@ function useSteadyMessages(messages: UIMessage[], streaming: boolean): UIMessage
     return streaming ? held : messages
 }
 
+// Rerun's cue for a new coworker to speak first is nobody's message: no row, no author, no time.
+function withoutIntro(messages: UIMessage[]): UIMessage[] {
+    return messages.some(isUnwrittenCueMessage) ? messages.filter(message => !isUnwrittenCueMessage(message)) : messages
+}
+
 export function ChatTranscript({ messages, streaming, ...props }: TranscriptProps) {
-    const shown = useSteadyMessages(messages, streaming)
+    const drawn = useMemo(() => withoutIntro(messages), [messages])
+    const shown = useSteadyMessages(drawn, streaming)
     return <TranscriptRows messages={shown} streaming={streaming} {...props} />
 }
 
@@ -141,6 +148,7 @@ const TranscriptRows = memo(function TranscriptRows({ messages, agentId, agentNa
         return turns.map(turn => ({ ...turn, items: turn.items.filter(item => item.index >= firstMessage) })).filter(turn => turn.items.length > 0)
     }, [messages, timeBreaks, firstMessage])
     const paidSourcesByTurn = useMemo(() => paidDataSourcesByTurn(messages), [messages])
+    const tablesByTurn = useTablesByTurn(messages)
     const threadOwner = useMemo(() => ({ agentId, agentName }), [agentId, agentName])
     const threadBranches = useCallback((rows: ThreadRow[] | undefined) => rows?.map(thread => <ThreadBranch key={thread.id} thread={thread} owner={threadOwner} onOpen={() => onOpenThread(thread.id, thread.title)} />), [threadOwner, onOpenThread])
     const stopScreen = useCallback(() => (sessionId ? stopScreenControlAction(sessionId) : Promise.resolve(false)), [sessionId])
@@ -177,6 +185,7 @@ const TranscriptRows = memo(function TranscriptRows({ messages, agentId, agentNa
                             pendingAlertToolCallId={pendingAlertToolCallId}
                             activeRunId={activeRunId}
                             onSendMessage={onSendMessage}
+                            onOpenThread={onOpenThread}
                             onDraftReply={onDraftReply}
                             showQuickReplies={isLast && quickRepliesOpen}
                             onRegenerate={(isLast && hitlPending) || selectedId === message.id ? undefined : onRegenerate}
@@ -190,6 +199,7 @@ const TranscriptRows = memo(function TranscriptRows({ messages, agentId, agentNa
                             mentions={mentions}
                             createdAt={messageTimes[mi]}
                             paidSources={paidSourcesByTurn.get(message.id)}
+                            turnTables={tablesByTurn.get(message.id)}
                         />
                     )
                     if (!branches?.length) return view

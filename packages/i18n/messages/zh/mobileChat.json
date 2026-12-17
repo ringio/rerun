@@ -3,16 +3,20 @@
         "attach": "附件",
         "camera": "相机",
         "coworkers": "同事",
+        "people": "团队成员",
+        "coworkersAndPeople": "同事和团队成员",
+        "cantSee": "无法查看 {box}",
         "discardRecording": "放弃录音",
         "files": "文件",
         "modelLabel": "模型，{model}",
+        "modelUsageLabel": "模型，{model}，{usage}",
+        "windowUsed": "{name}：已用 {percent}%",
         "photos": "照片",
         "recordVoice": "录制语音消息",
         "removeAttachment": "移除 {name}",
         "retryRecording": "重新发送录音",
         "send": "发送",
         "sendRecording": "发送录音",
-        "sendTo": "发送给 {name}",
         "skills": "技能",
         "stop": "停止",
         "tooLargeBody": "{files}：最大 {megabytes} MB。",
@@ -46,9 +50,6 @@
                 "description": "快速提问，您的同事继续工作"
             }
         },
-        "people": "团队成员",
-        "coworkersAndPeople": "同事和团队成员",
-        "cantSee": "无法查看 {box}",
         "defaultFor": "{name} 的默认模型"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "清除错误",
         "connectChatGpt": "连接 ChatGPT",
         "connectClaude": "连接 Claude",
-        "creditsBody": "您本周期的 Rerun 积分已用完。已经在为 Claude 或 ChatGPT 付费？让您的同事使用该订阅运行，这里无需额外付费。",
-        "creditsTitle": "Rerun 积分",
+        "creditsBody": "您本周期的 {brand} 积分已用完。已经在为 Claude 或 ChatGPT 付费？让您的同事使用该订阅运行，这里无需额外付费。",
+        "creditsTitle": "{brand} 积分",
         "fallbackTitle": "出了点问题",
         "reconnect": "重新连接",
         "switchModel": "切换模型",
@@ -174,31 +176,28 @@
         "archiveConversation": "归档",
         "archiveFailed": "无法归档",
         "back": "返回",
-        "closeConversation": "关闭对话",
-        "conversationCount": "{count, plural, other {# 个对话}}",
-        "conversations": "对话",
         "coworkerDetails": "同事详情",
         "deleteConversation": "删除",
         "deleteFailed": "无法删除",
         "deleteMessage": "其中的消息将被永久删除。如需保留，请改为归档。",
         "deleteTitle": "删除此话题？",
-        "earlier": "更早",
         "general": "常规",
+        "generalActions": "常规操作",
         "identityLabel": "{name}，{title}",
-        "newChat": "新聊天",
-        "newConversation": "新对话",
         "newThread": "新话题",
         "rename": "重命名",
         "renameConversation": "重命名对话",
         "renameFailed": "无法重命名",
+        "resetConfirm": "重置",
+        "resetFailed": "无法重置",
+        "resetGeneral": "重置常规",
+        "resetMessage": "为所有人清空对话。",
+        "resetMessageOwn": "清空你的对话。",
+        "resetTitle": "重置常规？",
         "save": "保存",
-        "sections": {
-            "needs-you": "需要您处理",
-            "new": "未读",
-            "running": "运行中"
-        },
-        "threadCount": "{count, plural, other {# 个话题}}",
-        "threads": "话题"
+        "threadActions": "话题操作",
+        "threads": "话题",
+        "threadsWaiting": "话题，{count} 个等待您处理"
     },
     "markdown": {
         "code": "代码",
@@ -208,16 +207,13 @@
         "image": "图片"
     },
     "messages": {
-        "askRerun": "{named, select, yes {询问 {name}} other {询问您的 Chief of Staff}}",
         "badResponse": "回答不好",
         "compacting": "正在压缩",
         "copy": "复制",
         "goodResponse": "回答很好",
-        "needsYourAnswer": "需要您回答",
         "open": "打开 {name}",
         "photo": "照片",
         "regenerate": "重新生成",
-        "replyBelow": "请在下方回复。",
         "runningTool": "正在运行 {tool}",
         "scrollToLatest": "滚动到最新消息",
         "sentBy": "由 {name} 发送",
@@ -247,7 +243,24 @@
         "webhookReceived": "已收到 Webhook",
         "jobEnded": "#{computer} 上的任务已结束",
         "viewReport": "查看报告",
-        "reportOf": "#{computer} 的报告"
+        "reportOf": "#{computer} 的报告",
+        "callFailed": "失败",
+        "callAnswered": "已回复",
+        "smartRouting": "智能路由",
+        "routeOtherwise": "其他情况",
+        "routeModelOn": "{connection} 上的 {model}",
+        "routeWhy": "原因",
+        "routeWhyTitle": "为什么是 {route}",
+        "routeBoundary": {
+            "first-message": "智能路由读取了此对话的第一条消息。",
+            "compaction": "此对话被摘要后，智能路由重新读取了消息。",
+            "idle": "对话停顿超过缓存的保留时长后，智能路由重新读取了消息。"
+        },
+        "routeMatched": "匹配的路由：",
+        "routeMatchedSure": "匹配的路由（把握 {percent}%）：",
+        "routeUnsure": "没有明确匹配的路由，因此此对话使用回退模型 {model} 运行。",
+        "routeUnavailable": "智能路由未及时响应，因此此对话使用回退模型 {model} 运行。",
+        "routeStays": "在下次停顿或摘要之前，此对话会一直使用 {model}，让缓存持续有效。"
     },
     "paidSources": {
         "count": "{count, plural, other {# 个来源}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "回复 {name}",
         "attachFailed": "无法附加文件",
+        "attachConnectionLost": "发送文件时连接中断。请在更稳定的网络下重试。",
         "defaultModel": "默认 · {model}",
+        "smartRouting": "智能路由",
         "loadFailed": "我们无法加载此对话。",
         "loading": "正在加载对话",
         "openBrowser": "打开浏览器",
         "retry": "重试",
         "stopTaskFailed": "无法停止此任务",
+        "stopRunFailed": "无法停止此次运行",
         "takeControl": "接管控制"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "在浏览器中打开",
         "copyLink": "复制链接",
         "backToChat": "返回对话",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "回复这段内容…",
@@ -365,10 +381,12 @@
         "showSource": "跳转到被引用的消息"
     },
     "messageActions": {
+        "reply": "回复",
         "edit": "编辑",
         "regenerate": "重新生成",
         "copy": "复制",
         "copyLink": "复制链接",
+        "fork": "分叉",
         "delete": "删除",
         "cancel": "取消",
         "editing": "正在编辑消息",
@@ -381,5 +399,56 @@
         "engineOutdated": "请更新此工作区的机器以编辑消息。",
         "notReady": "此消息仍在保存中，请稍后重试。",
         "failed": "无法更改消息，请重试。"
+    },
+    "fork": {
+        "forkedNew": "已分叉到新话题",
+        "open": "打开",
+        "dismiss": "好",
+        "forkedFrom": "分叉自",
+        "failed": "无法分叉消息。"
+    },
+    "limitPause": {
+        "resumesAt": "{time} 恢复",
+        "resumesOn": "{date} {time} 恢复",
+        "resuming": "正在恢复"
+    },
+    "threadsSheet": {
+        "close": "关闭",
+        "emptyDescription": "您发起话题，或例行任务、其他同事给这位同事分配工作时，就会开启一个话题。",
+        "emptyTitle": "还没有话题",
+        "places": {
+            "needsYou": "需要您处理",
+            "chats": "聊天",
+            "fromCoworkers": "来自同事"
+        },
+        "placesLabel": "话题所在位置",
+        "emptyNeeds": "没有需要您处理的事项",
+        "emptyPlace": "这里还没有话题",
+        "showOlder": "显示更早的话题",
+        "title": "话题"
+    },
+    "call": {
+        "call": "通话",
+        "noMachine": "通话需要工作区的机器",
+        "calling": "正在呼叫…",
+        "listening": "正在聆听",
+        "thinking": "正在思考…",
+        "speaking": "正在说话",
+        "muted": "已静音",
+        "mute": "静音",
+        "unmute": "取消静音",
+        "end": "结束通话",
+        "showCaptions": "显示字幕",
+        "hideCaptions": "隐藏字幕",
+        "interrupt": "打断",
+        "microphoneBlocked": "请在“设置”中允许使用麦克风和语音识别",
+        "recognitionFailed": "语音识别已停止",
+        "stillAnswering": "还在回答，请再说一遍。",
+        "sendFailed": "发送失败，请再说一遍。",
+        "ack1": "嗯嗯。",
+        "ack2": "好的，我看看。",
+        "ack3": "嗯，稍等一下。",
+        "ack4": "好，我查一下。",
+        "hangingWords": "和, 但是, 所以, 或者, 因为, 那, 这, 一个, 的, 跟, 呃, 嗯, 就是, 然后"
     }
 }

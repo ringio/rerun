@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 import type { ComponentProps } from 'react'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 
 import { Composer } from './Composer'
 
@@ -80,23 +80,16 @@ describeOnIos('Composer on an iPad hardware keyboard', () => {
     })
 })
 
-// iOS draws no glass on a view set up off screen (a page of the pager beside the one shown): the glass is
-// laid again when the composer comes on screen, and only then.
-describeOnIos('the composer glass', () => {
-    const composer = (value: string, onScreen: boolean) => <Composer value={value} onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running={false} placeholder="Message Pulse" onScreen={onScreen} />
+// Emptied by a send, the field must not keep the height of the lines it held.
+describeOnIos('the composer field height', () => {
+    const composer = (value: string) => <Composer value={value} onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running={false} placeholder="Message Pulse" />
+    const heightOf = () => StyleSheet.flatten(screen.getByTestId('composer-input').props.style).height
 
-    it('is laid again when its page comes on screen', async () => {
-        const { rerender } = await render(composer('', false))
-        const offScreen = screen.getByTestId('composer-glass')
-        await rerender(composer('', true))
-        expect(screen.getByTestId('composer-glass')).not.toBe(offScreen)
-    })
-
-    it('stays the same while someone types or the page stays on screen', async () => {
-        const { rerender } = await render(composer('', true))
-        const glass = screen.getByTestId('composer-glass')
-        await rerender(composer('Hello', true))
-        expect(screen.getByTestId('composer-glass')).toBe(glass)
+    it('goes back to one line once a long message is sent', async () => {
+        const { rerender } = await render(composer('First line\nSecond line\nThird line'))
+        expect(heightOf()).toBeUndefined()
+        await rerender(composer(''))
+        expect(heightOf()).toBeGreaterThan(0)
     })
 })
 
@@ -132,5 +125,85 @@ describeOnIos('Composer mention menu', () => {
     it('leaves / as plain text in a composer without skills, like the Chief of Staff', async () => {
         await renderComposer('/', { triggers: ['@', '#'] })
         expect(screen.queryByText('Run a saved how-to your coworker knows')).toBeNull()
+    })
+})
+
+// The chip sits in the footer of the composer once it opens up, as a draft opens it.
+describeOnIos('the model chip', () => {
+    const withModel = (model: ComponentProps<typeof Composer>['model']) => render(<Composer value="Hello" onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running={false} placeholder="Message Pulse" model={model} onOpenModel={() => {}} />)
+
+    const session = { name: 'Session', usedPercent: 42.4, reset: 'resets in 2h', kind: 'session' as const }
+    const weekly = { name: 'Weekly', usedPercent: 81, reset: null, kind: 'weekly' as const }
+
+    it("reads the subscription's usage out with the model, as the web pill does", async () => {
+        await withModel({ id: 'opus', label: 'Opus', provider: 'claude', usage: { inner: 42.4, outer: 81, windows: [session, weekly] } })
+        expect(screen.getByLabelText('Model, Opus, Session: 42% used and Weekly: 81% used')).toBeTruthy()
+    })
+
+    // Hermes has no Intl.ListFormat: the chip threw on it and closed the app in every chat (RER-992).
+    it('reads the usage out on an engine without Intl.ListFormat, as Hermes', async () => {
+        const listFormat = Intl.ListFormat
+        Reflect.deleteProperty(Intl, 'ListFormat')
+        try {
+            await withModel({ id: 'opus', label: 'Opus', provider: 'claude', usage: { inner: 42.4, outer: 81, windows: [session, weekly] } })
+            expect(screen.getByLabelText('Model, Opus, Session: 42% used, Weekly: 81% used')).toBeTruthy()
+        } finally {
+            Object.defineProperty(Intl, 'ListFormat', { value: listFormat, writable: true, configurable: true })
+        }
+    })
+
+    it('names the model alone while no usage is known', async () => {
+        await withModel({ id: 'opus', label: 'Opus', provider: 'claude' })
+        expect(screen.getByLabelText('Model, Opus')).toBeTruthy()
+    })
+})
+
+describeOnIos('Composer while a turn runs', () => {
+    const voice = { transcribe: async () => '', send: async () => {} }
+    const renderRunning = (side?: { mode: boolean; enter: () => void }) =>
+        render(<Composer value="" onChangeText={() => {}} onSend={() => {}} onStop={() => {}} running placeholder="Message Pulse" voice={voice} side={side} />)
+
+    it('keeps Stop alone for a message', async () => {
+        await renderRunning({ mode: false, enter: () => {} })
+        expect(screen.getByLabelText('Stop')).toBeTruthy()
+        expect(screen.queryByLabelText('Record a voice message')).toBeNull()
+    })
+
+    it('lets a question on the side be spoken beside Stop', async () => {
+        await renderRunning({ mode: true, enter: () => {} })
+        expect(screen.getByLabelText('Stop')).toBeTruthy()
+        expect(screen.getByLabelText('Record a voice message')).toBeTruthy()
+    })
+})
+
+describeOnIos('while the files of a message are on their way', () => {
+    afterEach(() => mockComposerModule.listeners.clear())
+
+    const brief = { uri: 'file:///cache/brief.pdf', name: 'brief.pdf', mimeType: 'application/pdf' }
+    const voice = { transcribe: async () => '', send: async () => {} }
+    const renderSending = async (running: boolean) => {
+        const onSend = jest.fn()
+        await render(<Composer value="" onChangeText={() => {}} attachments={[brief]} onSend={onSend} onStop={() => {}} running={running} sending placeholder="Message Pulse" voice={voice} />)
+        return onSend
+    }
+
+    it('shows send busy, alone: no stop for a run that is not there, no voice message to send the files twice', async () => {
+        await renderSending(false)
+        expect(screen.getByLabelText('Send')).toBeBusy()
+        expect(screen.queryByLabelText('Stop')).toBeNull()
+        expect(screen.queryByLabelText('Record a voice message')).toBeNull()
+    })
+
+    it('keeps stop next to it while a run goes on', async () => {
+        await renderSending(true)
+        expect(screen.getByLabelText('Send')).toBeBusy()
+        expect(screen.getByLabelText('Stop')).toBeTruthy()
+    })
+
+    it('takes no second send from the hardware Return', async () => {
+        const onSend = await renderSending(false)
+        await fireEvent(screen.getByTestId('composer-input'), 'focus')
+        pressHardwareReturn()
+        expect(onSend).not.toHaveBeenCalled()
     })
 })

@@ -1,7 +1,11 @@
 import { z } from 'zod'
+import { siteOfInput } from './browser-sites.js'
 import { coworkerLookSchema } from './coworker-look.js'
 import { OPENCODE_DEFAULT_MODEL } from './opencode.js'
+import { AGY_DEFAULT_MODEL } from './antigravity.js'
+import { modelRouteListSchema } from './model-route.js'
 import { reasoningEffortSchema } from './reasoning-effort.js'
+import { tokenAuthMethodSchema } from './mcp-oauth-client.js'
 
 // Tools surface as "<server>_<tool>" and CLI providers key their config records by server name, so
 // anything outside this set (a dot, a space) makes every run of the agent fail at settings
@@ -18,6 +22,8 @@ export const mcpServerSchema = z.object({
     url: z.string().optional(),
     env: z.record(z.string(), z.string()).default({}),
     headers: z.record(z.string(), z.string()).default({}),
+    // The linked computer a stdio server runs on, by its id; absent, it runs on the workspace's machine.
+    runsOn: z.string().min(1).max(64).optional(),
 })
 export type McpServer = z.infer<typeof mcpServerSchema>
 export const strictMcpServerSchema = mcpServerSchema.extend({ name: mcpServerNameSchema })
@@ -36,6 +42,8 @@ export const toolsSchema = z.object({
     delegate: z.boolean().default(true),
     callAgent: z.boolean().default(true),
     team: z.boolean().default(true),
+    // Off until a person switches it on: a coworker that creates coworkers adds to the team and the plan.
+    createAgent: z.boolean().default(false),
     aiProviders: z.boolean().default(true),
     browser: z.boolean().default(true),
     vision: z.boolean().default(true),
@@ -72,7 +80,11 @@ export type SelfImprovement = z.infer<typeof selfImprovementSchema>
 export type SelfImprovementKey = keyof SelfImprovement
 export const SELF_IMPROVEMENT_KEYS = Object.keys(selfImprovementSchema.shape) as SelfImprovementKey[]
 
-export const providerSchema = z.enum(['rerun', 'anthropic', 'claude', 'codex', 'openai', 'google', 'openrouter', 'opencode', 'custom', 'grok'])
+// The capabilities an agent in `readOnly` never has, whatever its switches say: what runs commands,
+// acts outside or writes beyond its own notes. `self` is `selfImprovement.enabled`.
+export const READ_ONLY_OFF_TOOLS: readonly (ToolKey | 'self')[] = ['shell', 'computer', 'remoteComputers', 'sharedDb', 'schedule', 'trigger', 'callAgent', 'createAgent', 'delegate', 'paidData', 'hub', 'self']
+
+export const providerSchema = z.enum(['rerun', 'anthropic', 'claude', 'codex', 'openai', 'google', 'openrouter', 'opencode', 'custom', 'grok', 'antigravity'])
 export type Provider = z.infer<typeof providerSchema>
 
 // The names the boxes know the Rerun models by. Aliases, not OpenRouter ids: the hub proxy resolves
@@ -97,7 +109,11 @@ export function rerunTierOf(model: unknown): RerunTier {
 
 // What the hub answers a box on GET /api/llm/models: by alias, the model that serves it for this
 // workspace today. Some models need a turn ordered their own way, and only the hub knows which runs.
-export const rerunUpstreamModelsSchema = z.object({ models: z.record(z.string(), z.string()) })
+// `catalog`: the models an organization's workspace may run on top of the tiers, with what the box needs
+// to run them (their label, the window compaction works against). An engine that predates it drops it.
+export const rerunCatalogModelSchema = z.object({ id: z.string(), label: z.string(), contextWindow: z.number().int().positive().nullable() })
+export type RerunCatalogModel = z.infer<typeof rerunCatalogModelSchema>
+export const rerunUpstreamModelsSchema = z.object({ models: z.record(z.string(), z.string()), catalog: z.array(rerunCatalogModelSchema).optional() })
 export type RerunUpstreamModels = z.infer<typeof rerunUpstreamModelsSchema>
 
 // What a provider runs when it is picked as a fallback rather than chosen. Mid-tier on purpose: a
@@ -106,7 +122,7 @@ export type RerunUpstreamModels = z.infer<typeof rerunUpstreamModelsSchema>
 export const DEFAULT_PROVIDER_MODEL: Record<Provider, string> = {
     rerun: RERUN_MODEL,
     anthropic: 'claude-sonnet-4-6',
-    claude: 'claude-opus-5-5',
+    claude: 'claude-sonnet-5-5',
     codex: 'gpt-6-sol',
     openai: 'gpt-5.4',
     google: 'gemini-3.6-flash',
@@ -116,6 +132,7 @@ export const DEFAULT_PROVIDER_MODEL: Record<Provider, string> = {
     // a connection runs the first one it lists.
     custom: '',
     grok: 'grok-4.6',
+    antigravity: AGY_DEFAULT_MODEL,
 }
 
 // How much prose the agent addresses to the user, independent of how much work it does. `normal`
@@ -155,6 +172,17 @@ export const proactiveSchema = z.object({
 export type Proactive = z.infer<typeof proactiveSchema>
 
 export const PINNED_DISPLAY_PATTERN = /^:\d+$/
+
+// The pair a box runs when an agent names no model of its own. One record for the whole box rather
+// than a flag on each connection.json: "exactly one of them is true" is an invariant nothing can
+// hold across N independent writes, and the default is a pair anyway.
+export const boxDefaultModelSchema = z.object({ connectionId: z.string(), model: z.string() })
+
+export const approverSchema = z.object({ id: z.string().min(1).max(64), name: z.string().min(1).max(80) })
+export type Approver = z.infer<typeof approverSchema>
+export type BoxDefaultModel = z.infer<typeof boxDefaultModelSchema>
+
+export const MAX_BOX_BACKUPS = 5
 
 export const agentConfigSchema = z.object({
     name: z.string(),
@@ -199,7 +227,31 @@ export const agentConfigSchema = z.object({
     // Set when the user picks "Always allow" on a spend approval: paid data then runs without asking
     // again, which is what lets a delegate spend credit with nobody watching.
     paidDataAlwaysAllow: z.boolean().default(false),
+    // The one member who answers its approval cards, by hub user id. The hub writes the name for the
+    // prompt and shows the card to that member only; null leaves them to whoever is in the chat.
+    approver: approverSchema.nullable().default(null),
+    // The sites its browser may open, each with its subdomains (`siteAllows`); empty opens every site.
+    // Only the browser: web_fetch, download and the shell are not held to it.
+    browserAllowedSites: z.array(z.string().refine(site => siteOfInput(site) === site, 'must be a site like yorby.ai')).default([]),
+    // Its browser leaves a cookie banner on the page instead of accepting it, for whoever must see a site
+    // as a first visitor does (a privacy audit). A call of browser_navigate may still say otherwise.
+    browserKeepConsentBanners: z.boolean().default(false),
+    // Every visit of its browser starts from a throwaway profile, without the cookies and sign-ins its own
+    // profile keeps, which stays untouched. A call of browser_navigate may still say otherwise.
+    browserFreshSession: z.boolean().default(false),
+    // Where its runs go once the subscription they run on is out, in order. Null follows the box's chain;
+    // an empty list gives it none of its own. The Rerun credit stays the box's switch either way.
+    backups: z.array(boxDefaultModelSchema).max(MAX_BOX_BACKUPS).nullable().default(null),
+    // Smart routing: each conversation picks one of the routes on its first message. Off, or with no
+    // route ready, its runs stay on `model`, which is also where a route without a model of its own
+    // and a hesitant pick land.
+    smartRouting: z.boolean().default(false),
+    // Its own routes. Null follows the workspace's; an empty list gives it none.
+    routes: modelRouteListSchema.nullable().default(null),
     proactive: proactiveSchema.prefault({}),
+    // Reads and writes nothing outside: the families of READ_ONLY_OFF_TOOLS are off, its file tools
+    // only read, and an app it is connected to only answers the actions that read.
+    readOnly: z.boolean().default(false),
     // A self-hosted setting: the X display this agent always draws on (":0", the machine's own
     // screen, or a fixed ":N" the engine starts an Xvfb on). Null takes the engine's DISPLAY, or an
     // Xvfb on the first free number. It names this machine, so a copy never carries it.
@@ -223,6 +275,9 @@ export const createCoworkerSchema = z.object({
     // Left out, its buddy is hashed from its id.
     look: coworkerLookSchema.optional(),
     spaceId: z.string().uuid(),
+    // Without a description, the coworker speaks first in its chat to ask what it should do. Sent
+    // only by the builds that hide the message opening that chat; an older build gets no chat.
+    intro: z.boolean().optional(),
 })
 export type CreateCoworkerInput = z.infer<typeof createCoworkerSchema>
 
@@ -302,6 +357,8 @@ export const mcpTokenSchema = z.object({
     tokenEndpoint: z.string().optional(),
     clientId: z.string().optional(),
     clientSecret: z.string().optional(),
+    // Absent: the secret goes in the form body, as every client registered by the hub expects.
+    tokenAuthMethod: tokenAuthMethodSchema.optional(),
     // The RFC 8707 resource the sign-in named: some authorization servers refuse a refresh without it.
     resource: z.string().optional(),
     obtainedAt: z.number().optional(),

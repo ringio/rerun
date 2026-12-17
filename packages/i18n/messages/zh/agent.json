@@ -20,27 +20,34 @@
         "customizeMe": "来装扮我吧！",
         "customizeName": "自定义 {name}",
         "lookTitle": "{name} 的外观",
-        "lookDescription": "颜色、材质和面部"
+        "lookDescription": "颜色、材质和面部",
+        "presets": {
+            "readOnly": "只读",
+            "chatOnly": "仅聊天"
+        }
     },
     "agentChatsList": {
         "title": "对话",
         "newThread": "新对话",
         "close": "关闭",
-        "filters": {
-            "all": "全部",
+        "places": {
+            "needsYou": "待您处理",
             "chats": "聊天",
-            "automations": "自动化",
-            "needs": "待您处理"
+            "fromCoworkers": "来自同事",
+            "automations": "自动化"
         },
+        "search": "搜索对话",
+        "noMatch": "没有匹配的对话。",
         "markAllRead": {
             "title": "全部标为已读？",
             "description": "{count, plural, other {# 个对话}}将从此列表中移除。仍在等待回复的请求也会被清除，且不会得到回复。",
             "confirm": "全部标为已读"
         },
         "emptyNeeds": "没有需要您处理的事项。",
+        "emptyChats": "还没有聊天。",
         "emptyThreads": "还没有对话。",
-        "emptyAutomations": "还没有自动运行。",
         "running": "运行中",
+        "notOpened": "尚未打开",
         "startedBy": "由 {name} 发起",
         "moreFor": "{title} 的更多操作",
         "loadOlderFailed": "无法加载更早的对话，请重试",
@@ -95,13 +102,13 @@
             "monitoring": "监控",
             "logs": "日志",
             "settings": "常规",
-            "tools": "能力",
-            "setup": "安装"
+            "tools": "能力"
         }
     },
     "openChatsTabs": {
         "closeTab": "关闭 {title}",
         "closeTabMenu": "关闭标签页",
+        "closeOtherTabs": "关闭其他标签页",
         "newThread": "新对话",
         "general": "常规"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "还没有 MCP 服务器",
         "emptyDescription": "MCP 服务器能在内置应用之外为同事提供更多工具。添加一个，扩展它的能力。",
         "appBadge": "应用",
-        "count": "{count, plural, other {# 个 MCP 服务器}}"
+        "count": "{count, plural, other {# 个 MCP 服务器}}",
+        "summaryOnComputer": "{command} · 在 {computer} 上"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "发现失败",
@@ -222,7 +230,8 @@
         "transportGuessed": "根据地址推断",
         "incomplete": "请为每个服务器填写名称以及命令或地址",
         "duplicateName": "有两个服务器都名为“{name}”",
-        "addServers": "添加 {count} 个服务器"
+        "addServers": "添加 {count} 个服务器",
+        "runsOnHelper": "在该电脑上运行 {brand} 应用时启动，前提是其设置允许该程序。"
     },
     "mcpVariableToken": {
         "editVariable": "编辑变量 {name}",
@@ -239,6 +248,23 @@
         "removeConfirm": "移除 {name}？",
         "removeDescription": "该值将从引擎中删除。使用此变量的服务器会停止工作，直到您重新设置。",
         "removeAction": "移除"
+    },
+    "agentVariables": {
+        "title": "变量",
+        "hint": "此同事保存在其机器上的密钥。值永远不会显示。",
+        "usedBy": "由 {names} 使用",
+        "unused": "没有应用使用",
+        "ownedByApp": "由 {app} 设置。请在 Apps 标签页中更改。",
+        "empty": "尚未保存任何内容。同事在聊天中请求的密钥会出现在这里。",
+        "replaceLabel": "替换 {name}",
+        "placeholder": "粘贴新值",
+        "replaceHelper": "覆盖机器上的值。该值永远不会显示。",
+        "save": "保存",
+        "cancel": "取消",
+        "removeLabel": "删除 {name}",
+        "removeConfirm": "删除 {name}？",
+        "removeDescription": "该值将从机器上清除。使用它的内容会停止工作，直到重新设置。",
+        "removeAction": "删除"
     },
     "agentPanelTools": {
         "unreachable": "无法连接此同事的引擎。",
@@ -268,6 +294,11 @@
                 "blurb": "处理其工作区中的文件",
                 "help": "允许同事在自己的工作区中打开、创建和编辑文件。"
             },
+            "shared": {
+                "label": "共享文件",
+                "blurb": "处理所有同事共享的文件",
+                "help": "允许同事打开、创建和编辑工作区中所有同事共享的文件夹里的文件。"
+            },
             "shell": {
                 "label": "运行命令",
                 "blurb": "在其机器上执行命令",
@@ -277,6 +308,11 @@
                 "label": "浏览网页",
                 "blurb": "搜索并阅读网页",
                 "help": "允许同事搜索互联网并阅读网页来查找信息。"
+            },
+            "browser": {
+                "label": "使用浏览器",
+                "blurb": "在真实浏览器中打开网站",
+                "help": "允许同事在真实的 Chromium 浏览器中打开网页，包括需要 JavaScript 或登录的网站，截取屏幕截图，并在需要登录或验证码时把浏览器交给您。"
             },
             "memory": {
                 "label": "记住信息",
@@ -328,6 +364,11 @@
                 "blurb": "读取他们的例行任务和运行",
                 "help": "允许同事查看工作区的其他同事：他们的状态、定时任务、触发器和最近的运行，需要了解失败原因时还可查看每次运行调用的工具。它无法更改任何内容。一次运行可能包含其他同事已连接应用中的数据。"
             },
+            "createAgent": {
+                "label": "创建其他同事",
+                "blurb": "向 Box 添加同事",
+                "help": "允许该同事在工作区的任意 Box 中创建新同事，并设置名称、职位和指令。新同事获得该同事的能力，但不包括这一项。除非是你要求的，否则它会先请求你的批准。默认关闭。"
+            },
             "aiProviders": {
                 "label": "查看其 AI 提供商",
                 "blurb": "使用中的模型、积分和配额",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "无需询问即可消费",
             "description": "跳过费用审批，让定时运行和委派任务在您不在时也能使用付费数据。"
+        },
+        "keepConsentBanners": {
+            "label": "保留 Cookie 横幅",
+            "description": "将同意横幅留在页面上，不接受任何内容，以首次访问者的视角查看网站。"
+        },
+        "freshSession": {
+            "label": "每次访问都不带 Cookie",
+            "description": "打开每个页面时不使用浏览器保存的 Cookie 和登录信息，它们保持不变。"
+        },
+        "allowedSites": {
+            "title": "允许的网站",
+            "subdomains": "子域名也包含在内。按 Enter 键添加。",
+            "inputLabel": "要允许的网站",
+            "placeholderEnter": "添加网站，例如 yorby.ai",
+            "remove": "移除 {site}",
+            "modeAny": "任何网站",
+            "modeOnly": "仅限这些网站",
+            "invalid": "请输入类似 yorby.ai 的网站。"
+        },
+        "presets": {
+            "label": "预设",
+            "full": {
+                "label": "完全访问",
+                "description": "所有能力均已开启，可以读取、写入、运行并替您执行操作。"
+            },
+            "readOnly": {
+                "label": "只读",
+                "description": "可读取文件、网页和其应用，不写入、不发送、不运行任何内容。",
+                "needsUpdate": "您工作区的机器下次更新后即可提供此选项。",
+                "notForKind": "Chief of Staff 会保留它的工具：它为你运营整个工作区。"
+            },
+            "chatOnly": {
+                "label": "仅聊天",
+                "description": "凭借记忆和技能在对话中回答，不使用文件、网页或命令。"
+            },
+            "custom": {
+                "label": "自定义",
+                "description": "在下方逐项设置能力。"
+            },
+            "readsOnly": "只读"
+        },
+        "approver": {
+            "label": "批准人",
+            "inChat": "聊天中的人",
+            "owner": "所有者"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "已启用",
         "prompt": "触发器提示词",
         "promptDialogTitle": "编辑触发器提示词",
-        "promptHelper": "调用 URL 时同事要执行的内容（每次都是新会话）。调用方的数据会附在其下方。",
+        "promptHelper": "调用 URL 时同事要执行的内容。调用方的数据会附在其下方。",
         "promptPlaceholder": "刚有一个提交合入。请审查数据中的 diff，并将摘要发到 Slack。",
         "delete": "删除触发器",
         "deleteConfirm": "删除 {name}？",
         "deleteConfirmUnnamed": "删除此触发器？",
         "deleteDescription": "其 Webhook URL 将立即停止响应，仍在调用它的服务都会开始失败。",
         "saveChanges": "保存更改",
-        "create": "创建触发器"
+        "create": "创建触发器",
+        "verification": "验证发送方",
+        "verificationNone": "仅 URL",
+        "verificationHmac": "签名（HMAC-SHA256）",
+        "verificationBodyToken": "请求体中的令牌",
+        "verificationNoneHelper": "任何持有该 URL 的人都可以启动一次运行。",
+        "verificationHmacHelper": "发送方使用共享密钥对原始请求体签名。签名错误或缺失的调用会被拒绝。",
+        "verificationBodyTokenHelper": "发送方在请求体中放入共享令牌。系统会先校验，再在同事看到数据前将其移除。",
+        "secret": "来自 Vault 的密钥",
+        "secretPlaceholder": "选择一个变量",
+        "secretHelper": "仅列出已关联到此同事的变量。",
+        "secretNone": "请先将 Vault 中的密钥关联到此同事。",
+        "secretDetached": "{name} 已不再关联到此同事，因此所有调用都会被拒绝。",
+        "signatureHeader": "签名请求头",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "签名前缀",
+        "signaturePrefixHelper": "签名前面的文本，例如 sha256=。hex 和 base64 签名均可使用。",
+        "tokenField": "令牌字段",
+        "tokenFieldHelper": "JSON 或表单请求体中携带令牌的字段。",
+        "deliveryHeader": "投递 ID 请求头",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "同一次投递发送两次，只会启动一次运行。",
+        "headerInvalid": "仅限字母、数字、连字符和下划线。",
+        "conversationKey": "会话键",
+        "conversationKeyHelper": "键相同的调用会延续同一个会话。",
+        "conversationKeyInvalid": "至少读取数据中的一个 '{field}'。",
+        "conversationKeyNeedsUpdate": "此同事的 engine 版本过旧，无法保存会话键。请更新后再保存。",
+        "verificationNeedsUpdate": "此同事的 engine 版本过旧，无法验证调用。请更新后再保存。",
+        "verificationUnreadableTitle": "所有调用都会被拒绝",
+        "verificationUnreadable": "无法读取此触发器的验证设置，因此任何调用都不会启动运行。请在下方选择一种模式并保存以替换它。"
     },
     "triggerUrlField": {
         "label": "Webhook URL",
@@ -424,6 +539,7 @@
         "noSecret": "此触发器还没有密钥，因此没有 URL。",
         "getUrl": "获取 URL",
         "helper": "持有此 URL 的任何人都能启动运行，请将其视为密钥。复制它、在聊天中预览或在浏览器中打开都不会启动任何操作。",
+        "verifiedHelper": "只有通过下方验证的调用才会启动运行。复制它、在聊天中预览或在浏览器中打开都不会启动任何操作。",
         "copy": "复制 Webhook URL",
         "rotateConfirm": "轮换 Webhook 密钥？",
         "rotateDescription": "当前 URL 将立即失效。您需要在所有调用此触发器的地方粘贴新的 URL。",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "改为运行命令，不使用模型",
             "instructionInstead": "改为编写指令",
-            "runsOn": "运行位置",
-            "workspaceMachine": "工作区机器",
-            "linkedComputer": "{name}（已关联的电脑）",
-            "unlinkedComputer": "已不再关联的电脑",
             "onlineOnly": "仅在这台电脑在线时运行。",
             "command": "命令",
             "folder": "文件夹",
@@ -525,7 +637,14 @@
         "loading": "加载中",
         "empty": "没有可用的模型",
         "workspaceDefault": "工作区默认",
-        "coworkerDefault": "同事默认",
+        "smartRouting": "智能路由",
+        "smartRoutingLead": "将每个对话交给合适的模型",
+        "smartRoutingFallback": "回退到 {connection} 上的 {model}",
+        "smartRoutingFallbackModel": "回退到 {model}",
+        "smartRoutingNoRoute": "请先在 AI 服务商中添加路由",
+        "pinned": "已置顶",
+        "pin": "置顶 {model}",
+        "unpin": "取消置顶 {model}",
         "refused": "{model} · {reason}。请在下方选择其他模型。",
         "refusedLocked": "{model} · {reason}。只有此 Box 的管理员或经理可以选择其他模型。",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "使用你的 xAI 账户登录",
                 "nudge": "有 SuperGrok 吗？"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro 或 Ultra",
+                "hint": "使用您的 Google 账号登录",
+                "nudge": "有 Google AI Pro 吗？"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "GPT 模型",
             "google": "Gemini 模型",
             "openrouter": "所有模型",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro 或 Ultra"
         },
         "pitchHeading": "使用您已付费的套餐运行",
         "connect": "连接",
@@ -584,12 +709,27 @@
         "connected": "已连接",
         "manage": "管理连接"
     },
+    "coworkerRoutes": {
+        "title": "路由",
+        "workspaceRoutes": "工作区路由",
+        "ownRoutes": "专属路由",
+        "followsReason": "自定义后即可更改此同事的路由",
+        "customize": "自定义",
+        "reset": "使用工作区路由",
+        "editWorkspace": "编辑工作区路由",
+        "full": "最多 {max} 条路由"
+    },
     "runModelField": {
         "label": "模型",
         "placeholder": "选择模型",
         "coworkerDefault": "同事默认",
         "coworkerDefaultWithModel": "同事默认 · {model}",
-        "current": "当前"
+        "current": "当前",
+        "smartRouting": "智能路由",
+        "smartRoutingHint": "保存时选择路由",
+        "smartRoutingRoute": "智能路由 → {route}（{model}）",
+        "smartRoutingOther": "智能路由 → 其他情况（{model}）",
+        "smartRoutingNoRoute": "请先在 AI 服务商中添加路由"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "日志",
             "description": "活动和运行日志"
         },
-        "setup": {
-            "label": "安装",
-            "description": "有人首次安装此同事时它要做的事"
-        },
         "settings": {
             "label": "设置",
             "description": "配置此同事"
@@ -852,15 +988,17 @@
             "subscribeToResume": "订阅后，{name} 会从中断的地方继续。",
             "updatePaymentToResume": "更新付款方式后，{name} 会从中断的地方继续。",
             "updatePayment": "更新付款方式",
-            "subscribe": "订阅以恢复"
-        },
-        "sandboxArchived": {
-            "title": "{name} 已随您的沙盒归档",
-            "requestReactivation": "在看板上申请重新激活，{name} 会从中断的地方继续。"
+            "subscribe": "订阅以恢复",
+            "backOn": "{name} 将于 {date} 随您的工作区一起回来。"
         },
         "restoring": {
             "title": "{name} 正在恢复",
             "description": "您的工作区正在恢复。{name} 会在一两分钟内随之醒来。"
+        },
+        "switchedOff": {
+            "title": "{name} 已关闭",
+            "nothingLost": "它不会运行，也不产生任何费用。它的 SOUL、记忆、技能、例行任务和文件都会保留。",
+            "switchOn": "开启"
         },
         "slot": {
             "activateFailed": "无法激活此同事",
@@ -938,19 +1076,22 @@
         "notSetUp": "此同事尚未设置",
         "setUp": "立即设置"
     },
-    "agentPanelSetup": {
-        "unreachable": "无法连接此同事的引擎。",
-        "saveFailed": "保存失败",
-        "intro": "此同事的副本到达他人账号时没有任何凭据，也没有连接任何内容。对方首次打开时，它会自行执行这些说明。",
-        "saved": "已保存",
-        "saving": "正在保存...",
-        "save": "保存"
-    },
     "agentPanelSettings": {
         "unreachable": "无法连接此同事的引擎。",
         "saveFailed": "保存失败",
         "name": "名称",
         "inactive": "此同事未激活，因此无法加载或更改其配置。",
+        "active": {
+            "onLabel": "已开启",
+            "offLabel": "已关闭",
+            "onHelper": "它会回复、运行例行任务并响应触发器。",
+            "offHelper": "它不会运行，也不产生任何费用。一切都会保留。",
+            "noFreeSlot": "你的套餐没有空余的同事名额：请关闭另一位同事或升级套餐。",
+            "switchedOn": "{name} 已开启",
+            "switchedOff": "{name} 已关闭",
+            "switchOnFailed": "无法开启这位同事",
+            "switchOffFailed": "无法关闭这位同事"
+        },
         "soul": {
             "label": "灵魂（系统提示词）",
             "dialogTitle": "编辑系统提示词",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "首字母",
+        "upload": "上传",
+        "replaceUpload": "替换",
+        "uploaded": "您的图片"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "其他情况",
+        "routeWhy": "智能路由，把握 {confidence}%，依据{boundary}",
+        "routeBoundary": {
+            "first-message": "第一条消息",
+            "compaction": "摘要后的第一条消息",
+            "idle": "停顿后的第一条消息"
+        },
+        "routeUnsure": "智能路由没有找到明确匹配：使用回退模型",
+        "routeUnavailable": "智能路由未响应：使用回退模型",
         "empty": {
             "title": "还没有运行",
             "description": "同事的每次运行都会记录在这里，您可以逐步查看它做了什么以及原因。"
         },
         "tokens": "{total} 个 token",
-        "tokensShort": "{total} tok",
+        "cacheWrite": "写入缓存 {total}",
         "stepCount": "{count, plural, other {# 个步骤}}",
         "step": "第 {number} 步",
         "noSteps": "此次运行没有记录步骤。",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "用户喜欢简洁的回答。",
             "kindPlaceholder": "类型（例如 preference）",
             "tagsPlaceholder": "标签，用逗号分隔",
-            "save": "保存记忆"
+            "save": "保存记忆",
+            "tooLong": "{count, number} / {max, number} 个字符。请将这段文字拆分成多条记忆。"
         },
         "empty": {
             "noMatches": "没有匹配项",
@@ -1176,7 +1333,6 @@
         "add": "添加到我的看板"
     },
     "schedule": {
-        "once": "一次 · {date}",
         "onceOn": "一次，{date}",
         "everyMinutes": "每 {count} 分钟",
         "everyDay": "每天 {time}",
@@ -1220,5 +1376,73 @@
         "helper": "Chief of Staff 应如何称呼您、如何与您合作。只有您能看到，它会在您的每一次对话中遵循。最多 {max, number} 个字符。",
         "dialogTitle": "您给 Chief of Staff 的指示",
         "placeholder": "不要用我的名字称呼我。回答要简短。"
+    },
+    "coworkerBackups": {
+        "workspaceChain": "工作区链",
+        "ownChain": "专属链",
+        "editWorkspace": "编辑工作区链",
+        "path": {
+            "title": "{model} 用完时",
+            "main": "主模型",
+            "via": "通过 {source}",
+            "notReady": "{source} 未就绪，已跳过",
+            "noBackup": "没有备用：运行将等待额度重置",
+            "credit": "{brand} 积分",
+            "creditNote": "最后备选，按工作区设置",
+            "customize": "自定义",
+            "reset": "使用工作区链",
+            "add": "添加备用模型",
+            "full": "最多 {max} 个备用模型",
+            "noneLeft": "没有其他就绪的模型。请先添加订阅方案或 API 密钥。",
+            "moveUp": "上移 {model}",
+            "moveDown": "下移 {model}",
+            "remove": "移除 {model}"
+        }
+    },
+    "resetGeneral": {
+        "menu": "重置常规…",
+        "title": "重置常规？",
+        "description": "为所有人清空对话。",
+        "descriptionOwn": "清空你的对话。",
+        "goes": {
+            "title": "清除",
+            "messages": "{count, plural, other {# 条消息}}",
+            "messagesUnknown": "消息",
+            "context": "上下文，{percent}%",
+            "contextUnknown": "上下文"
+        },
+        "stays": {
+            "title": "保留",
+            "memory": "记忆",
+            "skills": "技能",
+            "files": "文件",
+            "routines": "例行任务",
+            "threads": "其他对话"
+        },
+        "confirm": "重置",
+        "cancel": "取消",
+        "done": "常规已重置",
+        "formerTitle": "常规（{date}）"
+    },
+    "coworkerEmail": {
+        "title": "邮箱",
+        "open": "邮箱 {address}，设置谁可以给它发邮件",
+        "addressLabel": "{name} 的邮箱地址",
+        "copy": "复制地址",
+        "allowedLabel": "另外允许",
+        "allowedHelper": "工作区成员始终可以发送。",
+        "addSender": "添加发件人",
+        "addPlaceholder": "name@company.com 或 @company.com",
+        "add": "添加",
+        "remove": "移除 {sender}",
+        "senderError": {
+            "invalid": "请输入邮箱地址，或类似 @company.com 的域名",
+            "duplicate": "已在列表中"
+        },
+        "unknownLabel": "其他任何人",
+        "unknown": {
+            "ask": "先问我",
+            "ignore": "忽略"
+        }
     }
 }

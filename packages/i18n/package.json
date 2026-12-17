@@ -8,6 +8,8 @@
     "exports": {
         ".": "./src/index.ts",
         "./format": "./src/format.ts",
+        "./glossary": "./src/glossary.ts",
+        "./glossary.json": "./glossary.json",
         "./messages": "./src/messages.ts",
         "./messages/en": "./src/english.ts",
         "./messages/en/*": "./messages/en/*",
@@ -15,7 +17,8 @@
         "./pseudo": "./src/pseudo.ts"
     },
     "scripts": {
-        "ts-check": "tsc --noEmit"
+        "ts-check": "tsc --noEmit",
+        "lint": "eslint ."
     },
     "devDependencies": {
         "typescript": "^5"

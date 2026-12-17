@@ -1,41 +1,35 @@
 'use client'
 
-import { useBrand } from '@/components/brand/BrandProvider'
-import { isWhiteLabel, templateCategoryLabel, type TemplateCategoryCopy, type TemplateStatus } from '@rerun/contracts'
+import { templateCategoryLabel, type TemplateCategoryCopy, type TemplateStatus } from '@rerun/contracts'
 import { brandIconFilter } from '@rerun/ui/brand-icon'
 import { ScrollFade } from '@rerun/ui/primitives'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { TemplateCreatorAvatar } from '@/components/templates/TemplateCreatorAvatar'
 import { TemplateLibraryCompactNav } from '@/components/templates/TemplateLibraryCompactNav'
 import { TemplateLibraryDiscover, TemplateLibraryDiscoverSkeleton } from '@/components/templates/TemplateLibraryDiscover'
 import { TemplateLibraryEmpty } from '@/components/templates/TemplateLibraryEmpty'
 import { TemplateLibraryGrid } from '@/components/templates/TemplateLibraryGrid'
 import { TemplateLibraryRail, type LibraryNavCounts } from '@/components/templates/TemplateLibraryRail'
+import { TemplateLibrarySearch } from '@/components/templates/TemplateLibrarySearch'
 import { TemplateLibraryUseCases, TemplateLibraryUseCasesSkeleton } from '@/components/templates/TemplateLibraryUseCases'
 import { TemplateTileSkeleton } from '@/components/templates/TemplateTileSkeleton'
-import { TemplateVerifiedBadge } from '@/components/templates/TemplateVerifiedBadge'
-import { Button } from '@/components/ui/button'
 import { FilterSelect, type FilterOption } from '@/components/ui/filter-select'
-import { UserIcon } from '@/lib/icons'
+import { useUseCaseRanking } from '@/hooks/useUseCaseRanking'
 import { serviceIconProps } from '@/lib/services/icons'
-import { EMPTY_LIBRARY_FILTERS, filterTemplates, type LibraryCreator, type LibraryTemplate } from '@/lib/templates/library'
-import { appCounts, categoryCounts, creatorSummaries, DISCOVER_VIEW, type LibraryMode, type LibraryView, matchesQuery, templatesInView, type ViewerSignals } from '@/lib/templates/library-view'
-import { landingUrl } from '@/lib/site'
+import { EMPTY_LIBRARY_FILTERS, filterTemplates, type LibraryTemplate } from '@/lib/templates/library'
+import { appCounts, categoryCounts, DISCOVER_VIEW, type LibraryMode, type LibraryView, matchesQuery, templatesInView, type ViewerSignals } from '@/lib/templates/library-view'
 import { templateStatusLabel } from '@/lib/templates/status'
 import { coworkerUseCases, findUseCases, type UseCase } from '@/lib/templates/use-cases'
 
 // The statuses the library read actually returns to an admin: `archived` is never fetched.
-const LIBRARY_STATUSES: TemplateStatus[] = ['published', 'unlisted', 'in_review', 'draft']
+const LIBRARY_STATUSES: TemplateStatus[] = ['published', 'unlisted', 'draft']
 
 // The library's browsing side: the rail on the left, the page it points at on the right. It knows
 // nothing of the dialog or of the detail panel, which is what lets the render lab mount it alone.
 export function TemplateLibraryBrowser({
     templates,
-    directory,
     isAdmin,
     signals,
-    now,
     selectedSlug,
     selectedUseCaseId,
     onSelectTemplate,
@@ -43,11 +37,8 @@ export function TemplateLibraryBrowser({
     onScratch,
 }: {
     templates: LibraryTemplate[] | null
-    // Null while it loads: Discover then introduces the template authors alone.
-    directory: LibraryCreator[] | null
     isAdmin: boolean
     signals: ViewerSignals
-    now: Date
     selectedSlug: string | null
     selectedUseCaseId: string | null
     onSelectTemplate: (slug: string) => void
@@ -55,7 +46,6 @@ export function TemplateLibraryBrowser({
     onScratch: () => void
 }) {
     const t = useTranslations('templates.library')
-    const whiteLabel = isWhiteLabel(useBrand())
     const tCategory = useTranslations('templates.categories')
     const tStatus = useTranslations('templates.status')
     const statusOptions: FilterOption<TemplateStatus>[] = LIBRARY_STATUSES.map(status => ({ value: status, label: templateStatusLabel(status, tStatus) }))
@@ -76,32 +66,37 @@ export function TemplateLibraryBrowser({
     const view: LibraryView = searching && chosenView.kind !== 'list' ? { kind: 'list', mode, category: null } : chosenView
     const onDiscover = view.kind === 'discover'
     const onUseCases = view.kind === 'list' && view.mode === 'use-cases'
-    const creatorSlug = view.kind === 'creator' ? view.slug : null
-    const creator = useMemo(() => (creatorSlug && catalogue ? (creatorSummaries(catalogue).find(c => c.slug === creatorSlug) ?? null) : null), [creatorSlug, catalogue])
 
     // Both lists under the same search and the same filters, so every count on screen moves together.
     const filtered = useMemo(() => templates && filterTemplates(templates, { ...EMPTY_LIBRARY_FILTERS, connectorSlugs, statuses }), [templates, connectorSlugs, statuses])
     const coworkers = useMemo(() => filtered && filtered.filter(t => matchesQuery(t, query)), [filtered, query])
     const everyUseCase = useMemo(() => filtered && filtered.flatMap(coworkerUseCases), [filtered])
-    const useCases = useMemo(() => everyUseCase && findUseCases(everyUseCase, { query, connectorSlugs }), [everyUseCase, query, connectorSlugs])
+    // The use cases are found by meaning, in the person's own words and language; the coworkers by
+    // their words. Asked on both lists, so the total of the other one already tells what it holds.
+    const { ranking, pending: rankingPending } = useUseCaseRanking(query, true)
+    const useCases = useMemo(() => everyUseCase && findUseCases(everyUseCase, { query, connectorSlugs, ranking }), [everyUseCase, query, connectorSlugs, ranking])
 
     const category = view.kind === 'list' ? view.category : null
     const counts = useMemo<LibraryNavCounts>(() => {
         if (!catalogue || !coworkers || !useCases) return null
+        // While the use cases wait for their ranking, their categories stay without a number.
+        if (mode === 'use-cases' && rankingPending) {
+            return { totals: { coworkers: coworkers.length, 'use-cases': null }, categories: categoryCounts(catalogue).map(row => ({ category: row.category, count: null })) }
+        }
         const listed = mode === 'use-cases' ? useCases.map(useCase => useCase.template) : coworkers
         return {
-            totals: { coworkers: coworkers.length, 'use-cases': useCases.length },
+            totals: { coworkers: coworkers.length, 'use-cases': rankingPending ? null : useCases.length },
             // In the order of the whole catalogue, so a search never shuffles the rail. The category
             // the viewer is on stays, even once nothing is left in it.
             categories: categoryCounts(catalogue)
                 .map(row => ({ category: row.category, count: listed.filter(t => t.category === row.category).length }))
                 .filter(row => row.count > 0 || row.category === category),
         }
-    }, [catalogue, coworkers, useCases, mode, category])
+    }, [catalogue, coworkers, useCases, mode, category, rankingPending])
 
     const listedCoworkers = coworkers && templatesInView(coworkers, view)
     const listedUseCases = useCases && (category ? useCases.filter(useCase => useCase.template.category === category) : useCases)
-    const count = (onDiscover ? catalogue : onUseCases ? listedUseCases : listedCoworkers)?.length ?? null
+    const count = onUseCases && rankingPending ? null : ((onDiscover ? catalogue : onUseCases ? listedUseCases : listedCoworkers)?.length ?? null)
 
     // Discover shows the whole catalogue and no filter: one left on would only shrink the rail's counts.
     function clearFilters() {
@@ -127,7 +122,7 @@ export function TemplateLibraryBrowser({
 
     const isFiltered = searching || connectorSlugs.length > 0 || statuses.length > 0
     const revealKey = `${JSON.stringify(view)}|${connectorSlugs.join(',')}|${statuses.join(',')}`
-    const heading = headingFor(t, tCategory, { view, query, count, creatorName: creator?.name })
+    const heading = headingFor(t, tCategory, { view, query, count })
 
     return (
         <div className="flex min-h-0 w-full min-w-0 flex-1">
@@ -141,36 +136,21 @@ export function TemplateLibraryBrowser({
                 <ScrollFade scrollRef={scrollerRef} className="@container min-h-0 flex-1 overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <div className="flex flex-col gap-6 px-5 pt-5 pb-10 lg:px-8 lg:pt-7">
                         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pe-8">
-                            <div className="flex min-w-0 items-center gap-3.5">
-                                {creator && <TemplateCreatorAvatar creator={creator} size={44} />}
-                                <div className="min-w-0">
-                                    <h2 className="font-heading flex min-w-0 items-center gap-2 text-2xl leading-tight font-semibold tracking-tight">
-                                        <span className="truncate">{heading.title}</span>
-                                        {creator?.verified && <TemplateVerifiedBadge className="size-4.5" />}
-                                    </h2>
-                                    <p className="mt-1 min-h-5 truncate text-sm text-muted-foreground">
-                                        {heading.subtitle}
-                                        {creator?.location && ` · ${creator.location}`}
-                                    </p>
-                                </div>
+                            <div className="min-w-0">
+                                <h2 className="font-heading truncate text-2xl leading-tight font-semibold tracking-tight">{heading.title}</h2>
+                                <p className="mt-1 min-h-5 truncate text-sm text-muted-foreground">{heading.subtitle}</p>
                             </div>
                             {!onDiscover && (
-                                <div className="flex items-center gap-2">
-                                    {creator && !whiteLabel && (
-                                        <Button asChild variant="outline" size="lg">
-                                            <a href={landingUrl(`/community/experts/${creator.slug}`)} target="_blank" rel="noreferrer">
-                                                <UserIcon className="size-4" />
-                                                {t('viewProfile')}
-                                            </a>
-                                        </Button>
-                                    )}
+                                <div className="flex min-w-0 items-center gap-2">
+                                    {/* Below lg, the field of the compact navigation already sits above the list. */}
+                                    {onUseCases && <TemplateLibrarySearch value={query} onChange={search} placeholder={t('search.describe')} className="hidden h-9 w-72 lg:flex" />}
                                     <FilterSelect label={t('filters.app')} options={connectorOptions} values={connectorSlugs} onChange={setConnectorSlugs} loading={catalogue === null} />
                                     {isAdmin && <FilterSelect label={t('filters.status')} options={statusOptions} values={statuses} onChange={setStatuses} />}
                                 </div>
                             )}
                         </header>
 
-                        {catalogue === null || listedCoworkers === null || listedUseCases === null ? (
+                        {catalogue === null || listedCoworkers === null || listedUseCases === null || (onUseCases && rankingPending) ? (
                             onDiscover ? (
                                 <TemplateLibraryDiscoverSkeleton />
                             ) : onUseCases ? (
@@ -185,7 +165,7 @@ export function TemplateLibraryBrowser({
                         ) : onDiscover && catalogue.length === 0 ? (
                             <TemplateLibraryEmpty filtered={false} onScratch={onScratch} />
                         ) : onDiscover ? (
-                            <TemplateLibraryDiscover templates={catalogue} directory={directory ?? []} signals={signals} now={now} selectedSlug={selectedSlug} isAdmin={isAdmin} onSelectTemplate={onSelectTemplate} onView={navigate} />
+                            <TemplateLibraryDiscover templates={catalogue} signals={signals} selectedSlug={selectedSlug} isAdmin={isAdmin} onSelectTemplate={onSelectTemplate} onView={navigate} />
                         ) : onUseCases && listedUseCases.length === 0 ? (
                             <TemplateLibraryEmpty filtered={isFiltered} onScratch={onScratch} />
                         ) : onUseCases ? (
@@ -194,11 +174,12 @@ export function TemplateLibraryBrowser({
                             <TemplateLibraryGrid
                                 templates={listedCoworkers}
                                 selectedSlug={selectedSlug}
-                                showStatus={t => isAdmin || t.isMine}
+                                showStatus={() => isAdmin}
                                 onSelectTemplate={onSelectTemplate}
                                 empty={listedCoworkers.length === 0}
                                 filtered={isFiltered}
                                 revealKey={revealKey}
+                                searching={searching}
                                 onScratch={onScratch}
                             />
                         )}
@@ -211,12 +192,11 @@ export function TemplateLibraryBrowser({
 
 type LibraryTranslator = ReturnType<typeof useTranslations<'templates.library'>>
 
-function headingFor(t: LibraryTranslator, tCategory: TemplateCategoryCopy, { view, query, count, creatorName }: { view: LibraryView; query: string; count: number | null; creatorName?: string }): { title: string; subtitle: string } {
+function headingFor(t: LibraryTranslator, tCategory: TemplateCategoryCopy, { view, query, count }: { view: LibraryView; query: string; count: number | null }): { title: string; subtitle: string } {
     if (view.kind === 'discover') return { title: t('nav.discover'), subtitle: count === 0 ? t('heading.discoverEmpty') : t('heading.discover') }
     const onUseCases = view.kind === 'list' && view.mode === 'use-cases'
     const subtitle = count === null ? '' : onUseCases ? t('heading.useCases', { count }) : t('heading.coworkers', { count })
     if (query.trim()) return { title: t('heading.results', { query: query.trim() }), subtitle }
-    if (view.kind === 'creator') return { title: creatorName ?? t('heading.creator'), subtitle }
     return { title: view.category ? templateCategoryLabel(view.category, tCategory) : t(`mode.${view.mode}`), subtitle }
 }
 

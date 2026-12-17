@@ -1,7 +1,6 @@
 'use client'
 
 import { getSharedTemplateAction, installTemplateAction } from '@/app/api/_actions/template.actions'
-import { startTemplateCheckoutAction } from '@rerun/cloud/marketplace.client'
 import { claimSpaceAction } from '@/app/api/_actions/space.actions'
 import { useErrorText } from '@/hooks/useErrorText'
 import { rebaseOffset, resolveTargetSpace } from '@/lib/onboarding/target-space'
@@ -30,30 +29,15 @@ export function useStartPendingTemplate() {
         const parked = useOnboardingStore.getState().pendingTemplate
         if (!parked) return false
 
-        // Parkée depuis une fiche : rien n'a encore été placé, donc on reprend l'échelle au lieu
-        // d'installer. Le plan vient d'être acquis, restent la porte achat puis le placement, que
-        // l'utilisateur fait lui-même sur le board.
+        // Parked from a card: nothing has been placed yet, so resume the ladder instead of
+        // installing. The plan has just been acquired, what remains is the placement, which the user
+        // does on the board.
         if (parked.needsPlacement) {
             const template = await getSharedTemplateAction(parked.slug)
             if (!template) {
                 toast.error(t('noLongerAvailable', { title: parked.title }))
                 useOnboardingStore.getState().clearPendingTemplate()
                 return false
-            }
-
-            if (!template.owned) {
-                const result = await startTemplateCheckoutAction(parked.slug)
-                if (!result.ok) {
-                    toast.error(t('buyFailed', { title: parked.title }), { description: errorText(result) })
-                    throw new Error(result.error)
-                }
-                // Le checkout ramène sur `?template=<slug>&purchase=success`, où la fiche de succès
-                // reprend le placement : l'entrée parkée n'a plus rien à porter.
-                if (result.outcome.kind === 'checkout') {
-                    useOnboardingStore.getState().clearPendingTemplate()
-                    window.location.href = result.outcome.url
-                    return true
-                }
             }
 
             useOnboardingStore.getState().clearPendingTemplate()
@@ -91,9 +75,10 @@ export function useStartPendingTemplate() {
                 throw new Error(result.error)
             }
 
-            // Agents réellement posés : seul moment où l'on nettoie l'entrée parkée.
+            // Agents actually placed: the only moment the parked entry is cleaned.
             useOnboardingStore.getState().clearPendingTemplate()
             reportInstall(result, parked.title)
+            for (const agent of result.agents) useBoardStore.getState()._onAgentInsert(agent)
             if (result.agentIds[0]) selectAgentWhenReady(result.agentIds[0])
             return true
         } catch (e) {

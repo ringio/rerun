@@ -1,6 +1,7 @@
-import { CUSTOM_ENDPOINT_REFUSED } from '@rerun/contracts'
+import { CUSTOM_ENDPOINT_REFUSED, SUBSCRIPTION_LIMIT } from '@rerun/contracts'
 import { Agent as UndiciAgent } from 'undici'
 import { refusalMessageOf, refusalResponse } from '../lib/refusal-body.js'
+import { waitingOutRateLimits, waitOrStop, type RateLimitReading, type Wait } from './rate-limit-wait.js'
 
 // A local model on modest hardware reads a long prompt for minutes before its first token, and
 // sends no response header until then: past the five minutes Node allows, the request is dropped and
@@ -93,12 +94,15 @@ async function withStringContentsResponse(response: Response): Promise<Response>
     return response
 }
 
+// A deployment's tokens-per-minute quota (Azure, a gateway) refills by waiting, a spent account does not.
+const CUSTOM_ENDPOINT_RATE_LIMITS: RateLimitReading = { waitsOut: body => !SUBSCRIPTION_LIMIT.test(body) }
+
 // xAI answers a spent account with `{ error: "<sentence>" }`, which the OpenAI SDK skips for the bare
 // "Payment Required", and the chat reads that as Rerun credits used up. What a 402 means is up to
 // each server, so its own words are kept, under a sentence the chat shows as it is.
-export function customEndpointFetch(inner: typeof fetch = fetch): typeof fetch {
+export function customEndpointFetch(inner: typeof fetch = fetch, wait: Wait = waitOrStop): typeof fetch {
     return async (input, init) => {
-        const response = await inner(input, { ...init, dispatcher: customEndpointDispatcher } as RequestInit)
+        const response = await waitingOutRateLimits(() => inner(input, { ...init, dispatcher: customEndpointDispatcher } as RequestInit), init?.signal, wait, CUSTOM_ENDPOINT_RATE_LIMITS)
         if (response.status !== 402) return withStringContentsResponse(response)
         const text = await response.text()
         return refusalResponse(response, text, `${CUSTOM_ENDPOINT_REFUSED}: ${reasonOf(text, response.statusText)}`, 'custom')

@@ -3,10 +3,11 @@
 import { ChromePill } from '@rerun/ui/chrome'
 import { motion } from 'motion/react'
 import { usePrefersReducedMotion } from '@rerun/ui/motion'
+import { ScrollFade } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 
-import { GettingStartedPanel, GettingStartedProgressMark, type OnGettingStartedStep } from '@/components/foreman/getting-started/GettingStartedPanel'
+import { GettingStartedDone, GettingStartedHeader, GettingStartedList, GettingStartedProgressMark, type OnGettingStartedStep, type OnSkipGettingStartedStep } from '@/components/foreman/getting-started/GettingStartedPanel'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { doneCount, stepsOf, type GettingStartedState } from '@/lib/onboarding/getting-started'
 
@@ -14,6 +15,7 @@ type GettingStartedPopoverProps = GettingStartedState & {
     open: boolean
     onOpenChange: (open: boolean) => void
     onStep: OnGettingStartedStep
+    onSkip: OnSkipGettingStartedStep
     onHide: () => void
     /** Bumped each time a step lands live: the pill sends out one ring to say so. */
     pulse?: number
@@ -25,7 +27,7 @@ const HOVER_CLOSE_DELAY_MS = 150
  * Board furniture, in the corner and in the workspace pill's material: the checklist belongs to the
  * workspace, not to the Foreman it hands every step to. A mouse opens it by hovering, a finger by tapping.
  */
-export function GettingStartedPopover({ progress, reward, open, onOpenChange, onStep, onHide, pulse = 0 }: GettingStartedPopoverProps) {
+export function GettingStartedPopover({ progress, rewards, open, onOpenChange, onStep, onSkip, onHide, pulse = 0 }: GettingStartedPopoverProps) {
     const t = useTranslations('foreman.gettingStarted')
     const reducedMotion = usePrefersReducedMotion()
     const done = doneCount(progress)
@@ -98,12 +100,19 @@ export function GettingStartedPopover({ progress, reward, open, onOpenChange, on
                 side="top"
                 align="start"
                 sideOffset={8}
+                collisionPadding={8}
                 onPointerEnter={openOnHover}
                 onPointerLeave={closeOnLeave}
                 onOpenAutoFocus={event => event.preventDefault()}
-                className="w-80"
+                // Five steps are taller than a phone leaves under the pill: the steps scroll inside the room Radix
+                // measures, under a header that stays.
+                className="max-h-(--radix-popover-content-available-height) w-[min(20rem,calc(100vw-1rem))] gap-3"
             >
-                <GettingStartedPanel progress={progress} reward={reward} onStep={onStep} onHide={onHide} />
+                <GettingStartedHeader progress={progress} onHide={onHide} className="shrink-0" />
+                <ScrollFade className="min-h-0 flex-1">
+                    <GettingStartedList progress={progress} rewards={rewards} onStep={onStep} onSkip={onSkip} />
+                    <GettingStartedDone progress={progress} className="mt-3" />
+                </ScrollFade>
             </PopoverContent>
         </Popover>
     )

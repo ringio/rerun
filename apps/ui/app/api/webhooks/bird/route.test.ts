@@ -7,7 +7,6 @@ import { captureServer, deterministicUuid } from '@rerun/analytics/server'
 import { POST } from './route'
 
 const getUserById = vi.fn()
-vi.mock('server-only', () => ({}))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => ({ auth: { admin: { getUserById: (id: string) => getUserById(id) } } }) }))
 vi.mock('@/app/api/_services/phone-ownership.service', () => ({ phoneOwnerId: vi.fn() }))
 vi.mock('@rerun/analytics/server', async importOriginal => ({ ...(await importOriginal<object>()), captureServer: vi.fn() }))
@@ -149,7 +148,7 @@ describe('POST /api/webhooks/bird', () => {
         const verifyEvent = (type: string, data: object = {}) => ({
             type,
             timestamp: AT,
-            data: { verification_id: 'vrf_1', to: { phone_number: PHONE }, channel: 'whatsapp', metadata: { context: 'wall', user_id: 'user-1' }, ...data },
+            data: { verification_id: 'vrf_1', to: { phone_number: PHONE }, channel: 'whatsapp', metadata: { context: 'prompt', user_id: 'user-1' }, ...data },
         })
 
         it.each([
@@ -163,7 +162,7 @@ describe('POST /api/webhooks/bird', () => {
             expect(captureServer).toHaveBeenCalledWith(
                 'ada@rerun.build',
                 'phone_verification_delivery',
-                { status, channel: 'whatsapp', reason: undefined, country: 'BE', context: 'wall' },
+                { status, channel: 'whatsapp', reason: undefined, country: 'BE', context: 'prompt' },
                 { uuid: deterministicUuid('bird:msg_1') }
             )
         })

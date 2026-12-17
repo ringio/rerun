@@ -18,6 +18,8 @@ const { sent, stream, prep, curator, recalls } = vi.hoisted(() => ({
         toolsGate: null as Promise<void> | null,
         closeError: null as Error | null,
         onContext: null as ((ctx: { abortSignal?: AbortSignal }) => void) | null,
+        // Called as a turn starts to settle, before anything of it is written.
+        onFileRunWrites: null as (() => void) | null,
         callTargets: [] as string[],
         // The MCP tools of the run and, when it holds them back, the catalog `buildTools` hands the loop.
         mcp: null as { tools: Record<string, unknown>; heldBackMcp?: unknown; heldBackTools?: unknown } | null,
@@ -45,8 +47,19 @@ vi.mock('./notify.js', async importOriginal => ({
     },
 }))
 
-vi.mock('./curator.js', () => ({
-    runCurator: async (...args: unknown[]) => {
+vi.mock('../brain/files.js', async importOriginal => {
+    const actual = await importOriginal<typeof import('../brain/files.js')>()
+    return {
+        ...actual,
+        fileRunWrites: async (...args: Parameters<typeof actual.fileRunWrites>) => {
+            prep.onFileRunWrites?.()
+            return actual.fileRunWrites(...args)
+        },
+    }
+})
+
+vi.mock('./curator-batch.js', () => ({
+    curateWhenDue: async (...args: unknown[]) => {
         curator.calls.push(args)
     },
 }))
@@ -90,7 +103,7 @@ vi.mock('../agents/providers.js', async importOriginal => {
                     return {
                         stream: new ReadableStream({
                             start(controller) {
-                                for (const part of parts) controller.enqueue(part)
+                                for (const part of parts) controller.enqueue(part as never)
                                 controller.close()
                             },
                         }),
@@ -199,6 +212,7 @@ describe('run loop paths', () => {
         prep.toolsGate = null
         prep.closeError = null
         prep.onContext = null
+        prep.onFileRunWrites = null
         prep.mcp = null
         curator.calls = []
         recalls.length = 0
@@ -303,13 +317,13 @@ describe('run loop paths', () => {
             expect(shown[2].input).toEqual({ tool: 'linear_list_issues', arguments: { teamId: 'abc' } })
         })
 
-        it('gives the model the schema of what a search finds in its result', async () => {
+        it('gives the model the names and one line of what a search by words finds, without their schemas', async () => {
             holdBackLinear()
             stream.turns = searchThenList()
             await run('any new issue?')
-
-            const result = shownCalls(stream.calls[1]).find(part => part.type === 'tool-result')
-            expect(JSON.stringify(result?.output)).toContain('"name":"linear_list_issues","description":"Linear list_issues","inputSchema":{"type":"object"}')
+            const result = JSON.stringify(shownCalls(stream.calls[1]).find(part => part.type === 'tool-result')?.output)
+            expect(result).toContain('"name":"linear_list_issues","description":"Linear list_issues"}')
+            expect(result).not.toContain('inputSchema')
         })
 
         it('runs a held-back tool called by its own name, or by the name a CLI gave it, the list unchanged', async () => {
@@ -381,7 +395,7 @@ describe('run loop paths', () => {
             )
             const signIn = { request_mcp_sign_in: tool({ description: 'A card.', inputSchema: z.record(z.string(), z.unknown()), execute: async () => ({ status: 'delivered' }) }) }
             const heldBackTools = [heldGroup('trigger', 'Webhook triggers.', own), heldGroup('self', 'Self-improvement.', signIn)]
-            prep.mcp = { tools: { ...own, ...signIn, ...toolSearchTool(heldBackTools), ...toolCallTool(heldBackTools, name => name === 'ask_user') }, heldBackTools }
+            prep.mcp = { tools: { ...own, ...signIn, ...toolSearchTool(heldBackTools), ...toolCallTool(name => name === 'ask_user', () => false) }, heldBackTools }
         }
 
         const searchThenCreate = () => [
@@ -545,10 +559,14 @@ describe('run loop paths', () => {
         const { sessionId } = await run('remember this')
 
         const stored = JSON.parse((await listMessages(id, sessionId))[0].contentJson) as Array<{ type: string; text: string; providerOptions?: unknown }>
-        expect(stored).toHaveLength(2)
-        expect(stored[0]).toEqual({ type: 'text', text: 'remember this' })
-        expect(stored[1].providerOptions).toEqual({ rerun: { context: true } })
-        expect(stored[1].text).toMatch(/^<now>\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z .*\n<\/now>$/)
+        expect(stored).toHaveLength(3)
+        // A new conversation gets the whole state of the workspace before the user's words, so what the
+        // model reads last is what the person wrote, then the time of the turn after them.
+        expect(stored[0].providerOptions).toEqual({ rerun: { context: true } })
+        expect(stored[0].text).toMatch(/^<workspace_state>\nThe current state of your workspace\. It is attached to the message for you, the user did not write it: .*\n\n[\s\S]*<current_time>[\s\S]*\n<\/workspace_state>$/)
+        expect(stored[1]).toEqual({ type: 'text', text: 'remember this' })
+        expect(stored[2].providerOptions).toEqual({ rerun: { context: true } })
+        expect(stored[2].text).toMatch(/^<now>\n\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z .*\n<\/now>$/)
 
         const prompt = stream.calls[0].prompt as Array<{ role: string; content: Array<{ type: string; text?: string; providerOptions?: unknown }> }>
         const sent = prompt[prompt.length - 1]
@@ -565,14 +583,14 @@ describe('run loop paths', () => {
         const { sessionId } = await run(voice)
 
         const stored = JSON.parse((await listMessages(id, sessionId))[0].contentJson) as Array<{ text: string }>
-        expect(stored[0].text).toBe(voice)
+        expect(stored[1].text).toBe(voice)
 
         type Sent = Array<{ role: string; content: Array<{ type: string; text?: string }> }>
         const firstSent = (stream.calls[0].prompt as Sent).at(-1)!
-        expect(firstSent.content[0].text).not.toContain('<voice')
-        expect(firstSent.content[0].text).toContain('Okay, these drafts are too technical.')
-        expect(firstSent.content[0].text).toContain('already its transcript')
-        expect(firstSent.content[0].text).toContain('chat-uploads/mx4r7ps3-skmow4-voice.m4a')
+        expect(firstSent.content[1].text).not.toContain('<voice')
+        expect(firstSent.content[1].text).toContain('Okay, these drafts are too technical.')
+        expect(firstSent.content[1].text).toContain('already its transcript')
+        expect(firstSent.content[1].text).toContain('chat-uploads/mx4r7ps3-skmow4-voice.m4a')
 
         const agent = await getAgent(id)
         await (await runAgent(agent, sessionId, 'thanks')).settled
@@ -586,8 +604,8 @@ describe('run loop paths', () => {
         const { sessionId } = await run('draft the emails', { trigger: { source: 'chat', author: { id: 'u1', name: 'Yassine' } } })
 
         const stored = JSON.parse((await listMessages(id, sessionId))[0].contentJson) as Array<{ type: string; text: string }>
-        expect(stored[0].text).toBe('draft the emails')
-        expect(stored[1].text).toMatch(/^<user>\nYassine: the person you are talking to/)
+        expect(stored[1].text).toBe('draft the emails')
+        expect(stored[2].text).toMatch(/^<user>\nYassine: the person you are talking to/)
     })
 
     // The recall waits on the hub's embedding, so it runs alongside the preparation, not after it.
@@ -824,6 +842,18 @@ describe('run loop paths', () => {
         })
     })
 
+    it('sends an OpenAI model the coworker’s cache key on a routine, and the conversation’s in a chat', async () => {
+        stream.parts = textTurn('Done.')
+        const routine = await run('send the digest', { override: { provider: 'openai' }, trigger: { source: 'schedule', slug: 'digest', name: 'Morning digest' } })
+        const routineCalls = stream.calls.length
+        const chat = await run('hello', { override: { provider: 'openai' } })
+        const keyOf = (call: Record<string, unknown> | undefined) => (call?.providerOptions as { openai?: { promptCacheKey?: string } } | undefined)?.openai?.promptCacheKey
+
+        expect(keyOf(stream.calls[0])).toMatch(/^pck_[0-9a-f]{40}$/)
+        expect(keyOf(stream.calls[0])).not.toBe(routine.sessionId)
+        expect(keyOf(stream.calls[routineCalls])).toBe(chat.sessionId)
+    })
+
     it('keeps the reason a provider gave for turning the request down', async () => {
         const reason = 'tools.0.custom.input_schema: input_schema does not support oneOf, allOf, or anyOf at the top level'
         const refusal = new APICallError({
@@ -962,19 +992,62 @@ describe('run loop paths', () => {
                     keys: { CLAUDE_CODE_OAUTH_TOKEN: 'spawn-token', CLAUDE_CODE_OAUTH_REFRESH_TOKEN: 'refresh-token', CLAUDE_CODE_OAUTH_EXPIRES_AT: String(Date.now() + 8 * 3_600_000) },
                 })
 
-            it('reads a 401 on a token renewed mid-run as an interruption, not a signed-out connection', async () => {
+            // RER-1188: a five-hour turn outlived its token, and the run failed instead of going on.
+            it('picks a turn whose token was renewed mid-run back up on a fresh CLI, in the same run', async () => {
                 const cnx = await claudeSignIn()
-                stream.parts = revoked()
+                stream.turns = [revoked(), textTurn('carried on')]
                 stream.beforeStream = () => {
                     cnx.env.CLAUDE_CODE_OAUTH_TOKEN = 'renewed-token'
                 }
 
-                const { outcome } = await run('renewed under the run', { override: { connectionId: cnx.id } })
+                const { started, outcome } = await run('renewed under the run', { override: { connectionId: cnx.id } })
                 stream.beforeStream = null
 
+                expect(outcome.kind).toBe('done')
+                expect(stream.calls).toHaveLength(2)
+                expect((await getRun(id, started.runId))?.status).toBe('done')
+                expect(completions()).toHaveLength(1)
+                expect(completions()[0]).toMatchObject({ runId: started.runId, message: 'carried on' })
+                expect(isCredentialRejected(cnx.id)).toBe(false)
+            })
+
+            it('reads a second renewal in the same run as an interruption, without starting again', async () => {
+                const cnx = await claudeSignIn()
+                stream.parts = revoked()
+                let renewals = 0
+                stream.beforeStream = () => {
+                    cnx.env.CLAUDE_CODE_OAUTH_TOKEN = `renewed-token-${++renewals}`
+                }
+
+                const { outcome } = await run('renewed twice', { override: { connectionId: cnx.id } })
+                stream.beforeStream = null
+
+                expect(stream.calls).toHaveLength(2)
                 expect(outcome.errorCode).toBe('provider_auth_renewed')
                 expect(outcome.error).toContain('interrupted: Claude sign-in renewed during the run')
                 expect(isCredentialRejected(cnx.id)).toBe(false)
+            })
+
+            it('does not pick the turn back up when Stop lands while it settles', async () => {
+                const cnx = await claudeSignIn()
+                stream.parts = revoked()
+                const session = await createSession(id, 'stopped while renewed')
+                const row = await startRun(id, session.id)
+                claimSession(session.id, row.id)
+                stream.beforeStream = () => {
+                    cnx.env.CLAUDE_CODE_OAUTH_TOKEN = 'renewed-token'
+                }
+                prep.onFileRunWrites = () => {
+                    prep.onFileRunWrites = null
+                    void abortRun(row.id)
+                }
+
+                const started = await runAgent(await getAgent(id), session.id, 'stopped while renewed', { connectionId: cnx.id } as never, undefined, row.id)
+                const outcome = await started.settled
+                stream.beforeStream = null
+
+                expect(stream.calls).toHaveLength(1)
+                expect(outcome.errorCode).toBe('provider_auth_renewed')
             })
 
             it('still flags the connection when the token it ran on is the current one', async () => {
@@ -1019,17 +1092,15 @@ describe('run loop paths', () => {
     })
 
     describe('the curator', () => {
-        it('reviews a finished turn with what was asked and answered', async () => {
+        it('hands a finished turn of the conversation to the curator', async () => {
             stream.parts = textTurn('Noted, you prefer mornings.')
 
             const { sessionId } = await run('I prefer mornings')
 
             expect(curator.calls).toHaveLength(1)
-            const [agent, calledSession, userText, assistantText] = curator.calls[0] as [{ id: string }, string, string, string]
+            const [agent, calledSession] = curator.calls[0] as [{ id: string }, string]
             expect(agent.id).toBe(id)
             expect(calledSession).toBe(sessionId)
-            expect(userText).toBe('I prefer mornings')
-            expect(assistantText).toBe('Noted, you prefer mornings.')
         })
 
         it('stays out of a failed turn', async () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
 import { loadLifecycleContext } from './discovery'
+import { isUsageDropScan } from './discovery-customers'
 
 vi.mock('@/lib/templates/recommend', () => ({ loadRecommendCandidates: vi.fn().mockResolvedValue([]), recommendContext: vi.fn(), shortlistTemplates: vi.fn().mockReturnValue([]) }))
 
@@ -11,7 +12,7 @@ const DAY = 24 * HOUR
 const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs).toISOString()
 
 type Row = Record<string, unknown>
-type Tables = Partial<Record<'users' | 'workspaces' | 'workspace_onboarding' | 'workspace_members' | 'agents' | 'notifications' | 'lifecycle_emails' | 'workspace_archives', Row[]>>
+type Tables = Partial<Record<'users' | 'workspaces' | 'workspace_onboarding' | 'workspace_members' | 'agents' | 'notifications' | 'lifecycle_emails' | 'workspace_archives' | 'user_presence' | 'user_active_days' | 'app_build_days', Row[]>>
 
 function compare(value: unknown, bound: unknown, test: (a: string | number, b: string | number) => boolean) {
     return value !== null && value !== undefined && test(value as string | number, bound as string | number)
@@ -59,16 +60,30 @@ function page(rows: Row[], calls: readonly SupabaseCall[]): Row[] {
     return rows.slice(from, Math.min(to + 1, from + MAX_ROWS))
 }
 
-function database(tables: Tables) {
+// What production answers past ~400 UUIDs in one `in` list: PostgREST echoes the URL in a response
+// header, and Node's fetch refuses a response whose headers pass 16 KiB.
+const HEADERS_OVERFLOW = { message: 'TypeError: fetch failed', details: 'Headers Overflow Error' }
+
+function longestInList(calls: readonly SupabaseCall[]): number {
+    return Math.max(0, ...calls.filter(call => call.method === 'in').map(call => (call.args[1] as unknown[]).length))
+}
+
+
+function database(tables: Tables, { maxInValues = Infinity, fails = () => false }: { maxInValues?: number; fails?: (table: string, calls: readonly SupabaseCall[]) => boolean } = {}) {
     return fakeSupabase((table, calls) => {
+        if (longestInList(calls) > maxInValues || fails(table, calls)) return { data: null, error: HEADERS_OVERFLOW }
         const rows = (tables[table as keyof Tables] ?? []).filter(row => matches(row, calls))
         return { data: page(ordered(rows, calls), calls), count: rows.length }
     })
 }
 
+// Paid long enough ago to fall in none of the windows the plan emails read (a quarter of a plan, its
+// first weeks): a test about one of them sets its own date.
 function workspace(id: number, overrides: Row = {}): Row {
-    return { id, name: `ws ${id}`, is_sandbox: false, trial_ends_at: null, subscription_status: 'active', subscription_cancel_at: null, first_paid_at: '2026-01-01T00:00:00.000Z', stripe_customer_id: null, onboarded_at: '2026-02-01T00:00:00.000Z', ...overrides }
+    return { id, name: `ws ${id}`, trial_ends_at: null, subscription_status: 'active', subscription_cancel_at: null, first_paid_at: '2026-02-15T00:00:00.000Z', stripe_customer_id: null, onboarded_at: '2026-02-01T00:00:00.000Z', ...overrides }
 }
+
+const RUNNING_TRIAL: Row = { subscription_status: 'trialing', first_paid_at: null, trial_started_at: at(-2 * DAY), trial_ends_at: at(3 * DAY) }
 
 function user(id: string, workspaceId: number, overrides: Row = {}): Row {
     return { id, workspace_id: workspaceId, signed_up_at: '2026-02-01T00:00:00.000Z', email_notification_prefs: null, ...overrides }
@@ -102,6 +117,37 @@ describe('loadLifecycleContext', () => {
 
         expect(snapshots).toHaveLength(1)
         expect(snapshots[0]).toMatchObject({ userId: 'founder', isFounder: true, memberCount: 2 })
+    })
+
+    it('reads when each person was last seen, on the web or on a phone, and when the trial started', async () => {
+        const db = database({
+            workspaces: [workspace(1, { trial_started_at: at(-4 * DAY), trial_ends_at: at(12 * HOUR), subscription_status: 'trialing', first_paid_at: null })],
+            workspace_members: [member(1, 'founder', '2026-02-01T00:00:00.000Z')],
+            users: [user('founder', 1)],
+            user_presence: [{ user_id: 'founder', last_seen_at: at(-10 * DAY) }],
+            app_build_days: [
+                { user_id: 'founder', day: at(-3 * DAY).slice(0, 10) },
+                { user_id: 'founder', day: at(-5 * DAY).slice(0, 10) },
+            ],
+        })
+
+        const [snapshot] = (await loadLifecycleContext(db.client, NOW)).snapshots
+
+        expect(snapshot.lastActiveAt).toEqual(new Date(at(-3 * DAY).slice(0, 10)))
+        expect(snapshot.trialStartedAt).toEqual(new Date(at(-4 * DAY)))
+    })
+
+    it('counts a day the web app was open as a sign of life: a closed tab leaves no presence behind', async () => {
+        const db = database({
+            workspaces: [workspace(1, { trial_started_at: at(-4 * DAY), trial_ends_at: at(12 * HOUR), subscription_status: 'trialing', first_paid_at: null })],
+            workspace_members: [member(1, 'founder', '2026-02-01T00:00:00.000Z')],
+            users: [user('founder', 1)],
+            user_active_days: [{ user_id: 'founder', workspace_id: 1, day: at(-DAY).slice(0, 10) }],
+        })
+
+        const [snapshot] = (await loadLifecycleContext(db.client, NOW)).snapshots
+
+        expect(snapshot.lastActiveAt).toEqual(new Date(at(-DAY).slice(0, 10)))
     })
 
     it('writes to nobody of a workspace an organization runs, whatever it would have been about', async () => {
@@ -149,6 +195,46 @@ describe('loadLifecycleContext', () => {
         const { snapshots } = await loadLifecycleContext(db.client, NOW)
 
         expect(snapshots.map(snapshot => snapshot.userId)).toEqual(['soon'])
+    })
+
+    it('counts down to nothing on a lifetime plan that kept the end date of its cancelled trial', async () => {
+        const db = database({
+            workspaces: [workspace(20, { plan: 'lifetime', subscription_cancel_at: at(3 * DAY) }), workspace(21, { plan: 'base', subscription_cancel_at: at(3 * DAY) })],
+            workspace_members: [member(20, 'lifetime', '2026-02-01T00:00:00.000Z'), member(21, 'base', '2026-02-01T00:00:00.000Z')],
+            users: [user('lifetime', 20), user('base', 21)],
+        })
+
+        const { snapshots } = await loadLifecycleContext(db.client, NOW)
+
+        expect(Object.fromEntries(snapshots.map(snapshot => [snapshot.userId, snapshot.subscriptionCancelAt]))).toEqual({ lifetime: null, base: new Date(at(3 * DAY)) })
+    })
+
+    it('brings in a workspace whose pause ends within three days, with the dates of its pause', async () => {
+        const db = database({
+            workspaces: [
+                workspace(1, { pause_starts_at: at(-28 * DAY), pause_ends_at: at(2 * DAY) }),
+                workspace(2, { pause_starts_at: at(-10 * DAY), pause_ends_at: at(20 * DAY) }),
+            ],
+            workspace_members: [member(1, 'one', '2026-02-01T00:00:00.000Z'), member(2, 'two', '2026-02-01T00:00:00.000Z')],
+            users: [user('one', 1), user('two', 2)],
+        })
+
+        const { snapshots } = await loadLifecycleContext(db.client, NOW)
+
+        expect(snapshots.map(snapshot => snapshot.userId)).toEqual(['one'])
+        expect(snapshots[0]).toMatchObject({ pauseStartsAt: new Date(at(-28 * DAY)), pauseEndsAt: new Date(at(2 * DAY)) })
+    })
+
+    it('reads every subscriber of a month or more on the one sweep a day that looks for a drop in use', async () => {
+        const tables = {
+            workspaces: [workspace(1), workspace(2, { first_paid_at: at(-10 * DAY) }), workspace(3, { subscription_status: 'canceled' })],
+            workspace_members: [member(1, 'one', '2026-02-01T00:00:00.000Z'), member(2, 'two', '2026-02-01T00:00:00.000Z'), member(3, 'three', '2026-02-01T00:00:00.000Z')],
+            users: [user('one', 1), user('two', 2), user('three', 3)],
+        }
+
+        expect((await loadLifecycleContext(database(tables).client, NOW)).snapshots).toEqual([])
+        const { snapshots } = await loadLifecycleContext(database(tables).client, new Date('2026-09-20T09:05:00.000Z'))
+        expect(snapshots.map(snapshot => snapshot.userId)).toEqual(['one'])
     })
 
     it('reaches whoever asked for a due renewal reminder, and only them', async () => {
@@ -262,12 +348,12 @@ describe('loadLifecycleContext', () => {
         expect(context.workspaces.get(8)?.onboarding_answers).toEqual(answers)
     })
 
-    it('treats a user whose workspace row is missing as a sandbox', async () => {
+    it('leaves out a user whose workspace row is missing', async () => {
         const db = database({ users: [user('orphan', 404, { signed_up_at: at(-30 * HOUR) })] })
 
         const { snapshots } = await loadLifecycleContext(db.client, NOW)
 
-        expect(snapshots[0]).toMatchObject({ isSandbox: true, trialLapsed: false })
+        expect(snapshots).toEqual([])
     })
 
     it('does not call idle a young agent whose only run lies past the first thousand rows read', async () => {
@@ -280,7 +366,8 @@ describe('loadLifecycleContext', () => {
             notifications: [...Array.from({ length: 1200 }, (_, i) => run(`n-${String(i).padStart(4, '0')}`, 'busy')), run('n-9999', 'late')],
             workspace_members: [member(1, 'owner', '2026-02-01T00:00:00.000Z')],
             users: [user('owner', 1)],
-            workspaces: [workspace(1)],
+            // A running trial is what brings the workspace in, now that its coworkers are not idle.
+            workspaces: [workspace(1, RUNNING_TRIAL)],
         })
 
         const { snapshots } = await loadLifecycleContext(db.client, NOW)
@@ -306,7 +393,7 @@ describe('loadLifecycleContext', () => {
         const busy = Array.from({ length: 1200 }, (_, i) => run(i, 1, at(-HOUR - i * 1000)))
         const db = database({
             notifications: [...busy, run(9999, 2, at(-3 * DAY))],
-            workspaces: [workspace(1), workspace(2)],
+            workspaces: [workspace(1, RUNNING_TRIAL), workspace(2, RUNNING_TRIAL)],
             workspace_members: [member(1, 'busy-owner', '2026-02-01T00:00:00.000Z'), member(2, 'quiet-owner', '2026-02-01T00:00:00.000Z')],
             users: [user('busy-owner', 1), user('quiet-owner', 2)],
         })
@@ -314,6 +401,78 @@ describe('loadLifecycleContext', () => {
         const { snapshots } = await loadLifecycleContext(db.client, NOW)
 
         expect(snapshots.find(snapshot => snapshot.userId === 'busy-owner')?.successfulRuns).toBe(1200)
-        expect(snapshots.find(snapshot => snapshot.userId === 'quiet-owner')?.firstSuccessfulRunAt).toEqual(new Date(at(-3 * DAY)))
+        expect(snapshots.find(snapshot => snapshot.userId === 'quiet-owner')?.successfulRuns).toBe(1)
+    })
+
+    it('reaches every candidate when there are more than one request can list', async () => {
+        const trial = (id: number, endsAt: string) => workspace(id, { trial_ends_at: endsAt, subscription_status: 'trialing', first_paid_at: null })
+        const ids = Array.from({ length: 300 }, (_, i) => 1000 + i)
+        const db = database(
+            {
+                workspaces: ids.map((id, i) => trial(id, at(i % 2 === 0 ? 12 * HOUR : -HOUR))),
+                workspace_members: ids.map(id => member(id, `founder-${id}`, '2026-02-01T00:00:00.000Z')),
+                users: ids.map(id => user(`founder-${id}`, id)),
+            },
+            { maxInValues: 100 },
+        )
+
+        const { snapshots } = await loadLifecycleContext(db.client, NOW)
+
+        expect(snapshots).toHaveLength(300)
+        expect(Math.max(...db.chains.map(longestInList))).toBeLessThanOrEqual(100)
+    })
+
+    it('reads every recent signup, the newest among them, past what one page holds', async () => {
+        const ids = Array.from({ length: 1200 }, (_, i) => 5000 + i)
+        const db = database({
+            // Signed up one after the other over the last two days: the newest stopped on the card screen minutes ago.
+            users: ids.map((id, i) => user(`signup-${id}`, id, { signed_up_at: at(-2 * DAY + i * 2 * 60_000) })),
+            workspaces: ids.map(id => workspace(id)),
+        })
+
+        const { snapshots } = await loadLifecycleContext(db.client, NOW)
+
+        expect(snapshots).toHaveLength(1200)
+        expect(snapshots.some(snapshot => snapshot.userId === 'signup-6199')).toBe(true)
+    })
+
+    it('fails the sweep when a read fails, rather than finding nobody', async () => {
+        const db = fakeSupabase((table, calls) => {
+            if (table === 'users' && calls.some(call => call.method === 'in')) return { data: null, error: HEADERS_OVERFLOW }
+            if (table === 'workspaces') return { data: [workspace(1, { trial_ends_at: at(12 * HOUR), subscription_status: 'trialing', first_paid_at: null })] }
+            if (table === 'workspace_members') return { data: [member(1, 'founder', '2026-02-01T00:00:00.000Z')] }
+            return { data: [] }
+        })
+
+        await expect(loadLifecycleContext(db.client, NOW)).rejects.toThrow(/users/)
+    })
+
+    it('reads the runs of more idle agents than one request can list', async () => {
+        const agents = Array.from({ length: 150 }, (_, i) => ({ id: `agent-${String(i).padStart(3, '0')}`, workspace_id: 1, kind: 'coworker', name: `Agent ${i}`, created_at: at(-30 * HOUR), disabled_at: null }))
+        const db = database(
+            {
+                agents,
+                notifications: [{ id: 'n-1', agent_id: 'agent-149', workspace_id: 1, event: 'agent.schedule.completed', kind: 'done', source: 'schedule', created_at: at(-HOUR) }],
+                workspace_members: [member(1, 'owner', '2026-02-01T00:00:00.000Z')],
+                users: [user('owner', 1)],
+                workspaces: [workspace(1)],
+            },
+            { maxInValues: 100 },
+        )
+
+        const { snapshots } = await loadLifecycleContext(db.client, NOW)
+
+        expect(snapshots[0].idleAgents).toHaveLength(149)
+        expect(snapshots[0].idleAgents.map(agent => agent.id)).not.toContain('agent-149')
+        expect(Math.max(...db.chains.map(longestInList))).toBeLessThanOrEqual(100)
+    })
+})
+
+describe('isUsageDropScan', () => {
+    it('holds on the sweep that starts in the first quarter of 9:00 UTC only', () => {
+        expect(isUsageDropScan(new Date('2026-09-20T09:00:00.000Z'))).toBe(true)
+        expect(isUsageDropScan(new Date('2026-09-20T09:14:59.000Z'))).toBe(true)
+        expect(isUsageDropScan(new Date('2026-09-20T09:15:00.000Z'))).toBe(false)
+        expect(isUsageDropScan(new Date('2026-09-20T21:05:00.000Z'))).toBe(false)
     })
 })

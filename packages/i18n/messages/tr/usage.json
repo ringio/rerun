@@ -1,6 +1,4 @@
 {
-    "title": "Kullanım",
-    "description": "Her coworker'ın token, model ve harcama verileri, canlı.",
     "live": "Canlı",
     "truncated": "Bu dönemin yalnızca en son çalıştırmaları gösteriliyor. Hepsini görmek için daha kısa bir dönem seçin.",
     "lessThan": "<{amount}",
@@ -76,6 +74,7 @@
         "tokens": "Girdi · çıktı",
         "inOut": "{input} · {output}",
         "tokensDetail": "Okunan ve yazılan token",
+        "cachedDetail": "{cached} önbellekte",
         "notPriced": "Fiyatlandırılmamış",
         "notPricedDetail": "Abonelik veya özel model",
         "notRecorded": "Kaydedilmedi",
@@ -127,10 +126,12 @@
         "startedBy": "Başlatan",
         "model": "Model",
         "input": "Girdi",
+        "cached": "Önbellekte",
         "output": "Çıktı",
         "cost": "Maliyet",
         "running": "Çalışıyor",
         "inOut": "{input} girdi · {output} çıktı",
+        "inCachedOut": "{input} girdi ({cached} önbellekte) · {output} çıktı",
         "none": "Bu filtrelere uyan çalıştırma yok.",
         "more": "{count} tane daha göster"
     },

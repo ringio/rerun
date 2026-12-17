@@ -1,5 +1,8 @@
 import {
     ANTHROPIC_API_CREDITS,
+    ANTIGRAVITY_LIMIT,
+    ANTIGRAVITY_MODEL_NOT_IN_PLAN,
+    ANTIGRAVITY_VERIFY_ACCOUNT,
     ANTHROPIC_KEY_NOT_SCOPED,
     CHATGPT_SPEND_CAP,
     CHATGPT_WORKSPACE_CREDITS,
@@ -12,9 +15,11 @@ import {
     OPENCODE_GO_LIMIT,
     OPENCODE_PRIVACY_REFUSAL,
     classifyChatError,
+    googleQuotaOf,
     stripErrorPrefix,
     type ChatErrorKind,
 } from './chat-error.js'
+import type { Provider } from './agent.js'
 import { modelLabel } from './models.js'
 
 // The Rerun proxy returns 402 { error: 'rerun_budget_exhausted' } when a workspace
@@ -31,13 +36,18 @@ export function isBudgetExhausted(message: string): boolean {
 //
 // `not_in_plan` is a model the plan does not include at all ("Fable 5.1 requires usage credits"),
 // `credits` the paid overage spent (or, on `openai` and `anthropic`, the API account's prepaid
-// credits), `spend` an organization's monthly cap, `no_subscription` an account with no plan at all.
+// credits), `spend` an organization's monthly cap, `no_subscription` an account with no plan at all,
+// `verify` an account Google holds back until its owner verifies it (`verifyUrl`, when Google gave one).
 export type SubscriptionLimit = {
-    plan: 'claude' | 'chatgpt' | 'opencode' | 'openai' | 'anthropic' | 'grok' | null
-    scope: 'session' | 'weekly' | 'monthly' | 'model' | 'not_in_plan' | 'credits' | 'spend' | 'no_subscription'
+    plan: 'claude' | 'chatgpt' | 'opencode' | 'openai' | 'anthropic' | 'grok' | 'google' | 'antigravity' | null
+    scope: 'session' | 'weekly' | 'monthly' | 'model' | 'not_in_plan' | 'credits' | 'spend' | 'no_subscription' | 'verify'
     modelName?: string
     resetsAt?: string
+    verifyUrl?: string
 }
+
+// The provider whose mark stands for a plan that ran out, on the web and in the app.
+export const SUBSCRIPTION_PLAN_PROVIDERS = { claude: 'claude', anthropic: 'anthropic', opencode: 'opencode', grok: 'grok', chatgpt: 'openai', openai: 'openai', google: 'google', antigravity: 'antigravity' } as const satisfies Record<NonNullable<SubscriptionLimit['plan']>, Provider>
 
 // Claude appends " · resets 6:50pm (UTC)", Codex ends on "or try again at 4:44 PM.".
 function resetTimeOf(message: string): string | undefined {
@@ -79,6 +89,20 @@ function grokLimit(message: string, m: string): SubscriptionLimit | null {
     return { plan: 'grok', scope: 'not_in_plan', ...(id ? { modelName: modelLabel(id) } : {}) }
 }
 
+// The engine writes these in place of what Antigravity answers (see `antigravityRefusal`).
+function antigravityLimit(message: string, m: string): SubscriptionLimit | null {
+    if (m.includes(ANTIGRAVITY_VERIFY_ACCOUNT.toLowerCase())) {
+        const url = /https:\/\/accounts\.google\.com\/\S+/.exec(message)?.[0]
+        return { plan: 'antigravity', scope: 'verify', ...(url ? { verifyUrl: url } : {}) }
+    }
+    if (m.includes(ANTIGRAVITY_MODEL_NOT_IN_PLAN.toLowerCase())) {
+        const id = /google ai plan does not include `([^`]+)`/i.exec(message)?.[1]
+        return { plan: 'antigravity', scope: 'not_in_plan', ...(id ? { modelName: modelLabel(id) } : {}) }
+    }
+    if (!m.includes(ANTIGRAVITY_LIMIT.toLowerCase())) return null
+    return withReset({ plan: 'antigravity', scope: m.includes('weekly window') ? 'weekly' : 'session' }, message)
+}
+
 export function describeSubscriptionLimit(raw: string): SubscriptionLimit {
     const message = stripErrorPrefix(raw)
     const m = message.toLowerCase()
@@ -87,8 +111,12 @@ export function describeSubscriptionLimit(raw: string): SubscriptionLimit {
     if (opencode) return opencode
     const grok = grokLimit(message, m)
     if (grok) return grok
+    const antigravity = antigravityLimit(message, m)
+    if (antigravity) return antigravity
     if (OPENAI_API_CREDITS.test(message)) return { plan: 'openai', scope: 'credits' }
     if (ANTHROPIC_API_CREDITS.test(message)) return { plan: 'anthropic', scope: 'credits' }
+    const google = googleQuotaOf(message)
+    if (google?.kind === 'model_excluded') return { plan: google.freeTier ? 'google' : null, scope: 'not_in_plan', modelName: modelLabel(google.model) }
     if (m.includes(CHATGPT_WORKSPACE_LIMIT.toLowerCase())) {
         if (CHATGPT_WORKSPACE_CREDITS.test(message)) return { plan: 'chatgpt', scope: 'credits' }
         if (CHATGPT_SPEND_CAP.test(message)) return { plan: 'chatgpt', scope: 'spend' }
@@ -108,18 +136,18 @@ export function describeSubscriptionLimit(raw: string): SubscriptionLimit {
     return { plan: null, scope: 'session' }
 }
 
-const PLAN_LABELS: Record<'claude' | 'chatgpt' | 'opencode' | 'grok', string> = { claude: 'Claude', chatgpt: 'ChatGPT', opencode: 'OpenCode Go', grok: 'Grok' }
+const PLAN_LABELS: Record<'claude' | 'chatgpt' | 'opencode' | 'grok' | 'antigravity', string> = { claude: 'Claude', chatgpt: 'ChatGPT', opencode: 'OpenCode Go', grok: 'Grok', antigravity: 'Google AI' }
 
 type TitledKind = Exclude<ChatErrorKind, 'generic' | 'usage_limit'>
 type ExplainedKind = Exclude<TitledKind, 'run_in_flight'>
 
-const EXPLAINED_KINDS: readonly ExplainedKind[] = ['budget', 'unauthorized', 'overloaded', 'context_window', 'provider_error', 'thinking_replay', 'interrupted', 'session_gone', 'session_archived', 'machine_memory', 'machine_disk', 'machine_busy', 'machine_starting']
+const EXPLAINED_KINDS: readonly ExplainedKind[] = ['budget', 'unauthorized', 'overloaded', 'context_window', 'provider_error', 'thinking_replay', 'interrupted', 'session_gone', 'session_archived', 'machine_memory', 'machine_disk', 'machine_busy', 'machine_starting', 'tool_loop']
 
-type LimitTitleKey = 'usageLimit' | 'modelUnavailable' | 'anyModelUnavailable' | 'modelNotInPlan' | 'anyModelNotInPlan' | 'credits' | 'spend' | 'window' | 'model' | 'claudeSession' | 'usage' | 'opencodeCredits' | 'opencodeNoGo' | 'opencodeWindow' | 'opencode' | 'openaiCredits' | 'anthropicCredits' | 'grokNoSubscription'
-type LimitMessageKey = 'grokNoSubscription' | 'openaiCredits' | 'anthropicCredits' | 'chatgptCredits' | 'chatgptSpend' | 'opencodeCredits' | 'opencodeNoGo' | 'opencodeWindowResets' | 'opencodeWindow' | 'modelUnavailable' | 'anyModelUnavailable' | 'modelNotInPlan' | 'anyModelNotInPlan' | 'usageLimit' | 'credits' | 'spend' | 'weeklyResets' | 'weekly' | 'model' | 'sessionResets' | 'session'
+type LimitTitleKey = 'usageLimit' | 'modelUnavailable' | 'anyModelUnavailable' | 'modelNotInPlan' | 'anyModelNotInPlan' | 'credits' | 'spend' | 'window' | 'model' | 'claudeSession' | 'usage' | 'opencodeCredits' | 'opencodeNoGo' | 'opencodeWindow' | 'opencode' | 'openaiCredits' | 'anthropicCredits' | 'grokNoSubscription' | 'googleFreeTier' | 'antigravityVerify'
+type LimitMessageKey = 'googleFreeTier' | 'grokNoSubscription' | 'antigravityVerify' | 'antigravityVerifyLink' | 'openaiCredits' | 'anthropicCredits' | 'chatgptCredits' | 'chatgptSpend' | 'opencodeCredits' | 'opencodeNoGo' | 'opencodeWindowResets' | 'opencodeWindow' | 'modelUnavailable' | 'anyModelUnavailable' | 'modelNotInPlan' | 'anyModelNotInPlan' | 'usageLimit' | 'credits' | 'spend' | 'weeklyResets' | 'weekly' | 'model' | 'sessionResets' | 'session'
 
 // The `chatErrors` namespace: next-intl's, use-intl's or the server's `t` of it fits as is.
-export type ChatErrorCopy = (key: 'generic' | 'modelAtCapacity.title' | 'modelAtCapacity.message' | 'anthropicKeyNotScoped.title' | 'anthropicKeyNotScoped.message' | 'opencodePrivacy.title' | 'opencodePrivacy.region' | 'opencodePrivacy.training' | `titles.${TitledKind}` | `messages.${ExplainedKind}` | `limits.titles.${LimitTitleKey}` | `limits.messages.${LimitMessageKey}`, values?: Record<string, string>) => string
+export type ChatErrorCopy = (key: 'generic' | 'modelAtCapacity.title' | 'modelAtCapacity.message' | 'providerRefusal.message' | 'anthropicKeyNotScoped.title' | 'anthropicKeyNotScoped.message' | 'opencodePrivacy.title' | 'opencodePrivacy.region' | 'opencodePrivacy.training' | `titles.${TitledKind}` | `messages.${ExplainedKind}` | `limits.titles.${LimitTitleKey}` | `limits.messages.${LimitMessageKey}`, values?: Record<string, string>) => string
 
 function opencodeLimitMessage(limit: SubscriptionLimit, t: ChatErrorCopy): string {
     if (limit.scope === 'credits') return t('limits.messages.opencodeCredits')
@@ -139,8 +167,10 @@ function opencodeLimitTitle(limit: SubscriptionLimit, t: ChatErrorCopy): string 
 export function subscriptionLimitMessage(limit: SubscriptionLimit, t: ChatErrorCopy): string {
     if (limit.plan === 'opencode') return opencodeLimitMessage(limit, t)
     if (limit.scope === 'no_subscription') return t('limits.messages.grokNoSubscription')
+    if (limit.scope === 'verify') return limit.verifyUrl ? t('limits.messages.antigravityVerifyLink', { url: limit.verifyUrl }) : t('limits.messages.antigravityVerify')
     if (limit.plan === 'openai') return t('limits.messages.openaiCredits')
     if (limit.plan === 'anthropic') return t('limits.messages.anthropicCredits')
+    if (limit.plan === 'google') return t('limits.messages.googleFreeTier', { model: limit.modelName ?? '' })
     if (limit.scope === 'not_in_plan') {
         const model = limit.modelName
         if (!limit.plan) return model ? t('limits.messages.modelUnavailable', { model }) : t('limits.messages.anyModelUnavailable')
@@ -161,8 +191,10 @@ export function subscriptionLimitMessage(limit: SubscriptionLimit, t: ChatErrorC
 export function subscriptionLimitTitle(limit: SubscriptionLimit, t: ChatErrorCopy): string {
     if (limit.plan === 'opencode') return opencodeLimitTitle(limit, t)
     if (limit.scope === 'no_subscription') return t('limits.titles.grokNoSubscription')
+    if (limit.scope === 'verify') return t('limits.titles.antigravityVerify')
     if (limit.plan === 'openai') return t('limits.titles.openaiCredits')
     if (limit.plan === 'anthropic') return t('limits.titles.anthropicCredits')
+    if (limit.plan === 'google') return t('limits.titles.googleFreeTier', { model: limit.modelName ?? '' })
     if (limit.scope === 'not_in_plan') {
         const model = limit.modelName
         if (!limit.plan) return model ? t('limits.titles.modelUnavailable', { model }) : t('limits.titles.anyModelUnavailable')
@@ -195,6 +227,19 @@ function isOpencodePrivacyRefusal(kind: ChatErrorKind, message: string): boolean
     return kind === 'provider_error' && OPENCODE_PRIVACY_REFUSAL.test(message)
 }
 
+// What the provider said when it turned the request down, as the engine kept it: the only way to tell a
+// size limit from an unsupported parameter (RER-848). A body quoted whole can run to pages. Only what
+// follows the marker is a reason: a retried 5xx reads "Failed after 3 attempts. Last error: Provider
+// returned error", with nothing after it.
+const REFUSAL_REASON_MAX_LENGTH = 300
+const PROVIDER_REFUSAL_REASON = /provider returned error:\s*(\S[\s\S]*)$/i
+
+function providerRefusalReason(message: string): string | null {
+    const reason = PROVIDER_REFUSAL_REASON.exec(stripErrorPrefix(message))?.[1]?.trim()
+    if (!reason) return null
+    return reason.length > REFUSAL_REASON_MAX_LENGTH ? `${reason.slice(0, REFUSAL_REASON_MAX_LENGTH)}…` : reason
+}
+
 // A generic error has no headline worth more than its own text, so it gets none.
 export function chatErrorTitle(kind: ChatErrorKind, message: string, t: ChatErrorCopy): string | null {
     if (kind === 'generic') return null
@@ -208,13 +253,16 @@ export function chatErrorTitle(kind: ChatErrorKind, message: string, t: ChatErro
 const isExplainedKind = (kind: ChatErrorKind): kind is ExplainedKind => (EXPLAINED_KINDS as readonly ChatErrorKind[]).includes(kind)
 
 // An error no kind explains reads as the provider wrote it, untranslated: it is all there is to say.
-export function friendlyError(message: string, t: ChatErrorCopy): string {
+// `quoteReason: false` keeps a refusal to its short sentence, for a push cut at a lock screen's length.
+export function friendlyError(message: string, t: ChatErrorCopy, { quoteReason = true }: { quoteReason?: boolean } = {}): string {
     if (!message) return t('generic')
     const kind = classifyChatError(message)
     if (kind === 'usage_limit') return subscriptionLimitMessage(describeSubscriptionLimit(message), t)
     if (isModelAtCapacity(kind, message)) return t('modelAtCapacity.message')
     if (isAnthropicKeyNotScoped(kind, message)) return t('anthropicKeyNotScoped.message')
     if (isOpencodePrivacyRefusal(kind, message)) return /trains on request data|privacy#training\b/i.test(message) ? t('opencodePrivacy.training') : t('opencodePrivacy.region')
+    const refusalReason = kind === 'provider_error' && quoteReason ? providerRefusalReason(message) : null
+    if (refusalReason) return t('providerRefusal.message', { reason: refusalReason })
     if (isExplainedKind(kind)) return t(`messages.${kind}`)
     return stripErrorPrefix(message) || t('generic')
 }

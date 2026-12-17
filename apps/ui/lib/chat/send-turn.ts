@@ -1,13 +1,15 @@
 import 'server-only'
 
-import { ENGINE_SESSION_NOT_FOUND, MESSAGE_NOT_FOUND, SESSION_ARCHIVED, type MessageAuthor } from '@rerun/contracts'
+import { bestEffort, ENGINE_SESSION_NOT_FOUND, MESSAGE_NOT_FOUND, SESSION_ARCHIVED, type MessageAuthor } from '@rerun/contracts'
 
 import type { UserActor } from '@/app/api/_auth/access'
+import { approverOnlyRefusal, refusedForApprover, startPastDepartedApprover } from '@/app/api/_services/approver.service'
 import { GeneralAlreadyOpenError, recordMessageSent, type AgentChatTarget } from '@/app/api/_services/chat.service'
 import type { Database } from '@/app/api/database.types'
 import { cancelRun, reconnectRun } from '@/lib/engine/client'
 import { QUEUED_RETRY_DELAYS_MS, startChat, type ChatParams } from '@/lib/chat/start-chat'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
+import { discardBody } from '@/lib/net/discard-body'
 
 export type EngineBusy = { code?: string; sessionId?: string; runId?: string; startedAt?: string | null; authorId?: string | null }
 
@@ -68,9 +70,16 @@ export async function sendTurn(turn: Turn): Promise<Response> {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
             console.log(`[CHAT START] ${turn.log} session=${conversationId ?? '(new)'} inputLength=${text.length}${queued ? ' queued' : ''}`)
-            engineRes = await startChat(target.conn, target.engineAgentId, { ...engineParams, sessionId: engineSessionId, message: text, author }, queued ? QUEUED_RETRY_DELAYS_MS : null)
+            const sessionId = engineSessionId
+            engineRes = await startPastDepartedApprover(target.conn, target.engineAgentId, () => startChat(target.conn, target.engineAgentId, { ...engineParams, sessionId, message: text, author }, queued ? QUEUED_RETRY_DELAYS_MS : null))
         } catch (err) {
             return Response.json({ error: `Engine error: ${err instanceof Error ? err.message : 'Failed to start chat'}` }, { status: 502 })
+        }
+
+        const approver = await refusedForApprover(engineRes)
+        if (approver) {
+            discardBody(engineRes)
+            return Response.json(await approverOnlyRefusal(approver), { status: 403 })
         }
 
         // The engine allows a single live run per conversation. A 409 means this send raced one that
@@ -124,9 +133,9 @@ export async function sendTurn(turn: Turn): Promise<Response> {
                 // cancelled, and the message starts over on the General that won.
                 if (err instanceof GeneralAlreadyOpenError && attempt === 0) {
                     console.warn(`[CHAT GENERAL RACE] ${turn.log} orphan=${resolvedEngineSessionId} general=${err.general.engineSessionId}`)
-                    void engineRes.body.cancel().catch(() => {})
+                    discardBody(engineRes)
                     const orphanRunId = engineRes.headers.get('x-run-id')
-                    if (orphanRunId) void cancelRun(target.conn, target.engineAgentId, orphanRunId).catch(() => {})
+                    if (orphanRunId) bestEffort(cancelRun(target.conn, target.engineAgentId, orphanRunId), 'orphan run not cancelled', { run: orphanRunId })
                     conversationId = err.general.id
                     engineSessionId = err.general.engineSessionId
                     continue

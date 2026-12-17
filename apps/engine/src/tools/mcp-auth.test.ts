@@ -311,6 +311,20 @@ describe('withAuth', () => {
         expect(await auth.loadToken(id, 'linear')).toEqual({ accessToken: 'new', refreshToken: 'r1', expiresAt: NOW + 3_600_000, obtainedAt: NOW, tokenEndpoint: 'https://a.x/token', clientId: 'cid', clientSecret: 'sec' })
     })
 
+    // A person's own OAuth app may accept its secret only in a Basic header (RER-1282).
+    it('refreshes with a Basic header for a client_secret_basic client, and keeps the method', async () => {
+        frozenClock()
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'old', refreshToken: 'r1', tokenEndpoint: 'https://a.x/token', clientId: 'cid', clientSecret: 'sec', tokenAuthMethod: 'client_secret_basic', expiresAt: NOW, obtainedAt: 1 })
+        mockFetch(json({ access_token: 'new', expires_in: 3600 }))
+
+        expect((await auth.withAuth(id, server())).headers.Authorization).toBe('Bearer new')
+
+        expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe(`Basic ${btoa('cid:sec')}`)
+        expect(Object.fromEntries(new URLSearchParams(String(calls[0].init?.body)))).toEqual({ grant_type: 'refresh_token', refresh_token: 'r1' })
+        expect((await auth.loadToken(id, 'linear'))?.tokenAuthMethod).toBe('client_secret_basic')
+    })
+
     // BrowserAct (RER-401) matches the RFC 8707 resource on every token request, refreshes included.
     it('refreshes with the resource the sign-in named, and keeps it on the new token', async () => {
         frozenClock()
@@ -415,6 +429,7 @@ describe('withAuth', () => {
 
     it.each([
         ['the token endpoint rejects the grant', () => json({ error: 'invalid_grant' }, 400)],
+        ['the token endpoint rejects the grant with a 200, as GitHub does', () => json({ error: 'bad_refresh_token' })],
         ['the token endpoint is unreachable', () => new Error('ECONNRESET')],
         ['the token endpoint answers garbage', () => new Response('oops', { status: 500 })],
     ])('sends the stale token when %s', async (_, response) => {
@@ -438,6 +453,61 @@ describe('withAuth', () => {
 
         mockFetch(json({ authorization_servers: ['https://auth.example.com/device'] }), json({ error: 'invalid_grant' }))
         expect((await auth.withAuth(id, server())).headers.Authorization).toBe('Bearer stale')
+    })
+})
+
+describe('currentBearer', () => {
+    let agentSeq = 0
+    const freshAgent = () => `bearer-agent-${++agentSeq}`
+    const LATER = Date.now() + 3_600_000
+
+    it('reads the stored token without refreshing it while it is far from its expiry', async () => {
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'live', refreshToken: 'r1', tokenEndpoint: 'https://a.x/token', expiresAt: LATER, obtainedAt: 1 })
+        mockFetch()
+        expect(await auth.currentBearer(id, server())).toBe('live')
+        expect(calls).toHaveLength(0)
+    })
+
+    it('refreshes a bearer the server refused, even before its expiry', async () => {
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'revoked', refreshToken: 'r1', tokenEndpoint: 'https://a.x/token', expiresAt: LATER, obtainedAt: 1 })
+        mockFetch(json({ access_token: 'new', refresh_token: 'r2', expires_in: 3600 }))
+        expect(await auth.currentBearer(id, server(), 'revoked')).toBe('new')
+        expect(calls).toHaveLength(1)
+        expect((await auth.loadToken(id, 'linear'))?.refreshToken).toBe('r2')
+    })
+
+    it('hands back the token another run already refreshed, without refreshing again', async () => {
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'new', refreshToken: 'r2', tokenEndpoint: 'https://a.x/token', expiresAt: LATER, obtainedAt: 1 })
+        mockFetch()
+        expect(await auth.currentBearer(id, server(), 'old')).toBe('new')
+        expect(calls).toHaveLength(0)
+    })
+
+    it('refreshes once when two runs have the same bearer refused together', async () => {
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'revoked', refreshToken: 'r1', tokenEndpoint: 'https://a.x/token', expiresAt: LATER, obtainedAt: 1 })
+        mockFetch(json({ access_token: 'new', refresh_token: 'r2', expires_in: 3600 }))
+        expect(await Promise.all([auth.currentBearer(id, server(), 'revoked'), auth.currentBearer(id, server(), 'revoked')])).toEqual(['new', 'new'])
+        expect(calls).toHaveLength(1)
+    })
+
+    it('refreshes a refused bearer once a plain read already out has handed it back', async () => {
+        const id = freshAgent()
+        await auth.saveToken(id, 'linear', { accessToken: 'revoked', refreshToken: 'r1', tokenEndpoint: 'https://a.x/token', expiresAt: LATER, obtainedAt: 1 })
+        mockFetch(json({ access_token: 'new', refresh_token: 'r2', expires_in: 3600 }))
+        expect(await Promise.all([auth.currentBearer(id, server()), auth.currentBearer(id, server(), 'revoked')])).toEqual(['revoked', 'new'])
+        expect(calls).toHaveLength(1)
+    })
+
+    it('has no bearer for a stdio server, a server without a token, or one carrying its own Authorization header', async () => {
+        const id = freshAgent()
+        expect(await auth.currentBearer(id, server({ url: undefined, command: 'npx' }))).toBeNull()
+        expect(await auth.currentBearer(id, server())).toBeNull()
+        await auth.saveToken(id, 'linear', { accessToken: 'stored', obtainedAt: 1 })
+        expect(await auth.currentBearer(id, server({ headers: { authorization: 'Bearer mine' } }))).toBeNull()
     })
 })
 

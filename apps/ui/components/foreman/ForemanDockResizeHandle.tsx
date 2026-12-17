@@ -5,6 +5,7 @@ import type { PointerEvent, RefObject } from 'react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef } from 'react'
 
+import { ResizeLine } from '@/components/layout/SidePanelResizeHandle'
 import { type ForemanPlacement, FOREMAN_DOCK_DEFAULT_WIDTH, clampForemanDockWidth } from '@/lib/foreman-layout'
 import { cn } from '@/lib/utils'
 import { useBoardCoverStore } from '@/stores/board-cover.store'
@@ -13,10 +14,10 @@ import { useForemanStore } from '@/stores/foreman.store'
 type ResizeState = { pointerId: number; startX: number; startWidth: number; width: number; release: () => void }
 
 /**
- * Le bord intérieur du dock, posé sur la gouttière qui le sépare du board. Pendant le geste la
- * largeur ne passe pas par React : elle s'écrit dans --foreman-dock-w du cadre, que la piste de
- * grille, le panneau et le fantôme lisent tous, et la transition de la piste est coupée pour
- * qu'elle suive le pointeur. Le lâcher la range dans le placement.
+ * The dock's inner edge, placed on the gutter that separates it from the board. During the gesture the
+ * width does not go through React: it is written to --foreman-dock-w on the frame, which the grid
+ * track, the panel and the ghost all read, and the track transition is cut so it follows the pointer.
+ * Releasing stores it in the placement.
  */
 export function ForemanDockResizeHandle({ panelRef, placement }: { panelRef: RefObject<HTMLDivElement | null>; placement: ForemanPlacement & { mode: 'dock' } }) {
     const t = useTranslations('foreman')
@@ -48,7 +49,7 @@ export function ForemanDockResizeHandle({ panelRef, placement }: { panelRef: Ref
         resizeRef.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: width, width, release: useBoardCoverStore.getState().cover() }
         gridOf()?.style.setProperty('transition', 'none')
         event.currentTarget.setPointerCapture(event.pointerId)
-        event.currentTarget.setAttribute('data-resizing', 'true')
+        event.currentTarget.setAttribute('data-dragging', 'true')
     }
 
     const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -63,7 +64,7 @@ export function ForemanDockResizeHandle({ panelRef, placement }: { panelRef: Ref
         const resize = resizeRef.current
         if (!resize || resize.pointerId !== event.pointerId) return
         resizeRef.current = null
-        event.currentTarget.setAttribute('data-resizing', 'false')
+        event.currentTarget.setAttribute('data-dragging', 'false')
         if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
         gridOf()?.style.removeProperty('transition')
         resize.release()
@@ -75,9 +76,9 @@ export function ForemanDockResizeHandle({ panelRef, placement }: { panelRef: Ref
             role="separator"
             aria-orientation="vertical"
             aria-label={t('resize')}
-            data-resizing="false"
+            data-dragging="false"
             className={cn(
-                'group absolute inset-y-0 z-30 hidden w-2 cursor-col-resize touch-none md:block',
+                'group/resize absolute inset-y-0 z-30 hidden w-2 cursor-col-resize touch-none md:block',
                 placement.side === 'right' ? 'start-0' : 'end-0'
             )}
             onPointerDown={handlePointerDown}
@@ -87,9 +88,7 @@ export function ForemanDockResizeHandle({ panelRef, placement }: { panelRef: Ref
             onLostPointerCapture={finishResize}
             onDoubleClick={() => commit(clampForemanDockWidth(FOREMAN_DOCK_DEFAULT_WIDTH, window.innerWidth))}
         >
-            {/* Une rainure creusée dans la gouttière plutôt qu'un trait posé dessus : ombre interne en
-                haut, liseré clair sous la lèvre du bas, comme la famille relief mais retournée. */}
-            <div className="absolute top-1/2 left-1/2 h-16 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/[0.07] opacity-0 shadow-[inset_0_1px_2px_rgb(0_0_0/0.28),0_1px_0_rgb(255_255_255/0.8)] transition-[opacity,height] duration-200 group-hover:opacity-100 group-data-[resizing=true]:h-24 group-data-[resizing=true]:bg-black/[0.12] group-data-[resizing=true]:opacity-100 dark:bg-white/[0.14] dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.9),0_1px_0_rgb(255_255_255/0.16)] dark:group-data-[resizing=true]:bg-white/[0.2]" />
+            <ResizeLine className="start-1" />
         </div>
     )
 }

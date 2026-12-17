@@ -14,14 +14,11 @@ import { ADDON_KEYS, BASE_PLAN, PLAN_PRICES_CENTS, TRIAL_CREDIT_USD, type AddonK
 import { isManagedWorkspace } from '@/lib/workspace/managed'
 
 export {
-    ADDONS,
     ADDON_KEYS,
     ADDON_MAX_QUANTITIES,
     BASE_PLAN,
     BASE_PLAN_CREDITS,
     BILLING_INTERVALS,
-    CREDITS_PER_PACK,
-    CREDIT_USD_PER_PACK,
     INCLUDED_MACHINE_SIZE,
     MACHINE_PRICES_CENTS,
     MACHINE_SIZES,
@@ -33,27 +30,20 @@ export {
     STORAGE_PACK_GIB,
     TRIAL_ACTIVE_AGENTS,
     TRIAL_CREDITS,
-    TRIAL_CREDIT_USD,
     TRIAL_DAYS,
     ZERO_QUANTITIES,
     creditsFromMicros,
-    creditsFromUsd,
-    creditsLabel,
     formatCredits,
     basePriceCents,
-    cardlessTrialLine,
     compareMachineSizes,
     isMachineSize,
     largerMachineSize,
     machineDiskGib,
     machinePriceCents,
-    monthlyTotalCents,
     parseMachineSize,
     perMonthCents,
     planPriceCents,
-    trialChargeLine,
     trialEndDate,
-    trialLimitsCaption,
     yearlyDiscountPercent,
     type AddonKey,
     type AddonQuantities,
@@ -133,8 +123,8 @@ export function isClaudePlanOffered(workspace: { plan: string | null } | null | 
 }
 
 // LinkedIn Pro and WhatsApp Pro: sold as slots on the plan, and to the full lifetime plan on a
-// subscription of their own. An AppSumo workspace stays without them, and so does an organization's,
-// which has no subscription to bill them on.
+// subscription of their own. An AppSumo workspace stays without them. An organization's workspace
+// buys none: it gets the ones its organization gives it (paidAppsOffered).
 export function arePaidAppsOffered(workspace: { plan: string | null } | null | undefined): boolean {
     return workspace?.plan !== LIFETIME_RESTRICTED_PLAN_SLUG && !isOrganizationPlan(workspace)
 }

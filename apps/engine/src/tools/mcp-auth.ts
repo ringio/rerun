@@ -1,6 +1,6 @@
 import { mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
-import { sleep } from '@rerun/contracts'
+import { signTokenRequest, sleep, type TokenAuthMethod } from '@rerun/contracts'
 import { isPathSegment, mcpDir, mcpPendingPath, mcpTokenPath } from '../config/paths.js'
 import type { McpServer } from '../agents/types.js'
 import { readSecretFile, writeSecretFile } from '../secrets/files.js'
@@ -24,6 +24,7 @@ export type StoredToken = {
     tokenEndpoint?: string
     clientId?: string
     clientSecret?: string
+    tokenAuthMethod?: TokenAuthMethod
     // RFC 8707 resource indicator, sent again on every refresh: BrowserAct answers invalid_target without it.
     resource?: string
     obtainedAt: number
@@ -125,7 +126,8 @@ function logRefreshRefused(res: Response, data: Record<string, unknown>): void {
 // the next call simply tries again.
 export type RefreshOutcome = { token: StoredToken } | { refused: true } | null
 
-const refusedForGood = (res: Response): boolean => res.status === 400 || res.status === 401
+// GitHub turns a refresh down with a 200 whose body holds the error (RER-1167).
+const refusedForGood = (res: Response, data: Record<string, unknown>): boolean => res.status === 400 || res.status === 401 || (res.ok && typeof data.error === 'string')
 
 // Refresh an authorization-code token straight against its stored token endpoint
 // (RFC 6749 form-encoded grant). Used for UI-driven OAuth, where the client id and
@@ -134,14 +136,11 @@ async function refreshWithEndpoint(token: StoredToken): Promise<RefreshOutcome> 
     if (!token.refreshToken || !token.tokenEndpoint) return null
     try {
         const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token.refreshToken })
-        if (token.clientId) body.set('client_id', token.clientId)
-        if (token.clientSecret) body.set('client_secret', token.clientSecret)
+        // Without the Accept, GitHub answers form-encoded.
+        const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }
+        signTokenRequest(body, headers, token)
         if (token.resource) body.set('resource', token.resource)
-        const res = await fetch(token.tokenEndpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: body.toString(),
-        })
+        const res = await fetch(token.tokenEndpoint, { method: 'POST', headers, body: body.toString() })
         const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
         if (data.access_token) {
             const next = tokenFromResponse(data)
@@ -149,11 +148,12 @@ async function refreshWithEndpoint(token: StoredToken): Promise<RefreshOutcome> 
             next.tokenEndpoint = token.tokenEndpoint
             next.clientId = token.clientId
             next.clientSecret = token.clientSecret
+            next.tokenAuthMethod = token.tokenAuthMethod
             next.resource = token.resource
             return { token: next }
         }
         logRefreshRefused(res, data)
-        if (refusedForGood(res)) return { refused: true }
+        if (refusedForGood(res, data)) return { refused: true }
     } catch (e) {
         logger.warn({ err: (e as Error).message }, 'mcp token refresh failed')
     }
@@ -165,7 +165,7 @@ async function refreshToken(auth: DeviceAuth, token: StoredToken): Promise<Refre
     try {
         const res = await fetch(auth.tokenEndpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({ grant_type: 'refresh_token', client_id: DEVICE_CLIENT_ID, refresh_token: token.refreshToken }),
         })
         const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
@@ -175,7 +175,7 @@ async function refreshToken(auth: DeviceAuth, token: StoredToken): Promise<Refre
             return { token: next }
         }
         logRefreshRefused(res, data)
-        if (refusedForGood(res)) return { refused: true }
+        if (refusedForGood(res, data)) return { refused: true }
     } catch (e) {
         logger.warn({ err: (e as Error).message }, 'mcp token refresh failed')
     }
@@ -252,21 +252,28 @@ export function tokenSlotFor(agentId: string, server: McpServer & { vaultItemId?
 // Keyed per lineage (a coworker's server, or a Vault item's), and held across the read of the token
 // file too: two runs starting together would otherwise both refresh with the same refresh token, and
 // a provider that rotates them (Affonso) answers the reuse by revoking the whole grant.
-const inFlight = new Map<string, Promise<string | null>>()
+const inFlight = new Map<string, { task: Promise<string | null>; forced: boolean }>()
 
-function ensureAccessToken(slot: TokenSlot, server: McpServer): Promise<string | null> {
+// `refused` is a bearer the server just turned down. A read already out could hand that same bearer
+// back, so a refused one waits for it and then looks again, which refreshes at most once.
+function ensureAccessToken(slot: TokenSlot, server: McpServer, refused?: string): Promise<string | null> {
     const pending = inFlight.get(slot.key)
-    if (pending) return pending
-    const task = loadFreshAccessToken(slot, server).finally(() => inFlight.delete(slot.key))
-    inFlight.set(slot.key, task)
+    if (pending && (refused === undefined || pending.forced)) return pending.task
+    const load = () => loadFreshAccessToken(slot, server, refused)
+    const task: Promise<string | null> = (pending ? pending.task.catch(() => null).then(load) : load()).finally(() => {
+        if (inFlight.get(slot.key)?.task === task) inFlight.delete(slot.key)
+    })
+    inFlight.set(slot.key, { task, forced: refused !== undefined })
     return task
 }
 
-async function loadFreshAccessToken(slot: TokenSlot, server: McpServer): Promise<string | null> {
+async function loadFreshAccessToken(slot: TokenSlot, server: McpServer, refused?: string): Promise<string | null> {
     const stored = await slot.load()
     if (!stored) return null
-    const expired = stored.expiresAt !== undefined && stored.expiresAt - Date.now() < REFRESH_SKEW_MS
-    if (!expired) return stored.accessToken
+    // Another run refreshed it since: the one it saved is the answer.
+    if (refused !== undefined && stored.accessToken !== refused) return stored.accessToken
+    const pastExpiry = stored.expiresAt !== undefined && stored.expiresAt - Date.now() < REFRESH_SKEW_MS
+    if (refused === undefined && !pastExpiry) return stored.accessToken
     try {
         const outcome = stored.tokenEndpoint
             ? await refreshWithEndpoint(stored)
@@ -281,12 +288,21 @@ async function loadFreshAccessToken(slot: TokenSlot, server: McpServer): Promise
             await slot.save(outcome.token)
             return outcome.token.accessToken
         }
-        // An expired token with nothing to refresh it with is as dead as a refused one.
-        if ((outcome && 'refused' in outcome) || !stored.refreshToken) await slot.refused?.()
+        // An expired token with nothing to refresh it with is as dead as a refused one. A 401 alone
+        // proves nothing of the kind: it may not even be about the bearer.
+        if ((outcome && 'refused' in outcome) || (!stored.refreshToken && pastExpiry)) await slot.refused?.()
     } catch (e) {
         logger.warn({ server: server.name, err: (e as Error).message }, 'mcp token refresh skipped')
     }
     return stored.accessToken
+}
+
+// The bearer to dial a server with at this moment, read again on every dial and call of a run, so a
+// run that outlives its token never sends the one it started with (RER-1131). A server that carries
+// its own Authorization header has none: that header wins over the bearer in `withAuth`.
+export async function currentBearer(agentId: string, server: McpServer & { vaultItemId?: string }, refused?: string): Promise<string | null> {
+    if (!server.url || Object.keys(server.headers).some(name => name.toLowerCase() === 'authorization')) return null
+    return ensureAccessToken(tokenSlotFor(agentId, server), server, refused)
 }
 
 export async function withAuth(agentId: string, server: McpServer & { vaultItemId?: string }): Promise<McpServer> {

@@ -44,8 +44,8 @@ vi.mock('../connections/cli-auth.js', () => ({
     },
 }))
 vi.mock('../connections/codex-auth.js', () => ({ syncCodexAuth: async () => {} }))
-vi.mock('../connections/codex-plan-limits.js', () => ({ refreshCodexPlanLimits: async () => {} }))
-vi.mock('./curator.js', () => ({ runCurator: async () => {} }))
+vi.mock('../connections/codex-plan-limits.js', () => ({ codexPlanLimits: { refresh: async () => {}, refreshStale: () => {}, pending: () => undefined, forget: () => {}, lastAttemptAt: () => 0 } }))
+vi.mock('./curator.js', () => ({ curate: async () => {} }))
 vi.mock('../agents/availability.js', async importOriginal => ({
     ...(await importOriginal<typeof import('../agents/availability.js')>()),
     resolveRunModel: async () => ({ provider: state.provider, model: 'model-1', connection: { id: 'cnx', provider: state.provider, env: {}, config: {} } }),
@@ -123,7 +123,7 @@ const { getAgent } = await import('../agents/registry.js')
 const { createSession } = await import('../db/repos/sessions.js')
 const { getRun, startRun } = await import('../db/repos/runs.js')
 const { lastMessageId, listMessages } = await import('../db/repos/messages.js')
-const { codexThreadToResume } = await import('../agents/codex-threads.js')
+const { cliThreadToResume } = await import('../agents/cli-threads.js')
 const { abortRun } = await import('./run-control.js')
 const { runAgent } = await import('./loop.js')
 const { mergeRunStream } = await import('./run-stream-merge.js')
@@ -189,7 +189,7 @@ describe('a run on a subscription that uses up the screenshots of a stretch', ()
         expect(state.closed).toEqual(['session 0', 'session 1', 'session 2'])
         expect(state.toolsClosed).toBe(1)
         expect(state.leases).toBe(0)
-        if (provider === 'codex') expect(codexThreadToResume(id, sessionId, 'cnx', await lastMessageId(id, sessionId))).toBe('thread-2')
+        if (provider === 'codex') expect(cliThreadToResume(id, sessionId, 'cnx', await lastMessageId(id, sessionId))).toBe('thread-2')
     })
 
     it('fails like any run when the next session cannot start, keeping what was done', async () => {

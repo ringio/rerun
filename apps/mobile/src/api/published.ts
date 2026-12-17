@@ -1,8 +1,6 @@
 import { mobileApi, type PublishedLink } from '@rerun/contracts'
 
-import { hub } from '@/api/client'
-
-type Caller = { accessToken: string; workspaceId: number }
+import { hub, type Caller } from '@/api/client'
 
 // The link as it stands now: null once it was unpublished.
 export async function fetchPublishedLink(caller: Caller, slug: string): Promise<PublishedLink | null> {
@@ -15,4 +13,10 @@ export async function makePublishedLinkPublic(caller: Caller, slug: string): Pro
 
 export async function dismissPublishedAccessRequest(caller: Caller, slug: string): Promise<void> {
     await hub(mobileApi.dismissPublishedAccessRequest, { ...caller, params: { slug } })
+}
+
+// Where the thread loads the page live: its host with a one-minute ticket of the person, so a page kept
+// for the workspace opens signed in. Null once the link is gone.
+export async function openPublishedPage(caller: Caller, slug: string): Promise<string | null> {
+    return (await hub(mobileApi.openPublishedPage, { ...caller, params: { slug } })).url
 }

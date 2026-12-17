@@ -25,6 +25,7 @@ const { vaultDir, vaultItemPath, vaultMcpCredentialsDir, vaultTokenPath, skillDi
 const { forgetVaultCache, getVaultItem } = await import('./store.js')
 const { agentMcpServers, vaultEnvFor } = await import('./runtime.js')
 const { prepareMcpServer } = await import('../tools/mcp.js')
+const { currentBearer } = await import('../tools/mcp-auth.js')
 const { agentProcessEnv } = await import('../agents/process-env.js')
 const { buildSystemPrompt, systemPromptText } = await import('../agents/systemPrompt.js')
 const { agentMcpSpawn } = await import('../tools/mcp-pool.js')
@@ -298,6 +299,79 @@ describe('preparing a Vault server', () => {
         expect(notified).toEqual([expect.objectContaining({ event: 'box.vault.signed_out', metadata: { itemId: id, slug: 'linear' } })])
     })
 
+    // What github.com/login/oauth/access_token answers a refresh it turns down (RER-1167): a 200 with the error in the body.
+    const githubItem = (agentIds: string[]) => ({
+        kind: 'service',
+        slug: 'github',
+        name: 'GitHub',
+        mcpServers: [{ name: 'github', transport: 'http', url: 'https://api.githubcopilot.com/mcp/' }],
+        agentIds,
+    })
+    const expiredGithubToken = { accessToken: 'ghu_expired', refreshToken: 'ghr_1', expiresAt: Date.now() - 1000, tokenEndpoint: 'https://github.com/login/oauth/access_token', clientId: 'gh-id', obtainedAt: 0 }
+
+    it('marks a GitHub item signed out when its token endpoint turns the refresh down with a 200', async () => {
+        const a = await createAgent('GitHub refused')
+        const id = await createItem(githubItem([a]))
+        await saveVaultToken(id, 'github', expiredGithubToken)
+        let sent: RequestInit | undefined
+        globalThis.fetch = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+            sent = init
+            return json({ error: 'incorrect_client_credentials', error_description: 'The client_id and/or client_secret passed are incorrect.' })
+        }) as unknown as typeof fetch
+        const agent = await loaded(a)
+        await prepareMcpServer(a, agentMcpServers(agent)[0], agent.env)
+        expect((sent?.headers as Record<string, string>).Accept).toBe('application/json')
+        expect((await getVaultItem(id)).config.status).toBe('needs_auth')
+        expect(notified).toEqual([expect.objectContaining({ event: 'box.vault.signed_out', metadata: { itemId: id, slug: 'github' } })])
+    })
+
+    it('refreshes a GitHub token with the client secret the hub stored', async () => {
+        const a = await createAgent('GitHub refreshed')
+        const id = await createItem(githubItem([a]))
+        await saveVaultToken(id, 'github', { ...expiredGithubToken, clientSecret: 'gh-secret' })
+        let body = ''
+        globalThis.fetch = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+            body = String(init?.body)
+            return json({ access_token: 'ghu_fresh', refresh_token: 'ghr_2', expires_in: 28800 })
+        }) as unknown as typeof fetch
+        const agent = await loaded(a)
+        const prepared = await prepareMcpServer(a, agentMcpServers(agent)[0], agent.env)
+        expect(new URLSearchParams(body).get('client_secret')).toBe('gh-secret')
+        expect(prepared.headers.Authorization).toBe('Bearer ghu_fresh')
+        expect((await getVaultItem(id)).config.status).toBe('active')
+    })
+
+    // RER-1282: the secret of the person's own OAuth app stays among the item's variables, read at each refresh.
+    it("refreshes with the secret of the person's own OAuth app read from the item, and keeps it out of the token and the shell", async () => {
+        const a = await createAgent('Own app')
+        const secretVar = 'VAULT_ACME_OAUTH_CLIENT_SECRET'
+        const id = await createItem({
+            kind: 'mcp',
+            name: 'Acme',
+            mcpServers: [{ name: 'acme', transport: 'http', url: 'https://mcp.acme.test/mcp' }],
+            oauth: { serverName: 'acme', url: 'https://mcp.acme.test/mcp', client: { clientId: 'my-app', tokenAuthMethod: 'client_secret_basic', secretVar } },
+            env: { [secretVar]: 'my-secret' },
+            agentIds: [a],
+        })
+        await saveVaultToken(id, 'acme', { accessToken: 'stale', refreshToken: 'rt', expiresAt: Date.now() - 1000, tokenEndpoint: 'https://auth.acme.test/token', clientId: 'my-app', tokenAuthMethod: 'client_secret_basic', obtainedAt: 0 })
+        let headers: Record<string, string> = {}
+        globalThis.fetch = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+            headers = init?.headers as Record<string, string>
+            return json({ access_token: 'fresh', refresh_token: 'rt2', expires_in: 3600 })
+        }) as unknown as typeof fetch
+        const agent = await loaded(a)
+
+        expect(vaultEnvFor(agent)).toEqual({})
+        expect(agentProcessEnv(agent).env[secretVar]).toBeUndefined()
+        const prepared = await prepareMcpServer(a, agentMcpServers(agent)[0], agent.env)
+
+        expect(headers.Authorization).toBe(`Basic ${btoa('my-app:my-secret')}`)
+        expect(prepared.headers.Authorization).toBe('Bearer fresh')
+        const saved = JSON.parse(await readFile(vaultTokenPath(id, 'acme'), 'utf8')) as Record<string, unknown>
+        expect(saved).toMatchObject({ accessToken: 'fresh', clientId: 'my-app', tokenAuthMethod: 'client_secret_basic' })
+        expect(saved.clientSecret).toBeUndefined()
+    })
+
     it('leaves the item as it is when the refresh only failed to go through', async () => {
         const a = await createAgent('Transient')
         const id = await createItem(linearItem([a]))
@@ -316,6 +390,16 @@ describe('preparing a Vault server', () => {
         const agent = await loaded(a)
         await prepareMcpServer(a, agentMcpServers(agent)[0], agent.env)
         expect((await getVaultItem(id)).config.status).toBe('needs_auth')
+    })
+
+    it('leaves the item as it is when a server refuses a token it has nothing to refresh with, before its expiry', async () => {
+        const a = await createAgent('Refused bearer')
+        const id = await createItem(linearItem([a]))
+        await saveVaultToken(id, 'linear', { accessToken: 'stale', tokenEndpoint: 'https://auth.test/token', obtainedAt: 0 })
+        const agent = await loaded(a)
+        expect(await currentBearer(a, agentMcpServers(agent)[0], 'stale')).toBe('stale')
+        expect((await getVaultItem(id)).config.status).toBe('active')
+        expect(notified).toEqual([])
     })
 
     it("keeps a sign-in made while a refresh was out, rather than the old lineage's answer", async () => {
@@ -384,7 +468,7 @@ describe('what the model is told', () => {
         const a = await createAgent('Archived')
         await createItem(linearItem([a], { label: 'Linear 2', customLabel: 'Acme org' }))
         const registry = registryWithVault(await loaded(a), null)
-        expect(registry?.services.linear.label).toBe('Linear 2')
+        expect(registry?.services?.linear.label).toBe('Linear 2')
         expect(JSON.stringify(registry)).not.toContain('Acme org')
     })
 

@@ -26,6 +26,8 @@ export function organizationRow(overrides: MemoryRow = {}): MemoryRow {
         max_workspaces: 3,
         icon_url: 'https://cdn.test/nordlys.webp',
         color: '#0a7d5a',
+        chief_of_staff_image_url: null,
+        coworker_images: [],
         support_email: 'help@nordlys.test',
         docs_url: null,
         terms_url: null,
@@ -42,6 +44,15 @@ export function organizationRow(overrides: MemoryRow = {}): MemoryRow {
         ended_at: null,
         deletion_notice_at: null,
         suspended_by: null,
+        trial_ends_at: null,
+        trial_converted_at: null,
+        trial_card_fingerprint: null,
+        trial_reminder_sent_at: null,
+        apps_pack: null,
+        apps_pack_subscription_id: null,
+        apps_pack_period_end: null,
+        apps_pack_cancel_at: null,
+        apps_setup: {},
         ...overrides,
     }
 }
@@ -69,6 +80,10 @@ export function workspaceRow(id: number, overrides: MemoryRow = {}): MemoryRow {
         rerun_period_anchor: null,
         external_id: null,
         organization_setup: null,
+        machine_size: 'small',
+        storage_packs: 0,
+        gifted_storage_gib: 0,
+        region: null,
         ...overrides,
     }
 }
@@ -91,6 +106,7 @@ export function organizationTables(overrides: MemoryTables = {}): MemoryTables {
         organization_invitations: [],
         organization_credit_movements: [],
         organization_api_keys: [],
+        organization_apps: [],
         workspaces: [workspaceRow(AGENCY_HOME, { organization_id: null, plan: 'base' }), workspaceRow(CLIENT, { name: 'Acme' }), workspaceRow(RIVAL_WORKSPACE, { name: 'Rival client', organization_id: HAVRE })],
         workspace_members: [memberRow(OWNER, AGENCY_HOME), memberRow(ADMIN, AGENCY_HOME, { role: 'member' }), memberRow(CLIENT_ADMIN, CLIENT), memberRow(RIVAL_CLIENT, RIVAL_WORKSPACE), memberRow(STRANGER, 99)],
         workspace_invitations: [],

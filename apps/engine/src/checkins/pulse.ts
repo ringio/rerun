@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { FOREMAN_AGENT_ID } from '@rerun/contracts'
+import { DAY_MS, FOREMAN_AGENT_ID } from '@rerun/contracts'
 import { getAgent } from '../agents/registry.js'
+import { boxHasChiefOfStaff } from '../brand/brand.js'
 import { checkinsEnabled, env } from '../config/env.js'
 import { listMembers } from '../db/repos/members.js'
 import { getSystemDb } from '../db/systemDb.js'
@@ -55,7 +56,8 @@ let taking = false
 // Called on every tick of the scheduler; does something once a day at most. The owner is the first
 // person who ever wrote on the box, and without a time zone for them there is no daytime to wait for.
 export async function runPulseIfDue(now = new Date()): Promise<void> {
-    if (taking || !checkinsEnabled()) return
+    // An organization's machine it gave no Chief of Staff has none to wake.
+    if (taking || !checkinsEnabled() || !boxHasChiefOfStaff()) return
     taking = true
     try {
         const foreman = await getAgent(FOREMAN_AGENT_ID)
@@ -75,13 +77,11 @@ export async function runPulseIfDue(now = new Date()): Promise<void> {
         logger.info({ decision, go, day: clock.day }, 'pulse taken')
         if (go) await startCheckin('pulse')
     } catch (err) {
-        logger.warn({ err: String(err) }, 'pulse failed')
+        logger.warn({ err }, 'pulse failed')
     } finally {
         taking = false
     }
 }
-
-const DAY_MS = 24 * 60 * 60_000
 
 // When the pulse next looks, in the owner's day: today's window when it has not looked yet and the
 // window is not over, tomorrow's otherwise. Null without a time zone to wait for. Read for the

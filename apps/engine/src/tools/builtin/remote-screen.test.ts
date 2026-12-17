@@ -8,15 +8,23 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-remote-screen-
 process.env.RERUN_API_KEY = ''
 process.env.RERUN_REMOTE_COMPUTERS = 'on'
 
-const granted = vi.hoisted(() => ({ screen: null as { card: string; window: { app: string; title: string | null }; windowId: string | null; approvedAt: number | null } | null }))
-vi.mock('../../remote/access.js', () => ({ commandGranted: async () => false, screenGranted: async () => granted.screen }))
+type Grant = { card: string; window: { app: string; title: string | null }; windowId: string | null; approvedAt: number | null }
+const granted = vi.hoisted(() => ({ screen: null as Grant | null, kept: new Map<string, Grant>() }))
+vi.mock('../../remote/access.js', () => ({
+    commandGranted: async () => false,
+    screenGranted: async (_ctx: unknown, computer: string) => granted.kept.get(computer) ?? granted.screen,
+    keptScreenGrant: (_ctx: unknown, computer: string) => granted.kept.get(computer) ?? null,
+    takeUpKeptScreen: (_ctx: unknown, computer: string, grant: Grant) => void granted.kept.set(computer, grant),
+}))
+const brand = vi.hoisted(() => ({ name: 'Rerun' }))
+vi.mock('../../brand/brand.js', async importOriginal => ({ ...(await importOriginal<typeof import('../../brand/brand.js')>()), productName: () => brand.name }))
 
 const { afterEach, beforeEach, describe, expect, it } = await import('vitest')
 const { WebSocketServer } = await import('ws')
 const { rm } = await import('node:fs/promises')
 const { acceptComputer } = await import('../../remote/socket.js')
 const { forgetComputer } = await import('../../remote/registry.js')
-const { upsertComputer } = await import('../../remote/store.js')
+const { addComputerRule, upsertComputer } = await import('../../remote/store.js')
 const { remoteDir } = await import('../../config/paths.js')
 const { connectFakeComputer, FakeRemoteError } = await import('../../remote/__fixtures__/fake-computer.js')
 const { endRunScreenSessions, stopScreenSessions, screenCapture } = await import('../../remote/screen-sessions.js')
@@ -66,6 +74,7 @@ const greyJpeg = async (level: number) => (await sharp({ create: { width: 320, h
 beforeEach(async () => {
     await rm(remoteDir(), { recursive: true, force: true })
     granted.screen = null
+    granted.kept.clear()
     wss = new WebSocketServer({ port: 0 })
     wss.on('connection', ws => acceptComputer(ws, studio))
     await new Promise(done => wss.once('listening', done))
@@ -84,12 +93,41 @@ describe('request_computer_access for the screen', () => {
         await connect({ handlers: screenHandlers() })
         const answer = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'Thumbnails', screen: { app: 'Chrome', window: 'chatgpt' } })) as { status: string; card: unknown }
         expect(answer.status).toBe('delivered')
-        expect(answer.card).toEqual({ computerId: 'c1', always: null, window: { id: 'w1', app: 'Google Chrome', title: 'ChatGPT' } })
+        expect(answer.card).toEqual({ computerId: 'c1', always: null, window: { id: 'w1', app: 'Google Chrome', title: 'ChatGPT' }, lasting: { agentId: 'a1', agentName: 'Julia', routines: true } })
     })
 
     it('shows no card for a window that is not open, and lists the ones that are', async () => {
         await connect({ handlers: screenHandlers() })
         await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Figma' } })).rejects.toThrow(/no Figma window is open on #studio-pc\. Open windows: Google Chrome \(ChatGPT\), Notes \(Video ideas\)/)
+    })
+
+    // RER-1344: told "not open", a Chief of Staff had the app reopened, then quit it and rewrote its settings.
+    it('says the Rerun app never offers its own windows, instead of calling it not open', async () => {
+        let listed = 0
+        await connect({ handlers: screenHandlers({ 'screen.windows': () => (listed++, { windows: [CHROME, NOTES] }) }) })
+        for (const app of ['Rerun', 'rerun staging', 'Rerun.app', 'rerun desktop']) {
+            await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app } })).rejects.toThrow(/never lets coworkers use its own windows.*do not quit nor reconfigure the app through commands/)
+        }
+        expect(listed).toBe(0)
+    })
+
+    it("refuses the desktop app of an organization, built under the workspace's brand", async () => {
+        brand.name = 'Nordlys'
+        try {
+            let listed = 0
+            await connect({ handlers: screenHandlers({ 'screen.windows': () => (listed++, { windows: [CHROME, NOTES] }) }) })
+            await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Nordlys' } })).rejects.toThrow(/Nordlys desktop app never lets coworkers use its own windows/)
+            expect(listed).toBe(0)
+        } finally {
+            brand.name = 'Rerun'
+        }
+    })
+
+    it('still finds a page of Rerun open in a browser', async () => {
+        const RERUN_TAB = { ...CHROME, id: 'w3', title: 'Dashboard | Rerun' }
+        await connect({ handlers: screenHandlers({ 'screen.windows': () => ({ windows: [RERUN_TAB, NOTES] }) }) })
+        const answer = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome', window: 'Rerun' } })) as { status: string }
+        expect(answer.status).toBe('delivered')
     })
 
     it('shows no card when the computer cannot share its screen, or nobody is there to watch', async () => {
@@ -109,15 +147,135 @@ describe('request_computer_access for the screen', () => {
         await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/#studio-pc is locked/)
     })
 
+    // RER-1133: "asleep" read as the computer asleep, by someone who saw it online.
+    it('says the display is off, not the computer asleep, on the card and on a look', async () => {
+        const asleep = () => {
+            throw new FakeRemoteError('asleep', 'The screen is asleep.')
+        }
+        await connect({ handlers: screenHandlers({ 'screen.windows': asleep, 'screen.begin': asleep }) })
+        await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/display of #studio-pc is off: the computer is on/)
+        grant()
+        const refused = (await run(newCtx(), 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string; reason: string; message: string }
+        expect(refused).toMatchObject({ status: 'refused', reason: 'asleep' })
+        expect(refused.message).toMatch(/display of #studio-pc is off: the computer is on/)
+    })
+
     it('shows no card for a Windows window run as administrator', async () => {
         await connect({ facts: { os: 'win' }, handlers: screenHandlers({ 'screen.windows': () => ({ windows: [{ ...NOTES, app: 'Task Manager', title: 'Task Manager', elevated: true }, CHROME] }) }) })
         await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Task Manager' } })).rejects.toThrow(/Task Manager window on #studio-pc runs as administrator/)
     })
 
-    it('asks for the screen on a card of its own', () => {
+    // RER-767: a model that fills every optional field named a made-up window next to its commands,
+    // and every card for them was refused.
+    it('leaves aside a window named next to commands or paths: the card is for them', async () => {
+        const computer = await connect({ facts: { os: 'win', shell: 'powershell' }, handlers: screenHandlers() })
+        const command = 'Get-ChildItem -Path "$env:LOCALAPPDATA" -Directory -Recurse -Depth 5'
+        for (const screen of [{ app: 'not-used', window: 'not-used' }, { app: ' ', window: ' ' }, { app: 'PowerShell', window: 'Windows PowerShell' }]) {
+            const answer = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', commands: [command], cwd: 'C:\\Users\\lea\\Rerun', paths: [], screen })) as { status: string; note?: string; card: { window?: unknown } }
+            expect(answer.status).toBe('delivered')
+            expect(answer.note).toMatch(/left aside/)
+            expect(answer.card.window).toBeUndefined()
+        }
+        const commandsOnly = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', commands: [command] })) as { note?: string }
+        expect(commandsOnly.note).toBeUndefined()
+        const byPath = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', commands: [], cwd: '', paths: ['D:\\Saves'], screen: { app: 'Explorer' } })) as { card: { window?: unknown } }
+        expect(byPath.card.window).toBeUndefined()
+        expect(computer.requests.map(request => request.method)).not.toContain('screen.windows')
+    })
+
+    it('asks for something: commands, paths or a window', () => {
         const schema = (remoteComputerTools(newCtx()).request_computer_access as { inputSchema: { safeParse: (v: unknown) => { success: boolean } } }).inputSchema
-        expect(schema.safeParse({ computer: 'x', reason: 'y', screen: { app: 'Chrome' }, commands: ['ls'] }).success).toBe(false)
+        expect(schema.safeParse({ computer: 'x', reason: 'y', commands: [], paths: [] }).success).toBe(false)
         expect(schema.safeParse({ computer: 'x', reason: 'y', screen: { app: 'Chrome' } }).success).toBe(true)
+    })
+})
+
+// RER-1098: a window the user kept for a coworker, for an hour, until tonight or always.
+describe('a window kept for longer', () => {
+    const kept = (overrides: Partial<{ agentId: string; app: string; title: string; until: string | null }> = {}) => ({ agentId: 'a1', agentName: 'Julia', app: 'Google Chrome', title: 'ChatGPT', until: new Date(Date.now() + 3_600_000).toISOString(), ...overrides })
+    const keepWindows = async (grants: ReturnType<typeof kept>[], settings: { unattended?: boolean } = {}) => {
+        await upsertComputer(studio, settings)
+        for (const grant of grants) await addComputerRule(studio.id, { kind: 'window', agentId: grant.agentId, agentName: grant.agentName, app: grant.app, title: grant.title, until: grant.until })
+    }
+
+    it('serves a routine, run after run, without a card', async () => {
+        const computer = await connect({ handlers: screenHandlers() })
+        await keepWindows([kept()])
+        for (const round of [1, 2]) {
+            granted.kept.clear()
+            const ctx = newCtx(true)
+            await expect(run(ctx, 'request_computer_access', { computer: '#studio-pc', reason: 'Check the release', screen: { app: 'Chrome', window: 'chatgpt' } })).rejects.toThrow(/kept this Google Chrome window of #studio-pc for you until .*Start now with remote_screen look, without a card/)
+            const looked = (await run(ctx, 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string }
+            expect(looked.status, `round ${round}`).toBe('done')
+            await run(ctx, 'remote_screen', { computer: '#studio-pc', action: 'done', summary: 'Checked' })
+            endRunScreenSessions(ctx)
+        }
+        expect(computer.requests.filter(request => request.method === 'screen.begin').map(request => request.params)).toMatchObject([{ windowId: 'w1' }, { windowId: 'w1' }])
+    })
+
+    it('asks again once its time ran out: a card with someone there, a refusal without', async () => {
+        await connect({ handlers: screenHandlers() })
+        await keepWindows([kept({ until: new Date(Date.now() - 1000).toISOString() })])
+        const answer = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })) as { status: string }
+        expect(answer.status).toBe('delivered')
+        await expect(run(newCtx(true), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/nobody is in the chat .* kept no such window/)
+        const notYet = (await run(newCtx(true), 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string }
+        expect(notYet.status).toBe('needs_approval')
+    })
+
+    it('covers only the coworker it was kept for, and only that window', async () => {
+        await connect({ handlers: screenHandlers() })
+        await keepWindows([kept({ agentId: 'someone-else' }), kept({ app: 'Notes', title: 'Video ideas' })])
+        const chrome = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })) as { status: string }
+        expect(chrome.status).toBe('delivered')
+        await expect(run(newCtx(true), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/nobody is in the chat/)
+        await expect(run(newCtx(true), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Notes' } })).rejects.toThrow(/kept this Notes window/)
+    })
+
+    it('tells a routine that looks before asking to ask, without closing the screen for the run', async () => {
+        await connect({ handlers: screenHandlers() })
+        await keepWindows([kept()])
+        const ctx = newCtx(true)
+        const first = (await run(ctx, 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string; instruction: string }
+        expect(first.status).toBe('needs_approval')
+        expect(first.instruction).toContain('request_computer_access')
+        await expect(run(ctx, 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/kept this Google Chrome window/)
+        const looked = (await run(ctx, 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string }
+        expect(looked.status).toBe('done')
+        endRunScreenSessions(ctx)
+    })
+
+    it('does not take a kept window again in the run where the person took the screen back', async () => {
+        const computer = await connect({ handlers: screenHandlers() })
+        await keepWindows([kept()])
+        const routine = newCtx(true)
+        await expect(run(routine, 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/kept this Google Chrome window/)
+        await run(routine, 'remote_screen', { computer: '#studio-pc', action: 'look' })
+        computer.send({ type: 'event', event: 'screen.ended', session: 'sess-1', reason: 'taken_back' })
+        await new Promise(done => setTimeout(done, 50))
+        expect(((await run(routine, 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string }).status).toBe('ended')
+        await expect(run(routine, 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/took the screen of #studio-pc back in this run/)
+        expect(((await run(routine, 'remote_screen', { computer: '#studio-pc', action: 'look' })) as { status: string }).status).toBe('needs_approval')
+        expect(computer.requests.filter(request => request.method === 'screen.begin')).toHaveLength(1)
+        endRunScreenSessions(routine)
+
+        const chat = newCtx()
+        await expect(run(chat, 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/kept this Google Chrome window/)
+        await run(chat, 'remote_screen', { computer: '#studio-pc', action: 'look' })
+        expect(stopScreenSessions('a1', 's1')).toBe(1)
+        const card = (await run(chat, 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })) as { status: string; card: { lasting: unknown } }
+        expect(card.status).toBe('delivered')
+        expect(card.card.lasting).toEqual({ agentId: 'a1', agentName: 'Julia', routines: true })
+        endRunScreenSessions(chat)
+    })
+
+    it('stays in the chats of a computer whose owner switched off work without anyone there', async () => {
+        await connect({ handlers: screenHandlers() })
+        await keepWindows([kept()], { unattended: false })
+        await expect(run(newCtx(true), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/only takes work while someone is in the chat/)
+        await expect(run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Chrome' } })).rejects.toThrow(/kept this Google Chrome window/)
+        const answer = (await run(newCtx(), 'request_computer_access', { computer: '#studio-pc', reason: 'x', screen: { app: 'Notes' } })) as { card: { lasting: unknown } }
+        expect(answer.card.lasting).toEqual({ agentId: 'a1', agentName: 'Julia', routines: false })
     })
 })
 

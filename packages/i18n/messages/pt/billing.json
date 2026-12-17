@@ -65,20 +65,9 @@
             "addedTitle": "Créditos adicionados",
             "addedBody": "{count, plural, one {# crédito está} other {# créditos estão}} no seu workspace. Eles nunca expiram, e seus coworkers continuam de onde pararam.",
             "title": "Comprar créditos {brand}",
-            "eachPack": "Cada pacote adiciona {count, plural, one {# crédito} other {# créditos}} por {price}, pago uma vez. Eles nunca expiram.",
-            "packs": "{count, plural, one {# pacote} other {# pacotes}}",
-            "packCredits": "{count, plural, one {# crédito} other {# créditos}}, sem expiração",
-            "lessAria": "Um pacote a menos",
-            "moreAria": "Um pacote a mais",
-            "dueBeforeTax": "A pagar hoje, sem impostos",
-            "buy": "Comprar créditos",
-            "payOnStripe": "Pagar no Stripe",
-            "chargedOnce": "Cobrado uma única vez neste cartão.",
             "checkoutFootnote": "Você paga em uma página segura do Stripe e depois volta para cá."
         },
         "referrals": {
-            "title": "Indique um amigo",
-            "pitch": "Quando um amigo assina com o seu link, vocês dois ganham um mês grátis.",
             "linkLabel": "Seu link de indicação",
             "copy": "Copiar",
             "copied": "Copiado",
@@ -86,11 +75,9 @@
             "freeMonths": "Meses grátis",
             "monthsOf": "{earned} de {cap}",
             "progressLabel": "{earned} de {cap} meses grátis ganhos",
-            "firstPayment": "Aplicado no seu primeiro pagamento",
             "friends": "Amigos",
             "empty": "Os amigos que se cadastrarem com o seu link aparecem aqui.",
             "more": "+{count} a mais",
-            "loadFailed": "Não foi possível carregar suas indicações.",
             "status": {
                 "subscribed": "+1 mês",
                 "trial": "Teste",
@@ -217,20 +204,6 @@
             "finalizing": "Finalizando assinatura"
         }
     },
-    "templatePurchase": {
-        "title": "Obrigado pela sua compra",
-        "waiting": "Finalizando sua compra, leva só um instante.",
-        "timeout": "Seu pagamento foi aprovado. Está demorando mais que o normal para aparecer, atualize em instantes.",
-        "fallbackTitle": "seu template",
-        "readyOne": "\"{title}\" é seu. Pronto para colocar o coworker dele?",
-        "readyMany": "\"{title}\" é seu. Pronto para colocar os {count} coworkers dele?",
-        "needsPlan": "\"{title}\" é seu. É preciso um plano {brand} ativo para instalá-lo.",
-        "finalizing": "Finalizando compra",
-        "close": "Fechar",
-        "placeOne": "Colocar o coworker",
-        "placeMany": "Colocar {count} coworkers",
-        "subscribe": "Assinar"
-    },
     "checkout": {
         "trialEndFallback": "o fim do seu teste",
         "badge": {
@@ -277,7 +250,7 @@
                 "title": "Comece seu teste grátis",
                 "subtitle": "Cartão obrigatório, $0 hoje. {price} cobrado em {date}, a menos que você cancele antes.",
                 "cta": "Começar teste grátis",
-                "footnote": "$0 hoje. Cancele antes de {date} e você não é cobrado."
+                "footnote": "US$ 0 hoje. Enviamos um e-mail na véspera da primeira cobrança em {date}, e você cancela com um clique."
             },
             "trialCardless": {
                 "title": "Passe para o Pro",
@@ -544,7 +517,7 @@
             "sunkPaidDescription": "É seu até {date} de qualquer forma. Os créditos que você não usar vão junto.",
             "reasonTitle": "Por que você está saindo?",
             "reasonDescription": "Com suas palavras. Isso nos diz o que corrigir primeiro.",
-            "offerDescription": "Seu plano e seus coworkers ficam exatamente como estão.",
+            "offerDescription": "Nada é cobrado enquanto ele dorme, e nada é perdido.",
             "farewellTitle": "Seus coworkers vão parar em {date}",
             "farewellDescription": "Os agendamentos param de disparar e seu workspace é pausado.",
             "claimedTitle": "Obrigado por ficar",
@@ -552,12 +525,15 @@
             "remindedTitle": "Vamos lembrar você em {date}",
             "remindedDescription": "Nada muda até lá. Seus coworkers continuam trabalhando.",
             "cancelledTitle": "Cancelamento confirmado",
-            "cancelledDescription": "Você não será cobrado de novo. Seus coworkers trabalham até {date}."
+            "cancelledDescription": "Você não será cobrado de novo. Seus coworkers trabalham até {date}.",
+            "offerTrialDescription": "Seu teste e seus coworkers continuam exatamente como estão.",
+            "pausedTitle": "Seu workspace vai fazer uma pausa",
+            "pausedDescription": "Nada é cobrado durante a pausa."
         },
         "offerTitle": {
-            "too_expensive": "Preferimos baixar o preço a perder você",
-            "unused": "Dê mais um mês",
-            "too_complex": "Tire mais um mês para configurar",
+            "too_expensive": "Faça uma pausa em vez de pagar",
+            "unused": "Pause até precisar",
+            "too_complex": "Pause e volte a ele depois",
             "low_quality": "Desculpe por ter decepcionado",
             "missing_features": "Lançamos novidades toda semana",
             "switched_service": "Antes de você trocar",
@@ -591,22 +567,20 @@
             "runsSoFar": "{count, plural, one {<figure>#</figure> execução até agora} other {<figure>#</figure> execuções até agora}}",
             "runsThisWeek": "{count, plural, one {<figure>#</figure> execução esta semana} other {<figure>#</figure> execuções esta semana}}"
         },
-        "offerCard": {
-            "billedOn": "em {date}"
-        },
         "offer": {
-            "trialHalf": {
-                "headline": "50% de desconto no primeiro mês",
-                "terms": "Depois {full}/mês a partir de {fullFrom}. Enviamos um e-mail antes de {endsOn}, e você ainda pode cancelar grátis até lá.",
-                "claim": "Pegar 50% de desconto",
-                "claimed": "Sua primeira fatura é de {price} em {endsOn}, depois {full}/mês."
+            "trialDays": {
+                "headline": "{count, plural, one {Mais # dia de teste} other {Mais # dias de teste}}",
+                "terms": "Seu teste agora termina em {date} em vez de {endsOn}. Nada é cobrado antes disso, e você ainda pode cancelar em um clique.",
+                "claim": "{count, plural, one {Levar mais # dia} other {Levar mais # dias}}",
+                "claimedTitle": "{count, plural, one {# dia adicionado} other {# dias adicionados}}",
+                "claimed": "Seu teste agora termina em {date}. Enviamos um e-mail no dia anterior."
             },
-            "nextMonth": {
-                "headline": "Próximo mês por $1",
-                "terms": "Depois {full}/mês a partir de {fullFrom}.",
-                "termsWithAddons": "Seus extras continuam a {addons}/mês. Depois {full}/mês a partir de {fullFrom}.",
-                "claim": "Próximo mês por $1",
-                "claimed": "Sua próxima fatura é de {price}. A cobrança volta a {full}/mês em {fullFrom}."
+            "pause": {
+                "headline": "Pausar em vez de sair",
+                "terms": "Nada é cobrado enquanto estiver pausado. Seu workspace funciona até {startsOn}, depois dorme com seus coworkers e os arquivos deles guardados, e volta sozinho quando a pausa termina.",
+                "claim": "{count, plural, one {Pausar # mês, volta em {date}} other {Pausar # meses, volta em {date}}}",
+                "claimedTitle": "Pausado até {date}",
+                "claimed": "Seu workspace funciona até {startsOn}, depois dorme até {date}, quando a cobrança recomeça. Nada é cobrado antes, e você pode retomar antes pelo seu board."
             }
         },
         "sunk": {
@@ -646,6 +620,20 @@
             "noThanks": "Não, obrigado",
             "cancelTrial": "Cancelar teste",
             "cancelSubscription": "Cancelar assinatura"
+        },
+        "trialOfferTitle": {
+            "too_expensive": "Sua IA pode ser a sua",
+            "unused": "Leve mais alguns dias para experimentar",
+            "too_complex": "Leve mais alguns dias para configurar",
+            "low_quality": "Desculpe por ter decepcionado",
+            "missing_features": "Lançamos novidades toda semana",
+            "switched_service": "Antes de você trocar",
+            "other": "Antes de você ir"
+        },
+        "ownAi": {
+            "title": "Sem conta de IA além do plano",
+            "description": "Conecte sua assinatura do Claude ou do ChatGPT, ou uma chave de API: seus coworkers rodam nela, então a IA não custa nada além do plano.",
+            "button": "Conectar minha IA"
         }
     },
     "usage": {
@@ -985,6 +973,7 @@
                 "endsTitle": "Seu plano termina em {date}.",
                 "trialEndsTitle": "Seu teste termina em {date}.",
                 "endsBody": "Depois o workspace é pausado e fica salvo por {days} dias.",
+                "pauseTitle": "Em pausa de {start} a {end}",
                 "resumePro": "Retomar o Pro",
                 "resumeTrial": "Retomar o teste",
                 "trialResumedTitle": "Teste retomado",
@@ -1027,11 +1016,10 @@
             "machine": {
                 "title": "Máquina",
                 "change": "Mudar tamanho",
-                "startPro": "Começar o Pro agora",
-                "trialReason": "Os tamanhos de máquina vêm com o Pro. Comece o Pro agora para escolher um.",
                 "locked": {
                     "pastDue": "Pague a fatura recusada primeiro.",
-                    "canceling": "Retome o Pro para mudar a máquina."
+                    "canceling": "Retome o Pro para mudar a máquina.",
+                    "paused": "Retome o Pro para mudar a máquina."
                 },
                 "from": "{size} a partir de {date}",
                 "usage": {
@@ -1098,7 +1086,8 @@
             "yourRenewal": "sua renovação",
             "locked": {
                 "pastDue": "Pague a fatura recusada antes de mudar seu faturamento.",
-                "canceling": "Retome o Pro antes de mudar seu faturamento."
+                "canceling": "Retome o Pro antes de mudar seu faturamento.",
+                "paused": "Retome o Pro antes de mudar seu faturamento."
             },
             "success": {
                 "proTitle": "Boas-vindas ao Pro",
@@ -1118,16 +1107,7 @@
             "thisMonthResets": "Este mês, renova em {date}",
             "monthOf": "{left} de {total}",
             "fromPacks": "De pacotes, nunca expiram",
-            "packs": "Pacotes de créditos",
-            "packLine": "{count, plural, one {# crédito} other {# créditos}} por {price}, pago uma vez",
-            "lessAria": "Um pacote a menos",
-            "moreAria": "Um pacote a mais",
-            "addsCredits": "+<n></n> {count, plural, one {crédito} other {créditos}}",
             "seeUsage": "Ver uso",
-            "pay": "Pagar <amount></amount>",
-            "payOnStripe": "Pagar na Stripe",
-            "chargedOnce": "Cobrado uma vez. Os créditos chegam na hora.",
-            "checkoutFootnote": "Você paga em uma página segura da Stripe e depois volta para cá.",
             "acceptTerms": "Aceite os termos primeiro",
             "trialLeft": "Créditos de teste restantes, de {trial}. O Pro adiciona mais {monthly} todo mês.",
             "packsAfterTrial": "Os pacotes de créditos ficam disponíveis quando o Pro começar.",
@@ -1140,7 +1120,10 @@
                 "title": "{count, plural, one {# crédito adicionado} other {# créditos adicionados}}",
                 "body": "Agora você tem {count, plural, one {# crédito} other {# créditos}}.",
                 "chargedTo": "Cobrado em {card}"
-            }
+            },
+            "popular": "Mais popular",
+            "creditsWord": "{count, plural, one {crédito} other {créditos}}",
+            "payAmount": "Pagar {amount}"
         },
         "usage": {
             "lastDays": "{count, plural, one {Último dia} other {Últimos # dias}} · {credits} créditos",
@@ -1172,7 +1155,8 @@
             "yourRenewal": "sua renovação",
             "locked": {
                 "pastDue": "Pague a fatura recusada antes de mudar suas vagas.",
-                "canceling": "Retome o Pro antes de mudar suas vagas."
+                "canceling": "Retome o Pro antes de mudar suas vagas.",
+                "paused": "Retome o Pro antes de mudar suas vagas."
             },
             "success": {
                 "title": "Vagas atualizadas",
@@ -1220,10 +1204,6 @@
             "empty": "Nenhuma fatura ainda.",
             "emptyTrial": "Nenhuma fatura ainda. A primeira chega quando o Pro começar."
         },
-        "referral": {
-            "monthsEarned": "Meses grátis ganhos",
-            "takenOff": "Descontados da sua próxima fatura do Pro."
-        },
         "cancel": {
             "periodEnd": "o fim do seu período",
             "trial": {
@@ -1269,12 +1249,11 @@
             "more": "Mais um pacote de armazenamento",
             "max": "No máximo {count} pacotes."
         },
-        "trialReason": "Os tamanhos de máquina vêm com o Pro. Comece o Pro agora para escolher um.",
         "lifetimeTrialReason": "Seu teste de apps ainda está em andamento. Escolha um tamanho de máquina quando ele terminar.",
-        "startPro": "Começar o Pro agora",
         "locked": {
             "pastDue": "Pague a fatura recusada primeiro.",
-            "canceling": "Retome o Pro para mudar a máquina."
+            "canceling": "Retome o Pro para mudar a máquina.",
+            "paused": "Retome o Pro para mudar a máquina."
         },
         "yourRenewal": "sua renovação",
         "tooFull": "Sua máquina tem {used} GB, demais para {size} GB.",
@@ -1282,8 +1261,6 @@
         "nothingToday": "Nada a pagar hoje.",
         "rows": {
             "storage": "Armazenamento",
-            "memory": "Memória",
-            "processor": "Processador",
             "change": "{from} → {to} {unit}",
             "dueToday": "A pagar hoje",
             "until": "Até {date}",
@@ -1293,7 +1270,6 @@
             "perMonth": "{amount} por mês"
         },
         "notes": {
-            "restart": "Sua máquina reinicia uma vez, em menos de um minuto, assim que nenhum coworker estiver rodando. Arquivos, coworkers e conversas continuam como estão.",
             "diskLive": "O disco cresce no lugar. Nada reinicia.",
             "partLater": "O que você devolve continua disponível até {date}.",
             "move": "Em {date} seu workspace passa para uma máquina nova desse tamanho: alguns minutos offline, e tudo vai junto.",
@@ -1301,14 +1277,17 @@
             "resizing": "Sua máquina está sendo redimensionada. Ela fica pronta em alguns minutos.",
             "diskUsed": "Disco: {used} de {total} GB usados. Uma máquina maior dá mais espaço para arquivos e mais coworkers ao mesmo tempo.",
             "lifetimeCheckout": "Cobrado todo mês com suas vagas de apps, a partir de hoje.",
-            "lifetimeProrated": "Cobrado hoje pelo resto do mês, depois todo mês com suas vagas de apps."
+            "lifetimeProrated": "Cobrado hoje pelo resto do mês, depois todo mês com suas vagas de apps.",
+            "restartShort": "Sua máquina reinicia uma vez, em menos de um minuto. Arquivos, coworkers e chats continuam."
         },
         "cta": {
             "upgrade": "Fazer upgrade · pagar <amount></amount>",
             "upgradePlain": "Fazer upgrade",
             "keep": "Manter a máquina {size}",
             "switchOn": "Mudar em {date}",
-            "subscribe": "Assinar · {amount} por mês"
+            "subscribe": "Assinar · {amount} por mês",
+            "startPro": "Começar o Pro · pagar <amount></amount>",
+            "startProPlain": "Começar o Pro"
         },
         "success": {
             "upTitle": "Máquina {size} a caminho",
@@ -1316,8 +1295,67 @@
             "keptTitle": "Máquina {size} mantida",
             "keptBody": "Nada muda na sua fatura.",
             "downTitle": "Máquina {size} a partir de {date}",
-            "downBody": "Você mantém a máquina maior até lá."
+            "downBody": "Você mantém a máquina maior até lá.",
+            "proTitle": "Pro iniciado, máquina {size} a caminho"
         },
-        "lifetimeTitle": "Máquina"
+        "lifetimeTitle": "Máquina",
+        "trial": {
+            "body": "Escolha um tamanho maior para começar o Pro hoje, cobrado junto."
+        },
+        "total": {
+            "then": "Depois <amount></amount>",
+            "startsProBadge": "Começa o Pro hoje"
+        },
+        "payment": {
+            "needed": "Adicione antes uma forma de pagamento.",
+            "add": "Adicionar forma de pagamento",
+            "change": "Alterar"
+        }
+    },
+    "actionLink": {
+        "pageTitle": "Seu workspace",
+        "yourWorkspace": "seu workspace",
+        "openApp": "Abrir o {brand}",
+        "invalid": {
+            "title": "Este link não funciona mais",
+            "subtitle": "Ele expirou ou era para outra conta. Abra o app para continuar de onde você parou."
+        },
+        "checkout": {
+            "title": "Mantenha seus coworkers funcionando",
+            "subtitle": "Adicione um cartão para {workspace} na página segura da Stripe. Seu plano continua com tudo como você deixou.",
+            "button": "Continuar para o pagamento",
+            "doneTitle": "Seu plano já está ativo",
+            "doneSubtitle": "Nada a fazer aqui: seus coworkers continuam funcionando."
+        },
+        "trial": {
+            "title": "Comece seu teste grátis",
+            "subtitle": "Comece agora o teste de {workspace}, sem cartão.",
+            "button": "Começar meu teste grátis",
+            "doneTitle": "Seu teste já começou",
+            "doneSubtitle": "Abra o app para ver seus coworkers."
+        },
+        "more_time": {
+            "title": "Leve mais 3 dias de teste",
+            "subtitle": "Você voltou várias vezes a {workspace}: seu teste ganha 3 dias, sem custo. Seu cartão só é cobrado quando ele termina.",
+            "button": "Adicionar 3 dias ao meu teste",
+            "doneTitle": "Seus 3 dias extras foram adicionados",
+            "doneSubtitle": "Seu teste dura 3 dias a mais. Abra o app para continuar com seus coworkers.",
+            "subtitleLight": "Seu teste de {workspace} ganha mais 3 dias, sem custo. Seu cartão só é cobrado quando ele termina."
+        }
+    },
+    "moreTime": {
+        "title": "Precisa de mais tempo?",
+        "description": "{count, plural, one {Seu teste termina em menos de um dia. Leve mais # dia, sem custo.} other {Seu teste termina em menos de um dia. Leve mais # dias, sem custo.}}",
+        "claim": "{count, plural, one {Adicionar # dia} other {Adicionar # dias}}",
+        "notNow": "Agora não",
+        "addedTitle": "{count, plural, one {# dia adicionado} other {# dias adicionados}}",
+        "addedDescription": "Seu teste agora termina em {date}.",
+        "close": "Fechar",
+        "failed": "Não foi possível adicionar os dias"
+    },
+    "pause": {
+        "resumeNow": "Retomar agora",
+        "resumed": "Seu workspace está voltando",
+        "resumeFailed": "Não foi possível retomar seu workspace"
     }
 }

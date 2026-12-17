@@ -19,14 +19,19 @@ const DOCS_DIRECTORY = 'api/organization/reference'
 // (REST_ONLY of apps/ui/ee/lib/organization-api/mcp.ts).
 const REST_ONLY = new Set(['listWorkspaceTools', 'runWorkspaceTool'])
 
+// A first segment that belongs to another tag: the regions are read to create a workspace.
+const TAG_OF_ROOT = { usage: 'credit', regions: 'workspaces' }
+
 const TAGS = [
     { name: 'organization', label: 'Organization', description: 'The organization itself: its brand, its status, the workspaces it holds against the quantity paid for.' },
-    { name: 'workspaces', label: 'Workspaces', description: 'One workspace per client: create, read, rename, archive, restore and delete them.' },
+    { name: 'domains', label: 'Domains', description: 'The domains the app and the published pages answer on, and the domains the emails leave from and the coworkers\' addresses live on, with the DNS records to publish.' },
+    { name: 'workspaces', label: 'Workspaces', description: 'One workspace per client: create, read, rename, archive, restore and delete them, and the regions their machines run in.' },
     { name: 'access', label: 'Access', description: 'What the clients of your workspaces may do: the defaults of the organization and the settings of each workspace.' },
-    { name: 'models', label: 'Models', description: 'Where the coworkers of your workspaces get their models: the Rerun credit or your own OpenRouter key.' },
+    { name: 'models', label: 'Models', description: 'Where the coworkers of your workspaces get their models (the Rerun credit or your own OpenRouter key), your catalogue, and the models, cap and key of each workspace.' },
     { name: 'members', label: 'Members', description: 'The people of a client workspace and their pending invitations.' },
     { name: 'boxes', label: 'Boxes', description: 'The Boxes of a client workspace and who reaches each one.' },
     { name: 'coworkers', label: 'Coworkers', description: 'The coworkers of a client workspace.' },
+    { name: 'templates', label: 'Templates', description: 'The templates of the organization, captured from its coworkers, and their installation in its workspaces.' },
     { name: 'workspace-tools', label: 'Workspace tools', description: 'Every other tool of the workspace MCP server, run in a client workspace.' },
     { name: 'credit', label: 'Credit and usage', description: 'The reserve of the organization, the credit it gives its workspaces and what they spend.' },
     { name: 'webhooks', label: 'Webhooks', description: 'Endpoints that hear the events of every workspace the organization runs.' },
@@ -34,9 +39,10 @@ const TAGS = [
 ]
 
 function tagOf(route) {
-    const [first, , third] = route.split('/').filter(Boolean)
-    if (first !== 'workspaces') return first === 'usage' ? 'credit' : first
-    if (third === undefined || third === 'archive' || third === 'restore') return 'workspaces'
+    const [first, second, third] = route.split('/').filter(Boolean)
+    if (first === 'organization' && (second === 'domains' || second === 'email-domains')) return 'domains'
+    if (first !== 'workspaces') return TAG_OF_ROOT[first] ?? first
+    if (third === undefined || third === 'archive' || third === 'restore' || third === 'resize') return 'workspaces'
     if (third === 'invitations') return 'members'
     if (third === 'usage') return 'credit'
     if (third === 'tools') return 'workspace-tools'
@@ -124,7 +130,7 @@ async function organizationDocument() {
             {
                 url: `https://{address}${contracts.ORGANIZATION_API_BASE}`,
                 description: 'The address of your organization, or a domain of your own',
-                variables: { address: { default: 'your-agency.rerun.work', description: 'The host your clients sign in at' } },
+                variables: { address: { default: 'your-agency.teamhq.cloud', description: 'The host your clients sign in at' } },
             },
         ],
         security: [{ organizationKey: [] }],

@@ -14,7 +14,7 @@ export type DesktopShellPlatform = (typeof DESKTOP_SHELL_PLATFORMS)[number]
 export const DESKTOP_SHELL_CHANNELS = ['stable', 'staging', 'dev'] as const
 export type DesktopShellChannel = (typeof DESKTOP_SHELL_CHANNELS)[number]
 
-export const DESKTOP_SHELL_CAPABILITIES = ['window', 'find', 'links', 'update', 'auth', 'downloads', 'oauth', 'notifications', 'badge', 'settings', 'locale', 'quickAsk', 'server', 'quickAskShortcut', 'quickAskVoice', 'quickAskVoiceShortcut', 'remoteComputer', 'coworkerDock', 'coworkerDockArrange', 'coworkerDockNotes', 'coworkerDockChat', 'remoteScreen', 'browser'] as const
+export const DESKTOP_SHELL_CAPABILITIES = ['window', 'find', 'links', 'update', 'auth', 'downloads', 'oauth', 'notifications', 'badge', 'settings', 'locale', 'quickAsk', 'server', 'quickAskShortcut', 'quickAskVoice', 'quickAskVoiceShortcut', 'quickAskDoubleControl', 'remoteComputer', 'coworkerDock', 'coworkerDockArrange', 'coworkerDockNotes', 'coworkerDockChat', 'remoteScreen', 'browser', 'brand', 'notchIsland', 'batteryMotion', 'aiPlans'] as const
 export type DesktopShellCapability = (typeof DESKTOP_SHELL_CAPABILITIES)[number]
 
 // Appended to the browser's User-Agent by the shell: `RerunDesktop/0.1.0 (mac; stable)`. The server
@@ -28,6 +28,15 @@ export type DesktopShellIdentity = {
     version: string
     platform: DesktopShellPlatform
     channel: DesktopShellChannel
+}
+
+// The name each official app carries on the computer, for a shell that does not say its own.
+export const DESKTOP_SHELL_APP_NAMES: Record<DesktopShellChannel, string> = { stable: 'Rerun', staging: 'Rerun Staging', dev: 'Rerun Dev' }
+
+// What the computer calls the app (its menu bar, its settings, the list of its permissions): the name
+// it was built under, which a build for an organization may change.
+export function desktopShellAppName(shell: { channel: DesktopShellChannel; productName?: string }): string {
+    return shell.productName ?? DESKTOP_SHELL_APP_NAMES[shell.channel]
 }
 
 const UA_PATTERN = new RegExp(`${DESKTOP_SHELL_UA_TOKEN}/(\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.]+)?) \\((mac|win|linux); (stable|staging|dev)\\)`)
@@ -117,8 +126,14 @@ export type DesktopSettings = {
     quickAskVoiceShortcut?: string | null
     // The coworker dock on the edge of the screen. `coworkerDock` capability.
     coworkerDock?: boolean
+    // The island at the top of the screen, fused to the notch of a MacBook. `notchIsland` capability.
+    notchIsland?: boolean
+    // The short sounds the island plays when a request comes in or a run ends. `notchIsland` capability.
+    notchIslandSounds?: boolean
     // Where a link to another site opens. `browser` capability.
     linkTarget?: DesktopLinkTarget
+    // Animations stop while the computer runs on battery. `batteryMotion` capability.
+    reduceMotionOnBattery?: boolean
 }
 
 // `app`: Rerun's own browser, over the window. `browser`: the system's browser, where the person is
@@ -133,8 +148,9 @@ export type DesktopBrowserState = { open: boolean; url: string; title?: string; 
 export type DesktopBrowserBounds = { x: number; y: number; width: number; height: number }
 
 // `taken`: the system or another app holds the keys, the previous shortcut stays. `invalid`: not a
-// shortcut the shell accepts (see `quickAskAccelerator`).
-export type QuickAskShortcutResult = { status: 'ok' | 'taken' | 'invalid'; settings: DesktopSettings }
+// shortcut the shell accepts (see `quickAskAccelerator`). `permission`: the double Ctrl needs
+// Accessibility on a Mac, the shell asked the system for it and kept the previous shortcut.
+export type QuickAskShortcutResult = { status: 'ok' | 'taken' | 'invalid' | 'permission'; settings: DesktopSettings }
 
 // The page the Quick ask window shows: one field, sent to the Chief of Staff.
 export const QUICK_ASK_PATH = '/quick-ask'
@@ -152,7 +168,11 @@ export type CoworkerDockMood = (typeof COWORKER_DOCK_MOODS)[number]
 // `pending` counts what the coworker has for the person (an unread answer, a question, an approval),
 // the same items the badge of the app icon adds up. `look`: the one the person gave it, left out when
 // its buddy keeps the one hashed from its id; a shell that predates it drops it.
-export type CoworkerDockCoworker = { id: string; name: string; mood: CoworkerDockMood; pending: number; look?: CoworkerLook }
+// `activity`: what it is doing now and since when, as the line under its name on the Home; left out
+// by a web app that predates the notch island.
+export type CoworkerDockCoworker = { id: string; name: string; mood: CoworkerDockMood; pending: number; look?: CoworkerLook; activity?: CoworkerDockActivity }
+
+export type CoworkerDockActivity = { line: string; since: string | null }
 
 // The Chief of Staff's entry among the coworkers, first unless the person moved it. A shell without
 // `coworkerDockArrange` shows it like any other, and its click comes back through `onOpen`.
@@ -196,6 +216,17 @@ export const COWORKER_DOCK_MIN_HEIGHT = 120
 // grow, in pixels, before its coworkers scroll; null, it grows with them up to the screen.
 export type CoworkerDockView = { state: CoworkerDockState; edge: CoworkerDockEdge; y: number; collapsed: boolean; maxHeight: number | null }
 
+// The page the notch island window shows (`notchIsland` capability, macOS only).
+export const NOTCH_ISLAND_PATH = '/notch-island'
+
+// The notch of the screen the island sits on, in points; null on a screen without one, where the
+// island becomes a small bar floating under the top edge.
+export type NotchIslandNotch = { width: number; height: number }
+
+// What the island window draws: the same state the main window publishes for the dock, the notch it
+// hangs from, and whether it may play its sounds.
+export type NotchIslandView = { state: CoworkerDockState; notch: NotchIslandNotch | null; sounds: boolean; quickAskShortcut: string | null }
+
 // This computer as the app sees it: the workspaces it is linked to and how each link is doing.
 export type DesktopRemoteLinkStatus = 'connecting' | 'online' | 'offline' | 'revoked'
 
@@ -224,7 +255,15 @@ export type DesktopRemoteComputerState = {
     // `remoteScreen` capability: whether coworkers may ask for a window of this screen, switched on only
     // here, on the computer itself. Null where the app cannot drive the screen (Linux, or no helper).
     screen?: DesktopRemoteScreenState | null
+    // Admin commands: whether a coworker's command may run sudo here, with the password kept in this
+    // computer's keychain, switched on only here. Null where it cannot be (Windows, or no keychain).
+    admin?: DesktopRemoteAdminState | null
 }
+
+export type DesktopRemoteAdminState = { enabled: boolean; passwordSaved: boolean }
+
+// `wrong`: sudo refused the password, which was not kept.
+export type DesktopAdminPasswordResult = { ok: true; state: DesktopRemoteComputerState } | { ok: false; reason: 'wrong' }
 
 // What macOS lets the app do for screen control (Windows asks for neither). `granted` false: the person
 // has not turned Rerun on in that list of System Settings yet.
@@ -245,6 +284,18 @@ export type DesktopSignInResult = { status: 'signed-in' } | { status: 'error'; r
 
 export type DesktopSignInError = 'expired' | 'invalid' | 'state-mismatch' | 'network' | 'cancelled'
 
+// An AI subscription whose official CLI the desktop app finds on this computer. Only the ones with a
+// reliable local sign-in marker: Claude Code (its keychain credential) and Codex (its `auth.json`).
+// Antigravity and Grok keep their session where presence cannot be told apart from a first launch, so
+// they are left out until a real marker is confirmed. `signedIn` reads only that the marker exists,
+// never a token's value: connecting still goes through the provider's own sign-in, nothing leaves the
+// computer.
+export type DesktopAiPlanProvider = 'claude' | 'codex'
+
+export type DesktopAiPlan = { provider: DesktopAiPlanProvider; installed: boolean; signedIn: boolean }
+
+export type DesktopAiPlans = DesktopAiPlan[]
+
 type Unsubscribe = () => void
 
 // What `window.rerunShell` holds inside the shell, and only for the configured server's origin.
@@ -253,6 +304,8 @@ export type DesktopShellApi = {
     version: string
     platform: DesktopShellPlatform
     channel: DesktopShellChannel
+    // The name the app was built under. Absent from an older shell: `desktopShellAppName`.
+    productName?: string
     capabilities: readonly DesktopShellCapability[]
     window: {
         getState(): Promise<DesktopWindowState>
@@ -301,6 +354,11 @@ export type DesktopShellApi = {
         // The language of the app's menus, as the person picked it in Rerun.
         set(locale: string): void
     }
+    brand: {
+        // The name the app's menus, tray and dialogs give the product: the organization's in a workspace
+        // it runs, null for the name the app was built under.
+        set(name: string | null): void
+    }
     server: {
         // Opens "Connect to your server", for a person whose Rerun is self-hosted.
         openPicker(): void
@@ -313,6 +371,7 @@ export type DesktopShellApi = {
         // The message left: the main window opens on `path`.
         sent(path: string): void
         // `quickAskShortcut` capability (`voice`: `quickAskVoiceShortcut`). Null turns that shortcut off.
+        // `DOUBLE_CONTROL_SHORTCUT` only with the `quickAskDoubleControl` capability (macOS, Windows).
         setShortcut(kind: QuickAskShortcutKind, accelerator: string | null): Promise<QuickAskShortcutResult>
         // While a new shortcut is being recorded, the current one must not open Quick ask. The shell
         // resumes by itself after 30 seconds, and as soon as `setShortcut` is called.
@@ -376,6 +435,36 @@ export type DesktopShellApi = {
         // Dock window.
         openChat?(agentId: string, sessionId: string): void
     }
+    // Only with the `notchIsland` capability, in the island window. Its clicks reach the main window
+    // through the dock's events (`coworkerDock.onOpen`, `onOpenNote`, `onOpenChat`, `onMarkRead`).
+    notchIsland?: {
+        get(): Promise<NotchIslandView>
+        onChange(callback: (view: NotchIslandView) => void): Unsubscribe
+        // The window lets clicks through to the menu bar and the apps under it, except while the
+        // pointer is over the island (macOS forwards the pointer's moves to the page meanwhile).
+        setInteractive(interactive: boolean): void
+        // While the pointer is over a request, the window takes its shortcut keys without bringing the app forward.
+        setFocusable(focusable: boolean): void
+        open(agentId: string): void
+        openNote(noteId: string): void
+        openChat(agentId: string, sessionId: string): void
+        markRead(noteId: string): void
+        // Brings up Quick ask.
+        ask(): void
+    }
+    // Only with the `batteryMotion` capability, in every window of the app. True while the computer runs
+    // on battery and the person asked for animations to stop then (`DesktopSettings.reduceMotionOnBattery`).
+    batteryMotion?: {
+        // The answer when the page loaded, read before its first render.
+        reducesMotion: boolean
+        get(): Promise<boolean>
+        onChange(callback: (reducesMotion: boolean) => void): Unsubscribe
+    }
+    // Only with the `aiPlans` capability. The AI subscriptions whose official CLI is signed in on this
+    // computer, so the app can offer to connect one in a click. Presence only, never a token's value.
+    aiPlans?: {
+        get(): Promise<DesktopAiPlans>
+    }
     // Only with the `browser` capability, in the main window. The shell draws the page itself over the
     // box the web app gives it: nothing of the web app shows above it.
     browser?: {
@@ -408,6 +497,11 @@ export type DesktopShellApi = {
         // permissions the first time; the state reads them again each time it is asked for.
         setScreen?(enabled: boolean): Promise<DesktopRemoteComputerState>
         openScreenPermission?(permission: DesktopScreenPermission): Promise<void>
+        // Admin commands, from here to the end (absent from an older shell). The password is checked
+        // with sudo before it is kept, and never leaves this computer.
+        setAdmin?(enabled: boolean): Promise<DesktopRemoteComputerState>
+        saveAdminPassword?(password: string): Promise<DesktopAdminPasswordResult>
+        forgetAdminPassword?(): Promise<DesktopRemoteComputerState>
     }
 }
 

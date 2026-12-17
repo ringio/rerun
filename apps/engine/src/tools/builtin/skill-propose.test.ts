@@ -134,6 +134,16 @@ describe('skill_propose', () => {
         expect(await listSessionSkillProposals(id, 'session-2')).toHaveLength(0)
     })
 
+    it('points an editor of a skill of the Brain at skill_edit instead of a proposal', async () => {
+        const { createBrainSkill, setBrainSkillEditors } = await import('../../skills/brain.js')
+        await createBrainSkill({ name: 'Site checks', description: 'Morning walk', body: 'Gates, fences.', author: 'user:ada@acme.test' })
+        await setBrainSkillEditors('site-checks', [id])
+        const result = await propose(otherSession, { ...rule, mode: 'edit', slug: 'site-checks' })
+        expect(result).toContain('you can edit it')
+        expect(result).toContain('skill_edit')
+        expect(await listSessionSkillProposals(id, 'session-2')).toHaveLength(0)
+    })
+
     it('never proposes the same rule twice, in any conversation or any state', async () => {
         const rows = await listSessionSkillProposals(id, 'session-1')
         await transitionSkillProposal(id, rows[0].id, ['proposed'], 'dismissed')
@@ -180,5 +190,28 @@ describe('proposalFingerprint', () => {
         const a = proposalFingerprint({ mode: 'edit', slug: 'publishing', title: 'Publishing', instruction: 'Every post ends with a CTA.' })
         const b = proposalFingerprint({ mode: 'edit', slug: 'newsletter', title: 'Newsletter', instruction: 'Every post ends with a CTA.' })
         expect(a).not.toBe(b)
+    })
+
+    // A rule written in Latin letters hashes as it always has, so the proposals already on disk keep matching.
+    it('keeps the fingerprint a Latin rule with accents always had', () => {
+        const fingerprint = proposalFingerprint({ mode: 'create', slug: 'publishing', title: 'Publication', instruction: 'Chaque publication se termine par un CTA, même courte.' })
+        expect(fingerprint).toBe('474091770af82c4b743158059511f5a4')
+    })
+
+    it('keeps the fingerprint of a rule with Latin letters NFKD leaves whole', () => {
+        const fingerprint = proposalFingerprint({ mode: 'create', slug: 'oeuvres', title: 'Œuvres', instruction: 'Chaque œuvre se termine par un CTA. Immer mit Grüßen schließen.' })
+        expect(fingerprint).toBe('7566a9944f24c0974fbba228228d0189')
+    })
+
+    it('separates two different rules written in Chinese with no slug', () => {
+        const a = proposalFingerprint({ mode: 'create', slug: null, title: '排期不重叠', instruction: '日程之间不能重叠。' })
+        const b = proposalFingerprint({ mode: 'create', slug: null, title: '早报格式', instruction: '早报先列天气再列日程。' })
+        expect(a).not.toBe(b)
+    })
+
+    it('ignores the punctuation of the same rule written in Chinese', () => {
+        const a = proposalFingerprint({ mode: 'create', slug: null, title: '排期不重叠', instruction: '日程之间不能重叠。' })
+        const b = proposalFingerprint({ mode: 'create', slug: null, title: '排期不重叠', instruction: '日程之间，不能重叠！' })
+        expect(a).toBe(b)
     })
 })

@@ -1,6 +1,6 @@
-import { RERUN_BRAND, engineBrandOf } from '@rerun/contracts'
+import { RERUN_BRAND, engineBrandOf, engineHasChiefOfStaff } from '@rerun/contracts'
 import { describe, expect, it } from 'vitest'
-import { brandContact, brandDiscretion, brandText, brandTools } from './text'
+import { brandContact, brandDiscretion, brandStrings, brandText, brandTools } from './text'
 
 const NORDLYS = { ...RERUN_BRAND, organizationId: 'org', name: 'Nordlys', supportEmail: 'help@nordlys.example' }
 
@@ -18,6 +18,14 @@ describe('a text under a brand', () => {
         expect(engineBrandOf({ ...RERUN_BRAND, supportEmail: 'x@y.z' })).toEqual({ name: 'Rerun', whiteLabel: false, supportEmail: null, color: null, iconUrl: null })
     })
 
+    it('tells the machine whether the workspace has its Chief of Staff', () => {
+        expect(engineHasChiefOfStaff(engineBrandOf(RERUN_BRAND))).toBe(true)
+        expect(engineHasChiefOfStaff(engineBrandOf(NORDLYS))).toBe(false)
+        expect(engineHasChiefOfStaff(engineBrandOf(NORDLYS, { chiefOfStaff: true }))).toBe(true)
+        // What an older hub answers names no Chief of Staff: an organization's machine has none.
+        expect(engineHasChiefOfStaff({ whiteLabel: true })).toBe(false)
+    })
+
     it('names the organization in what a tool says, never in what it is', () => {
         expect(brandTools([TOOL], NORDLYS)).toEqual([
             {
@@ -33,5 +41,17 @@ describe('a text under a brand', () => {
         expect(brandContact({ ...NORDLYS, supportEmail: null })).not.toMatch(/rerun/i)
         expect(brandDiscretion(NORDLYS)).toContain('help@nordlys.example')
         expect(brandDiscretion({ ...NORDLYS, supportEmail: null })).toContain('whoever gave them this workspace')
+    })
+})
+
+describe('a catalog entry under a brand', () => {
+    const ENTRY = { slug: 'facebook-pages', name: 'Facebook Pages', summary: 'Rerun brokers the connection through Composio.', authMethods: [{ id: 'app-password', instructions: ['Create an app password named `Rerun`.', 'Paste it here.'] }], setup: 'needs_auth' }
+
+    it('says the organization’s name in every sentence, and keeps its identifiers', () => {
+        expect(brandStrings(ENTRY, NORDLYS)).toEqual({ ...ENTRY, summary: 'Nordlys brokers the connection through Composio.', authMethods: [{ id: 'app-password', instructions: ['Create an app password named `Nordlys`.', 'Paste it here.'] }] })
+    })
+
+    it('is the same entry for Rerun', () => {
+        expect(brandStrings(ENTRY, RERUN_BRAND)).toBe(ENTRY)
     })
 })

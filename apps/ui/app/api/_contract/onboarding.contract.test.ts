@@ -1,4 +1,4 @@
-import { mobileApi, type ForemanIntakeRequest } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, mobileApi, type ForemanIntakeRequest } from '@rerun/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
@@ -7,7 +7,6 @@ import type { CompanyProfile } from '@/lib/company/analyze'
 import { forgetMachine } from '@/lib/engine/engine-memory'
 import type { EngineHealth } from '@/lib/engine/types'
 import { AppError } from '@/lib/i18n/action-error'
-import { PHONE_REQUIRED_MESSAGE } from '@/lib/phone/verification'
 import { CONTRACT_WORKSPACE, callRoute, contractContext, expectContract } from '@/test/mobile-contract'
 import { fakeSupabase, tableResolver, type FakeSupabase, type SupabaseResolver } from '@/test/supabase-fake'
 
@@ -28,21 +27,14 @@ const provider = vi.hoisted(() => ({
     supportsForemanFiles: vi.fn<typeof import('@/lib/engine/client').supportsForemanFiles>(),
     scrapeCompanySite: vi.fn<typeof import('@/lib/company/firecrawl').scrapeCompanySite>(),
     analyzeCompany: vi.fn<typeof import('@/lib/company/analyze').analyzeCompany>(),
-    startCardlessTrial: vi.fn<typeof import('@/ee/services/billing.service').startCardlessTrial>(),
+    startCardlessTrial: vi.fn<typeof import('@/ee/services/billing').startCardlessTrial>(),
     updateUserById: vi.fn(async (_id: string, _attributes: { user_metadata: Record<string, string> }) => ({ data: { user: null }, error: null })),
     fetch: vi.fn<typeof fetch>(),
 }))
 
-vi.mock('@/app/api/_auth/ownership', async importOriginal => ({
-    ...(await importOriginal<typeof import('@/app/api/_auth/ownership')>()),
-    requireWorkspaceContext: async () => state.ctx,
-    requireAdminContext: async () => state.ctx,
-}))
+vi.mock('@/app/api/_auth/ownership', async importOriginal => (await import('@/test/mobile-contract')).ownershipMock(state, importOriginal, { admin: true }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => state.db?.client }))
-vi.mock('@/supabase/server', () => ({
-    createClient: async () => ({ ...state.db?.client, auth: { getUser: async () => ({ data: { user: state.ctx?.authUser } }) } }),
-    getRequestAccessToken: async () => 'token',
-}))
+vi.mock('@/supabase/server', async () => (await import('@/test/mobile-contract')).serverClientMock(state))
 vi.mock('@/supabase/session/getServerSession', async importOriginal => ({
     ...(await importOriginal<typeof import('@/supabase/session/getServerSession')>()),
     getServerSession: async () => ({ session: state.ctx?.authUser ?? null }),
@@ -71,9 +63,9 @@ vi.mock('@/lib/company/firecrawl', async importOriginal => ({ ...(await importOr
 vi.mock('@/lib/company/analyze', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/company/analyze')>()), analyzeCompany: provider.analyzeCompany }))
 // The real one creates the Stripe customer and subscription, then applies it to the workspace through
 // the whole billing webhook path: it has its own tests. Its refusals are thrown below as it throws them.
-vi.mock('@/ee/services/billing.service', async importOriginal => ({ ...(await importOriginal<typeof import('@/ee/services/billing.service')>()), startCardlessTrial: provider.startCardlessTrial }))
+vi.mock('@/ee/services/billing', async importOriginal => ({ ...(await importOriginal<typeof import('@/ee/services/billing')>()), startCardlessTrial: provider.startCardlessTrial }))
 
-const { ENGINE_WAITLIST_MESSAGE } = await import('@/ee/services/billing.service')
+const { ENGINE_WAITLIST_MESSAGE } = await import('@/ee/services/billing')
 
 const FRESH_WORKSPACE: WorkspaceContext['workspace'] = { ...CONTRACT_WORKSPACE, onboarded_at: null, subscription_status: null }
 
@@ -123,7 +115,7 @@ function industryDecision(choice: string, confidence: number): Response {
 describe('the onboarding of the mobile app', () => {
     beforeEach(() => {
         tables = {
-            workspaces: [{ id: 7, name: 'My workspace', icon_url: null, is_sandbox: false, subscription_status: null, trial_ends_at: null, boxes_archived_at: null, waitlisted_at: null, onboarded_at: null }],
+            workspaces: [{ id: 7, name: 'My workspace', icon_url: null, subscription_status: null, trial_ends_at: null, boxes_archived_at: null, waitlisted_at: null, onboarded_at: null }],
             workspace_members: [{ user_id: 'user-ada', workspace_id: 7, role: 'admin', box_scope: 'all', created_at: '2026-11-18T09:00:00.000Z' }],
             workspace_onboarding: [{ workspace_id: 7, answers: {}, company_findings: null }],
             engine_pool: [],
@@ -192,21 +184,12 @@ describe('the onboarding of the mobile app', () => {
             expect(onboardingWrites()).toEqual([{ foreman: { trialStartedIn: 'android' } }])
         })
 
-        it('answers 409 with the phone step, which the app opens', async () => {
-            provider.startCardlessTrial.mockRejectedValue(new AppError('phoneRequired'))
-            const { POST } = await import('@/app/api/v1/onboarding/trial/route')
-            const res = await callRoute(POST, mobileApi.startOnboardingTrial)
-            expect(res.status).toBe(409)
-            expect(await expectContract(mobileApi.startOnboardingTrial, res, 409)).toMatchObject({ error: PHONE_REQUIRED_MESSAGE })
-        })
-
-        it('answers 409 with the waitlist, which the app tells apart from the phone step', async () => {
+        it('answers 409 with the waitlist', async () => {
             provider.startCardlessTrial.mockRejectedValue(new AppError('engineWaitlist'))
             const { POST } = await import('@/app/api/v1/onboarding/trial/route')
             const res = await callRoute(POST, mobileApi.startOnboardingTrial)
             expect(res.status).toBe(409)
             expect(await expectContract(mobileApi.startOnboardingTrial, res, 409)).toMatchObject({ error: ENGINE_WAITLIST_MESSAGE })
-            expect(ENGINE_WAITLIST_MESSAGE).not.toBe(PHONE_REQUIRED_MESSAGE)
         })
     })
 
@@ -272,18 +255,54 @@ describe('the onboarding of the mobile app', () => {
         it("lists the caller's engine conversations of the foreman, the latest first", async () => {
             tables.agents = [{ id: 'agent-cos', name: 'Chief of Staff', kind: 'foreman', workspace_id: 7, space_id: null, engine_agent_id: 'foreman' }]
             tables.sessions = [
-                { id: 'fc-general', agent_id: 'agent-cos', owner_user_id: 'user-ada', kind: 'general', title: 'General', status: 'idle', first_message: null, engine_session_id: 'engine-general', created_at: '2026-11-18T09:00:00.000Z', updated_at: '2026-11-18T09:30:00.000Z' },
+                { id: 'fc-general', agent_id: 'agent-cos', owner_user_id: 'user-ada', kind: 'general', title: 'General', status: 'idle', first_message: null, engine_session_id: 'engine-general', created_at: '2026-11-18T09:00:00.000Z', updated_at: '2026-11-18T09:30:00.000Z', limit_resumes_at: '2026-11-18T11:00:00.000Z' },
                 { id: 'fc-thread', agent_id: 'agent-cos', owner_user_id: 'user-ada', kind: 'thread', title: 'Find me twenty agencies in Lille', status: 'awaiting_approval', first_message: 'Find me twenty agencies in Lille', engine_session_id: 'engine-thread', created_at: '2026-11-18T10:00:00.000Z', updated_at: '2026-11-18T10:05:00.000Z' },
                 { id: 'fc-grace', agent_id: 'agent-cos', owner_user_id: 'user-grace', kind: 'general', title: 'General', status: 'idle', first_message: null, engine_session_id: 'engine-grace', created_at: '2026-11-18T09:00:00.000Z', updated_at: '2026-11-18T12:00:00.000Z' },
             ]
             tables.foreman_conversations = [{ id: 'fc-hub', workspace_id: 7, user_id: 'user-ada', backend: 'hub', kind: 'thread', title: 'Onboarding', status: 'idle', first_message: null, engine_session_id: null, created_at: '2026-11-17T09:00:00.000Z', updated_at: '2026-11-18T11:00:00.000Z' }]
             tables['rpc:unseen_runs'] = [{ session_id: 'fc-general', agent_id: 'agent-cos', source: 'dashboard', slug: null, title: 'General', message: 'Done.', run_count: 1, last_at: '2026-11-18T10:30:00.000Z', automation_name: null }]
             const { GET } = await import('@/app/api/v1/foreman/conversations/route')
-            const conversations = (await expectContract(mobileApi.listForemanConversations, await callRoute(GET, mobileApi.listForemanConversations))) as { id: string; title: string; status: string; kind?: string; unseen?: boolean }[]
-            expect(conversations.map(({ id, title, status, kind, unseen }) => ({ id, title, status, kind, unseen }))).toEqual([
-                { id: 'fc-thread', title: 'Find me twenty agencies in Lille', status: 'awaiting_approval', kind: 'thread', unseen: false },
-                { id: 'fc-general', title: 'General', status: 'idle', kind: 'general', unseen: true },
+            const conversations = (await expectContract(mobileApi.listForemanConversations, await callRoute(GET, mobileApi.listForemanConversations))) as { id: string; title: string; status: string; kind?: string; unseen?: boolean; limitResumesAt?: string | null }[]
+            expect(conversations.map(({ id, title, status, kind, unseen, limitResumesAt }) => ({ id, title, status, kind, unseen, limitResumesAt: limitResumesAt ?? null }))).toEqual([
+                { id: 'fc-thread', title: 'Find me twenty agencies in Lille', status: 'awaiting_approval', kind: 'thread', unseen: false, limitResumesAt: null },
+                { id: 'fc-general', title: 'General', status: 'idle', kind: 'general', unseen: true, limitResumesAt: '2026-11-18T11:00:00.000Z' },
             ])
+        })
+
+        // RER-927: as the web's tile, the app's New section stays empty under « Only when I am needed ».
+        it('marks nothing unseen under « Only when I am needed », unless the Chief of Staff is set to « All activity »', async () => {
+            tables.agents = [{ id: 'agent-cos', name: 'Chief of Staff', kind: 'foreman', workspace_id: 7, space_id: null, engine_agent_id: 'foreman' }]
+            tables.sessions = [{ id: 'fc-general', agent_id: 'agent-cos', owner_user_id: 'user-ada', kind: 'general', title: 'General', status: 'idle', first_message: null, engine_session_id: 'engine-general', created_at: '2026-11-18T09:00:00.000Z', updated_at: '2026-11-18T10:30:00.000Z' }]
+            tables['rpc:unseen_runs'] = [{ session_id: 'fc-general', agent_id: 'agent-cos', source: 'dashboard', slug: null, title: 'General', message: 'Done.', run_count: 1, last_at: '2026-11-18T10:30:00.000Z', automation_name: null }]
+            const { GET } = await import('@/app/api/v1/foreman/conversations/route')
+            const unseenOf = async () => ((await expectContract(mobileApi.listForemanConversations, await callRoute(GET, mobileApi.listForemanConversations))) as { unseen?: boolean }[]).map(conversation => conversation.unseen)
+
+            tables.workspace_members[0].notification_prefs = { version: 2, scope: 'needed' }
+            expect(await unseenOf()).toEqual([false])
+
+            tables.workspace_members[0].notification_prefs = { version: 2, scope: 'needed', coworkers: { [FOREMAN_AGENT_ID]: { mode: 'everything' } } }
+            expect(await unseenOf()).toEqual([true])
+        })
+
+        it('reads them a page at a time, General, what waits on the person and the conversation on screen on the page whatever their date', async () => {
+            tables.agents = [{ id: 'agent-cos', name: 'Chief of Staff', kind: 'foreman', workspace_id: 7, space_id: null, engine_agent_id: 'foreman' }]
+            const thread = (id: string, updatedAt: string) => ({ id, agent_id: 'agent-cos', owner_user_id: 'user-ada', kind: 'thread' as 'thread' | 'general', title: id, status: 'idle' as const, first_message: null, engine_session_id: `engine-${id}`, created_at: updatedAt, updated_at: updatedAt })
+            const onScreen = '00000000-0000-4000-8000-000000000001'
+            tables.sessions = [
+                { ...thread('fc-general', '2026-11-01T09:00:00.000Z'), kind: 'general' as const, title: 'General' },
+                thread('fc-new', '2026-11-18T12:00:00.000Z'),
+                thread('fc-mid', '2026-11-18T11:00:00.000Z'),
+                thread(onScreen, '2026-11-02T09:00:00.000Z'),
+                { ...thread('fc-waiting', '2026-11-03T09:00:00.000Z'), status: 'awaiting_question' as const },
+            ]
+            tables['rpc:unseen_runs'] = []
+            const { GET } = await import('@/app/api/v1/foreman/conversations/route')
+
+            const first = (await expectContract(mobileApi.listForemanConversations, await callRoute(GET, mobileApi.listForemanConversations, { query: { limit: '1', with: onScreen } }))) as { id: string }[]
+            expect(first.map(conversation => conversation.id).sort()).toEqual([onScreen, 'fc-general', 'fc-new', 'fc-waiting'].sort())
+
+            const next = (await expectContract(mobileApi.listForemanConversations, await callRoute(GET, mobileApi.listForemanConversations, { query: { limit: '1', before: '2026-11-18T11:30:00.000Z' } }))) as { id: string }[]
+            expect(next.map(conversation => conversation.id)).toEqual(['fc-mid'])
         })
     })
 })

@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
+import { MAX_MEMORY_CHARS } from '@rerun/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { RecalledMemory } from '../memory/store.js'
-import { curationSchema, curatorPrompt } from './curator.js'
+import { curationSchema, curatorModel, curatorPrompt } from './curator.js'
 
 describe('curationSchema', () => {
     it('requires every property for strict structured output', () => {
@@ -12,11 +13,11 @@ describe('curationSchema', () => {
     })
 
     it('accepts an explicit empty obsolete id list', () => {
-        expect(curationSchema.parse({ memory: null, obsoleteIds: [] })).toEqual({ memory: null, obsoleteIds: [] })
+        expect(curationSchema.parse({ memories: [], obsoleteIds: [] })).toEqual({ memories: [], obsoleteIds: [] })
     })
 
     it('can only emit memory operations', () => {
-        expect(Object.keys(curationSchema.shape)).toEqual(['memory', 'obsoleteIds'])
+        expect(Object.keys(curationSchema.shape)).toEqual(['memories', 'obsoleteIds'])
     })
 })
 
@@ -31,9 +32,15 @@ describe('the curator never writes a skill', () => {
     })
 })
 
-const exchange = { userText: 'Cale-toi sur ce post pour la longueur', assistantText: 'Compris.' }
+const exchange = { exchanges: [{ user: 'Cale-toi sur ce post pour la longueur', assistant: 'Compris.' }] }
 
 describe('curatorPrompt', () => {
+    it('reads several turns at once', () => {
+        const prompt = curatorPrompt({ exchanges: [{ user: 'I live in Lyon', assistant: 'Noted.' }, { user: 'My sister is called Inès', assistant: 'Noted too.' }], existing: [], skills: [] })
+        expect(prompt).toContain('Review these exchanges')
+        expect(prompt).toContain('User: I live in Lyon\n\nAssistant: Noted.\n\n---\n\nUser: My sister is called Inès')
+    })
+
     it('routes how-to knowledge to a skill and forbids folding it into a memory', () => {
         const prompt = curatorPrompt({ ...exchange, existing: [], skills: [] })
         expect(prompt).toContain('Anything that says how the work is done belongs in a skill, not in memory')
@@ -56,5 +63,29 @@ describe('curatorPrompt', () => {
         const existing: RecalledMemory[] = [{ id: 'mem-1', content: 'Il poste le samedi', kind: 'learned', tags: [], createdAt: '2026-09-15T00:00:00Z', strength: 1 }]
         const prompt = curatorPrompt({ ...exchange, existing, skills: [] })
         expect(prompt).toContain('- [mem-1] (learned) Il poste le samedi')
+    })
+
+    // A memory written before the cap (5 MB pasted in Knowledge) made every curation fail at the provider (RER-980).
+    it('clips an existing memory longer than the cap', () => {
+        const existing: RecalledMemory[] = [{ id: 'mem-1', content: 'a'.repeat(5_000_000), kind: 'note', tags: [], createdAt: '2026-09-15T00:00:00Z', strength: 1 }]
+        const prompt = curatorPrompt({ ...exchange, existing, skills: [] })
+        expect(prompt.length).toBeLessThan(2 * MAX_MEMORY_CHARS)
+        expect(prompt).toContain(`… [${5_000_000 - MAX_MEMORY_CHARS} more characters not shown]`)
+    })
+})
+
+describe('the model the curator runs on', () => {
+    it('is the small model of the run’s own path', () => {
+        expect(curatorModel('claude', 'claude-opus-5-5')).toBe('claude-haiku-5-5')
+        expect(curatorModel('anthropic', 'claude-sonnet-5-5')).toBe('claude-haiku-5-5')
+        expect(curatorModel('openrouter', 'anthropic/claude-sonnet-5.5')).toBe('anthropic/claude-haiku-5.5')
+        expect(curatorModel('openrouter', 'openai/gpt-6-sol')).toBe('openai/gpt-6-luna')
+        expect(curatorModel('rerun', 'rerun-max')).toBe('rerun-fast')
+        expect(curatorModel('codex', 'gpt-6-sol')).toBe('gpt-6-luna')
+    })
+
+    it('stays the run’s own where no smaller one is known', () => {
+        expect(curatorModel('openrouter', 'deepseek/deepseek-v4')).toBe('deepseek/deepseek-v4')
+        expect(curatorModel('custom', 'qwen3:32b')).toBe('qwen3:32b')
     })
 })

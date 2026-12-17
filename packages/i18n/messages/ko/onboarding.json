@@ -15,6 +15,11 @@
             "anyone": "모든 비즈니스",
             "title": "업종에 따라 팀이 달라져요.",
             "line": "에이전시는 고객을 찾는 동료로, 쇼핑몰은 매출을 읽는 동료로, 로펌은 계약서를 검토하는 동료로 시작해요. 나중에 모두 바꿀 수 있어요."
+        },
+        "forClients": {
+            "label": "고객을 위해 하시나요?",
+            "yes": "예",
+            "no": "아니요"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "팀을 어떻게 보고 싶으세요?",
         "description": "하나를 고르세요. 언제든 바꿀 수 있어요.",
+        "popular": "가장 인기",
         "options": {
             "simple": {
                 "line": "동료 목록과 그 옆의 채팅."
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "AI 요금제",
             "title": "AI 구독을 연결하세요.",
-            "line": "동료는 이미 결제 중인 Claude, ChatGPT, SuperGrok, OpenCode 요금제로 일해요. 토큰당 과금을 원하면 Anthropic, OpenAI, Google, OpenRouter 키나 직접 호스팅하는 모델을 연결하세요."
+            "line": "동료는 이미 결제 중인 Claude, ChatGPT, SuperGrok, Google AI, OpenCode 요금제로 일해요. 토큰당 과금을 원하면 Anthropic, OpenAI, Google, OpenRouter 키나 직접 호스팅하는 모델을 연결하세요."
         },
         "create": {
             "tab": "동료",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>{count}명 이상</b>의 사용자가 비즈니스를 {brand}에 맡기고 있어요"
+    },
+    "tools": {
+        "title": "어떤 도구를 사용하세요?",
+        "optional": "선택 사항이에요. 사용하지 않는 도구는 선택을 해제하세요"
     }
 }

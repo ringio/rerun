@@ -1,11 +1,12 @@
 'use client'
 
 import type { AiConnectionsList } from '@/app/api/_services/ai-connection.service'
-import { createAiConnectionAction, deleteAiConnectionAction, listAiConnectionsAction, refreshAiConnectionsAction, setBackupModelsAction, setDefaultModelAction, updateAiConnectionAction, updateAiConnectionKeysAction } from '@/app/api/_actions/workspace-connection.actions'
+import { createAiConnectionAction, deleteAiConnectionAction, refreshAiConnectionsAction, setBackupModelsAction, setDefaultModelAction, setRoutesAction, updateAiConnectionAction, updateAiConnectionKeysAction } from '@/app/api/_actions/workspace-connection.actions'
+import { readBootPart } from '@/lib/boot/read-boot-part'
 import { invalidateLoadedAgentContexts } from '@/hooks/useAgentContext'
 import { connectionMethod, trackAiConnectionConnected, trackAiConnectionFailed } from '@/lib/engine/ai-connection-analytics'
 import type { BoxBackupModels, BoxConnection, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
-import { NO_BOX_BACKUPS, type Provider } from '@rerun/contracts'
+import { CONNECTION_TOKEN_KEY, NO_BOX_BACKUPS, NO_BOX_ROUTES, type BoxRoutes, type Provider } from '@rerun/contracts'
 import type { AiConnectionSurface } from '@rerun/analytics'
 import { track } from '@rerun/analytics/client'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
@@ -21,10 +22,10 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 // Mutations update the shared list from the connection the engine echoes back, so a rename or a
 // model toggle lands without a second round-trip.
 
-type ConnectionsState = { connections: BoxConnection[]; boxDefault: BoxDefault | null; backups: BoxBackupModels; opencodeOffered: boolean; customOffered: boolean; grokOffered: boolean; loaded: boolean }
+type ConnectionsState = { connections: BoxConnection[]; boxDefault: BoxDefault | null; backups: BoxBackupModels; routes: BoxRoutes; opencodeOffered: boolean; customOffered: boolean; grokOffered: boolean; antigravityOffered: boolean; routingOffered: boolean; loaded: boolean }
 
 // A shared constant, since useSyncExternalStore compares snapshots by reference.
-const EMPTY: ConnectionsState = { connections: [], boxDefault: null, backups: NO_BOX_BACKUPS, opencodeOffered: false, customOffered: false, grokOffered: false, loaded: false }
+const EMPTY: ConnectionsState = { connections: [], boxDefault: null, backups: NO_BOX_BACKUPS, routes: NO_BOX_ROUTES, opencodeOffered: false, customOffered: false, grokOffered: false, antigravityOffered: false, routingOffered: false, loaded: false }
 
 let snapshot: ConnectionsState = EMPTY
 const listeners = new Set<() => void>()
@@ -46,7 +47,7 @@ function subscribe(listener: () => void) {
 // every later action of the tab behind it. One the route cannot serve falls back on the plain list.
 async function readFreshList(): Promise<AiConnectionsList> {
     const res = await fetch('/api/ai-connections', { cache: 'no-store' }).catch(() => null)
-    return res?.ok ? ((await res.json()) as AiConnectionsList) : listAiConnectionsAction()
+    return res?.ok ? ((await res.json()) as AiConnectionsList) : readBootPart('aiConnections')
 }
 
 // Deduped: every mounted picker asks on mount, and they must add up to one request. A `fresh` ask
@@ -59,11 +60,11 @@ let lastLanded = 0
 function fetchList({ fresh = false }: { fresh?: boolean } = {}): Promise<void> {
     if (inflight && !fresh) return inflight
     const asked = ++lastAsked
-    const task: Promise<void> = (fresh ? readFreshList() : listAiConnectionsAction())
+    const task: Promise<void> = (fresh ? readFreshList() : readBootPart('aiConnections'))
         .then(list => {
             if (asked < lastLanded) return
             lastLanded = asked
-            setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, loaded: true })
+            setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, routes: list.routes, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, antigravityOffered: list.antigravityOffered, routingOffered: list.routingOffered, loaded: true })
         })
         .catch(() => {})
         .finally(() => {
@@ -78,6 +79,21 @@ let refreshing: Promise<void> | null = null
 // A reorder is a few clicks in a row, each writing the whole list: they go out one after the other,
 // so the last click is the list the engine keeps.
 let backupsWrite: Promise<unknown> = Promise.resolve()
+// The routes are written a moment after the last change: typing a route's sentence changes them at
+// every key, and only the last state is worth a request. The screen shows each change at once.
+const ROUTES_WRITE_DELAY_MS = 400
+let routesTimer: ReturnType<typeof setTimeout> | undefined
+let routesQueued: { next: BoxRoutes; previous: BoxRoutes; settle: Array<(result: Awaited<ReturnType<typeof setRoutesAction>>) => void> } | undefined
+
+function writeQueuedRoutes(): void {
+    const queued = routesQueued
+    routesQueued = undefined
+    if (!queued) return
+    void setRoutesAction(queued.next).then(result => {
+        if (!result.success && snapshot.routes === queued.next) setState({ routes: queued.previous })
+        for (const settle of queued.settle) settle(result)
+    })
+}
 
 // A plan's limits move with every run, and the engine reads them as the run ends: a chat calls
 // this when one finishes so the rings of its model pill follow. A read that fails leaves the list
@@ -88,7 +104,7 @@ export function refreshWorkspaceConnections(): Promise<void> {
     refreshing = (async () => {
         if (inflight) await inflight
         const list = await refreshAiConnectionsAction()
-        if (list) setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, loaded: true })
+        if (list) setState({ connections: list.connections, boxDefault: list.default, backups: list.backups, routes: list.routes, opencodeOffered: list.opencodeOffered, customOffered: list.customOffered, grokOffered: list.grokOffered, antigravityOffered: list.antigravityOffered, routingOffered: list.routingOffered, loaded: true })
     })().finally(() => {
         refreshing = null
     })
@@ -161,7 +177,8 @@ export function useWorkspaceConnections({ revalidate = false }: { revalidate?: b
         async (id: string, body: { set?: Record<string, string>; remove?: string[] }, surface: AiConnectionSurface) => {
             const provider = snapshot.connections.find(c => c.id === id)?.provider
             const result = await updateAiConnectionKeysAction(id, body)
-            if (provider && body.set) {
+            // A header of a custom endpoint is no new credential.
+            if (provider && body.set && CONNECTION_TOKEN_KEY[provider] in body.set) {
                 if (result.success) trackAiConnectionConnected(provider, body.set, surface)
                 else trackAiConnectionFailed(provider, connectionMethod(provider, body.set), surface, 'rejected', result.error)
             }
@@ -220,5 +237,17 @@ export function useWorkspaceConnections({ revalidate = false }: { revalidate?: b
         return result
     }, [])
 
-    return { connections: state.connections, boxDefault: state.boxDefault, backups: state.backups, setBackups, opencodeOffered: state.opencodeOffered, customOffered: state.customOffered, grokOffered: state.grokOffered, loading: !state.loaded, refresh, create, update, updateKeys, signedIn, remove, setDefault }
+    // Optimistic as well, and written once the changes stop (see ROUTES_WRITE_DELAY_MS). A failed write
+    // puts back the routes as they were before the first change it carried.
+    const setRoutes = useCallback((next: BoxRoutes) => {
+        const previous = routesQueued?.previous ?? snapshot.routes
+        setState({ routes: next })
+        clearTimeout(routesTimer)
+        return new Promise<Awaited<ReturnType<typeof setRoutesAction>>>(settle => {
+            routesQueued = { next, previous, settle: [...(routesQueued?.settle ?? []), settle] }
+            routesTimer = setTimeout(writeQueuedRoutes, ROUTES_WRITE_DELAY_MS)
+        })
+    }, [])
+
+    return { connections: state.connections, boxDefault: state.boxDefault, backups: state.backups, setBackups, routes: state.routes, setRoutes, routingOffered: state.routingOffered, opencodeOffered: state.opencodeOffered, customOffered: state.customOffered, grokOffered: state.grokOffered, antigravityOffered: state.antigravityOffered, loading: !state.loaded, refresh, create, update, updateKeys, signedIn, remove, setDefault }
 }

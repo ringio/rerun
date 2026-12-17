@@ -1,8 +1,4 @@
 {
-    "sheet": {
-        "back": "חזרה",
-        "close": "לסגור"
-    },
     "badge": {
         "creditsUsedUp": "הקרדיטים נגמרו",
         "signInAgain": "להתחבר מחדש",
@@ -14,7 +10,7 @@
         "agentsFallBack": "{agents} יחזרו למודל ברירת המחדל של סביבת העבודה.",
         "automationsFallBack": "{count, plural, one {אוטומציה אחת תחזור} two {שתי אוטומציות יחזרו} other {# אוטומציות יחזרו}} למודל ברירת המחדל של סביבת העבודה.",
         "agentsAndAutomationsFallBack": "{agents} ו{count, plural, one {אוטומציה אחת} two {שתי אוטומציות} other {־# אוטומציות}} יחזרו למודל ברירת המחדל של סביבת העבודה.",
-        "holdsDefault": "הוא משמש כמודל ברירת המחדל של סביבת העבודה, וזה מתאפס: כל עמית שלא בחר מודל חוזר ל-Rerun.",
+        "holdsDefault": "הוא משמש כמודל ברירת המחדל של סביבת העבודה, וזה מתאפס: כל עמית שלא בחר מודל חוזר ל-{brand}.",
         "nothingRuns": "פרטי הגישה הוסרו. שום דבר לא פועל עליהם."
     },
     "list": {
@@ -29,8 +25,8 @@
         "apiKeysPitch": "לשלם ישירות לספק, לפי טוקן.",
         "addApiKey": "להוסיף מפתח API",
         "via": "דרך {name}",
-        "creditsUsedUpPickModel": "הקרדיטים של Rerun נגמרו עד שיתחדשו {backOn}, ולכן עמיתים בלי מודל משלהם מושהים. אפשר לבחור מודל אחר כדי שימשיכו.",
-        "creditsUsedUpAddSource": "הקרדיטים של Rerun נגמרו עד שיתחדשו {backOn}, ולכן עמיתים בלי מודל משלהם מושהים. אפשר להוסיף מינוי או מפתח API כדי שימשיכו.",
+        "creditsUsedUpPickModel": "הקרדיטים של {brand} נגמרו עד שיתחדשו {backOn}, ולכן עמיתים בלי מודל משלהם מושהים. אפשר לבחור מודל אחר כדי שימשיכו.",
+        "creditsUsedUpAddSource": "הקרדיטים של {brand} נגמרו עד שיתחדשו {backOn}, ולכן עמיתים בלי מודל משלהם מושהים. אפשר להוסיף מינוי או מפתח API כדי שימשיכו.",
         "defaultBroken": "עמיתים בלי מודל משלהם נעצרו. יש לתקן את {name} או לבחור מודל אחר.",
         "signInAgain": "להתחבר מחדש",
         "addKey": "להוסיף מפתח"
@@ -60,8 +56,8 @@
     "credit": {
         "title": "הקרדיטים של החודש",
         "percent": "{percent}%",
-        "usedUp": "עמיתים שפועלים על Rerun מושהים עד שהקרדיטים יתחדשו {backOn}. אפשר לבחור מודל ברירת מחדל אחר כדי שימשיכו.",
-        "included": "כלול במינוי ה-Rerun שלך. בלי מפתח, בלי הגדרות."
+        "usedUp": "עמיתים שפועלים על {brand} מושהים עד שהקרדיטים יתחדשו {backOn}. אפשר לבחור מודל ברירת מחדל אחר כדי שימשיכו.",
+        "included": "כלול במינוי ה-{brand} שלך. בלי מפתח, בלי הגדרות."
     },
     "reconnect": {
         "signInRejected": "ההתחברות הזו נדחתה. עמיתים שמשתמשים בה נעצרו עד שתתחבר מחדש.",
@@ -109,13 +105,20 @@
         "connect": "לחבר"
     },
     "modelSheet": {
-        "close": "לסגור",
         "title": "בחירת מודל",
         "notAnswering": "המכונה של סביבת העבודה הזו לא מגיבה. כדאי לנסות שוב בעוד רגע.",
         "workspaceDefault": "ברירת המחדל של סביבת העבודה",
+        "smartRouting": "ניתוב חכם",
+        "smartRoutingLead": "שולח כל שיחה למודל המתאים",
+        "smartRoutingFallback": "חוזר אל {model} דרך {connection}",
+        "smartRoutingFallbackModel": "חוזר אל {model}",
+        "smartRoutingNoRoute": "קודם צריך להוסיף נתיב בספקי AI באתר",
         "addProvider": "להוסיף ספק",
         "reasoning": "חשיבה",
-        "reasoningOf": "החשיבה של {model}",
+        "pinned": "מוצמדים",
+        "pinToTop": "הצמדה למעלה",
+        "unpin": "ביטול הצמדה",
+        "rowMenu": "אפשרויות של {model}",
         "effortDefault": "ברירת מחדל",
         "effortLow": "נמוכה",
         "effortMedium": "בינונית",
@@ -136,7 +139,7 @@
     "claude": {
         "claudeTokenIsApiKey": "זהו מפתח API של Anthropic. יש להוסיף אותו כחיבור Anthropic (API) במקום.",
         "claudeTokenIsCode": "זה הקוד מ-Claude. קודם יש ללחוץ על Get token, ואז להדביק כאן את הקוד.",
-        "approve": "לאשר את Rerun ב-Claude",
+        "approve": "לאשר את {brand} ב-Claude",
         "open": "לפתוח את Claude",
         "openAgain": "לפתוח את Claude שוב",
         "pasteStep": "להדביק את הקוד",
@@ -155,7 +158,7 @@
         "enterStep": "להזין את הקוד ב-OpenAI",
         "copied": "הועתק",
         "copyAdminMessage": "להעתיק הודעה בשבילם",
-        "adminMessage": "היי! אפשר להפעיל את \"Device code authorization for Codex\" בהגדרות סביבת העבודה שלנו ב-ChatGPT? אני צריך את זה כדי לחבר את מינוי ה-ChatGPT שלי ל-Rerun.",
+        "adminMessage": "היי! אפשר להפעיל את \"Device code authorization for Codex\" בהגדרות סביבת העבודה שלנו ב-ChatGPT? אני צריך את זה כדי לחבר את מינוי ה-ChatGPT שלי ל-{brand}.",
         "copyCode": "להעתיק קוד",
         "openOpenAI": "לפתוח את OpenAI",
         "enterHint": "יש להזין אותו בדף של OpenAI ולאשר. המסך הזה יזהה את זה לבד.",
@@ -191,5 +194,22 @@
         "enterHint": "הדביקו את הקוד בדף של xAI ואשרו. המסך הזה יזהה זאת לבד.",
         "plans": "עובד עם מינוי Grok שכולל את Grok Build, כמו SuperGrok.",
         "expired": "תוקף הקוד הזה פג. קבלו קוד חדש."
+    },
+    "nudge": {
+        "heading": "תנו לעמיתים שלכם את ה-AI שלכם",
+        "description": "מחברים את תוכנית ה-AI שאתם כבר משלמים עליה: העמיתים שלכם עובדים עם מודלים חזקים יותר ומפסיקים לצרוך את הקרדיטים של {brand}.",
+        "apiKey": "להשתמש במפתח API",
+        "later": "אחר כך"
+    },
+    "antigravity": {
+        "signInStep": "התחברו ל-Google",
+        "open": "התחברות עם Google",
+        "openAgain": "פתיחת Google שוב",
+        "newLink": "קבלת קישור חדש",
+        "pasteStep": "הדביקו את הקוד",
+        "codeLabel": "קוד מ-Google",
+        "checking": "בודק את הקוד…",
+        "paste": "להדביק",
+        "connect": "לחבר"
     }
 }

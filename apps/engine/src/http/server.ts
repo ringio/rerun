@@ -9,6 +9,7 @@ import { healthRoutes } from './routes/health.js'
 import { agentRoutes } from './routes/agents.js'
 import { connectionRoutes } from './routes/connections.js'
 import { chatRoutes } from './routes/chat.js'
+import { callRoutes } from './routes/call.js'
 import { sideQuestionRoutes } from './routes/side-question.js'
 import { checkinRoutes } from './routes/checkins.js'
 import { sessionRoutes } from './routes/sessions.js'
@@ -20,12 +21,14 @@ import { scheduleRoutes } from './routes/schedules.js'
 import { triggerRoutes } from './routes/triggers.js'
 import { runRoutes, usageRoutes } from './routes/runs.js'
 import { workspaceUsageRoutes } from './routes/workspace-usage.js'
+import { rewindRoutes } from './routes/rewind.js'
 import { auditRoutes } from './routes/audit.js'
 import { statsRoutes } from './routes/stats.js'
 import { toolRoutes } from './routes/tools.js'
 import { updateRoutes } from './routes/update.js'
 import { doctorRoutes } from './routes/doctor.js'
 import { resourceRoutes } from './routes/resources.js'
+import { storageRoutes } from './routes/storage.js'
 import { createFilesRouter } from './routes/files.js'
 import { sharedFileMetaHooks } from '../brain/files.js'
 import { brainRoutes } from './routes/brain.js'
@@ -56,6 +59,7 @@ export function createServer(): Hono {
     api.route('/update', updateRoutes)
     api.route('/doctor', doctorRoutes)
     api.route('/resources', resourceRoutes)
+    api.route('/storage', storageRoutes)
     api.route('/tools', toolRoutes)
     api.route('/connections', connectionRoutes)
     api.route('/vault', vaultRoutes)
@@ -71,11 +75,14 @@ export function createServer(): Hono {
                 if (!agentExists(id)) throw notFound('agent')
                 return getAgentDb(id)
             },
-            AGENT_HIDDEN_TABLES,
-            c => {
-                const id = c.req.param('id')!
-                if (!agentExists(id)) throw notFound('agent')
-                return [id]
+            {
+                hidden: AGENT_HIDDEN_TABLES,
+                sourceAgentIds: c => {
+                    const id = c.req.param('id')!
+                    if (!agentExists(id)) throw notFound('agent')
+                    return [id]
+                },
+                filesRoot: c => workspaceDir(c.req.param('id')!),
             }
         )
     )
@@ -97,8 +104,9 @@ export function createServer(): Hono {
         })
     )
     api.route('/shared/files', createFilesRouter(() => sharedDir(), sharedFileMetaHooks))
-    api.route('/shared/data', createDataRouter(() => getSharedDb(), SHARED_HIDDEN_TABLES, () => listAgentIdsOnDisk()))
+    api.route('/shared/data', createDataRouter(() => getSharedDb(), { hidden: SHARED_HIDDEN_TABLES, sourceAgentIds: () => listAgentIdsOnDisk(), filesRoot: () => sharedDir() }))
     api.route('/usage', workspaceUsageRoutes)
+    api.route('/rewind', rewindRoutes)
     api.route('/audit', auditRoutes)
     api.route('/search', searchRoutes)
     api.route('/members', memberRoutes)
@@ -107,6 +115,7 @@ export function createServer(): Hono {
     api.route('/desktop', desktopRoutes)
     api.route('/agents/:id/desktop', agentDesktopRoutes)
     api.route('/agents/:id', chatRoutes)
+    api.route('/agents/:id', callRoutes)
     api.route('/agents/:id', sideQuestionRoutes)
     app.route('/', api)
 
@@ -124,10 +133,10 @@ export function createServer(): Hono {
         if (err instanceof HTTPException) return err.getResponse()
         // 507 Insufficient Storage, with words the hub can show, rather than a bare 500.
         if (isDiskFullError(err) && diskIsShortNow()) {
-            logger.error({ err: String(err) }, 'disk full')
+            logger.error({ err }, 'disk full')
             return c.json({ error: DISK_FULL_MESSAGE, code: 'disk_full' }, 507)
         }
-        logger.error({ err: String(err) }, 'unhandled error')
+        logger.error({ err }, 'unhandled error')
         return c.json({ error: 'Internal server error' }, 500)
     })
 

@@ -1,19 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, keeps, tableResolver, writeMethodOf } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { stripe } from '@/ee/lib/billing/stripe'
 import { reportWorkspaceEvent } from '@/lib/apps/analytics'
 import { createTrigger, fireTrigger } from '@/lib/engine/client'
-import { readRegistry } from '@/lib/services/registry'
+import { readRegistry, upsertRegistryEntry } from '@/lib/services/registry'
 import { getMe, submitCheckpoint } from '@/lib/apps/linkup/client'
 import { parseEnvelope } from '@/lib/apps/linkup/envelope'
 import { handleLinkupEnvelope, type InboundConnection } from '@/lib/apps/inbound'
 import { disconnectConnection, submitAppCheckpoint } from './apps.service'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_auth/access', () => ({ assertAgentAccess: vi.fn(), assertAgentInWorkspace: vi.fn() }))
 vi.mock('@/app/api/_auth/ownership', () => ({ AuthorizationError: class AuthorizationError extends Error {}, requireWorkspaceContext: vi.fn() }))
 vi.mock('@/app/api/_services/audit.service', () => ({ auditByOfCaller: vi.fn(), recordAudit: vi.fn() }))
@@ -59,7 +58,7 @@ const OLD = 'conn-old'
 const NEW = 'conn-new'
 
 const DEFAULTS: Record<string, Row> = {
-    app_connection_agents: { wake_on_events: [], trigger_slug: null, trigger_token: null, created_at: '2026-12-03' },
+    app_connection_agents: { wake_on_events: [], trigger_slug: null, trigger_token: null, created_at: '2026-12-03', allowed_chats: null, hidden_chats: [], wake_keywords: [], wake_types: [], read_only: false },
 }
 
 // Rows held per table: a write lands in them and a read answers from them, as PostgREST would.
@@ -116,14 +115,17 @@ function workspace(): Record<string, Row[]> {
             { id: OLD, workspace_id: WORKSPACE, app_slug: 'whatsapp', status: 'connected', provider_account_id: 'acc-old', provider_member_id: NUMBER, label: 'Spashta Diagnostics', provider_webhook_id: 'wh-old', unlisted_agent_id: null, ignore_unlisted: true, created_at: '2026-12-02' },
             { id: NEW, workspace_id: WORKSPACE, app_slug: 'whatsapp', status: 'connecting', provider_account_id: 'acc-new', provider_member_id: null, label: null, provider_webhook_id: null, unlisted_agent_id: null, ignore_unlisted: false, created_at: '2026-12-03' },
         ],
-        app_connection_agents: [{ agent_id: RECEPTIONIST, app_slug: 'whatsapp', connection_id: OLD, wake_on_events: ['message_received'], trigger_slug: 'whatsapp-messages', trigger_token: 'tok-old', created_at: '2026-12-02' }],
+        // RER-1062: it reads only the test sender's chat and never replies.
+        app_connection_agents: [
+            { agent_id: RECEPTIONIST, app_slug: 'whatsapp', connection_id: OLD, wake_on_events: ['message_received'], trigger_slug: 'whatsapp-messages', trigger_token: 'tok-old', created_at: '2026-12-02', allowed_chats: [`${TEST_SENDER}@s.whatsapp.net`], hidden_chats: [], wake_keywords: [], wake_types: [], read_only: true },
+        ],
         app_connection_routes: [{ id: 'route-1', connection_id: OLD, agent_id: RECEPTIONIST, sender_number: `+${TEST_SENDER}`, sender_name: 'Test phone', created_at: '2026-12-02' }],
     }
 }
 
 function signedInAs(tables: Record<string, Row[]>) {
     const supabase = database(tables)
-    vi.mocked(createServiceRoleClient).mockReturnValue(supabase.client)
+    withServiceRole(supabase)
     vi.mocked(requireWorkspaceContext).mockResolvedValue({ workspace: { id: WORKSPACE }, userId: 'u-1', supabase: supabase.client } as never)
 }
 
@@ -162,7 +164,9 @@ describe('a number disconnected and connected again', () => {
 
         await disconnectThenConnect(tables)
 
-        expect(tables.app_connection_agents).toEqual([expect.objectContaining({ agent_id: RECEPTIONIST, connection_id: NEW, wake_on_events: ['message_received'], trigger_slug: 'whatsapp-messages', trigger_token: 'tok-new' })])
+        expect(tables.app_connection_agents).toEqual([
+            expect.objectContaining({ agent_id: RECEPTIONIST, connection_id: NEW, wake_on_events: ['message_received'], trigger_slug: 'whatsapp-messages', trigger_token: 'tok-new', allowed_chats: [`${TEST_SENDER}@s.whatsapp.net`], read_only: true }),
+        ])
         expect(createTrigger).toHaveBeenCalledOnce()
         expect(tables.app_connection_routes).toEqual([expect.objectContaining({ connection_id: NEW, agent_id: RECEPTIONIST, sender_number: `+${TEST_SENDER}`, sender_name: 'Test phone' })])
         expect(tables.app_connections.find(row => row.id === NEW)).toMatchObject({ status: 'connected', ignore_unlisted: true })
@@ -187,7 +191,7 @@ describe('a number disconnected and connected again', () => {
 
         expect(tables.app_connection_agents).toEqual([])
         expect(createTrigger).not.toHaveBeenCalled()
-        expect(tables.app_connections.find(row => row.id === OLD)).toMatchObject({ status: 'deleted', disconnected_setup: expect.objectContaining({ coworkers: [{ agentId: RECEPTIONIST, wakeOnEvents: ['message_received'] }] }) })
+        expect(tables.app_connections.find(row => row.id === OLD)).toMatchObject({ status: 'deleted', disconnected_setup: expect.objectContaining({ coworkers: [expect.objectContaining({ agentId: RECEPTIONIST, wakeOnEvents: ['message_received'] })] }) })
     })
 
     it('skips a coworker deleted in the meantime, and still connects', async () => {
@@ -213,6 +217,21 @@ describe('a number disconnected and connected again', () => {
         expect(tables.app_connection_agents).toEqual([])
         expect(createTrigger).not.toHaveBeenCalled()
         expect(appConnected()).toMatchObject({ restored_coworkers: 0, restore_failures: 0 })
+    })
+
+    // RER-1062: a coworker given back the number never holds it, even for a moment, without its limits.
+    it('keeps the private chats closed when the engine fails right after the number is given back', async () => {
+        const tables = workspace()
+        signedInAs(tables)
+        await disconnectConnection('whatsapp', OLD)
+        vi.mocked(upsertRegistryEntry).mockRejectedValueOnce(new Error('engine unreachable'))
+        vi.mocked(submitCheckpoint).mockResolvedValue({ status: 'connected', accountId: 'acc-new' })
+        vi.mocked(getMe).mockResolvedValue({ phone_number: NUMBER, name: 'Spashta Diagnostics' })
+        await expect(submitAppCheckpoint('whatsapp', NEW)).resolves.toMatchObject({ status: 'connected' })
+
+        expect(upsertRegistryEntry).toHaveBeenCalled()
+        expect(tables.app_connection_agents).toEqual([expect.objectContaining({ agent_id: RECEPTIONIST, connection_id: NEW, allowed_chats: [`${TEST_SENDER}@s.whatsapp.net`], read_only: true })])
+        expect(appConnected()).toMatchObject({ restored_coworkers: 0, restore_failures: 1 })
     })
 
     it('counts a coworker the engine did not give its wake-up back, and still connects', async () => {

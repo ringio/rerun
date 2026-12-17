@@ -1,8 +1,14 @@
 import { z } from 'zod'
-import { RERUN_MODELS, providerSchema, type Provider } from './agent.js'
+import { MAX_BOX_BACKUPS, RERUN_MODELS, boxDefaultModelSchema, providerSchema, type Provider } from './agent.js'
+import { NO_BOX_ROUTES, boxRoutesSchema } from './model-route.js'
 import { OPENCODE_DEFAULT_MODEL, isFreeOpencodeModel, providerModelSchema, type ProviderModel } from './opencode.js'
 import { OPENCODE_SNAPSHOT } from './opencode-snapshot.js'
+import { AGY_DEFAULT_MODEL, agyModelId } from './antigravity.js'
 import { reasoningEffortSchema } from './reasoning-effort.js'
+
+// The API a `custom` endpoint is spoken to in. Azure's reasoning models refuse tools over chat
+// completions and take them over Responses.
+const customWireSchema = z.enum(['chat', 'responses'])
 
 // A named credential held by the box rather than by an agent. Agents point at one through
 // `config.connectionId`, so plugging a subscription once is enough for every agent on the box, and
@@ -13,9 +19,10 @@ export const connectionConfigSchema = z.object({
     // The model ids this connection offers. Curation lives here rather than in the browser, so it
     // is shared by everyone on the box and survives a new device.
     models: z.array(z.string()).default([]),
-    // Where the requests go: an OpenRouter-compatible router of the user's own, or the endpoint of a
-    // `custom` connection, which has nowhere else to go. Empty falls back to openrouter.ai, and it has
-    // to be a valid member of the type since a PATCH cannot clear a field by sending `undefined`.
+    // Where the requests go: an OpenRouter-compatible router of the user's own, a regional OpenAI
+    // endpoint (`OPENAI_EU_BASE_URL`), or the endpoint of a `custom` connection, which has nowhere else
+    // to go. Empty falls back to the provider's own host, and it has to be a valid member of the type
+    // since a PATCH cannot clear a field by sending `undefined`.
     baseUrl: z.url().or(z.literal('')).optional(),
     // Model ids beyond the UI's curated catalog, typed by hand on an OpenRouter or custom connection.
     extraModels: z.array(z.string()).default([]),
@@ -23,6 +30,8 @@ export const connectionConfigSchema = z.object({
     // endpoint's own listing gives none for; null is how a PATCH clears it.
     contextWindow: z.number().int().positive().nullable().optional(),
     vision: z.boolean().optional(),
+    // Absent is `chat`, what every endpoint was spoken to in before the choice existed.
+    wire: customWireSchema.optional(),
     createdAt: z.string(),
 })
 export type ConnectionConfig = z.infer<typeof connectionConfigSchema>
@@ -30,6 +39,10 @@ export type ConnectionConfig = z.infer<typeof connectionConfigSchema>
 // The id of the keyless connection every box carries: requests are proxied by the hub, which holds
 // the shared key. It has a config.json like any other but no `.env`, and cannot be deleted.
 export const RERUN_CONNECTION_ID = 'rerun'
+
+// A model of the Rerun connection carries the brand: "Rerun Smart", never "Smart on Rerun", and the
+// model already named after the brand stays as it is.
+export const rerunModelLabel = (connectionLabel: string, modelLabel: string) => (modelLabel === connectionLabel ? modelLabel : `${connectionLabel} ${modelLabel}`)
 
 // One metered window of a subscription: the rolling session, the week, a per-model weekly cap, or the
 // month (OpenCode Go).
@@ -41,6 +54,36 @@ export const planLimitWindowSchema = z.object({
     resetsAt: z.string().nullable(),
 })
 export type PlanLimitWindow = z.infer<typeof planLimitWindowSchema>
+
+type MeteredWindow = { kind?: PlanLimitWindow['kind']; usedPercent: number }
+
+// The window that runs out first is the one a single gauge has to show.
+export function tightestPlanWindow<W extends MeteredWindow>(windows: W[]): W | null {
+    return windows.reduce<W | null>((tightest, window) => (!tightest || window.usedPercent > tightest.usedPercent ? window : tightest), null)
+}
+
+// What the model chip draws around its logo, on the web and in the app: the session inside, and outside
+// the longer window that runs out first. A plan with a single window, or whose kinds are not named, fills
+// one ring on its own. `windows` are the windows the rings stand for.
+export type PlanRings<W> = { inner: number; outer: number | null; windows: W[] }
+
+export function planRings<W extends MeteredWindow>(windows: W[]): PlanRings<W> | null {
+    const session = windows.find(window => window.kind === 'session')
+    const longest = tightestPlanWindow(windows.filter(window => window.kind !== 'session'))
+    const inner = session ?? longest
+    if (!inner) return null
+    const outer = session ? longest : null
+    return { inner: inner.usedPercent, outer: outer?.usedPercent ?? null, windows: outer ? [inner, outer] : [inner] }
+}
+
+// The colour of a usage gauge, on the web and in the app: the brand, a warning from 75 %, an alarm from 90 %.
+export type PlanLimitTone = 'brand' | 'warning' | 'destructive'
+
+export function planLimitTone(usedPercent: number): PlanLimitTone {
+    if (usedPercent >= 90) return 'destructive'
+    if (usedPercent >= 75) return 'warning'
+    return 'brand'
+}
 
 // Where a subscription stands against its plan, as last reported by its own CLI. Named "limits"
 // because "usage" on a connection already means what points at it.
@@ -55,7 +98,8 @@ export type PlanLimits = z.infer<typeof planLimitsSchema>
 // never heard of a new model, a free plan is not offered a paid one, and `outdated` tells the two
 // apart (the binary is not the one this engine release pins). Claude Code only names its own picker,
 // a model it leaves out still runs, so its reading is kept for diagnosis and refuses nothing. Grok
-// has no binary: its list is the account's, read off the subscription's own endpoint.
+// has no binary: its list is the account's, read off the subscription's own endpoint. Antigravity
+// answers for the account in the session it opens (`configOptions.model` of `session/new`).
 export const cliModelsSchema = z.object({
     models: z.array(z.string()),
     version: z.string().nullable(),
@@ -67,7 +111,7 @@ export type CliModels = z.infer<typeof cliModelsSchema>
 // The 1M-context variants of a Claude model run on the same binary entry as the model itself.
 const cliModelKey = (id: string): string => id.replace(/\[1m\]$/, '')
 
-const ACCOUNT_LISTED_PROVIDERS: ReadonlySet<Provider> = new Set(['codex', 'grok'])
+const ACCOUNT_LISTED_PROVIDERS: ReadonlySet<Provider> = new Set(['codex', 'grok', 'antigravity'])
 
 // Without a reading nothing is refused: a probe that failed must never lock models that work.
 export function cliServesModel(provider: Provider, cliModels: CliModels | null | undefined, id: string): boolean {
@@ -87,6 +131,16 @@ export function opencodeServesModel(provider: Provider, providerModels: Provider
 export const discoveredModelSchema = z.object({ id: z.string(), contextWindow: z.number().nullable() })
 export type DiscoveredModel = z.infer<typeof discoveredModelSchema>
 
+// One model of an organization's catalogue a workspace may pick on the Rerun connection, as the
+// organization named it. A null label or description is Rerun's own for a tier.
+export const organizationCatalogModelSchema = z.object({ id: z.string(), label: z.string().nullable(), description: z.string().nullable() })
+export type OrganizationCatalogModel = z.infer<typeof organizationCatalogModelSchema>
+
+// The tier Google serves an Antigravity account on, as `session/new` names it (`free-tier` "Antigravity
+// Starter Quota", `g1-pro-tier` "Google AI Pro"…). Read by the engine, never stored with the keys.
+export const accountTierSchema = z.object({ id: z.string(), name: z.string() })
+export type AccountTier = z.infer<typeof accountTierSchema>
+
 export const connectionSummarySchema = connectionConfigSchema.extend({
     id: z.string(),
     // Whether the credential behind it is present. The value itself is never returned.
@@ -104,18 +158,19 @@ export const connectionSummarySchema = connectionConfigSchema.extend({
     // What a `custom` endpoint listed at `GET /models` when the box last asked. Null on every other
     // provider, before the first answer, and on an engine older than it.
     discoveredModels: z.array(discoveredModelSchema).nullable().default(null),
+    // The names of the headers a `custom` endpoint is sent, never their values. Empty on every other
+    // provider, and on an engine older than them.
+    customHeaders: z.array(z.string()).default([]),
+    // The tier of a Google AI plan, read when the engine last opened a session on it. Null on every
+    // other provider, before that first session, and on an engine older than it.
+    accountTier: accountTierSchema.nullable().optional(),
+    // Set by the hub, never the engine, on the Rerun connection of an organization's workspace: the
+    // models it may pick, in the organization's order. A picker lists these and nothing else.
+    organizationCatalog: z.array(organizationCatalogModelSchema).optional(),
 })
 export type ConnectionSummary = z.infer<typeof connectionSummarySchema>
 
-// The pair a box runs when an agent names no model of its own. One record for the whole box rather
-// than a flag on each connection.json: "exactly one of them is true" is an invariant nothing can
-// hold across N independent writes, and the default is a pair anyway.
-export const boxDefaultModelSchema = z.object({ connectionId: z.string(), model: z.string() })
-export type BoxDefaultModel = z.infer<typeof boxDefaultModelSchema>
-
-export const MAX_BOX_BACKUPS = 5
-
-// Where a run goes when the subscription it runs on hits its usage limit, in order. The Rerun credit
+// Where a run goes when the subscription it runs on hits its usage limit or its model fails, in order. The Rerun credit
 // is never one of them: spending it is its own switch, tried only once every listed plan is out.
 export const boxBackupsSchema = z.object({
     backups: z.array(boxDefaultModelSchema).max(MAX_BOX_BACKUPS).default([]),
@@ -129,6 +184,7 @@ export const connectionsListSchema = z.object({
     // Defaulted rather than required: an engine older than box defaults answers a list without it.
     default: boxDefaultModelSchema.nullable().default(null),
     backups: boxBackupsSchema.default(NO_BOX_BACKUPS),
+    routes: boxRoutesSchema.default(NO_BOX_ROUTES),
 })
 export type ConnectionsList = z.infer<typeof connectionsListSchema>
 
@@ -140,6 +196,7 @@ export const createConnectionSchema = z.object({
     extraModels: z.array(z.string()).default([]),
     contextWindow: z.number().int().positive().nullable().optional(),
     vision: z.boolean().optional(),
+    wire: customWireSchema.optional(),
     keys: z.record(z.string(), z.string()).default({}),
 })
 export type CreateConnectionInput = z.infer<typeof createConnectionSchema>
@@ -153,6 +210,7 @@ export const updateConnectionSchema = z.object({
     extraModels: z.array(z.string()).optional(),
     contextWindow: z.number().int().positive().nullable().optional(),
     vision: z.boolean().optional(),
+    wire: customWireSchema.optional(),
 })
 export type UpdateConnectionInput = z.infer<typeof updateConnectionSchema>
 
@@ -177,6 +235,11 @@ export type ConnectionUsage = z.infer<typeof connectionUsageSchema>
 // reports it here, so the UI can say what moved instead of asking the user to repoint it by hand.
 export const deleteConnectionResultSchema = z.object({ deleted: z.string(), released: connectionUsageSchema })
 
+// OpenAI's default host, and the one a project with European data residency is served from: such a
+// project's key is meant for the regional host, which keeps the request inside the region.
+export const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1'
+export const OPENAI_EU_BASE_URL = 'https://eu.api.openai.com/v1'
+
 // The env var name each provider's credential is stored under, and the satellites written
 // alongside it by the OAuth flows. `rerun` has none: it is keyless.
 export const CONNECTION_TOKEN_KEY: Record<z.infer<typeof providerSchema>, string> = {
@@ -191,6 +254,9 @@ export const CONNECTION_TOKEN_KEY: Record<z.infer<typeof providerSchema>, string
     // Optional: a local server (Ollama, LM Studio) takes requests without one.
     custom: 'CUSTOM_API_KEY',
     grok: 'GROK_OAUTH_TOKEN',
+    // The Google refresh token `agy` signed in with. The CLI keeps it in its own file, which the
+    // engine writes back from here when the folder is gone (a restored data-dir, a moved box).
+    antigravity: 'ANTIGRAVITY_OAUTH_REFRESH_TOKEN',
 }
 
 // What is wrong with a value about to be stored as a Claude subscription token, or null when it
@@ -220,6 +286,8 @@ export const CONNECTION_SATELLITE_KEYS: Record<z.infer<typeof providerSchema>, s
     custom: [],
     // `ACCOUNT_ID` is the `sub` of the xAI sign-in, `EXPIRES_AT` the access token's end in ms.
     grok: ['GROK_OAUTH_REFRESH_TOKEN', 'GROK_OAUTH_ID_TOKEN', 'GROK_OAUTH_ACCOUNT_ID', 'GROK_OAUTH_EXPIRES_AT'],
+    // The Google account it signed in as: one account per connection, a second sign-in of it is refused.
+    antigravity: ['ANTIGRAVITY_ACCOUNT_EMAIL'],
 }
 
 // Every env var name that used to live on an agent and now belongs to a connection. What the boot
@@ -255,8 +323,10 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
     ],
     // Claude Code's own picker, id for id. `[1m]` is how the CLI names the 1M-context variant of a
     // model whose default window is smaller; Fable, Opus 5/5.5, Sonnet 5.5 and Haiku 5.5 are 1M
-    // natively and take no suffix.
+    // natively and take no suffix. Sonnet 5.5 leads: on Opus, coworkers and their sub-coworkers spent
+    // a Pro plan's 5-hour limit in minutes (RER-988). Opus stays one pick away.
     claude: [
+        'claude-sonnet-5-5',
         'claude-opus-5-5',
         'claude-fable-5-2',
         'claude-fable-5-1',
@@ -265,16 +335,15 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
         'claude-opus-4-8[1m]',
         'claude-opus-4-7[1m]',
         'claude-opus-4-6[1m]',
-        'claude-sonnet-5-5',
         'claude-sonnet-5[1m]',
         'claude-sonnet-4-6[1m]',
         'claude-sonnet-4-6',
         'claude-haiku-5-5',
         'claude-haiku-4-5',
     ],
-    codex: ['gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
-    openai: ['gpt-6-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini'],
-    google: ['gemini-4-argon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
+    codex: ['gpt-6-sol', 'gpt-6.1-sol', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.3-astra', 'gpt-6-astra', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna'],
+    openai: ['gpt-6-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.3-astra', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini'],
+    google: ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'],
     openrouter: [
         'anthropic/claude-fable-5.2',
         'anthropic/claude-fable-5.1',
@@ -282,6 +351,7 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
         'anthropic/claude-sonnet-5.5',
         'openai/gpt-6.2-astra',
         'openai/gpt-6.2-sol',
+        'openai/gpt-6.3-astra',
         'openai/gpt-6-astra',
         'openai/gpt-6.1-sol',
         'openai/gpt-6-sol',
@@ -307,6 +377,11 @@ export const DEFAULT_CONNECTION_MODELS: Record<z.infer<typeof providerSchema>, s
     // Grok Build's own list for the account (`GET /v1/models`), the fast variant after the model it
     // speeds up: it spends the week's allowance twice as fast.
     grok: ['grok-4.6', 'grok-4.7', 'grok-4.7-build-fast', 'grok-4.5'],
+    // What Antigravity's `session/new` lists on Google AI Pro (16/12/2026), Hydrogen first: the only
+    // model every tier serves. Argon and GPT-OSS come with Ultra. The account's own list decides what
+    // a connection runs (`cliServesModel`). The Orchestrator models drive Antigravity's own sub-agents,
+    // which Rerun closes: they are never offered.
+    antigravity: [AGY_DEFAULT_MODEL, agyModelId('gemini-4-neon'), agyModelId('gemini-4-carbon'), agyModelId('claude-sonnet-5-5'), agyModelId('claude-opus-5-5'), agyModelId('gemini-4-argon'), agyModelId('gpt-oss-120b')],
 }
 
 // How a connection names itself when nobody has yet: the boot migration builds "Claude (Theo)"
@@ -322,6 +397,7 @@ export const PROVIDER_LABELS: Record<z.infer<typeof providerSchema>, string> = {
     opencode: 'OpenCode',
     custom: 'Custom',
     grok: 'Grok',
+    antigravity: 'Gemini',
 }
 
 // The model the app's picker offers for one coworker, grouped and labelled by the hub with the web
@@ -335,7 +411,8 @@ export const pinnedModelSchema = modelChoiceSchema.extend({ effort: reasoningEff
 export type PinnedModel = z.infer<typeof pinnedModelSchema>
 
 // One window of a subscription's usage (or the Rerun credit), named and dated in words by the hub.
-export const planWindowViewSchema = z.object({ name: z.string(), usedPercent: z.number(), reset: z.string().nullable() })
+// `kind` lets the composer's chip ring the session apart from the longer windows; the credit has none.
+export const planWindowViewSchema = z.object({ name: z.string(), usedPercent: z.number(), reset: z.string().nullable(), kind: planLimitWindowSchema.shape.kind.optional() })
 export type PlanWindowView = z.infer<typeof planWindowViewSchema>
 
 export const agentModelsSchema = z.object({
@@ -355,11 +432,57 @@ export const agentModelsSchema = z.object({
     // What it runs today, pin or box default; null on an engine too old to say.
     resolved: modelChoiceSchema.nullable(),
     boxDefault: modelChoiceSchema.nullable(),
+    // Where its runs move, in order, once their subscription is out: its own chain, or the workspace's
+    // it follows; then the Rerun credit when the workspace switched it on. Absent from an older hub.
+    backups: z.object({ own: z.boolean(), chain: z.array(modelChoiceSchema), rerunCredit: z.boolean() }).optional(),
+    // The models the caller pinned at the top of every picker of the workspace, in pinning order. Not
+    // to be confused with `pinned`, the model set on the coworker.
+    pinnedToTop: z.array(modelChoiceSchema).optional(),
+    // Smart routing: `on` when the coworker picks a route per conversation (`pinned` then holds the
+    // model it falls back to), `available` when the workspace has a route ready to pick. Absent from an
+    // older hub.
+    smartRouting: z.object({ on: z.boolean(), available: z.boolean() }).optional(),
 })
 export type AgentModels = z.infer<typeof agentModelsSchema>
 
+// Each member keeps their own pins in a workspace, whatever the connection's provider.
+export const MODEL_PINS_MAX = 20
+
+export const modelPinInputSchema = modelChoiceSchema.extend({ pinned: z.boolean() })
+export type ModelPinInput = z.infer<typeof modelPinInputSchema>
+
+export const modelPinsSchema = z.object({ pins: z.array(modelChoiceSchema) })
+
+export const sameModelChoice = (a: ModelChoice, b: ModelChoice) => a.connectionId === b.connectionId && a.model === b.model
+
+// What the column holds, read leniently: an entry this version cannot read is dropped, a pin repeated
+// is kept once.
+export function normalizeModelPins(raw: unknown): ModelChoice[] {
+    if (!Array.isArray(raw)) return []
+    const pins: ModelChoice[] = []
+    for (const item of raw) {
+        const parsed = modelChoiceSchema.safeParse(item)
+        if (parsed.success && !pins.some(pin => sameModelChoice(pin, parsed.data))) pins.push({ connectionId: parsed.data.connectionId, model: parsed.data.model })
+    }
+    return pins.slice(0, MODEL_PINS_MAX)
+}
+
+// A new pin goes last, so the section reads in the order the models were pinned. Past the limit the
+// list stays as it was.
+export function withModelPin(pins: readonly ModelChoice[], { pinned, ...choice }: ModelPinInput): ModelChoice[] {
+    const others = pins.filter(pin => !sameModelChoice(pin, choice))
+    if (!pinned) return others
+    if (others.length !== pins.length) return [...pins]
+    return pins.length >= MODEL_PINS_MAX ? [...pins] : [...pins, choice]
+}
+
 // A pin, or both null to follow the box again.
 export const setAgentModelSchema = z.union([pinnedModelSchema, z.object({ connectionId: z.null(), model: z.null() })])
+
+// Smart routing on (the coworker keeps the model it falls back to), or off. Picking a model with
+// `setAgentModelSchema` also turns it off.
+export const setAgentSmartRoutingSchema = z.object({ on: z.boolean() })
+export type SetAgentSmartRoutingInput = z.infer<typeof setAgentSmartRoutingSchema>
 export type SetAgentModelInput = z.infer<typeof setAgentModelSchema>
 
 // The AI providers screen of the app, shaped by the hub with the web dialog's own rules (catalog,

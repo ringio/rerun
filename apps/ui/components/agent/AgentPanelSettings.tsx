@@ -1,7 +1,11 @@
 'use client'
 
 import { useErrorText } from '@/hooks/useErrorText'
-import { getAgentDetailAction, updateAgentConfigAction } from '@/app/api/_actions/agent.actions'
+import { activateAgentAction, deactivateAgentAction, getAgentDetailAction, listAgentVariablesAction, updateAgentConfigAction, updateAgentKeysAction } from '@/app/api/_actions/agent.actions'
+import { AgentVariables } from '@/components/agent/AgentVariables'
+import { CoworkerRoutesSection } from '@/components/agent/routes/CoworkerRoutesSection'
+import { CoworkerBackupsSection } from '@/components/agent/backups/CoworkerBackupsSection'
+import type { AgentVariableItem } from '@/lib/services/agent-variables'
 import { PanelDeleteButton, PanelEditorBody, PanelEditorFooter, PanelEditorShell } from '@/components/ui/panel-editor'
 import { AgentAccessRow } from '@/components/agent/AgentAccessRow'
 import { loadMemberInstructionsAction, saveMemberInstructionsAction } from '@/app/api/_actions/member-instructions.actions'
@@ -12,23 +16,27 @@ import { Field } from '@/components/ui/field'
 import { Form, FormControl, FormField, FormItem } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
-import { SkeletonForm } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { Skeleton, SkeletonForm } from '@/components/ui/skeleton'
 import { Segmented } from '@/components/ui/segmented'
 import { MarkdownTextarea } from '@/components/ui/markdown-textarea'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { useCanManageAgent } from '@/hooks/useBoxAccess'
 import { useBoxManageReason } from '@/hooks/useBoxManageReason'
+import { useEntitlements } from '@/hooks/useEntitlements'
 import { MEMBER_INSTRUCTIONS_MAX, VERBOSITY_LEVELS, agentKindPolicy } from '@rerun/contracts'
 import { renameForemanAction } from '@/app/api/_actions/foreman-name.actions'
 import { useForemanStore } from '@/stores/foreman.store'
-import type { IsoAgent } from '@/lib/board/types'
-import type { EngineVerbosity } from '@/lib/engine/types'
+import { canSwitchBackOnReason, type IsoAgent } from '@/lib/board/types'
+import type { EngineAgentDetail, EngineVerbosity } from '@/lib/engine/types'
 import { useBoardStore } from '@/stores/board.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
-import { BellIcon, CheckIcon } from '@/lib/icons'
+import { GlassStatus } from '@rerun/ui/primitives'
+import { BellIcon } from '@/lib/icons'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
 
 type AgentPanelSettingsProps = {
     agent: IsoAgent
@@ -36,8 +44,48 @@ type AgentPanelSettingsProps = {
 
 type ConfigValues = { soul: string; verbosity: EngineVerbosity; instructions: string }
 
-// Le bouton de sauvegarde vit dans le footer sticky, hors du <form> : il le vise par son id.
+// The save button lives in the sticky footer, outside the <form>: it targets it by its id.
 const SETTINGS_FORM_ID = 'agent-settings-form'
+
+// `undefined` while the engine answers, `null` when it cannot: an empty state before the answer would
+// claim the coworker keeps nothing. The answer is kept with the coworker it is about, so another
+// coworker's list never shows under this one while its own loads.
+function AgentVariablesSection({ agentId, disabledReason }: { agentId: string; disabledReason?: string }) {
+    const errorText = useErrorText()
+    const [loaded, setLoaded] = useState<{ agentId: string; variables: AgentVariableItem[] | null } | null>(null)
+    const variables = loaded?.agentId === agentId ? loaded.variables : undefined
+
+    const refresh = useCallback(() => listAgentVariablesAction(agentId).then(result => setLoaded({ agentId, variables: result })), [agentId])
+
+    useEffect(() => {
+        let cancelled = false
+        void listAgentVariablesAction(agentId).then(result => {
+            if (!cancelled) setLoaded({ agentId, variables: result })
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [agentId])
+
+    const apply = async (body: { set?: Record<string, string>; remove?: string[] }) => {
+        const result = await updateAgentKeysAction(agentId, body)
+        if (!result.success) return errorText(result)
+        await refresh()
+        return null
+    }
+
+    if (variables === undefined) {
+        return (
+            <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-11 w-full rounded-md" />
+                <Skeleton className="h-4 w-56" />
+            </div>
+        )
+    }
+    if (variables === null) return null
+    return <AgentVariables variables={variables} disabledReason={disabledReason} onReplace={(name, value) => apply({ set: { [name]: value } })} onRemove={name => apply({ remove: [name] })} />
+}
 
 export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
     const boxManageReason = useBoxManageReason(agent.id)
@@ -50,12 +98,15 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
     const canManage = useCanManageAgent(agent.id)
     const manageReason = canManage ? undefined : boxManageReason
     const policy = agentKindPolicy(agent.kind ?? 'coworker')
+    // Switched back on, its configuration becomes readable again: the form is read anew.
+    const switchedOff = Boolean(agent.disabledAt)
     const [name, setName] = useState(agent.name)
     const [loading, setLoading] = useState(true)
     const [saved, setSaved] = useState(false)
     const [error, setError] = useState<string | null>(null)
     // The person's own instructions to the Chief of Staff, shown once its machine has read them.
     const [ownInstructions, setOwnInstructions] = useState(false)
+    const [detail, setDetail] = useState<EngineAgentDetail | null>(null)
 
     const form = useForm<ConfigValues>({ defaultValues: { soul: '', verbosity: 'normal', instructions: '' } })
     const {
@@ -87,25 +138,40 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
         renameAgent(agent.id, trimmed)
     }, [name, agent.id, agent.name, agent.kind, renameAgent, errorText])
 
+    const showConfig = useEffectEvent((detail: Awaited<ReturnType<typeof getAgentDetailAction>>, instructions: Awaited<ReturnType<typeof loadMemberInstructionsAction>> | null) => {
+        if (!detail) {
+            setError(t('unreachable'))
+            return
+        }
+        setOwnInstructions(instructions !== null)
+        setDetail(detail)
+        form.reset({
+            soul: detail.soul,
+            verbosity: detail.config.verbosity,
+            instructions: instructions?.instructions ?? '',
+        })
+    })
+    const showUnreachable = useEffectEvent(() => setError(t('unreachable')))
+
+    // What a coworker read before the panel moved to another one never lands in this form: saved, it
+    // would write the first one's soul onto the second.
     useEffect(() => {
+        let current = true
         setLoading(true)
         Promise.all([getAgentDetailAction(agent.id), agent.kind === 'foreman' ? loadMemberInstructionsAction() : null])
             .then(([detail, instructions]) => {
-                if (!detail) {
-                    setError(t('unreachable'))
-                    return
-                }
-                setOwnInstructions(instructions !== null)
-                form.reset({
-                    soul: detail.soul,
-                    verbosity: detail.config.verbosity,
-                    instructions: instructions?.instructions ?? '',
-                })
+                if (current) showConfig(detail, instructions)
             })
-            .catch(() => setError(t('unreachable')))
-            .finally(() => setLoading(false))
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [agent.id])
+            .catch(() => {
+                if (current) showUnreachable()
+            })
+            .finally(() => {
+                if (current) setLoading(false)
+            })
+        return () => {
+            current = false
+        }
+    }, [agent.id, agent.kind, switchedOff])
 
     const handleSave = form.handleSubmit(async ({ soul, verbosity, instructions }) => {
         setError(null)
@@ -161,8 +227,11 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
                     />
                 </TooltipDisabledReason>
 
-                {/* Un agent éteint ne répond plus : son détail engine est inatteignable par construction,
-                    pas par panne. Seuls le renommage et la suppression restent utiles ici. */}
+                {policy.onBoard && canSwitchBackOnReason(agent.disabledReason) && <AgentActiveRow agent={agent} manageReason={manageReason} />}
+
+                {/* A switched-off agent no longer answers: its engine detail is unreachable by
+                    construction, not by failure. Only the switch, renaming and deletion remain
+                    useful here. */}
                 {agent.disabledAt ? <p className="text-xs text-muted-foreground">{t('inactive')}</p> : error && <p className="text-xs text-destructive">{error}</p>}
 
                 <Separator />
@@ -217,6 +286,12 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
                     </form>
                 </Form>
 
+                {!agent.disabledAt && detail && <CoworkerRoutesSection key={`routes-${agent.id}`} agentId={agent.id} detail={detail} manageReason={manageReason} />}
+
+                {!agent.disabledAt && detail && <CoworkerBackupsSection key={agent.id} agentId={agent.id} detail={detail} manageReason={manageReason} />}
+
+                {!agent.disabledAt && <AgentVariablesSection agentId={agent.id} disabledReason={manageReason} />}
+
                 {policy.shareable && <SharedLinksSection agentId={agent.id} />}
 
                 {policy.reach === 'box' && <AgentAccessRow agent={agent} />}
@@ -240,7 +315,7 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
                     <Button type="submit" form={SETTINGS_FORM_ID} size="sm" className="flex-1" loading={isSubmitting} disabled={!canSave}>
                         {saved ? (
                             <>
-                                <CheckIcon className="size-3.5 me-1.5 text-success" /> {t('saved')}
+                                <GlassStatus animated className="me-1.5 [--brand-text:var(--primary-foreground)]" /> {t('saved')}
                             </>
                         ) : (
                             t('save')
@@ -249,5 +324,39 @@ export function AgentPanelSettings({ agent }: AgentPanelSettingsProps) {
                 </TooltipDisabledReason>
             </PanelEditorFooter>
         </PanelEditorShell>
+    )
+}
+
+// On or off by hand. Switching back on needs a free slot, the same rule as the overlay of a coworker
+// the plan switched off.
+function AgentActiveRow({ agent, manageReason }: { agent: IsoAgent; manageReason: string | undefined }) {
+    const t = useTranslations('agent.agentPanelSettings.active')
+    const errorText = useErrorText()
+    const { noFreeAgentSlot } = useEntitlements()
+    const localActivateAgent = useBoardStore(s => s._localActivateAgent)
+    const localDeactivateAgent = useBoardStore(s => s._localDeactivateAgent)
+    const [busy, setBusy] = useState(false)
+    const on = !agent.disabledAt
+    const reason = manageReason ?? (!on && noFreeAgentSlot ? t('noFreeSlot') : undefined)
+
+    const toggle = async (next: boolean) => {
+        setBusy(true)
+        const res = next ? await activateAgentAction(agent.id) : await deactivateAgentAction(agent.id)
+        setBusy(false)
+        if (!res.ok) {
+            toast.error(next ? t('switchOnFailed') : t('switchOffFailed'), { description: errorText(res) })
+            return
+        }
+        if (next) localActivateAgent(agent.id)
+        else localDeactivateAgent(agent.id)
+        toast.success(next ? t('switchedOn', { name: agent.name }) : t('switchedOff', { name: agent.name }))
+    }
+
+    return (
+        <Field orientation="row" label={on ? t('onLabel') : t('offLabel')} helperText={on ? t('onHelper') : t('offHelper')} htmlFor={`agent-active-${agent.id}`}>
+            <TooltipDisabledReason reason={reason}>
+                <Switch id={`agent-active-${agent.id}`} checked={on} disabled={busy || Boolean(reason)} onCheckedChange={next => void toggle(next)} className="shrink-0" />
+            </TooltipDisabledReason>
+        </Field>
     )
 }

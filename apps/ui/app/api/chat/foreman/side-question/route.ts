@@ -1,5 +1,3 @@
-import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
-import { isPhoneStepPending } from '@rerun/cloud/phone.server'
 import { FOREMAN_AGENT_ID, hubForemanSideQuestionRequestSchema, SIDE_QUESTION_ERRORS } from '@rerun/contracts'
 
 import { actorFromContext } from '@/app/api/_auth/access'
@@ -8,6 +6,7 @@ import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { NoEngineError } from '@/app/api/_services/workspace-engine.service'
 import { answerOnTheSide, sideQuestionError } from '@/lib/chat/side-question.server'
 import { engineSessionOf } from '@/lib/foreman/conversation'
+import { chiefOfStaffRefusal, workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
 import { turnRulesFor } from '@/lib/workspace/features.server'
 
 // A quick question to the caller's Chief of Staff beside one of their conversations with it (`/btw`).
@@ -19,7 +18,7 @@ export async function POST(request: Request) {
         return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
     if (ctx.authUser.is_anonymous) return Response.json({ error: 'Unauthorized' }, { status: 401 })
-    if (await isPhoneStepPending(ctx.supabase, ctx.userId)) return Response.json({ error: PHONE_REQUIRED_MESSAGE }, { status: 403 })
+    if (!(await workspaceHasChiefOfStaff(ctx.workspace.id))) return chiefOfStaffRefusal()
 
     const parsed = hubForemanSideQuestionRequestSchema.safeParse(await request.json().catch(() => null))
     if (!parsed.success) return Response.json({ error: 'Invalid request body' }, { status: 400 })

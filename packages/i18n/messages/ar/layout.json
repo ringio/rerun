@@ -1,9 +1,6 @@
 {
     "loading": "جارٍ التحميل...",
-    "theme": "المظهر",
-    "language": "اللغة",
     "signIn": "تسجيل الدخول",
-    "purchaseCancelled": "تم إلغاء الشراء",
     "help": {
         "label": "المساعدة",
         "contactSupport": "تواصل مع الدعم"
@@ -16,7 +13,9 @@
         "shortcuts": "الاختصارات",
         "installApp": "تثبيت التطبيق",
         "desktopApp": "احصل على تطبيق سطح المكتب",
-        "hireExpert": "استعن بخبير"
+        "hireExpert": "استعن بخبير",
+        "mobileApp": "احصل على تطبيق الجوال",
+        "academy": "أكاديمية {brand}"
     },
     "power": {
         "menuItem": "إعادة تشغيل الجهاز",
@@ -47,30 +46,15 @@
         "resize": "تغيير حجم اللوحة"
     },
     "paused": {
-        "title": "مساحة العمل متوقفة مؤقتًا.",
         "paymentFailed": "فشل الدفع، وتوقفت مساحة العمل مؤقتًا.",
-        "saved": "زملاؤك وبياناتهم محفوظة.",
         "savedUntil": "زملاؤك وبياناتهم محفوظة حتى {date}.",
         "updatePayment": "تحديث وسيلة الدفع",
-        "subscribe": "اشترك للاستعادة"
-    },
-    "sandboxArchived": {
-        "title": "أُرشفت بيئة الاختبار بعد 30 يومًا دون استخدام.",
-        "requested": "تم طلب إعادة التفعيل.",
-        "declined": "رُفض طلب إعادة التفعيل.",
-        "declinedHint": "تواصل معنا إن كنت تعتقد أن هذا خطأ.",
-        "savedUntil": "زملاؤك وبياناتهم محفوظة حتى {date}.",
-        "expired": "انتهت صلاحية بياناتها المحفوظة، وستبدأ إعادة التفعيل من بيئة اختبار فارغة.",
-        "requestedReason": "نراجع طلبك",
-        "request": "طلب إعادة التفعيل"
+        "pausedUntil": "متوقف مؤقتًا حتى {date}. يُحتفظ بزملائك وملفاتهم، ولا يُخصم أي مبلغ حتى ذلك الحين."
     },
     "restoring": {
-        "title": "جارٍ استعادة مساحة العمل…",
-        "waitingApproved": "تمت الموافقة على إعادة التفعيل، وأنت الأول في الدور.",
         "waitingPaid": "تم استلام الدفع، وأنت الأول في الدور.",
         "waitingHint": "ستعود من تلقاء نفسها خلال دقائق.",
         "failed": "تحتاج الاستعادة إلى فحص من جهتنا.",
-        "failedApproved": "تلقينا تنبيهًا ونعيد بيئة الاختبار يدويًا.",
         "failedPaid": "تم استلام الدفع. تلقينا تنبيهًا ونعيد مساحة العمل يدويًا.",
         "steps": {
             "machine": "تم تخصيص جهاز",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "مساحة العمل",
+        "rename": "إعادة تسمية مساحة العمل",
         "summary": {
-            "sandbox": "بيئة اختبار الخبير",
             "seats": "{count, plural, zero {لا مقاعد} one {مقعد واحد} two {مقعدان} few {# مقاعد} many {# مقعدًا} other {# مقعد}}",
             "unlimitedSeats": "مقاعد غير محدودة",
             "limits": "{agents} زملاء · {seats}",
@@ -95,11 +79,11 @@
             "settings": "وحده المسؤول يمكنه تغيير إعدادات مساحة العمل",
             "servers": "وحده المسؤول يمكنه إدارة الخوادم",
             "billing": "وحده المسؤول يمكنه إدارة الفوترة",
-            "auditLog": "وحده المسؤول يمكنه قراءة سجل التدقيق",
-            "webhooks": "لا يمكن إدارة خطافات الويب إلا لمشرف"
+            "auditLog": "وحده المسؤول يمكنه قراءة سجل التدقيق"
         },
         "needsPlan": "متاح بمجرد بدء تجربتك المجانية",
         "apiKeys": "مفاتيح API و MCP",
+        "webhooks": "خطافات الويب",
         "settings": "الإعدادات",
         "members": "الأعضاء",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "تم تسجيل الخروج من أحد تطبيقات Vault",
         "computers": "أجهزة الكمبيوتر",
-        "usage": "الاستخدام",
-        "auditLog": "سجل التدقيق",
         "servers": "الخوادم",
-        "billing": "الفوترة",
         "inviteFriends": "ادعُ أصدقاءك",
         "freeMonth": "شهر مجاني",
         "newWorkspace": "مساحة عمل جديدة",
-        "templates": "القوالب",
-        "myTemplates": "قوالبي",
-        "newTemplate": "قالب جديد",
-        "expert": "خبير",
-        "sandbox": "بيئة الاختبار",
-        "preparingSandbox": "جارٍ تجهيز بيئة الاختبار…",
-        "publicProfile": "الملف العام",
         "admin": "الإدارة",
         "adminPanel": "لوحة الإدارة",
-        "notifications": "الإشعارات",
         "account": "الحساب",
-        "signOut": "تسجيل الخروج",
-        "webhooks": "خطافات الويب"
+        "signOut": "تسجيل الخروج"
     },
     "update": {
         "reload": "إعادة التحميل",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "مركز التحكم",
         "description": "{named, select, yes {انتقل إلى وكيل أو إعداد أو محادثة، أو اسأل {name}.} other {انتقل إلى وكيل أو إعداد أو محادثة، أو اسأل الـ Chief of Staff.}}",
+        "descriptionWithoutAssistant": "انتقل إلى زميل أو إعداد أو محادثة.",
         "back": "رجوع",
         "askRerun": "{named, select, yes {اسأل {name}} other {اسأل الـ Chief of Staff}}",
         "quotedQuery": "«{query}»",
@@ -214,13 +187,13 @@
             "billing": "الفوترة",
             "ai_providers": "مزوّدو الذكاء الاصطناعي",
             "api_keys": "مفاتيح API و MCP",
+            "webhooks": "خطافات الويب",
             "company_brain": "Brain الشركة",
             "shared_files": "الملفات المشتركة",
             "account": "الحساب",
             "notifications": "الإشعارات",
             "shortcuts": "اختصارات لوحة المفاتيح",
-            "whats_new": "ما الجديد",
-            "webhooks": "خطافات الويب"
+            "whats_new": "ما الجديد"
         },
         "sources": {
             "all": "الكل",
@@ -264,6 +237,7 @@
         },
         "addStorage": "إضافة {gb} غيغابايت · {price}/شهريًا",
         "dismiss": "إخفاء تنبيه القرص",
+        "seeWhat": "عرض ما يملؤه",
         "cleaned": "أفرغ الجهاز بالفعل {size} غيغابايت من الذاكرة المؤقتة بنفسه."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "جهاز أكبر",
         "noUpgrade": "اطلب جهازًا أكبر من أحد مسؤولي مساحة العمل."
+    },
+    "machineRecap": {
+        "summary": "<strong>الجهاز مُثقل لمدة {duration}</strong><extra> خلال آخر 24 ساعة{count, plural, =0 {} zero {} one { · فشلت مهمة واحدة} two { · فشلت مهمتان} few { · فشلت # مهام} many { · فشلت # مهمة} other { · فشلت # مهمة}}</extra>",
+        "action": "انتقل إلى {size}",
+        "dismiss": "إغلاق"
+    },
+    "mobileApp": {
+        "title": "احصل على تطبيق الجوال",
+        "description": "زملاؤك، على هاتفك",
+        "scan": "امسحه بكاميرا هاتفك",
+        "qrLabel": "رمز QR لتنزيل تطبيق الجوال",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "احصل على تطبيق الجوال",
+        "cornerTitle": "تنزيل التطبيق",
+        "scanShort": "امسحه بهاتفك",
+        "action": "احصل على التطبيق",
+        "dismiss": "ليس الآن"
+    },
+    "discordCard": {
+        "title": "انضم إلينا على Discord",
+        "description": "مجتمع {brand}",
+        "join": "انضمام",
+        "dismiss": "ليس الآن"
+    },
+    "academy": {
+        "title": "أكاديمية {brand}",
+        "description": "فيديوهات قصيرة لتستفيد أكثر من زملائك.",
+        "openOnSite": "فتح الأكاديمية",
+        "play": "تشغيل {title}",
+        "meta": "{topic} · {duration}",
+        "next": "التالي",
+        "readGuide": "قراءة الدليل",
+        "empty": "لا توجد فيديوهات بعد.",
+        "loadFailed": "تعذّر تحميل الأكاديمية."
+    },
+    "settings": {
+        "title": "الإعدادات",
+        "description": "مساحة عملك وحسابك في مكان واحد.",
+        "scopes": {
+            "workspace": "مساحة العمل",
+            "account": "حسابي"
+        },
+        "entries": {
+            "general": {
+                "label": "عام",
+                "description": "الاسم والشعار واللغة والمنطقة الزمنية."
+            },
+            "members": {
+                "label": "الأعضاء",
+                "description": "من في مساحة العمل ودور كل منهم."
+            },
+            "billing": {
+                "label": "الفوترة",
+                "description": "الخطة والرصيد والفواتير."
+            },
+            "usage": {
+                "label": "الاستخدام",
+                "description": "ما أنفقه الزملاء يومًا بيوم."
+            },
+            "storage": {
+                "label": "التخزين",
+                "description": "ما يشغل قرص الجهاز."
+            },
+            "developers": {
+                "label": "API و MCP",
+                "description": "مفاتيح API وMCP وخطافات الويب."
+            },
+            "apiKeys": {
+                "label": "مفاتيح API",
+                "title": "مفاتيح API و MCP",
+                "description": "المفاتيح وخادم MCP لأدواتك."
+            },
+            "webhooks": {
+                "label": "خطافات الويب",
+                "title": "خطافات الويب",
+                "description": "أحداث تُرسل إلى نقاط النهاية الخاصة بك."
+            },
+            "auditLog": {
+                "label": "سجل التدقيق",
+                "description": "من غيّر ماذا ومتى."
+            },
+            "profile": {
+                "label": "الملف الشخصي",
+                "description": "صورتك واسمك وطريقة تسجيل دخولك."
+            },
+            "security": {
+                "label": "الأمان",
+                "description": "التحقق بخطوتين ومفاتيح المرور والجلسات."
+            },
+            "emails": {
+                "label": "البريد الإلكتروني",
+                "description": "اختر رسائل الحساب التي تتلقاها."
+            },
+            "notifications": {
+                "label": "الإشعارات",
+                "description": "ما يصلك وأين."
+            },
+            "coworkerNotifications": {
+                "label": "الزملاء",
+                "title": "إشعارات الزملاء",
+                "description": "ما يستحق مقاطعتك من أجله. يُحفظ تلقائيًا."
+            },
+            "alerts": {
+                "label": "التنبيهات",
+                "title": "تنبيهات التشغيل",
+                "description": "اعرف متى تفشل عمليات التشغيل أو تتراكم الموافقات."
+            },
+            "preferences": {
+                "label": "التفضيلات",
+                "description": "اللغة والمظهر وحجم النص."
+            }
+        },
+        "signOut": "تسجيل الخروج",
+        "dangerZone": "منطقة الخطر",
+        "sections": {
+            "signIn": "تسجيل الدخول",
+            "display": "العرض",
+            "desktop": "تطبيق سطح المكتب"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "النسخ الاحتياطي الليلي قيد التنفيذ",
+            "description": "ينام زملاؤك أثناء حفظ بياناتهم."
+        },
+        "updating": {
+            "title": "جارٍ تحديث جهازك",
+            "description": "يحصل زملاؤك على أحدث إصدار من المحرك."
+        },
+        "restarting": {
+            "title": "جارٍ إعادة تشغيل جهازك",
+            "description": "سيستيقظ زملاؤك بعد قليل."
+        },
+        "archived": {
+            "title": "جهازك مؤرشف",
+            "description": "زملاؤك وبياناتهم في أمان. أعد تنشيطه لإيقاظهم."
+        },
+        "restoring": {
+            "title": "جارٍ إعادة تنشيط جهازك",
+            "description": "تعود بياناتك، ثم يستيقظ زملاؤك."
+        },
+        "back": {
+            "title": "عاد جهازك",
+            "description": "زملاؤك مستيقظون من جديد."
+        },
+        "eta": "سيعود خلال نحو {minutes, plural, zero {# دقيقة} one {دقيقة واحدة} two {دقيقتين} few {# دقائق} many {# دقيقة} other {# دقيقة}}",
+        "etaSoon": "سيعود بعد قليل",
+        "etaUnknown": "سيعود خلال دقائق",
+        "reactivate": "إعادة التنشيط",
+        "tile": {
+            "backup": "نائم أثناء النسخ الاحتياطي",
+            "updating": "نائم أثناء التحديث",
+            "restarting": "يستيقظ بعد إعادة التشغيل",
+            "archived": "مؤرشف مع الجهاز",
+            "restoring": "يستيقظ"
+        },
+        "modelWaiting": "في انتظار الجهاز",
+        "composer": "يمكنك إرسال رسالتك عند عودة الجهاز."
     }
 }

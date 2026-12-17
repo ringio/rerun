@@ -1,7 +1,8 @@
-import { mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { logger } from '../../lib/logger.js'
 import { CLEAN_COOLDOWN_MS, cleanRegenerableCaches, type CleanRunner, diskKeeper, ensureReserve, isDiskFullError, mentionsDiskFull, releaseReserve, RESERVE_BYTES, reservePath } from './disk.js'
 
 const GIB = 1024 ** 3
@@ -62,7 +63,23 @@ describe('the reserve', () => {
         expect(await ensureReserve(path, fallocate)).toBe(false)
         expect(fallocate).toHaveBeenCalledOnce()
         expect(releaseReserve(path)).toBe(true)
+        expect(statSync(path).size).toBe(0)
         expect(releaseReserve(path)).toBe(false)
+    })
+
+    // RER-979: the reserve sits in a folder that belongs to root, where the engine can empty its own
+    // file but not remove it.
+    it.skipIf(process.platform === 'win32')('is given back without removing the file, in a folder the engine cannot write', async () => {
+        const root = dir()
+        const path = resolve(root, 'reserve')
+        writeFileSync(path, 'x'.repeat(1024))
+        chmodSync(root, 0o555)
+        try {
+            expect(releaseReserve(path)).toBe(true)
+            expect(statSync(path).size).toBe(0)
+        } finally {
+            chmodSync(root, 0o755)
+        }
     })
 })
 
@@ -79,6 +96,19 @@ describe('cleanRegenerableCaches', () => {
         expect(full.removed).not.toContain('/home/rerun/.cache/huggingface')
         expect(full.removed.every(path => !path.includes('/rerun/agents'))).toBe(true)
     })
+
+    it('logs an apt clean that fails, with its error, and still measures what the rest freed', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never)
+        const refused = new Error('dpkg lock held')
+        const { fake } = runner()
+        fake.aptClean = async () => {
+            throw refused
+        }
+
+        await expect(cleanRegenerableCaches('tight', fake, '/home/rerun')).resolves.toBe(0)
+        expect(warn).toHaveBeenCalledWith({ err: refused }, 'apt cache not cleaned')
+        warn.mockRestore()
+    })
 })
 
 describe('diskKeeper', () => {
@@ -91,7 +121,7 @@ describe('diskKeeper', () => {
         const keeper = diskKeeper({ reserve, runner: fake, roomForReserve: 3 * GIB })
         keeper.onSample('full', 100 * MIB)
         await flush()
-        expect(() => statSync(reserve)).toThrow()
+        expect(statSync(reserve).size).toBe(0)
         expect(removed).toContain(resolve(process.env.HOME ?? '', '.cache/huggingface/hub'))
         expect(keeper.cleanedMb()).toBe(1024)
     })

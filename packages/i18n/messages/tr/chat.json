@@ -14,6 +14,7 @@
         "copy": "Kopyala",
         "copyLink": "Bağlantıyı kopyala",
         "link": "Bağlantı",
+        "fork": "Dallandır",
         "delete": "Sil",
         "editHint": "Bu mesajdan sonraki yanıtlar değiştirilir.",
         "cancel": "İptal",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "Veritabanına göz atmak için bu coworker'ı panodan açın."
     },
+    "tableLinks": {
+        "action": "{action, select, created {Tablo oluşturuldu} updated {Tablo güncellendi} other {Tablo okundu}}",
+        "openTable": "{table} tablosunu aç"
+    },
     "conversation": {
         "emptyTitle": "Henüz mesaj yok",
         "emptyDescription": "Mesajları burada görmek için bir konuşma başlatın",
@@ -147,11 +152,6 @@
         "showLess": "Daha az göster",
         "showMore": "Daha fazla göster",
         "openFile": "{path} dosyasını aç",
-        "branch": {
-            "previous": "Önceki dal",
-            "next": "Sonraki dal",
-            "page": "{current} / {total}"
-        },
         "goodResponse": "İyi yanıt",
         "badResponse": "Kötü yanıt",
         "regenerate": "Yeniden oluştur",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, one {Önceki # mesaj özetlendi} other {Önceki # mesaj özetlendi}}",
         "recovered": "~{tokens} token geri kazanıldı"
     },
+    "routeDivider": {
+        "label": "Akıllı yönlendirme",
+        "otherwise": "Diğer her şey",
+        "modelOn": "{connection} üzerinde {model}",
+        "why": "Neden",
+        "whyTitle": "Neden {route}",
+        "boundary": {
+            "first-message": "Akıllı yönlendirme bu sohbetin ilk mesajını okudu.",
+            "compaction": "Akıllı yönlendirme, bu sohbet özetlendikten sonra mesajı yeniden okudu.",
+            "idle": "Akıllı yönlendirme, önbelleğin bir sohbeti tuttuğu süreden uzun bir aradan sonra mesajı yeniden okudu."
+        },
+        "matched": "Eşleşen rota:",
+        "matchedSure": "Eşleşen rota, %{percent} emin:",
+        "unsure": "Hiçbir rota net bir eşleşme değildi, bu yüzden bu sohbet yedek model olan {model} ile çalışıyor.",
+        "unavailable": "Akıllı yönlendirme zamanında yanıt vermedi, bu yüzden bu sohbet yedek model olan {model} ile çalışıyor.",
+        "stays": "Önbelleği çalışmaya devam etsin diye bu sohbet bir sonraki araya veya özete kadar {model} ile kalır."
+    },
     "providerSwitch": {
         "limit": "{plan} sınırına ulaşıldı · {model}",
         "limitUntil": "{plan} sınırına ulaşıldı · {time} saatine kadar {model}",
         "limitUntilDate": "{plan} sınırına ulaşıldı · {date}, {time} saatine kadar {model}",
-        "back": "{plan} sıfırlandı. Yine {model} kullanılıyor."
+        "back": "{plan} sıfırlandı. Yine {model} kullanılıyor.",
+        "failed": "{plan} kullanılamıyor · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "{time} saatinde devam eder",
+        "resumesOn": "{date}, {time} tarihinde devam eder",
+        "resuming": "şimdi devam ediyor",
+        "switch": "Modeli değiştir"
     },
     "scheduledRun": {
         "label": "Zamanlanmış çalıştırma",
@@ -346,6 +370,25 @@
         "promptTitle": "Prompt: {name}",
         "payloadTitle": "İçerik: {name}"
     },
+    "triggerOrigin": {
+        "active": "Etkin",
+        "paused": "Duraklatıldı",
+        "url": "URL",
+        "copyUrl": "URL'yi kopyala",
+        "calls": "Çağrılar",
+        "callsValue": "{count, plural, one {# çağrı} other {# çağrı}}, sonuncusu {when}",
+        "callsNever": "Hiç çağrılmadı",
+        "when": "Ne zaman",
+        "lastRun": "Son çalıştırma",
+        "lastRunNever": "Hiç çalıştırılmadı",
+        "instruction": "Talimat",
+        "openInTriggers": "Tetikleyiciler'de aç",
+        "openInScheduled": "Zamanlanmış'ta aç",
+        "webhookDeleted": "Bu webhook artık yok",
+        "routineDeleted": "Bu rutin artık yok",
+        "webhookDeletedDescription": "Bu çalıştırmadan sonra silindi.",
+        "routineDeletedDescription": "Bu çalıştırmadan sonra silindi."
+    },
     "question": {
         "tooManyFiles": "En fazla {max} dosya ekleyebilirsiniz. Eklenmeyen: {rejected}.",
         "uploadsFailed": "{count, plural, one {# ek yüklenemedi. Yanıtlamadan önce yeniden deneyin veya kaldırın.} other {# ek yüklenemedi. Yanıtlamadan önce yeniden deneyin veya kaldırın.}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "Çalıştırmaya devam edin",
             "cta": "Devam et",
-            "description": "Coworker'ın kesildiği yerden devam eder."
+            "description": "Çalıştırmanın kesildiği yerden devam eder."
         },
         "retry": {
             "title": "Tekrar deneyin",
@@ -476,14 +519,14 @@
             "cta": "Devam ettir"
         },
         "preTrial": {
-            "body": "Yeni hesapla gelen kredinin tamamını kullandınız: {credits}. Gerisi abonelikle açılır.",
+            "body": "Yeni hesapla gelen kredinin tamamını kullandınız: {credits, plural, one {# kredi} other {# kredi}}. Gerisi abonelikle açılır.",
             "actionDescription": "Coworker'larınız çalışmaya devam eder, istediğiniz zaman iptal edin."
         },
         "subscribe": {
             "title": "Hemen abone olun",
             "cta": "Abone ol",
-            "descriptionTrial": "Denemeniz bugün sona erer. Her ay dahil: {credits}.",
-            "description": "Her ay dahil: {credits}."
+            "descriptionTrial": "Denemeniz bugün sona erer. Her ay dahil: {credits, plural, one {# kredi} other {# kredi}}.",
+            "description": "Her ay dahil: {credits, plural, one {# kredi} other {# kredi}}."
         },
         "topUp": {
             "title": "{brand} kredilerinizi yükleyin",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "Bu çalışma alanının henüz {brand} kredisi yok.",
-            "trial": "Ücretsiz denemenizin kredisini tamamen kullandınız: {credits}.",
+            "trial": "Ücretsiz denemenizin kredisini tamamen kullandınız: {credits, plural, one {# kredi} other {# kredi}}.",
             "period": "Bu dönemin {brand} kredilerini tamamen kullandınız."
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, one {{names} eklenemeyecek kadar büyük.} =2 {{names} eklenemeyecek kadar büyük.} other {{names} ve {more} dosya daha eklenemeyecek kadar büyük.}}",
-        "addFiles": "Fotoğraf veya dosya ekle",
-        "takeScreenshot": "Ekran görüntüsü al",
         "noMatchingFiles": "Kabul edilen türlere uyan dosya yok.",
         "tooManyFiles": "En fazla {max} dosya ekleyebilirsiniz. Eklenmeyen: {rejected}.",
         "uploadFiles": "Dosya yükle",
@@ -649,7 +690,17 @@
         "inFolder": "Klasör: {folder}",
         "titleWindow": "{coworker, select, none {<computer></computer> üzerinde {app} kullan} other {{coworker}, <computer></computer> üzerinde {app} kullanmak istiyor}}",
         "onlyThisWindow": "Yalnızca bu pencere",
-        "screenNote": "Bitirene kadar farenizi ve klavyenizi kullanır. Geri almak için fareyi oynatın."
+        "screenNote": "Bitirene kadar farenizi ve klavyenizi kullanır. Geri almak için fareyi oynatın.",
+        "screenGrant": {
+            "allowOnce": "Bir kez izin ver",
+            "moreDurations": "Daha uzun süre izin ver",
+            "routinesOff": "Rutinler yine de kullanmaz: bu bilgisayar yalnızca sohbette biri varken çalışır",
+            "menu": {
+                "hour": "1 saatliğine",
+                "tonight": "Bu akşama kadar",
+                "always": "Her zaman"
+            }
+        }
     },
     "computerLink": {
         "title": "Bilgisayarınızı bağlayın",
@@ -684,6 +735,11 @@
         "label": "İş <computer>#{handle}</computer> üzerinde bitti",
         "viewReport": "Raporu görüntüle",
         "reportTitle": "#{computer} raporu"
+    },
+    "callEnd": {
+        "failed": "Başarısız",
+        "answered": "Yanıtladı",
+        "viewReport": "Raporu görüntüle"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "#{computer} ekranı istendi",
             "outsideWindow": "{app} dışına tıklama reddedildi",
             "locked": "#{computer} kilitli",
-            "asleep": "#{computer} uykuda",
+            "asleep": "#{computer} ekranı kapalı",
             "paused": "#{computer} duraklatıldı",
             "offline": "#{computer} çevrimdışı",
             "screenRecordingOff": "#{computer} üzerinde Ekran Kaydı kapalı",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "Yalnızca seçilen pencere: {title}",
             "locked": "Kilidini açın, sonra yeniden isteyin",
-            "asleep": "Uyandırın, sonra yeniden isteyin",
+            "asleep": "Başındaki biri fareyi oynatsın, sonra yeniden isteyin",
             "paused": "Biri bilgisayarın kendisinden duraklattı",
             "offline": "{brand} uygulaması üzerinde çalışmıyor",
             "screenRecordingOff": "Hesabınızda, Masaüstü uygulaması sekmesinde açın",
@@ -743,5 +799,16 @@
         },
         "captureGone": "Ekran görüntüsü artık saklanmıyor",
         "captureAlt": "Coworker'ın gördüğü pencere"
+    },
+    "audio": {
+        "play": "Oynat: {name}",
+        "pause": "Duraklat: {name}",
+        "seek": "İlerlet: {name}",
+        "download": "İndir: {name}"
+    },
+    "fork": {
+        "forkedNew": "Yeni bir konuya dallandırıldı",
+        "open": "Aç",
+        "forkedFrom": "Şuradan dallandırıldı"
     }
 }

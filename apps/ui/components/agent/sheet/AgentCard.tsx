@@ -3,9 +3,11 @@
 import { useTranslations } from 'next-intl'
 import { type ComponentType, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { agentKindPolicy } from '@rerun/contracts'
+import { Badge } from '@rerun/ui/primitives'
 
 import { useAgentTabAllowed } from '@/components/agent/agent-tabs'
 import { AgentComputerThumbnail } from '@/components/agent/sheet/AgentComputerThumbnail'
+import { CoworkerEmail } from '@/components/agent/email/CoworkerEmail'
 import { useWorkspaceFeatures } from '@/components/workspace/workspace-features'
 import { BuddyCustomizer } from '@/components/agent/sheet/BuddyCustomizer'
 import { CoworkerNotificationBell } from '@/components/agent/sheet/CoworkerNotificationBell'
@@ -13,11 +15,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { useAgentBuddyMood } from '@/hooks/useAgentBuddyMood'
+import { useAgentCapabilityPreset } from '@/hooks/useAgentCapabilityPreset'
 import { useCanManageAgent } from '@/hooks/useBoxAccess'
 import { useBoxManageReason } from '@/hooks/useBoxManageReason'
 import type { AgentViewTab } from '@/lib/board/agent-sheet-views'
 import type { IsoAgent } from '@/lib/board/types'
-import { BlocksIcon, BrainIcon, CalendarClockIcon, ChevronRightIcon, FolderIcon, GaugeIcon, Layers, Link2, SettingsIcon, TableIcon, Trash2Icon, XIcon } from '@/lib/icons'
+import { BlocksIcon, BrainIcon, CalendarClockIcon, ChevronRightIcon, EyeIcon, FolderIcon, GaugeIcon, Layers, Link2, SettingsIcon, TableIcon, Trash2Icon, XIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { useBoardStore } from '@/stores/board.store'
 
@@ -188,6 +191,7 @@ function CardIdentity({ agent, canRename }: { agent: IsoAgent; canRename: boolea
     const renameAgent = useBoardStore(s => s.renameAgent)
     const boxName = useBoardStore(s => s.spaces.find(space => space.id === agent.spaceId)?.name) || tAgent('untitledBox')
     const mood = useAgentBuddyMood(agent.id)
+    const preset = useAgentCapabilityPreset(agent.id)
     const [editing, setEditing] = useState(false)
     const [name, setName] = useState(agent.name)
     const inputRef = useRef<HTMLInputElement>(null)
@@ -241,7 +245,13 @@ function CardIdentity({ agent, canRename }: { agent: IsoAgent; canRename: boolea
                     </button>
                 </TooltipDisabledReason>
             )}
+            <CoworkerEmail key={agent.id} agentId={agent.id} name={agent.name} />
             <span className="text-xs text-muted-foreground">{boxName}</span>
+            {(preset === 'readOnly' || preset === 'chatOnly') && (
+                <Badge size="xs" tone="cyan" glow={false} leading={<EyeIcon className="size-3" />} className="mt-1.5">
+                    {t(`presets.${preset}`)}
+                </Badge>
+            )}
         </div>
     )
 }
@@ -257,7 +267,7 @@ export function DestinationTile({ tab, dot = false, onClick }: { tab: CardDestin
     )
 }
 
-export function DestinationRow({ tab, onClick }: { tab: CardDestination; onClick: (event: MouseEvent<HTMLButtonElement>) => void }) {
+function DestinationRow({ tab, onClick }: { tab: CardDestination; onClick: (event: MouseEvent<HTMLButtonElement>) => void }) {
     const { label, icon } = useDestination(tab)
     return <CardRowButton icon={icon} label={label} onClick={onClick} />
 }

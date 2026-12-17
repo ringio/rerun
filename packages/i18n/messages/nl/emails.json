@@ -14,7 +14,6 @@
             "accessEnds": "Toegang eindigt",
             "amount": "Bedrag",
             "archivedOn": "Gearchiveerd op",
-            "archivedSince": "Gearchiveerd sinds",
             "coworker": "Coworker",
             "coworkers": "Coworkers",
             "coworkersSaved": "Coworkers bewaard",
@@ -30,40 +29,59 @@
             "trialEnded": "Proefperiode beëindigd",
             "trialEnds": "Proefperiode eindigt",
             "workspace": "Workspace",
-            "workspacePaused": "Workspace gepauzeerd"
+            "workspacePaused": "Workspace gepauzeerd",
+            "backOn": "Terug op",
+            "runsLast90Days": "Runs, laatste 90 dagen"
         }
     },
     "subjects": {
         "signInCode": "Je {brand}-code: {code}",
         "publishedAccessCode": "Je code om {pageTitle} te openen: {code}",
         "lifetimeCode": "Je Rerun lifetime-code: {code}",
+        "partnerOffer": "Je {partner}-aanbieding op {brand} is betaald",
         "workspaceInvite": "Je bent uitgenodigd voor {workspaceName} op {brand}",
         "appNotice": "{appName}: actie nodig",
         "budgetExhausted": "{workspace} heeft geen {brand}-tegoed meer",
-        "onboardingResume": "Je {brand}-setup is nog niet af",
+        "onboardingResume": "Rond je {brand}-setup af, we missen je nu al",
         "agentRecommendations": "{count, plural, one {# {brand}-coworker die past bij {company}} other {# {brand}-coworkers die passen bij {company}}}",
         "agentIdle": "{agentName} staat klaar, maar heeft nog niet gedraaid",
-        "teamInvite": "Haal je team naar {workspaceName}",
-        "automateAgent": "Je hebt {agentName} {manualRuns, plural, other {# keer}} met de hand gestart, plan de volgende in",
+        "teamInvite": "Nodig je collega's gratis uit voor {workspaceName} ({brand})",
+        "automateAgent": "Laat je coworker op de automatische piloot werken, zonder jou",
         "trialStarted": "Je {brand}-proefperiode van {trialDays} dagen is actief",
         "trialEnding": "{daysLeft, plural, =1 {Je {brand}-proefperiode eindigt morgen} other {Je {brand}-proefperiode eindigt over # dagen}}",
-        "trialFinalNoticeCard": "Je {brand}-abonnement start over 2 uur",
         "trialFinalNoticeNoCard": "Je {brand}-proefperiode eindigt over 2 uur, voeg een kaart toe om je coworkers te laten draaien",
         "trialEndedPaymentFailed": "Je eerste {brand}-betaling is mislukt, je workspace wordt over 24 uur gepauzeerd",
         "trialEndedNoCard": "Je {brand}-proefperiode is afgelopen, je workspace wordt over 2 uur gepauzeerd",
         "paymentFailed": "Betaling geweigerd: je workspace pauzeert over {days, plural, =1 {een dag} other {# dagen}}",
         "subscriptionEnding": "{daysLeft, plural, =1 {Je {brand}-abonnement eindigt morgen} other {Je {brand}-abonnement eindigt over # dagen}}",
-        "archiveExpiring": "{kind, select, sandbox {Je gearchiveerde {brand}-sandbox wordt verwijderd op {date}} other {Je gepauzeerde {brand}-workspace wordt verwijderd op {date}}}",
-        "sandboxIdle": "Je {brand}-sandbox wordt op {date} gearchiveerd, tenzij je hem opent",
+        "archiveExpiring": "Je gepauzeerde {brand}-workspace wordt verwijderd op {date}",
         "renewalReminder": "{daysLeft, plural, =1 {Je {brand}-abonnement verlengt morgen} other {Je {brand}-abonnement verlengt over # dagen}}",
-        "creatorPitch": "Verkoop de coworkers die je op Rerun bouwt",
         "organizationCreditOut": "{workspaceName} heeft geen tegoed meer",
         "organizationBillingWelcome": "{organization} staat klaar op {brand}",
         "organizationBillingPaymentFailed": "Betaling geweigerd voor {organization}",
         "organizationBillingSuspended": "{organization} is opgeschort",
         "organizationBillingDeletion": "{organization} en zijn workspaces worden verwijderd op {date}",
-        "machineDisk": "{level, select, nearlyFull {De schijf van {workspace} is bijna vol} other {De schijf van {workspace} is voor {percent} vol}}",
-        "runAlert": "Waarschuwing: {sentence}"
+        "organizationBillingAppsPack": "Je apps van {organization} komen eraan",
+        "machineDisk": "De schijf van {workspace} is voor {percent} vol",
+        "runAlert": "Waarschuwing: {sentence}",
+        "workspacePaused": "Je {brand}-workspace is gepauzeerd, alles blijft bewaard tot {keptUntil}",
+        "connectAi": "Koppel je AI aan {brand} (Claude, ChatGPT...)",
+        "connectTool": "Koppel {tool} aan {brand} zodat je coworkers erin kunnen werken",
+        "moreTime": "Meer tijd nodig? Neem {count} extra dagen",
+        "cardAbandonedReminder": "Niet afgemaakt? We hebben een cadeautje voor je",
+        "cardAbandonedCardless": "Je gratis proefperiode van {days} dagen voor {brand}, zonder kaart",
+        "pauseResuming": "{daysLeft, plural, =1 {Je {brand}-workspace is morgen terug} other {Je {brand}-workspace is terug op {date}}}",
+        "switchToYearly": "Bespaar {percent}% op {brand} met het jaarplan",
+        "referralInvite": "Geef een vriend een maand {brand} en krijg er zelf ook een",
+        "usageReview": "{months} maanden {brand}: wat je coworkers deden",
+        "usageDrop": "Wat je {brand}-coworkers deze maand deden",
+        "agencyWhiteLabelIntro": "Maak kennis met {brand} White Label: verkoop AI-agents aan je klanten",
+        "agencyWhiteLabelCancelled": "Voordat je gaat: past {brand} White Label bij je?",
+        "trustpilotInvite": "Je feedback over {brand} zou ons enorm helpen",
+        "connectToolAny": "Koppel LinkedIn en WhatsApp aan {brand} zodat je coworkers erin kunnen werken",
+        "moreTimeLight": "Meer tijd nodig? Neem {count} extra dagen proefperiode",
+        "organizationBillingTrialStarted": "Je gratis proefperiode van {organization} is gestart",
+        "organizationBillingTrialEnding": "Je gratis proefperiode van {organization} eindigt morgen"
     },
     "reasons": {
         "mine": "Je hebt deze run gestart.",
@@ -98,6 +116,13 @@
         "button": "Mijn code inwisselen",
         "footnote": "De code werkt één keer, op één workspace. Bewaar deze e-mail: dit is je aankoopbewijs. Vragen? Beantwoord deze e-mail."
     },
+    "partnerOffer": {
+        "preview": "Je {partner}-aanbieding is betaald, activeer hem op je workspace",
+        "heading": "Je aanbieding is betaald",
+        "body": "Bedankt voor je aankoop. Je eerste {months, plural, one {maand} other {# maanden}} van {brand} is gedekt. Log in of maak een account aan om je abonnement te starten.",
+        "button": "Mijn aanbieding activeren",
+        "footnote": "De aanbieding werkt één keer, op één workspace. Daarna wordt je abonnement elke maand verlengd tegen de gewone prijs, tot je opzegt. Vragen? Beantwoord deze e-mail."
+    },
     "workspaceInvite": {
         "preview": "Je bent uitgenodigd voor {workspaceName} op {brand}",
         "heading": "Je bent uitgenodigd",
@@ -110,15 +135,12 @@
     "teamInvite": {
         "preview": "Haal je team naar {workspaceName}",
         "heading": "Haal je team naar {workspaceName}",
-        "firstRun": "<strong>{agentName}</strong> heeft zijn eerste geslaagde run afgerond, en je bent nog steeds de enige in deze workspace.",
-        "access": "Moet iemand anders de resultaten lezen, goedkeuren wat hij gaat doen of zijn workflow draaiende houden als jij weg bent? Dan heeft die persoon eigen toegang nodig.",
         "button": "Je team uitnodigen",
         "footnote": "Jij bepaalt wie erbij komt. Er wordt niets gedeeld tot je een uitnodiging stuurt.",
-        "fallbackAgent": "Je coworker"
-    },
-    "runFailed": {
-        "heading": "{agentName} is gestopt door een fout",
-        "button": "Bekijken wat er misging"
+        "fallbackAgent": "Je coworker",
+        "alone": "Je bent nog steeds de enige in deze workspace, en <strong>{agentName}</strong> werkt alleen voor jou.",
+        "free": "Uitgenodigde leden zijn gratis: ze praten met dezelfde coworkers, geven ze taken en keuren goed wat ze gaan doen.",
+        "dayOnUs": "Een teamgenoot uitnodigen geeft je een gratis dag bij je proefperiode."
     },
     "budgetExhausted": {
         "heading": "Je {brand}-tegoed is op",
@@ -185,72 +207,49 @@
         "footnote": "Er draait niets tot je er een kiest en de setup bekijkt."
     },
     "automateAgent": {
-        "preview": "Je hebt {agentName} {manualRuns, plural, other {# keer}} met de hand gestart",
-        "heading": "Laat {agentName} zelf starten",
-        "body": "Je hebt <strong>{agentName}</strong> <strong>{manualRuns, plural, other {# keer}}</strong> zelf gestart in {period}, en elke keer is hij afgerond.",
-        "workflowWorks": "De workflow werkt. Met een planning doet hij hetzelfde werk zonder dat jij de app opent om hem te starten.",
-        "button": "Volgende run inplannen",
+        "preview": "{agentName} kan elke dag zelfstandig werken",
+        "heading": "Laat {agentName} zonder jou werken",
+        "body": "Voorlopig werkt <strong>{agentName}</strong> alleen als jij het vraagt. Geef een taak die elke dag vanzelf draait, ook als je er niet bent.",
+        "button": "Geef een dagelijkse taak",
         "footnote": "Je bekijkt de planning voordat hij wordt opgeslagen, en je kunt hem altijd pauzeren.",
-        "periods": {
-            "lastWeek": "de afgelopen week",
-            "lastTwoWeeks": "de afgelopen twee weken"
-        }
+        "examples": "Elke ochtend een briefing, een weekrapport, een opvolging van leads die stil zijn gevallen: je stelt het één keer in."
     },
     "onboardingResume": {
         "preview": "Je {brand}-setup is nog niet af",
         "headingNamed": "{firstName}, je setup is nog niet af",
         "heading": "Je setup is nog niet af",
-        "leftEarly": "Je workspace is aangemaakt, maar je bent gestopt voor het einde van de setup. Het duurt ongeveer een minuut: je site, en de tools waarmee je al werkt.",
-        "whyItMatters": "Die twee antwoorden bepalen welke coworkers {brand} je voorstelt. Zonder krijg je de algemene lijst.",
+        "leftEarly": "Je workspace is aangemaakt, maar je bent weggegaan voor het einde van de installatie. Al je antwoorden zijn bewaard: ga verder waar je gebleven was.",
+        "whyItMatters": "Daarna bouwt je Chief of Staff samen met jou je eerste coworkers, voor het werk dat je kwijt wilt.",
         "button": "Setup afronden",
-        "footnote": "De vragen gaan vanzelf weer open als je in je workspace komt."
+        "stoppedAt": "Je stopte bij <strong>{step}</strong>. Al je antwoorden zijn bewaard: ga verder vanaf daar.",
+        "steps": {
+            "industry": "vertellen wat je doet",
+            "team": "je team uitnodigen",
+            "view": "kiezen hoe je je workspace ziet",
+            "engine": "je workspace starten"
+        },
+        "video": "Nieuw bij {brand}? <video>Zie hoe je in 5 minuten je eerste coworker bouwt</video>."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {Je gearchiveerde {brand}-sandbox wordt verwijderd op {date}} other {Je gepauzeerde {brand}-workspace wordt verwijderd op {date}}}",
-        "heading": "{kind, select, sandbox {Je gearchiveerde sandbox wordt verwijderd op {date}} other {Je gepauzeerde workspace wordt verwijderd op {date}}}",
-        "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong> is gearchiveerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.} other {<strong>{workspaceName}</strong> is gepauzeerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.}}",
-        "statusUnnamed": "{kind, select, sandbox {Je workspace is gearchiveerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.} other {Je workspace is gepauzeerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.}}",
-        "deletion": "{kind, select, sandbox {Op <strong>{date}</strong> wordt de bewaarde kopie definitief verwijderd en kan die niet meer worden hersteld. Open je sandbox en vraag vóór die datum de heractivering aan om hem precies zo terug te krijgen als je hem achterliet.} other {Op <strong>{date}</strong> wordt de bewaarde kopie definitief verwijderd en kan die niet meer worden hersteld. Neem vóór die datum een abonnement en je workspace komt precies zo terug als je hem achterliet.}}",
-        "button": "{kind, select, sandbox {Mijn sandbox openen} other {Mijn workspace terughalen}}",
-        "footnote": "{kind, select, sandbox {Dit is de laatste e-mail over deze sandbox.} other {Dit is de laatste e-mail over deze workspace.}}"
-    },
-    "creatorInvite": {
-        "previewOutreach": "Gemaakt op basis van je openbare werk. Claim je profiel en je sandbox.",
-        "previewApplication": "Je bent erbij. Claim je sandbox en begin met templates bouwen.",
-        "headingOutreach": "Gefeliciteerd, {firstName}",
-        "headingApplication": "Je bent erbij, {firstName}",
-        "introOutreach": "Je profiel is net toegevoegd aan onze lijst van professionals die AI-coworkers ontwerpen en inzetten. We hebben je vermelding vooraf ingevuld op basis van je openbare werk.",
-        "introApplication": "We hebben je aanmelding voor het Rerun Creator-programma bekeken en we zouden je graag aan boord hebben.",
-        "cardAlt": "Rerun Expert-kaart van {firstName}",
-        "sandbox": "Met de link hieronder maak je je creator-account aan en krijg je een sandbox: een onbeperkte workspace waarin je coworkers bouwt, ze vastlegt als templates en ze publiceert op de marketplace. Creators houden de omzet van elke betaalde template die ze uitbrengen.",
-        "button": "Mijn Box claimen",
-        "conditions": "Je wordt gevraagd de programmavoorwaarden te accepteren voordat de sandbox opent. Dat duurt een minuut. Je openbare vermelding kun je altijd zelf bewerken vanuit de app.",
-        "fallbackLink": "Werkt de knop niet? Plak dit in je browser: <link>{url}</link>",
-        "signoff": "Het Rerun-team",
-        "unsubscribe": "Mijn profiel verwijderen"
-    },
-    "creatorPitch": {
-        "preview": "Verkoop de coworkers die je op Rerun bouwt",
-        "headingNamed": "{firstName}, verkoop wat je hebt gebouwd",
-        "heading": "Verkoop wat je hebt gebouwd",
-        "bodyWithAgent": "Je hebt <strong>{agentName}</strong> gebouwd in Rerun. Lost hij een probleem op dat anderen ook hebben? Dan kun je hem verpakken als template die ze met één klik installeren.",
-        "bodyWithoutAgent": "Je hebt werkende coworkers gebouwd in Rerun. Lost een ervan een probleem op dat anderen ook hebben? Dan kun je hem verpakken als template die ze met één klik installeren.",
-        "creator": "Als Rerun Creator bepaal jij de prijs, wij regelen de checkout en de uitbetalingen, en kopers krijgen een setup die al draait.",
-        "button": "Creator worden",
-        "footnoteWithAgent": "Begin met {agentName}, of bouw iets nieuws voor de marketplace.",
-        "footnoteWithoutAgent": "Begin met een coworker die je al hebt, of bouw iets nieuws voor de marketplace."
+        "preview": "Je gepauzeerde {brand}-workspace wordt verwijderd op {date}",
+        "heading": "Je gepauzeerde workspace wordt verwijderd op {date}",
+        "statusNamed": "<strong>{workspaceName}</strong> is gepauzeerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.",
+        "statusUnnamed": "Je workspace is gepauzeerd sinds <strong>{pausedOn}</strong>. De coworkers en alles wat ze weten zijn nog bewaard, en dit is de laatste week dat dat zo is.",
+        "deletion": "Op <strong>{date}</strong> wordt de bewaarde kopie definitief verwijderd en kan die niet meer worden hersteld. Neem vóór die datum een abonnement en je workspace komt precies zo terug als je hem achterliet.",
+        "button": "Mijn workspace terughalen",
+        "footnote": "Dit is de laatste e-mail over deze workspace."
     },
     "paymentFailed": {
         "heading": "Je betaling is geweigerd",
         "renewal": {
-            "bodyWithAmount": "De verlenging van {workspace}, {amount}, is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd.",
-            "body": "De verlenging van {workspace} is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd."
+            "bodyWithAmount": "De verlenging van {workspace}, {amount}, is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd. Betaal met een andere kaart en ze blijven doorwerken.",
+            "body": "De verlenging van {workspace} is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd. Betaal met een andere kaart en ze blijven doorwerken."
         },
         "first": {
-            "bodyWithAmount": "De eerste betaling van {workspace}, {amount}, is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd.",
-            "body": "De eerste betaling van {workspace} is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd."
+            "bodyWithAmount": "De eerste betaling voor {workspace}, {amount}, is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd. Betaal met een andere kaart en ze blijven doorwerken.",
+            "body": "De eerste betaling voor {workspace} is niet gelukt. Je coworkers stoppen op {pausedAt}. Er wordt niets verwijderd. Betaal met een andere kaart en ze blijven doorwerken."
         },
-        "button": "Factuur betalen"
+        "button": "Betalen met een andere kaart"
     },
     "renewalReminder": {
         "preview": "Je {brand}-abonnement verlengt op {date}",
@@ -258,13 +257,6 @@
         "body": "Je vroeg ons je te herinneren voordat het abonnement van <strong>{workspace}</strong> verlengt. Het verlengt op <strong>{date}</strong> en dan wordt de opgeslagen kaart belast. Tot die datum blijven je coworkers gewoon draaien.",
         "button": "Mijn abonnement bekijken",
         "footnote": "Wil je opzeggen? Doe het vóór {date} via Facturatie in je workspace-menu, dan wordt je kaart niet opnieuw belast."
-    },
-    "sandboxIdle": {
-        "preview": "Je {brand}-sandbox wordt op {date} gearchiveerd, tenzij je hem opent",
-        "heading": "Je sandbox wordt gearchiveerd op {date}",
-        "unused": "Je {brand}-sandbox is niet meer geopend sinds <strong>{lastActive}</strong>. Een sandbox houdt een machine voor je draaiende, dus een die 30 dagen ongebruikt blijft, wordt gearchiveerd om die vrij te maken.",
-        "openBefore": "Open je sandbox vóór <strong>{date}</strong> en er verandert niets. Na die datum worden de coworkers en hun gegevens bewaard, maar om hem terug te krijgen moet je ons vragen hem te heractiveren.",
-        "button": "Mijn sandbox openen"
     },
     "subscriptionEnding": {
         "preview": "Je {brand}-abonnement eindigt op {date}",
@@ -279,27 +271,30 @@
         "heading": "{reason, select, payment_failed {Je eerste betaling is mislukt} other {Je proefperiode is afgelopen}}",
         "ended": "{reason, select, payment_failed {De proefperiode van <strong>{workspace}</strong> is afgelopen op <strong>{date}</strong>, en de eerste afschrijving van je kaart is niet gelukt. Misschien vraagt je bank je gewoon om die te bevestigen.} other {De proefperiode van <strong>{workspace}</strong> is afgelopen op <strong>{date}</strong>, en je coworkers zijn gestopt.}}",
         "paused": "{reason, select, payment_failed {Je workspace wordt <strong>gepauzeerd op {pausedAt}</strong>. Er wordt niets verwijderd: je coworkers en alles wat ze weten worden bewaard tot <strong>{keptUntil}</strong>. Betaal de factuur voordat hij wordt gepauzeerd om hem te laten draaien, of neem vóór die datum een abonnement en alles komt precies zo terug als je het achterliet.} other {Je workspace wordt <strong>gepauzeerd op {pausedAt}</strong>. Er wordt niets verwijderd: je coworkers en alles wat ze weten worden bewaard tot <strong>{keptUntil}</strong>. Neem vóór die datum een abonnement en alles komt precies zo terug als je het achterliet.}}",
-        "button": "{reason, select, payment_failed {Factuur betalen} other {Mijn abonnement starten}}",
+        "button": "{reason, select, payment_failed {Factuur betalen} other {Mijn abonnement activeren}}",
         "footnote": "Niet het juiste moment? Dan kun je het zo laten, er wordt niets meer afgeschreven. Je workspace blijft bewaard tot {keptUntil}."
     },
     "trialEnding": {
         "preview": "Je {brand}-proefperiode eindigt op {date}",
         "heading": "Je proefperiode eindigt over {daysLeft, plural, =1 {een dag} other {# dagen}}",
-        "endsOn": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{date}</strong>. Vanaf dan wordt je abonnement elke maand van de opgeslagen kaart afgeschreven. Zonder opgeslagen kaart stoppen je coworkers en wordt je workspace 2 uur na het einde van je proefperiode gepauzeerd.",
+        "endsOn": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{date}</strong>. Activeer hier je abonnement zodat je coworkers blijven draaien: het duurt een minuut, op de beveiligde pagina van Stripe. Zonder abonnement wordt je workspace 2 uur na het einde van je proefperiode gepauzeerd.",
         "nothingDeleted": "Er wordt niets verwijderd: je coworkers en alles wat ze weten worden bewaard tot {keptUntil}, en met een abonnement komt alles precies zo terug als je het achterliet.",
-        "button": "Mijn abonnement starten",
-        "footnote": "Ga je niet door? Zeg vóór {date} op via Facturatie in je workspace-menu, dan wordt er niets afgeschreven."
+        "button": "Mijn abonnement activeren",
+        "card": {
+            "heading": "Je abonnement start morgen",
+            "chargeWithAmount": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{when}</strong>. Dan start je abonnement: er wordt <strong>{amount}</strong> afgeschreven van de opgeslagen kaart, daarna elke maand.",
+            "charge": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{when}</strong>. Dan start je abonnement en wordt de opgeslagen kaart belast, daarna elke maand.",
+            "promise": "Zoals beloofd, hier is je herinnering de dag van tevoren. Je hoeft niets te doen om je coworkers te laten doorlopen.",
+            "button": "Mijn abonnement beheren",
+            "footnote": "Wil je niet doorgaan? Zeg op vóór {when} via Facturering, in het menu van je workspace, en er wordt niets afgeschreven."
+        }
     },
     "trialFinalNotice": {
-        "previewCard": "Je {brand}-abonnement start op {date}",
         "previewNoCard": "Voeg vóór {date} een kaart toe om je {brand}-coworkers te laten draaien",
         "heading": "Je proefperiode eindigt over 2 uur",
-        "bodyCard": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{date}</strong>. Dan start je abonnement en wordt de opgeslagen kaart belast voor je eerste maand. Je coworkers blijven draaien, je hoeft niets te doen.",
         "noCard": "De proefperiode van <strong>{workspace}</strong> eindigt op <strong>{date}</strong>, en er is geen kaart opgeslagen.",
         "noCardPause": "Zonder abonnement stoppen je coworkers aan het einde van de proefperiode en wordt je workspace <strong>gepauzeerd op {pausedAt}</strong>. Er wordt niets verwijderd: je coworkers en alles wat ze weten worden bewaard tot {keptUntil}, en met een abonnement komt alles precies zo terug als je het achterliet.",
-        "buttonCard": "Mijn abonnement bekijken",
-        "buttonNoCard": "Mijn abonnement starten",
-        "footnoteCard": "Ga je niet door? Zeg vóór {date} op via Facturatie in je workspace-menu, dan wordt je kaart niet belast."
+        "buttonNoCard": "Mijn abonnement starten"
     },
     "trialStarted": {
         "preview": "Je {brand}-proefperiode van {trialDays} dagen is actief",
@@ -308,7 +303,7 @@
         "included": "{coworkers, plural, one {# coworker} other {# coworkers}} en {credits, plural, one {# credit} other {# credits}}",
         "perMonth": "{price}/maand",
         "button": "Workspace openen",
-        "footnoteCard": "Je abonnement start vanzelf op {date}: {price} wordt afgeschreven van de kaart die je hebt toegevoegd, en daarna elke maand. Ga je niet door? Zeg vóór {date} op via Facturatie in je workspace-menu, dan wordt er niets afgeschreven.",
+        "footnoteCard": "Je abonnement start vanzelf op {date}: er wordt {price} afgeschreven van de kaart die je hebt toegevoegd, daarna elke maand. We mailen je de dag voor de eerste afschrijving, en je zegt met één klik op via Facturering, in het menu van je workspace.",
         "footnoteNoCard": "Voor de proefperiode is geen kaart nodig. Wil je na {date} doorgaan? Voeg er een toe via Facturatie in je workspace-menu, dan start je abonnement voor {price}/maand. Zonder kaart stoppen je coworkers en wordt er niets afgeschreven."
     },
     "organizationCreditOut": {
@@ -340,24 +335,185 @@
             "heading": "{organization} wordt verwijderd op {date}",
             "body": "Je abonnement is afgelopen en je klant-workspaces zijn gearchiveerd. Op {date} worden de organisatie, de workspaces en hun archieven definitief verwijderd. Neem vóór die datum opnieuw een abonnement om ze te houden.",
             "button": "Opnieuw abonneren"
+        },
+        "appsPack": {
+            "heading": "Je apps komen eraan, {organization}",
+            "body": "{organization} heeft nu eigen apps onder het eigen merk. In de gids staan de accounts die je opent en wie je uitnodigt; wij bouwen, testen en publiceren de apps zodra jouw deel klaar is. In het tabblad Apps van je console zie je hoe ver elke stap is.",
+            "button": "Open de gids"
+        },
+        "trialStarted": {
+            "heading": "Je gratis proefperiode is gestart, {organization}",
+            "body": "{organization} is {days} dagen open met één klant-workspace, gratis. Op {date} wordt {amount} per maand van je kaart afgeschreven voor {count, plural, one {# klant-workspace} other {# klant-workspaces}}, excl. btw, daarna elke maand tot je opzegt. Om eerder te stoppen, zeg je op via Facturatie in je console: er wordt niets afgeschreven.",
+            "button": "Je console openen"
+        },
+        "trialEnding": {
+            "heading": "Je gratis proefperiode eindigt morgen",
+            "body": "Op {date} wordt {amount} van je kaart afgeschreven voor {count, plural, one {# klant-workspace} other {# klant-workspaces}} van {organization}, excl. btw, daarna elke maand tot je opzegt. Om te stoppen, zeg je tot dan op via Facturatie in je console.",
+            "button": "Facturatie beheren"
         }
     },
     "machineDisk": {
-        "filling": {
-            "heading": "De schijf van je machine is voor {percent} vol",
-            "canAdd": "{used} van {total} GB is in gebruik. Voeg {gb} GB toe voor {price} per maand voordat hij volloopt: de schijf groeit meteen, er herstart niets.",
-            "cannotAdd": "{used} van {total} GB is in gebruik. Verwijder de bestanden die je coworkers niet meer nodig hebben voordat hij volloopt."
-        },
-        "nearlyFull": {
-            "heading": "De schijf van je machine is bijna vol",
-            "canAdd": "{used} van {total} GB is in gebruik. Zodra hij vol is, kunnen je coworkers hun werk niet meer opslaan. Voeg {gb} GB toe voor {price} per maand: de schijf groeit meteen, er herstart niets.",
-            "cannotAdd": "{used} van {total} GB is in gebruik. Zodra hij vol is, kunnen je coworkers hun werk niet meer opslaan. Verwijder de bestanden die ze niet meer nodig hebben."
-        },
-        "addStorage": "Opslag toevoegen"
+        "heading": "De schijf van je machine is voor {percent} vol",
+        "usage": "{used} van {total} GB is in gebruik. Zodra hij vol is, kunnen je coworkers hun werk niet meer opslaan.",
+        "free": "Om ruimte vrij te maken, vraag je een van je coworkers de oude bestanden te verwijderen die hij niet meer nodig heeft.",
+        "grow": "Of geef hem meer ruimte, je bestanden blijven bewaard:",
+        "storageOption": "{gb} GB extra opslag voor {price} per maand",
+        "machineOption": "{size, select, medium {Een middelgrote machine} large {Een grote machine} other {Een grotere machine}} voor {price} extra per maand",
+        "openBilling": "Bekijk de opties"
     },
     "runAlert": {
         "body": "Je hebt deze waarschuwing ingesteld onder Meldingen, Waarschuwingen. Pas hem daar aan of zet hem uit.",
         "openRuns": "Bekijk de runs",
         "openRequests": "Bekijk wat wacht"
+    },
+    "workspacePaused": {
+        "preview": "Je workspace is gepauzeerd, alles blijft bewaard tot {keptUntil}",
+        "heading": "Je workspace is gepauzeerd",
+        "body": "De betaling voor <strong>{workspace}</strong> is niet gelukt, dus de coworkers zijn gepauzeerd. Er wordt niets verwijderd: zij en alles wat ze weten blijven bewaard tot <strong>{keptUntil}</strong>. Voeg een andere kaart toe en alles is met één klik terug, precies zoals je het achterliet.",
+        "button": "Andere kaart gebruiken",
+        "footnote": "Past het nu niet? Zolang hij gepauzeerd is, wordt er niets meer afgeschreven."
+    },
+    "connectAi": {
+        "preview": "Je coworkers draaien op je eigen AI, zonder tegoed dat opraakt",
+        "heading": "Koppel je AI-abonnement (Claude, ChatGPT...)",
+        "body": "Zonder eigen AI gekoppeld draaien <strong>{agentName}</strong> en je andere coworkers op je {brand}-tegoed en stoppen ze zodra dat op is.",
+        "how": "Koppel je Claude-, ChatGPT- of Grok-abonnement of een API-sleutel: het kost 2 minuten en er wordt niets in rekening gebracht.",
+        "button": "Mijn AI koppelen",
+        "dayOnUs": "Als je je AI koppelt, krijg je een gratis dag bij je proefperiode."
+    },
+    "founderNote": {
+        "subject": "Een snelle vraag",
+        "greetingNamed": "Hoi {firstName},",
+        "greeting": "Hoi,",
+        "intro": "Met Théo, medeoprichter van {brand}. Fijn dat je je proefperiode bent gestart.",
+        "question": "Eén vraag maar: wat wil je dat {brand} voor je doet?",
+        "templates": "Heb je nog geen idee, klik dan in de app op \"Templates\" (linkerkolom, of de Template-knop op je board). Daar vind je kant-en-klare coworkers die je zo kunt installeren.",
+        "video": "En om te zien hoe je in 5 minuten je eerste coworker bouwt: {url}",
+        "reply": "Reageer gewoon op deze e-mail, ik lees alles.",
+        "signature": "Théo",
+        "unsubscribe": "Uitschrijven voor deze e-mails: {url}"
+    },
+    "connectTool": {
+        "preview": "Je coworker werkt in je eigen tools, ook als je computer uit staat",
+        "headingNamed": "Koppel {tool} aan je workspace",
+        "heading": "Koppel een werktool aan {agentName}",
+        "bodyNamed": "Zodra {tool} gekoppeld is, werkt <strong>{agentName}</strong> er voor je in: sorteert, antwoordt en volgt op, ook als je computer uit staat.",
+        "body": "Koppel LinkedIn of WhatsApp en <strong>{agentName}</strong> kan voor je prospecteren of je berichten beantwoorden, ook als je computer uit staat.",
+        "button": "Koppel een tool",
+        "video": "<video>Zie hoe je een outreach-coworker bouwt</video>.",
+        "dayOnUs": "Een tool koppelen geeft je 1 extra dag gratis proefperiode."
+    },
+    "moreTime": {
+        "preview": "{count} extra dagen proefperiode, met één klik",
+        "heading": "Meer tijd nodig?",
+        "body": "Je bent de afgelopen dagen vaak teruggekomen, en <strong>{agentName}</strong> heeft nog veel om te laten zien. Neem {count, plural, one {# extra dag} other {# extra dagen}} proefperiode, gratis.",
+        "button": "{count, plural, one {# dag aan mijn proefperiode toevoegen} other {# dagen aan mijn proefperiode toevoegen}}",
+        "footnote": "Je kaart wordt pas belast als de proefperiode eindigt. Tot dan kun je nog altijd met één klik opzeggen."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "Je coworkers zijn nog maar één stap verwijderd",
+            "heading": "Je proefperiode van {days} dagen voor {brand} wacht op je",
+            "body": "Je antwoorden zijn bewaard en je workspace staat klaar: start je proefperiode van {days} dagen en je Chief of Staff bouwt samen met jou je eerste coworkers.",
+            "button": "Start mijn gratis proefperiode",
+            "footnote": "We mailen je de dag vóór de eerste afschrijving, en je zegt met één klik op via Facturatie."
+        },
+        "cardless": {
+            "preview": "{days} dagen om te proberen, zonder kaart",
+            "heading": "Probeer {brand} {days} dagen, zonder kaart",
+            "body": "Start nu je proefperiode van {days} dagen, zonder kaart: je Chief of Staff bouwt samen met jou je eerste coworkers, en er wordt niets afgeschreven.",
+            "button": "Start mijn proefperiode zonder kaart",
+            "footnote": "De link werkt 7 dagen, alleen voor je workspace. Voeg aan het einde van de proefperiode een kaart toe, zodat je coworkers blijven draaien."
+        }
+    },
+    "pauseResuming": {
+        "preview": "Je {brand}-workspace is terug op {date}",
+        "heading": "Je workspace is over {daysLeft, plural, =1 {een dag} other {# dagen}} terug",
+        "body": "De pauze van <strong>{workspace}</strong> eindigt op <strong>{date}</strong>. Je coworkers komen die dag terug met hun geheugen en bestanden, en je plan wordt vanaf dan weer gefactureerd.",
+        "button": "Mijn plan bekijken",
+        "footnote": "Nog niet klaar om terug te komen? Annuleer voor {date} via Facturatie, in het menu van je workspace, en je kaart wordt niet opnieuw belast."
+    },
+    "switchToYearly": {
+        "preview": "Hetzelfde plan, {percent}% minder, eenmaal per jaar gefactureerd",
+        "heading": "Bespaar {percent}% met het jaarplan",
+        "headingNamed": "{firstName}, bespaar {percent}% met het jaarplan",
+        "body": "Je gebruikte {brand} op <strong>{days, plural, one {# dag} other {# dagen}}</strong> van de afgelopen 30. Eenmaal per jaar gefactureerd kost hetzelfde plan <strong>{percent}% minder</strong> dan per maand.",
+        "button": "Overstappen op jaarlijks",
+        "footnote": "Het jaar begint op de dag dat je overstapt, en het ongebruikte deel van deze maand wordt tegoedgeschreven."
+    },
+    "referral": {
+        "rule": "Je vriend krijgt een gratis maand, en jij krijgt een gratis maand voor elke vriend die zich abonneert, tot {cap}."
+    },
+    "referralInvite": {
+        "preview": "Je link om een vriend een maand te geven",
+        "heading": "Geef een vriend een maand {brand}",
+        "headingNamed": "{firstName}, geef een vriend een maand {brand}",
+        "body": "Kan iemand die je kent ook coworkers gebruiken? Stuur diegene je link.",
+        "button": "Bekijk je verwijzingen",
+        "footnote": "Alleen een nieuw account kan je link gebruiken. De maanden gaan van je volgende facturen af."
+    },
+    "usageReview": {
+        "preview": "{months} maanden verder, dit deden je coworkers",
+        "heading": "{months} maanden {brand}",
+        "headingNamed": "{firstName}, {months} maanden met {brand}",
+        "body": "Dit deden je coworkers voor je.",
+        "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+        "runs": "{count, plural, one {# geslaagde run} other {# geslaagde runs}}",
+        "highlight": {
+            "storage": "De schijf van je machine is voor {percent}% vol. {gb} GB extra kost {price} per {period, select, year {jaar} other {maand}}, en elk bestand blijft waar het is.",
+            "linkedin": "Geef een coworker een LinkedIn-account om vanaf te prospecteren, met berichten, uitnodigingen en profielen zoeken, voor {price} per {period, select, year {jaar} other {maand}}.",
+            "whatsapp": "Geef een coworker een WhatsApp-nummer om vanaf te antwoorden, met tekst, bestanden en spraakberichten, voor {price} per {period, select, year {jaar} other {maand}}."
+        },
+        "button": {
+            "storage": "Opslag toevoegen",
+            "linkedin": "LinkedIn Pro toevoegen",
+            "whatsapp": "WhatsApp Pro toevoegen",
+            "open": "{brand} openen"
+        },
+        "referralIntro": "Ken je iemand die coworkers kan gebruiken?"
+    },
+    "usageDrop": {
+        "preview": "Wat je coworkers deze maand deden, en nog een om te proberen",
+        "heading": "Nog een coworker om te proberen",
+        "headingNamed": "{firstName}, nog een coworker om te proberen",
+        "headingRuns": "{count, plural, one {# run voor je deze maand} other {# runs voor je deze maand}}",
+        "runs": "In de afgelopen 30 dagen rondden je coworkers <strong>{count, plural, one {# run} other {# runs}}</strong> af, terwijl jij met de rest bezig was.",
+        "idea": "Een idee voor de volgende: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "Stel het in de app in",
+            "open": "{brand} openen"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "De white label: een workspace per klant, onder je merk",
+            "heading": "Je coworkers, voor je klanten, onder je merk",
+            "headingNamed": "{firstName}, je coworkers voor je klanten, onder je merk",
+            "body": "Met de white label krijgt elk van je klanten een eigen workspace met eigen coworkers, onder je naam en je logo. Het start vanaf 5 klantworkspaces, met een gratis proefperiode.",
+            "video": "<video>Bekijk: white label AI-agents onder je eigen merk</video>"
+        },
+        "cancelled": {
+            "preview": "Als je coworkers voor klanten bouwde",
+            "heading": "Voor je gaat: {brand} onder je eigen merk",
+            "headingNamed": "{firstName}, voor je gaat: {brand} onder je eigen merk",
+            "body": "Als je AI aan klanten verkocht, geeft de white label elk van hen een eigen workspace, onder je naam en je logo. Het start vanaf 5 klantworkspaces, met een gratis proefperiode.",
+            "video": "<video>Bekijk: white label AI-agents onder je eigen merk</video>"
+        },
+        "button": "Bekijk {brand} White Label",
+        "footnote": "Wil je er eerst over praten? <call>Plan een gesprek</call>, het is optioneel."
+    },
+    "trustpilotInvite": {
+        "preview": "Twee minuten op Trustpilot, wat je er ook van vindt",
+        "heading": "Hoe bevalt {brand} je?",
+        "headingNamed": "{firstName}, hoe bevalt {brand} je?",
+        "body": "Wat je er ook van vindt: een review op Trustpilot vertelt de volgende teams wat ze kunnen verwachten, en ons wat we moeten verbeteren. Het kost twee minuten.",
+        "button": "Schrijf een review",
+        "footnote": "Het kost twee minuten en we lezen elke review."
+    },
+    "moreTimeLight": {
+        "preview": "{count} extra dagen gratis proefperiode voor jou",
+        "heading": "{count} extra dagen gratis proefperiode voor jou",
+        "body": "We denken dat je het potentieel van {brand} nog niet helemaal hebt verkend. Daarom geven we je {count} extra dagen gratis, zodat je {brand} nog wat langer kunt proberen.",
+        "button": "{count, plural, one {# extra dag aan mijn proefperiode toevoegen} other {# extra dagen aan mijn proefperiode toevoegen}}"
     }
 }

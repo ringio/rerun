@@ -3,8 +3,8 @@
 import { Progress } from '@/components/ui/progress'
 import type { UploadItem } from '@/hooks/useFileUploads'
 import { formatBytes, formatEta } from '@/lib/files/format'
-import { CheckIcon, FileIcon, RefreshCwIcon, XIcon } from '@/lib/icons'
-import { IconBadge } from '@/components/ui/icon-badge'
+import { FileIcon, RefreshCwIcon, XIcon } from '@/lib/icons'
+import { GlassStatus } from '@rerun/ui/primitives'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { FileUIPart } from 'ai'
 import { useLocale, useTranslations } from 'next-intl'
@@ -32,18 +32,21 @@ export function ChatAttachmentChip({ file, upload, onRemove, onRetry }: ChatAtta
 
     return (
         <div className={`group relative flex items-center gap-2 rounded-lg border bg-background py-1.5 ps-1.5 pe-1 text-xs ${failed ? 'border-destructive/50' : 'border-border'}`}>
-            {/* La pastille de succès se pose sur le coin de la vignette : dans une chip aussi basse,
-                une colonne de plus pousse le nom du fichier et la ligne d'état se lit moins bien. */}
+            {/* The success badge sits on the thumbnail's corner: in so short a chip, one more column pushes the
+                file name and the status line reads worse. */}
             <span className="relative shrink-0">
                 {isImage && file.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
                     <img src={file.url} alt={file.filename ?? ''} className="size-9 rounded-sm object-cover" />
                 ) : (
                     <span className="flex size-9 items-center justify-center rounded-sm bg-muted text-muted-foreground">
                         <FileIcon className="size-4" />
                     </span>
                 )}
-                {upload?.status === 'done' && <IconBadge tone="green" icon={CheckIcon} className="absolute -end-1 -top-1 size-4 bg-background [&>svg]:size-2.5" />}
+                {upload?.status === 'done' && (
+                    <span className="absolute -end-1 -top-1 rounded-full bg-background">
+                        <GlassStatus />
+                    </span>
+                )}
             </span>
 
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -58,8 +61,8 @@ export function ChatAttachmentChip({ file, upload, onRemove, onRetry }: ChatAtta
                 {upload?.status === 'done' && <span className="text-[10px] text-muted-foreground">{formatBytes(upload.size, locale)}</span>}
             </div>
 
-            {/* Le padding droit de la chip est plus court que le gauche : le padding propre des boutons
-                le complète, et les deux bords se lisent alors à la même distance du contenu. */}
+            {/* The chip's right padding is shorter than the left: the buttons' own padding makes up the
+                difference, so both edges read at the same distance from the content. */}
             <span className="flex shrink-0 items-center gap-0.5">
                 {failed && (
                     <Tooltip>

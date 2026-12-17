@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { tool, type ToolSet } from 'ai'
-import { brainSkillReadOnlyError, connectorSkillReadOnlyError, skillProposalInputSchema, type SkillProposalInput } from '@rerun/contracts'
+import { engineSlug, brainSkillReadOnlyError, connectorSkillReadOnlyError, skillProposalInputSchema, type SkillProposalInput } from '@rerun/contracts'
 import { skillExists } from '../../skills/loader.js'
-import { brainSkillExists } from '../../skills/brain.js'
+import { brainSkillEditableBy, brainSkillExists } from '../../skills/brain.js'
 import { connectorSkillOwners } from '../../services/registry.js'
 import {
     appendSkillProposalInstruction,
@@ -10,7 +10,7 @@ import {
     insertSkillProposal,
     openSkillProposalForSession,
 } from '../../db/repos/skill-proposals.js'
-import { newId, slugify } from '../../lib/ids.js'
+import { newId } from '../../lib/ids.js'
 import { logger } from '../../lib/logger.js'
 import type { RunContext } from '../../runtime/context.js'
 
@@ -27,11 +27,13 @@ function proposalResult(status: 'shown' | 'merged', proposalId: string, message:
 }
 
 export function proposalFingerprint(input: { mode: string; slug: string | null; title: string; instruction: string }): string {
-    const target = input.slug ?? slugify(input.title)
+    const target = input.slug ?? (engineSlug(input.title) || input.title.trim().toLowerCase())
     const rule = input.instruction
         .toLowerCase()
         .normalize('NFKD')
-        .replace(/[^a-z0-9\s]/g, '')
+        // Latin letters outside a-z (œ, ß, ø) are dropped as they always were, so a Latin rule keeps the
+        // fingerprint stored with its proposal, while every other script now counts.
+        .replace(/[^\p{L}\p{N}\s]|(?![a-z])\p{Script=Latin}/gu, '')
         .replace(/\s+/g, ' ')
         .trim()
     return createHash('sha256').update(`${input.mode}|${target}|${rule}`).digest('hex').slice(0, 32)
@@ -42,7 +44,10 @@ export function proposalFingerprint(input: { mode: string; slug: string | null; 
 export async function proposalGuard(agentId: string, input: SkillProposalInput): Promise<string | null> {
     if (input.mode === 'edit') {
         if (!input.slug) return 'An edit proposal needs the slug of the skill to change. Nothing shown.'
-        if (!skillExists(agentId, input.slug)) return brainSkillExists(input.slug) ? brainSkillReadOnlyError(input.slug) : `No skill with slug "${input.slug}". Nothing shown.`
+        if (!skillExists(agentId, input.slug)) {
+            if (await brainSkillEditableBy(agentId, input.slug)) return `Skill "${input.slug}" is shared from the Brain and you can edit it: change it directly with skill_edit (or skill_update for a full rewrite). Nothing shown.`
+            return brainSkillExists(input.slug) ? brainSkillReadOnlyError(input.slug) : `No skill with slug "${input.slug}". Nothing shown.`
+        }
         const service = (await connectorSkillOwners(agentId)).get(input.slug)
         if (service) return connectorSkillReadOnlyError(input.slug, service)
     }
@@ -91,7 +96,7 @@ export function skillProposeTool(ctx: RunContext): ToolSet {
                     ctx.skillProposals?.push({ proposalId: row.id, mode: row.mode, title: row.title })
                     return proposalResult('shown', row.id, SHOWN)
                 } catch (err) {
-                    logger.warn({ err: String(err), agent: agentId }, 'skill proposal not saved')
+                    logger.warn({ err, agent: agentId }, 'skill proposal not saved')
                     return NOT_SAVED
                 }
             },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelMessage } from 'ai'
-import { applyCaching, withTailBreakpoint } from './caching.js'
+import { applyCaching, unattendedCacheKey, withTailBreakpoint } from './caching.js'
 
 const messages: ModelMessage[] = [{ role: 'user', content: 'hello' }]
 const system = { stable: 'You are a test agent.', volatile: '<current_time>\nToday is Monday.\n</current_time>' }
@@ -42,6 +42,18 @@ describe('applyCaching', () => {
         ])
         expect(out.messages).toEqual([{ role: 'user', content: 'hello', providerOptions: hour }])
         expect(out.providerOptions).toBeUndefined()
+    })
+
+    // A run nobody waits on: nothing reads its tail past the run, and five minutes cost 1.25 times
+    // the input where an hour costs twice. The next run of the coworker reads the system blocks.
+    it('caches the tail for five minutes when the run asks for it, the system blocks for an hour', () => {
+        const five = { anthropic: { cacheControl: { type: 'ephemeral', ttl: '5m' } } }
+        const out = applyCaching('anthropic', { ...input, ttl: '5m' })
+        expect(out.system).toEqual([
+            { role: 'system', content: system.stable, providerOptions: hour },
+            { role: 'system', content: system.volatile, providerOptions: hour },
+        ])
+        expect(out.messages).toEqual([{ role: 'user', content: 'hello', providerOptions: five }])
     })
 
     it.each(['rerun', 'openrouter', 'openai'] as const)('sends %s the two blocks as two plain system messages, marked on the wire by the hub or the fetch', provider => {
@@ -88,5 +100,24 @@ describe('withTailBreakpoint', () => {
         ])
         expect(first.providerOptions).toEqual({ openai: { x: 1 } })
         expect(last.providerOptions).toEqual(hour)
+    })
+})
+
+describe('the OpenAI cache a run is routed to', () => {
+    const system = { stable: 'You are Ledger.', volatile: '<workspace_state>…</workspace_state>' }
+
+    it('is the same for every unattended run of a coworker with the same instructions and tools', () => {
+        const key = unattendedCacheKey('ledger', system.stable, ['db_query', 'fs_read'])
+        expect(key).toMatch(/^pck_[0-9a-f]{40}$/)
+        expect(unattendedCacheKey('ledger', system.stable, ['fs_read', 'db_query'])).toBe(key)
+        expect(unattendedCacheKey('scout', system.stable, ['db_query', 'fs_read'])).not.toBe(key)
+        expect(unattendedCacheKey('ledger', 'You are Ledger, now terse.', ['db_query', 'fs_read'])).not.toBe(key)
+        expect(unattendedCacheKey('ledger', system.stable, ['db_query'])).not.toBe(key)
+    })
+
+    it('goes to the request in place of the conversation, which a chat keeps', () => {
+        const input = { system, messages: [], sessionId: 'session-1' }
+        expect(applyCaching('openrouter', { ...input, model: 'openai/gpt-6-luna', cacheKey: 'pck_abc' }).providerOptions).toEqual({ openai: { promptCacheKey: 'pck_abc' } })
+        expect(applyCaching('openai', input).providerOptions).toEqual({ openai: { promptCacheKey: 'session-1' } })
     })
 })

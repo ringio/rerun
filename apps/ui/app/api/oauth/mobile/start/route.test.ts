@@ -2,8 +2,8 @@ import { getServiceDetails, loadManifest } from '@/app/api/_services/services.se
 import { composioUserId, composioVaultOwnUserId, deleteConnectedAccount, initiateConnectedAccount } from '@/lib/composio/client'
 import { getVaultItem } from '@/lib/engine/vault-client'
 import { readRegistry } from '@/lib/services/registry'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { decodeComposioContext } from '@/lib/composio/oauth'
 import { decodeManagedContext } from '@/lib/managed/oauth'
 import { decodeContext } from '@/lib/mcp-oauth'
@@ -15,6 +15,7 @@ const openPendingGrant = vi.fn()
 const purgeExpiredGrants = vi.fn()
 const resolveClient = vi.fn<typeof import('@/lib/mcp-oauth').resolveClient>()
 let afterTasks: Promise<unknown>[] = []
+vi.mock('@/lib/brand/workspace', () => ({ workspaceBrand: vi.fn(async () => ({ organizationId: null, name: 'Rerun' })) }))
 vi.mock('next/server', async importOriginal => ({ ...(await importOriginal<typeof import('next/server')>()), after: (task: () => Promise<unknown>) => void afterTasks.push(task()) }))
 vi.mock('@/lib/oauth/pending-grant', () => ({ openPendingGrant: (...args: unknown[]) => openPendingGrant(...args), purgeExpiredGrants: () => purgeExpiredGrants() }))
 vi.mock('@/app/api/_services/custom-mcp.service', () => ({ getCustomMcpServer: (...args: unknown[]) => getCustomMcpServer(...args) }))
@@ -22,7 +23,7 @@ vi.mock('@/app/api/_services/services.service', () => ({ getServiceDetails: vi.f
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn(async () => ({ conn: { baseUrl: 'https://engine.test', apiKey: null }, engineAgentId: 'engine-agent' })) }))
 vi.mock('@/lib/services/registry', () => ({ readRegistry: vi.fn(async () => ({ services: {} })) }))
 vi.mock('@/lib/engine/vault-client', () => ({ getVaultItem: vi.fn() }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/vault.service', async importOriginal => ({
     ...(await importOriginal<typeof import('@/app/api/_services/vault.service')>()),
     vaultContext: vi.fn(async (actor: unknown) => ({ actor, conn: { baseUrl: 'https://engine.test', apiKey: null }, coworkers: [], byEngineId: new Map() })),
@@ -92,7 +93,7 @@ describe('GET /api/oauth/mobile/start, and the sign-ins nobody claimed', () => {
         ])
         expect((await open(serverTicket())).status).toBe(302)
         await Promise.all(afterTasks)
-        expect(vi.mocked(deleteConnectedAccount).mock.calls).toEqual([['ca_1'], ['ca_2']])
+        expect(vi.mocked(deleteConnectedAccount).mock.calls).toEqual([['rerun', 'ca_1'], ['rerun', 'ca_2']])
 
         vi.spyOn(console, 'warn').mockImplementation(() => {})
         purgeExpiredGrants.mockRejectedValueOnce(new Error('db down'))
@@ -130,7 +131,17 @@ describe('GET /api/oauth/mobile/start, for an entry of the Vault', () => {
         const res = await open(vaultTicket())
 
         expect(new URL(res.headers.get('location')!).searchParams.get('scope')).toBe('read write')
-        expect(resolveClient).toHaveBeenCalledWith(expect.objectContaining({ scopesSupported: ['read', 'write'] }), 'https://mcp.notion.com/mcp', expect.anything())
+        expect(resolveClient).toHaveBeenCalledWith(expect.objectContaining({ scopesSupported: ['read', 'write'] }), 'https://mcp.notion.com/mcp', expect.anything(), 'Rerun', undefined)
+    })
+
+    it("hands the sign-in the person's own OAuth app of the entry (RER-1282)", async () => {
+        const item = { id: 'item-1', oauth: { serverName: 'notion', url: 'https://mcp.notion.com/mcp', client: { clientId: 'my-app', tokenAuthMethod: 'client_secret_post', secretVar: 'VAULT_NOTION_OAUTH_CLIENT_SECRET' } } }
+        vi.mocked(getVaultItem).mockResolvedValueOnce(item as never)
+
+        await open(vaultTicket())
+
+        // Without its secret: the callback reads it from the entry.
+        expect(resolveClient).toHaveBeenCalledWith(expect.anything(), 'https://mcp.notion.com/mcp', expect.anything(), 'Rerun', { clientId: 'my-app', tokenAuthMethod: 'client_secret_post' })
     })
 
     it("signs a WordPress.com entry in through Rerun's own app on the OAuth 2 endpoints, the secret kept on the hub", async () => {
@@ -152,7 +163,7 @@ describe('GET /api/oauth/mobile/start, for an entry of the Vault', () => {
     })
 
     it("starts a Composio entry as the entry's own user, bound to the entry and to the app", async () => {
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase().client)
+        withServiceRole(fakeSupabase())
         vi.mocked(getVaultItem).mockResolvedValueOnce({ id: 'item-1', slug: 'gmail', name: 'Gmail', composio: { toolkit: 'gmail', serverName: 'gmail' } } as never)
         vi.mocked(loadManifest).mockResolvedValue({ name: 'Gmail', authMethods: [{ kind: 'composio', composio: { toolkit: 'gmail', authConfigId: 'ac_1' } }] } as unknown as Awaited<ReturnType<typeof loadManifest>>)
         vi.mocked(initiateConnectedAccount).mockResolvedValue({ connectedAccountId: 'ca_2', redirectUrl: 'https://connect.composio.dev/link/x' })
@@ -160,7 +171,7 @@ describe('GET /api/oauth/mobile/start, for an entry of the Vault', () => {
         const res = await open(vaultTicket())
 
         expect(res.headers.get('location')).toBe('https://connect.composio.dev/link/x')
-        expect(initiateConnectedAccount).toHaveBeenLastCalledWith(composioVaultOwnUserId(7, 'item-1'), 'ac_1', expect.any(String))
+        expect(initiateConnectedAccount).toHaveBeenLastCalledWith('rerun', composioVaultOwnUserId(7, 'item-1'), 'ac_1', expect.any(String))
         const ctx = decodeComposioContext(res.cookies.getAll()[0].value)
         expect(ctx).toMatchObject({ agentId: '', key: 'item-1', vault: { itemId: 'item-1', workspaceId: 7 } })
         expect(callbackGrant(ctx)).toMatchObject({ vaultItem: 'item-1', workspaceId: 7, userId: 'user-1', desktop: 'stable' })
@@ -204,7 +215,7 @@ describe('GET /api/oauth/mobile/start, for an extra account of a Composio app', 
 
         expect(res.headers.get('location')).toBe('https://connect.composio.dev/link/x')
         expect(getServiceDetails).toHaveBeenCalledWith('agent-1', KEY, { kind: 'workspace', workspaceId: 7 })
-        expect(initiateConnectedAccount).toHaveBeenCalledWith(composioUserId('agent-1', 'k3x9ab'), 'ac_1', expect.any(String))
+        expect(initiateConnectedAccount).toHaveBeenCalledWith('rerun', composioUserId('agent-1', 'k3x9ab'), 'ac_1', expect.any(String))
         const [cookie] = res.cookies.getAll()
         const ctx = decodeComposioContext(cookie.value)
         expect(ctx).toMatchObject({ agentId: 'agent-1', key: KEY, serverName: 'gmail-k3x9ab' })
@@ -212,12 +223,12 @@ describe('GET /api/oauth/mobile/start, for an extra account of a Composio app', 
     })
 
     it("connects an account the Vault lends as the entry's own user of the workspace, whatever user the box names", async () => {
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase().client)
+        withServiceRole(fakeSupabase())
         vi.mocked(readRegistry).mockResolvedValueOnce({ services: { [KEY]: { status: 'needs_auth', config: {}, mcpServers: [], envKeys: [], skills: [], installedAt: '', vaultItemId: 'item-1' } } })
         vi.mocked(getVaultItem).mockResolvedValueOnce({ id: 'item-1', composio: { toolkit: 'gmail', serverName: 'gmail-k3x9ab', userId: composioUserId('99999999-9999-4999-8999-999999999999') } } as never)
 
         await open(mintConnectTicket({ agentId: 'agent-1', key: KEY, workspaceId: 7, userId: 'user-1' }))
 
-        expect(initiateConnectedAccount).toHaveBeenLastCalledWith(composioVaultOwnUserId(7, 'item-1'), 'ac_1', expect.any(String))
+        expect(initiateConnectedAccount).toHaveBeenLastCalledWith('rerun', composioVaultOwnUserId(7, 'item-1'), 'ac_1', expect.any(String))
     })
 })

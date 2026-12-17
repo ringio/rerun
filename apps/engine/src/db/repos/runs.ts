@@ -1,7 +1,8 @@
-import { and, desc, eq, getTableColumns, gte, isNull, ne, or, sql } from 'drizzle-orm'
-import type { ContextOccupancy, RunStarter } from '@rerun/contracts'
-import { getSystemDb } from '../systemDb.js'
-import { runs, type RunRow } from '../schema.js'
+import { and, desc, eq, getTableColumns, gte, isNull, lte, ne, or, sql } from 'drizzle-orm'
+import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { COMPACTION_FINISH_REASON, type ContextOccupancy, type RunStarter } from '@rerun/contracts'
+import { getSystemDb, type SystemDb } from '../systemDb.js'
+import { runs, runSteps, type RunRow } from '../schema.js'
 import { newId, nowIso } from '../../lib/ids.js'
 
 export type UsageBucket = {
@@ -19,7 +20,7 @@ export type UsageBucket = {
 export async function aggregateUsageByDay(agentId: string, sinceIso: string | null): Promise<UsageBucket[]> {
     const { db } = await getSystemDb(agentId)
     const day = sql<string>`substr(${runs.startedAt}, 1, 10)`
-    const conditions = [eq(runs.agentId, agentId), eq(runs.status, 'done')]
+    const conditions = [eq(runs.agentId, agentId), ne(runs.status, 'running')]
     if (sinceIso) conditions.push(gte(runs.startedAt, sinceIso))
     return db
         .select({
@@ -46,6 +47,16 @@ export async function getRun(agentId: string, id: string): Promise<RunRow | unde
 }
 
 export type RunFilter = { limit?: number; sessionId?: string; status?: string; triggerSlug?: string }
+
+// The run of a session that finished last, the one starting now aside.
+export async function latestFinishedRun(agentId: string, sessionId: string, exceptRunId?: string): Promise<ListedRun | undefined> {
+    const { db } = await getSystemDb(agentId)
+    const conditions = [eq(runs.sessionId, sessionId), sql`${runs.finishedAt} is not null`]
+    if (exceptRunId) conditions.push(ne(runs.id, exceptRunId))
+    const { scriptOutput: _output, ...listed } = getTableColumns(runs)
+    const rows = await db.select(listed).from(runs).where(and(...conditions)).orderBy(desc(runs.startedAt)).limit(1)
+    return rows[0]
+}
 
 // A list never carries what a script printed: that is read one run at a time, with `getRun`.
 export type ListedRun = Omit<RunRow, 'scriptOutput'>
@@ -84,6 +95,7 @@ export async function startRun(agentId: string, sessionId: string, id: string = 
         cachedInputTokens: null,
         reasoningTokens: null,
         totalTokens: null,
+        cacheWriteTokens: null,
         starterKind: null,
         starterId: null,
         startedAt: nowIso(),
@@ -91,6 +103,7 @@ export async function startRun(agentId: string, sessionId: string, id: string = 
         error: null,
         exitCode: null,
         scriptOutput: null,
+        routeJson: null,
     }
     const { db } = await getSystemDb(agentId)
     await db.insert(runs).values(row)
@@ -118,7 +131,7 @@ export async function settleScriptRun(agentId: string, id: string, result: Scrip
     await db.update(runs).set({ status: result.status, finishedAt: nowIso(), exitCode: result.exitCode, scriptOutput: result.output, error: result.error }).where(eq(runs.id, id))
 }
 
-export type RunContextPatch = { provider: string; model: string; triggerSource: string; triggerSlug: string | null }
+export type RunContextPatch = { provider: string; model: string; triggerSource: string; triggerSlug: string | null; routeJson?: string | null }
 
 export async function setRunContext(agentId: string, id: string, patch: RunContextPatch): Promise<void> {
     const { db } = await getSystemDb(agentId)
@@ -135,7 +148,7 @@ export async function bumpRunStep(agentId: string, id: string, stepCount: number
     await db.update(runs).set({ stepCount }).where(eq(runs.id, id))
 }
 
-type UsageTokens = { inputTokens?: number; outputTokens?: number; totalTokens?: number; reasoningTokens?: number; cachedInputTokens?: number }
+type UsageTokens = { inputTokens?: number; outputTokens?: number; totalTokens?: number; reasoningTokens?: number; cachedInputTokens?: number; inputTokenDetails?: { cacheWriteTokens?: number } }
 
 export async function finishRun(agentId: string, id: string, usage: UsageTokens | null | undefined, stepCount: number, costMicros: number | null = null, context?: ContextOccupancy): Promise<void> {
     const { db } = await getSystemDb(agentId)
@@ -150,7 +163,14 @@ export async function finishRun(agentId: string, id: string, usage: UsageTokens 
         cachedInputTokens: usage?.cachedInputTokens ?? null,
         reasoningTokens: usage?.reasoningTokens ?? null,
         totalTokens: usage?.totalTokens ?? null,
+        cacheWriteTokens: usage?.inputTokenDetails?.cacheWriteTokens ?? null,
     }).where(eq(runs.id, id))
+}
+
+// What a conversation cost after its last run had finished (a summary taken while it was idle) goes to that run.
+export async function addRunCost(agentId: string, id: string, costMicros: number): Promise<void> {
+    const { db } = await getSystemDb(agentId)
+    await db.update(runs).set({ costMicros: sql`coalesce(${runs.costMicros}, 0) + ${costMicros}` }).where(eq(runs.id, id))
 }
 
 // Marks a run copied from a sub-coworker: it counts in Usage, and is never taken for a turn of the
@@ -178,14 +198,44 @@ export async function adoptDelegateRuns(parentId: string, delegateId: string): P
         .onConflictDoNothing()
 }
 
+const conversationTokens = (column: SQLiteColumn) => sql<number | null>`sum(CASE WHEN ${runSteps.finishReason} IS NULL OR ${runSteps.finishReason} <> ${COMPACTION_FINISH_REASON} THEN ${column} END)`
+
+// A run that ends badly has no total from the provider: what its steps already spent is the sum
+// of their own rows. A column no step reported stays null rather than reading as zero. As in
+// `finishRun`, a compaction summary adds its cost to the run's, not its tokens.
+// `throughStep`: only the model steps of the attempts a backup took the run over from. A summary is
+// left out, cost included: the backup numbers its own from the SDK's step, and counts their cost itself.
+async function stepUsageOf(db: SystemDb['db'], runId: string, throughStep?: number) {
+    const [usage] = await db
+        .select({
+            inputTokens: conversationTokens(runSteps.inputTokens),
+            outputTokens: conversationTokens(runSteps.outputTokens),
+            cachedInputTokens: conversationTokens(runSteps.cachedInputTokens),
+            reasoningTokens: conversationTokens(runSteps.reasoningTokens),
+            totalTokens: conversationTokens(runSteps.totalTokens),
+            cacheWriteTokens: conversationTokens(runSteps.cacheWriteTokens),
+            costMicros: sql<number | null>`sum(${runSteps.costMicros})`,
+        })
+        .from(runSteps)
+        .where(throughStep === undefined ? eq(runSteps.runId, runId) : and(eq(runSteps.runId, runId), lte(runSteps.stepNumber, throughStep), or(isNull(runSteps.finishReason), ne(runSteps.finishReason, COMPACTION_FINISH_REASON))))
+    return usage
+}
+
+export type StepsUsage = Awaited<ReturnType<typeof stepUsageOf>>
+
+export async function earlierAttemptsUsage(agentId: string, runId: string, throughStep: number): Promise<StepsUsage> {
+    const { db } = await getSystemDb(agentId)
+    return stepUsageOf(db, runId, throughStep)
+}
+
 export async function failRun(agentId: string, id: string, error: string): Promise<void> {
     const { db } = await getSystemDb(agentId)
-    await db.update(runs).set({ status: 'error', finishedAt: nowIso(), error }).where(eq(runs.id, id))
+    await db.update(runs).set({ status: 'error', finishedAt: nowIso(), error, ...(await stepUsageOf(db, id)) }).where(eq(runs.id, id))
 }
 
 export async function cancelRun(agentId: string, id: string): Promise<void> {
     const { db } = await getSystemDb(agentId)
-    await db.update(runs).set({ status: 'cancelled', finishedAt: nowIso() }).where(eq(runs.id, id))
+    await db.update(runs).set({ status: 'cancelled', finishedAt: nowIso(), ...(await stepUsageOf(db, id)) }).where(eq(runs.id, id))
 }
 
 export type InterruptedRun = { id: string; sessionId: string; triggerSource: string | null; triggerSlug: string | null; checkinJson: string | null; startedAt: string }
@@ -203,6 +253,7 @@ export async function failInterruptedRuns(agentId: string, { keepOpenScriptJobs 
         .from(runs)
         .where(interrupted)
     if (stale.length === 0) return []
-    await db.update(runs).set({ status: 'error', finishedAt: nowIso(), error: 'interrupted: engine restarted' }).where(interrupted)
+    const finishedAt = nowIso()
+    for (const run of stale) await db.update(runs).set({ status: 'error', finishedAt, error: 'interrupted: engine restarted', ...(await stepUsageOf(db, run.id)) }).where(eq(runs.id, run.id))
     return stale
 }

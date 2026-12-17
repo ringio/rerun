@@ -20,27 +20,34 @@
         "customizeMe": "Beni özelleştirin!",
         "customizeName": "Özelleştir: {name}",
         "lookTitle": "Görünüm: {name}",
-        "lookDescription": "Rengi, malzemesi ve yüzü"
+        "lookDescription": "Rengi, malzemesi ve yüzü",
+        "presets": {
+            "readOnly": "Salt okunur",
+            "chatOnly": "Yalnızca sohbet"
+        }
     },
     "agentChatsList": {
         "title": "Konular",
         "newThread": "Yeni konu",
         "close": "Kapat",
-        "filters": {
-            "all": "Tümü",
+        "places": {
+            "needsYou": "Sizi bekliyor",
             "chats": "Sohbetler",
-            "automations": "Otomasyonlar",
-            "needs": "Sizi bekliyor"
+            "fromCoworkers": "Coworker'lardan",
+            "automations": "Otomasyonlar"
         },
+        "search": "Konularda ara",
+        "noMatch": "Eşleşen konu yok.",
         "markAllRead": {
             "title": "Tümü okundu olarak işaretlensin mi?",
             "description": "{count, plural, one {# konu} other {# konu}} bu listeden çıkacak. Yanıt bekleyen istekler de yanıtlanmadan temizlenir.",
             "confirm": "Tümünü okundu işaretle"
         },
         "emptyNeeds": "Sizi bekleyen bir şey yok.",
+        "emptyChats": "Henüz sohbet yok.",
         "emptyThreads": "Henüz konu yok.",
-        "emptyAutomations": "Henüz otomatik çalıştırma yok.",
         "running": "Çalışıyor",
+        "notOpened": "Henüz açılmadı",
         "startedBy": "Başlatan: {name}",
         "moreFor": "Diğer işlemler: {title}",
         "loadOlderFailed": "Eski konular yüklenemedi. Tekrar dene",
@@ -95,13 +102,13 @@
             "monitoring": "İzleme",
             "logs": "Kayıtlar",
             "settings": "Genel",
-            "tools": "Yetenekler",
-            "setup": "Kurulum"
+            "tools": "Yetenekler"
         }
     },
     "openChatsTabs": {
         "closeTab": "Kapat: {title}",
         "closeTabMenu": "Sekmeyi kapat",
+        "closeOtherTabs": "Diğer sekmeleri kapat",
         "newThread": "Yeni konu",
         "general": "Genel"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "Henüz MCP sunucusu yok",
         "emptyDescription": "MCP sunucuları, coworker'ınıza yerleşik uygulamaların ötesinde ek araçlar sağlar. Yapabileceklerini genişletmek için bir tane ekleyin.",
         "appBadge": "Uygulama",
-        "count": "{count, plural, one {# MCP sunucusu} other {# MCP sunucusu}}"
+        "count": "{count, plural, one {# MCP sunucusu} other {# MCP sunucusu}}",
+        "summaryOnComputer": "{command} · {computer} üzerinde"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "Keşif başarısız oldu",
@@ -222,7 +230,8 @@
         "transportGuessed": "Adresten çıkarıldı",
         "incomplete": "Her sunucuya bir ad ve bir komut ya da adres verin",
         "duplicateName": "İki sunucunun adı aynı: \"{name}\"",
-        "addServers": "{count} sunucu ekle"
+        "addServers": "{count} sunucu ekle",
+        "runsOnHelper": "{brand} uygulaması o bilgisayarda çalıştığı sürece, ayarları programa izin veriyorsa orada başlar."
     },
     "mcpVariableToken": {
         "editVariable": "Değişkeni düzenle: {name}",
@@ -239,6 +248,23 @@
         "removeConfirm": "{name} kaldırılsın mı?",
         "removeDescription": "Değer engine'den silinir. Bu değişkeni kullanan her sunucu, siz yeniden tanımlayana kadar çalışmaz.",
         "removeAction": "Kaldır"
+    },
+    "agentVariables": {
+        "title": "Değişkenler",
+        "hint": "Bu coworker'ın makinesinde tuttuğu anahtarlar. Değerler asla gösterilmez.",
+        "usedBy": "{names} tarafından kullanılıyor",
+        "unused": "Hiçbir uygulama kullanmıyor",
+        "ownedByApp": "{app} tarafından ayarlandı. Apps sekmesinden değiştirin.",
+        "empty": "Henüz kayıtlı bir şey yok. Coworker'ın sohbette istediği bir anahtar burada görünür.",
+        "replaceLabel": "{name} değerini değiştir",
+        "placeholder": "Yeni değeri yapıştırın",
+        "replaceHelper": "Makinedeki değerin üzerine yazar. Asla gösterilmez.",
+        "save": "Kaydet",
+        "cancel": "İptal",
+        "removeLabel": "{name} sil",
+        "removeConfirm": "{name} silinsin mi?",
+        "removeDescription": "Değer makineden silinir. Onu kullanan her şey, yeniden tanımlanana kadar çalışmaz.",
+        "removeAction": "Sil"
     },
     "agentPanelTools": {
         "unreachable": "Bu coworker'ın engine'ine erişilemedi.",
@@ -268,6 +294,11 @@
                 "blurb": "Çalışma alanındaki dosyalarla çalışır",
                 "help": "Coworker'ın kendi çalışma alanında dosya açmasına, oluşturmasına ve düzenlemesine izin verir."
             },
+            "shared": {
+                "label": "Paylaşılan dosyalar",
+                "blurb": "Tüm coworker'ların paylaştığı dosyalarla çalışır",
+                "help": "Coworker'ın, çalışma alanındaki tüm coworker'ların paylaştığı klasörün dosyalarını açmasına, oluşturmasına ve düzenlemesine izin verir."
+            },
             "shell": {
                 "label": "Komut çalıştırma",
                 "blurb": "Kendi makinesinde komut çalıştırır",
@@ -277,6 +308,11 @@
                 "label": "Web'de gezinme",
                 "blurb": "Web sayfalarında arar ve okur",
                 "help": "Coworker'ın bilgi bulmak için internette arama yapmasına ve web sayfalarını okumasına izin verir."
+            },
+            "browser": {
+                "label": "Tarayıcı kullanma",
+                "blurb": "Siteleri gerçek bir tarayıcıda açar",
+                "help": "Coworker'ın sayfaları gerçek bir Chromium tarayıcısında açmasına, JavaScript veya oturum açma gerektiren siteler dahil, ekran görüntüsü almasına ve oturum açmanız ya da captcha çözmeniz için tarayıcıyı size devretmesine izin verir."
             },
             "memory": {
                 "label": "Hatırlama",
@@ -328,6 +364,11 @@
                 "blurb": "Rutinlerini ve çalıştırmalarını okur",
                 "help": "Coworker'ın çalışma alanındaki diğer coworker'ları incelemesine izin verir: durumları, zamanlanmış görevleri, tetikleyicileri ve son çalıştırmaları; bir hatayı anlaması gerektiğinde her çalıştırmanın çağırdığı araçlar da dahil. Hiçbir şeyi değiştiremez. Bir çalıştırma, diğer coworker'ın bağlı uygulamalarından veriler içerebilir."
             },
+            "createAgent": {
+                "label": "Başka coworker'lar oluşturma",
+                "blurb": "Bir Box'a coworker ekler",
+                "help": "Coworker'ın workspace'in herhangi bir Box'ında ad, rol ve talimatlarla yeni coworker'lar oluşturmasını sağlar. Bunlar bu coworker'ın yetkilerini alır, bu yetki hariç. Siz istemediyseniz önce onayınızı ister. Varsayılan olarak kapalıdır."
+            },
             "aiProviders": {
                 "label": "AI sağlayıcılarını görme",
                 "blurb": "Kullanılan model, kredi ve kotalar",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "Sormadan harca",
             "description": "Maliyet onayını atlar; böylece siz yokken zamanlanmış çalıştırmalar ve devredilen görevler ücretli verileri kullanabilir."
+        },
+        "keepConsentBanners": {
+            "label": "Çerez bannerlarını bırak",
+            "description": "Onay bannerlarını sayfada bırakır ve hiçbir şeyi kabul etmez; böylece siteyi ilk kez gelen bir ziyaretçi gibi görürsünüz."
+        },
+        "freshSession": {
+            "label": "Her ziyarete çerezsiz başla",
+            "description": "Her sayfayı tarayıcının sakladığı çerezler ve oturumlar olmadan açar; bunlar olduğu gibi kalır."
+        },
+        "allowedSites": {
+            "title": "İzin verilen siteler",
+            "subdomains": "Alt alan adları dahildir. Eklemek için Enter'a basın.",
+            "inputLabel": "İzin verilecek site",
+            "placeholderEnter": "Bir site ekleyin, örn. yorby.ai",
+            "remove": "{site} sitesini kaldır",
+            "modeAny": "Herhangi bir site",
+            "modeOnly": "Yalnızca bu siteler",
+            "invalid": "yorby.ai gibi bir site girin."
+        },
+        "presets": {
+            "label": "Ön ayar",
+            "full": {
+                "label": "Tam erişim",
+                "description": "Tüm yetenekler açık: okur, yazar, çalıştırır ve sizin için iş yapar."
+            },
+            "readOnly": {
+                "label": "Salt okunur",
+                "description": "Dosyaları, web'i ve uygulamalarını okur. Hiçbir şey yazmaz, göndermez ya da çalıştırmaz.",
+                "needsUpdate": "Çalışma alanınızın makinesi bunu bir sonraki güncellemeyle sunabilecek.",
+                "notForKind": "Chief of Staff araçlarını korur: çalışma alanını sizin için yönetir."
+            },
+            "chatOnly": {
+                "label": "Yalnızca sohbet",
+                "description": "Konuşmada belleği ve skill'leriyle yanıt verir. Dosya, web ya da komut yok."
+            },
+            "custom": {
+                "label": "Özel",
+                "description": "Yetenekler aşağıda tek tek ayarlanır."
+            },
+            "readsOnly": "Yalnızca okur"
+        },
+        "approver": {
+            "label": "Onaylayan",
+            "inChat": "Sohbetteki kişi",
+            "owner": "Sahip"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "Etkin",
         "prompt": "Tetikleyici prompt'u",
         "promptDialogTitle": "Tetikleyici prompt'unu düzenle",
-        "promptHelper": "URL çağrıldığında coworker'ın çalıştırdığı şey (her seferinde yeni bir oturum). Çağıranın gönderdiği veri altına eklenir.",
+        "promptHelper": "URL çağrıldığında coworker'ın çalıştırdığı şey. Çağıranın gönderdiği veri altına eklenir.",
         "promptPlaceholder": "Yeni bir commit geldi. Verideki diff'i inceleyin ve Slack'e bir özet gönderin.",
         "delete": "Tetikleyiciyi sil",
         "deleteConfirm": "{name} silinsin mi?",
         "deleteConfirmUnnamed": "Bu tetikleyici silinsin mi?",
         "deleteDescription": "Webhook URL'si hemen yanıt vermeyi bırakır. Onu hâlâ çağıran her şey hata vermeye başlar.",
         "saveChanges": "Değişiklikleri kaydet",
-        "create": "Tetikleyici oluştur"
+        "create": "Tetikleyici oluştur",
+        "verification": "Göndereni doğrula",
+        "verificationNone": "Yalnızca URL",
+        "verificationHmac": "İmza (HMAC-SHA256)",
+        "verificationBodyToken": "Gövdedeki token",
+        "verificationNoneHelper": "URL'ye sahip olan herkes bir çalıştırma başlatabilir.",
+        "verificationHmacHelper": "Gönderen, ham gövdeyi paylaşılan bir sırla imzalar. İmzası yanlış veya eksik olan çağrı reddedilir.",
+        "verificationBodyTokenHelper": "Gönderen, gövdeye paylaşılan bir token koyar. Token kontrol edilir, ardından coworker veriyi görmeden önce kaldırılır.",
+        "secret": "Vault'tan sır",
+        "secretPlaceholder": "Bir değişken seçin",
+        "secretHelper": "Yalnızca bu coworker'a bağlı değişkenler listelenir.",
+        "secretNone": "Önce Vault'tan bu coworker'a bir sır bağlayın.",
+        "secretDetached": "{name} artık bu coworker'a bağlı değil, bu yüzden her çağrı reddedilir.",
+        "signatureHeader": "İmza başlığı",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "İmza öneki",
+        "signaturePrefixHelper": "İmzadan önceki metin, örneğin sha256=. Hex ve base64 imzaların ikisi de çalışır.",
+        "tokenField": "Token alanı",
+        "tokenFieldHelper": "Tokenı taşıyan JSON veya form gövdesi alanı.",
+        "deliveryHeader": "Teslimat ID başlığı",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "İki kez gönderilen bir teslimat yalnızca bir çalıştırma başlatır.",
+        "headerInvalid": "Yalnızca harf, rakam, tire ve alt çizgi.",
+        "conversationKey": "Konuşma anahtarı",
+        "conversationKeyHelper": "Aynı anahtarla gelen çağrılar tek bir konuşmayı sürdürür.",
+        "conversationKeyInvalid": "Veriden en az bir '{field}' oku.",
+        "conversationKeyNeedsUpdate": "Bu coworker'ın engine'i konuşma anahtarı tutmak için çok eski. Güncelleyin, sonra tekrar kaydedin.",
+        "verificationNeedsUpdate": "Bu coworker'ın engine'i çağrıları doğrulamak için çok eski. Güncelleyin, sonra tekrar kaydedin.",
+        "verificationUnreadableTitle": "Tüm çağrılar reddediliyor",
+        "verificationUnreadable": "Bu tetikleyicinin doğrulaması okunamıyor, bu yüzden hiçbir çağrı çalıştırma başlatmıyor. Değiştirmek için aşağıdan bir mod seçip kaydedin."
     },
     "triggerUrlField": {
         "label": "Webhook URL'si",
@@ -424,6 +539,7 @@
         "noSecret": "Bu tetikleyicinin henüz gizli anahtarı yok, bu yüzden URL'si de yok.",
         "getUrl": "URL al",
         "helper": "Bu URL'ye sahip olan herkes bir çalıştırma başlatabilir. Onu gizli tutun. Kopyalamak, bir sohbette önizlemek veya tarayıcıda açmak hiçbir şey başlatmaz.",
+        "verifiedHelper": "Yalnızca aşağıdaki doğrulamadan geçen çağrılar bir çalıştırma başlatır. Kopyalamak, bir sohbette önizlemek veya tarayıcıda açmak hiçbir şey başlatmaz.",
         "copy": "Webhook URL'sini kopyala",
         "rotateConfirm": "Webhook gizli anahtarı yenilensin mi?",
         "rotateDescription": "Mevcut URL hemen çalışmayı bırakır. Yenisini, bu tetikleyicinin çağrıldığı her yere yapıştırmanız gerekir.",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "Bunun yerine modelsiz bir komut çalıştır",
             "instructionInstead": "Bunun yerine bir talimat yaz",
-            "runsOn": "Çalıştığı yer",
-            "workspaceMachine": "Çalışma alanı makinesi",
-            "linkedComputer": "{name} (bağlı bilgisayar)",
-            "unlinkedComputer": "Artık bağlı olmayan bir bilgisayar",
             "onlineOnly": "Yalnızca bu bilgisayar çevrimiçiyken çalışır.",
             "command": "Komut",
             "folder": "Klasör",
@@ -525,7 +637,14 @@
         "loading": "Yükleniyor",
         "empty": "Kullanılabilir model yok",
         "workspaceDefault": "Çalışma alanı varsayılanı",
-        "coworkerDefault": "Coworker varsayılanı",
+        "smartRouting": "Akıllı yönlendirme",
+        "smartRoutingLead": "Her sohbeti doğru modele gönderir",
+        "smartRoutingFallback": "Yedek olarak {connection} üzerinde {model} kullanılır",
+        "smartRoutingFallbackModel": "Yedek olarak {model} kullanılır",
+        "smartRoutingNoRoute": "Önce Yapay zeka sağlayıcıları bölümünde bir rota ekleyin",
+        "pinned": "Sabitlenenler",
+        "pin": "{model} modelini sabitle",
+        "unpin": "{model} sabitlemesini kaldır",
         "refused": "{model} · {reason}. Aşağıdan başka bir model seçin.",
         "refusedLocked": "{model} · {reason}. Başka bir modeli yalnızca bu Box'ın yöneticisi veya sorumlusu seçebilir.",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "xAI hesabınızla giriş yapın",
                 "nudge": "SuperGrok'unuz var mı?"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro veya Ultra",
+                "hint": "Google hesabınızla giriş yapın",
+                "nudge": "Google AI Pro'nuz var mı?"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "GPT modelleri",
             "google": "Gemini modelleri",
             "openrouter": "Tüm modeller",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro veya Ultra"
         },
         "pitchHeading": "Zaten ödediğiniz planla çalıştırın",
         "connect": "Bağla",
@@ -584,12 +709,27 @@
         "connected": "Bağlı",
         "manage": "Bağlantıları yönet"
     },
+    "coworkerRoutes": {
+        "title": "Rotalar",
+        "workspaceRoutes": "Çalışma alanı rotaları",
+        "ownRoutes": "Kendi rotaları",
+        "followsReason": "Bu coworker'ın rotalarını değiştirmek için özelleştirin",
+        "customize": "Özelleştir",
+        "reset": "Çalışma alanı rotalarını kullan",
+        "editWorkspace": "Çalışma alanı rotalarını düzenle",
+        "full": "En fazla {max} rota"
+    },
     "runModelField": {
         "label": "Model",
         "placeholder": "Model seçin",
         "coworkerDefault": "Coworker varsayılanı",
         "coworkerDefaultWithModel": "Coworker varsayılanı · {model}",
-        "current": "Geçerli"
+        "current": "Geçerli",
+        "smartRouting": "Akıllı yönlendirme",
+        "smartRoutingHint": "Kaydettiğinizde bir rota seçer",
+        "smartRoutingRoute": "Akıllı yönlendirme → {route} ({model})",
+        "smartRoutingOther": "Akıllı yönlendirme → Diğer her şey ({model})",
+        "smartRoutingNoRoute": "Önce Yapay zeka sağlayıcıları bölümünde bir rota ekleyin"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "Kayıtlar",
             "description": "Etkinlik ve çalıştırma kayıtları"
         },
-        "setup": {
-            "label": "Kurulum",
-            "description": "Biri bu coworker'ı ilk kez kurduğunda yaptıkları"
-        },
         "settings": {
             "label": "Ayarlar",
             "description": "Bu coworker'ı yapılandırın"
@@ -852,15 +988,17 @@
             "subscribeToResume": "Abone olun, {name} tam kaldığı yerden devam etsin.",
             "updatePaymentToResume": "Ödeme bilgilerinizi güncelleyin, {name} tam kaldığı yerden devam etsin.",
             "updatePayment": "Ödemeyi güncelle",
-            "subscribe": "Geri getirmek için abone ol"
-        },
-        "sandboxArchived": {
-            "title": "{name}, sandbox'ınızla birlikte arşivlendi",
-            "requestReactivation": "Panodan yeniden etkinleştirme isteyin, {name} tam kaldığı yerden devam etsin."
+            "subscribe": "Geri getirmek için abone ol",
+            "backOn": "{name}, çalışma alanınızla birlikte {date} tarihinde geri dönüyor."
         },
         "restoring": {
             "title": "{name} geri dönüyor",
             "description": "Çalışma alanınız geri yükleniyor. {name} bir iki dakika içinde onunla birlikte uyanır."
+        },
+        "switchedOff": {
+            "title": "{name} kapalı",
+            "nothingLost": "Çalışmaz ve hiçbir maliyeti olmaz. SOUL'u, anıları, skill'leri, rutinleri ve dosyaları korunur.",
+            "switchOn": "Aç"
         },
         "slot": {
             "activateFailed": "Bu coworker etkinleştirilemedi",
@@ -938,19 +1076,22 @@
         "notSetUp": "Bu coworker henüz kurulmadı",
         "setUp": "Kur"
     },
-    "agentPanelSetup": {
-        "unreachable": "Bu coworker'ın engine'ine erişilemedi.",
-        "saveFailed": "Kaydedilemedi",
-        "intro": "Bu coworker'ın bir kopyası başka birinin hesabına kimlik bilgisi olmadan ve hiçbir şey bağlı olmadan gelir. Bu talimatlar, o kişi onu ilk kez açtığında kendi başına çalıştırdığı şeydir.",
-        "saved": "Kaydedildi",
-        "saving": "Kaydediliyor...",
-        "save": "Kaydet"
-    },
     "agentPanelSettings": {
         "unreachable": "Bu coworker'ın engine'ine erişilemedi.",
         "saveFailed": "Kaydedilemedi",
         "name": "Ad",
         "inactive": "Bu coworker etkin değil, bu yüzden yapılandırması yüklenemez veya değiştirilemez.",
+        "active": {
+            "onLabel": "Açık",
+            "offLabel": "Kapalı",
+            "onHelper": "Yanıt verir, rutinlerini çalıştırır ve tetikleyicilerine tepki verir.",
+            "offHelper": "Çalışmaz ve hiçbir maliyeti olmaz. Her şey korunur.",
+            "noFreeSlot": "Planınızda boş coworker yeri yok: başka bir coworker'ı kapatın veya planınızı yükseltin.",
+            "switchedOn": "{name} açıldı",
+            "switchedOff": "{name} kapatıldı",
+            "switchOnFailed": "Bu coworker açılamadı",
+            "switchOffFailed": "Bu coworker kapatılamadı"
+        },
         "soul": {
             "label": "Soul (sistem prompt'u)",
             "dialogTitle": "Sistem prompt'unu düzenle",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "Baş harfler",
+        "upload": "Yükle",
+        "replaceUpload": "Değiştir",
+        "uploaded": "Görseliniz"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "Diğer her şey",
+        "routeWhy": "Akıllı yönlendirme, %{confidence} emin, okunan: {boundary}",
+        "routeBoundary": {
+            "first-message": "ilk mesaj",
+            "compaction": "özetten sonraki ilk mesaj",
+            "idle": "aradan sonraki ilk mesaj"
+        },
+        "routeUnsure": "Akıllı yönlendirme net bir eşleşme bulamadı: yedek model",
+        "routeUnavailable": "Akıllı yönlendirme yanıt vermedi: yedek model",
         "empty": {
             "title": "Henüz çalıştırma yok",
             "description": "Coworker'ınızın her çalıştırması burada kaydedilir; böylece ne yaptığını ve nedenini adım adım inceleyebilirsiniz."
         },
         "tokens": "{total} token",
-        "tokensShort": "{total} tok",
+        "cacheWrite": "{total} önbelleğe yazıldı",
         "stepCount": "{count, plural, one {# adım} other {# adım}}",
         "step": "Adım {number}",
         "noSteps": "Bu çalıştırma için kaydedilmiş adım yok.",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "Kullanıcı kısa yanıtları tercih ediyor.",
             "kindPlaceholder": "tür (ör. tercih)",
             "tagsPlaceholder": "etiketler, virgülle",
-            "save": "Anıyı kaydet"
+            "save": "Anıyı kaydet",
+            "tooLong": "{count, number} / {max, number} karakter. Bu metni birkaç hafızaya bölün."
         },
         "empty": {
             "noMatches": "Eşleşme yok",
@@ -1176,7 +1333,6 @@
         "add": "Panoma ekle"
     },
     "schedule": {
-        "once": "bir kez · {date}",
         "onceOn": "Bir kez, {date}",
         "everyMinutes": "Her {count} dakikada bir",
         "everyDay": "Her gün saat {time}",
@@ -1220,5 +1376,73 @@
         "helper": "Chief of Staff'in size nasıl hitap edip sizinle nasıl çalışacağı. Bunları yalnızca siz görürsünüz ve tüm konuşmalarınızda bunlara uyar. En fazla {max, number} karakter.",
         "dialogTitle": "Chief of Staff'e talimatlarınız",
         "placeholder": "Bana asla adımla hitap etme. Kısa yanıtlar ver."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "Çalışma alanı zinciri",
+        "ownChain": "Kendi zinciri",
+        "editWorkspace": "Çalışma alanı zincirini düzenle",
+        "path": {
+            "title": "{model} tükendiğinde",
+            "main": "Ana model",
+            "via": "{source} üzerinden",
+            "notReady": "{source} hazır değil, atlandı",
+            "noBackup": "Yedek yok: çalıştırma, sınırın sıfırlanmasını bekler",
+            "credit": "{brand} kredisi",
+            "creditNote": "Son çare, çalışma alanı için ayarlanır",
+            "customize": "Özelleştir",
+            "reset": "Çalışma alanı zincirini kullan",
+            "add": "Yedek ekle",
+            "full": "En fazla {max} yedek",
+            "noneLeft": "Hazır başka model yok. Önce bir plan veya API anahtarı ekleyin.",
+            "moveUp": "{model} modelini yukarı taşı",
+            "moveDown": "{model} modelini aşağı taşı",
+            "remove": "{model} modelini kaldır"
+        }
+    },
+    "resetGeneral": {
+        "menu": "Genel’i sıfırla…",
+        "title": "Genel sıfırlansın mı?",
+        "description": "Sohbeti herkes için temizler.",
+        "descriptionOwn": "Sohbetinizi temizler.",
+        "goes": {
+            "title": "Gider",
+            "messages": "{count, plural, one {# mesaj} other {# mesaj}}",
+            "messagesUnknown": "Mesajlar",
+            "context": "Bağlam, %{percent}",
+            "contextUnknown": "Bağlam"
+        },
+        "stays": {
+            "title": "Kalır",
+            "memory": "Hafıza",
+            "skills": "Skill'ler",
+            "files": "Dosyalar",
+            "routines": "Rutinler",
+            "threads": "Diğer sohbetler"
+        },
+        "confirm": "Sıfırla",
+        "cancel": "İptal",
+        "done": "Genel sıfırlandı",
+        "formerTitle": "Genel, {date}"
+    },
+    "coworkerEmail": {
+        "title": "E-posta",
+        "open": "{address} e-postası, kimler yazabilir",
+        "addressLabel": "{name} adresi",
+        "copy": "Adresi kopyala",
+        "allowedLabel": "Ayrıca izin verilenler",
+        "allowedHelper": "Çalışma alanı üyeleri her zaman yazabilir.",
+        "addSender": "Gönderen ekle",
+        "addPlaceholder": "name@company.com veya @company.com",
+        "add": "Ekle",
+        "remove": "{sender} kaldır",
+        "senderError": {
+            "invalid": "Bir adres ya da @company.com gibi bir alan adı girin",
+            "duplicate": "Zaten listede"
+        },
+        "unknownLabel": "Diğer herkes",
+        "unknown": {
+            "ask": "Önce bana sor",
+            "ignore": "Yok say"
+        }
     }
 }

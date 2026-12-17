@@ -42,9 +42,13 @@ export type WelcomeProgress = {
     sector?: SectorId
     // What they typed instead of picking one, kept verbatim beside the bucket it was filed into.
     industryLabel?: string
+    // Asked under a line of work that may build for clients (isAgencySector): whether they do.
+    forClients?: boolean
     teamDone?: boolean
     // The way they chose to see the workspace. The device keeps the preference itself: this only says the question was answered.
     view?: WorkspaceView
     // Set when the onboarding hands over, cleared by the one turn in which the Chief of Staff speaks first.
     greetPending?: boolean
+    // When the card screen of the trial first showed: the emails to someone who stopped there count from it.
+    trialShownAt?: string
 }

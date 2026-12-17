@@ -6,14 +6,13 @@ import { type RegistryEntry, readOwnRegistry, readRegistry, removeRegistryEntry,
 import { compileIntoVault } from '@/lib/vault/install'
 import { attachVaultItem, createVaultItem, detachVaultItem, getVaultItem, listVaultItems, patchVaultItem } from '@/lib/engine/vault-client'
 import { deleteConnectorToken } from '@/lib/vault/tokens'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { assertCanChangeItem, canChangeItem, lendVaultEntry, recordVaultAccess, recordVaultAdded, vaultContext } from './vault.service'
 import { supportsVault } from '@/lib/engine/client'
 import { installService, resetServiceConnection, uninstallService } from './services.service'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn(async (agentId: string) => ({ conn: { baseUrl: 'https://engine.test' }, engineAgentId: agentId === 'foreman' ? 'foreman' : 'engine-agent' })) }))
 vi.mock('@/lib/services/compiler', () => ({
     compileService: vi.fn(async () => ({ toolNames: ['linear'], oauth: null, managed: null, composio: null, app: null })),
@@ -54,6 +53,9 @@ vi.mock('@/lib/services/registry', async importOriginal => ({
 vi.mock('@/lib/services/embed', () => ({ embedText: vi.fn(async () => null), toVectorLiteral: vi.fn() }))
 vi.mock('@/lib/services/rerank', () => ({ rerankRelevant: vi.fn() }))
 vi.mock('@rerun/cloud/apps', () => ({ isAppSlug: () => false }))
+// The Linear below stands for an app with several ways to connect, one of them a LinkedIn Pro account:
+// only a paid app's own service declares an `app` method, and the paid-apps rule asks which app it is.
+vi.mock('@/lib/apps/catalog', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/apps/catalog')>()), appOfService: (slug: string) => (slug === 'linear' ? 'linkedin' : null) }))
 
 const oauthMethod = { id: 'oauth', label: 'Sign in', kind: 'oauth', recommended: true, mcpServers: [{ name: 'linear', transport: 'http', url: 'https://mcp.linear.test' }] }
 const keyMethod = { id: 'key', label: 'API key', kind: 'key', recommended: false, inputs: [{ key: 'TOKEN', label: 'Token', secret: true }], envKeys: [{ key: 'LINEAR_TOKEN', fromInput: 'TOKEN' }] }
@@ -67,7 +69,7 @@ beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(readRegistry).mockResolvedValue({ services: {} })
     vi.mocked(listVaultItems).mockResolvedValue([])
-    vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'services' ? { data: { manifest: MANIFEST, enabled: true } } : undefined)).client)
+    withServiceRole(fakeSupabase(table => (table === 'services' ? { data: { manifest: MANIFEST, enabled: true } } : undefined)))
 })
 
 describe('installService on a box that keeps a Vault', () => {
@@ -183,7 +185,7 @@ describe('installService on an app the Vault already holds (RER-438)', () => {
     it('logs a new account typed for the coworker as added to the Vault, and an entry still waiting for its sign-in as nothing yet', async () => {
         vi.mocked(compileIntoVault).mockResolvedValueOnce({ toolNames: ['linear'], oauth: null, managed: null, composio: null, app: null, item: { id: 'item-1' } } as never)
         await installService('agent-1', 'linear', { TOKEN: 'secret' }, 'key')
-        expect(recordVaultAdded).toHaveBeenCalledWith(expect.anything(), { id: 'item-1' }, expect.anything())
+        expect(recordVaultAdded).toHaveBeenCalledWith(expect.anything(), { id: 'item-1' }, expect.anything(), false)
         vi.mocked(recordVaultAdded).mockClear()
         await installService('agent-1', 'linear', {}, 'oauth')
         expect(recordVaultAdded).not.toHaveBeenCalled()
@@ -234,7 +236,7 @@ describe('installService on an app the Vault already holds (RER-438)', () => {
     })
 
     it('declares an app with a single way to connect under that one', async () => {
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'services' ? { data: { manifest: { ...MANIFEST, authMethods: [keyMethod] }, enabled: true } } : undefined)).client)
+        withServiceRole(fakeSupabase(table => (table === 'services' ? { data: { manifest: { ...MANIFEST, authMethods: [keyMethod] }, enabled: true } } : undefined)))
         await installService('agent-1', 'linear', {}, undefined, undefined, { pending: true })
         expect(createVaultItem).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'needs_config', authMethodId: 'key' }))
     })
@@ -296,7 +298,7 @@ describe('installService on an app the Vault already holds (RER-438)', () => {
 
     it('still gives another account asked for its own entry', async () => {
         const manifest = { ...MANIFEST, authMethods: [oauthMethod, keyMethod, composioMethod] }
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'services' ? { data: { manifest, enabled: true } } : undefined)).client)
+        withServiceRole(fakeSupabase(table => (table === 'services' ? { data: { manifest, enabled: true } } : undefined)))
         vi.mocked(listVaultItems).mockResolvedValue([vaultItem({ id: 'shared', agentIds: ['other-agent'] })])
         await installService('agent-1', 'linear', {}, 'oauth', undefined, { newInstance: true })
         expect(compileIntoVault).toHaveBeenCalledWith(expect.objectContaining({ itemId: null }))
@@ -326,7 +328,7 @@ describe('installService on a box without a Vault', () => {
 describe('the Chief of Staff, which holds its apps in the Vault only', () => {
     beforeEach(() => {
         const manifest = { ...MANIFEST, authMethods: [oauthMethod, keyMethod, composioMethod] }
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'services' ? { data: { manifest, enabled: true } } : undefined)).client)
+        withServiceRole(fakeSupabase(table => (table === 'services' ? { data: { manifest, enabled: true } } : undefined)))
     })
 
     it('puts the app it connects in the Vault, attached to it', async () => {

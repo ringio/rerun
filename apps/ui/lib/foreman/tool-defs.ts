@@ -1,4 +1,6 @@
+import type { Brand } from '@rerun/contracts'
 import { AGENT_FOCUS_TABS, AGENT_TAB_LABELS, type AgentFocusTab } from '@/lib/board/types'
+import { brandContact } from '@/lib/brand/text'
 import { FOREMAN_NAME_MAX } from './name'
 import { ACCOUNT_TOOL_DEFS } from '@/lib/mcp/account-tools'
 import { SETTINGS_PANELS, SETTINGS_PANEL_LABELS, type SettingsPanel } from '@/lib/settings/panels'
@@ -11,6 +13,8 @@ import { SUBSCRIPTION_OFFER_MOMENTS } from './subscription-offer'
 export type ForemanToolDef = { name: string; description: string; inputSchema: object }
 
 // The account MCP tools the engine foreman is handed, run on the hub (foreman-hub.service.ts).
+// The shared database of the machine is not among them: the engine's own shared_db_ tools reach the
+// same database, and say more (who created a table, its shape on an error).
 export const FOREMAN_MCP_TOOL_NAMES = [
     'list_spaces',
     'list_agents',
@@ -21,6 +25,8 @@ export const FOREMAN_MCP_TOOL_NAMES = [
     'delete_agent',
     'list_ai_connections',
     'set_default_model',
+    'set_backup_models',
+    'enable_smart_routing_for_all',
     'list_skills',
     'get_skill',
     'upsert_skill',
@@ -46,9 +52,6 @@ export const FOREMAN_MCP_TOOL_NAMES = [
     'list_tables',
     'db_query',
     'db_execute',
-    'list_space_tables',
-    'space_db_query',
-    'space_db_execute',
     'list_connectors',
     'plan_agent_share',
     'create_agent_share',
@@ -172,7 +175,7 @@ export const FOREMAN_DOCS_TOOL_DEFS = [
     {
         name: 'search_docs',
         description:
-            'Search the Rerun documentation (https://docs.rerun.build) and get back the passages that answer the question, each with the link it comes from. Use it for any question about how Rerun itself works, its limits, its pricing or its API, rather than answering from memory, and whenever you or the user are stuck: a tool that fails in a way you did not expect, a step in the app they cannot find or cannot get through. Hand the user the link of the passage you used. Query in English, in keywords rather than a sentence, however the user wrote to you.',
+            'Search the Rerun documentation (https://docs.rerun.build) and get back the passages that answer the question, each with the link it comes from. Use it for any question about how Rerun itself works, its limits, its pricing or its API, rather than answering from memory, and whenever you or the user are stuck: a tool that fails in a way you did not expect, a step in the app they cannot find or cannot get through. Hand the user the link of the passage you used. Query in English, in keywords rather than a sentence, however the user wrote to you. Never answer those from memory, nor invent a feature, a limit or a price; when a passage is cut short, read its whole page with web_fetch on its docs.rerun.build link.',
         inputSchema: {
             type: 'object',
             properties: { query: { type: 'string', description: 'What to look up, e.g. "webhook trigger token" or "trial credit limit".' } },
@@ -231,20 +234,19 @@ const AGENT_TAB_HINTS: Record<AgentFocusTab, string> = {
     tools: 'the tools it is allowed to use',
     monitoring: 'its usage and cost',
     logs: 'its run history',
-    setup: 'its install script, only for a template author',
     settings: 'its name, model and SOUL',
 }
 
 const SETTINGS_PANEL_HINTS: Record<SettingsPanel, string> = {
-    workspace: 'the name and the icon of the workspace',
-    members: 'who has access, and where a teammate is invited',
-    api_keys: 'the keys of the Rerun API and how to plug a client onto MCP, on an active subscription or trial',
-    ai_providers: 'the AI subscriptions and API keys every coworker of the workspace runs on',
-    knowledge_base: 'the company brain (the pages every coworker reads about the company, and the changes coworkers propose to them), plus the files and the tables the whole workspace shares',
-    billing: 'the plan, the add-ons, the card and the invoices',
-    notifications: 'what gets notified, coworker by coworker, and the account emails',
-    shortcuts: 'the keyboard shortcuts of the board',
-    delete_account: 'where the user deletes their own Rerun account, only when they ask how to',
+    workspace: 'its name and icon',
+    members: 'who has access, and invitations',
+    api_keys: 'Rerun API keys and the MCP setup, on a subscription or trial',
+    ai_providers: 'the AI subscriptions and API keys the coworkers run on',
+    knowledge_base: 'the company brain and its proposed changes, and the files and tables the workspace shares',
+    billing: 'plan, add-ons, card, invoices',
+    notifications: 'what gets notified, per coworker, and the account emails',
+    shortcuts: 'keyboard shortcuts',
+    delete_account: 'only when they ask how to delete their account',
 }
 
 // The rail label rides along with each id, because the user names a tab by what they read on
@@ -254,7 +256,7 @@ function describeTabs<T extends string>(tabs: readonly T[], labels: Record<T, st
 }
 
 const openSettingsDescription = (panels: readonly SettingsPanel[]): string =>
-    `Open one of the account panels in front of the user, over the board. Call it rather than describing where to click, whenever the answer lives in one of them: ${panels.includes('billing') ? 'a question about the plan or the invoice, ' : ''}a teammate to invite, notifications to turn down, a key to issue. The panels: ${describeTabs(panels, SETTINGS_PANEL_LABELS, SETTINGS_PANEL_HINTS)}. You only open them, you cannot change anything inside: the user sets it themselves, so say one line and wait rather than narrating the steps. The one exception is what coworkers run on, which you set yourself with update_agent and set_default_model; ai_providers is only where a subscription or a key is added, reconnected or removed.`
+    `Open one of the account panels in front of the user, over the board. Call it rather than describing where to click, whenever the answer lives in one of them: ${panels.includes('billing') ? 'a question about the plan or the invoice, ' : ''}a teammate to invite, notifications to turn down, a key to issue. The panels: ${describeTabs(panels, SETTINGS_PANEL_LABELS, SETTINGS_PANEL_HINTS)}. You only open them, you cannot change anything inside: the user sets it themselves, so say one line and wait rather than narrating the steps. The one exception is what coworkers run on, their backup models and Smart routing, which you set yourself with update_agent, set_default_model, set_backup_models and enable_smart_routing_for_all; ai_providers is only where a subscription or a key is added, reconnected or removed, and where the user sets the routes of Smart routing.${panels.includes('billing') ? ' What a plan costs or allows is a search_docs answer.' : ''}`
 
 // The onboarding half of the belt: the gestes a first arrival needs, none of which the MCP server
 // carries. They are dispatched onto what the app already does (the company reader, the users row,
@@ -285,7 +287,7 @@ export const FOREMAN_ONBOARDING_TOOL_DEFS = [
     {
         name: 'install_template',
         description:
-            'Install a library template into a Box: every captured coworker is copied in with its SOUL, skills and schedules. Needs a Box, so call create_boxes first when the board is empty. Read the answer: some coworkers can fail while others land, and coworkers beyond the plan limit arrive switched off.',
+            'Install a library template into a Box, only once the user said yes to that template (open_template_card shows it where the board is drawn): every captured coworker is copied in with its SOUL, skills and schedules. Needs a Box, so call create_boxes first when the board is empty. Read the answer: some coworkers can fail while others land, and coworkers beyond the plan limit arrive switched off. An installed coworker still has its apps to connect: hand it over with start_agent_setup.',
         inputSchema: {
             type: 'object',
             properties: { slug: { type: 'string' }, boxId: { type: 'string' } },
@@ -337,7 +339,7 @@ export const FOREMAN_ONBOARDING_TOOL_DEFS = [
 export const FOREMAN_CLIENT_TOOL_DEFS = [
     {
         name: 'focus_agent',
-        description: `Open a coworker panel in front of the user, on one of its tabs. It takes over their screen and covers your answer, so call it only when their message asked you to open or show that coworker or that tab. Never call it to show what you just did: that is a show_agents row, which they click when they want to. The tabs: ${describeTabs(AGENT_FOCUS_TABS, AGENT_TAB_LABELS, AGENT_TAB_HINTS)}.`,
+        description: `Open a coworker panel in front of the user, on one of its tabs. It takes over their screen and covers your answer, so call it only when their message asked you to open or show that coworker or that tab. Never call it to show what you just did: that is a show_agents row, which they click when they want to. The tabs: ${describeTabs(AGENT_FOCUS_TABS, AGENT_TAB_LABELS, AGENT_TAB_HINTS)}. Given a tab name you do not recognise, it answers with the exact list: never tell the user a tab does not exist without calling it. The files, the tables and the AI providers the whole workspace shares are no coworker's tab: open_settings, on knowledge_base and ai_providers.`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -356,7 +358,7 @@ export const FOREMAN_CLIENT_TOOL_DEFS = [
     {
         name: 'show_agents',
         description:
-            'Put a short list of coworkers under your message, each one a row the user clicks to open that coworker and bring the board onto it. This is how you show what you just did, for one coworker as for several: give the row the tab your work landed on, `skills` after writing a skill, `scheduled` after a scheduled task, `logs` when a run went wrong, and it opens there. Use it too whenever your answer names several coworkers, the ones plugged into an app, the ones in error, the ones of a Box, rather than writing their names out in prose. It only draws the list: nothing opens until the user clicks.',
+            'Put a short list of coworkers under your message, each one a row the user clicks to open that coworker and bring the board onto it. This is how you show what you just did, never by describing where it is: give the row the tab your work landed on (`chat` after creating a coworker, `skills` after writing a skill, `scheduled` after a scheduled task, `logs` when a run went wrong). Use it too whenever your answer names several coworkers (the ones plugged into an app, in error, in a Box) rather than writing their names out. One call per answer, every row in it; a row open_connector_setup left already leads to the Apps tab. The rows sit under your message: never point at them in your text. Nothing opens until the user clicks.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -392,7 +394,7 @@ export const FOREMAN_CLIENT_TOOL_DEFS = [
     {
         name: 'open_connector_setup',
         description:
-            'Leave under your message a row that leads to the Apps tab of a coworker, where the user connects a service themselves. This is the only way to finish a connector that needs a secret or an OAuth popup: attach_connector declares the app, but it cannot hold a credential. Call it right after attach_connector when the connector came back unauthorized, then tell them in one line to connect the app from that row. It counts as the Apps row of that coworker: do not add it again with show_agents. Nothing opens until they click, and never ask for the credential yourself.',
+            'Leave under your message a row that leads to the Apps tab of a coworker, where the user connects a service themselves. This is the only way to finish a connector that needs a secret or an OAuth popup: attach_connector declares the app, but it cannot hold a credential. Call it right after attach_connector when the connector came back unauthorized, then tell them in one line to connect the app from that row. It counts as the Apps row of that coworker: do not add it again with show_agents. Nothing opens until they click, and never ask for the credential yourself, nor put one in a tool argument.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -417,7 +419,7 @@ export const FOREMAN_CLIENT_TOOL_DEFS = [
     {
         name: 'open_template_card',
         description:
-            'Open the full card of a template in front of the user, with its coworkers, its apps and its install button. Use it for a template you cannot install yourself: a paid one, which install_template refuses on purpose, or one the user asked to read in detail before deciding.',
+            'Open the full card of a template in front of the user, with its coworkers, its apps and its install button. Use it for a template the user wants to read in detail before deciding.',
         inputSchema: {
             type: 'object',
             properties: { slug: { type: 'string', description: 'Slug of the template to open.' } },
@@ -427,7 +429,7 @@ export const FOREMAN_CLIENT_TOOL_DEFS = [
     {
         name: 'open_vault',
         description:
-            'Open the Vault in front of the user, on one of its entries when you pass entryId: that is where they sign in to an entry that waits on it (status needs_auth or needs_config), connect again one that expired, or add a paid app. You cannot sign in for them, so say in one line what to do there and wait. Without entryId it opens on the list.',
+            'Open the Vault in front of the user, on one of its entries when you pass entryId: that is where they sign in to an entry that waits on it (status needs_auth or needs_config), connect again one that expired, type a new key or password for an app account with Change credentials, or add a paid app. You cannot sign in for them, so say in one line what to do there and wait. Without entryId it opens on the list.',
         inputSchema: {
             type: 'object',
             properties: { entryId: { type: 'string', description: 'The id of an entry or of a paid account, from list_vault.' } },
@@ -453,8 +455,14 @@ export const FOREMAN_CLIENT_TOOL_DEFS = [
     },
 ] as const
 
-// The clients of an organization have no bill of their own to open.
-export function withoutBillingPanel(def: ForemanToolDef): ForemanToolDef {
+// The documentation of an organization's product holds no price, the organization sets its own, and a
+// passage carries a link only when the organization has a documentation of its own (search-docs.ts).
+const organizationDocsDescription = (brand: Brand): string =>
+    `Search the ${brand.name} documentation and get back the passages that answer the question. Use it for any question about how ${brand.name} itself works, its limits or its API, rather than answering from memory, and whenever you or the user are stuck: a tool that fails in a way you did not expect, a step in the app they cannot find or cannot get through. Give the user a link only when one came with the passage. Query in English, in keywords rather than a sentence, however the user wrote to you. Never answer those from memory, nor invent a feature or a limit. What it costs is never yours to say: send them to ${brandContact(brand)}.`
+
+// The clients of an organization have no bill of their own to open, and no price to read.
+export function forAnOrganization(def: ForemanToolDef, brand: Brand): ForemanToolDef {
+    if (def.name === 'search_docs') return { ...def, description: organizationDocsDescription(brand) }
     if (def.name !== 'open_settings') return def
     const panels = SETTINGS_PANELS.filter(panel => panel !== 'billing')
     return { ...def, description: openSettingsDescription(panels), inputSchema: { type: 'object', properties: { panel: { type: 'string', enum: panels } }, required: ['panel'] } }

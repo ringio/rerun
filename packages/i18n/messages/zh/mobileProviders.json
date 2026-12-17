@@ -1,8 +1,4 @@
 {
-    "sheet": {
-        "back": "返回",
-        "close": "关闭"
-    },
     "badge": {
         "creditsUsedUp": "积分已用完",
         "signInAgain": "重新登录",
@@ -14,7 +10,7 @@
         "agentsFallBack": "{agents} 将改用工作区默认模型。",
         "automationsFallBack": "{count, plural, other {# 个自动化}}将改用工作区默认模型。",
         "agentsAndAutomationsFallBack": "{agents} 和 {count, plural, other {# 个自动化}}将改用工作区默认模型。",
-        "holdsDefault": "它承载着工作区默认模型，该默认模型将被清除：所有未选择模型的同事都将改用 Rerun。",
+        "holdsDefault": "它承载着工作区默认模型，该默认模型将被清除：所有未选择模型的同事都将改用 {brand}。",
         "nothingRuns": "凭证将被移除。没有任何内容在其上运行。"
     },
     "list": {
@@ -29,8 +25,8 @@
         "apiKeysPitch": "按 token 直接向服务商付费。",
         "addApiKey": "添加 API 密钥",
         "via": "通过 {name}",
-        "creditsUsedUpPickModel": "Rerun 积分已用完，将于 {backOn} 恢复，因此没有自选模型的同事已暂停。请选择其他模型让他们继续工作。",
-        "creditsUsedUpAddSource": "Rerun 积分已用完，将于 {backOn} 恢复，因此没有自选模型的同事已暂停。请添加套餐或 API 密钥让他们继续工作。",
+        "creditsUsedUpPickModel": "{brand} 积分已用完，将于 {backOn} 恢复，因此没有自选模型的同事已暂停。请选择其他模型让他们继续工作。",
+        "creditsUsedUpAddSource": "{brand} 积分已用完，将于 {backOn} 恢复，因此没有自选模型的同事已暂停。请添加套餐或 API 密钥让他们继续工作。",
         "defaultBroken": "没有自选模型的同事已停止。请修复 {name} 或选择其他模型。",
         "signInAgain": "重新登录",
         "addKey": "添加密钥"
@@ -60,8 +56,8 @@
     "credit": {
         "title": "本月积分",
         "percent": "{percent}%",
-        "usedUp": "使用 Rerun 运行的同事已暂停，直到积分于 {backOn} 恢复。请选择其他默认模型让他们继续工作。",
-        "included": "随您的 Rerun 套餐提供。无需密钥，无需设置。"
+        "usedUp": "使用 {brand} 运行的同事已暂停，直到积分于 {backOn} 恢复。请选择其他默认模型让他们继续工作。",
+        "included": "随您的 {brand} 套餐提供。无需密钥，无需设置。"
     },
     "reconnect": {
         "signInRejected": "此登录被拒绝。使用它的同事将停止工作，直到您重新登录。",
@@ -109,13 +105,20 @@
         "connect": "连接"
     },
     "modelSheet": {
-        "close": "关闭",
         "title": "选择模型",
         "notAnswering": "此工作区的机器没有响应，请稍后重试。",
         "workspaceDefault": "工作区默认",
+        "smartRouting": "智能路由",
+        "smartRoutingLead": "将每个对话交给合适的模型",
+        "smartRoutingFallback": "回退到 {connection} 上的 {model}",
+        "smartRoutingFallbackModel": "回退到 {model}",
+        "smartRoutingNoRoute": "请先在网页版的 AI 服务商中添加路由",
         "addProvider": "添加服务商",
         "reasoning": "推理",
-        "reasoningOf": "{model} 的推理",
+        "pinned": "已置顶",
+        "pinToTop": "置顶",
+        "unpin": "取消置顶",
+        "rowMenu": "{model} 的选项",
         "effortDefault": "默认",
         "effortLow": "低",
         "effortMedium": "中",
@@ -136,7 +139,7 @@
     "claude": {
         "claudeTokenIsApiKey": "这是 Anthropic API 密钥。请改为添加 Anthropic (API) 连接。",
         "claudeTokenIsCode": "这是来自 Claude 的代码。请先点击 Get token，再将代码粘贴到这里。",
-        "approve": "在 Claude 上授权 Rerun",
+        "approve": "在 Claude 上授权 {brand}",
         "open": "打开 Claude",
         "openAgain": "再次打开 Claude",
         "pasteStep": "粘贴代码",
@@ -155,7 +158,7 @@
         "enterStep": "在 OpenAI 上输入代码",
         "copied": "已复制",
         "copyAdminMessage": "复制一条发给管理员的消息",
-        "adminMessage": "您好！能否在我们的 ChatGPT 工作区设置中开启 \"Device code authorization for Codex\"？我需要它来将我的 ChatGPT 套餐连接到 Rerun。",
+        "adminMessage": "您好！能否在我们的 ChatGPT 工作区设置中开启 \"Device code authorization for Codex\"？我需要它来将我的 ChatGPT 套餐连接到 {brand}。",
         "copyCode": "复制代码",
         "openOpenAI": "打开 OpenAI",
         "enterHint": "在 OpenAI 页面输入并授权。此页面会自动识别。",
@@ -191,5 +194,22 @@
         "enterHint": "在 xAI 页面上粘贴代码并批准。此屏幕会自动检测。",
         "plans": "适用于包含 Grok Build 的 Grok 套餐，例如 SuperGrok。",
         "expired": "该代码已过期。请获取新代码。"
+    },
+    "nudge": {
+        "heading": "让您的同事用上您自己的 AI",
+        "description": "连接您已在付费的 AI 套餐：您的同事将使用更强的模型，不再消耗您的 {brand} 积分。",
+        "apiKey": "使用 API 密钥",
+        "later": "稍后"
+    },
+    "antigravity": {
+        "signInStep": "登录 Google",
+        "open": "使用 Google 登录",
+        "openAgain": "再次打开 Google",
+        "newLink": "获取新链接",
+        "pasteStep": "粘贴代码",
+        "codeLabel": "来自 Google 的代码",
+        "checking": "正在检查代码…",
+        "paste": "粘贴",
+        "connect": "连接"
     }
 }

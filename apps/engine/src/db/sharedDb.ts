@@ -3,25 +3,18 @@ import type { Client } from '@libsql/client'
 import { sharedDbDir, sharedDbPath } from '../config/paths.js'
 import { formatSchema, listTables, openStore, type SchemaOptions } from './sqlStore.js'
 import { latestVersion, migrateSqlite, type SqliteMigration } from './ladder.js'
+import * as frozen from './frozen/shared-db.js'
+import { ROW_FILES_TABLE, rowFilesNote } from './rowFiles.js'
 import { VIEWS_TABLE, viewNamesByTable } from './tableViews.js'
 
 const STORE_KEY = 'shared'
 const META_TABLE = '_rerun_shared_tables'
 
-export const SHARED_HIDDEN_TABLES = [META_TABLE, VIEWS_TABLE]
+export const SHARED_HIDDEN_TABLES = [META_TABLE, VIEWS_TABLE, ROW_FILES_TABLE]
 
-const META_DDL = `CREATE TABLE IF NOT EXISTS ${META_TABLE} (table_name TEXT PRIMARY KEY, created_by TEXT NOT NULL, created_at TEXT NOT NULL)`
-
-// A schema change is a new step at the end, never an edit to a shipped one: see `db/ladder.ts`.
-export const SHARED_DB_MIGRATIONS: SqliteMigration[] = [
-    {
-        version: 1,
-        id: 'baseline',
-        up: async client => {
-            await client.execute(META_DDL)
-        },
-    },
-]
+// A schema change is a new step at the end, never an edit to a shipped one: see `db/ladder.ts`. Its body
+// lives in `frozen/shared-db.ts`.
+export const SHARED_DB_MIGRATIONS: SqliteMigration[] = [{ version: 1, id: 'baseline', up: frozen.baseline }]
 
 export const SHARED_DB_VERSION = latestVersion(SHARED_DB_MIGRATIONS)
 
@@ -107,8 +100,8 @@ export async function renameTableOwner(client: Client, fromAgentName: string, to
 export async function readSharedDbSchema(options: SchemaOptions = {}): Promise<string> {
     if (!sharedDbExists()) return ''
     const client = await getSharedDb()
-    const [tables, owners, views] = await Promise.all([listTables(client, SHARED_HIDDEN_TABLES), tableOwners(client), viewNamesByTable(client)])
-    return formatSchema(tables, {
+    const [tables, owners, views, files] = await Promise.all([listTables(client, SHARED_HIDDEN_TABLES), tableOwners(client), viewNamesByTable(client), rowFilesNote(client, 'the shared folder')])
+    const schema = formatSchema(tables, {
         ...options,
         annotate: name => {
             const owner = owners.get(name)
@@ -116,4 +109,5 @@ export async function readSharedDbSchema(options: SchemaOptions = {}): Promise<s
             return `${owner ? ` created by ${owner}` : ''}${viewList?.length ? `; views: ${viewList.join(', ')}` : ''}`
         },
     })
+    return [schema, files].filter(Boolean).join('\n')
 }

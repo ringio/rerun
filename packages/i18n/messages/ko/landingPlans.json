@@ -104,16 +104,16 @@
             "answer": "네, {trialDays}일 동안 동시에 동료 {trialAgents}명과 {trialCredits}크레딧으로요. 카드를 등록하면 체험이 시작되고, 오늘 청구 금액은 {free}. {trialDays}일째 전에 취소하면 비용이 없어요."
         },
         "6": {
-            "question": "LinkedIn과 WhatsApp도 포함되나요?",
-            "answer": "유료 앱이에요. LinkedIn Pro는 계정당 월 {linkedinPrice}, WhatsApp Pro는 번호당 월 {whatsappPrice}이고, 요금제와 같은 청구서로 나가요. 라이브러리의 다른 앱은 모두 포함돼요."
+            "question": "어떤 앱이 유료인가요?",
+            "answer": "유료 앱은 세 가지이고, 요금제와 같은 청구서로 나가요. LinkedIn Pro는 계정당 월 {linkedinPrice}, WhatsApp Pro는 번호당 월 {whatsappPrice}, Slack Pro는 Slack에 넣은 동료당 월 {slackPrice}예요. 라이브러리의 다른 앱은 모두 포함돼요."
         },
         "7": {
             "question": "템플릿도 포함되나요?",
-            "answer": "라이브러리의 템플릿은 포함돼요. 다만 제작자가 가격을 정한 템플릿은 요금제와 별도로 청구되고, 그 페이지에 표시돼요."
+            "answer": "네. 라이브러리의 모든 템플릿이 요금제에 포함돼요."
         },
         "8": {
             "question": "업무나 실행마다 요금을 받나요?",
-            "answer": "아니요. 같은 가격으로 동료가 매일 매시간 실행될 수 있어요. 실행 횟수는 절대 세지 않아요."
+            "answer": "아니요. 같은 가격으로 동료가 24시간 내내 실행돼요. 실행 횟수는 세지 않아요."
         },
         "9": {
             "question": "언제든 취소할 수 있나요?",

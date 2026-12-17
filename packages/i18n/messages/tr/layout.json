@@ -1,9 +1,6 @@
 {
     "loading": "Yükleniyor...",
-    "theme": "Tema",
-    "language": "Dil",
     "signIn": "Oturum aç",
-    "purchaseCancelled": "Satın alma iptal edildi",
     "help": {
         "label": "Yardım",
         "contactSupport": "Destekle iletişime geç"
@@ -16,7 +13,9 @@
         "shortcuts": "Kısayollar",
         "installApp": "Uygulamayı yükle",
         "desktopApp": "Masaüstü uygulamasını edinin",
-        "hireExpert": "Uzman tut"
+        "hireExpert": "Uzman tut",
+        "mobileApp": "Mobil uygulamayı edinin",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "Makineyi yeniden başlat",
@@ -47,30 +46,15 @@
         "resize": "Paneli boyutlandır"
     },
     "paused": {
-        "title": "Çalışma alanı duraklatıldı.",
         "paymentFailed": "Ödeme başarısız, çalışma alanı duraklatıldı.",
-        "saved": "Coworker'larınız ve verileri kayıtlı.",
         "savedUntil": "Coworker'larınız ve verileri şu tarihe kadar kayıtlı: {date}.",
         "updatePayment": "Ödemeyi güncelle",
-        "subscribe": "Geri yüklemek için abone olun"
-    },
-    "sandboxArchived": {
-        "title": "Sandbox, 30 gün kullanılmadığı için arşivlendi.",
-        "requested": "Yeniden etkinleştirme istendi.",
-        "declined": "Yeniden etkinleştirme reddedildi.",
-        "declinedHint": "Bunun bir hata olduğunu düşünüyorsanız bizimle iletişime geçin.",
-        "savedUntil": "Coworker'larınız ve verileri şu tarihe kadar kayıtlı: {date}.",
-        "expired": "Kayıtlı verilerinin süresi doldu, yeniden etkinleştirme boş bir sandbox ile başlar.",
-        "requestedReason": "İsteğinizi inceliyoruz",
-        "request": "Yeniden etkinleştirme iste"
+        "pausedUntil": "{date} tarihine kadar duraklatıldı. Coworker'larınız ve dosyaları saklanır, o zamana kadar hiçbir ücret alınmaz."
     },
     "restoring": {
-        "title": "Çalışma alanınız geri yükleniyor…",
-        "waitingApproved": "Yeniden etkinleştirme onaylandı, sıradaki ilk sizsiniz.",
         "waitingPaid": "Ödeme alındı, sıradaki ilk sizsiniz.",
         "waitingHint": "Birkaç dakika içinde kendiliğinden geri gelir.",
         "failed": "Geri yüklemenizin bizim tarafımızda kontrol edilmesi gerekiyor.",
-        "failedApproved": "Uyarı aldık, sandbox'ınızı elle geri getiriyoruz.",
         "failedPaid": "Ödeme alındı. Uyarı aldık, çalışma alanınızı elle geri getiriyoruz.",
         "steps": {
             "machine": "Makine atandı",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "Çalışma alanı",
+        "rename": "Çalışma alanını yeniden adlandır",
         "summary": {
-            "sandbox": "Uzman sandbox'ı",
             "seats": "{count, plural, one {# kullanıcı} other {# kullanıcı}}",
             "unlimitedSeats": "sınırsız kullanıcı",
             "limits": "{agents} coworker · {seats}",
@@ -95,11 +79,11 @@
             "settings": "Çalışma alanı ayarlarını yalnızca bir yönetici değiştirebilir",
             "servers": "Sunucuları yalnızca bir yönetici yönetebilir",
             "billing": "Faturalandırmayı yalnızca bir yönetici yönetebilir",
-            "auditLog": "Denetim günlüğünü yalnızca bir yönetici okuyabilir",
-            "webhooks": "Webhook'ları yalnızca bir yönetici yönetebilir"
+            "auditLog": "Denetim günlüğünü yalnızca bir yönetici okuyabilir"
         },
         "needsPlan": "Ücretsiz denemeniz başladığında kullanılabilir",
         "apiKeys": "API anahtarları ve MCP",
+        "webhooks": "Webhook'lar",
         "settings": "Ayarlar",
         "members": "Üyeler",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "Vault'taki bir uygulamanın oturumu kapalı",
         "computers": "Bilgisayarlar",
-        "usage": "Kullanım",
-        "auditLog": "Denetim günlüğü",
         "servers": "Sunucular",
-        "billing": "Faturalandırma",
-        "newWorkspace": "Yeni çalışma alanı",
-        "templates": "Şablonlar",
-        "myTemplates": "Şablonlarım",
-        "newTemplate": "Yeni şablon",
-        "expert": "Uzman",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "Sandbox hazırlanıyor…",
-        "publicProfile": "Herkese açık profil",
-        "admin": "Yönetici",
-        "adminPanel": "Yönetim paneli",
-        "notifications": "Bildirimler",
-        "account": "Hesap",
-        "signOut": "Oturumu kapat",
         "inviteFriends": "Arkadaşlarını davet et",
         "freeMonth": "Ücretsiz ay",
-        "webhooks": "Webhook'lar"
+        "newWorkspace": "Yeni çalışma alanı",
+        "admin": "Yönetici",
+        "adminPanel": "Yönetim paneli",
+        "account": "Hesap",
+        "signOut": "Oturumu kapat"
     },
     "update": {
         "reload": "Yeniden yükle",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "Kontrol merkezi",
         "description": "{named, select, yes {Bir ajana, bir ayara veya bir konuşmaya gidin ya da {name} ile konuşun.} other {Bir ajana, bir ayara veya bir konuşmaya gidin ya da Chief of Staff'ınıza sorun.}}",
+        "descriptionWithoutAssistant": "Bir coworker’a, bir ayara veya bir konuşmaya gidin.",
         "back": "Geri",
         "askRerun": "{named, select, yes {{name} ile konuşun} other {Chief of Staff'ınıza sorun}}",
         "quotedQuery": "“{query}”",
@@ -214,13 +187,13 @@
             "billing": "Faturalandırma",
             "ai_providers": "Yapay zeka sağlayıcıları",
             "api_keys": "API anahtarları ve MCP",
+            "webhooks": "Webhook'lar",
             "company_brain": "Şirket Brain'i",
             "shared_files": "Paylaşılan dosyalar",
             "account": "Hesap",
             "notifications": "Bildirimler",
             "shortcuts": "Klavye kısayolları",
-            "whats_new": "Yenilikler",
-            "webhooks": "Webhook'lar"
+            "whats_new": "Yenilikler"
         },
         "sources": {
             "all": "Tümü",
@@ -264,6 +237,7 @@
         },
         "addStorage": "{gb} GB ekle · {price}/ay",
         "dismiss": "Disk uyarısını kapat",
+        "seeWhat": "Diski neyin doldurduğunu gör",
         "cleaned": "Makine {size} GB önbelleği kendi kendine boşalttı."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "Daha büyük makine",
         "noUpgrade": "Daha büyük bir makine için workspace'in bir yöneticisine başvurun."
+    },
+    "machineRecap": {
+        "summary": "<strong>Makine {duration} boyunca aşırı yüklü kaldı</strong><extra> (son 24 saat){count, plural, =0 {} one { · # görev başarısız oldu} other { · # görev başarısız oldu}}</extra>",
+        "action": "{size} boyutuna geçin",
+        "dismiss": "Kapat"
+    },
+    "mobileApp": {
+        "title": "Mobil uygulamayı edinin",
+        "description": "Coworker'larınız telefonunuzda",
+        "scan": "Telefonunuzun kamerasıyla tarayın",
+        "qrLabel": "Mobil uygulamayı indirmek için QR kodu",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "Mobil uygulamayı edinin",
+        "cornerTitle": "Uygulamayı indir",
+        "scanShort": "Telefonunuzla tarayın",
+        "action": "Uygulamayı edinin",
+        "dismiss": "Şimdi değil"
+    },
+    "discordCard": {
+        "title": "Discord'da bize katıl",
+        "description": "{brand} topluluğu",
+        "join": "Katıl",
+        "dismiss": "Şimdi değil"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "Coworker'larınızdan daha fazlasını almak için kısa videolar.",
+        "openOnSite": "Academy'yi aç",
+        "play": "{title} oynat",
+        "meta": "{topic} · {duration}",
+        "next": "Sıradaki",
+        "readGuide": "Rehberi oku",
+        "empty": "Henüz video yok.",
+        "loadFailed": "Academy yüklenemedi."
+    },
+    "settings": {
+        "title": "Ayarlar",
+        "description": "Çalışma alanınız ve hesabınız, tek yerde.",
+        "scopes": {
+            "workspace": "Çalışma alanı",
+            "account": "Hesabım"
+        },
+        "entries": {
+            "general": {
+                "label": "Genel",
+                "description": "Ad, logo, dil ve saat dilimi."
+            },
+            "members": {
+                "label": "Üyeler",
+                "description": "Çalışma alanında kimlerin olduğu ve rolleri."
+            },
+            "billing": {
+                "label": "Faturalandırma",
+                "description": "Plan, kredi ve faturalar."
+            },
+            "usage": {
+                "label": "Kullanım",
+                "description": "Coworker'ların günlük harcadıkları."
+            },
+            "storage": {
+                "label": "Depolama",
+                "description": "Makinenin diskini neler dolduruyor."
+            },
+            "developers": {
+                "label": "API ve MCP",
+                "description": "API anahtarları, MCP ve webhook'lar."
+            },
+            "apiKeys": {
+                "label": "API anahtarları",
+                "title": "API anahtarları ve MCP",
+                "description": "Araçlarınız için anahtarlar ve MCP sunucusu."
+            },
+            "webhooks": {
+                "label": "Webhook'lar",
+                "title": "Webhook'lar",
+                "description": "Kendi uç noktalarınıza gönderilen olaylar."
+            },
+            "auditLog": {
+                "label": "Denetim günlüğü",
+                "description": "Kim neyi ne zaman değiştirdi."
+            },
+            "profile": {
+                "label": "Profil",
+                "description": "Fotoğrafınız, adınız ve giriş yöntemleriniz."
+            },
+            "security": {
+                "label": "Güvenlik",
+                "description": "İki adımlı doğrulama, geçiş anahtarları ve oturumlar."
+            },
+            "emails": {
+                "label": "E-postalar",
+                "description": "Hangi hesap e-postalarını alacağınızı seçin."
+            },
+            "notifications": {
+                "label": "Bildirimler",
+                "description": "Size ne ulaşır ve nereden."
+            },
+            "coworkerNotifications": {
+                "label": "Coworker'lar",
+                "title": "Coworker bildirimleri",
+                "description": "Sizi rahatsız etmeye değecek şeyler. Siz değiştirdikçe kaydedilir."
+            },
+            "alerts": {
+                "label": "Uyarılar",
+                "title": "Çalıştırma uyarıları",
+                "description": "Çalıştırmalar başarısız olduğunda veya onaylar biriktiğinde haberdar olun."
+            },
+            "preferences": {
+                "label": "Tercihler",
+                "description": "Dil, tema ve metin boyutu."
+            }
+        },
+        "signOut": "Oturumu kapat",
+        "dangerZone": "Tehlikeli bölge",
+        "sections": {
+            "signIn": "Giriş",
+            "display": "Görünüm",
+            "desktop": "Masaüstü uygulaması"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "Gece yedeklemesi sürüyor",
+            "description": "Verileri kaydedilirken coworker'larınız uyuyor."
+        },
+        "updating": {
+            "title": "Makineniz güncelleniyor",
+            "description": "Coworker'larınız en yeni altyapıyı alıyor."
+        },
+        "restarting": {
+            "title": "Makineniz yeniden başlatılıyor",
+            "description": "Coworker'larınız birazdan uyanacak."
+        },
+        "archived": {
+            "title": "Makineniz arşivlendi",
+            "description": "Coworker'larınız ve verileri güvende. Uyandırmak için yeniden etkinleştirin."
+        },
+        "restoring": {
+            "title": "Makineniz yeniden etkinleştiriliyor",
+            "description": "Verileriniz geri geliyor, ardından coworker'larınız uyanıyor."
+        },
+        "back": {
+            "title": "Makineniz geri döndü",
+            "description": "Coworker'larınız yeniden uyanık."
+        },
+        "eta": "Yaklaşık {minutes, plural, one {# dakika} other {# dakika}} içinde geri dönecek",
+        "etaSoon": "Birazdan geri dönecek",
+        "etaUnknown": "Birkaç dakika içinde geri dönecek",
+        "reactivate": "Yeniden etkinleştir",
+        "tile": {
+            "backup": "Yedekleme sırasında uyuyor",
+            "updating": "Güncelleme sırasında uyuyor",
+            "restarting": "Yeniden başlatmanın ardından uyanıyor",
+            "archived": "Makineyle birlikte arşivlendi",
+            "restoring": "Uyanıyor"
+        },
+        "modelWaiting": "Makine bekleniyor",
+        "composer": "Makine geri döndüğünde mesajınızı gönderebilirsiniz."
     }
 }

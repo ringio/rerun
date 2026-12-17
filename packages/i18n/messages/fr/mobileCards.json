@@ -53,6 +53,9 @@
     },
     "file": {
         "open": "Ouvrir {name}",
+        "play": "Lire {name}",
+        "pause": "Mettre {name} en pause",
+        "seek": "Se déplacer dans {name}",
         "title": "{count, plural, =0 {Fichier} one {Fichier} other {# fichiers}}",
         "size": {
             "b": "{value} o",
@@ -76,7 +79,12 @@
         "count": "{count, plural, one {# source} other {# sources}}"
     },
     "table": {
-        "partial": "{shown} sur {total}"
+        "partial": "{shown} sur {total}",
+        "open": "Ouvrir la table",
+        "openTable": "Ouvrir la table {table}",
+        "rowsAndColumns": "{rows, plural, one {# ligne} other {# lignes}} · {columns, plural, one {# colonne} other {# colonnes}}",
+        "boxDatabase": "Base de données de la Box",
+        "empty": "Cette table ne contient encore aucune ligne."
     },
     "published": {
         "asksPublic": "{coworker} veut que toute personne ayant le lien puisse l'ouvrir",
@@ -97,6 +105,15 @@
             "workspace": "Membres de {workspace}",
             "password": "Toute personne ayant le mot de passe",
             "invited": "Seulement les personnes invitées"
-        }
+        },
+        "reload": "Recharger"
+    },
+    "routineOffer": {
+        "title": "{name} a fini sa première mission",
+        "text": "Vous voulez qu'il la refasse chaque matin, sans le lui demander ? Transformez-la en routine en un clic.",
+        "accept": "Oui, chaque matin",
+        "notNow": "Pas maintenant",
+        "created": "Routine créée : chaque matin à 8 h",
+        "failed": "La routine n'a pas pu être créée. Réessayez dans un instant."
     }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type LibraryCreator, type LibraryRow, type LibraryTemplate, toLibraryTemplates } from './library'
-import { appCounts, categoryCounts, COWORKERS_VIEW, creatorOfTheWeek, creatorSummaries, creatorsToMeet, matchesQuery, rankForViewer, templateHeadline, templatesInView } from './library-view'
+import { type LibraryRow, type LibraryTemplate, toLibraryTemplates } from './library'
+import { appCounts, categoryCounts, COWORKERS_VIEW, matchesQuery, rankForViewer, templateHeadline, templatesInView } from './library-view'
 
 const BASE_ROW: LibraryRow = {
     id: 't',
@@ -18,10 +18,6 @@ const BASE_ROW: LibraryRow = {
     agents: [],
     connectors: [],
     agent_archives: [],
-    creator_id: null,
-    pricing_model: 'free',
-    price_amount_cents: 0,
-    price_currency: 'usd',
     published_at: null,
     card_image_dark_url: null,
     card_image_light_url: null,
@@ -30,46 +26,6 @@ const BASE_ROW: LibraryRow = {
 function template(overrides: Partial<LibraryTemplate> = {}): LibraryTemplate {
     return { ...toLibraryTemplates([BASE_ROW])[0], ...overrides }
 }
-
-const creator = (slug: string): LibraryCreator => ({ slug, name: slug.toUpperCase(), kind: 'freelancer', avatarUrl: null, bannerUrl: null, location: null, bio: null, links: { x: null, linkedin: null, github: null, website: null }, verified: true })
-
-describe('creatorSummaries', () => {
-    it('groups by creator, most templates first, and leaves the Rerun team out', () => {
-        const templates = [template({ slug: 'a', creator: creator('ada') }), template({ slug: 'b', creator: creator('bob') }), template({ slug: 'c', creator: creator('bob') }), template({ slug: 'd' })]
-        expect(creatorSummaries(templates).map(c => [c.slug, c.templates.length])).toEqual([
-            ['bob', 2],
-            ['ada', 1],
-        ])
-    })
-
-    it('follows the authors with the rest of the directory, never twice', () => {
-        const templates = [template({ slug: 'a', creator: creator('ada') })]
-        expect(creatorSummaries(templates, [creator('zoe'), creator('ada')]).map(c => [c.slug, c.templates.length])).toEqual([
-            ['ada', 1],
-            ['zoe', 0],
-        ])
-    })
-})
-
-describe('creatorOfTheWeek', () => {
-    const WEEK = 7 * 24 * 60 * 60 * 1000
-    const creators = creatorSummaries([template({ slug: 'a', creator: creator('ada') }), template({ slug: 'b', creator: creator('bob') }), template({ slug: 'c', creator: creator('bob'), featured: true })])
-
-    it('holds for a week, then hands over to the next creator', () => {
-        const first = creatorOfTheWeek(creators, new Date(0))
-        expect(creatorOfTheWeek(creators, new Date(WEEK - 1))?.creator.slug).toBe(first?.creator.slug)
-        expect(creatorOfTheWeek(creators, new Date(WEEK))?.creator.slug).not.toBe(first?.creator.slug)
-    })
-
-    it("recognises the creator's featured template first", () => {
-        expect(creatorOfTheWeek(creators, new Date(WEEK))?.template.slug).toBe('c')
-    })
-
-    it('has nobody to spotlight without a template author', () => {
-        expect(creatorOfTheWeek([], new Date())).toBeNull()
-        expect(creatorOfTheWeek(creatorSummaries([], [creator('zoe')]), new Date())).toBeNull()
-    })
-})
 
 describe('rankForViewer', () => {
     it("ranks the viewer's industry and apps above the editorial order", () => {
@@ -80,11 +36,6 @@ describe('rankForViewer', () => {
 })
 
 describe('templatesInView', () => {
-    it("narrows to one creator's work", () => {
-        const templates = [template({ slug: 'a', creator: creator('ada') }), template({ slug: 'b' })]
-        expect(templatesInView(templates, { kind: 'creator', slug: 'ada' }).map(t => t.slug)).toEqual(['a'])
-    })
-
     it('narrows a list to its category, and keeps everything without one', () => {
         const templates = [template({ slug: 'a', category: 'sales' }), template({ slug: 'b', category: 'legal' })]
         expect(templatesInView(templates, { kind: 'list', mode: 'coworkers', category: 'legal' }).map(t => t.slug)).toEqual(['b'])
@@ -93,11 +44,6 @@ describe('templatesInView', () => {
 })
 
 describe('matchesQuery', () => {
-    it('finds a template by the name of who made it', () => {
-        expect(matchesQuery(template({ creator: creator('ada') }), 'ADA')).toBe(true)
-        expect(matchesQuery(template(), 'ada')).toBe(false)
-    })
-
     it('finds a template by the name of an app it uses', () => {
         expect(matchesQuery(template({ connectors: [{ slug: 'gmail', name: 'Gmail', icon: null }] }), 'gmail')).toBe(true)
         expect(matchesQuery(template(), 'gmail')).toBe(false)
@@ -140,25 +86,5 @@ describe('appCounts', () => {
             ['gmail', 2],
             ['slack', 1],
         ])
-    })
-})
-
-describe('creatorsToMeet', () => {
-    const creators = creatorSummaries(
-        [template({ slug: 'a', creator: creator('ada') }), template({ slug: 'b', creator: creator('bob') }), template({ slug: 'c', creator: creator('bob') }), template({ slug: 'd', creator: creator('cy') })],
-        ['dan', 'eve', 'fay', 'gus'].map(creator),
-    )
-
-    it('leads with the most published, leaves the spotlight out, and fills the row with a draw', () => {
-        const row = creatorsToMeet(creators, { exclude: 'cy', seed: 1, count: 4 })
-        expect(row.slice(0, 2).map(c => c.slug)).toEqual(['bob', 'ada'])
-        expect(row).toHaveLength(4)
-        expect(row.map(c => c.slug)).not.toContain('cy')
-    })
-
-    it('draws the same row for the same seed and another for another', () => {
-        const draw = (seed: number) => creatorsToMeet(creators, { seed, count: 5 }).map(c => c.slug).join()
-        expect(draw(7)).toBe(draw(7))
-        expect(new Set([1, 2, 3, 4, 5].map(draw)).size).toBeGreaterThan(1)
     })
 })

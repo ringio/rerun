@@ -1,20 +1,24 @@
-import { TRANSCRIPT_UPDATED_AT_HEADER, mobileApi, type AgentView, type ConversationReply, type ConversationReplyResult, type Conversation, type ConversationMessage, type GeneralThreadPage, type MessageFeedbackCategory, type MessageFeedbackEntry, type MessageFeedbackRating, type MessageFeedbackScope, type SkillProposal, type SkillProposalDecision } from '@rerun/contracts'
+import { conversationListQueryOf, TRANSCRIPT_UPDATED_AT_HEADER, mobileApi, type ActiveRun, type AgentView, type ConversationListPage, type ConversationReply, type ConversationReplyResult, type Conversation, type ConversationMessage, type ForkedThread, type GeneralThreadPage, type MessageFeedbackCategory, type MessageFeedbackEntry, type MessageFeedbackRating, type MessageFeedbackScope, type RoutineOfferDecision, type RoutineRef, type SkillProposal, type SkillProposalDecision, type ThreadOrigin, type ThreadPlaces } from '@rerun/contracts'
 
-import { hub, hubConditional } from '@/api/client'
-
-type Caller = { accessToken: string; workspaceId: number }
+import { hub, hubConditional, type Caller } from '@/api/client'
 
 export async function fetchAgentView(caller: Caller, agentId: string): Promise<AgentView> {
     return hub(mobileApi.getAgent, { ...caller, params: { id: agentId } })
 }
 
-// The threads of a coworker's General opened at or before `before`, newest first.
-export async function fetchGeneralThreads(caller: Caller, agentId: string, before?: string): Promise<GeneralThreadPage> {
-    return hub(mobileApi.listGeneralThreads, { ...caller, params: { id: agentId }, query: before ? { before } : {} })
+// The threads of a coworker's General opened at or before `before`, newest first, only those `origin`
+// started when it is given.
+export async function fetchGeneralThreads(caller: Caller, agentId: string, before?: string, origin?: ThreadOrigin, routine?: RoutineRef): Promise<GeneralThreadPage> {
+    return hub(mobileApi.listGeneralThreads, { ...caller, params: { id: agentId }, query: { ...(before && { before }), ...(origin && { origin }), ...(routine && { routine: routine.name, ...(routine.byTitle && { routineByTitle: 'true' as const }) }) } })
 }
 
-export async function fetchAgentConversations(caller: Caller, agentId: string): Promise<Conversation[]> {
-    return hub(mobileApi.listAgentConversations, { ...caller, params: { id: agentId } })
+export async function fetchThreadPlaces(caller: Caller, agentId: string): Promise<ThreadPlaces> {
+    return hub(mobileApi.listThreadPlaces, { ...caller, params: { id: agentId } })
+}
+
+// A page of them, the latest updated first.
+export async function fetchAgentConversations(caller: Caller, agentId: string, page: ConversationListPage): Promise<Conversation[]> {
+    return hub(mobileApi.listAgentConversations, { ...caller, params: { id: agentId }, query: conversationListQueryOf(page) })
 }
 
 // The transcript, unless it is still the one named `etag`: `messages` is then null. `updatedAt` is the
@@ -38,13 +42,18 @@ export async function fetchConversationPage(caller: Caller, sessionId: string, {
     return { ...page, updatedAt: read.headers.get(TRANSCRIPT_UPDATED_AT_HEADER) }
 }
 
-export async function fetchActiveRun(caller: Caller, sessionId: string): Promise<string | null> {
-    return (await hub(mobileApi.getActiveRun, { ...caller, params: { id: sessionId } })).runId
+export async function fetchActiveRun(caller: Caller, sessionId: string): Promise<ActiveRun> {
+    return hub(mobileApi.getActiveRun, { ...caller, params: { id: sessionId } })
 }
 
 // A reply goes whole, its tool calls with it. `messageId` is the id the transcript gives the message.
 export async function deleteConversationMessage(caller: Caller, sessionId: string, messageId: string): Promise<void> {
     await hub(mobileApi.deleteConversationMessage, { ...caller, params: { id: sessionId, messageId } })
+}
+
+// A new thread of the same coworker that opens on a copy of the message. `messageId` as above.
+export async function forkConversationMessage(caller: Caller, sessionId: string, messageId: string): Promise<ForkedThread> {
+    return hub(mobileApi.forkConversationMessage, { ...caller, params: { id: sessionId, messageId } })
 }
 
 export async function stopConversation(caller: Caller, sessionId: string): Promise<void> {
@@ -79,6 +88,14 @@ export async function fetchSkillProposals(caller: Caller, sessionId: string): Pr
 
 export async function decideSkillProposal(caller: Caller, sessionId: string, proposalId: string, decision: SkillProposalDecision): Promise<SkillProposal> {
     return (await hub(mobileApi.decideSkillProposal, { ...caller, params: { id: sessionId }, body: { proposalId, decision } })).proposal
+}
+
+export async function fetchRoutineOffer(caller: Caller, sessionId: string): Promise<{ coworkerName: string } | null> {
+    return (await hub(mobileApi.getRoutineOffer, { ...caller, params: { id: sessionId } })).offer
+}
+
+export async function decideRoutineOffer(caller: Caller, sessionId: string, decision: RoutineOfferDecision, timezone: string): Promise<string | null> {
+    return (await hub(mobileApi.decideRoutineOffer, { ...caller, params: { id: sessionId }, body: { decision, timezone } })).slug
 }
 
 // The chat's Undo on a Brain change. A 409 means the page changed again since.

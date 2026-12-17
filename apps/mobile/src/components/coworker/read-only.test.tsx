@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { BOX_MANAGE_REASON, type ManageLock } from '@/auth/access'
-import { MOCK_APPS_TO_CONNECT, MOCK_ROUTINES } from '@/mocks/coworkerDetails'
 import { isSwitchDisabled } from '@/test/switch'
 
+import { APPS_TO_CONNECT, ROUTINES } from './__fixtures__/coworker-details'
 import { CoworkerApps } from './CoworkerApps'
 import { CoworkerRoutines } from './CoworkerRoutines'
 
@@ -18,20 +18,30 @@ const BOX_MANAGE_TEXT = 'Only an admin or a manager of this Box can change this.
 describe('a coworker the caller only uses', () => {
     it('lists its routines with every switch greyed and says why', async () => {
         const onToggle = jest.fn()
-        await render(<CoworkerRoutines name="Scout" routines={MOCK_ROUTINES} savingKeys={[]} lock={USE_ONLY} onToggle={onToggle} onBack={() => {}} />)
+        await render(<CoworkerRoutines name="Scout" routines={ROUTINES} savingKeys={[]} runningKeys={[]} lock={USE_ONLY} onToggle={onToggle} onRunNow={() => {}} onBack={() => {}} />)
         expect(screen.getByText(BOX_MANAGE_TEXT)).toBeTruthy()
-        for (const routine of MOCK_ROUTINES) expect(isSwitchDisabled(screen.getByLabelText(routine.name))).toBe(true)
+        for (const routine of ROUTINES) expect(isSwitchDisabled(screen.getByLabelText(routine.name))).toBe(true)
     })
 
     it('keeps the routine switches open to a manager', async () => {
-        await render(<CoworkerRoutines name="Scout" routines={MOCK_ROUTINES} savingKeys={[]} onToggle={() => {}} onBack={() => {}} />)
+        await render(<CoworkerRoutines name="Scout" routines={ROUTINES} savingKeys={[]} runningKeys={[]} onToggle={() => {}} onRunNow={() => {}} onBack={() => {}} />)
         expect(screen.queryByText(BOX_MANAGE_TEXT)).toBeNull()
-        expect(isSwitchDisabled(screen.getByLabelText(MOCK_ROUTINES[0].name))).toBe(false)
+        expect(isSwitchDisabled(screen.getByLabelText(ROUTINES[0].name))).toBe(false)
+    })
+
+    it('still runs a scheduled task now, a paused one included, and offers no run on a trigger', async () => {
+        const onRunNow = jest.fn()
+        await render(<CoworkerRoutines name="Scout" routines={ROUTINES} savingKeys={[]} runningKeys={[]} lock={USE_ONLY} onToggle={() => {}} onRunNow={onRunNow} onBack={() => {}} />)
+        const runs = screen.getAllByRole('button', { name: 'Run now' })
+        expect(runs).toHaveLength(ROUTINES.filter(routine => routine.kind === 'schedule').length)
+        const paused = ROUTINES.findIndex(routine => !routine.enabled)
+        await fireEvent.press(runs[paused])
+        expect(onRunNow).toHaveBeenCalledWith(ROUTINES[paused])
     })
 
     it('shows the apps to connect with a greyed Connect that does nothing', async () => {
         const onConnect = jest.fn()
-        await render(<CoworkerApps name="Scout" apps={MOCK_APPS_TO_CONNECT} connectingKey={null} lock={USE_ONLY} onConnect={onConnect} onBack={() => {}} />)
+        await render(<CoworkerApps apps={APPS_TO_CONNECT} connectingKey={null} lock={USE_ONLY} onConnect={onConnect} onAdd={() => {}} onBack={() => {}} />)
         expect(screen.getByText(BOX_MANAGE_TEXT)).toBeTruthy()
         const [connect] = screen.getAllByRole('button', { name: 'Connect' })
         expect(connect.props.accessibilityState).toMatchObject({ disabled: true })
@@ -43,15 +53,15 @@ describe('a coworker the caller only uses', () => {
 describe('a coworker whose level is not known yet', () => {
     it('keeps the routine switches greyed without saying why', async () => {
         const onToggle = jest.fn()
-        await render(<CoworkerRoutines name="Scout" routines={MOCK_ROUTINES} savingKeys={[]} lock={UNKNOWN} onToggle={onToggle} onBack={() => {}} />)
+        await render(<CoworkerRoutines name="Scout" routines={ROUTINES} savingKeys={[]} runningKeys={[]} lock={UNKNOWN} onToggle={onToggle} onRunNow={() => {}} onBack={() => {}} />)
         expect(screen.queryByText(BOX_MANAGE_TEXT)).toBeNull()
         expect(screen.getByText('Ask Scout in the chat to set one up.')).toBeTruthy()
-        for (const routine of MOCK_ROUTINES) expect(isSwitchDisabled(screen.getByLabelText(routine.name))).toBe(true)
+        for (const routine of ROUTINES) expect(isSwitchDisabled(screen.getByLabelText(routine.name))).toBe(true)
     })
 
     it('keeps Connect greyed without saying why', async () => {
         const onConnect = jest.fn()
-        await render(<CoworkerApps name="Scout" apps={MOCK_APPS_TO_CONNECT} connectingKey={null} lock={UNKNOWN} onConnect={onConnect} onBack={() => {}} />)
+        await render(<CoworkerApps apps={APPS_TO_CONNECT} connectingKey={null} lock={UNKNOWN} onConnect={onConnect} onAdd={() => {}} onBack={() => {}} />)
         expect(screen.queryByText(BOX_MANAGE_TEXT)).toBeNull()
         const [connect] = screen.getAllByRole('button', { name: 'Connect' })
         expect(connect.props.accessibilityState).toMatchObject({ disabled: true })

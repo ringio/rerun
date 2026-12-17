@@ -1,6 +1,6 @@
 import { loadMessages } from '@rerun/i18n/messages'
 import { languageName, localeDirection, localeNativeName, matchLocale, parseAcceptLanguage, resolveLocale } from '@rerun/i18n'
-import { formatBytes, formatDuration, formatNumber, longDate, messageDayLabel, shortDate, shortRelativeTime, shortUntil, timeAgo } from '@rerun/i18n/format'
+import { formatBytes, formatClock, formatDuration, formatPlaybackClock, formatNumber, longDate, messageDayLabel, shortDate, shortRelativeTime, shortUntil, timeAgo } from '@rerun/i18n/format'
 import { pseudoLocalize } from '@rerun/i18n/pseudo'
 import { mergeMessages } from '@rerun/i18n'
 import { describe, expect, it } from 'vitest'
@@ -18,13 +18,13 @@ describe('resolveLocale', () => {
     it('takes the account first, then the cookie, then the browser', () => {
         expect(resolveLocale({ userLocale: 'es', cookie: 'fr', acceptLanguage: 'en' })).toBe('es')
         expect(resolveLocale({ userLocale: null, cookie: 'fr', acceptLanguage: 'es' })).toBe('fr')
-        expect(resolveLocale({ acceptLanguage: 'it-IT,es;q=0.8,fr;q=0.9' })).toBe('fr')
-        expect(resolveLocale({ acceptLanguage: 'it-IT' })).toBe('en')
+        expect(resolveLocale({ acceptLanguage: 'pl-PL,es;q=0.8,fr;q=0.9' })).toBe('fr')
+        expect(resolveLocale({ acceptLanguage: 'pl-PL' })).toBe('en')
         expect(resolveLocale({})).toBe('en')
     })
 
     it('ignores what it does not ship', () => {
-        expect(resolveLocale({ userLocale: 'it', cookie: 'xx', acceptLanguage: 'es-MX' })).toBe('es')
+        expect(resolveLocale({ userLocale: 'pl', cookie: 'xx', acceptLanguage: 'es-MX' })).toBe('es')
         expect(matchLocale('FR-ca')).toBe('fr')
         expect(matchLocale('pt-PT')).toBe('pt')
         expect(matchLocale('de-CH')).toBe('de')
@@ -37,6 +37,15 @@ describe('resolveLocale', () => {
         expect(matchLocale('uk-UA')).toBe('uk')
         expect(matchLocale('nl-NL')).toBe('nl')
         expect(matchLocale('nl-BE')).toBe('nl')
+        expect(matchLocale('vi-VN')).toBe('vi')
+        expect(matchLocale('vi')).toBe('vi')
+        expect(parseAcceptLanguage('vi-VN,vi;q=0.9,en-US;q=0.8')).toBe('vi')
+        expect(matchLocale('ja-JP')).toBe('ja')
+        expect(matchLocale('it-IT')).toBe('it')
+        expect(matchLocale('it-CH')).toBe('it')
+        expect(parseAcceptLanguage('it-IT,it;q=0.9,en-US;q=0.8')).toBe('it')
+        expect(matchLocale('ru-RU')).toBe('ru')
+        expect(parseAcceptLanguage('ru-RU,ru;q=0.9,en-US;q=0.8')).toBe('ru')
         expect(parseAcceptLanguage('*, fr;q=0')).toBeNull()
     })
 
@@ -63,12 +72,16 @@ describe('resolveLocale', () => {
         expect(localeNativeName('ro')).toBe('Română')
         expect(localeNativeName('uk')).toBe('Українська')
         expect(localeNativeName('nl')).toBe('Nederlands')
+        expect(localeNativeName('vi')).toBe('Tiếng Việt')
+        expect(localeNativeName('ja')).toBe('日本語')
+        expect(localeNativeName('it')).toBe('Italiano')
+        expect(localeNativeName('ru')).toBe('Русский')
     })
 
     it('reads Arabic and Hebrew right to left, and only them', () => {
         expect(localeDirection('ar')).toBe('rtl')
         expect(localeDirection('he')).toBe('rtl')
-        expect(['en', 'fr', 'es', 'pt', 'de', 'tr', 'zh', 'zh-TW', 'ko', 'ro', 'uk', 'nl', 'en-XA'].map(localeDirection)).toEqual(Array(13).fill('ltr'))
+        expect(['en', 'fr', 'es', 'pt', 'de', 'tr', 'zh', 'zh-TW', 'ko', 'ro', 'uk', 'nl', 'vi', 'ja', 'it', 'ru', 'en-XA'].map(localeDirection)).toEqual(Array(17).fill('ltr'))
     })
 
     it('names Chinese with its script for a model', () => {
@@ -79,6 +92,10 @@ describe('resolveLocale', () => {
         expect(languageName('ro')).toBe('Romanian')
         expect(languageName('uk')).toBe('Ukrainian')
         expect(languageName('nl')).toBe('Dutch')
+        expect(languageName('vi')).toBe('Vietnamese')
+        expect(languageName('ja')).toBe('Japanese')
+        expect(languageName('it')).toBe('Italian')
+        expect(languageName('ru')).toBe('Russian')
     })
 })
 
@@ -141,8 +158,31 @@ describe('messages', () => {
 
     it('loads the packs without the translator notes', async () => {
         const fr = await loadMessages('fr')
-        expect(fr.account.title).toBe('Compte')
+        expect(fr.account.language.field).toBe('Langue')
         expect('_context' in fr.account).toBe(false)
         expect((await loadMessages('en-XA')).common.save).toBe('[Šáṽé ~~]')
+    })
+})
+
+describe('formatClock', () => {
+    it('pads the seconds and keeps counting minutes past the hour', () => {
+        expect(formatClock(7_400)).toBe('0:07')
+        expect(formatClock(343_000)).toBe('5:43')
+        expect(formatClock(3_900_000)).toBe('65:00')
+    })
+
+    it('shows 0:00 for nothing, a negative, or NaN', () => {
+        expect(formatClock(0)).toBe('0:00')
+        expect(formatClock(-1)).toBe('0:00')
+        expect(formatClock(Number.NaN)).toBe('0:00')
+    })
+})
+
+describe('formatPlaybackClock', () => {
+    it('shows the length at rest, the elapsed time over it once played, and dashes or the elapsed time alone while the length is unknown', () => {
+        expect(formatPlaybackClock({ started: false, elapsedMs: 0, durationMs: 18_000 })).toBe('0:18')
+        expect(formatPlaybackClock({ started: true, elapsedMs: 7_000, durationMs: 18_000 })).toBe('0:07 / 0:18')
+        expect(formatPlaybackClock({ started: false, elapsedMs: 0, durationMs: 0 })).toBe('–:––')
+        expect(formatPlaybackClock({ started: true, elapsedMs: 7_000, durationMs: 0 })).toBe('0:07')
     })
 })

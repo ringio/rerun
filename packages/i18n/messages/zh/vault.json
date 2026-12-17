@@ -78,6 +78,7 @@
         "moreScopes": "有同事需要 {name} 未授予的 {count, plural, other {# 项权限}}。重新连接即可授予。",
         "notSetUp": "{name} 尚未设置。",
         "reconnect": "重新连接",
+        "changeCredentials": "更改凭据",
         "everyone": "所有同事",
         "everyoneHint": "之后添加的同事也会获得。",
         "coworkers": "同事",
@@ -88,7 +89,9 @@
         "accountName": "账号名称",
         "namePlaceholder": "为此账号命名",
         "renameSecret": "重命名密钥",
-        "secretName": "密钥名称"
+        "secretName": "密钥名称",
+        "boxHolders": "{count, plural, =0 {此 Box 中没有同事拥有} other {{total} 位中有 {count} 位拥有}}",
+        "wholeBox": "{box} 的所有同事"
     },
     "delete": {
         "button": "删除",
@@ -135,7 +138,48 @@
         "add": "添加服务器",
         "addServers": "添加 {count} 个服务器",
         "incomplete": "请为每个服务器填写名称以及地址或命令",
-        "partlyAdded": "{count, plural, other {已添加 # 个服务器，下一个失败：{reason}}}"
+        "partlyAdded": "{count, plural, other {已添加 # 个服务器，下一个失败：{reason}}}",
+        "addHeader": "添加请求头",
+        "auth": {
+            "key": "API 密钥",
+            "keyPlaceholder": "粘贴密钥",
+            "keyHint": "随每次调用发送。无需在浏览器中登录。",
+            "emptyKeyHint": "留空则在服务器要求时从浏览器登录。",
+            "places": {
+                "bearer": "Authorization: Bearer",
+                "query": "在地址中",
+                "bearerShort": "Bearer",
+                "queryShort": "在 URL 中"
+            },
+            "param": "参数名称",
+            "tabs": {
+                "label": "连接方式",
+                "key": "API 密钥",
+                "client": "OAuth 应用",
+                "headers": "请求头"
+            },
+            "client": {
+                "redirect": "重定向 URI",
+                "redirectHint": "将它添加到你在服务商处创建的 OAuth 应用中。",
+                "copy": "复制重定向 URI",
+                "id": "Client ID",
+                "secret": "Client secret",
+                "methods": {
+                    "post": "在请求正文中发送",
+                    "basic": "HTTP Basic 请求头",
+                    "postShort": "正文",
+                    "basicShort": "Basic"
+                }
+            }
+        }
+    },
+    "editMcp": {
+        "title": "服务器",
+        "edit": "编辑",
+        "save": "保存",
+        "cancel": "取消",
+        "unchanged": "保持不变",
+        "incomplete": "请为服务器填写名称以及地址或命令"
     },
     "paid": {
         "managedInApp": "它的席位和计费都在“应用”菜单的 {provider} 窗口中。",
@@ -143,5 +187,22 @@
         "connecting": "正在连接",
         "disconnectDescription": "使用它的同事将立即失去其 {provider} 工具。该名额仍保留在您的套餐中，可供其他账号使用。",
         "disconnected": "已断开 {name}"
+    },
+    "list": {
+        "accounts": "{count, plural, other {# 个账号}}",
+        "others": "服务器和密钥",
+        "unnamed": "未命名账号",
+        "attention": "需要处理"
+    },
+    "naming": {
+        "title": "为此账号命名",
+        "label": "账号名称",
+        "hint": "您和同事在 {app} 出现的任何地方都会看到这个名称，请起一个便于区分的名称。",
+        "work": "工作",
+        "personal": "个人",
+        "others": "您的其他 {app} 账号",
+        "required": "请为此账号命名。",
+        "taken": "另一个 {app} 账号已使用此名称。",
+        "save": "保存"
     }
 }

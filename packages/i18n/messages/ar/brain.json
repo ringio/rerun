@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "Brain غير متوفر على هذا الـ Box بعد",
-        "description": "يعمل الـ Box الخاص بك بإصدار من {brand} أقدم من Brain. سيظهر هنا بعد تحديث الـ Box."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "الشركة",
@@ -174,12 +170,10 @@
         "noTableMatches": "لا يوجد جدول مطابق",
         "proposals": "المقترحات",
         "published": "منشور",
-        "company": "الشركة",
         "notOnBox": "غير متوفر على هذا الـ Box بعد",
         "newPage": "صفحة جديدة",
         "newPageIn": "صفحة جديدة في {name}",
         "products": "المنتجات",
-        "database": "قاعدة البيانات",
         "noTables": "لا توجد جداول بعد",
         "emptyFolder": "مجلد فارغ",
         "noFiles": "لا توجد ملفات بعد",
@@ -192,7 +186,19 @@
         "skills": "المهارات",
         "shareSkill": "مشاركة مهارة زميل",
         "newSkill": "مهارة جديدة",
-        "noSkills": "لا توجد مهارات بعد"
+        "noSkills": "لا توجد مهارات بعد",
+        "tabs": {
+            "label": "ما يُعرض",
+            "pages": "الصفحات",
+            "skills": "المهارات",
+            "files": "الملفات",
+            "data": "البيانات"
+        },
+        "sharedOutside": "مُشارَك خارجيًا",
+        "skillsHint": "يمكن لكل زميل استخدامها",
+        "filesHint": "المجلد المشترك",
+        "dataHint": "جداول قاعدة البيانات المشتركة",
+        "closeSearch": "إغلاق البحث"
     },
     "workspace": {
         "unreachableFallback": "تعذّر الوصول إلى جهاز مساحة العمل هذه.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}، من موقعك الإلكتروني",
-        "foreman": "الـ Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "يقرؤه أولًا",
         "noCoworkers": "لا يوجد زميل في هذا الـ Box بعد",
         "empty": "لم يُصنَّف شيء تحت هذا الـ Box بعد",
+        "newPage": "صفحة جديدة",
         "import": "استيراد"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "لا توجد مهارات في Brain بعد",
         "emptyDescription": "اكتب واحدة هنا، أو شارك مهارة يملكها زميل بالفعل.",
         "usedBy": "يستخدمها",
+        "canEdit": "يمكنه التعديل",
         "addedBy": "أضافها",
         "files": "الملفات",
         "edit": "تعديل",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "مساحة العمل كلها",
             "edit": "تعديل",
             "search": "ابحث عن Box أو زميل",
+            "searchCoworker": "ابحث عن زميل",
             "empty": "لا شيء مطابق.",
             "boxes": "Boxes",
             "coworkers": "الزملاء",
@@ -329,6 +338,10 @@
             "remove": "إزالة {name}",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} two {# Boxes} few {# Boxes} many {# Boxes} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} two {زميلان} few {# زملاء} many {# زميلًا} other {# زميل}}",
             "nobody": "لا أحد بعد"
+        },
+        "editors": {
+            "peopleOnly": "الأشخاص فقط",
+            "adminOnly": "المسؤول وحده يختار الزملاء الذين يمكنهم تعديلها"
         },
         "shareDialog": {
             "title": "مشاركة {name} مع Brain",

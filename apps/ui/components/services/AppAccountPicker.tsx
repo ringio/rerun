@@ -4,7 +4,6 @@ import { useErrorText } from '@/hooks/useErrorText'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { attachAgentToConnectionAction, detachAgentFromConnectionAction, getAgentAppAccountsAction, getAppsOverviewAction, setAgentWakeEventsAction } from '@/app/api/_actions/apps.actions'
-import type { AgentAppAccount, AppsOverview } from '@/app/api/_services/apps.service'
 import { usePaidAppEnabled } from '@/components/layout/FeatureFlagsProvider'
 import { AccountAvatar, AppIcon } from '@/components/apps/PaidAppViews'
 import { Button } from '@/components/ui/button'
@@ -16,7 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { appInfo } from '@/lib/apps/catalog'
 import type { WakeEvent as LinkedinWakeEvent } from '@/lib/apps/linkedin/wake-events'
-import type { AppSlug } from '@/lib/apps/types'
+import type { AgentAppAccount, AppSlug, AppsOverview } from '@/lib/apps/types'
 import type { WakeEvent as WhatsappWakeEvent } from '@/lib/apps/whatsapp/wake-events'
 import { MessageSquareIcon, PlusIcon, UserCheck, UserPlus } from '@/lib/icons'
 import { cn } from '@/lib/utils'
@@ -52,7 +51,7 @@ export type AppAccountPickerViewProps = {
 // The coworker's whole sign-in to a paid app: the accounts were connected once for the workspace, the
 // coworker only picks those it acts with, and whether the events of each wake it up. Every choice is
 // saved as it is made: Done only closes, once there are several accounts to choose from.
-export function AppAccountPickerView({ title, ...props }: AppAccountPickerViewProps) {
+function AppAccountPickerView({ title, ...props }: AppAccountPickerViewProps) {
     const t = useTranslations('services.appAccount')
     const accounts = pickableAccounts(props.overview)
 

@@ -1,40 +1,39 @@
+import { errorMessage, isRecord, sleep } from '@rerun/contracts'
 import { spawn } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync, readlinkSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { basename, dirname, resolve } from 'node:path'
 import { prepareDataDir } from '../../datadir/ladder.js'
-import { desktopEnabled } from '../../config/env.js'
+import { desktopEnabled, env } from '../../config/env.js'
 import { detectLayout, type Layout } from '../../runtime/layout.js'
 import { readLastUpdate, writeLastUpdate } from '../../runtime/last-update.js'
 import { CODEX_VERSION, installedCodexVersion } from '../../runtime/codex-cli.js'
 import { asRoot, canSudo, hasCommand, isRoot, run } from './exec.js'
 import {
     type Artifact,
+    CLI_ENTRY,
     cleanAptCache,
+    currentLink,
+    defaultLayoutOptions,
     downloadArtifact,
-    extractArtifact,
     installLayout,
+    layoutEnv,
+    legacyConfigFile,
+    lockReleaseTree,
+    moveConfigOutOfDataDir,
     parseArtifactArgs,
     pruneReleases,
     releaseBin,
     releaseDir,
-    releasesDir,
     requireFreeSpace,
-    rollbackRelease,
-    sweepLegacyCheckout,
+    runCliAsRoot,
     sweepRootCaches,
     switchCurrent,
     trimRootFilesystem,
-    verifyRelease,
 } from './release.js'
 
-// Resolved through symlinks by Node, so this is the bin.js of the release that is running, even
-// when the process was started through `current/`.
-const CLI_ENTRY = fileURLToPath(new URL('../bin.js', import.meta.url))
-
 const continuing = (what: string, err: unknown): void => {
-    process.stdout.write(`${what} failed (continuing): ${err instanceof Error ? err.message : String(err)}\n`)
+    process.stdout.write(`${what} failed (continuing): ${errorMessage(err)}\n`)
 }
 
 async function browserInstalled(): Promise<boolean> {
@@ -250,7 +249,53 @@ function restartService(): void {
     process.stdout.write(`restarted ${service}\n`)
 }
 
-function finishUpdate(noRestart: boolean): void {
+const IDLE_POLL_MS = 5_000
+const HEALTH_TIMEOUT_MS = 2_000
+const IDLE_WAIT_MAX_MS = 10 * 60_000
+
+type EngineActivity = { activeRuns?: number; backgroundCommands?: number; desktopViewers?: number }
+
+const connectionRefused = (err: unknown): boolean => isRecord(err) && isRecord(err.cause) && err.cause.code === 'ECONNREFUSED'
+
+// Only a refused connection means the engine is down. A slow or broken answer comes from an engine
+// still there, likely busy, and is read again.
+async function readEngineActivity(): Promise<EngineActivity | 'down' | 'unknown'> {
+    try {
+        const res = await fetch(`http://127.0.0.1:${env().RERUN_PORT}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) })
+        return res.ok ? ((await res.json()) as EngineActivity) : 'unknown'
+    } catch (err) {
+        return connectionRefused(err) ? 'down' : 'unknown'
+    }
+}
+
+const atRest = (activity: EngineActivity): boolean => !activity.activeRuns && !activity.backgroundCommands && !activity.desktopViewers
+
+// The engine refused the update only if something ran when it was asked. A message sent during the
+// download and the swap started a run that the restart would kill (RER-1153), so the restart waits for
+// it, for a bounded time: the hub waits for the box to come back, and a box always busy still updates.
+async function waitForIdleEngine(): Promise<void> {
+    const deadline = Date.now() + IDLE_WAIT_MAX_MS
+    let waiting = false
+    for (;;) {
+        const activity = await readEngineActivity()
+        if (activity === 'down' || (activity !== 'unknown' && atRest(activity))) return
+        if (Date.now() >= deadline) {
+            process.stdout.write(`engine still busy after ${IDLE_WAIT_MAX_MS / 60_000} min: restarting\n`)
+            return
+        }
+        if (!waiting) {
+            const holding = activity === 'unknown' ? 'engine slow to answer /health' : `${activity.activeRuns ?? 0} run(s), ${activity.backgroundCommands ?? 0} background command(s), ${activity.desktopViewers ?? 0} screen viewer(s)`
+            process.stdout.write(`waiting for the engine to be at rest before restarting (${holding})\n`)
+        }
+        waiting = true
+        await sleep(IDLE_POLL_MS)
+    }
+}
+
+// The memory goes back to the host right before the restart, once the engine is at rest: freed while
+// a run works, the cache would only fill again.
+async function finishUpdate(noRestart: boolean, force: boolean): Promise<void> {
+    if (!noRestart && !force && hasCommand('systemctl')) await waitForIdleEngine()
     returnMemoryToHost()
     if (noRestart) {
         process.stdout.write('skipping restart (--no-restart)\n')
@@ -261,15 +306,16 @@ function finishUpdate(noRestart: boolean): void {
 
 export async function updateCommand(args: string[]): Promise<void> {
     const noRestart = args.includes('--no-restart')
+    const force = args.includes('--force')
     const artifact = parseArtifactArgs(args)
     const layout = detectLayout()
-    if (artifact) return updateFromArtifact(layout, artifact, noRestart)
+    if (artifact) return updateFromArtifact(layout, artifact, noRestart, force)
     if (layout.kind === 'image') throw new Error('this engine was installed from an image: pull the new image to update it')
     if (layout.kind === 'release') throw new Error('this engine was installed from a release artifact: pass --artifact <url> --sha256 <hex> --commit <sha>')
-    await updateFromGit(layout, noRestart)
+    await updateFromGit(layout, noRestart, force)
 }
 
-async function updateFromGit(layout: Layout, noRestart: boolean): Promise<void> {
+async function updateFromGit(layout: Layout, noRestart: boolean, force: boolean): Promise<void> {
     const root = layout.root
     run('git', ['pull', '--ff-only'], { cwd: root })
     run('pnpm', ['--filter', 'rerun-engine...', 'install', '--prod=false', '--frozen-lockfile'], { cwd: root })
@@ -302,15 +348,15 @@ async function updateFromGit(layout: Layout, noRestart: boolean): Promise<void> 
 
     await prepareDataDir()
     process.stdout.write('migrated data dir\n')
-    finishUpdate(noRestart)
+    await finishUpdate(noRestart, force)
 }
 
 // The space the updater owns, freed only when the disk is short: a box filled by its coworkers' data
 // would otherwise fail every wave without ever giving back what is ours (RER-91). The customer's home
 // is never touched.
-function freeRegenerableSpace(root: string): void {
+function freeRegenerableSpace(): void {
     try {
-        for (const name of pruneReleases(root)) process.stdout.write(`removed release ${name}\n`)
+        runCliAsRoot(['release', 'prune'])
     } catch (err) {
         continuing('release prune', err)
     }
@@ -329,46 +375,47 @@ function freeRegenerableSpace(root: string): void {
     }
 }
 
+// On disk, unlike /tmp on a box, and writable by the service user: the download lands here before
+// `rerun release place` hashes it again and unpacks it, as root, under the root-owned releases.
+const UPDATE_STAGING_DIR = '/var/tmp'
+
 // Every step that runs code runs the NEW release's bin.js: this process is the old release, and its
 // own CLI_ENTRY resolves into the old folder. The updater dies with the restart it triggers, so the
 // `restarting` mark is its last word; the engine that comes up on the new build settles it.
-async function updateFromArtifact(layout: Layout, artifact: Artifact, noRestart: boolean): Promise<void> {
+async function updateFromArtifact(layout: Layout, artifact: Artifact, noRestart: boolean, force: boolean): Promise<void> {
     if (layout.kind === 'image') throw new Error('an image does not take release artifacts: pull the new image instead')
     const root = layout.root
     const previousUpdate = readLastUpdate()
     writeLastUpdate({ status: 'running', commit: artifact.commit })
-    const tmp = resolve(releasesDir(root), `.tmp-${artifact.commit}`)
+    const staging = resolve(UPDATE_STAGING_DIR, `rerun-update-${artifact.commit}`)
     try {
         if (!isRoot() && !canSudo()) throw new Error('passwordless sudo is required to install a release')
-        mkdirSync(releasesDir(root), { recursive: true })
         // Before the free-space check, which the checkout alone can fail. A `release` updater runs from
         // a release that already serves; only a swap not yet confirmed (`restarting`) or an updater cut
         // short (`running`) leaves the checkout as the last build known to boot.
         if (layout.kind === 'release' && previousUpdate?.status !== 'restarting' && previousUpdate?.status !== 'running') {
-            for (const path of sweepLegacyCheckout(root)) process.stdout.write(`removed legacy ${path}\n`)
+            runCliAsRoot(['release', 'sweep-legacy', '--home', homedir()])
         }
         try {
-            requireFreeSpace(releasesDir(root), artifact.bytes)
+            requireFreeSpace(root, artifact.bytes)
         } catch (err) {
-            process.stdout.write(`${err instanceof Error ? err.message : String(err)}, freeing regenerable space\n`)
-            freeRegenerableSpace(root)
-            requireFreeSpace(releasesDir(root), artifact.bytes)
+            process.stdout.write(`${errorMessage(err)}, freeing regenerable space\n`)
+            freeRegenerableSpace()
+            requireFreeSpace(root, artifact.bytes)
         }
 
         const target = releaseDir(root, artifact.commit)
         if (existsSync(target)) {
             process.stdout.write(`release ${artifact.commit} already on disk\n`)
         } else {
-            rmSync(tmp, { recursive: true, force: true })
-            mkdirSync(tmp)
-            const tarball = resolve(tmp, 'engine.tar.gz')
+            rmSync(staging, { recursive: true, force: true })
+            mkdirSync(staging, { recursive: true })
+            const tarball = resolve(staging, 'engine.tar.gz')
             process.stdout.write(`downloading ${artifact.url}\n`)
             const bytes = await downloadArtifact(artifact.url, tarball, artifact.sha256)
             process.stdout.write(`downloaded ${bytes} bytes, checksum ok\n`)
-            extractArtifact(tarball, tmp)
-            rmSync(tarball, { force: true })
-            verifyRelease(tmp, artifact)
-            renameSync(tmp, target)
+            runCliAsRoot(['release', 'place', '--tarball', tarball, '--commit', artifact.commit, '--sha256', artifact.sha256])
+            rmSync(staging, { recursive: true, force: true })
         }
 
         const bin = releaseBin(target)
@@ -397,11 +444,14 @@ async function updateFromArtifact(layout: Layout, artifact: Artifact, noRestart:
             continuing('pip install', err)
         }
 
-        const previous = switchCurrent(root, target)
-        process.stdout.write(`current -> releases/${artifact.commit}${previous ? ` (previous: ${basename(previous)})` : ''}\n`)
+        runCliAsRoot(['release', 'switch', '--commit', artifact.commit])
         // The launcher and the units are the new release's: this process would write its own, older ones.
         run(process.execPath, [bin, 'install-layout'])
-        for (const name of pruneReleases(root)) process.stdout.write(`removed release ${name}\n`)
+        try {
+            runCliAsRoot(['release', 'prune'])
+        } catch (err) {
+            continuing('release prune', err)
+        }
         try {
             for (const path of sweepRootCaches()) process.stdout.write(`removed cache ${path}\n`)
         } catch (err) {
@@ -415,11 +465,11 @@ async function updateFromArtifact(layout: Layout, artifact: Artifact, noRestart:
         }
         writeLastUpdate({ status: 'restarting', commit: artifact.commit })
     } catch (err) {
-        rmSync(tmp, { recursive: true, force: true })
-        writeLastUpdate({ status: 'error', commit: artifact.commit, error: err instanceof Error ? err.message : String(err) })
+        rmSync(staging, { recursive: true, force: true })
+        writeLastUpdate({ status: 'error', commit: artifact.commit, error: errorMessage(err) })
         throw err
     }
-    finishUpdate(noRestart)
+    await finishUpdate(noRestart, force)
 }
 
 // A dangling link counts: it was placed on purpose and `existsSync` would follow it to nothing.
@@ -435,17 +485,23 @@ function linkExists(path: string): boolean {
 export function rollbackCommand(): void {
     const layout = detectLayout()
     if (layout.kind !== 'release') throw new Error('rollback needs a release layout (releases/ beside a current link)')
-    const previous = rollbackRelease(layout.root)
-    process.stdout.write(`current -> ${relative(layout.root, previous)}\n`)
-    writeLastUpdate({ status: 'restarting', commit: basename(previous) })
+    runCliAsRoot(['release', 'rollback'])
+    writeLastUpdate({ status: 'restarting', commit: basename(realpathSync(currentLink(layout.root))) })
     restartService()
 }
 
-// Run by the installer on a fresh machine, from the release it just unpacked: points `current` at it
-// when nothing does yet and writes the launcher and the units.
+// Run by the installer on a fresh machine, from the release it just unpacked, and by every update
+// from the release it brings in: points `current` at it when nothing does yet, then sets the layout
+// a coworker's `rm` without sudo cannot break (RER-979): the releases owned by root, the config
+// outside the data-dir, the launcher and the units.
 export function installLayoutCommand(): void {
     const layout = detectLayout()
     if (layout.kind !== 'release') throw new Error('install-layout runs from a release under <root>/releases/<commit>/')
-    if (!linkExists(resolve(layout.root, 'current'))) switchCurrent(layout.root, layout.packageDir)
-    for (const path of installLayout(layout.root)) process.stdout.write(`wrote ${path}\n`)
+    const options = defaultLayoutOptions()
+    if (!isRoot()) return runCliAsRoot(['install-layout'], layoutEnv(options))
+    if (!linkExists(currentLink(layout.root))) switchCurrent(layout.root, layout.packageDir)
+    for (const name of pruneReleases(layout.root)) process.stdout.write(`removed release ${name}\n`)
+    moveConfigOutOfDataDir(legacyConfigFile(), options.config, options.user)
+    lockReleaseTree(layout.root, options.user)
+    for (const path of installLayout(layout.root, options)) process.stdout.write(`wrote ${path}\n`)
 }

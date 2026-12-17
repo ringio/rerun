@@ -4,6 +4,9 @@
         "title": "Model zit vol",
         "message": "Dit model heeft nu geen ruimte. Probeer het zo opnieuw of kies een ander model."
     },
+    "providerRefusal": {
+        "message": "De modelprovider heeft dit verzoek geweigerd: ‘{reason}’ Opnieuw versturen geeft hetzelfde antwoord, dus stap over op een ander model om verder te gaan."
+    },
     "opencodePrivacy": {
         "title": "Geblokkeerd door je OpenCode-instellingen",
         "region": "Je OpenCode-account staat alleen modellen toe die in Europa en de Verenigde Staten worden gehost. Kies Global onder Privacy in de OpenCode-console, of kies een ander model.",
@@ -27,7 +30,8 @@
         "machine_memory": "Geheugen van de machine vol",
         "machine_disk": "Schijf van de machine vol",
         "machine_busy": "Machine te druk",
-        "machine_starting": "Machine start op"
+        "machine_starting": "Machine start op",
+        "tool_loop": "Coworker zit vast in een lus"
     },
     "messages": {
         "budget": "Je {brand}-tegoed is op voor deze periode. Voeg credits toe of wacht op de maandelijkse reset.",
@@ -42,7 +46,8 @@
         "machine_memory": "Het geheugen van je machine liep vol en een opdracht is gestopt. Sluit de browsers die de coworkers niet meer nodig hebben, geef ze kleinere stappen, of stap over op een grotere machine.",
         "machine_disk": "De schijf van je machine is vol, dus er kan niets meer worden opgeslagen. Verwijder bestanden die de coworkers niet meer nodig hebben, of voeg opslag toe.",
         "machine_busy": "Je machine had het te druk om op tijd te antwoorden: er draait te veel tegelijk op. Probeer het zo opnieuw, of stap over op een grotere machine.",
-        "machine_starting": "Je machine start opnieuw op en is nog niet klaar. Probeer het zo opnieuw."
+        "machine_starting": "Je machine start opnieuw op en is nog niet klaar. Probeer het zo opnieuw.",
+        "tool_loop": "De coworker deed steeds dezelfde aanroep en kreeg steeds hetzelfde antwoord, dus de run is gestopt. Stap over op een sterker model of formuleer je verzoek anders."
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "OpenCode Go-limiet bereikt",
             "openaiCredits": "OpenAI API-tegoed op",
             "anthropicCredits": "Anthropic API-tegoed op",
-            "grokNoSubscription": "Geen Grok-abonnement"
+            "grokNoSubscription": "Geen Grok-abonnement",
+            "googleFreeTier": "{model} zit niet in de gratis laag van Google",
+            "antigravityVerify": "Google moet dit account verifiëren"
         },
         "messages": {
             "openaiCredits": "Je OpenAI API-account heeft geen tegoed meer. Voeg credits toe op platform.openai.com, of zet deze coworker op een ander model.",
@@ -86,7 +93,10 @@
             "weekly": "Je {plan}-abonnement heeft zijn weeklimiet bereikt. Zet deze coworker op een ander model tot de nieuwe week begint.",
             "model": "Je {plan}-abonnement heeft zijn limiet voor {model} bereikt. De andere {plan}-modellen werken nog: stap over op een daarvan.",
             "sessionResets": "Je {plan}-abonnement heeft het huidige gebruiksvenster opgemaakt. Het vult zich weer om {resetsAt}; zet deze coworker in de tussentijd op een ander model.",
-            "session": "Je {plan}-abonnement heeft het huidige gebruiksvenster opgemaakt. Het vult zich vanzelf weer; zet deze coworker in de tussentijd op een ander model."
+            "session": "Je {plan}-abonnement heeft het huidige gebruiksvenster opgemaakt. Het vult zich vanzelf weer; zet deze coworker in de tussentijd op een ander model.",
+            "antigravityVerify": "Google houdt dit account tegen tot je het verifieert. Log er op een computer mee in bij Antigravity, volg de stappen van Google en verstuur je bericht opnieuw.",
+            "antigravityVerifyLink": "Google houdt dit account tegen tot je het verifieert. Open {url}, volg de stappen van Google en verstuur je bericht opnieuw.",
+            "googleFreeTier": "De gratis laag van Google bevat {model} niet. Zet facturering aan voor je AI Studio-sleutel, of kies een ander model."
         }
     }
 }

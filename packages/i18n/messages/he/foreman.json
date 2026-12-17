@@ -17,19 +17,9 @@
     },
     "history": {
         "title": "שיחות",
-        "close": "לסגור",
-        "empty": "עדיין אין שרשורים.",
         "moreForGeneral": "עוד עבור כללי",
-        "clear": "ניקוי השיחה",
-        "clearEmpty": "אין עדיין מה לנקות",
-        "clearBusy": "יש להמתין עד שהתשובה תסתיים",
-        "clearOutdated": "יש לעדכן את המכונה של סביבת העבודה הזו כדי לנקות את כללי.",
-        "cleared": "כללי נוקתה",
-        "clearConfirm": {
-            "title": "לנקות את כללי?",
-            "description": "כל ההודעות בכללי נמחקות לצמיתות, עבורך ועבור {named, select, yes {{name}} other {ה-Chief of Staff שלך}}. השרשורים שלך נשארים.",
-            "confirm": "ניקוי"
-        }
+        "resetEmpty": "אין עדיין מה לאפס",
+        "resetBusy": "המתן לסיום התשובה"
     },
     "resize": "לשנות את גודל הצ'אט",
     "dock": {
@@ -80,48 +70,45 @@
     "gettingStarted": {
         "title": "צעדים ראשונים",
         "hide": "להסתיר",
+        "skip": "לדלג",
+        "skipLabel": "לדלג: {step}",
         "pillLabel": "צעדים ראשונים: {done} מתוך {total} הושלמו",
         "steps": {
             "phone": {
                 "title": "לאמת את מספר הטלפון שלך",
-                "description": "לאבטח את החשבון שלך ולקבל עדכונים מהעמיתים שלך ב-WhatsApp או ב-SMS."
-            },
-            "first_agent": {
-                "title": "ליצור את העמית הראשון שלך",
-                "description": "חבר צוות שעובד גם כשאתה לא כאן."
+                "description": "אנחנו שולחים לך כמה טיפים ב-WhatsApp כדי להפיק את המרב מהניסיון, ואת הקישור לאפליקציית המובייל.",
+                "descriptionUnblock": "העמית שלך שולח לך הודעה ב-WhatsApp כשחסר לו משהו כדי להתחיל, כמו ה-AI שלך או כלי לחבר."
             },
             "ai_provider": {
                 "title": "לחבר את מנוי ה-AI שלך",
-                "description": "Claude, ChatGPT, SuperGrok או מפתח API משלך."
+                "description": "Claude, ChatGPT, SuperGrok, Google AI או מפתח API משלך."
             },
             "invite": {
                 "title": "להזמין חבר צוות",
                 "description": "לשתף את העמיתים שלך עם האנשים שאתה עובד איתם."
             },
-            "schedule": {
-                "title": "לתזמן משימה חוזרת",
-                "description": "להעביר את אחד העמיתים שלך לטייס אוטומטי."
+            "work_tool": {
+                "title": "חבר כלי עבודה לעמית שלך",
+                "description": "LinkedIn, WhatsApp, Gmail… כדי שיעבוד איפה שאתה עובד.",
+                "titleNamed": "לחבר את {tool} לעמית שלך"
             },
-            "payment_method": {
-                "title": "להוסיף אמצעי תשלום",
-                "description": "כדי שהעמיתים שלך ימשיכו לפעול בסוף תקופת הניסיון. היום לא מחויב דבר."
+            "mobile_app": {
+                "title": "התקן את אפליקציית המובייל",
+                "description": "העמיתים שלך בכיס, והבקשות שלהם בהתראות שלך."
             }
         },
-        "reward": {
-            "grantedTitle": "{days} ימים נוספו לתקופת הניסיון שלך",
-            "grantedDescription": "סביבת העבודה שלך מוכנה. תהנה מהזמן הנוסף.",
-            "claimingTitle": "מוסיפים {days} ימים לתקופת הניסיון שלך",
-            "claimingDescription": "רק רגע.",
-            "doneTitle": "סביבת העבודה שלך מוכנה",
-            "doneDescription": "העמיתים שלך יכולים לפעול עכשיו בעצמם.",
-            "lockedTitle": "לקבל עוד {days} ימי ניסיון בחינם",
-            "lockedDescription": "להשלים את {total} הצעדים שלמעלה. נותרו {remaining}."
-        },
         "prompts": {
-            "first_agent": "תעזור לי ליצור את העמית הראשון שלי",
-            "ai_provider": "תעזור לי לחבר את מנוי ה-Claude, ה-ChatGPT או ה-SuperGrok שלי, או מפתח API",
+            "ai_provider": "תעזור לי לחבר את מנוי ה-Claude, ה-ChatGPT, ה-SuperGrok או ה-Google AI שלי, או מפתח API",
             "invite": "תעזור לי להזמין חבר צוות לסביבת העבודה שלי",
-            "schedule": "תתזמן משימה חוזרת לאחד העמיתים שלי"
+            "work_tool": "עזור לי לחבר כלי עבודה לעמית שלי, כמו LinkedIn, WhatsApp או Gmail"
+        },
+        "day": {
+            "available": "+{days, plural, one {יום אחד} two {יומיים} other {# ימים}} מתנה",
+            "granted": "{days, plural, one {נוסף יום אחד} two {נוספו יומיים} other {נוספו # ימים}}"
+        },
+        "done": {
+            "title": "סביבת העבודה שלך מוכנה",
+            "description": "העמיתים שלך יכולים לפעול עכשיו בעצמם."
         }
     },
     "agentTabs": {
@@ -139,7 +126,6 @@
         "tools": "יכולות",
         "monitoring": "ניטור",
         "logs": "יומנים",
-        "setup": "התקנה",
         "settings": "הגדרות"
     },
     "teamPulse": {

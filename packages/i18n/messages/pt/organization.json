@@ -9,13 +9,13 @@
         "brand": "Marca",
         "domains": "Domínios",
         "api": "API",
-        "back": "Voltar ao app",
         "reserve": "{amount} <hint>em reserva</hint>",
-        "account": "Sua conta",
         "switch": "{name}, trocar de workspace",
         "alerts": "{count, plural, one {# precisa de você} other {# precisam de você}}",
         "billing": "Cobrança",
-        "offer": "White label"
+        "offer": "White label",
+        "templates": "Templates",
+        "apps": "Apps"
     },
     "suspended": {
         "title": "Esta organização está suspensa",
@@ -45,6 +45,7 @@
         "count": "{count} de {max}",
         "new": "Novo workspace",
         "limitReached": "{max, plural, one {Sua organização está limitada a # workspace} other {Sua organização está limitada a # workspaces}}",
+        "limitReachedTrial": "{max, plural, one {O teste grátis inclui # workspace} other {O teste grátis inclui # workspaces}}. Pague agora em Cobrança para abrir os outros.",
         "search": "Buscar um workspace",
         "noMatch": "Nenhum workspace corresponde a “{query}”",
         "showMore": "Mostrar mais",
@@ -83,7 +84,12 @@
             "description": "Adicione um agora: ele é cobrado hoje, de forma proporcional, e todos os workspaces ficam com o preço do novo total.",
             "add": "Adicionar um workspace por mais {amount} por mês"
         },
-        "noCreditHint": "Nenhum: os coworkers deles rodam no próprio Claude ou ChatGPT."
+        "noCreditHint": "Nenhum: os coworkers deles rodam no próprio Claude ou ChatGPT.",
+        "templates": "Templates",
+        "templatesHint": "Instalados quando o workspace estiver pronto. Cada um é uma cópia.",
+        "region": "Região",
+        "regionFull": "Nenhuma máquina livre aqui no momento",
+        "regionsFull": "Nenhuma região tem uma máquina livre no momento"
     },
     "detail": {
         "open": "Abrir",
@@ -100,7 +106,8 @@
         "noCredit": "Nenhum crédito ainda",
         "unspent": "Ainda não gasto",
         "daysLeft": "{days, plural, =0 {Menos de um dia restante} one {Cerca de # dia restante} other {Cerca de # dias restantes}}",
-        "ownAi": "Nenhum crédito dado: os coworkers deles rodam na própria IA."
+        "ownAi": "Nenhum crédito dado: os coworkers deles rodam na própria IA.",
+        "installTemplate": "Instalar template"
     },
     "people": {
         "you": "Você",
@@ -166,7 +173,36 @@
             "confirm": "Reiniciar"
         },
         "restarting": "A máquina está reiniciando",
-        "summary": "{state}, disco {percent}%"
+        "summary": "{state}, disco {percent}%",
+        "size": {
+            "title": "Tamanho da máquina",
+            "description": "Onde {name} roda: memória, processadores e disco.",
+            "rows": {
+                "organization": "Sua organização paga",
+                "machine": "A máquina"
+            },
+            "cost": {
+                "more": "{amount} a mais por mês, a partir de hoje",
+                "less": "{amount} a menos por mês, a partir da próxima fatura"
+            },
+            "grows": "Reinicia uma vez, em menos de um minuto",
+            "shrinks": "Passa para uma máquina nova, alguns minutos offline",
+            "keeps": "Arquivos, coworkers e chats continuam.",
+            "move": "Mudar para {size}",
+            "tooFull": "Ela tem {used} GB, demais para {disk} GB.",
+            "resizing": "Sendo redimensionada, pronta em alguns minutos",
+            "changeSize": "Mudar tamanho"
+        },
+        "perf": {
+            "title": "Máquina",
+            "now": "Agora",
+            "day": "Últimas 24 horas",
+            "overloaded": "Saturada por {duration} nas últimas 24 horas{count, plural, =0 {} one { · # tarefa falhou} other { · # tarefas falharam}}",
+            "calm": "Nenhuma saturação nas últimas 24 horas",
+            "notRunning": "Os números aparecem quando a máquina estiver rodando",
+            "ago": "24 h atrás",
+            "nowTick": "Agora"
+        }
     },
     "danger": {
         "archive": "Arquivar",
@@ -322,6 +358,33 @@
             "dark": "Escuro",
             "handle": "Mover a divisão entre o tema claro e o escuro",
             "handleValue": "{light}% claro, {dark}% escuro"
+        },
+        "images": {
+            "title": "Imagens dos coworkers",
+            "hint": "Seus clientes escolhem uma para cada coworker. Imagens quadradas funcionam melhor: nós as cortamos e redimensionamos.",
+            "add": "Adicionar imagens",
+            "drop": "Solte imagens para adicioná-las",
+            "emptyTitle": "Nenhuma imagem ainda",
+            "emptyHint": "Solte arquivos PNG, JPEG ou WebP aqui, ou clique para escolhê-los.",
+            "name": "Nome da imagem",
+            "namePlaceholder": "Nome",
+            "remove": "Remover {name}",
+            "chiefOfStaff": "Chief of Staff",
+            "chiefOfStaffName": "Chief of Staff",
+            "chiefOfStaffHint": "Exibido nos workspaces a que você o dá.",
+            "chiefOfStaffInitials": "Sem imagem, ele mostra as iniciais.",
+            "upload": "Enviar",
+            "replace": "Substituir",
+            "useInitials": "Usar iniciais",
+            "problems": {
+                "type": "{name} não é uma imagem PNG, JPEG ou WebP.",
+                "tooLarge": "{name} passa de {max} MB."
+            }
+        },
+        "themeLink": {
+            "title": "Tema",
+            "description": "Cada cor, fonte e canto do app, no claro e no escuro.",
+            "open": "Editar o tema"
         }
     },
     "domains": {
@@ -341,6 +404,8 @@
         },
         "checkedAt": "Última verificação: {time}",
         "check": "Verificar agora",
+        "copyPrompt": "Copiar prompt",
+        "prompt": "Adicione estes registros DNS para {domain} onde o DNS dele é gerenciado. Crie cada um exatamente como está escrito, TTL Auto. No Cloudflare, deixe cada registro em DNS only, nunca Proxied. Um nome que não termina com a zona é relativo a ela.\n\n{records}\n\nDepois confira se cada nome responde o seu valor (dig +short TYPE NAME) e me avise quando todos responderem.",
         "remove": "Remover",
         "removeConfirm": {
             "title": "Remover {hostname}?",
@@ -373,6 +438,22 @@
             "seen": "Vemos que ele aponta para cá",
             "https": "Ele abre em HTTPS"
         },
+        "pages": {
+            "title": "Páginas publicadas",
+            "add": "Usar seu domínio",
+            "address": "sua-pagina.{hostname}",
+            "shared": "Domínio compartilhado",
+            "own": "Seu domínio",
+            "removeDescription": "As páginas voltam ao domínio compartilhado. Os links delas sob o seu domínio deixam de funcionar.",
+            "dialog": {
+                "title": "Publique as páginas sob o seu domínio",
+                "description": "Cada página que seus clientes publicam recebe seu próprio endereço sob este domínio.",
+                "domain": "Domínio",
+                "invalid": "Digite um domínio que comece com pages., como pages.acme.com",
+                "apex": "Use um subdomínio, como pages.{hostname}",
+                "submit": "Adicionar domínio"
+            }
+        },
         "email": {
             "title": "E-mails",
             "add": "Usar seu domínio",
@@ -394,6 +475,30 @@
                 "domain": "Domínio",
                 "invalid": "Digite um domínio, como mail.acme.com",
                 "apex": "Use um subdomínio, como mail.{hostname}",
+                "submit": "Adicionar domínio"
+            }
+        },
+        "coworkerEmail": {
+            "title": "Endereços dos coworkers",
+            "add": "Usar seu domínio",
+            "shared": "Domínio compartilhado",
+            "own": "Seu domínio",
+            "unavailable": "Domínios próprios não estão disponíveis aqui.",
+            "moving": "Mudando para {domain}",
+            "steps": {
+                "verified": "Os endereços dos seus coworkers terminam em @{domain}"
+            },
+            "removeDescription": "Seus coworkers voltam ao domínio compartilhado.",
+            "problems": {
+                "records": "Os registros ainda não estão lá, ou não estão certos. Confira e tente de novo.",
+                "removed": "Este domínio não está mais configurado. Remova e adicione de novo."
+            },
+            "dialog": {
+                "title": "Endereços dos coworkers no seu domínio",
+                "description": "Seus coworkers recebem e enviam e-mails por ele.",
+                "domain": "Domínio",
+                "invalid": "Digite um domínio, como agents.acme.com",
+                "apex": "Use um subdomínio, como agents.{hostname}",
                 "submit": "Adicionar domínio"
             }
         }
@@ -512,6 +617,16 @@
             "team": "Convide sua equipe"
         }
     },
+    "agentSetup": {
+        "title": "Deixe seu agente configurar",
+        "description": "Claude, ChatGPT, Cursor",
+        "copy": "Copiar prompt",
+        "copied": "Copiado",
+        "copyFailed": "Falha ao copiar",
+        "show": "Mostrar prompt",
+        "hide": "Ocultar prompt",
+        "prompt": "Configure minha organização white label {name} pela API da organização.\n\nConecte-se primeiro. Se você não conseguir se conectar sozinho, diga qual destas opções devo seguir:\n- No Claude, ChatGPT ou Cursor: adicione um conector personalizado com a URL {mcpUrl} e entre quando for pedido.\n- No Claude Code: {command}\n- No Codex: {codex}\n- Em qualquer outro lugar: o servidor MCP {mcpUrl} ou a API REST {restUrl}, com o cabeçalho Authorization: Bearer {key}. Referência: {docs}\n\nDepois, peça o site da minha agência, leia-o, pergunte só o que ele não diz e configure:\n1. A marca: nome, logo, cor e tema, e-mail de suporte, links para os termos, a privacidade, a documentação e o faturamento.\n2. Os domínios do app, das páginas e dos e-mails. Me passe cada registro DNS a adicionar.\n3. A equipe: convide as pessoas que eu indicar.\n4. Um primeiro workspace de cliente, com os templates adequados.\n\nNo fim, mostre o que você configurou."
+    },
     "setup": {
         "title": "Entrada no ar",
         "progress": "{done} de {total}",
@@ -531,7 +646,10 @@
     "preview": {
         "titles": {
             "app": "Prévia do app",
-            "auth": "Prévia da página de login"
+            "auth": "Prévia da página de login",
+            "components": "Prévia dos componentes do app",
+            "dialog": "Prévia de uma caixa de diálogo",
+            "phone": "Prévia do app mobile"
         },
         "admin": "Admin",
         "search": "Buscar",
@@ -557,7 +675,60 @@
             "echo": "Sincronizar o CRM",
             "vega": "Quatro novos leads esta semana."
         },
-        "signIn": "Entrar em {name}"
+        "signIn": "Entrar em {name}",
+        "components": {
+            "title": "Relatório semanal",
+            "subtitle": "Cada peça do app, no seu tema.",
+            "buttons": "Botões",
+            "primary": "Novo coworker",
+            "secondary": "Secundário",
+            "outline": "Contorno",
+            "ghost": "Fantasma",
+            "destructive": "Excluir",
+            "disabled": "Desativado",
+            "fields": "Campos",
+            "fieldLabel": "Nome da empresa",
+            "fieldHint": "Como seus clientes veem.",
+            "fieldValue": "Northwind",
+            "fieldError": "E-mail",
+            "fieldErrorText": "Digite um e-mail válido",
+            "choices": "Opções",
+            "day": "Dia",
+            "week": "Semana",
+            "month": "Mês",
+            "toggle": "Resumo diário",
+            "checkbox": "Enviar uma cópia para mim",
+            "tabAll": "Todos",
+            "tabMine": "Meus",
+            "cards": "Cartões",
+            "cardTitle": "Fechamento mensal",
+            "cardBody": "Ledger conciliou 214 transações.",
+            "credit": "Crédito usado",
+            "statuses": "Status",
+            "done": "Concluído",
+            "working": "Trabalhando",
+            "needsYou": "Precisa de você",
+            "failed": "Falhou",
+            "badge": "Novo",
+            "brandText": "Texto da marca",
+            "text": "Texto",
+            "body": "Nova redigiu a resposta e aguarda seu aval.",
+            "muted": "Atualizado há 3 minutos",
+            "code": "npm run report",
+            "alertInfo": "Aguardando o motor",
+            "alertWarning": "Lento agora",
+            "alertError": "Gmail desconectado",
+            "alerts": "Alertas"
+        },
+        "dialog": {
+            "title": "Convidar um colega",
+            "description": "Ele recebe um e-mail para entrar no workspace.",
+            "email": "E-mail",
+            "role": "Função",
+            "member": "Membro",
+            "admin": "Admin",
+            "send": "Enviar convite"
+        }
     },
     "start": {
         "title": "White label",
@@ -567,29 +738,27 @@
         "name": "Nome da organização",
         "namePlaceholder": "Nordlys Studio",
         "nameInvalid": "Use de 1 a {max} caracteres, sem '{' '}' < > # ou |.",
-        "slug": "Endereço",
-        "slugHelper": "Você poderá conectar seu próprio domínio depois.",
-        "slugStates": {
-            "available": "Disponível",
-            "taken": "Já em uso",
-            "reserved": "Este endereço é reservado",
-            "invalid": "3 a 40 letras minúsculas, números e hífens simples"
-        },
         "workspaces": "Workspaces de clientes",
         "workspacesValue": "{count, plural, one {# workspace} other {# workspaces}}",
         "fewer": "Um workspace a menos",
         "more": "Um workspace a mais",
         "moreThanMax": "Precisa de mais de {max}? <call>Fale com nossa equipe</call>.",
         "terms": "Aceito os <terms>Termos de Serviço</terms> e os <partner>Termos de Parceiro White Label</partner> em nome da minha empresa.",
-        "submit": "Continuar para o pagamento",
+        "submitTrial": "Começar meu teste grátis",
+        "cancelAnytime": "Cancele quando quiser",
+        "noChargeToday": "Sem cobrança hoje",
+        "subscribe": "Assinar",
+        "next": "Continuar",
+        "back": "Voltar",
+        "edit": "Editar",
+        "payment": "Pagamento",
+        "email": "E-mail de cobrança",
+        "chargeLine": "Grátis até {date}, depois <amount></amount> por mês.",
+        "chargeNow": "<amount></amount> hoje, depois todo mês.",
         "missing": {
             "name": "Dê um nome à sua organização",
-            "slug": "Escolha um endereço disponível",
-            "terms": "Aceite os termos"
-        },
-        "canceled": {
-            "title": "Pagamento cancelado",
-            "description": "Nada foi cobrado. Suas escolhas continuam aqui."
+            "terms": "Aceite os termos",
+            "email": "Informe um e-mail de cobrança"
         },
         "signedInAs": "Conectado como {email}",
         "summary": {
@@ -600,7 +769,9 @@
             "saved": "Você economiza <amount></amount> por mês",
             "line": "{count, plural, one {<n></n> workspace} other {<n></n> workspaces}} × <price></price>",
             "total": "Total por mês",
+            "dueToday": "A pagar hoje",
             "terms": "Cobrado mensalmente em dólares americanos, sem impostos. Primeiro mês cobrado hoje, cancele quando quiser.",
+            "trialTerms": "Grátis por {days} dias com {count, plural, one {# workspace de cliente} other {# workspaces de clientes}}, cartão obrigatório. Depois cobrado todo mês em dólares americanos a partir de {date}, sem impostos. Cancele antes e nada é cobrado.",
             "included": {
                 "brand": "Seu logo, sua cor e seu próprio domínio",
                 "clients": "Um workspace e uma máquina privada por cliente",
@@ -612,23 +783,40 @@
             "title": "Você já tem {name}",
             "description": "Faça-a crescer pelo console: mais workspaces, crédito para seus clientes, sua marca e sua equipe.",
             "open": "Abrir o console"
+        },
+        "brand": {
+            "title": "Deixe com a sua cara",
+            "logo": "Logo",
+            "logoUpload": "Adicionar seu logo",
+            "custom": "Outra cor",
+            "surface": "Tela"
+        },
+        "steps": {
+            "details": "Agência",
+            "brand": "Marca",
+            "trial": "Teste grátis"
         }
     },
     "startDone": {
         "title": "Abrindo sua organização",
-        "pending": "Seu pagamento foi aprovado. Sua organização abre em alguns segundos.",
+        "pending": "Tudo pronto. Sua organização abre em alguns segundos.",
         "slow": {
             "title": "Está demorando mais que o normal",
-            "description": "Seu pagamento está seguro e sua organização vai abrir sozinha. Avisamos por e-mail quando estiver pronta, ou <contact>escreva para nós</contact>."
+            "description": "Nada se perde e sua organização vai abrir sozinha. Avisamos por e-mail quando estiver pronta, ou <contact>escreva para nós</contact>."
         },
         "failed": {
             "title": "Não conseguimos verificar sua organização agora",
-            "description": "Seu pagamento está seguro. Recarregue esta página em instantes, ou <contact>escreva para nós</contact>."
+            "description": "Nada se perde. Recarregue esta página em instantes, ou <contact>escreva para nós</contact>."
         },
         "canceled": {
             "title": "Pagamento cancelado",
             "description": "Nada foi cobrado.",
             "back": "Voltar ao formulário"
+        },
+        "trialUsed": {
+            "title": "Este cartão já teve um teste grátis",
+            "description": "Nada foi cobrado e nenhuma organização foi aberta. Você pode assinar com o mesmo cartão, com o primeiro mês pago hoje.",
+            "back": "Assinar"
         }
     },
     "billing": {
@@ -637,6 +825,7 @@
         "payment": "Pagamento",
         "status": {
             "active": "Ativa",
+            "trialing": "Teste grátis",
             "past_due": "Pagamento pendente",
             "canceling": "Cancelada",
             "ended": "Encerrada"
@@ -646,7 +835,15 @@
         "change": "Alterar",
         "monthly": "{amount} por mês",
         "perWorkspace": "{amount} por workspace, sem impostos",
+        "perWorkspaceAndApps": "{workspace} por workspace e {apps} pelos Apps Pro, sem impostos",
+        "perWorkspaceAndMachines": "{workspace} por workspace e {machines} pelas máquinas maiores, sem impostos",
+        "perWorkspaceAppsAndMachines": "{workspace} por workspace, {apps} pelos Apps Pro e {machines} pelas máquinas maiores, sem impostos",
         "renews": "Renova em {date}",
+        "trialEnds": "Teste grátis até {date}",
+        "trialHint": "Um workspace de cliente até lá. Os workspaces que você escolheu são cobrados nesse dia, a menos que você cancele antes em Cartão e faturas.",
+        "cancelingTrialHint": "Nada é cobrado. O workspace do seu cliente é parado nesse dia e apagado 30 dias depois.",
+        "payNowLead": "{count, plural, one {Abra hoje o seu # workspace de cliente} other {Abra hoje os seus # workspaces de clientes}}, sem esperar o fim do teste.",
+        "payNow": "Pagar agora",
         "pastDue": "Seu último pagamento falhou",
         "endsOn": "Termina em {date}",
         "deletedOn": "Apagada em {date}",
@@ -670,6 +867,11 @@
         }
     },
     "seats": {
+        "trial": {
+            "title": "Pagar agora",
+            "description": "Encerre o teste grátis e abra todos os workspaces de clientes que você paga.",
+            "due": "Seu teste grátis termina agora: {amount} são cobrados hoje, com impostos, e depois todo mês."
+        },
         "title": "Workspaces de clientes",
         "description": "Todos pagam o preço que o total alcança.",
         "count": "Workspaces que você paga",
@@ -687,7 +889,17 @@
         "pay": "Pagar {amount}",
         "confirm": "Confirmar"
     },
+    "trialEnd": {
+        "title": "Encerrar seu teste grátis?",
+        "description": "Isso passa do que o teste grátis inclui. Seu teste termina agora e {amount} são cobrados hoje, com impostos, por cada workspace de cliente escolhido e por esta mudança.",
+        "confirm": "Pagar {amount}"
+    },
     "billingNotice": {
+        "trialing": {
+            "title": "Teste grátis até {date}",
+            "description": "{taken} de {max, plural, one {# workspace usado} other {# workspaces usados}}. Pague agora para abrir todos os workspaces que você escolheu.",
+            "action": "Pagar agora"
+        },
         "past_due": {
             "title": "Seu último pagamento falhou",
             "description": "Atualize seu cartão ou pague a fatura para manter os workspaces dos seus clientes funcionando.",
@@ -761,6 +973,10 @@
                 "label": "Registro de auditoria",
                 "description": "Quem fez o quê no workspace"
             },
+            "chiefOfStaff": {
+                "label": "Chief of Staff",
+                "description": "O assistente que cria e gere a equipa"
+            },
             "createCoworkers": {
                 "label": "Criar coworkers",
                 "description": "Adicionar, instalar e excluir coworkers e Boxes"
@@ -792,6 +1008,10 @@
             "webhooks": {
                 "label": "Webhooks",
                 "description": "Enviar eventos para outras ferramentas"
+            },
+            "rerunTemplates": {
+                "label": "Templates do Rerun",
+                "description": "Templates gratuitos do Rerun na biblioteca"
             }
         },
         "lockedByConfig": "Desativado enquanto a configuração dos coworkers estiver oculta",
@@ -825,31 +1045,380 @@
             "label": "Chave",
             "replace": "Nova chave",
             "current": "Chave terminada em {hint}",
-            "helper": "Verificada com o OpenRouter e guardada criptografada. Nunca chega aos seus clientes.",
             "save": "Salvar chave",
             "remove": "Remover chave",
-            "removeConfirm": {
-                "title": "Remover sua chave do OpenRouter?",
-                "description": "Todos os workspaces voltam a usar seu crédito. Um workspace sem crédito fica parado."
+            "organization": {
+                "helper": "Verificada com o OpenRouter e guardada criptografada. Nunca chega aos seus clientes.",
+                "refused": "O OpenRouter recusou sua chave: os coworkers dos seus clientes estão parados. Cole uma nova.",
+                "outOfFunds": "Sua chave do OpenRouter ficou sem saldo: os coworkers dos seus clientes ficam parados até você adicionar mais.",
+                "removeConfirm": {
+                    "title": "Remover sua chave do OpenRouter?",
+                    "description": "Todo workspace sem chave própria volta a usar seu crédito. Um sem crédito fica parado."
+                }
+            },
+            "workspace": {
+                "helper": "Os gastos deste workspace vão para esta chave em vez da sua. Guardada criptografada, nunca mostrada ao cliente.",
+                "refused": "O OpenRouter recusou a chave deste workspace: os coworkers dele estão parados. Cole uma nova.",
+                "outOfFunds": "A chave deste workspace ficou sem saldo: os coworkers dele ficam parados até você adicionar mais.",
+                "removeConfirm": {
+                    "title": "Remover a chave deste workspace?",
+                    "description": "Ele volta a usar sua chave, ou seu crédito se você não tiver uma."
+                }
             }
         },
-        "keyError": {
-            "refused": "O OpenRouter recusou sua chave: os coworkers dos seus clientes estão parados. Cole uma nova.",
-            "outOfFunds": "Sua chave do OpenRouter ficou sem saldo: os coworkers dos seus clientes ficam parados até você adicionar mais."
-        },
         "tiers": {
-            "title": "Modelos",
-            "hint": "O modelo do OpenRouter por trás de cada nível que seus clientes escolhem. Se ficar vazio, o modelo padrão continua.",
             "fast": "Rápido",
             "balanced": "Equilibrado",
-            "smart": "Inteligente"
+            "smart": "Inteligente",
+            "descriptions": {
+                "fast": "Respostas rápidas e tarefas simples",
+                "balanced": "A maior parte do trabalho, a um preço justo",
+                "smart": "Tarefas longas e difíceis"
+            }
         },
         "cap": {
             "title": "Limite mensal",
-            "label": "Por workspace, em dólares",
-            "helper": "Um workspace que gastar esse valor da sua chave em um mês do calendário fica parado até o próximo.",
             "none": "Sem limite",
-            "invalid": "Insira um valor maior que 0"
+            "invalid": "Insira um valor maior que 0",
+            "defaultLabel": "Por workspace por padrão, em dólares",
+            "defaultHelper": "Um workspace que gastar esse valor em um mês do calendário fica parado até o próximo. Cada workspace pode ter o seu."
+        },
+        "catalog": {
+            "title": "Catálogo",
+            "hint": "Os modelos que seus clientes podem escolher. Os três primeiros são os níveis integrados: eles mantêm o alias, então os coworkers configurados neles continuam funcionando.",
+            "lockedHint": "No seu crédito, seus clientes escolhem entre os três níveis integrados.",
+            "needsKey": "Seu próprio catálogo funciona com sua chave do OpenRouter",
+            "add": "Adicionar um modelo",
+            "search": "Buscar entre {count, number} modelos do OpenRouter",
+            "searchEmpty": "Nenhum modelo do OpenRouter corresponde",
+            "facts": "{context} · {input} entrada · {output} saída por 1M",
+            "context": "Contexto de {context}",
+            "level": "Integrado",
+            "noDescription": "Sem descrição",
+            "edit": "Editar {name}",
+            "remove": "Remover {name}",
+            "removeShort": "Remover",
+            "done": "Concluído",
+            "alias": "Alias {id}",
+            "changeModel": "Trocar modelo",
+            "useBuiltInModel": "Usar o modelo integrado",
+            "name": "Nome",
+            "description": "Descrição curta",
+            "descriptionPlaceholder": "No que ele é bom"
+        },
+        "workspace": {
+            "title": "Modelos",
+            "useDefaults": "Usar seus padrões",
+            "useDefaultsHint": "Definidos na página <link>Modelos</link>",
+            "discard": "Descartar",
+            "allowedCount": "{count, number} de {total, number} permitidos",
+            "allow": "Permitir {name}",
+            "default": "Padrão",
+            "makeDefault": "Tornar padrão",
+            "cap": "Limite mensal, em dólares",
+            "capHelper": "Os coworkers dele param quando o limite é atingido, até o próximo mês.",
+            "capFollows": "Seu limite padrão.",
+            "capInvalid": "Insira um valor maior que 0",
+            "noCap": "Sem limite",
+            "spentLabel": "Este mês",
+            "spentOf": "{spent} de {cap}",
+            "key": {
+                "title": "Chave própria do OpenRouter",
+                "onOwn": "Este workspace usa a própria chave.",
+                "onOrganization": "Sem ela, ele usa sua chave ou seu crédito."
+            }
+        }
+    },
+    "theme": {
+        "title": "Tema",
+        "back": "Marca",
+        "light": "Claro",
+        "dark": "Escuro",
+        "changed": "Alterado",
+        "reset": "Restaurar o padrão",
+        "resetAll": "Restaurar todo o tema",
+        "resetAllConfirm": {
+            "title": "Restaurar todo o tema?",
+            "description": "Todas as cores, fontes e o CSS avançado voltam ao padrão. Nada muda para seus clientes até você salvar.",
+            "confirm": "Restaurar"
+        },
+        "edit": "Editar {name}",
+        "value": "Valor",
+        "valueHint": "Uma cor hexadecimal, ou qualquer cor CSS como oklch(0.6 0.2 260).",
+        "valueInvalid": "Valor não aceito por este campo",
+        "tabs": {
+            "colors": "Cores",
+            "fonts": "Fontes",
+            "shape": "Forma",
+            "css": "CSS avançado"
+        },
+        "groups": {
+            "backgrounds": "Fundos",
+            "text": "Texto",
+            "borders": "Bordas",
+            "brand": "Marca",
+            "status": "Status",
+            "chat": "Chat",
+            "sidebar": "Barra lateral",
+            "radius": "Cantos",
+            "shadows": "Sombras"
+        },
+        "variables": {
+            "background": "Página",
+            "card": "Cartões",
+            "popover": "Menus",
+            "primary": "Botão principal",
+            "secondary": "Botão secundário",
+            "muted": "Superfícies suaves",
+            "accent": "Passar o mouse",
+            "frame": "Moldura da janela",
+            "foreground": "Texto",
+            "card-foreground": "Texto nos cartões",
+            "popover-foreground": "Texto nos menus",
+            "primary-foreground": "Texto do botão principal",
+            "secondary-foreground": "Texto dos botões secundários",
+            "muted-foreground": "Texto secundário",
+            "accent-foreground": "Texto ao passar o mouse",
+            "border": "Bordas",
+            "input": "Campos",
+            "ring": "Anel de foco",
+            "brand": "Marca",
+            "brand-text": "Texto da marca",
+            "brand-tint": "Marca clara",
+            "brand-ink": "Texto sobre a marca",
+            "brand-chart": "Gráficos",
+            "success": "Concluído",
+            "warning": "Aviso",
+            "info": "Em espera",
+            "attention": "Precisa de uma pessoa",
+            "destructive": "Erro",
+            "destructive-foreground": "Texto sobre um erro",
+            "bubble": "Sua mensagem",
+            "bubble-ink": "Texto da sua mensagem",
+            "sidebar": "Barra lateral",
+            "sidebar-foreground": "Texto da barra lateral",
+            "sidebar-primary": "Seleção da barra lateral",
+            "sidebar-primary-foreground": "Texto sobre a seleção",
+            "sidebar-accent": "Mouse sobre a barra lateral",
+            "sidebar-accent-foreground": "Texto com mouse sobre a barra lateral",
+            "sidebar-border": "Borda da barra lateral",
+            "radius": "Raio dos cantos",
+            "relief-solid": "Relevo dos botões",
+            "relief-subtle": "Relevo dos campos"
+        },
+        "warnings": {
+            "title": "{count, plural, one {# item para conferir} other {# itens para conferir}}",
+            "contrast": "{name} fica difícil de ler sobre {on} ({ratio}:1, recomendado {least}:1)",
+            "status": "{name} lembra a cor de status {status}",
+            "hint": "Salvar continua funcionando: são só dicas."
+        },
+        "fonts": {
+            "text": "Texto",
+            "heading": "Títulos",
+            "code": "Código",
+            "googleHint": "As fontes do Google são copiadas para nossos servidores ao salvar: os navegadores dos seus clientes nunca acessam o Google.",
+            "googlePlaceholder": "Buscar fontes",
+            "file": "Enviar uma fonte",
+            "fileHint": "WOFF2, no máximo 2 MB.",
+            "fallback": "Árabe e hebraico mantêm suas próprias fontes.",
+            "noResults": "Nenhuma fonte encontrada"
+        },
+        "css": {
+            "title": "CSS avançado",
+            "hint": "Adicionado depois do tema, do jeito que está. Os @import e os links para outros sites são removidos. No máximo {max, number} caracteres.",
+            "risk": "Regras aqui podem quebrar o app para seus clientes. O console continua sempre legível, então você pode voltar e corrigir."
+        },
+        "transfer": {
+            "menu": "Importar ou exportar",
+            "importJson": "Importar um tema JSON",
+            "pasteShadcn": "Colar um tema shadcn",
+            "export": "Exportar como JSON",
+            "pasteTitle": "Colar um tema shadcn",
+            "pasteDescription": "Os blocos :root e .dark de ui.shadcn.com/themes ou do tweakcn, do jeito que estão.",
+            "pasteApply": "Aplicar",
+            "pasteInvalid": "Nenhum bloco :root ou .dark encontrado",
+            "importInvalid": "Este arquivo não é um tema exportado."
+        },
+        "surfaces": {
+            "app": "App",
+            "auth": "Login",
+            "components": "Componentes",
+            "dialog": "Diálogo",
+            "phone": "Mobile"
+        },
+        "split": "Dividido",
+        "groupHints": {
+            "backgrounds": "Página, cartões, menus e botões",
+            "text": "Cada texto, sobre cada fundo",
+            "borders": "Linhas, campos e anel de foco",
+            "brand": "Sua cor: sinais, selos, links",
+            "status": "Concluído, aviso, em espera, erro",
+            "chat": "O balão das mensagens dos seus clientes",
+            "sidebar": "A coluna à esquerda do app",
+            "radius": "O quanto cada canto é arredondado",
+            "shadows": "O relevo dos botões e dos campos"
+        },
+        "previewTitle": "Prévia",
+        "previewMode": "Claro ou escuro"
+    },
+    "templates": {
+        "title": "Templates",
+        "new": "Novo template",
+        "empty": {
+            "title": "Nenhum template ainda",
+            "description": "Capture coworkers que você configura uma vez e instale-os em cada workspace de cliente."
+        },
+        "board": "{name}, {count, plural, one {# coworker} other {# coworkers}}",
+        "noDescription": "Sem descrição",
+        "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+        "installs": "{count, plural, =0 {Nunca instalado} one {Instalado uma vez} other {Instalado # vezes}}",
+        "menu": "Ações para {name}",
+        "recapture": "Capturar de novo",
+        "saved": "{name} salvo. Ofereça aos seus clientes pelo console.",
+        "recaptureGone": "O workspace de origem foi excluído",
+        "delete": "Excluir",
+        "deleteConfirm": {
+            "title": "Excluir {name}?",
+            "description": "Os clientes não poderão mais instalá-lo. Os coworkers já instalados continuam como estão.",
+            "confirm": "Excluir template"
+        },
+        "reach": {
+            "label": "Quem pode instalar",
+            "internal": {
+                "label": "Interno",
+                "summary": "Só a sua equipe instala"
+            },
+            "all": {
+                "label": "Todos os workspaces",
+                "summary": "Na biblioteca de cada cliente"
+            },
+            "chosen": {
+                "label": "Workspaces escolhidos",
+                "summary": "Só os que você escolher"
+            },
+            "chosenCount": "{count, plural, =0 {Nenhum workspace} one {# workspace} other {# workspaces}}",
+            "search": "Buscar workspaces",
+            "noMatch": "Nenhum workspace corresponde",
+            "dialogTitle": "Quem pode instalar {name}",
+            "dialogDescription": "Instalar cria uma cópia: uma alteração aqui nunca afeta os coworkers já instalados."
+        },
+        "create": {
+            "title": "Novo template",
+            "description": "Escolha o workspace cujos coworkers ele copia.",
+            "name": "Nome",
+            "namePlaceholder": "Recepção de clínica odontológica",
+            "summary": "Descrição",
+            "summaryPlaceholder": "O que esses coworkers fazem para um cliente",
+            "source": "Capturado de",
+            "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+            "continue": "Escolher coworkers"
+        },
+        "install": {
+            "title": "Instalar em {name}",
+            "description": "Cada template adiciona uma cópia dos seus coworkers.",
+            "submit": "{count, plural, =0 {Instalar} one {Instalar # template} other {Instalar # templates}}",
+            "started": "Instalando em {name}…",
+            "done": "{count, plural, one {# coworker instalado} other {# coworkers instalados}} em {name}"
+        }
+    },
+    "replays": {
+        "title": "Gravações de sessão",
+        "label": "Gravar a tela"
+    },
+    "proApps": {
+        "title": "Apps Pro",
+        "perMonth": "{amount} por mês",
+        "save": "Salvar",
+        "discard": "Descartar",
+        "fewer": "Uma conta a menos para {app}",
+        "more": "Uma conta a mais para {app}",
+        "fewerCoworker": "Um coworker a menos para {app}",
+        "moreCoworker": "Um coworker a mais para {app}",
+        "workspace": {
+            "connected": "{accounts} de {slots, plural, one {# conta conectada} other {# contas conectadas}}",
+            "none": "Nenhuma conta conectada ainda",
+            "coworkers": "{coworkers} de {slots, plural, one {# coworker} other {# coworkers}} no Slack",
+            "noCoworker": "Ainda não há nenhum coworker no Slack",
+            "price": "{price} por conta por mês",
+            "pricePerCoworker": "{price} por coworker por mês",
+            "hint": "Somado todo mês à sua fatura white label. Seu cliente usa até o que você der, com a sua marca.",
+            "hintManual": "Somado todo mês à fatura do seu contrato. Seu cliente usa até o que você der, com a sua marca."
+        }
+    },
+    "apps": {
+        "title": "Apps",
+        "renews": "Renova em {date}",
+        "ends": "Termina em {date}",
+        "progress": "{done}/{total}",
+        "guide": "Abrir o guia",
+        "store": "Loja",
+        "download": "Baixar",
+        "editBrand": "Editar em Marca",
+        "sections": {
+            "setup": "Configuração",
+            "apps": "Seus apps",
+            "usage": "Uso"
+        },
+        "usage": {
+            "installs": "Instalações",
+            "active": "Ativos, 7 dias",
+            "mobileOnly": "iPhone e Android"
+        },
+        "platforms": {
+            "ios": "iPhone",
+            "android": "Android",
+            "mac": "Mac",
+            "windows": "Windows",
+            "linux": "Linux"
+        },
+        "status": {
+            "preparing": "Em preparação",
+            "review": "Em análise",
+            "live": "No ar"
+        },
+        "owner": {
+            "you": "Sua vez",
+            "us": "Rerun",
+            "done": "Feito"
+        },
+        "steps": {
+            "duns": "Número D-U-N-S",
+            "apple": "Conta Apple Developer",
+            "google": "Conta Google Play",
+            "azure": "Azure Artifact Signing",
+            "invite": "Convidar {email}",
+            "holder": "Etapas do titular da conta Apple",
+            "icon": "Logo quadrado, 1024 px, em Marca",
+            "build": "Criar os apps",
+            "test": "Versão de teste",
+            "submit": "Análise das lojas"
+        },
+        "offer": {
+            "title": "{name}, no bolso dos seus clientes",
+            "lead": "Seus apps na <appStore>App Store</appStore>, no <googlePlay>Google Play</googlePlay>, no <mac>Mac</mac> e no <windows>Windows</windows>.",
+            "packs": {
+                "mobile": "Mobile",
+                "desktop": "Desktop",
+                "pack": "Mobile + Desktop"
+            },
+            "perYear": "/ ano",
+            "save": "Economize {amount}",
+            "setup": "Configuração <strike>{amount}</strike> grátis",
+            "buy": "Comprar",
+            "ask": "Fale conosco",
+            "asked": "Pedido enviado",
+            "store": {
+                "where": "App Store",
+                "get": "Obter"
+            },
+            "choose": "Escolha seus apps",
+            "included": {
+                "ios": "App de iPhone, na App Store",
+                "android": "App de Android, no Google Play",
+                "mac": "App de Mac",
+                "windows": "App de Windows",
+                "linux": "App de Linux"
+            }
         }
     }
 }

@@ -2,12 +2,17 @@
 
 import { assertAgentAccess, assertSpaceAccess } from '@/app/api/_auth/access'
 import { createAgentWithSetup } from '@/app/api/_services/agent-setup.service'
-import { getCatalogServicesBySlugs, getServiceAlternatives, getServiceDetails, installService, listCatalogServices, markServiceAuthorized, resetServiceConnection, searchServices, uninstallService, withoutPaidApps } from '@/app/api/_services/services.service'
+import { readBoardAgents } from '@/app/api/_services/agent.service'
+import type { IsoAgent } from '@/lib/board/types'
+import { getCatalogServicesBySlugs, getServiceAlternatives, getServiceDetails, installService, listCatalogServices, markServiceAuthorized, resetServiceConnection, searchServices, uninstallService } from '@/app/api/_services/services.service'
+import { onlyOfferedPaidApps } from '@/lib/apps/catalog'
+import { hiddenSlugsOf, onlyServedInWorkspace } from '@/app/api/_services/service-editions.service'
 import { getServerSession } from '@/supabase/session/getServerSession'
-import { arePaidAppsOffered } from '@/ee/lib/billing/plans'
+import { paidAppsOffered } from '@/ee/lib/billing/paid-apps-offered'
+import { createServiceRoleClient } from '@/supabase/serviceRole'
 import type { InstallResult, ResetConnectionResult, ServiceAlternative, ServiceChecklistItem, ServiceDetails, ServiceSearchResult } from '@/lib/services/types'
 import { failureOf, refusalOf, type ActionFailure, type SuccessResult } from '@/lib/i18n/action-error'
-import { pinnedModelSchema, type PinnedModel } from '@rerun/contracts'
+import { coworkerLookSchema, pinnedModelSchema, type CoworkerLook, type PinnedModel } from '@rerun/contracts'
 import { emitConnectionEvent } from '@/lib/webhooks/hub-events'
 import { requireFeatureContext } from '@/lib/workspace/features.server'
 
@@ -49,8 +54,9 @@ export async function searchServicesAction(agentId: string, query?: string, cate
 // via createAgentWithSetupAction. Free-text lookup uses searchCatalogServicesAction instead.
 export async function listCatalogServicesAction(opts?: { category?: string; limit?: number; offset?: number }): Promise<ServiceSearchResult[]> {
     try {
-        const [services, { workspace }] = await Promise.all([listCatalogServices(opts), getServerSession()])
-        return arePaidAppsOffered(workspace) ? services : withoutPaidApps(services)
+        const { workspace } = await getServerSession()
+        const services = await listCatalogServices({ category: opts?.category, limit: opts?.limit, offset: opts?.offset, except: await hiddenSlugsOf(workspace?.id) })
+        return onlyOfferedPaidApps(services, await paidAppsOffered(createServiceRoleClient(), workspace))
     } catch {
         return []
     }
@@ -60,7 +66,8 @@ export async function listCatalogServicesAction(opts?: { category?: string; limi
 // the finish-setup checklist whose services may lie outside the loaded browse pages).
 export async function getCatalogServicesBySlugsAction(slugs: string[]): Promise<ServiceSearchResult[]> {
     try {
-        return await getCatalogServicesBySlugs(slugs)
+        const [services, { workspace }] = await Promise.all([getCatalogServicesBySlugs(slugs), getServerSession()])
+        return await onlyServedInWorkspace(services, workspace?.id)
     } catch {
         return []
     }
@@ -68,7 +75,10 @@ export async function getCatalogServicesBySlugsAction(slugs: string[]): Promise<
 
 export async function getServiceAlternativesAction(slugs: string[]): Promise<Record<string, ServiceAlternative[]>> {
     try {
-        return await getServiceAlternatives(slugs)
+        const [alternatives, { workspace }] = await Promise.all([getServiceAlternatives(slugs), getServerSession()])
+        if (!workspace) return alternatives
+        const served = await Promise.all(Object.entries(alternatives).map(async ([slug, list]) => [slug, await onlyServedInWorkspace(list, workspace.id)] as const))
+        return Object.fromEntries(served)
     } catch {
         return {}
     }
@@ -133,13 +143,14 @@ export async function uninstallServiceAction(agentId: string, key: string): Prom
 
 // Create the agent and install the services the user picked, all at drop. Services that
 // need secrets come back in the checklist for the user to finish configuring.
-export async function createAgentWithSetupAction(params: { name: string; description?: string; serviceSlugs?: string[]; workspaceId: number; spaceId: string; col?: number; row?: number; model?: PinnedModel }): Promise<{ ok: true; agentId: string; active: boolean; checklist: ServiceChecklistItem[] } | ActionFailure> {
+export async function createAgentWithSetupAction(params: { name: string; description?: string; look?: CoworkerLook; serviceSlugs?: string[]; workspaceId: number; spaceId: string; col?: number; row?: number; model?: PinnedModel }): Promise<{ ok: true; agentId: string; agents: IsoAgent[]; active: boolean; checklist: ServiceChecklistItem[] } | ActionFailure> {
     try {
         await requireFeatureContext('createCoworkers')
         const { actor } = await assertSpaceAccess(params.spaceId, 'manage')
         const model = params.model ? pinnedModelSchema.parse(params.model) : undefined
-        const { agentId, active, checklist } = await createAgentWithSetup({ name: params.name, description: params.description, serviceSlugs: params.serviceSlugs, spaceId: params.spaceId, col: params.col, row: params.row, workspaceId: actor.workspaceId, actor, model })
-        return { ok: true, agentId, active, checklist }
+        const look = params.look ? coworkerLookSchema.parse(params.look) : undefined
+        const { agentId, active, checklist } = await createAgentWithSetup({ name: params.name, description: params.description, look, serviceSlugs: params.serviceSlugs, spaceId: params.spaceId, col: params.col, row: params.row, workspaceId: actor.workspaceId, actor, model })
+        return { ok: true, agentId, agents: await readBoardAgents([agentId]), active, checklist }
     } catch (err) {
         return failureOf(err, 'createCoworkerFailed')
     }

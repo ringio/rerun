@@ -11,13 +11,14 @@ description: "What the API caps, what it refuses, and what it promises."
 | API key name | 60 characters |
 | API key expiry | None. Revocation only |
 | Share link expiry | None. Revocation only |
-| Rate limit on the MCP endpoint | None |
+| Rate limit on the MCP endpoint | 600 tool calls a minute per workspace. Past it, a call answers as a tool error that says how many seconds to wait |
 | Rate limit on the [Organization API](/api/organization/overview#rate-limit) | 120 calls a minute per organization key |
-| `send_message` wait | 120 seconds by default, between 1 and 600 |
+| `send_message` wait | 120 seconds by default, between 1 and 150 |
 | `list_runs` | 20 runs by default, between 1 and 200 |
 | `get_team_status` runs in flight | 20 per coworker |
 | `db_query` and `space_db_query` | 100 rows by default, between 1 and 1000 |
 | `list_connectors` | 60 per page by default, between 1 and 200 |
+| `create_boxes` | 50 names per call |
 | `write_memory` | 100 memories per call, 20,000 characters each |
 | `list_memories` | 50 memories by default, between 1 and 200 |
 | `recall_memories` | 5 memories by default, between 1 and 20 |
@@ -33,9 +34,6 @@ description: "What the API caps, what it refuses, and what it promises."
 | `search_template_library` | 20 templates |
 | `get_run` and `read_conversation` tool call `input` and `result` | 2,000 characters each, the rest replaced by a truncation marker |
 | One tool result | 200,000 characters. A larger one is refused with an error asking for a narrower request |
-| Template title | 50 characters |
-| Template meta description | 120 to 155 characters before it can be submitted |
-| Paid template price | \$5 minimum, \$2,000 maximum |
 | Webhook request body | 1 MB |
 | Payload handed to a coworker by a webhook | 64 KB |
 | Time a webhook call waits for the machine to acknowledge | 15 seconds, then `404` |
@@ -51,7 +49,7 @@ A key reaches one workspace, with the access of the member who created it. Every
 - Renaming or deleting a Box needs **Can manage** on it. Creating one needs nothing more than a member behind the key.
 - The Brain and the shared folder belong to the workspace: every member reads them, and every member writes the Brain, as in the app.
 - The tools that act in a member's name (`create_boxes`, `write_brain_page`, `answer_card` and `send_message` to the Chief of Staff) refuse a key that acts for the workspace rather than a member, a key made before keys recorded who created them. Create a new key for them.
-- `set_default_model` is for admins only: "Only an admin can change the default model of the workspace."
+- `set_default_model` is for admins only: "Only an admin can change the default model of the workspace." So is `set_backup_models`: "Only an admin can change the backup models of the workspace." And `enable_smart_routing_for_all`: "Only an admin can manage AI providers".
 - The shared database belongs to the workspace, not to a Box: the `space_db_*` tools only check that the `spaceId` is one of the workspace.
 
 A key can be read only, or set group by group to None, Read or Write: see [Key types](/api/authentication#key-types). It cannot be limited to some coworkers or Boxes; for that, use a separate workspace.
@@ -60,10 +58,10 @@ A key can be read only, or set group by group to None, Read or Write: see [Key t
 
 <AccordionGroup>
   <Accordion title="Accept a secret">
-    `attach_connector` and `add_vault_entry` declare an app or an MCP server and stop there. API keys, OAuth sign-ins and passwords are entered by the account owner in the app, and they are stored on your machine, never in the Rerun database. `plan_template_capture` returns credential variable **names** only, never values.
+    `attach_connector` and `add_vault_entry` declare an app or an MCP server and stop there. API keys, OAuth sign-ins and passwords are entered by the account owner in the app, and they are stored on your machine, never in the Rerun database.
   </Accordion>
-  <Accordion title="Publish a template">
-    `submit_template` moves a draft to review. Publishing is the Rerun team's decision. Payout onboarding needs a browser.
+  <Accordion title="Author a template">
+    The API installs templates, it does not make them. Templates are captured in the app: see [Create a template](/templates/create).
   </Accordion>
   <Accordion title="Manage the account">
     No billing, no plan change, no subscription, no member or invitation management, no workspace creation.
@@ -80,7 +78,7 @@ A key can be read only, or set group by group to None, Read or Write: see [Key t
     The API issues share links, it does not consume them. Opening a link, reading the card and placing the copy on a board is a browser flow, and it needs an active plan on the receiving workspace.
   </Accordion>
   <Accordion title="Generate an image">
-    There is no image generation. `upload_workspace_file` writes a file you already have into a coworker folder, and `add_template_image` takes a public https URL and re-hosts the bytes. Produce the image elsewhere.
+    There is no image generation. `upload_workspace_file` writes a file you already have into a coworker folder. Produce the image elsewhere.
   </Accordion>
 </AccordionGroup>
 

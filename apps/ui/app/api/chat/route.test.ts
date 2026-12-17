@@ -6,12 +6,14 @@ import { generateSessionTitle } from '@/lib/ai/generate-title'
 import { embedTextShared } from '@/lib/services/embed'
 import { buildInstallMessage } from '@/lib/chat/install-marker'
 import * as engine from '@/lib/engine/client'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppError } from '@/lib/i18n/action-error'
 import { POST } from './route'
 
 vi.mock('@/lib/i18n/request-locale', () => ({ requestTimeZone: vi.fn(async () => 'Europe/Paris') }))
+vi.mock('next-intl/server', () => ({ getTranslations: vi.fn(async () => (key: string) => `fr:${key}`) }))
 vi.mock('@/app/api/_auth/ownership', () => ({ requireWorkspaceContext: vi.fn().mockResolvedValue({ userId: 'me', workspace: { id: 7 }, authUser: { app_metadata: {}, user_metadata: {} } }) }))
 vi.mock('@/lib/brand/workspace', () => ({ workspaceBrand: async () => ({ name: 'Nordlys' }) }))
 vi.mock('@/lib/services/embed', () => ({ embedTextShared: vi.fn().mockResolvedValue(null) }))
@@ -27,7 +29,7 @@ vi.mock('@/app/api/_services/chat.service', async importOriginal => ({
 }))
 vi.mock('@/app/api/_services/session-preview.service', () => ({ recordSentMessage: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/ai/generate-title', () => ({ generateSessionTitle: vi.fn().mockResolvedValue('Title') }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/engine/client', () => ({ chat: vi.fn(), reconnectRun: vi.fn(), cancelRun: vi.fn().mockResolvedValue(undefined), supportsMessageEdit: vi.fn() }))
 
 const busy = () => Response.json({ runId: 'run-1', startedAt: null }, { status: 409 })
@@ -50,13 +52,34 @@ describe('POST /api/chat', () => {
         vi.clearAllMocks()
         vi.useFakeTimers()
         vi.mocked(resolveAgentTarget).mockResolvedValue({ engineAgentId: 'engine-agent', conn: { baseUrl: 'https://engine.test', apiKey: null } })
-        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: false })
+        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: false, formerGeneral: false })
         vi.mocked(callableEngineAgentIds).mockResolvedValue(undefined)
         vi.mocked(engine.supportsMessageEdit).mockResolvedValue(true)
     })
 
     afterEach(() => {
         vi.useRealTimers()
+    })
+
+    // A coworker switched off, or inactive for want of a slot, says so in the person's language rather
+    // than passing for one that does not exist.
+    it('answers why the coworker cannot be talked to', async () => {
+        vi.mocked(resolveAgentTarget).mockRejectedValue(new AppError('coworkerInactiveNoSlot'))
+
+        const response = await POST(request({}))
+
+        expect(response.status).toBe(400)
+        expect(await response.json()).toEqual({ error: 'fr:coworkerInactiveNoSlot', code: 'coworkerInactiveNoSlot' })
+        expect(engine.chat).not.toHaveBeenCalled()
+    })
+
+    it('answers a coworker out of reach as one that does not exist', async () => {
+        vi.mocked(resolveAgentTarget).mockRejectedValue(new AuthorizationError('coworkerNotFound'))
+
+        const response = await POST(request({}))
+
+        expect(response.status).toBe(400)
+        expect(await response.json()).toEqual({ error: 'Coworker not configured or not found' })
     })
 
     it('answers not found, without a lookup, for an engine session id sent as the conversation', async () => {
@@ -127,7 +150,7 @@ describe('POST /api/chat', () => {
     })
 
     it('refuses a message to an archived thread before the engine sees it', async () => {
-        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: true })
+        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: true, formerGeneral: false })
         const res = await POST(request({}))
         expect(res.status).toBe(409)
         expect(await res.json()).toEqual({ error: 'session_archived' })
@@ -170,7 +193,7 @@ describe('POST /api/chat', () => {
     })
 
     it('refuses a conversation of another coworker without reaching the engine', async () => {
-        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'other-agent', engineSessionId: 'other-engine-session', archived: false })
+        vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'other-agent', engineSessionId: 'other-engine-session', archived: false, formerGeneral: false })
 
         const response = await settle(POST(request({})))
 
@@ -265,7 +288,7 @@ describe('POST /api/chat', () => {
 
         it('continues the General another tab already opened rather than creating a second one', async () => {
             vi.mocked(findGeneralSession).mockResolvedValue({ id: 'general-row', engineSessionId: 'engine-general' })
-            vi.mocked(getExistingSession).mockResolvedValue({ sessionId: 'general-row', agentId: 'agent', engineSessionId: 'engine-general', archived: false })
+            vi.mocked(getExistingSession).mockResolvedValue({ sessionId: 'general-row', agentId: 'agent', engineSessionId: 'engine-general', archived: false, formerGeneral: false })
             vi.mocked(engine.chat).mockImplementation(async () => streaming('run-4', 'engine-general'))
 
             const response = await settle(POST(request({ sessionId: undefined, kind: 'general' })))
@@ -274,6 +297,29 @@ describe('POST /api/chat', () => {
             expect(response.headers.get('X-Session-Id')).toBe('general-row')
             expect(vi.mocked(engine.chat).mock.calls[0][2]).toMatchObject({ sessionId: 'engine-general' })
             expect(createSessionRow).not.toHaveBeenCalled()
+        })
+
+        it('takes a message sent to a General reset meanwhile to the General of now', async () => {
+            vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: true, formerGeneral: true })
+            vi.mocked(findGeneralSession).mockResolvedValue({ id: 'general-row', engineSessionId: 'engine-general' })
+            vi.mocked(engine.chat).mockImplementation(async () => streaming('run-4', 'engine-general'))
+
+            const response = await settle(POST(request({})))
+
+            expect(response.status).toBe(200)
+            expect(response.headers.get('X-Session-Id')).toBe('general-row')
+            expect(vi.mocked(engine.chat).mock.calls[0][2]).toMatchObject({ sessionId: 'engine-general' })
+            expect(createSessionRow).not.toHaveBeenCalled()
+        })
+
+        it('opens a new General for a message sent to a General reset meanwhile, when none was opened since', async () => {
+            vi.mocked(getExistingSession).mockResolvedValue({ sessionId: SESSION, agentId: 'agent', engineSessionId: 'engine-session', archived: true, formerGeneral: true })
+
+            const response = await settle(POST(request({})))
+
+            expect(response.status).toBe(200)
+            expect(response.headers.get('X-Session-Id')).toBe('general-row')
+            expect(createSessionRow).toHaveBeenCalledWith('agent', 'engine-session', 'ship it', null, undefined, 'general', 'ship it')
         })
 
         it('starts over on the General another tab opened between the lookup and the insert', async () => {
@@ -312,16 +358,28 @@ describe('POST /api/chat', () => {
 
         it('writes the generated title only on a thread still named after its first message', async () => {
             const db = fakeSupabase()
-            vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+            withServiceRole(db)
 
             await settle(POST(request({ sessionId: undefined })))
 
             const [write] = db.writes('sessions')
             expect(write.payload).toEqual({ title: 'Title' })
-            expect(write.filters.map(call => call.args)).toEqual([
+            expect(write.filters.filter(call => call.method === 'eq').map(call => call.args)).toEqual([
                 ['id', 'general-row'],
                 ['title', 'ship it'],
             ])
+        })
+
+        it('keeps the first message as the title when the model writes none', async () => {
+            const db = fakeSupabase()
+            withServiceRole(db)
+            vi.mocked(generateSessionTitle).mockResolvedValueOnce('')
+
+            await settle(POST(request({ sessionId: undefined })))
+            await vi.runAllTimersAsync()
+
+            expect(generateSessionTitle).toHaveBeenCalledWith('ship it')
+            expect(db.writes('sessions')).toEqual([])
         })
     })
 

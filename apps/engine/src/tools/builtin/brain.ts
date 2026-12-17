@@ -1,6 +1,6 @@
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
-import { BRAIN_SEARCH_MAX_HITS, brainProposalInputSchema, FOREMAN_AGENT_ID, normalizeBrainTags } from '@rerun/contracts'
+import { bestEffort, BRAIN_SEARCH_MAX_HITS, brainProposalInputSchema, FOREMAN_AGENT_ID, normalizeBrainTags } from '@rerun/contracts'
 import { deletePage, getPage, listPages, listRevisions, pageHash, readPageFile, writePage } from '../../brain/pages.js'
 import { searchBrain } from '../../brain/search.js'
 import { agentSpaceId } from '../../brain/boxes.js'
@@ -51,7 +51,7 @@ function readTools(ownBox: OwnBox): ToolSet {
     return {
         brain_search: tool({
             description:
-                'Search the company brain, what is known about this company (offering, products, pricing, customers, competitors, team, voice, tools, decisions), by meaning and by keyword. Returns the best passages of each matching page and the pages linked to them. brain_read a page to get all of it. Your Box\'s pages come first; tags or onlyMyBox narrow the search, null for the whole brain.',
+                'Search the company brain, what is known about this company (offering, products, pricing, customers, competitors, team, voice, tools, decisions), by meaning and by keyword: the best passages of each matching page and the pages linked to them. Call it before you answer or produce anything that depends on the company itself, then brain_read the page you need: what a person wrote or confirmed there wins over your memory and your assumptions. Your Box\'s pages come first; tags or onlyMyBox narrow the search, null for the whole brain.',
             inputSchema: z.object({
                 query: z.string().min(1),
                 limit: z.number().int().positive().max(BRAIN_SEARCH_MAX_HITS).default(5),
@@ -79,7 +79,8 @@ function readTools(ownBox: OwnBox): ToolSet {
             },
         }),
         brain_read: tool({
-            description: 'Read one page of the company brain in full, with its hash (needed to propose a change to it), its sources and the pages that link to it.',
+            description:
+                'Read one page of the company brain in full, with its hash (needed to change it), its sources and the pages that link to it. Before you write about one of the company\'s products (an ad, a post, a description, an answer to a customer), read its page; when there is none or it lacks what you need, read the product\'s page on the company website and look at its picture first. Never describe a product you have not read, and when told you got one wrong, go back to the source rather than guess again. shared:<path> is a file of the shared folder: read it with shared_read.',
             inputSchema: z.object({ slug: z.string().min(1) }),
             execute: async ({ slug }) => {
                 const [page, ownSpaceId] = await Promise.all([getPage(slug), ownBox()])
@@ -101,8 +102,6 @@ function readTools(ownBox: OwnBox): ToolSet {
     }
 }
 
-const TAGS_HOW = 'tags: topic tags to add (a customer, a project), or null.'
-
 export function brainTools(ctx: RunContext): ToolSet {
     const ownBox: OwnBox = () => agentSpaceId(ctx.agent.id)
     return {
@@ -111,13 +110,13 @@ export function brainTools(ctx: RunContext): ToolSet {
         // from its next run instead of the old version waiting behind a review.
         brain_write: writeTool(
             `agent:${ctx.agent.config.name}`,
-            `Save at once a fact about the company the user told you, corrected or confirmed in this conversation (sources: "told by the user in chat"); every coworker reads it from its next run. A fact you found yourself goes to brain_propose. First brain_search the old fact and fix every page repeating it. ${WRITE_PAGE_HOW} ${TAGS_HOW}`,
+            `Save at once a fact about the company the user told, corrected or confirmed in this conversation (sources: "told by the user in chat"); every coworker reads it from its next run, so say what changed in one line. A fact you found yourself goes to brain_propose. First brain_search the old fact and fix every page repeating it. ${WRITE_PAGE_HOW}`,
             ownBox,
             () => (ctx.author ? null : NO_PERSON_HERE)
         ),
         brain_propose: tool({
             description:
-                'Propose a new page or a change to a page of the company brain, for a fact you found on your own (on the web, in a file, in a tool result); a fact the user told you in this conversation goes to brain_write. It writes nothing: a person reviews the change and accepts or dismisses it. Give the complete page as content, in markdown, keeping everything still true; it replaces the whole page once accepted. The person decides from headline (the news in a few words, like a newspaper title: "Pricing is now public") and highlights (one to four facts that move, each with a short unique label, before: what the page says today or null when the fact is new, after: what it will say). To change an existing page, brain_read it first and pass its hash as baseHash; null for a new page. Slugs are lowercase kebab-case; link other pages with [[slug]]. reason says what changed and why, sources where the fact comes from (a URL, a document, "told by the user in chat"). ' + TAGS_HOW,
+                'Propose a new page or a change to a page of the company brain, for a fact you found on your own (the web, a file, a tool result); a fact the user told you goes to brain_write. It writes nothing: a person accepts or dismisses it, so never tell the user it is saved. content: the complete page in markdown, keeping what is still true; it replaces the page once accepted. headline: the news in a few words ("Pricing is now public"); highlights: one to four facts that move, each a short unique label, before (null when new) and after. baseHash: the hash brain_read gave, null for a new page. slug: kebab-case; link pages with [[slug]]. reason: what changed and why; sources: where it comes from; tags: topic tags (a customer, a project) or null.',
             inputSchema: brainProposalInputSchema,
             execute: async input => {
                 const slug = input.slug
@@ -155,7 +154,7 @@ export function brainTools(ctx: RunContext): ToolSet {
                     return proposalResult('updated', open.id, slug, proposal.title, UPDATED)
                 }
                 const row = await insertProposal(proposal)
-                void sendNotification({ event: 'agent.brain.proposed', kind: 'info', agentId: ctx.agent.id, sessionId: ctx.sessionId, runId: ctx.runId ?? null, message: proposal.title, metadata: { proposalId: row.id, slug, mode: proposal.mode, headline: proposal.headline, reason: proposal.reason } }).catch(() => {})
+                bestEffort(sendNotification({ event: 'agent.brain.proposed', kind: 'info', agentId: ctx.agent.id, sessionId: ctx.sessionId, runId: ctx.runId ?? null, message: proposal.title, metadata: { proposalId: row.id, slug, mode: proposal.mode, headline: proposal.headline, reason: proposal.reason } }), 'brain proposal notification failed', { agent: ctx.agent.id })
                 return proposalResult('proposed', row.id, slug, row.title, PROPOSED)
             },
         }),
@@ -178,7 +177,7 @@ async function recoverable(fn: () => Promise<string>): Promise<string> {
 }
 
 const WRITE_PAGE_HOW =
-    'Give the complete page as content, in markdown, keeping everything that is still true: it replaces the whole page. To change an existing page, brain_read it first and pass its hash as baseHash; for a new page, pass null. Slugs are lowercase kebab-case (e.g. "pricing", "acme-corp"); link other pages with [[slug]]. Put in sources where the fact comes from (a URL, a document, "told by the user in chat").'
+    'content: the whole page in markdown, keeping what is still true. baseHash: the hash brain_read gave, null for a new page. slug: kebab-case; link pages with [[slug]]. sources: where the fact comes from; tags: topic tags or null.'
 
 function writeTool(author: string, description: string, ownBox: OwnBox, refusal: () => string | null = () => null) {
     return tool({
@@ -223,7 +222,7 @@ export function foremanBrainTools(): ToolSet {
         ...readTools(NO_BOX),
         brain_write: writeTool(
             FOREMAN_BRAIN_AUTHOR,
-            `Write a page of the company brain directly: it is saved at once and every coworker reads it from its next run. Only for a change the user asked for or confirmed in this conversation; a fact you found on your own goes to ask_user first. ${WRITE_PAGE_HOW} ${TAGS_HOW}`,
+            `Write a page of the company brain directly: it is saved at once and every coworker reads it from its next run. When the user tells you a fact about the company, asks for a change or confirms one, brain_read the page and brain_write the complete new version right away; a fact you found on your own goes to ask_user first. ${WRITE_PAGE_HOW}`,
             NO_BOX
         ),
         brain_delete: tool({

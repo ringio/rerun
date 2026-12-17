@@ -20,7 +20,7 @@ const app = createServer()
 const sales = 'sales'
 const support = 'support'
 
-type BrainSkill = { slug: string; name: string; description: string; body: string; files: string[]; author: string | null; addedAt: string; updatedAt: string; audience: { boxes: string[]; coworkers: string[] } | null }
+type BrainSkill = { slug: string; name: string; description: string; body: string; files: string[]; author: string | null; addedAt: string; updatedAt: string; audience: { boxes: string[]; coworkers: string[] } | null; editors: string[] }
 
 function send(method: string, path: string, body?: unknown) {
     return app.request(path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -58,6 +58,14 @@ describe('Brain skill routes', () => {
     it('refuses a second skill under the same name, and one without a body', async () => {
         expect((await send('POST', '/brain/skills', { name: 'Brand voice', body: 'Again.', author: 'user:ada@acme.test' })).status).toBe(409)
         expect((await send('POST', '/brain/skills', { name: 'Empty', body: '  ', author: 'user:ada@acme.test' })).status).toBe(400)
+    })
+
+    it('takes a name made of punctuation alone under a slug of its own', async () => {
+        const res = await send('POST', '/brain/skills', { name: '!!!', body: 'Steps.', author: 'user:ada@acme.test' })
+        expect(res.status).toBe(201)
+        const skill = (await res.json()) as BrainSkill
+        expect(skill.slug).toMatch(/^skill-[0-9a-z]{8}$/)
+        expect((await send('DELETE', `/brain/skills/${skill.slug}`)).status).toBe(204)
     })
 
     it('takes a name slugify cannot spell, once', async () => {
@@ -176,5 +184,36 @@ describe('Brain skill audience', () => {
         expect(((await (await send('GET', '/brain/skills/planning-qc')).json()) as BrainSkill).audience).toBeNull()
         expect(await summaries('ivy')).toContain('planning-qc')
         expect(((await (await send('GET', '/brain/skills/estimating')).json()) as BrainSkill).audience).toEqual({ boxes: [], coworkers: ['beck', 'assistant'] })
+    })
+})
+
+describe('Brain skill editors', () => {
+    beforeAll(async () => {
+        await send('POST', '/brain/skills', { name: 'Site diary', description: 'Daily log', body: 'Weather, crew, deliveries.', author: 'user:ada@acme.test' })
+        await send('PUT', '/brain/skills/site-diary/audience', { audience: { boxes: ['box-site'], coworkers: [] } })
+    })
+
+    it('has none until an admin names them', async () => {
+        expect(((await (await send('GET', '/brain/skills/site-diary')).json()) as BrainSkill).editors).toEqual([])
+    })
+
+    it('names editors without touching who uses the skill', async () => {
+        const res = await send('PUT', '/brain/skills/site-diary/editors', { editors: ['fred', 'fred', 'assistant'] })
+        expect(res.status).toBe(200)
+        const skill = (await res.json()) as BrainSkill
+        expect(skill.editors).toEqual(['fred', 'assistant'])
+        expect(skill.audience).toEqual({ boxes: ['box-site'], coworkers: [] })
+        await send('PUT', '/brain/skills/site-diary/audience', { audience: { boxes: ['box-site'], coworkers: ['ivy'] } })
+        expect(((await (await send('GET', '/brain/skills/site-diary')).json()) as BrainSkill).editors).toEqual(['fred', 'assistant'])
+        expect((await send('PUT', '/brain/skills/nope/editors', { editors: [] })).status).toBe(404)
+        expect((await send('PUT', '/brain/skills/site-diary/editors', { editors: 'fred' })).status).toBe(400)
+    })
+
+    it('reads an entry written before the editors existed as no editor', async () => {
+        const { readFile } = await import('node:fs/promises')
+        const metaPath = resolve(brainSkillsDir(), '.brain-skills.json')
+        const meta = JSON.parse(await readFile(metaPath, 'utf8')) as Record<string, Record<string, unknown>>
+        await writeFile(metaPath, JSON.stringify({ ...meta, 'site-diary': { author: 'user:ada@acme.test', addedAt: '2026-11-01T00:00:00.000Z', audience: null } }), 'utf8')
+        expect(((await (await send('GET', '/brain/skills/site-diary')).json()) as BrainSkill).editors).toEqual([])
     })
 })

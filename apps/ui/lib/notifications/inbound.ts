@@ -40,15 +40,32 @@ export function scriptRoutineSlugOf(metadata: unknown): string | null {
     return script === true && typeof scheduleSlug === 'string' && scheduleSlug ? scheduleSlug : null
 }
 
+// A run that stopped on a spent subscription with no backup, and that the engine carries on by itself
+// once the plan resets: the hour it does. It ends as an error for the hubs that do not read it.
+export function limitResumesAt(notification: Pick<StoredNotification, 'event' | 'metadata'>): string | null {
+    if (!isRunCompletion(notification.event)) return null
+    const { status, resumesAt } = (notification.metadata ?? {}) as { status?: unknown; resumesAt?: unknown }
+    return status === 'paused' && typeof resumesAt === 'string' && Number.isFinite(Date.parse(resumesAt)) ? resumesAt : null
+}
+
+export function isCancelled(notification: Pick<StoredNotification, 'metadata'>): boolean {
+    return (notification.metadata as { status?: unknown } | null)?.status === 'cancelled'
+}
+
+// A run that went to its end without failing: neither stopped by someone nor paused on its plan.
+export function endsWell(notification: Pick<StoredNotification, 'event' | 'kind' | 'metadata'>): boolean {
+    return isRunCompletion(notification.event) && notification.kind === 'done' && !isCancelled(notification) && !limitResumesAt(notification)
+}
+
 export function completionStatus(notification: StoredNotification): SessionStatus | null {
     if (notification.event === 'agent.notification') {
-        if (notification.kind === 'question') return 'awaiting_question' as unknown as SessionStatus
-        if (notification.kind === 'approval') return 'awaiting_approval' as unknown as SessionStatus
-        if (notification.kind === 'connector') return 'awaiting_connector' as unknown as SessionStatus
-        return 'awaiting_ack' as unknown as SessionStatus
+        if (notification.kind === 'question') return 'awaiting_question'
+        if (notification.kind === 'approval') return 'awaiting_approval'
+        if (notification.kind === 'connector') return 'awaiting_connector'
+        return 'awaiting_ack'
     }
     if (!isRunCompletion(notification.event)) return null
-    if (notification.kind === 'done') return 'idle'
+    if (notification.kind === 'done' || limitResumesAt(notification)) return 'idle'
     if (notification.kind === 'error') return 'error'
     return null
 }

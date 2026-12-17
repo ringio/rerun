@@ -1,0 +1,519 @@
+{
+    "common": {
+        "footer": {
+            "tagline": "Giao việc cho coworker. Tạo họ, xem họ làm việc và nắm rõ mọi thứ.",
+            "copyright": "© 2026 {brand}",
+            "unsubscribe": "Hủy đăng ký"
+        },
+        "openConversation": "Mở cuộc trò chuyện",
+        "openRerun": "Mở {brand}",
+        "useThisCoworker": "Dùng coworker này",
+        "yourWorkspace": "workspace của bạn",
+        "dateAtTime": "{date}, {time} UTC",
+        "meta": {
+            "accessEnds": "Quyền truy cập kết thúc",
+            "amount": "Số tiền",
+            "archivedOn": "Lưu trữ ngày",
+            "coworker": "Coworker",
+            "coworkers": "Coworker",
+            "coworkersSaved": "Coworker được giữ lại",
+            "created": "Ngày tạo",
+            "deletedOn": "Xóa ngày",
+            "included": "Đã bao gồm",
+            "lastOpened": "Mở gần nhất",
+            "pausedSince": "Tạm dừng từ",
+            "renewsOn": "Gia hạn ngày",
+            "runs": "Lượt chạy",
+            "savedUntil": "Được giữ đến",
+            "then": "Sau đó",
+            "trialEnded": "Dùng thử đã kết thúc",
+            "trialEnds": "Dùng thử kết thúc",
+            "workspace": "Workspace",
+            "workspacePaused": "Workspace bị tạm dừng",
+            "backOn": "Quay lại vào",
+            "runsLast90Days": "Lượt chạy, 90 ngày qua"
+        }
+    },
+    "subjects": {
+        "signInCode": "Mã {brand} của bạn: {code}",
+        "publishedAccessCode": "Mã để mở {pageTitle}: {code}",
+        "lifetimeCode": "Mã lifetime Rerun của bạn: {code}",
+        "partnerOffer": "Ưu đãi {partner} của bạn trên {brand} đã được thanh toán",
+        "workspaceInvite": "Bạn được mời vào {workspaceName} trên {brand}",
+        "appNotice": "{appName}: cần bạn xử lý",
+        "budgetExhausted": "{workspace} đã hết credit {brand}",
+        "onboardingResume": "Hoàn tất thiết lập {brand} của bạn, chúng tôi đã nhớ bạn rồi",
+        "agentRecommendations": "{count, plural, other {# coworker {brand} phù hợp với {company}}}",
+        "agentIdle": "{agentName} đã sẵn sàng nhưng chưa chạy lần nào",
+        "teamInvite": "Mời đồng nghiệp vào {workspaceName} miễn phí ({brand})",
+        "automateAgent": "Để coworker của bạn tự chạy, không cần bạn",
+        "trialStarted": "Bản dùng thử {brand} {trialDays} ngày của bạn đã bắt đầu",
+        "trialEnding": "{daysLeft, plural, =1 {Bản dùng thử {brand} của bạn kết thúc vào ngày mai} other {Bản dùng thử {brand} của bạn kết thúc sau # ngày}}",
+        "trialFinalNoticeNoCard": "Bản dùng thử {brand} của bạn kết thúc sau 2 giờ, hãy thêm thẻ để các coworker tiếp tục chạy",
+        "trialEndedPaymentFailed": "Lần thanh toán {brand} đầu tiên của bạn thất bại, workspace sẽ bị tạm dừng sau 24 giờ",
+        "trialEndedNoCard": "Bản dùng thử {brand} của bạn đã kết thúc, workspace sẽ bị tạm dừng sau 2 giờ",
+        "paymentFailed": "Thanh toán bị từ chối: workspace của bạn sẽ tạm dừng sau {days, plural, =1 {một ngày} other {# ngày}}",
+        "subscriptionEnding": "{daysLeft, plural, =1 {Gói đăng ký {brand} của bạn kết thúc vào ngày mai} other {Gói đăng ký {brand} của bạn kết thúc sau # ngày}}",
+        "archiveExpiring": "Workspace {brand} đang tạm dừng của bạn sẽ bị xóa vào {date}",
+        "renewalReminder": "{daysLeft, plural, =1 {Gói {brand} của bạn gia hạn vào ngày mai} other {Gói {brand} của bạn gia hạn sau # ngày}}",
+        "organizationCreditOut": "{workspaceName} đã hết credit",
+        "organizationBillingWelcome": "{organization} đã sẵn sàng trên {brand}",
+        "organizationBillingPaymentFailed": "Thanh toán của {organization} bị từ chối",
+        "organizationBillingSuspended": "{organization} đã bị đình chỉ",
+        "organizationBillingDeletion": "{organization} và các workspace của nó sẽ bị xóa vào {date}",
+        "organizationBillingAppsPack": "Ứng dụng {organization} của bạn sắp có mặt",
+        "machineDisk": "Ổ đĩa của {workspace} đã đầy {percent}",
+        "runAlert": "Cảnh báo: {sentence}",
+        "workspacePaused": "Workspace {brand} của bạn đã tạm dừng, mọi thứ được giữ lại đến {keptUntil}",
+        "connectAi": "Kết nối AI của bạn với {brand} (Claude, ChatGPT...)",
+        "connectTool": "Kết nối {tool} với {brand} để các coworker làm việc ngay bên trong",
+        "moreTime": "Cần thêm thời gian? Nhận thêm {count} ngày",
+        "cardAbandonedReminder": "Chưa xong? Chúng tôi có quà cho bạn",
+        "cardAbandonedCardless": "Dùng thử {brand} miễn phí {days} ngày, không cần thẻ",
+        "pauseResuming": "{daysLeft, plural, =1 {Workspace {brand} của bạn quay lại vào ngày mai} other {Workspace {brand} của bạn quay lại vào {date}}}",
+        "switchToYearly": "Tiết kiệm {percent}% khi dùng {brand} với gói năm",
+        "referralInvite": "Tặng bạn bè một tháng {brand}, bạn cũng nhận một tháng",
+        "usageReview": "{months} tháng với {brand}: các coworker của bạn đã làm gì",
+        "usageDrop": "Các coworker {brand} của bạn đã làm gì trong tháng này",
+        "agencyWhiteLabelIntro": "Làm quen với {brand} White Label: bán AI agent cho khách hàng của bạn",
+        "agencyWhiteLabelCancelled": "Trước khi bạn đi: {brand} White Label có phù hợp với bạn không?",
+        "trustpilotInvite": "Phản hồi của bạn về {brand} sẽ giúp chúng tôi rất nhiều",
+        "connectToolAny": "Kết nối LinkedIn và WhatsApp với {brand} để các coworker làm việc ngay bên trong",
+        "moreTimeLight": "Cần thêm thời gian? Nhận thêm {count} ngày dùng thử",
+        "organizationBillingTrialStarted": "Bản dùng thử miễn phí của {organization} đã bắt đầu",
+        "organizationBillingTrialEnding": "Bản dùng thử miễn phí của {organization} kết thúc vào ngày mai"
+    },
+    "reasons": {
+        "mine": "Bạn đã bắt đầu lượt chạy này.",
+        "participant": "Bạn có trong cuộc trò chuyện này.",
+        "followed": "Bạn đang theo dõi các tác vụ theo lịch của {agentName}.",
+        "allActivity": "Bạn nhận mọi hoạt động từ {agentName}.",
+        "everything": "Bạn nhận mọi lượt chạy trong workspace.",
+        "workspace": "Việc này liên quan đến workspace của bạn.",
+        "mentioned": "Một đồng đội đã nhắc đến bạn trong một cuộc trò chuyện."
+    },
+    "signInCode": {
+        "preview": "Mã {brand} của bạn là {code}",
+        "headingSignIn": "Đăng nhập vào {brand}",
+        "headingConfirm": "Xác nhận email mới của bạn",
+        "bodySignIn": "Nhập mã này vào tab nơi bạn đã yêu cầu mã, hoặc dùng nút bên dưới để đăng nhập ngay.",
+        "bodyConfirm": "Nhập mã này vào phần cài đặt tài khoản {brand} để đặt đây làm email của tài khoản.",
+        "button": "Đăng nhập vào {brand}",
+        "footnoteSignIn": "Mã và nút sẽ hết hạn sau {minutes, plural, other {# phút}} và chỉ dùng được một lần. Nếu bạn không yêu cầu, cứ bỏ qua email này.",
+        "footnoteConfirm": "Mã sẽ hết hạn sau {minutes, plural, other {# phút}} và chỉ dùng được một lần. Nếu bạn không yêu cầu, cứ bỏ qua email này."
+    },
+    "publishedAccessCode": {
+        "preview": "Mã để mở {pageTitle}: {code}",
+        "heading": "Mở {pageTitle}",
+        "body": "{workspaceName} đã chia sẻ trang này với bạn. Nhập mã này vào trang để mở.",
+        "footnote": "Mã sẽ hết hạn sau {minutes, plural, other {# phút}} và chỉ dùng được một lần. Nếu bạn không yêu cầu, cứ bỏ qua email này.",
+        "untitledPage": "một trang"
+    },
+    "lifetimeCode": {
+        "preview": "Mã lifetime Rerun của bạn là {code}",
+        "heading": "Quyền truy cập trọn đời của bạn đã sẵn sàng",
+        "body": "Cảm ơn bạn đã mua hàng. Đây là mã của bạn: hãy nhập mã trên workspace Rerun để chuyển sang gói lifetime.",
+        "button": "Nhập mã của tôi",
+        "footnote": "Mã chỉ dùng được một lần, cho một workspace. Hãy giữ email này: đây là bằng chứng mua hàng của bạn. Có câu hỏi? Hãy trả lời email này."
+    },
+    "partnerOffer": {
+        "preview": "Ưu đãi {partner} đã được thanh toán, hãy kích hoạt trên workspace của bạn",
+        "heading": "Ưu đãi của bạn đã được thanh toán",
+        "body": "Cảm ơn bạn đã mua hàng. {months, plural, other {# tháng}} đầu tiên của {brand} đã được chi trả. Hãy đăng nhập hoặc tạo tài khoản để bắt đầu gói của bạn.",
+        "button": "Kích hoạt ưu đãi",
+        "footnote": "Ưu đãi chỉ dùng được một lần, cho một workspace. Sau đó, gói tự động gia hạn hằng tháng theo giá thông thường cho đến khi bạn hủy. Có câu hỏi? Hãy trả lời email này."
+    },
+    "workspaceInvite": {
+        "preview": "Bạn được mời vào {workspaceName} trên {brand}",
+        "heading": "Bạn được mời",
+        "bodyWithInviter": "<strong>{inviter}</strong> đã mời bạn tham gia <strong>{workspaceName}</strong> trên {brand}.",
+        "bodyAnonymous": "Bạn được mời tham gia <strong>{workspaceName}</strong> trên {brand}.",
+        "pitch": "{brand} vận hành công việc kinh doanh của bạn bằng các coworker AI tự chủ. Hãy chấp nhận lời mời để bắt đầu cộng tác trong workspace này.",
+        "button": "Tham gia {workspaceName}",
+        "footnote": "Lời mời này hết hạn sau 7 ngày. Nếu bạn không mong đợi nó, cứ bỏ qua email này."
+    },
+    "teamInvite": {
+        "preview": "Mời nhóm của bạn vào {workspaceName}",
+        "heading": "Mời nhóm của bạn vào {workspaceName}",
+        "button": "Mời nhóm của bạn",
+        "footnote": "Bạn quyết định ai được tham gia. Sẽ không có gì được chia sẻ cho đến khi bạn gửi lời mời.",
+        "fallbackAgent": "Coworker của bạn",
+        "alone": "Bạn vẫn là người duy nhất trong workspace này, và <strong>{agentName}</strong> chỉ làm việc cho riêng bạn.",
+        "free": "Thành viên được mời là miễn phí: họ trò chuyện với cùng các coworker, giao việc và duyệt những gì coworker sắp làm.",
+        "dayOnUs": "Mời một đồng đội sẽ được tặng thêm một ngày dùng thử miễn phí."
+    },
+    "budgetExhausted": {
+        "heading": "Bạn đã hết credit {brand}",
+        "body": "Các lượt chạy theo lịch và theo trigger trên model {brand} bị tạm dừng đến {date}, hoặc đến khi bạn thêm credit. Các coworker dùng khóa API riêng vẫn tiếp tục chạy.",
+        "bodyNoReset": "Các lượt chạy theo lịch và theo trigger trên model {brand} bị tạm dừng đến khi bạn thêm credit. Các coworker dùng khóa API riêng vẫn tiếp tục chạy.",
+        "button": "Thêm credit"
+    },
+    "agentNotification": {
+        "question": {
+            "heading": "{agentName} có một câu hỏi",
+            "button": "Trả lời"
+        },
+        "approval": {
+            "heading": "{agentName} cần bạn phê duyệt",
+            "button": "Duyệt hoặc từ chối"
+        },
+        "connector": {
+            "heading": "{agentName} cần {app}",
+            "headingUnnamed": "{agentName} cần một ứng dụng",
+            "button": "Kết nối {app}"
+        }
+    },
+    "accountSignedOut": {
+        "more": "{count, plural, other {# người nữa}}",
+        "subscription": {
+            "subject": "{account} đã đăng xuất: {count, plural, other {# coworker đã dừng}}",
+            "heading": "{account} đã đăng xuất",
+            "body": "{count, plural, other {{coworkers} của {workspace} sẽ chạy lại ngay khi bạn đăng nhập.}}",
+            "bodyUnnamed": "Các coworker của {workspace} chạy trên {account} sẽ chạy lại ngay khi bạn đăng nhập.",
+            "button": "Đăng nhập vào {account}"
+        },
+        "key": {
+            "subject": "{account} đã từ chối khóa của bạn: {count, plural, other {# coworker đã dừng}}",
+            "heading": "{account} đã từ chối khóa của bạn",
+            "body": "{count, plural, other {{coworkers} của {workspace} sẽ chạy lại ngay khi bạn cập nhật khóa.}}",
+            "bodyUnnamed": "Các coworker của {workspace} chạy trên {account} sẽ chạy lại ngay khi bạn cập nhật khóa.",
+            "button": "Cập nhật khóa"
+        },
+        "app": {
+            "subject": "{account} đã ngừng hoạt động: {count, plural, other {# coworker không dùng được}}",
+            "heading": "{account} đã ngừng hoạt động",
+            "body": "{count, plural, other {{coworkers} của {workspace} không dùng được cho đến khi bạn kết nối lại trong Vault.}}",
+            "bodyUnnamed": "Các coworker của {workspace} đang dùng {account} sẽ không dùng được cho đến khi bạn kết nối lại trong Vault.",
+            "button": "Mở Vault"
+        }
+    },
+    "agentIdle": {
+        "preview": "{agentName} đã sẵn sàng, nhưng chưa chạy lần nào",
+        "heading": "{agentName} chưa chạy lần nào",
+        "body": "Bạn đã tạo <strong>{agentName}</strong> nhưng nó chưa bao giờ bắt đầu một lượt chạy. Hãy giao cho nó một việc nhỏ trước: một kết quả đọc trong một phút sẽ cho bạn biết thiết lập có đúng không trước khi bạn đặt lịch.",
+        "button": "Mở {agentName}",
+        "footnote": "Mở trang này không bắt đầu một lượt chạy.",
+        "createdHoursAgo": "{count, plural, other {# giờ trước}}",
+        "createdYesterday": "hôm qua",
+        "createdDaysAgo": "{count, plural, other {# ngày trước}}"
+    },
+    "agentRecommendations": {
+        "preview": "{count, plural, other {# coworker {brand} phù hợp với {company}}}",
+        "yourCompany": "công ty của bạn",
+        "heading": "Bắt đầu từ đâu tại {company}",
+        "bodyWithSite": "Bạn đã chia sẻ <strong>{domain}</strong> trong lúc thiết lập. Dựa trên công việc lặp lại được mô tả ở đó và các công cụ bạn cho biết đang dùng, đây là những thiết lập rõ ràng nhất để bắt đầu.",
+        "bodyWithoutSite": "Dựa trên các công cụ bạn cho biết đang dùng, đây là những thiết lập rõ ràng nhất để bắt đầu.",
+        "button": "Xem thư viện",
+        "footnote": "Sẽ không có gì chạy cho đến khi bạn chọn một thiết lập và xem lại nó."
+    },
+    "automateAgent": {
+        "preview": "{agentName} có thể tự làm việc mỗi ngày",
+        "heading": "Để {agentName} làm việc mà không cần bạn",
+        "body": "Hiện giờ <strong>{agentName}</strong> chỉ làm việc khi bạn yêu cầu. Hãy giao một việc tự chạy mỗi ngày, kể cả khi bạn vắng mặt.",
+        "button": "Giao việc hằng ngày",
+        "footnote": "Bạn sẽ xem lại lịch trước khi lưu, và có thể tạm dừng bất cứ lúc nào.",
+        "examples": "Bản tóm tắt mỗi sáng, báo cáo hằng tuần, theo dõi các lead đã im lặng: bạn chỉ cần thiết lập một lần."
+    },
+    "onboardingResume": {
+        "preview": "Thiết lập {brand} của bạn chưa hoàn tất",
+        "headingNamed": "{firstName}, thiết lập của bạn chưa hoàn tất",
+        "heading": "Thiết lập của bạn chưa hoàn tất",
+        "leftEarly": "Workspace của bạn đã được tạo, nhưng bạn đã rời đi trước khi thiết lập xong. Mọi câu trả lời của bạn đều được giữ lại: hãy tiếp tục từ chỗ bạn dừng.",
+        "whyItMatters": "Khi xong, Chief of Staff sẽ cùng bạn tạo những coworker đầu tiên, cho phần việc bạn muốn giao đi.",
+        "button": "Hoàn tất thiết lập",
+        "stoppedAt": "Bạn đã dừng ở <strong>{step}</strong>. Mọi câu trả lời của bạn đều được giữ lại: hãy tiếp tục ngay từ đó.",
+        "steps": {
+            "industry": "cho chúng tôi biết bạn làm gì",
+            "team": "mời nhóm của bạn",
+            "view": "chọn cách xem workspace",
+            "engine": "khởi động workspace"
+        },
+        "video": "Lần đầu dùng {brand}? <video>Xem cách tạo coworker đầu tiên trong 5 phút</video>."
+    },
+    "archiveExpiring": {
+        "preview": "Workspace {brand} đã tạm dừng của bạn sẽ bị xóa vào {date}",
+        "heading": "Workspace đã tạm dừng của bạn sẽ bị xóa vào {date}",
+        "statusNamed": "<strong>{workspaceName}</strong> đã tạm dừng từ <strong>{pausedOn}</strong>. Các coworker và mọi thứ chúng biết vẫn được giữ lại, và đây là tuần cuối cùng chúng được giữ.",
+        "statusUnnamed": "Workspace của bạn đã tạm dừng từ <strong>{pausedOn}</strong>. Các coworker và mọi thứ chúng biết vẫn được giữ lại, và đây là tuần cuối cùng chúng được giữ.",
+        "deletion": "Vào <strong>{date}</strong>, bản đã lưu sẽ bị xóa vĩnh viễn và không thể khôi phục. Hãy đăng ký gói trước thời điểm đó và workspace sẽ quay lại đúng như lúc bạn rời đi.",
+        "button": "Khôi phục workspace của tôi",
+        "footnote": "Đây là email cuối cùng về workspace này."
+    },
+    "paymentFailed": {
+        "heading": "Thanh toán của bạn bị từ chối",
+        "renewal": {
+            "bodyWithAmount": "Lần gia hạn của {workspace}, {amount}, chưa thanh toán được. Các coworker của bạn sẽ dừng vào {pausedAt}. Không có gì bị xóa. Hãy thanh toán bằng thẻ khác để họ tiếp tục chạy.",
+            "body": "Lần gia hạn của {workspace} chưa thanh toán được. Các coworker của bạn sẽ dừng vào {pausedAt}. Không có gì bị xóa. Hãy thanh toán bằng thẻ khác để họ tiếp tục chạy."
+        },
+        "first": {
+            "bodyWithAmount": "Khoản thanh toán đầu tiên của {workspace}, {amount}, chưa thành công. Các coworker của bạn sẽ dừng vào {pausedAt}. Không có gì bị xóa. Hãy thanh toán bằng thẻ khác để họ tiếp tục chạy.",
+            "body": "Khoản thanh toán đầu tiên của {workspace} chưa thành công. Các coworker của bạn sẽ dừng vào {pausedAt}. Không có gì bị xóa. Hãy thanh toán bằng thẻ khác để họ tiếp tục chạy."
+        },
+        "button": "Thanh toán bằng thẻ khác"
+    },
+    "renewalReminder": {
+        "preview": "Gói {brand} của bạn sẽ gia hạn vào {date}",
+        "heading": "Gói của bạn sẽ gia hạn sau {daysLeft, plural, =1 {một ngày} other {# ngày}}",
+        "body": "Bạn đã nhờ chúng tôi nhắc trước khi gói của <strong>{workspace}</strong> gia hạn. Gói sẽ gia hạn vào <strong>{date}</strong>, và thẻ đã lưu sẽ bị trừ tiền vào lúc đó. Cho đến ngày đó, các coworker của bạn vẫn chạy như bình thường.",
+        "button": "Xem lại gói của tôi",
+        "footnote": "Muốn hủy? Hãy hủy trước {date} trong mục Thanh toán, ở menu workspace, và thẻ của bạn sẽ không bị trừ tiền nữa."
+    },
+    "subscriptionEnding": {
+        "preview": "Gói đăng ký {brand} của bạn kết thúc vào {date}",
+        "heading": "{daysLeft, plural, =1 {Gói đăng ký của bạn kết thúc vào ngày mai} other {Gói đăng ký của bạn kết thúc sau # ngày}}",
+        "cancelled": "Gói đăng ký của <strong>{workspace}</strong> đã bị hủy và sẽ kết thúc vào <strong>{date}</strong>. Vào ngày đó, các coworker của bạn sẽ dừng và workspace sẽ bị tạm dừng.",
+        "nothingDeleted": "Không có gì bị xóa. Các coworker, ký ức, tệp và lịch sử của bạn được lưu đến <strong>{keptUntil}</strong>, và khi đăng ký lại, mọi thứ sẽ trở về đúng như bạn để lại.",
+        "button": "Giữ gói đăng ký của tôi",
+        "footnote": "Bạn đổi ý? Kích hoạt lại trước {date} thì mọi thứ vẫn chạy, không cần khôi phục gì."
+    },
+    "trialEnded": {
+        "preview": "{reason, select, payment_failed {Khoản thanh toán {brand} đầu tiên của bạn không thành công, workspace sẽ bị tạm dừng vào {pausedAt}} other {Bản dùng thử {brand} của bạn đã kết thúc, workspace sẽ bị tạm dừng vào {pausedAt}}}",
+        "heading": "{reason, select, payment_failed {Khoản thanh toán đầu tiên của bạn không thành công} other {Bản dùng thử của bạn đã kết thúc}}",
+        "ended": "{reason, select, payment_failed {Bản dùng thử của <strong>{workspace}</strong> đã kết thúc vào <strong>{date}</strong>, và lần trừ tiền đầu tiên vào thẻ của bạn không thành công. Có thể ngân hàng chỉ đang yêu cầu bạn xác nhận.} other {Bản dùng thử của <strong>{workspace}</strong> đã kết thúc vào <strong>{date}</strong>, và các coworker của bạn đã dừng.}}",
+        "paused": "{reason, select, payment_failed {Workspace của bạn sẽ <strong>bị tạm dừng vào {pausedAt}</strong>. Không có gì bị xóa: các coworker và mọi thứ họ biết được lưu đến <strong>{keptUntil}</strong>. Hãy thanh toán hóa đơn trước khi bị tạm dừng để mọi thứ tiếp tục chạy, hoặc đăng ký bất kỳ lúc nào trước đó và mọi thứ sẽ trở về đúng như bạn để lại.} other {Workspace của bạn sẽ <strong>bị tạm dừng vào {pausedAt}</strong>. Không có gì bị xóa: các coworker và mọi thứ họ biết được lưu đến <strong>{keptUntil}</strong>. Hãy đăng ký bất kỳ lúc nào trước đó và mọi thứ sẽ trở về đúng như bạn để lại.}}",
+        "button": "{reason, select, payment_failed {Thanh toán hóa đơn} other {Kích hoạt gói đăng ký của tôi}}",
+        "footnote": "Chưa phải lúc? Bạn có thể bỏ qua, sẽ không bị trừ thêm khoản nào. Workspace của bạn được lưu đến {keptUntil}."
+    },
+    "trialEnding": {
+        "preview": "Bản dùng thử {brand} của bạn kết thúc vào {date}",
+        "heading": "Bản dùng thử của bạn kết thúc sau {daysLeft, plural, =1 {một ngày} other {# ngày}}",
+        "endsOn": "Bản dùng thử của <strong>{workspace}</strong> kết thúc vào <strong>{date}</strong>. Để các coworker của bạn tiếp tục chạy, hãy kích hoạt gói đăng ký tại đây: chỉ mất một phút, trên trang bảo mật của Stripe. Nếu không, workspace sẽ bị tạm dừng 2 giờ sau khi bản dùng thử kết thúc.",
+        "nothingDeleted": "Không có gì bị xóa: các coworker và mọi thứ họ biết được lưu đến {keptUntil}, và khi đăng ký, mọi thứ sẽ trở về đúng như bạn để lại.",
+        "button": "Kích hoạt gói đăng ký của tôi",
+        "card": {
+            "heading": "Gói của bạn bắt đầu vào ngày mai",
+            "chargeWithAmount": "Bản dùng thử của <strong>{workspace}</strong> kết thúc vào <strong>{when}</strong>. Khi đó gói của bạn bắt đầu: <strong>{amount}</strong> sẽ được trừ vào thẻ đã lưu, rồi hằng tháng.",
+            "charge": "Bản dùng thử của <strong>{workspace}</strong> kết thúc vào <strong>{when}</strong>. Khi đó gói của bạn bắt đầu và thẻ đã lưu sẽ bị trừ tiền, rồi hằng tháng.",
+            "promise": "Như đã hứa, đây là lời nhắc trước một ngày. Bạn không cần làm gì để các coworker tiếp tục chạy.",
+            "button": "Quản lý gói đăng ký",
+            "footnote": "Không muốn tiếp tục? Hãy hủy trước {when} trong Thanh toán, ở menu workspace, và bạn sẽ không bị trừ tiền."
+        }
+    },
+    "trialFinalNotice": {
+        "previewNoCard": "Hãy thêm thẻ trước {date} để các coworker {brand} tiếp tục chạy",
+        "heading": "Bản dùng thử của bạn kết thúc sau 2 giờ",
+        "noCard": "Bản dùng thử của <strong>{workspace}</strong> kết thúc lúc <strong>{date}</strong>, và chưa có thẻ nào được lưu.",
+        "noCardPause": "Nếu không có gói, các coworker của bạn sẽ dừng khi bản dùng thử kết thúc và workspace sẽ <strong>bị tạm dừng lúc {pausedAt}</strong>. Không có gì bị xóa: các coworker và mọi thứ họ biết được lưu đến {keptUntil}, và khi đăng ký, mọi thứ sẽ trở về đúng như bạn để lại.",
+        "buttonNoCard": "Bắt đầu gói của tôi"
+    },
+    "trialStarted": {
+        "preview": "Bản dùng thử {brand} {trialDays} ngày của bạn đã được kích hoạt",
+        "heading": "Bản dùng thử của bạn đã được kích hoạt",
+        "body": "<strong>{workspace}</strong> đang dùng thử miễn phí {trialDays} ngày. Các coworker của bạn chạy, lịch của bạn kích hoạt đúng giờ, và hôm nay bạn không bị trừ khoản nào.",
+        "included": "{coworkers, plural, other {# coworker}} và {credits, plural, other {# credit}}",
+        "perMonth": "{price}/tháng",
+        "button": "Mở workspace",
+        "footnoteCard": "Gói của bạn tự bắt đầu vào {date}: {price} sẽ được trừ vào thẻ bạn đã thêm, rồi hằng tháng. Chúng tôi gửi email cho bạn trước lần trừ tiền đầu tiên một ngày, và bạn hủy chỉ với một cú nhấp trong Thanh toán, ở menu workspace.",
+        "footnoteNoCard": "Dùng thử không cần thẻ. Để tiếp tục sau {date}, hãy thêm thẻ trong Thanh toán, ở menu workspace, và gói của bạn bắt đầu với {price}/tháng. Nếu không, các coworker sẽ dừng và bạn không bị trừ tiền."
+    },
+    "organizationCreditOut": {
+        "preview": "Một trong các workspace của bạn đã hết credit",
+        "heading": "Một workspace đã hết credit",
+        "bodyNamed": "<strong>{workspaceName}</strong> đã dùng hết credit bạn cấp. Các lượt chạy theo lịch và theo kích hoạt bị tạm dừng cho đến khi bạn thêm credit.",
+        "bodyUnnamed": "Một trong các workspace của bạn đã dùng hết credit bạn cấp. Các lượt chạy theo lịch và theo kích hoạt bị tạm dừng cho đến khi bạn thêm credit.",
+        "members": "Các thành viên sẽ thấy workspace đã hết credit và được đề nghị liên hệ với bạn.",
+        "button": "Thêm credit"
+    },
+    "organizationBilling": {
+        "welcome": {
+            "heading": "Chào mừng đến với {brand}, {organization}",
+            "body": "Tổ chức của bạn đã sẵn sàng, với chỗ cho {count, plural, other {# workspace khách hàng}}. Hãy thêm logo và màu của bạn, kết nối tên miền, mời nhóm của bạn, rồi mở khách hàng đầu tiên.",
+            "button": "Mở bảng điều khiển của bạn"
+        },
+        "paymentFailed": {
+            "heading": "Thanh toán của bạn bị từ chối",
+            "bodyWithAmount": "Chúng tôi không thể trừ {amount} cho {organization}. Chúng tôi sẽ thử lại trong vài ngày tới: hãy thanh toán hóa đơn hoặc đổi thẻ để các workspace khách hàng tiếp tục chạy.",
+            "body": "Chúng tôi không thể trừ tiền gói đăng ký của {organization}. Chúng tôi sẽ thử lại trong vài ngày tới: hãy thanh toán hóa đơn hoặc đổi thẻ để các workspace khách hàng tiếp tục chạy.",
+            "button": "Thanh toán hóa đơn"
+        },
+        "suspended": {
+            "heading": "{organization} đã bị tạm ngưng",
+            "body": "Gói đăng ký của bạn đã kết thúc, nên các workspace khách hàng đã dừng và máy của chúng đã được lưu trữ. Hãy đăng ký lại trước {date} để lấy lại mọi thứ. Sau ngày đó, tổ chức, các workspace và bản lưu trữ của chúng sẽ bị xóa.",
+            "button": "Đăng ký lại"
+        },
+        "deletion": {
+            "heading": "{organization} sẽ bị xóa vào {date}",
+            "body": "Gói đăng ký của bạn đã kết thúc và các workspace khách hàng đã được lưu trữ. Vào {date}, tổ chức, các workspace và bản lưu trữ của chúng sẽ bị xóa vĩnh viễn. Hãy đăng ký lại trước đó để giữ chúng.",
+            "button": "Đăng ký lại"
+        },
+        "appsPack": {
+            "heading": "Ứng dụng của bạn sắp có mặt, {organization}",
+            "body": "{organization} giờ đã có ứng dụng riêng mang thương hiệu của mình. Hướng dẫn liệt kê các tài khoản cần mở và người cần mời; chúng tôi sẽ xây dựng, thử nghiệm và xuất bản ứng dụng khi phần việc của bạn hoàn tất. Theo dõi tiến độ từng bước trong tab Ứng dụng của console.",
+            "button": "Mở hướng dẫn"
+        },
+        "trialStarted": {
+            "heading": "Bản dùng thử miễn phí của bạn đã bắt đầu, {organization}",
+            "body": "{organization} mở trong {days} ngày với một workspace khách hàng, miễn phí. Vào {date}, thẻ của bạn bị tính {amount} mỗi tháng cho {count, plural, other {# workspace khách hàng}}, chưa gồm thuế, rồi hằng tháng cho đến khi bạn hủy. Để dừng trước đó, hãy hủy từ Thanh toán trong bảng điều khiển: sẽ không bị tính phí.",
+            "button": "Mở bảng điều khiển của bạn"
+        },
+        "trialEnding": {
+            "heading": "Bản dùng thử miễn phí của bạn kết thúc vào ngày mai",
+            "body": "Vào {date}, thẻ của bạn bị tính {amount} cho {count, plural, other {# workspace khách hàng}} của {organization}, chưa gồm thuế, rồi hằng tháng cho đến khi bạn hủy. Để dừng, hãy hủy từ Thanh toán trong bảng điều khiển trước thời điểm đó.",
+            "button": "Quản lý thanh toán"
+        }
+    },
+    "machineDisk": {
+        "heading": "Ổ đĩa của máy bạn đã đầy {percent}",
+        "usage": "Đã dùng {used} trên {total} GB. Khi đầy, các coworker của bạn không thể lưu công việc nữa.",
+        "free": "Để giải phóng dung lượng, hãy nhờ một coworker xóa các tệp cũ mà nó không còn cần.",
+        "grow": "Hoặc cho nó thêm chỗ, tệp của bạn vẫn được giữ nguyên:",
+        "storageOption": "Thêm {gb} GB lưu trữ với {price} một tháng",
+        "machineOption": "{size, select, medium {Máy cỡ Vừa} large {Máy cỡ Lớn} other {Máy lớn hơn}} với thêm {price} một tháng",
+        "openBilling": "Xem các lựa chọn"
+    },
+    "runAlert": {
+        "body": "Bạn đã đặt cảnh báo này trong Thông báo, Cảnh báo. Hãy đổi hoặc tắt ở đó.",
+        "openRuns": "Xem các lượt chạy",
+        "openRequests": "Xem những gì đang chờ"
+    },
+    "workspacePaused": {
+        "preview": "Workspace của bạn đã tạm dừng, mọi thứ được giữ lại đến {keptUntil}",
+        "heading": "Workspace của bạn đã tạm dừng",
+        "body": "Khoản thanh toán cho <strong>{workspace}</strong> chưa thành công nên các coworker của workspace đã tạm dừng. Không có gì bị xóa: các coworker và mọi thứ họ biết được giữ lại đến <strong>{keptUntil}</strong>. Thêm một thẻ khác và mọi thứ trở lại chỉ với một cú nhấp, y như bạn đã để lại.",
+        "button": "Dùng thẻ khác",
+        "footnote": "Chưa phải lúc? Sẽ không bị tính thêm phí khi đang tạm dừng."
+    },
+    "connectAi": {
+        "preview": "Các coworker chạy trên AI của chính bạn, không lo hết credit",
+        "heading": "Kết nối gói đăng ký AI của bạn (Claude, ChatGPT...)",
+        "body": "Nếu chưa kết nối AI riêng, <strong>{agentName}</strong> và các coworker khác sẽ dùng credit {brand} của bạn và dừng khi hết.",
+        "how": "Kết nối gói Claude, ChatGPT hoặc Grok của bạn, hoặc một API key: chỉ mất 2 phút và không bị tính phí.",
+        "button": "Kết nối AI của tôi",
+        "dayOnUs": "Kết nối AI của bạn sẽ được tặng thêm một ngày dùng thử miễn phí."
+    },
+    "founderNote": {
+        "subject": "Một câu hỏi nhanh",
+        "greetingNamed": "Chào {firstName},",
+        "greeting": "Chào bạn,",
+        "intro": "Mình là Théo, đồng sáng lập {brand}. Cảm ơn bạn đã bắt đầu dùng thử.",
+        "question": "Chỉ một câu hỏi thôi: bạn muốn {brand} làm gì cho bạn?",
+        "templates": "Nếu bạn chưa có ý tưởng, hãy bấm \"Templates\" trong ứng dụng (cột bên trái, hoặc nút Template trên board của bạn). Bạn sẽ thấy các coworker làm sẵn, cài đặt là dùng được ngay.",
+        "video": "Và để xem cách tạo coworker đầu tiên trong 5 phút: {url}",
+        "reply": "Bạn chỉ cần trả lời email này, mình đọc hết.",
+        "signature": "Théo",
+        "unsubscribe": "Hủy nhận các email này: {url}"
+    },
+    "connectTool": {
+        "preview": "Coworker của bạn làm việc trong chính các công cụ của bạn, kể cả khi máy tính tắt",
+        "headingNamed": "Kết nối {tool} với workspace của bạn",
+        "heading": "Kết nối một công cụ làm việc với {agentName}",
+        "bodyNamed": "Khi {tool} đã được kết nối, <strong>{agentName}</strong> sẽ làm việc trong đó thay bạn: phân loại, trả lời và theo dõi, kể cả khi máy tính tắt.",
+        "body": "Kết nối LinkedIn hoặc WhatsApp để <strong>{agentName}</strong> có thể tìm khách hàng hoặc trả lời tin nhắn thay bạn, kể cả khi máy tính tắt.",
+        "button": "Kết nối công cụ",
+        "video": "<video>Xem cách tạo coworker chuyên tiếp cận khách hàng</video>.",
+        "dayOnUs": "Kết nối một công cụ sẽ cộng thêm 1 ngày vào bản dùng thử miễn phí của bạn."
+    },
+    "moreTime": {
+        "preview": "Thêm {count} ngày dùng thử, chỉ một cú nhấp",
+        "heading": "Cần thêm thời gian?",
+        "body": "Mấy ngày qua bạn quay lại khá thường xuyên, và <strong>{agentName}</strong> vẫn còn nhiều thứ để cho bạn xem. Nhận thêm {count, plural, other {# ngày}} dùng thử, miễn phí.",
+        "button": "{count, plural, other {Thêm # ngày vào bản dùng thử của tôi}}",
+        "footnote": "Thẻ của bạn chỉ bị trừ tiền khi bản dùng thử kết thúc. Trước đó bạn vẫn có thể hủy chỉ với một cú nhấp."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "Các coworker của bạn chỉ còn cách một bước",
+            "heading": "Bản dùng thử {brand} {days} ngày đang chờ bạn",
+            "body": "Câu trả lời của bạn đã được lưu và workspace đã sẵn sàng: hãy bắt đầu bản dùng thử {days} ngày và Chief of Staff sẽ cùng bạn tạo những coworker đầu tiên.",
+            "button": "Bắt đầu dùng thử miễn phí",
+            "footnote": "Chúng tôi sẽ gửi email cho bạn trước ngày trừ tiền đầu tiên một ngày, và bạn hủy chỉ với một cú nhấp trong Thanh toán."
+        },
+        "cardless": {
+            "preview": "{days} ngày để thử, không cần thẻ",
+            "heading": "Dùng thử {brand} {days} ngày, không cần thẻ",
+            "body": "Bắt đầu ngay bản dùng thử {days} ngày, không cần thẻ: Chief of Staff sẽ cùng bạn tạo những coworker đầu tiên, và sẽ không bị trừ khoản nào.",
+            "button": "Bắt đầu dùng thử không cần thẻ",
+            "footnote": "Liên kết có hiệu lực 7 ngày, chỉ dành cho workspace của bạn. Khi bản dùng thử kết thúc, hãy thêm thẻ để các coworker của bạn tiếp tục chạy."
+        }
+    },
+    "pauseResuming": {
+        "preview": "Workspace {brand} của bạn quay lại vào {date}",
+        "heading": "Workspace của bạn quay lại sau {daysLeft, plural, =1 {một ngày} other {# ngày}}",
+        "body": "Thời gian tạm dừng của <strong>{workspace}</strong> kết thúc vào <strong>{date}</strong>. Các coworker của bạn quay lại ngày đó cùng bộ nhớ và tệp của họ, và gói của bạn được tính phí trở lại từ đó.",
+        "button": "Xem lại gói của tôi",
+        "footnote": "Chưa sẵn sàng quay lại? Hãy hủy trước {date} trong mục Thanh toán, ở menu workspace của bạn, và thẻ của bạn sẽ không bị tính phí nữa."
+    },
+    "switchToYearly": {
+        "preview": "Cùng một gói, rẻ hơn {percent}%, tính phí một lần mỗi năm",
+        "heading": "Tiết kiệm {percent}% với gói năm",
+        "headingNamed": "{firstName}, tiết kiệm {percent}% với gói năm",
+        "body": "Bạn đã dùng {brand} trong <strong>{days, plural, other {# ngày}}</strong> của 30 ngày qua. Tính phí một lần mỗi năm, cùng một gói rẻ hơn <strong>{percent}%</strong> so với trả theo tháng.",
+        "button": "Chuyển sang gói năm",
+        "footnote": "Năm bắt đầu từ ngày bạn chuyển, và phần chưa dùng của tháng này được tính vào số dư."
+    },
+    "referral": {
+        "rule": "Bạn của bạn nhận một tháng miễn phí, và bạn nhận một tháng miễn phí cho mỗi người bạn đăng ký, tối đa {cap}."
+    },
+    "referralInvite": {
+        "preview": "Liên kết để tặng bạn bè một tháng",
+        "heading": "Tặng bạn bè một tháng {brand}",
+        "headingNamed": "{firstName}, tặng bạn bè một tháng {brand}",
+        "body": "Có ai bạn biết cũng cần coworker không? Hãy gửi liên kết của bạn cho họ.",
+        "button": "Xem lượt giới thiệu của bạn",
+        "footnote": "Chỉ tài khoản mới mới dùng được liên kết của bạn. Số tháng được trừ vào các hóa đơn tiếp theo."
+    },
+    "usageReview": {
+        "preview": "Đã {months} tháng, đây là những gì các coworker của bạn đã làm",
+        "heading": "{months} tháng với {brand}",
+        "headingNamed": "{firstName}, {months} tháng với {brand}",
+        "body": "Đây là những gì các coworker đã làm cho bạn.",
+        "coworkers": "{count, plural, other {# coworker}}",
+        "runs": "{count, plural, other {# lượt chạy thành công}}",
+        "highlight": {
+            "storage": "Ổ đĩa của máy bạn đã đầy {percent}%. Thêm {gb} GB có giá {price} mỗi {period, select, year {năm} other {tháng}}, và mọi tệp vẫn ở nguyên chỗ.",
+            "linkedin": "Cấp cho một coworker một tài khoản LinkedIn để tìm khách hàng tiềm năng, với tin nhắn, lời mời và tìm hồ sơ, giá {price} mỗi {period, select, year {năm} other {tháng}}.",
+            "whatsapp": "Cấp cho một coworker một số WhatsApp để trả lời, với văn bản, tệp và tin nhắn thoại, giá {price} mỗi {period, select, year {năm} other {tháng}}."
+        },
+        "button": {
+            "storage": "Thêm dung lượng lưu trữ",
+            "linkedin": "Thêm LinkedIn Pro",
+            "whatsapp": "Thêm WhatsApp Pro",
+            "open": "Mở {brand}"
+        },
+        "referralIntro": "Bạn có biết ai cần coworker không?"
+    },
+    "usageDrop": {
+        "preview": "Các coworker của bạn đã làm gì trong tháng này, và thêm một coworker để thử",
+        "heading": "Thêm một coworker để thử",
+        "headingNamed": "{firstName}, thêm một coworker để thử",
+        "headingRuns": "{count, plural, other {# lượt chạy cho bạn trong tháng này}}",
+        "runs": "Trong 30 ngày qua, các coworker của bạn đã hoàn thành <strong>{count, plural, other {# lượt chạy}}</strong> trong lúc bạn bận việc khác.",
+        "idea": "Một ý tưởng cho coworker tiếp theo: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "Thiết lập trong ứng dụng",
+            "open": "Mở {brand}"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "White label: mỗi khách hàng một workspace, dưới thương hiệu của bạn",
+            "heading": "Coworker của bạn, cho khách hàng của bạn, dưới thương hiệu của bạn",
+            "headingNamed": "{firstName}, coworker của bạn cho khách hàng của bạn, dưới thương hiệu của bạn",
+            "body": "Với white label, mỗi khách hàng của bạn có một workspace riêng cùng các coworker, dưới tên và logo của bạn. Bắt đầu từ 5 workspace khách hàng, có dùng thử miễn phí.",
+            "video": "<video>Xem: agent AI white label dưới thương hiệu của chính bạn</video>"
+        },
+        "cancelled": {
+            "preview": "Nếu bạn từng tạo coworker cho khách hàng",
+            "heading": "Trước khi bạn đi: {brand} dưới thương hiệu của chính bạn",
+            "headingNamed": "{firstName}, trước khi bạn đi: {brand} dưới thương hiệu của chính bạn",
+            "body": "Nếu bạn đã bán AI cho khách hàng, white label cho mỗi người một workspace riêng, dưới tên và logo của bạn. Bắt đầu từ 5 workspace khách hàng, có dùng thử miễn phí.",
+            "video": "<video>Xem: agent AI white label dưới thương hiệu của chính bạn</video>"
+        },
+        "button": "Xem {brand} White Label",
+        "footnote": "Muốn trao đổi trước? <call>Đặt một cuộc gọi</call>, không bắt buộc."
+    },
+    "trustpilotInvite": {
+        "preview": "Hai phút trên Trustpilot, dù bạn nghĩ gì",
+        "heading": "{brand} dùng có ổn với bạn không?",
+        "headingNamed": "{firstName}, {brand} dùng có ổn với bạn không?",
+        "body": "Dù bạn nghĩ gì, một đánh giá trên Trustpilot cho các nhóm sau biết điều cần mong đợi, và cho chúng tôi biết cần sửa gì. Chỉ mất hai phút.",
+        "button": "Viết đánh giá",
+        "footnote": "Chỉ mất hai phút, và chúng tôi đọc mọi đánh giá."
+    },
+    "moreTimeLight": {
+        "preview": "Thêm {count} ngày dùng thử miễn phí dành cho bạn",
+        "heading": "Thêm {count} ngày dùng thử miễn phí dành cho bạn",
+        "body": "Chúng tôi thấy bạn vẫn chưa khám phá hết tiềm năng của {brand}. Vì vậy, chúng tôi tặng bạn thêm {count} ngày miễn phí để bạn dùng thử {brand} thêm một chút.",
+        "button": "{count, plural, other {Thêm # ngày nữa vào bản dùng thử của tôi}}"
+    }
+}

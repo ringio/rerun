@@ -7,10 +7,18 @@ const IMMUTABLE_CACHE_CONTROL = '31536000'
 
 const DEFAULT_MAX_SIZE = 1600
 
+export type ImageFile = { bytes: Uint8Array; type: string }
+
+export async function imageFileOf(file: File): Promise<ImageFile> {
+    return { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }
+}
+
 export type PublicImageOptions = {
     maxSize?: number
     // Downscaling from a much larger source softens the edges; a light pass gets the bite back.
     sharpen?: boolean
+    // Cut to its centred square of `maxSize`, for a picture drawn in a circle or a tile.
+    crop?: 'square'
 }
 
 // Shared image ingest for every admin surface that accepts an upload: normalise the
@@ -21,14 +29,14 @@ export async function uploadPublicImage(
     bytes: ArrayBuffer | Uint8Array,
     bucket: string,
     folder: string,
-    { maxSize = DEFAULT_MAX_SIZE, sharpen = false }: PublicImageOptions = {},
+    { maxSize = DEFAULT_MAX_SIZE, sharpen = false, crop }: PublicImageOptions = {},
 ): Promise<string> {
     await supabase.storage.createBucket(bucket, { public: true }).catch(() => {})
 
     const { default: sharp } = await import('sharp')
     const pipeline = sharp(Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)))
         .rotate()
-        .resize(maxSize, maxSize, { fit: 'inside', withoutEnlargement: true })
+        .resize(maxSize, maxSize, crop === 'square' ? { fit: 'cover', position: 'centre' } : { fit: 'inside', withoutEnlargement: true })
     const webp = await (sharpen ? pipeline.sharpen({ sigma: 0.6 }) : pipeline).webp({ quality: 82, effort: 6 }).toBuffer()
 
     const path = `${folder}/${randomUuid()}.webp`

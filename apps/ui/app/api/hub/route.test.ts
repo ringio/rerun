@@ -2,8 +2,10 @@ import { FOREMAN_AGENT_ID, FOREMAN_HUB_TOKEN_HEADER } from '@rerun/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { readRerunCredit } from '@/app/api/_services/ai-status-hub.service'
+import { dispatchBoardHubTool } from '@/app/api/_services/board-hub.service'
+import { dispatchCreateAgentHubTool } from '@/app/api/_services/create-agent-hub.service'
 import { dispatchAccountTool } from '@/app/api/_services/mcp-account.service'
-import { dispatchHubTool } from '@/app/api/_services/services.service'
+import { dispatchHubTool } from '@/app/api/_services/hub-dispatch.service'
 import { dispatchTeamHubTool } from '@/app/api/_services/team-hub.service'
 import { authenticateEngineToken } from '@/app/api/_services/workspace-engine.service'
 import { mintForemanHubToken } from '@/lib/foreman/hub-token'
@@ -13,10 +15,12 @@ import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { POST } from './route'
 
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: vi.fn() }))
-vi.mock('@/app/api/_services/services.service', () => ({ dispatchHubTool: vi.fn() }))
+vi.mock('@/app/api/_services/hub-dispatch.service', () => ({ dispatchHubTool: vi.fn() }))
 vi.mock('@/app/api/_services/team-hub.service', async () => ({ dispatchTeamHubTool: vi.fn(), isTeamHubTool: (name: string) => name.startsWith('team_') }))
 vi.mock('@/app/api/_services/ai-status-hub.service', () => ({ readRerunCredit: vi.fn(), isAiStatusHubTool: (name: string) => name === 'rerun_credit' }))
 vi.mock('@/app/api/_services/mcp-account.service', () => ({ dispatchAccountTool: vi.fn() }))
+vi.mock('@/app/api/_services/create-agent-hub.service', () => ({ dispatchCreateAgentHubTool: vi.fn(), isCreateAgentHubTool: (name: string) => name === 'create_agent' || name === 'list_spaces' }))
+vi.mock('@/app/api/_services/board-hub.service', () => ({ dispatchBoardHubTool: vi.fn(), isBoardHubTool: (name: string) => name.startsWith('board_') }))
 vi.mock('@/app/api/_auth/ownership', () => ({ workspaceFounderUserId: vi.fn().mockResolvedValue('founder') }))
 vi.mock('@/lib/foreman/onboarding-tools', () => ({ dispatchWorkspaceOnboardingTool: vi.fn() }))
 vi.mock('@/lib/foreman/search-docs', () => ({ searchDocs: vi.fn() }))
@@ -24,6 +28,7 @@ vi.mock('@/lib/foreman/box-tools', () => ({ dispatchBoxTool: vi.fn() }))
 vi.mock('@/lib/foreman/inbox-tools', () => ({ dispatchInboxTool: vi.fn() }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn().mockReturnValue({}) }))
 vi.mock('@/supabase/supabase-helpers', () => ({ selectMaybeSingle: vi.fn() }))
+vi.mock('@/lib/brand/workspace', async () => ({ workspaceBrand: vi.fn(async () => (await import('@rerun/contracts')).RERUN_BRAND) }))
 
 const WORKSPACE_ID = 7
 
@@ -42,7 +47,7 @@ describe('POST /api/hub', () => {
         vi.stubEnv('FOREMAN_HUB_TOKEN_REQUIRED', '0')
         vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         vi.spyOn(console, 'error').mockImplementation(() => undefined)
-        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === 'engine-key' ? { workspaceId: WORKSPACE_ID, isSandbox: false } : null))
+        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === 'engine-key' ? { workspaceId: WORKSPACE_ID } : null))
         vi.mocked(dispatchAccountTool).mockResolvedValue({ agents: [] })
         vi.mocked(dispatchHubTool).mockResolvedValue({ ok: true } as never)
     })
@@ -65,6 +70,18 @@ describe('POST /api/hub', () => {
 
         expect(response.status).toBe(401)
         expect(dispatchAccountTool).not.toHaveBeenCalled()
+    })
+
+    // A loop in a coworker's run: held back before it loads the hub, and told to wait.
+    it('holds back a coworker past its calls of the minute, and leaves the others of its workspace alone', async () => {
+        vi.mocked(selectMaybeSingle).mockResolvedValue({ data: { id: 'agent-row' }, error: null } as never)
+        const call = (agent: string) => POST(hubRequest({ agent, body: { tool: 'service_search', args: {} } })).then(response => response.json())
+        for (let made = 0; made < 600; made += 1) await call('looping')
+        vi.mocked(dispatchHubTool).mockClear()
+
+        await expect(call('looping')).resolves.toEqual({ error: expect.stringContaining('Too many calls in a minute') })
+        expect(dispatchHubTool).not.toHaveBeenCalled()
+        await expect(call('quiet')).resolves.toEqual({ ok: true })
     })
 
     it('asks for the calling agent before running anything', async () => {
@@ -106,6 +123,44 @@ describe('POST /api/hub', () => {
         expect(dispatchTeamHubTool).toHaveBeenCalledWith('agent-1', WORKSPACE_ID, 'team_status', {}, { kind: 'workspace', workspaceId: WORKSPACE_ID })
         expect(dispatchHubTool).not.toHaveBeenCalled()
         expect(dispatchAccountTool).not.toHaveBeenCalled()
+    })
+
+    it('routes a coworker creating a coworker to the dispatch that checks its switch', async () => {
+        vi.mocked(selectMaybeSingle).mockResolvedValue({ data: { id: 'agent-1' }, error: null })
+        vi.mocked(dispatchCreateAgentHubTool).mockResolvedValue({ agentId: 'new-1' })
+        const args = { name: 'Analyst', spaceId: 'box-2' }
+
+        const response = await POST(hubRequest({ agent: 'engine-agent', body: { tool: 'create_agent', args } }))
+
+        expect(await response.json()).toEqual({ agentId: 'new-1' })
+        expect(dispatchCreateAgentHubTool).toHaveBeenCalledWith('agent-1', WORKSPACE_ID, 'create_agent', args)
+        expect(dispatchHubTool).not.toHaveBeenCalled()
+        expect(dispatchAccountTool).not.toHaveBeenCalled()
+    })
+
+    it('keeps the foreman creating coworkers on its own belt', async () => {
+        const response = await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: mintForemanHubToken(WORKSPACE_ID), body: { tool: 'create_agent', args: { name: 'Analyst' } } }))
+
+        expect(response.status).toBe(200)
+        expect(dispatchCreateAgentHubTool).not.toHaveBeenCalled()
+    })
+
+    it('lets a coworker move only itself on the board', async () => {
+        vi.mocked(selectMaybeSingle).mockResolvedValue({ data: { id: 'agent-1' }, error: null })
+        vi.mocked(dispatchBoardHubTool).mockResolvedValue({ box: 'Sales', position: { col: 2, row: 0 } })
+        const args = { col: 2, row: 0 }
+
+        const response = await POST(hubRequest({ agent: 'engine-agent', body: { tool: 'board_move', args } }))
+
+        expect(await response.json()).toEqual({ box: 'Sales', position: { col: 2, row: 0 } })
+        expect(dispatchBoardHubTool).toHaveBeenCalledWith('agent-1', WORKSPACE_ID, 'board_move', args)
+        expect(dispatchHubTool).not.toHaveBeenCalled()
+    })
+
+    it('never hands the board tools to the foreman, which has no cell', async () => {
+        await POST(hubRequest({ agent: FOREMAN_AGENT_ID, foremanToken: mintForemanHubToken(WORKSPACE_ID), body: { tool: 'board_move', args: { box: 'Sales' } } }))
+
+        expect(dispatchBoardHubTool).not.toHaveBeenCalled()
     })
 
     it('answers a coworker asking for the Rerun credit of the workspace its engine key names', async () => {

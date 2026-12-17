@@ -53,6 +53,9 @@
     },
     "file": {
         "open": "打开 {name}",
+        "play": "播放 {name}",
+        "pause": "暂停 {name}",
+        "seek": "在 {name} 中跳转",
         "title": "{count, plural, =0 {文件} other {# 个文件}}",
         "size": {
             "b": "{value} B",
@@ -76,7 +79,12 @@
         "count": "{count, plural, other {# 个来源}}"
     },
     "table": {
-        "partial": "{shown} / {total}"
+        "partial": "{shown} / {total}",
+        "open": "打开表格",
+        "openTable": "打开 {table} 表",
+        "rowsAndColumns": "{rows, plural, other {# 行}} · {columns, plural, other {# 列}}",
+        "boxDatabase": "Box 数据库",
+        "empty": "该表暂无数据。"
     },
     "published": {
         "asksPublic": "{coworker} 希望任何拥有链接的人都能打开它",
@@ -97,6 +105,15 @@
             "workspace": "{workspace} 的成员",
             "password": "任何拥有密码的人",
             "invited": "仅限您邀请的人"
-        }
+        },
+        "reload": "重新加载"
+    },
+    "routineOffer": {
+        "title": "{name} 完成了第一项任务",
+        "text": "想让它每天早上自动再做一次吗？一键转为例行任务。",
+        "accept": "好的，每天早上",
+        "notNow": "暂不",
+        "created": "已创建例行任务：每天早上 8 点",
+        "failed": "无法创建例行任务。请稍后重试。"
     }
 }

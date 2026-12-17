@@ -1,0 +1,21 @@
+{
+    "price": {
+        "useForFree": "無料で使う"
+    },
+    "categories": {
+        "agencies": "代理店",
+        "ecommerce": "EC",
+        "saas": "SaaS",
+        "sales": "営業",
+        "recruiting": "採用",
+        "real-estate": "不動産",
+        "legal": "法務・コンプライアンス",
+        "creators": "クリエイター",
+        "productivity": "生産性",
+        "other": "その他"
+    },
+    "connectors": {
+        "none": "アプリ不要",
+        "label": "アプリ：{apps}"
+    }
+}

@@ -2,7 +2,9 @@ import { assertAgentAccess, signedInUserId, type Actor } from '@/app/api/_auth/a
 import { assertCanAdd, vaultContext } from '@/app/api/_services/vault.service'
 import { getBrand } from '@/lib/brand/server'
 import { getVaultItem } from '@/lib/engine/vault-client'
-import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, type OAuthContext, buildAuthorizeUrl, callbackUrl, createPkce, discoverAuthServer, encodeContext, isPreRegistered, resolveClient, withExtraScopes } from '@/lib/mcp-oauth'
+import { OAUTH_COOKIE_PATH, OAUTH_COOKIE_PREFIX, type ClientInfo, type OAuthContext, buildAuthorizeUrl, callbackUrl, discoverAuthServer, encodeContext, isPreRegistered, ownClientOf, resolveClient, withExtraScopes } from '@/lib/mcp-oauth'
+import { createPkce } from '@/lib/oauth/pkce'
+import { assertSignInOffered } from '@/lib/services/editions'
 import { requestHostReturn, startOnRerunHost } from '@/lib/oauth/host-sign-in'
 import { signInRefusal } from '@/lib/net/network-error'
 import { refusal } from '@/lib/i18n/action-error'
@@ -21,6 +23,7 @@ export async function POST(req: Request) {
         let vault: OAuthContext['vault']
         let extraScopes: string[] | undefined
         let workspaceId: number | undefined
+        let ownClient: ClientInfo | undefined
         let starter: Actor
         if (body.vaultItemId) {
             // An entry signs in where it was compiled to: its own server and address, never the caller's.
@@ -30,6 +33,7 @@ export async function POST(req: Request) {
             if (!item.oauth || item.oauth.serverName !== serverName) return NextResponse.json(refusal('vaultEntryOtherServer'), { status: 400 })
             mcpUrl = item.oauth.url
             extraScopes = item.oauth.extraScopes
+            ownClient = ownClientOf(item.oauth)
             vault = { itemId: item.id, workspaceId: ctx.actor.workspaceId }
             starter = ctx.actor
         } else {
@@ -37,11 +41,13 @@ export async function POST(req: Request) {
             workspaceId = starter.workspaceId
         }
 
-        const from = isPreRegistered(mcpUrl) ? await requestHostReturn(req) : null
+        await assertSignInOffered(starter.workspaceId, { mcpUrl })
+        // The person's own app knows only the address it was added from: it never hops to Rerun's host.
+        const from = !ownClient && isPreRegistered(mcpUrl) ? await requestHostReturn(req) : null
         if (from) return startOnRerunHost(from, { agentId: vault ? '' : agentId, workspaceId: starter.workspaceId, userId: signedInUserId(starter) }, { flow: 'mcp', serverName, mcpUrl, ...(vault ? { vaultItem: vault.itemId } : {}), ...(extraScopes?.length ? { extraScopes } : {}) })
 
         const discovered = withExtraScopes(await discoverAuthServer(mcpUrl), extraScopes)
-        const clientInfo = await resolveClient(discovered, mcpUrl, req, (await getBrand()).name)
+        const clientInfo = await resolveClient(discovered, mcpUrl, req, (await getBrand()).name, ownClient)
 
         if (!clientInfo?.clientId) return NextResponse.json(refusal('noOAuthClient'), { status: 400 })
         const metadata = withExtraScopes({ ...discovered, ...clientInfo.signIn }, extraScopes)
@@ -56,6 +62,8 @@ export async function POST(req: Request) {
             tokenEndpoint: metadata.tokenEndpoint,
             clientId: clientInfo.clientId,
             clientSecret: clientInfo.clientSecret,
+            ...(clientInfo.tokenAuthMethod ? { tokenAuthMethod: clientInfo.tokenAuthMethod } : {}),
+            ...(ownClient ? { ownClient: true as const } : {}),
             redirectUri: callbackUrl(req),
             ...(workspaceId !== undefined ? { workspaceId } : {}),
             ...(vault ? { vault } : {}),

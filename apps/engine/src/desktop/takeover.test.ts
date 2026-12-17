@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { vi } from 'vitest'
 
 process.env.RERUN_API_KEY = ''
+process.env.RERUN_PORT = '3000'
 
 // Hosts in these tests are made up: they resolve to a public address, except the ones named private.
 vi.mock('node:dns/promises', () => ({
@@ -11,7 +12,9 @@ vi.mock('node:dns/promises', () => ({
 type FakeContext = EventEmitter & { pages: () => Array<{ url: () => string; goto: (url: string) => Promise<void> }>; newPage: () => Promise<unknown>; close: () => Promise<void>; closed: boolean }
 
 const state = vi.hoisted(() => ({
-    launches: [] as Array<{ dir: string; display: string | null; extra: Record<string, unknown> }>,
+    launches: [] as Array<{ dir: string; display: string | null; extra: Record<string, unknown>; guards: Record<string, unknown>; region: unknown }>,
+    allowedSites: {} as Record<string, string[]>,
+    regions: {} as Record<string, { language: string | null; timezone: string | null }>,
     contexts: [] as unknown[],
     url: 'about:blank',
     launchError: null as Error | null,
@@ -25,8 +28,8 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('../tools/builtin/browser.js', () => ({
-    launchContext: async (dir: string, display: string | null, extra: Record<string, unknown>) => {
-        state.launches.push({ dir, display, extra })
+    launchContext: async (dir: string, display: string | null, extra: Record<string, unknown>, guards: Record<string, unknown>, region: unknown) => {
+        state.launches.push({ dir, display, extra, guards, region })
         state.beforeLaunch?.()
         if (state.launchError) throw state.launchError
         const page = {
@@ -43,6 +46,7 @@ vi.mock('../tools/builtin/browser.js', () => ({
         state.contexts.push(context)
         return context
     },
+    browserRegionOf: (config: { language: string | null; timezone: string | null }) => ({ regionOf: config }),
     dropProfileCaches: async (id: string) => {
         state.cachesDropped.push(id)
     },
@@ -63,6 +67,7 @@ vi.mock('./session.js', () => ({
     },
 }))
 vi.mock('../lib/logger.js', () => ({ logger: { info() {}, warn() {} } }))
+vi.mock('../agents/loader.js', () => ({ readAgentConfig: async (agentId: string) => ({ browserAllowedSites: state.allowedSites[agentId] ?? [], ...(state.regions[agentId] ?? { language: null, timezone: null }) }) }))
 
 const { afterEach, beforeEach, describe, expect, it } = await import('vitest')
 const { withKeyedLock } = await import('../lib/lock.js')
@@ -82,6 +87,8 @@ beforeEach(() => {
     state.viewers = 0
     state.onGoto = null
     state.beforeLaunch = null
+    state.allowedSites = {}
+    state.regions = {}
 })
 
 afterEach(async () => {
@@ -103,6 +110,28 @@ describe('takeover', () => {
         expect(state.url).toBe(url)
     })
 
+    it('holds the window on its screen to the sites of the coworker, read when it opens (RER-784)', async () => {
+        state.allowedSites = { a1: ['yorby.ai'] }
+        await startTakeover('a1', 'https://yorby.ai/')
+        expect(state.launches[0]!.guards).toEqual({ agentId: 'a1', allowedSites: ['yorby.ai'] })
+        await finishTakeover('a1')
+        state.allowedSites = {}
+        await startTakeover('a1')
+        expect(state.launches[1]!.guards).toEqual({ agentId: 'a1', allowedSites: [] })
+    })
+
+    // The person signs in on the page the coworker read, in the same language (RER-1008).
+    it('opens the window in the language and time zone of the coworker, read when it opens', async () => {
+        state.regions = { a1: { language: 'fr', timezone: 'Europe/Paris' } }
+        await startTakeover('a1', 'https://www.linkedin.com/login')
+        expect(state.launches[0]!.region).toEqual({ regionOf: expect.objectContaining({ language: 'fr', timezone: 'Europe/Paris' }) })
+    })
+
+    it('leaves the window blank rather than on the engine itself (RER-782)', async () => {
+        await startTakeover('a1', 'http://127.0.0.1:3000/')
+        expect(state.url).toBe('about:blank')
+    })
+
     it('does not open a tab on a private host in a window already open', async () => {
         await startTakeover('a1', 'https://site.example/login')
         await startTakeover('a1', 'http://10.0.0.5/admin')
@@ -116,6 +145,7 @@ describe('takeover', () => {
         expect(state.desktops).toEqual(['a1'])
         expect(state.launches[0]!.display).toBe(':42')
         expect(state.launches[0]!.extra).toMatchObject({ viewport: null })
+        expect(state.launches[0]!.guards).toEqual({ agentId: 'a1', allowedSites: [] })
         expect(activeTakeovers()).toEqual(['a1'])
         expect(state.holds).toBe(1)
 

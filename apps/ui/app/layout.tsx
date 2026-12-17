@@ -1,25 +1,31 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Inter, Noto_Sans_Arabic, Noto_Sans_Hebrew } from "next/font/google";
+import { Geist_Mono, Inter, Noto_Sans_Arabic, Noto_Sans_Hebrew } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import { site } from "@/lib/site";
+import { landingUrl, site } from "@/lib/site";
 import { brandIcons } from "@/lib/brand/icons";
 import { getBrand } from "@/lib/brand/server";
+import { getPageBrand } from "@/lib/brand/page";
 import { BrandProvider } from "@/components/brand/BrandProvider";
 import { BrandStyle } from "@/components/brand/BrandStyle";
+import { ThemeSheet } from "@/components/brand/ThemeSheet";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AffiliateTracking } from "@rerun/cloud/support";
+import { RERUN_CLOUD } from "@rerun/cloud/edition";
 import { AppChrome } from "@/components/layout/AppChrome";
 import { CookieConsent } from "@/components/layout/CookieConsent";
 import { DeployUpdateWatcher } from "@/components/deploy-update/DeployUpdateWatcher";
 import { DesktopShellBridge } from "@/components/desktop-shell/DesktopShellBridge";
+import { BrowserWindowsHost } from "@/components/browser/BrowserWindowsHost";
 import { DesktopBrowserHost } from "@/components/desktop-shell/browser/DesktopBrowserHost";
 import { OpenInDesktopPrompt } from "@/components/desktop-shell/OpenInDesktopPrompt";
 import { PageAttentionWatcher } from "@/components/layout/PageAttentionWatcher";
 import { ShellTitleBar } from "@/components/desktop-shell/ShellTitleBar";
 import { requestDesktopShell } from "@/lib/desktop-shell/server";
-import { DESKTOP_SHELL_ATTRIBUTE, isWhiteLabel, TRIAL_DAYS, WHITE_LABEL_ATTRIBUTE } from "@rerun/contracts";
+import { sessionReplays } from "@/lib/workspace/replays.server";
+import { requestSite } from "@/lib/brand/request-site";
+import { ANALYTICS_OFF_ATTRIBUTE, DESKTOP_SHELL_ATTRIBUTE, isWhiteLabel, SESSION_REPLAY_OFF_ATTRIBUTE, SESSION_REPLAY_WORKSPACE_ATTRIBUTE, TRIAL_DAYS } from "@rerun/contracts";
 import { DomMutationGuard } from "@rerun/ui/dom-guard";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { ThemeCookieBootstrap, ThemeProvider } from "@rerun/ui/theme";
@@ -31,6 +37,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { TimeZoneCookie } from "@/components/layout/TimeZoneCookie";
 import { UiLocaleProvider } from "@rerun/ui/locale";
 import { localeDirection } from "@rerun/i18n";
+import { pickMessageBranches, ROOT_MESSAGES } from "@/lib/i18n/route-messages";
 
 const inter = Inter({subsets:['latin'],variable:'--font-inter'});
 
@@ -39,20 +46,16 @@ const inter = Inter({subsets:['latin'],variable:'--font-inter'});
 const notoArabic = Noto_Sans_Arabic({ subsets: ["arabic"], variable: "--font-noto-arabic", preload: false });
 const notoHebrew = Noto_Sans_Hebrew({ subsets: ["hebrew"], variable: "--font-noto-hebrew", preload: false });
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [t, brand] = await Promise.all([getTranslations("layout.site"), getBrand()]);
+  const [t, brand] = await Promise.all([getTranslations("layout.site"), getPageBrand()]);
   const titleTemplate = `%s | ${brand.name}`;
-  const title = t("title");
+  // Rerun's tagline is its own: an organization's pages are titled with its name alone.
+  const title = isWhiteLabel(brand) ? brand.name : t("title");
   // The offer of Rerun: an organization's address says nothing of a trial it does not give.
   const description = isWhiteLabel(brand) ? undefined : t("description", { trialDays: TRIAL_DAYS });
   const ogImages = isWhiteLabel(brand) ? [] : [{ url: site.ogImage, ...site.ogImageSize, alt: title }];
@@ -109,18 +112,21 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [locale, messages, desktopShell, brand] = await Promise.all([getLocale(), getMessages(), requestDesktopShell(), getBrand()]);
+  const [locale, messages, desktopShell, brand, pageBrand, replays, site] = await Promise.all([getLocale(), getMessages(), requestDesktopShell(), getBrand(), getPageBrand(), sessionReplays(), requestSite()]);
   return (
     <html
       lang={locale}
       dir={localeDirection(locale)}
       suppressHydrationWarning
-      {...(isWhiteLabel(brand) ? { [WHITE_LABEL_ATTRIBUTE]: '' } : {})}
+      {...(site.kind === 'published' ? { [ANALYTICS_OFF_ATTRIBUTE]: '' } : {})}
+      {...(replays.on ? {} : { [SESSION_REPLAY_OFF_ATTRIBUTE]: '' })}
+      {...(replays.workspaceId === null ? {} : { [SESSION_REPLAY_WORKSPACE_ATTRIBUTE]: replays.workspaceId })}
       {...(desktopShell ? { [DESKTOP_SHELL_ATTRIBUTE]: desktopShell.platform } : {})}
-      className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable, notoArabic.variable, notoHebrew.variable)}
+      className={cn("h-full", "antialiased", geistMono.variable, "font-sans", inter.variable, notoArabic.variable, notoHebrew.variable)}
     >
       <head>
         <BrandStyle brand={brand} />
+        <ThemeSheet brand={brand} />
       </head>
       <body className="min-h-full flex flex-col">
         {desktopShell && <ShellTitleBar />}
@@ -134,7 +140,8 @@ export default async function RootLayout({
           }}
         />
         <BrandProvider brand={brand}>
-          <NextIntlClientProvider>
+          {/* The root's own chrome only: each segment sends what its pages read (RouteMessages). */}
+          <NextIntlClientProvider messages={pickMessageBranches(messages, ROOT_MESSAGES)}>
             <UiLocaleProvider locale={locale} messages={{ kit: messages.kit }}>
               <TimeZoneCookie />
               <ThemeProvider>
@@ -143,13 +150,17 @@ export default async function RootLayout({
                     {children}
                     <Toaster />
                     <AppChrome>
-                      <CookieConsent />
-                      {!isWhiteLabel(brand) && <AffiliateTracking />}
+                      <CookieConsent
+                        policyHref={isWhiteLabel(pageBrand) ? pageBrand.links.privacy : landingUrl("/cookies")}
+                        ads={!isWhiteLabel(pageBrand) && RERUN_CLOUD}
+                      />
+                      {!isWhiteLabel(pageBrand) && <AffiliateTracking />}
                       <DeployUpdateWatcher />
-                      <DesktopShellBridge />
+                      <DesktopShellBridge brandName={isWhiteLabel(pageBrand) ? pageBrand.name : null} />
                       <DesktopBrowserHost />
+                      <BrowserWindowsHost />
                       <PageAttentionWatcher />
-                      {!isWhiteLabel(brand) && <OpenInDesktopPrompt />}
+                      {!isWhiteLabel(pageBrand) && <OpenInDesktopPrompt />}
                       <RegisterSW />
                     </AppChrome>
                   </TooltipProvider>

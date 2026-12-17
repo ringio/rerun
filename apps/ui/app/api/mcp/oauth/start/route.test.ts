@@ -2,6 +2,7 @@ import { decodeContext } from '@/lib/mcp-oauth'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { getServerSession } from '@/supabase/session/getServerSession'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import type { NextResponse } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { POST } from './route'
@@ -9,13 +10,13 @@ import { getVaultItem } from '@/lib/engine/vault-client'
 
 const mocks = vi.hoisted(() => ({ lookup: vi.fn() }))
 vi.mock('node:dns/promises', () => ({ lookup: mocks.lookup }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => {
     const session = vi.fn()
     return { getServerSession: session, getSessionWorkspace: session }
 })
 
-vi.mock('@/app/api/_services/workspace-engine.service', () => ({ findWorkspaceEngine: vi.fn(async () => ({ instanceId: 'i', conn: { baseUrl: 'https://engine.test', apiKey: null }, managed: true })), NoEngineError: class NoEngineError extends Error {} }))
+vi.mock('@/app/api/_services/workspace-engine.service', async () => ({ findWorkspaceEngine: vi.fn(async () => ({ instanceId: 'i', conn: { baseUrl: 'https://engine.test', apiKey: null }, managed: true })), ...(await import('@/app/api/_services/no-engine-error')) }))
 vi.mock('@/lib/engine/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/engine/client')>()), supportsVault: vi.fn(async () => true) }))
 vi.mock('@/lib/engine/vault-client', () => ({ getVaultItem: vi.fn() }))
 
@@ -60,7 +61,7 @@ beforeEach(() => {
         if (table === 'spaces') return { data: { id: 'space-1', workspace_id: agentWorkspace, visibility: 'workspace' } }
         return undefined
     })
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     vi.mocked(getServerSession).mockImplementation(async () => ({ user: { id: 'user-1', workspace_id: SESSION_WORKSPACE }, membership: { role, box_scope: 'all' }, workspaceRefused: false }) as never)
     documents = { [RESOURCE_METADATA_URL]: { authorization_servers: ['https://auth.acme.test'] }, [AUTH_SERVER_METADATA_URL]: AUTH_SERVER_METADATA }
     vi.stubGlobal('fetch', fetchMock)
@@ -227,6 +228,26 @@ describe('POST /api/mcp/oauth/start for a Vault entry', () => {
         expect(res.status).toBe(200)
         const [cookie] = res.cookies.getAll()
         expect(decodeContext(cookie.value)).toMatchObject({ agentId: '', serverName: 'acme', mcpUrl: 'https://mcp.acme.test/mcp', vault: { itemId: 'item-1', workspaceId: SESSION_WORKSPACE } })
+    })
+
+    // RER-1282: X Ads registers no client, the person brings the OAuth app they made for it.
+    it("signs in with the person's own OAuth app, without registering any client", async () => {
+        vi.mocked(getVaultItem).mockResolvedValue({ ...entry, oauth: { ...entry.oauth, client: { clientId: 'my-app', tokenAuthMethod: 'client_secret_basic', secretVar: 'VAULT_ACME_OAUTH_CLIENT_SECRET' } } } as never)
+        documents[RESOURCE_METADATA_URL] = { authorization_servers: ['https://auth.acme.test'] }
+        documents[AUTH_SERVER_METADATA_URL] = { ...AUTH_SERVER_METADATA, client_id_metadata_document_supported: false }
+
+        const res = await start({ agentId: undefined, vaultItemId: 'item-1' })
+
+        expect(res.status).toBe(200)
+        const { authorizationUrl } = (await res.json()) as { authorizationUrl: string }
+        expect(new URL(authorizationUrl).searchParams.get('client_id')).toBe('my-app')
+        expect(new URL(authorizationUrl).searchParams.get('redirect_uri')).toBe('https://rerun.test/api/mcp/oauth/callback')
+        const [cookie] = res.cookies.getAll()
+        const ctx = decodeContext(cookie.value)
+        // The secret stays on the engine: the callback reads it from the entry.
+        expect(ctx).toMatchObject({ clientId: 'my-app', tokenAuthMethod: 'client_secret_basic', ownClient: true, vault: { itemId: 'item-1' } })
+        expect(ctx.clientSecret).toBeUndefined()
+        expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain('https://auth.acme.test/register')
     })
 
     it('refuses a server the entry does not sign in through', async () => {
@@ -420,6 +441,49 @@ describe('POST /api/mcp/oauth/start for a Vault entry', () => {
             const scopes = new URL(((await res.json()) as { authorizationUrl: string }).authorizationUrl).searchParams.get('scope')?.split(' ')
             expect(scopes).toEqual(expect.arrayContaining(['offline_access', 'accounting.invoices', 'accounting.manualjournals']))
             expect(scopes).not.toContain('accounting.banktransactions')
+        })
+    })
+
+    describe('for Nifty, whose authorization server registers no client and gave Rerun a public one', () => {
+        const NIFTY_MCP = 'https://mcp.niftypm.com/mcp'
+
+        beforeEach(() => {
+            vi.mocked(getVaultItem).mockResolvedValue({ ...entry, kind: 'mcp', slug: null, oauth: { serverName: 'nifty', url: NIFTY_MCP } } as never)
+            documents = {
+                'https://mcp.niftypm.com/.well-known/oauth-protected-resource': { resource: 'https://mcp.niftypm.com', scopes_supported: ['read', 'write', 'delete'], authorization_servers: ['https://api.niftypm.com'] },
+                'https://api.niftypm.com/.well-known/oauth-authorization-server': {
+                    issuer: 'https://api.niftypm.com',
+                    authorization_endpoint: 'https://api.niftypm.com/oauth/authorize',
+                    token_endpoint: 'https://api.niftypm.com/oauth/token',
+                    code_challenge_methods_supported: ['S256'],
+                    token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+                    client_id_metadata_document_supported: false,
+                },
+            }
+        })
+
+        it('has no client to sign in with on an install without the Nifty client', async () => {
+            const res = await start({ agentId: undefined, vaultItemId: 'item-1', serverName: 'nifty' })
+
+            expect(res.status).toBe(400)
+            expect(await res.json()).toMatchObject({ code: 'noOAuthClient' })
+        })
+
+        it('signs in with the public client Nifty registered for Rerun, with PKCE and no secret', async () => {
+            vi.stubEnv('RERUN_NIFTY_MCP_CLIENT_ID', 'nifty-id')
+
+            const res = await start({ agentId: undefined, vaultItemId: 'item-1', serverName: 'nifty' })
+
+            expect(res.status).toBe(200)
+            const authorize = new URL(((await res.json()) as { authorizationUrl: string }).authorizationUrl)
+            expect(authorize.origin + authorize.pathname).toBe('https://api.niftypm.com/oauth/authorize')
+            expect(authorize.searchParams.get('client_id')).toBe('nifty-id')
+            expect(authorize.searchParams.get('code_challenge_method')).toBe('S256')
+            expect(authorize.searchParams.get('resource')).toBe('https://mcp.niftypm.com')
+            expect(authorize.searchParams.get('scope')?.split(' ')).toEqual(['read', 'write', 'delete'])
+            const context = decodeContext(res.cookies.getAll()[0].value)
+            expect(context).toMatchObject({ clientId: 'nifty-id', tokenEndpoint: 'https://api.niftypm.com/oauth/token', mcpUrl: NIFTY_MCP, resource: 'https://mcp.niftypm.com' })
+            expect(context.clientSecret).toBeUndefined()
         })
     })
 

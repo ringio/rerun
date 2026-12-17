@@ -1,14 +1,12 @@
 'use client'
 
 import { type PointerEvent, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { FOREMAN_AGENT_ID, MAX_UPLOAD_FILE_BYTES, type TableCard } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, type TableTarget } from '@rerun/contracts'
 import { cancelSubRunAction } from '@/app/api/_actions/agent.actions'
-import { readFileAction } from '@/app/api/_actions/file.actions'
-import { readWorkspaceFileAction } from '@/app/api/_actions/workspace-file.actions'
-import { foremanCoworkerAction, foremanEngineFilesAction, readForemanFileAction } from '@/app/api/_actions/foreman-file.actions'
 import type { ChatComposerHandle } from '@/components/chat/ChatComposer'
 import { useMessageActions } from '@/components/chat/message-actions/useMessageActions'
 import { MessageFeedbackDialog } from '@/components/chat/MessageFeedbackDialog'
+import { RoutineOfferDock } from '@/components/chat/RoutineOfferDock'
 import { SkillProposalDock } from '@/components/chat/SkillProposalDock'
 import { ForemanChatLayer, type ForemanChatLayerHandle } from '@/components/foreman/ForemanChatLayer'
 import { ForemanHeader } from '@/components/foreman/ForemanHeader'
@@ -17,16 +15,17 @@ import { Orb } from '@/components/foreman/Orb'
 import { ForemanTopBar } from '@/components/foreman/ForemanTopBar'
 import { useForemanTabs } from '@/components/foreman/useForemanTabs'
 import { ResumeChatPill } from '@/components/agent/sheet/ResumeChatPill'
+import { useResetGeneral } from '@/components/agent/sheet/ResetGeneralDialog'
 import { ForemanCard } from '@/components/foreman/ForemanCard'
 import { ForemanDetails } from '@/components/foreman/ForemanDetails'
 import { DetailsColumn } from '@/components/workspace-view/DetailsColumn'
 import { DetailsToggle } from '@/components/workspace-view/DetailsToggle'
-import { useDetailsOpen } from '@/components/workspace-view/useDetailsOpen'
+import { useDetailsColumn, useDetailsOpen } from '@/components/workspace-view/useDetailsOpen'
 import { ForemanComposerSlot } from '@/components/foreman/ForemanComposerSlot'
 import { ForemanDockResizeHandle } from '@/components/foreman/ForemanDockResizeHandle'
 import { ForemanResizeHandle } from '@/components/foreman/ForemanResizeHandle'
 import { ForemanRoutines } from '@/components/foreman/ForemanRoutines'
-import { useForemanThreads } from '@/components/foreman/useForemanThreads'
+import { useForemanGeneralWindow, useForemanThreadOnScreen, useForemanThreads } from '@/components/foreman/useForemanThreads'
 import { threadStateOf } from '@/components/agent/sheet/ThreadBranch'
 import { FLOAT_CORNER_CLASSES, FLOAT_SIZE_CLASSES, floatSizeStyle } from '@/components/foreman/placement-classes'
 import { useForemanDrag } from '@/components/foreman/useForemanDrag'
@@ -35,45 +34,56 @@ import { useForemanDockFeed } from '@/components/foreman/useForemanDockFeed'
 import { useForemanSurface } from '@/components/foreman/useForemanSurface'
 import { useForemanSheetHeight } from '@/components/foreman/useForemanSheetHeight'
 import { useForemanSheetResize } from '@/components/foreman/useForemanSheetResize'
+import { useForemanFiles } from '@/components/foreman/useForemanFiles'
+import { useForemanComposerQueue } from '@/components/foreman/useForemanComposerQueue'
+import { useBoardCoverWhileMoving } from '@/components/foreman/useBoardCoverWhileMoving'
 import { PanelSteps } from '@/components/ui/panel-steps'
 import { useMessageFeedback } from '@/hooks/useMessageFeedback'
 import { useSkillProposals } from '@/hooks/useSkillProposals'
 import { useQueuedMessage } from '@/hooks/useQueuedMessage'
+import { useQueuedFlush } from '@/hooks/useQueuedFlush'
 import { classifyChatError, unwrapChatError } from '@/lib/chat-error'
 import { cn } from '@/lib/utils'
 import type { MessageAction } from '@/lib/chat/message-actions'
+import { contextPercentOf } from '@/lib/chat/context-stats'
 import { mergeQueued, shouldFlush, shouldKeepQueue } from '@/lib/chat/queued-message'
 import { KICKOFF_MARKER } from '@/lib/foreman/kickoff-marker'
 import { keepsComposer } from '@/lib/foreman/pending-widget'
-import { agentFileRawUrl, foremanFileRawUrl, sharedFileRawUrl } from '@/lib/files/raw-url'
 import { type ForemanPlacement, dockedForemanSide } from '@/lib/foreman-layout'
 import { browserPermission } from '@/lib/notifications/browser'
 import { useHoldAppBoot } from '@/stores/app-boot.store'
-import { useBoardCoverStore } from '@/stores/board-cover.store'
 import { useBoardStore } from '@/stores/board.store'
-import { selectForemanInThread, useForemanStore } from '@/stores/foreman.store'
+import { selectForemanInThread, showForemanCardScreen, useForemanStore } from '@/stores/foreman.store'
 import { useUnseenRunsStore } from '@/stores/unseen-runs.store'
 import { useNotificationsStore } from '@/stores/notifications.store'
 import { useSimpleDetailsStore } from '@/stores/simple-details.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
 import { useForemanName } from '@/hooks/useForemanName'
+import { useSessionLimitPause } from '@/hooks/useSessionLimitPause'
 import { useTranslations } from 'next-intl'
 
-const TRANSITION_MS = 300
-
-const FOREMAN_MESSAGE_ACTIONS = ['copy', 'delete'] as const satisfies readonly MessageAction[]
+const FOREMAN_MESSAGE_ACTIONS = ['copy', 'fork', 'delete'] as const satisfies readonly MessageAction[]
 const NO_REPLAY = () => {}
 
-// `open` vaut `null` tant que la préférence n'est pas tranchée, le temps de l'hydratation : la piste
-// de grille s'ouvre quand même (le défaut desktop), mais le panneau reste hors de la tabulation, au
-// cas où l'écran serait un téléphone — là le calque est translaté hors champ.
+// `open` is `null` until the preference is settled, during hydration: the grid track opens anyway
+// (the desktop default), but the panel stays out of the tab order, in case the screen is a phone:
+// there the layer is translated out of view.
 // `pinned`: in the Simple view's middle, where it is neither dragged, nor floated, nor resized.
 export function ForemanColumn({ open, placement, pinned = false }: { open: boolean | null; placement: ForemanPlacement; pinned?: boolean }) {
     const sessionId = useForemanStore(state => state.sessionId)
     // In the Simple view's middle the routines are in the panel beside the chat, not in a tab over it.
     const onRoutines = useForemanStore(state => state.tab === 'routines') && !pinned
     const hasCard = useForemanStore(state => state.hasCard)
-    const { messages, setMessages, readHistory, applyHistory, clearError, older, sendMessage, status, error, stop, stopping, regenerate, retryLastTurn, answerWidget, dismissWidget, pendingWidget, restoreDone, restoredProposals, contextStats, runError, reconnecting, activeRunId, sentRunId } = useForemanChat()
+    // A send the engine refused because the thread still holds a run is given back: a queued message
+    // goes back to waiting, it left on its own and will leave on its own again; a typed one goes back to
+    // the composer the user is still looking at.
+    const { messages, setMessages, readHistory, applyHistory, clearError, messageFeed, sendMessage, status, error, dismissError, stop, stopping, regenerate, retryLastTurn, answerWidget, dismissWidget, pendingWidget, restoreDone, restoredProposals, contextStats, runError, reconnecting, activeRunId, sentRunId, runLeftGoing } = useForemanChat({
+        simpleView: pinned,
+        onRefused: ({ text, queued: wasQueued }) => {
+            if (wasQueued) enqueueMessage(text, null, { front: true })
+            else composerRef.current?.restore(text)
+        },
+    })
     const busy = status === 'submitted' || status === 'streaming' || reconnecting
     // As on a coworker's chat: a conversation on screen reads its results, a run that finishes there too.
     const chatOnScreen = (open === true || pinned) && !onRoutines
@@ -92,23 +102,17 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
     const openCardSkill = useCallback(
         (slug: string) => {
             useBoardStore.setState({ agentSkillFocus: { agentId: FOREMAN_AGENT_ID, slug } })
-            const store = useForemanStore.getState()
-            store.setCardScreen('skills')
-            if (pinned) useSimpleDetailsStore.getState().setWanted(true)
-            else store.setTab('routines')
+            showForemanCardScreen('skills', pinned)
         },
         [pinned]
     )
     // A table it showed opens where a coworker's would: its own on the Data screen of its card, a
     // shared one in the workspace's knowledge base.
     const openCardTable = useCallback(
-        (card: TableCard) => {
-            if (card.scope === 'shared') return useWorkspaceSettingsStore.getState().openKnowledgeBase('database', card.table, card.view)
-            useBoardStore.setState({ agentDataFocus: { agentId: FOREMAN_AGENT_ID, table: card.table, view: card.view } })
-            const store = useForemanStore.getState()
-            store.setCardScreen('data')
-            if (pinned) useSimpleDetailsStore.getState().setWanted(true)
-            else store.setTab('routines')
+        (target: TableTarget) => {
+            if (target.scope === 'shared') return useWorkspaceSettingsStore.getState().openKnowledgeBase('database', target.table, target.view)
+            useBoardStore.setState({ agentDataFocus: { agentId: FOREMAN_AGENT_ID, table: target.table, view: target.view } })
+            showForemanCardScreen('data', pinned)
         },
         [pinned]
     )
@@ -154,9 +158,34 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
     const tThreads = useTranslations('foreman.threads')
     const surface = useForemanStore(state => state.surface)
     const hasThreads = surface === 'engine'
-    const { threads, entries: threadEntries, archived: archivedThreadEntries, general: foremanGeneral, refresh: refreshThreads } = useForemanThreads(open === true && hasThreads)
+    const { threads, archived: archivedThreadEntries, general: foremanGeneral, refresh: refreshThreads } = useForemanThreads(open === true && hasThreads)
+    const generalWindow = useForemanGeneralWindow(messages, messageFeed, { enabled: open === true && hasThreads, onGeneral: !inThread })
+    useForemanThreadOnScreen(inThread ? sessionId : null)
     // A new id for General: its chat starts empty, and the next message opens a new one on the server.
     const startGeneralOver = useCallback(() => useForemanStore.getState().startGeneralOver(), [])
+    const generalReset = useResetGeneral({
+        sessionId: foremanGeneral?.id ?? null,
+        shared: false,
+        onDone: () => {
+            startGeneralOver()
+            refreshThreads()
+        },
+    })
+    // General reset on another device: the row this column writes to left as an archived thread.
+    const threadsRead = open === true && hasThreads
+    const knownGeneralId = useRef<string | null>(null)
+    useEffect(() => {
+        const was = knownGeneralId.current
+        knownGeneralId.current = threadsRead ? (foremanGeneral?.id ?? null) : null
+        if (threadsRead && was && !foremanGeneral && useForemanStore.getState().generalId === was) startGeneralOver()
+    }, [threadsRead, foremanGeneral, startGeneralOver])
+    // Only once it has something to start over, and never while it is answering: that would cut the answer.
+    const generalResettable = !!foremanGeneral && foremanGeneral.status !== 'working' && !(busy && !inThread)
+    const reportGeneralContext = generalReset.reportContext
+    const generalContextPercent = inThread ? null : contextPercentOf(contextStats)
+    useEffect(() => {
+        if (!inThread) reportGeneralContext(generalContextPercent)
+    }, [inThread, reportGeneralContext, generalContextPercent])
     const threadWaiting = useMemo(() => threads.some(thread => threadStateOf(thread.status) === 'needs'), [threads])
     const [historyOpen, setHistoryOpen] = useState(false)
     const openThread = useCallback((id: string) => useForemanStore.getState().openThread(id), [])
@@ -181,24 +210,22 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
     // Where a coworker's chat names who it is talking to, or the thread it answers in.
     const tAgent = useTranslations('agent.agentSheetChat')
     const tView = useTranslations('workspaceView.foreman')
+    const tChat = useTranslations('chat.agentChat')
     const foremanName = useForemanName()
     const tDetails = useTranslations('workspaceView.details')
-    const detailsShown = useDetailsOpen() && pinned && open === true
-    // Mounted the first time it opens, then kept: opening it again only slides it in.
-    const [details, setDetails] = useState({ mounted: false, slideIn: false })
-    if (detailsShown && !details.mounted) setDetails({ mounted: true, slideIn: restoreDone })
+    const detailsWanted = useDetailsOpen()
+    const detailsShown = detailsWanted && pinned && open === true
+    const details = useDetailsColumn(open === true, detailsWanted, detailsShown)
+    // `restoreDone` drops again while each conversation is read: only the first restore holds the slide back.
+    const [restoredOnce, setRestoredOnce] = useState(restoreDone)
+    if (restoreDone && !restoredOnce) setRestoredOnce(true)
     const framedPlaceholder = pinned && threadOnScreen && threadOnScreen.title !== tThreads('untitled') ? tAgent('replyPlaceholder', { title: threadOnScreen.title }) : undefined
 
     const askNotificationPermission = useNotificationsStore(state => state.askPermission)
-    // What the last send carried, and whether it came from the queue: a conversation that refuses
-    // the message has to give it back rather than swallow it.
-    const lastSent = useRef<{ text: string; queued: boolean } | null>(null)
     const send = useCallback(
         (text: string) => {
             if (browserPermission() === 'default') askNotificationPermission()
-            const accepted = sendMessage({ text })
-            if (accepted) lastSent.current = { text, queued: false }
-            return accepted
+            return sendMessage({ text })
         },
         [sendMessage, askNotificationPermission]
     )
@@ -217,10 +244,10 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
     }, [])
     useForemanSurface()
 
-    // Une étape de la checklist du board, confiée depuis l'extérieur de la colonne. Elle attend la
-    // conversation restaurée et un tour fini, puis s'y ajoute : jamais un nouveau chat, qui perdrait
-    // ce que le Foreman sait déjà et ferait la course avec la restauration. Hors du tunnel seulement,
-    // la pastille n'existant qu'en companion.
+    // A step of the board checklist, handed over from outside the column. It waits for the restored
+    // conversation and a finished turn, then is added to it: never a new chat, which would lose
+    // what the Foreman already knows and race with the restore. Outside the funnel only, the pill
+    // existing only in companion.
     const pendingPrompt = useForemanStore(state => state.pendingPrompt)
     const companion = useForemanStore(state => state.funnel === 'companion')
     useEffect(() => {
@@ -241,7 +268,9 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
 
     const displayedError = runError || error ? unwrapChatError(runError ?? error?.message) : null
     const noticeError = useMemo(() => (displayedError === null ? null : { kind: classifyChatError(displayedError), message: displayedError }), [displayedError])
+    const limitResumesAt = useSessionLimitPause(sessionId, noticeError?.kind === 'usage_limit', dismissError)
     const canRetry = !busy && messages.some(message => message.role === 'user')
+    const continueInterruptedRun = useCallback(() => void send(tChat('continueWhereLeftOff')), [send, tChat])
     useForemanDockFeed({ messages, busy, open: open === true, pending: pendingWidget, failed: displayedError !== null })
 
     // ⌘K lands in whichever composer is on screen: this one once the column is open, the pill's
@@ -254,13 +283,13 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
         if (open) composerRef.current?.focus()
     }, [focusRequest, open])
 
-    // L'orbe en tête de colonne est décorative : Escape et le bouton de l'en-tête sont les deux
-    // seules sorties. Ouvrir un agent ne fait que mettre la colonne en retrait (BoardChatSplit) :
-    // elle revient quand sa sheet se referme.
+    // The orb at the head of the column is decorative: Escape and the header button are the only
+    // two exits. Opening an agent only sets the column back (BoardChatSplit): it returns when its
+    // sheet closes.
     useEffect(() => {
         if (!open) return
-        // Un Escape tapé dans une dialog ouverte par-dessus (le compte, le checkout) ferme la dialog,
-        // pas la colonne d'où elle a été ouverte.
+        // An Escape typed in a dialog opened on top (the account, the checkout) closes the dialog,
+        // not the column it was opened from.
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || event.defaultPrevented || (event.target instanceof Element && event.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"]'))) return
             useForemanStore.getState().close()
@@ -269,46 +298,8 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
         return () => window.removeEventListener('keydown', onKeyDown)
     }, [open])
 
-    // Le message en attente part dès que le tour en cours est fini, comme dans le chat d'un agent.
+    // The queued message this render already handed over (see useQueuedFlush).
     const flushingRef = useRef<string | null>(null)
-    useEffect(() => {
-        if (status !== 'streaming' && status !== 'submitted') flushingRef.current = null
-    }, [status])
-
-    // `stopping` holds the message until the stop has answered, whichever button asked for it.
-    const canFlush = shouldFlush({ queued, busy: busy || stopping, uploading, status, hasError: displayedError !== null })
-    const [flushRetry, setFlushRetry] = useState(0)
-    useEffect(() => {
-        if (!canFlush || !queued || flushingRef.current) return
-        // A queue found waiting leaves only once kept behind the run still holding its thread, when that
-        // run is over: a chat just back on a thread reads as free before it knows that run.
-        if (restoredQueue && releasedRef.current !== restoredKey) {
-            const kept = restoredJudgedRef.current?.key === restoredKey && restoredJudgedRef.current.kept
-            if (!kept || !restoreDone || activeRunId !== null) return
-        }
-        // Another tab holds the hand: asked again once its hold runs out, in case that tab is gone.
-        const wait = claimFlush()
-        if (wait > 0) {
-            const timer = setTimeout(() => setFlushRetry(count => count + 1), wait)
-            return () => clearTimeout(timer)
-        }
-        if (!sendMessage({ text: queued.text }, { queued: true })) return
-        flushingRef.current = queued.id
-        lastSent.current = { text: queued.text, queued: true }
-        removeQueued(queued.id)
-    }, [canFlush, queued, restoredQueue, restoredKey, restoreDone, activeRunId, claimFlush, removeQueued, sendMessage, flushRetry])
-
-    // The engine refused the send because the conversation still holds a run. A queued message goes
-    // back to waiting, it left on its own and will leave on its own again; a typed one goes back to
-    // the composer the user is still looking at.
-    useEffect(() => {
-        if (!error || classifyChatError(unwrapChatError(error.message)) !== 'run_in_flight') return
-        const sent = lastSent.current
-        lastSent.current = null
-        if (!sent) return
-        if (sent.queued) enqueueMessage(sent.text, null, { front: true })
-        else composerRef.current?.restore(sent.text)
-    }, [error, enqueueMessage])
 
     // A queue found waiting stays waiting while the run it was queued behind still holds its thread, as
     // in a coworker's chat. Otherwise that run is over: it goes back to the composer as one draft rather
@@ -325,62 +316,49 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
         clearQueued()
     }, [open, queuedItems, restoredQueue, restoredKey, busy, stopping, restoreDone, activeRunId, clearQueued])
 
-    const sendQueuedNow = useCallback(
-        async (id: string) => {
-            if (!queued) return
-            // A queue found at load that a draft kept out of the composer: the click lets it go.
-            if (restoredQueue) releasedRef.current = restoredKey
-            promoteQueued(id)
-            await stop()
+    // The message first in line leaves once the turn is over, as in a coworker's chat. `stopping` holds
+    // it until the stop has answered, whichever button asked for it, and a run a refused stop left going
+    // holds it until that run is over. A queue found waiting leaves only once kept behind the run still
+    // holding its thread, when that run is over: a chat just back on a thread reads as free before it
+    // knows that run.
+    useQueuedFlush({
+        flushingRef,
+        queued,
+        canFlush: shouldFlush({ queued, busy: busy || stopping || runLeftGoing, uploading, status, hasError: displayedError !== null }),
+        status,
+        mayLeave: () => {
+            if (!restoredQueue || releasedRef.current === restoredKey) return true
+            const kept = restoredJudgedRef.current?.key === restoredKey && restoredJudgedRef.current.kept
+            return kept && restoreDone && activeRunId === null
         },
-        [queued, restoredQueue, restoredKey, promoteQueued, stop]
+        claimFlush,
+        send: text => sendMessage({ text }, { queued: true }),
+        onSent: removeQueued,
+    })
+
+    const queue = useForemanComposerQueue({ queue: queuedItems, enqueue: enqueueMessage, promote: promoteQueued, remove: removeQueued, clear: clearQueued, activeRunId, stopping, stop, restoredQueue, restoredKey, releasedRef })
+
+    const { filesOnEngine, rawUrlFor, readFile, sharedFiles, answerAttachments } = useForemanFiles({ open, sessionId })
+    const routineOfferSessionId = hasCard ? sessionId : null
+    const routineOfferAgentName = tView('name', foremanName)
+    const proposalDock = useMemo(
+        () => (
+            <>
+                <RoutineOfferDock agentId={FOREMAN_AGENT_ID} nameShown={routineOfferAgentName} sessionId={routineOfferSessionId} runStatus={status} />
+                {skillProposals.pinned.length > 0 && <SkillProposalDock agentId={FOREMAN_AGENT_ID} proposals={skillProposals.pinned} pendingId={skillProposals.pendingId} onDecide={skillProposals.decide} />}
+            </>
+        ),
+        [routineOfferAgentName, routineOfferSessionId, status, skillProposals.pinned, skillProposals.pendingId, skillProposals.decide],
     )
-
-    const queue = useMemo(
-        () => ({
-            items: queuedItems,
-            pending: stopping,
-            enqueue: (text: string) => enqueueMessage(text, activeRunId),
-            onSendNow: (id: string) => void sendQueuedNow(id),
-            onRemove: removeQueued,
-            onClear: clearQueued,
-        }),
-        [queuedItems, stopping, activeRunId, enqueueMessage, sendQueuedNow, removeQueued, clearQueued]
-    )
-
-    // Les fichiers du Foreman ne vivent pas sur une Box : les vignettes, la lightbox et la lecture
-    // du vocal passent par le seau du hub, sous la clé de cette conversation.
-    // On the engine they live in the foreman's own workspace there, once the engine can take them.
-    const [filesOnEngine, setFilesOnEngine] = useState(false)
-    useEffect(() => {
-        if (!open || surface !== 'engine') return
-        let cancelled = false
-        void foremanEngineFilesAction().then(supported => {
-            if (!cancelled) setFilesOnEngine(supported)
-        })
-        void foremanCoworkerAction().then(capabilities => {
-            if (!cancelled) useForemanStore.getState().setCardCapabilities(capabilities)
-        })
-        return () => {
-            cancelled = true
-        }
-    }, [open, surface])
-    const engineFiles = filesOnEngine
-    const rawUrlFor = useCallback((path: string) => (engineFiles ? agentFileRawUrl(FOREMAN_AGENT_ID, path) : foremanFileRawUrl(sessionId, path)), [engineFiles, sessionId])
-    const readFile = useCallback((path: string) => (engineFiles ? readFileAction(FOREMAN_AGENT_ID, path) : readForemanFileAction(sessionId, path)), [engineFiles, sessionId])
-    const sharedFiles = useMemo(() => (engineFiles ? { rawUrlFor: sharedFileRawUrl, readFile: readWorkspaceFileAction } : undefined), [engineFiles])
-    // A file joined to an engine question has to land where the foreman's tools can open it, which is
-    // its own workspace on the Box. Until the engine can take them, the question carries no paperclip.
-    const answerAttachments = useMemo(() => (engineFiles ? { target: { kind: 'agent', agentId: FOREMAN_AGENT_ID } as const, maxFileSize: MAX_UPLOAD_FILE_BYTES } : null), [engineFiles])
-
     const stopTask = useMemo(() => (activeRunId ? (taskId: string) => void cancelSubRunAction(FOREMAN_AGENT_ID, activeRunId, taskId) : undefined), [activeRunId])
 
-    const feedback = useMessageFeedback(sessionId, 'foreman')
+    // Read once the conversation is restored: before, `sessionId` is a draft no vote belongs to.
+    const feedback = useMessageFeedback(restoreDone ? sessionId : null, 'foreman')
     const { rate: rateMessage, votes } = feedback
     const messageActions = useMemo(() => ({ onRegenerate: regenerate, onRate: rateMessage, ratingOf: (messageId: string) => votes.get(messageId)?.rating ?? null }), [regenerate, rateMessage, votes])
 
     // A message is selected and deleted as in a coworker's chat. Its route replays no turn and a link
-    // to one of its messages opens nothing, so it offers only Copy and Delete.
+    // to one of its messages opens nothing, so it offers only Copy, Fork and Delete.
     const layerRef = useRef<ForemanChatLayerHandle>(null)
     const layerRootRef = useMemo<RefObject<HTMLElement | null>>(() => ({ get current() { return layerRef.current?.root() ?? null } }), [])
     const stopFollowing = useCallback(() => layerRef.current?.stopFollowing(), [])
@@ -404,6 +382,7 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
         error,
         clearError,
         offered: FOREMAN_MESSAGE_ACTIONS,
+        onOpenThread: openThread,
     })
 
     const panelRef = useRef<HTMLDivElement>(null)
@@ -416,6 +395,7 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
     const [slotEl, setSlotEl] = useState<HTMLDivElement | null>(null)
     useForemanSheetHeight({ panelRef, stackEl, slotEl })
     const { onPointerDown: onSheetPointerDown, toggleDetent } = useForemanSheetResize({ panelRef })
+    useBoardCoverWhileMoving(dockedSide, dragging)
     const handleHeaderPointerDown = useCallback(
         (event: PointerEvent<HTMLElement>) => {
             onSheetPointerDown(event)
@@ -424,45 +404,18 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
         [onSheetPointerDown, onHeaderPointerDown, pinned]
     )
 
-    // Redimensionner la piste de grille redimensionne le layer GPU du board à chaque frame : on le
-    // gèle le temps de la transition, par le canal qui met déjà le board en pause sous une dialog.
-    // Pas au montage, sinon on gèlerait l'atterrissage des tuiles au premier rendu du board. Ouvrir
-    // ou fermer la fenêtre flottante ne touche à aucune piste : là rien à geler.
-    const mounted = useRef(false)
-    useEffect(() => {
-        if (!mounted.current) {
-            mounted.current = true
-            return
-        }
-        let released = false
-        const release = useBoardCoverStore.getState().cover()
-        const releaseOnce = () => {
-            if (released) return
-            released = true
-            release()
-        }
-        const timer = setTimeout(releaseOnce, TRANSITION_MS + 20)
-        return () => {
-            clearTimeout(timer)
-            releaseOnce()
-        }
-    }, [dockedSide])
-
-    useEffect(() => {
-        if (!dragging) return
-        return useBoardCoverStore.getState().cover()
-    }, [dragging])
+    // The same list of conversations in the top bar of the Simple view and in the header of the column.
+    const history = (inBar: boolean) => hasThreads && <ForemanHistory inBar={inBar} open={historyOpen} onOpenChange={setHistoryOpen} waiting={threadWaiting} activeThreadId={inThread ? sessionId : null} onOpenGeneral={backToGeneral} onOpenThread={openThread} onNewTask={startNewChat} onThreadGone={threadGone} onChanged={refreshThreads} general={foremanGeneral} generalBusy={!inThread && busy} onResetGeneral={generalReset.request} />
 
     return (
-        // `inert` plutôt que `hidden` : la colonne repliée garde sa position de scroll, elle doit
-        // seulement quitter l'ordre de tabulation le temps qu'elle est à zéro. Sous `md` elle n'est
-        // pas une piste de la grille mais une sheet qui monte du bas, haute comme ce qu'elle porte
-        // (voir `useForemanSheetHeight`) tant qu'on ne l'a pas tirée sur un cran (voir
-        // `useForemanSheetResize`), et le board reste vivant au-dessus : le placement choisi
-        // sur desktop ne s'y applique pas. Là-haut, docké, rien ne bouge : c'est la
-        // piste qui s'anime et jamais le panneau. Flottant, le panneau quitte la grille pour un coin
-        // du viewport, et c'est lui qui apparaît. Tenu par l'en-tête, il suit le pointeur depuis
-        // l'origine du viewport, `useForemanDrag` écrit sa translation.
+        // `inert` rather than `hidden`: the folded column keeps its scroll position, it only has to
+        // leave the tab order while it is at zero. Under `md` it is not a grid track but a sheet
+        // rising from the bottom, as tall as what it holds (see `useForemanSheetHeight`) until it
+        // is pulled up a notch (see `useForemanSheetResize`), and the board stays alive above it:
+        // the placement chosen on desktop does not apply there. Up there, docked, nothing moves:
+        // the track animates, never the panel. Floating, the panel leaves the grid for a corner of
+        // the viewport, and it is what appears. Held by the header, it follows the pointer from the
+        // viewport origin, `useForemanDrag` writes its translation.
         <div
             ref={panelRef}
             inert={!open}
@@ -484,22 +437,22 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                     : cn(
                           'md:relative md:inset-auto md:z-auto md:row-start-1 md:block md:transition-none',
                           dockSide === 'left' ? 'md:col-start-1' : 'md:col-start-3',
-                          // Ouverte, la piste ne découpe que du côté du board, là où elle révèle le panneau :
-                          // partout ailleurs elle couperait l'ombre de la carte qu'il devient.
-                          // Fermée elle découpe tout, sinon cette ombre dépasserait dans la gouttière.
+                          // Open, the track clips only on the board side, where it reveals the
+                          // panel: everywhere else it would clip the shadow of the card it becomes.
+                          // Closed it clips everything, otherwise that shadow would spill into the
+                          // gutter.
                           open !== false && (dockSide === 'left' ? 'md:overflow-visible md:[clip-path:inset(-1rem_0_-1rem_-1rem)] md:rtl:[clip-path:inset(-1rem_-1rem_-1rem_0)]' : 'md:overflow-visible md:[clip-path:inset(-1rem_-1rem_-1rem_0)] md:rtl:[clip-path:inset(-1rem_0_-1rem_-1rem)]')
                       )
             )}
         >
-            {/* Docké : la largeur de la piste et bord extérieur collé à celui de la piste, le panneau
-                ne se reflow pas pendant l'ouverture, la piste qui s'ouvre le révèle depuis le bord de
-                l'écran en le décollant de l'`overflow-hidden`. Les deux lisent --foreman-dock-track,
-                posé par BoardChatSplit. Sur mobile le fond est opaque : là le panneau n'est pas une piste
-                de la grille mais une sheet posée sur le board, et le board ne doit pas se lire à
-                travers. Docké à partir de `md`, il devient une carte comme le board, rentrée de l'écart
-                qui les sépare. Flottant il est une carte posée sur le board. La
-                largeur du panneau ne s'applique qu'à partir de `md` : ancrée sur un écran de 390px,
-                elle pousserait le composer hors champ. */}
+            {/* Docked: the panel takes the track's width and its outer edge sticks to the track's,
+                so it does not reflow while opening; the opening track reveals it from the screen
+                edge, detaching it from the `overflow-hidden`. Both read --foreman-dock-track, set
+                by BoardChatSplit. On mobile the background is opaque: there the panel is not a
+                grid track but a sheet over the board, and the board must not show through. Docked
+                from `md`, it becomes a card like the board, inset by the gap between them.
+                Floating, it is a card over the board. The panel width applies only from `md`:
+                anchored on a 390px screen, it would push the composer out of view. */}
             <div
                 className={cn(
                     'absolute inset-y-0 flex w-full flex-col bg-background pb-[var(--consent-inset)]',
@@ -522,10 +475,12 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                     {pinned ? (
                         <ForemanTopBar
                             conversations={conversations}
+                            generalId={foremanGeneral?.id ?? null}
+                            onResetGeneral={generalResettable ? generalReset.request : undefined}
                             onNewTask={startNewChat}
                             active={open === true}
                             start={<DetailsToggle label={tView('card', foremanName)} avatar={<Orb size={24} facing="right" />} />}
-                            history={hasThreads && <ForemanHistory inBar open={historyOpen} onOpenChange={setHistoryOpen} waiting={threadWaiting} entries={threadEntries} archived={archivedThreadEntries} activeThreadId={inThread ? sessionId : null} onOpenGeneral={backToGeneral} onOpenThread={openThread} onNewTask={startNewChat} onThreadGone={threadGone} onChanged={refreshThreads} general={foremanGeneral} generalBusy={!inThread && busy} onGeneralCleared={startGeneralOver} />}
+                            history={history(true)}
                         />
                     ) : (
                         <ForemanHeader
@@ -535,22 +490,25 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                             onNewChat={startNewChat}
                             thread={threadOnScreen}
                             onBackToGeneral={backToGeneral}
-                            history={hasThreads && <ForemanHistory open={historyOpen} onOpenChange={setHistoryOpen} waiting={threadWaiting} entries={threadEntries} archived={archivedThreadEntries} activeThreadId={inThread ? sessionId : null} onOpenGeneral={backToGeneral} onOpenThread={openThread} onNewTask={startNewChat} onThreadGone={threadGone} onChanged={refreshThreads} general={foremanGeneral} generalBusy={!inThread && busy} onGeneralCleared={startGeneralOver} />}
+                            history={history(false)}
                         />
                     )}
-                    {/* Masqués et pas démontés hors de l'onglet Assistant : un aller-retour sur Routines
-                        ne doit perdre ni le brouillon du composer ni la position dans la conversation. */}
+                    {/* Hidden rather than unmounted off the Assistant tab: a round trip to
+                        Routines must lose neither the composer draft nor the position in the
+                        conversation. */}
                     <div className={onRoutines ? 'hidden' : 'contents'}>
                         {/* General keeps one key whatever id it gets from the server: only a thread slides. */}
                         <PanelSteps stepKey={inThread ? sessionId : 'general'} depth={inThread ? 1 : 0}>
                             <ForemanChatLayer
                                 orbPaused={!open}
                                 messages={messages}
-                                older={older}
+                                older={generalWindow.edge}
+                                windowStart={generalWindow.windowStart}
                                 streaming={busy}
                                 runHeld={activeRunId !== null}
                                 restored={restoreDone}
                                 error={noticeError}
+                                limitResumesAt={limitResumesAt}
                                 onWidgetAnswer={answerWidget}
                                 onWidgetDismiss={dismissWidget}
                                 skillProposals={transcriptProposals}
@@ -561,12 +519,13 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                                 onPrefill={prefill}
                                 onStop={handleStop}
                                 onRetry={canRetry ? retryLastTurn : undefined}
+                                onContinue={busy ? undefined : continueInterruptedRun}
                                 onStopTask={stopTask}
                                 actions={messageActions}
                                 rawUrlFor={rawUrlFor}
                                 readFile={readFile}
                                 sharedFiles={sharedFiles}
-                                threads={inThread || !hasThreads ? undefined : threads}
+                                threads={generalWindow.threads}
                                 onOpenThread={openThread}
                                 underCrumb={inThread}
                                 framed={pinned}
@@ -594,12 +553,14 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                             onUploadingChange={setUploading}
                             filesOnEngine={filesOnEngine}
                             contextStats={contextStats}
+                            onResetGeneral={!inThread && generalResettable ? generalReset.request : undefined}
                             onComposerKeyDown={hasThreads ? selection.onComposerKeyDown : undefined}
                             fieldRef={composerFieldRef}
-                            above={skillProposals.pinned.length > 0 && <SkillProposalDock agentId={FOREMAN_AGENT_ID} proposals={skillProposals.pinned} pendingId={skillProposals.pendingId} onDecide={skillProposals.decide} />}
+                            above={proposalDock}
                         />
                     </div>
                     {selection.dialog}
+                    {generalReset.dialog}
                     <MessageFeedbackDialog open={feedback.dialogOpen} rating={feedback.dialogRating} onOpenChange={feedback.onDialogOpenChange} onSubmit={feedback.submitDetails} />
                     {onRoutines && !hasCard && <ForemanRoutines docked={placement.mode === 'dock'} className="min-h-0 flex-1 pt-24" />}
                     {onRoutines && hasCard && (
@@ -611,7 +572,7 @@ export function ForemanColumn({ open, placement, pinned = false }: { open: boole
                     )}
                 </div>
                 {pinned && details.mounted && (
-                    <DetailsColumn label={tDetails('label', { name: tView('name', foremanName) })} open={detailsShown} slideIn={details.slideIn} onClose={() => useSimpleDetailsStore.getState().setWanted(false)}>
+                    <DetailsColumn label={tDetails('label', { name: tView('name', foremanName) })} open={detailsShown} slideIn={restoredOnce && details.slides} onClose={() => useSimpleDetailsStore.getState().setWanted(false)}>
                         <ForemanDetails shown={detailsShown} onClose={() => useSimpleDetailsStore.getState().setWanted(false)} />
                     </DetailsColumn>
                 )}

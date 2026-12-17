@@ -2,6 +2,7 @@ import {
     vaultDeleteResultSchema,
     vaultItemSummarySchema,
     vaultItemUsageSchema,
+    vaultOAuthClientSchema,
     type CreateVaultItemInput,
     type InstanceVaultItemInput,
     type UpdateVaultItemEnvInput,
@@ -9,14 +10,17 @@ import {
     type UpdateVaultItemInput,
     type VaultDeleteResult,
     type VaultItemSummary,
+    type VaultOAuthClient,
 } from '@rerun/contracts'
 import { z } from 'zod'
 
 import { EngineRequestError, request, type McpTokenBundle } from './client'
 import { engineMcpServerStatusListSchema, type EngineConnection, type EngineMcpServerStatus } from './types'
 
-// The workspace's Vault on its box. No call here ever carries a stored value back: the engine
-// answers with names (variables, servers holding a token), a value only travels inbound.
+// The workspace's Vault on its box. No call here carries a stored value back, but one: the engine
+// answers with names (variables, servers holding a token), a value only travels inbound. The
+// exception is the secret of an OAuth app a person registered at the provider (getVaultOAuthClient),
+// which the hub needs to sign in and exchange the code.
 
 const itemListSchema = z.object({ items: z.array(vaultItemSummarySchema) })
 const keysSchema = z.object({ keys: z.array(z.string()) })
@@ -24,9 +28,9 @@ const keysSchema = z.object({ keys: z.array(z.string()) })
 const itemPath = (id: string) => `/vault/${encodeURIComponent(id)}`
 
 // `agentId` (the box's own id of a coworker) narrows the list to what that coworker draws on.
-export async function listVaultItems(conn: EngineConnection, agentId?: string): Promise<VaultItemSummary[]> {
+export async function listVaultItems(conn: EngineConnection, agentId?: string, init: RequestInit = {}): Promise<VaultItemSummary[]> {
     const query = agentId ? `?agent=${encodeURIComponent(agentId)}` : ''
-    return request(conn, `/vault${query}`, { method: 'GET' }, d => itemListSchema.parse(d).items)
+    return request(conn, `/vault${query}`, { ...init, method: 'GET' }, d => itemListSchema.parse(d).items)
 }
 
 export async function getVaultItem(conn: EngineConnection, id: string): Promise<VaultItemSummary> {
@@ -56,6 +60,13 @@ export async function attachVaultItem(conn: EngineConnection, id: string, engine
 
 export async function detachVaultItem(conn: EngineConnection, id: string, engineAgentId: string): Promise<VaultItemSummary> {
     return request(conn, `${itemPath(id)}/agents/${encodeURIComponent(engineAgentId)}`, { method: 'DELETE' }, d => vaultItemSummarySchema.parse(d))
+}
+
+// The OAuth app a person registered at the provider for this entry, its secret included. None for an
+// entry signed in with a client the hub registers or keeps itself.
+export async function getVaultOAuthClient(conn: EngineConnection, item: Pick<VaultItemSummary, 'id' | 'oauth'>): Promise<VaultOAuthClient | undefined> {
+    if (!item.oauth?.client) return undefined
+    return request(conn, `${itemPath(item.id)}/oauth-client`, { method: 'GET' }, d => vaultOAuthClientSchema.parse(d))
 }
 
 export async function putVaultToken(conn: EngineConnection, id: string, serverName: string, token: McpTokenBundle): Promise<void> {

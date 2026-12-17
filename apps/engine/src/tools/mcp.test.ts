@@ -82,7 +82,7 @@ function server(overrides: Partial<Server>): Server {
 }
 
 function agentWith(servers: Server[], env: Record<string, string> = {}) {
-    return { id: 'mcp-agent', env, config: { mcpServers: servers, tools: {} } } as any
+    return { id: 'mcp-agent', env, config: { mcpServers: servers, tools: {}, selfImprovement: { enabled: false, allowToolInstall: false } } } as any
 }
 
 const pooledMcpTools = async (agent: Parameters<typeof pooledMcpServers>[0]) => pooledMcpToolSet(await pooledMcpServers(agent))
@@ -211,7 +211,7 @@ describe('pooled MCP tools', () => {
         expect(stdio.env).not.toHaveProperty('RERUN_API_KEY')
         expect(stdio.env).not.toHaveProperty('RERUN_DATA_DIR')
         expect(byTarget['https://s.example/sse']).toMatchObject({ kind: 'sse', options: undefined })
-        expect(byTarget['https://p.example/mcp']).toMatchObject({ kind: 'http', options: undefined })
+        expect(byTarget['https://p.example/mcp']).toMatchObject({ kind: 'http', options: { fetch: expect.any(Function) } })
         expect(byTarget['https://f.example/events']).toMatchObject({ kind: 'sse', options: { requestInit: { headers: { 'x-k': 'v' } } } })
     })
 

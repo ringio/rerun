@@ -1,141 +1,18 @@
-import { aiConnectionsViewSchema, mobileApi, RERUN_MODELS, OPENCODE_DEFAULT_MODEL, type HubEndpoint } from '@rerun/contracts'
+// Must stay the first import: it registers the mocks the modules imported below are bound to.
+import { ADA_PINS, LIFETIME_WORKSPACE, asMember, boxConnection, claude, claudeToken, codexApproved, engine, openDatabase, providerEndpoints, rerun, resetAiConnectionsContract, restoreAiConnectionsContract, state, withoutPlan } from './ai-connections-contract.harness'
+import { aiConnectionsViewSchema, mobileApi, MODEL_PINS_MAX, RERUN_MODELS, OPENCODE_DEFAULT_MODEL, type HubEndpoint } from '@rerun/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
-import type { WorkspaceContext } from '@/app/api/_auth/ownership'
-import type { Database } from '@/app/api/database.types'
 import { CLAUDE_OAUTH } from '@/lib/engine/claude-oauth'
 import { CODEX_OAUTH } from '@/lib/engine/codex-oauth'
-import { forgetMachine } from '@/lib/engine/engine-memory'
 import { mintClaudeSignIn, mintCodexSignIn, mintGrokSignIn } from '@/lib/engine/sign-in-ticket'
-import type { BoxConnection, CreateBoxConnectionInput } from '@/lib/engine/types'
-import { CONTRACT_WORKSPACE, callRoute, contractContext, expectContract } from '@/test/mobile-contract'
+import type { BoxConnection } from '@/lib/engine/types'
+import { callRoute, expectContract } from '@/test/mobile-contract'
 import { shippedIosConnectionsViewSchema } from '@/test/shipped-ios'
-import { fakeSupabase, tableResolver, type FakeSupabase } from '@/test/supabase-fake'
 
-type Rows<T extends keyof Database['public']['Tables']> = Partial<Database['public']['Tables'][T]['Row']>[]
-type EngineClient = typeof import('@/lib/engine/client')
-
-// The AI providers screen of the app. The services run for real on a fake database; the machine is
-// replaced at its HTTP client, and Anthropic and OpenAI at their sign-in endpoints.
-const state = vi.hoisted(() => ({ db: null as FakeSupabase | null, ctx: null as WorkspaceContext | null }))
-const engine = vi.hoisted(() => ({
-    listConnections: vi.fn<EngineClient['listConnections']>(),
-    supportsOpencode: vi.fn<EngineClient['supportsOpencode']>(),
-    supportsCustomProvider: vi.fn<EngineClient['supportsCustomProvider']>(),
-    supportsGrok: vi.fn<EngineClient['supportsGrok']>(),
-    createConnection: vi.fn<EngineClient['createConnection']>(),
-    patchConnection: vi.fn<EngineClient['patchConnection']>(),
-    updateConnectionKeys: vi.fn<EngineClient['updateConnectionKeys']>(),
-    setBoxDefault: vi.fn<EngineClient['setBoxDefault']>(),
-    getConnectionUsage: vi.fn<EngineClient['getConnectionUsage']>(),
-    deleteConnection: vi.fn<EngineClient['deleteConnection']>(),
-}))
-const providerKeyProblem = vi.hoisted(() => vi.fn<typeof import('@/lib/engine/verify-provider-key').providerKeyProblem>())
-
-vi.mock('@/app/api/_auth/ownership', async importOriginal => {
-    const actual = await importOriginal<typeof import('@/app/api/_auth/ownership')>()
-    return {
-        ...actual,
-        requireWorkspaceContext: async () => state.ctx,
-        requireAdminContext: async () => {
-            if (state.ctx?.role !== 'admin') throw new actual.AuthorizationError(actual.ADMIN_ONLY)
-            return state.ctx
-        },
-    }
-})
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => state.db?.client }))
-vi.mock('@/supabase/server', () => ({
-    createClient: async () => ({ ...state.db?.client, auth: { getUser: async () => ({ data: { user: state.ctx?.authUser } }) } }),
-    getRequestAccessToken: async () => 'token',
-}))
-// Rerun Cloud's plans, whatever the build resolves @rerun/cloud/billing to: a self-hosted install has
-// no plan to lack, so the no_plan refusal only exists there.
-vi.mock('@rerun/cloud/billing', async () => ({
-    ...(await vi.importActual<typeof import('@/ee/lib/billing/entitlement')>('@/ee/lib/billing/entitlement')),
-    ...(await vi.importActual<typeof import('@/ee/lib/billing/plans')>('@/ee/lib/billing/plans')),
-    BILLING_ENABLED: true,
-}))
-vi.mock('@/lib/engine/client', async importOriginal => ({ ...(await importOriginal<EngineClient>()), ...engine }))
-vi.mock('@/lib/engine/verify-provider-key', () => ({ providerKeyProblem }))
-// An empty pool, whichever side @rerun/cloud/engines resolves to.
-vi.mock('@rerun/cloud/engines', async importOriginal => ({
-    ...(await importOriginal<typeof import('@rerun/cloud/engines')>()),
-    claimPoolEngine: async () => ({ ok: false, raced: false, error: 'No machine is available right now, new ones are being prepared. Please try again in a few minutes.' }),
-}))
-
-function boxConnection(fields: Pick<BoxConnection, 'id' | 'name' | 'provider' | 'models'> & Partial<BoxConnection>): BoxConnection {
-    return { extraModels: [], createdAt: '2026-11-02T09:00:00.000Z', connected: true, credentialRejected: false, planLimits: null, cliModels: null, providerModels: null, discoveredModels: null, ...fields }
-}
-
-const rerun = boxConnection({ id: 'rerun', name: 'Rerun', provider: 'rerun', models: [RERUN_MODELS.balanced] })
-const claude = boxConnection({
-    id: 'cnx-claude',
-    name: 'Claude',
-    provider: 'claude',
-    models: ['claude-opus-5-5', 'claude-sonnet-4-6'],
-    planLimits: { windows: [{ kind: 'weekly', label: null, usedPercent: 42, resetsAt: '2026-11-24T08:00:00.000Z' }], capturedAt: '2026-11-19T08:00:00.000Z' },
-})
-const opencode = boxConnection({ id: 'cnx-oc', name: 'OpenCode', provider: 'opencode', models: [OPENCODE_DEFAULT_MODEL] })
-const custom = boxConnection({ id: 'cnx-custom', name: 'Ollama', provider: 'custom', models: ['qwen3:4b'], baseUrl: 'https://llm.atelier-nord.fr/v1', discoveredModels: [{ id: 'qwen3:4b', contextWindow: 32768 }] })
-
-const enginePool: Rows<'engine_pool'> = [{ id: 'pool-1', engine_host: 'box-001.rerun.internal', engine_api_key: 'key', provider_server_id: 'srv-1', claimed_by_workspace_id: 7 }]
-const workspace: Rows<'workspaces'>[number] = { id: 7, name: 'Atelier Nord', plan: 'pro', subscription_status: 'active', boxes_archived_at: null }
-
-function openDatabase(overrides: { engine_pool?: Rows<'engine_pool'>; workspaces?: Rows<'workspaces'> } = {}, ctx: Partial<WorkspaceContext> = {}) {
-    forgetMachine(7)
-    const db = fakeSupabase(tableResolver({ engine_pool: enginePool, workspaces: [workspace], users: [], ...overrides }))
-    state.db = db
-    state.ctx = contractContext(db, { workspace: PRO_WORKSPACE, ...ctx })
-}
-
-// A paid plan comes with its month of Rerun credit; a lifetime plan with none (RER-498).
-const PRO_WORKSPACE = { ...CONTRACT_WORKSPACE, rerun_budget_micros: 10_000_000 }
-const LIFETIME_WORKSPACE = { ...CONTRACT_WORKSPACE, plan: 'lifetime', rerun_budget_micros: 0, rerun_used_micros: 0, rerun_topup_micros: 0 }
-
-// A workspace whose subscription ended: no machine yet, and none to claim.
-const withoutPlan = () => openDatabase({ engine_pool: [], workspaces: [{ ...workspace, subscription_status: 'canceled' }] })
-
-const asMember = () => openDatabase({}, { role: 'member', boxScope: 'assigned' })
-
-function providerEndpoints(answers: Record<string, () => Response>) {
-    vi.stubGlobal(
-        'fetch',
-        vi.fn<typeof fetch>(async input => {
-            const url = input instanceof Request ? input.url : String(input)
-            const answer = answers[url]
-            if (!answer) throw new Error(`Unexpected request to ${url}`)
-            return answer()
-        })
-    )
-}
-
-const claudeToken = () => Response.json({ access_token: 'sk-ant-oat01-access', refresh_token: 'sk-ant-ort01-refresh', expires_in: 28_800 })
-const codexApproved = { [CODEX_OAUTH.devicePollUrl]: () => Response.json({ authorization_code: 'ac_01', code_verifier: 'cv_01' }), [CODEX_OAUTH.tokenUrl]: () => Response.json({ access_token: 'codex-access', refresh_token: 'codex-refresh', id_token: '' }) }
-
-beforeEach(() => {
-    vi.clearAllMocks()
-    vi.stubEnv('MOBILE_OAUTH_TICKET_SECRET', 'contract-secret')
-    vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
-    vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '50')
-    openDatabase()
-    engine.listConnections.mockResolvedValue({ connections: [claude, opencode, custom, rerun], default: { connectionId: 'cnx-claude', model: 'claude-sonnet-4-6' }, backups: { backups: [], rerunCreditLastResort: false } })
-    engine.supportsOpencode.mockResolvedValue(true)
-    engine.supportsCustomProvider.mockResolvedValue(true)
-    engine.supportsGrok.mockResolvedValue(true)
-    engine.createConnection.mockImplementation(async (_conn, params: CreateBoxConnectionInput) => boxConnection({ id: `cnx-${params.provider}-2`, name: params.name, provider: params.provider, models: params.models }))
-    engine.patchConnection.mockImplementation(async (_conn, id, patch) => ({ ...claude, id, ...patch }))
-    engine.updateConnectionKeys.mockResolvedValue(['CLAUDE_CODE_OAUTH_TOKEN'])
-    engine.setBoxDefault.mockResolvedValue(undefined)
-    engine.getConnectionUsage.mockResolvedValue({ agents: [{ id: 'agent-scout', name: 'Scout' }], automations: [{ agentId: 'agent-scout', kind: 'schedule', slug: 'monday-leads' }], isBoxDefault: true })
-    engine.deleteConnection.mockResolvedValue({ agents: [{ id: 'agent-scout', name: 'Scout' }], automations: [], isBoxDefault: false })
-    providerKeyProblem.mockResolvedValue(null)
-})
-
-afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-})
+beforeEach(resetAiConnectionsContract)
+afterEach(restoreAiConnectionsContract)
 
 describe('the AI providers of the mobile app', () => {
     it('lists every provider of the machine to a build that knows them all', async () => {
@@ -202,6 +79,16 @@ describe('the AI providers of the mobile app', () => {
         expect(engine.patchConnection).toHaveBeenCalledWith(expect.anything(), 'cnx-claude', { name: 'Claude Max' })
     })
 
+    it('keeps the order set on the web when the app switches a model on or off', async () => {
+        const { PATCH } = await import('@/app/api/v1/ai-connections/[id]/route')
+        const res = await callRoute(PATCH, mobileApi.updateAiConnection, { params: { id: 'cnx-claude' }, body: { models: ['claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-opus-5-5'] } })
+        await expectContract(mobileApi.updateAiConnection, res)
+        expect(engine.patchConnection).toHaveBeenLastCalledWith(expect.anything(), 'cnx-claude', { models: ['claude-opus-5-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'] })
+
+        await callRoute(PATCH, mobileApi.updateAiConnection, { params: { id: 'cnx-claude' }, body: { models: ['claude-sonnet-4-6'] } })
+        expect(engine.patchConnection).toHaveBeenLastCalledWith(expect.anything(), 'cnx-claude', { models: ['claude-sonnet-4-6'] })
+    })
+
     it('reads a provider the machine no longer lists as missing', async () => {
         const { PATCH } = await import('@/app/api/v1/ai-connections/[id]/route')
         const res = await callRoute(PATCH, mobileApi.updateAiConnection, { params: { id: 'cnx-gone' }, body: { name: 'Gone' } })
@@ -238,6 +125,32 @@ describe('the AI providers of the mobile app', () => {
         expect(engine.setBoxDefault).toHaveBeenLastCalledWith(expect.anything(), { connectionId: 'cnx-claude', model: 'claude-sonnet-4-6' })
         await expectContract(mobileApi.setWorkspaceDefaultModel, await callRoute(PUT, mobileApi.setWorkspaceDefaultModel, { body: { connectionId: null, model: null } }))
         expect(engine.setBoxDefault).toHaveBeenLastCalledWith(expect.anything(), null)
+    })
+
+    it('pins a model at the top for the caller alone, after the ones already pinned, without touching the machine', async () => {
+        const { PUT } = await import('@/app/api/v1/ai-connections/pins/route')
+        const answer = await expectContract(mobileApi.setModelPin, await callRoute(PUT, mobileApi.setModelPin, { body: { connectionId: 'cnx-oc', model: OPENCODE_DEFAULT_MODEL, pinned: true } }))
+        const pins = [...ADA_PINS, { connectionId: 'cnx-oc', model: OPENCODE_DEFAULT_MODEL }]
+        expect(answer).toEqual({ pins })
+        expect(state.db!.writes('workspace_members')).toEqual([expect.objectContaining({ method: 'update', payload: { pinned_models: pins }, filters: expect.arrayContaining([expect.objectContaining({ method: 'eq', args: ['user_id', 'user-ada'] })]) })])
+        expect(engine.setBoxDefault).not.toHaveBeenCalled()
+        expect(engine.patchConnection).not.toHaveBeenCalled()
+    })
+
+    it('refuses a pin past the limit, says how many fit and writes nothing', async () => {
+        const full = Array.from({ length: MODEL_PINS_MAX }, (_, index) => ({ connectionId: 'cnx-oc', model: `model-${index}` }))
+        openDatabase({ workspace_members: [{ workspace_id: 7, user_id: 'user-ada', role: 'admin', pinned_models: full }] })
+        const { PUT } = await import('@/app/api/v1/ai-connections/pins/route')
+        const res = await callRoute(PUT, mobileApi.setModelPin, { body: { connectionId: 'rerun', model: RERUN_MODELS.balanced, pinned: true } })
+        expect(res.status).toBe(422)
+        expect(await res.json()).toMatchObject({ code: 'modelPinsFull', params: { max: MODEL_PINS_MAX } })
+        expect(state.db!.writes('workspace_members')).toEqual([])
+    })
+
+    it('unpins a model', async () => {
+        const { PUT } = await import('@/app/api/v1/ai-connections/pins/route')
+        const answer = await expectContract(mobileApi.setModelPin, await callRoute(PUT, mobileApi.setModelPin, { body: { ...ADA_PINS[0], pinned: false } }))
+        expect(answer).toEqual({ pins: [ADA_PINS[1]] })
     })
 })
 
@@ -359,7 +272,7 @@ describe('the Grok sign-in of the mobile app', () => {
     })
 
     it('signs an existing Grok connection in again, and refuses to land on another provider', async () => {
-        engine.listConnections.mockResolvedValue({ connections: [claude, rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'], credentialRejected: true })], default: null, backups: { backups: [], rerunCreditLastResort: false } })
+        engine.listConnections.mockResolvedValue({ connections: [claude, rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'], credentialRejected: true })], default: null, backups: { backups: [], rerunCreditLastResort: false }, routes: { enabled: false, routes: [] } })
         const { POST } = await import('@/app/api/v1/ai-connections/grok/poll/route')
         const ticket = mintGrokSignIn('user-ada', 7, { deviceCode: grokDeviceCode, expiresAt: Date.now() + 1_800_000 })
         providerEndpoints(grokPoll(grokApproved))
@@ -412,7 +325,7 @@ describe('the Grok sign-in of the mobile app', () => {
 
     const grokTicket = () => mintGrokSignIn('user-ada', 7, { deviceCode: grokDeviceCode, expiresAt: Date.now() + 1_800_000 })
     const revokedTokens = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/oauth2/revoke'))
-    const machineHolding = (...connections: BoxConnection[]) => ({ connections: [rerun, ...connections], default: null, backups: { backups: [], rerunCreditLastResort: false } })
+    const machineHolding = (...connections: BoxConnection[]) => ({ connections: [rerun, ...connections], default: null, backups: { backups: [], rerunCreditLastResort: false }, routes: { enabled: false, routes: [] } })
     const grokOnMachine = (fields: Partial<BoxConnection> = {}) => boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'], ...fields })
 
     it('keeps a sign-in the machine stored although its answer never came back, and revokes nothing', async () => {
@@ -476,7 +389,7 @@ describe('the Grok sign-in of the mobile app', () => {
     })
 
     it('drops what an earlier Grok sign-in left that the new one does not carry', async () => {
-        engine.listConnections.mockResolvedValue({ connections: [rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'] })], default: null, backups: { backups: [], rerunCreditLastResort: false } })
+        engine.listConnections.mockResolvedValue({ connections: [rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'] })], default: null, backups: { backups: [], rerunCreditLastResort: false }, routes: { enabled: false, routes: [] } })
         providerEndpoints(grokPoll(() => Response.json({ access_token: 'grok-access', refresh_token: 'grok-refresh', expires_in: 21600 })))
         const { POST } = await import('@/app/api/v1/ai-connections/grok/poll/route')
         await callRoute(POST, mobileApi.pollGrokSignIn, { body: { ticket: mintGrokSignIn('user-ada', 7, { deviceCode: grokDeviceCode, expiresAt: Date.now() + 1_800_000 }), connectionId: 'cnx-grok' } })
@@ -506,7 +419,7 @@ describe('the Grok sign-in of the mobile app', () => {
         const added = await callRoute(list.POST, mobileApi.createAiConnection, { body: { provider: 'grok', apiKey: 'xai-token-from-elsewhere' } })
         expect(await expectContract(mobileApi.createAiConnection, added, 400)).toMatchObject({ code: 'grokSignInOnly' })
 
-        engine.listConnections.mockResolvedValue({ connections: [rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'] })], default: null, backups: { backups: [], rerunCreditLastResort: false } })
+        engine.listConnections.mockResolvedValue({ connections: [rerun, boxConnection({ id: 'cnx-grok', name: 'Grok', provider: 'grok', models: ['grok-4.6'] })], default: null, backups: { backups: [], rerunCreditLastResort: false }, routes: { enabled: false, routes: [] } })
         const keys = await import('@/app/api/v1/ai-connections/[id]/keys/route')
         const replaced = await callRoute(keys.PUT, mobileApi.replaceAiConnectionKey, { params: { id: 'cnx-grok' }, body: { apiKey: 'xai-token-from-elsewhere' } })
         expect(await expectContract(mobileApi.replaceAiConnectionKey, replaced, 400)).toMatchObject({ code: 'grokSignInOnly' })

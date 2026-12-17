@@ -1,6 +1,6 @@
 ---
 title: "AI models"
-description: "The Rerun models on your OpenRouter key, your own API keys, and your Claude, ChatGPT, Grok or OpenCode plan."
+description: "The Rerun models on your OpenRouter key, your own API keys, and your Claude, ChatGPT, Grok, Google AI or OpenCode plan."
 ---
 
 import { Shot } from '/snippets/media.jsx'
@@ -25,23 +25,23 @@ The OpenRouter model behind each tier is set in `RERUN_UPSTREAM_MODELS`, in `app
 
 ## Your own API keys
 
-Open the workspace menu, the pill in the top left corner, and click **AI providers**. Add a key for any of these:
+Open the workspace menu, the pill in the top left corner, click **AI providers**, then **API keys**. Add a key for any of these:
 
 | Provider | Gives you |
 | --- | --- |
 | **Anthropic** | Claude models |
-| **OpenAI** | GPT models |
+| **OpenAI** | GPT models. For a project with data residency, switch on **Regional endpoint** to send its requests to that region's host, such as `https://eu.api.openai.com/v1`. The key is checked against that host, again whenever the endpoint changes on an existing connection |
 | **Google** | Gemini models |
 | **OpenRouter** | Every model OpenRouter carries. Also accepts a custom base URL and custom model ids, to point coworkers at your own router |
-| **Custom endpoint** | Any server that speaks the OpenAI chat format: your own model, or a provider not listed here. See below |
+| **Custom endpoint** | Any server that speaks the OpenAI chat format or the Responses API: your own model, or a provider not listed here. See below |
 
-<Shot src="/images/self-host/models/your-api-keys" alt="The Your API keys section of AI providers, with Anthropic, OpenAI, Google, OpenRouter and Custom endpoint" />
+<Shot src="/images/self-host/models/your-api-keys" alt="The API keys section of AI providers, with a tile for Anthropic, OpenAI, Google, OpenRouter and Custom endpoint" />
 
 Provider credentials belong to the workspace. They are stored on the workspace's server, in its data-dir, and never in Supabase. Every coworker of the workspace can use them.
 
 ## Your own model
 
-Under **Your API keys**, pick **Custom endpoint** to run coworkers on a model you host or on any OpenAI-compatible provider. Pick a server, check the address, paste a key if it needs one, and click **Connect**. The engine asks the server which models it serves and switches them on.
+Under **API keys**, pick **Custom endpoint** to run coworkers on a model you host or on any OpenAI-compatible provider. Pick a server, check the address, paste a key if it needs one, and click **Connect**. The engine asks the server which models it serves and switches them on.
 
 <Shot src="/images/self-host/models/custom-endpoint" alt="The Custom endpoint form: Server, Name, Base URL and an optional API key, then Connect" />
 
@@ -56,9 +56,11 @@ Under **Your API keys**, pick **Custom endpoint** to run coworkers on a model yo
 | **Mistral** | `https://api.mistral.ai/v1` | your Mistral key |
 | **DeepSeek** | `https://api.deepseek.com/v1` | your DeepSeek key |
 
-A reasoning model's thinking, such as DeepSeek's or Mistral Large's (`mistral-large-latest`), shows in the chat as the coworker's reasoning, apart from its answer.
+A reasoning model's thinking, such as DeepSeek's or Mistral Large's (`mistral-large-latest`), shows in the chat as the coworker's reasoning, apart from its answer, and so does a thought a model writes between `<think>` tags in its answer, as MiniMax does. How long it thinks is its [reasoning effort](/agents/configure#reasoning-effort): **Low**, **Medium** or **High** in the **…** menu of the model's row of the picker, or **Default** to send none.
 
 The engine is the one that calls the server, so the address has to work from the engine, not from your browser. With the Docker Compose setup, `localhost` inside the engine container is the container itself: Rerun tries `host.docker.internal` for you when `localhost` does not answer. It also tries `https` for an `http` address and adds `/v1` when you left it out, and the address that worked is the one saved. A new address typed in the connection later goes through the same check, and is only kept once the server answers there.
+
+A server behind a gate that wants more than a key, such as Cloudflare Access, takes headers of your own: click **Add headers** under the key and add each one by name and value (`CF-Access-Client-Id` and `CF-Access-Client-Secret` for a Cloudflare service token, see [Behind Cloudflare Access](/agents/configure#behind-cloudflare-access)). Up to 20 headers, stored as secrets: `Authorization` stays the key's, and `Host`, `Content-Type`, `Content-Length`, `Connection`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade` and `Expect` are refused. A value takes plain characters only: a pasted curly quote or a line break is refused.
 
 <Warning>
   Ollama keeps a 4k-token context by default, and a coworker's instructions and tools alone take about 28k. Start Ollama with `OLLAMA_CONTEXT_LENGTH=32768` (or more) or the model reads a cut prompt without saying so. On Linux, also set `OLLAMA_HOST=0.0.0.0` so the engine's container can reach it.
@@ -68,19 +70,24 @@ In the connection, under **Endpoint**:
 
 - **Context window** is used for models the server does not size itself (Ollama never does). Rerun compacts a conversation before it fills the window, also in the middle of a long run, 128k when nothing is set.
 - **Models see images** stays off by default. Turn it on for a vision model: screenshots and the computer tools need it.
+- **Headers** lists the headers sent with every request, by name only. Type a new value to replace one, add one, or remove it with the bin.
+- **Use the Responses API** stays off by default, and Rerun speaks the OpenAI chat format. When the server refuses a model over chat and points at `/responses` (on Azure AI Foundry, the GPT reasoning models answer `Function tools with reasoning_effort are not supported … use /v1/responses`), Rerun sends the call again over the Responses API and keeps that model on it once it has answered there, while the other models of the connection stay on chat. A server that does not serve `/responses` leaves you the refusal of chat, and the model stays on chat. Turn the switch on to send every model of the connection over the Responses API.
 - Add a model the server serves but does not list by its id.
+
+When the server reports what it read from or wrote into its prompt cache (`prompt_tokens_details` over chat, `input_tokens_details` over the Responses API, as Azure OpenAI and OpenAI do on their own for a long prompt), the coworker's **Logs** show the input of each run and each step with the part read from the cache (`111.6K in (16.8K cached) · 3.2K out`), plus what a run wrote into the cache, and [Usage](/usage) in its **Cached** column and its CSV. Rerun does not price a custom endpoint: these numbers let you work the cost out at your provider's rates.
 
 Small models are uneven at calling tools, which every coworker does all the time. A model of 30B parameters or more, or a hosted one, gives far better results than a 4B one.
 
 On Rerun Cloud, the address has to be a public one: a cloud machine cannot reach your computer. Expose a local server through a tunnel to use it there, as in [Your own Ollama](/agents/configure#your-own-ollama).
 
-## Your Claude, ChatGPT or Grok plan
+## Your Claude, ChatGPT, Grok or Google AI plan
 
-In the same **AI providers** dialog, connect a plan you already pay for:
+In the same **AI providers** dialog, under **Subscriptions**, connect a plan you already pay for:
 
 - **Claude**, with a Pro or Max plan
 - **ChatGPT**, with a Plus or Pro plan
 - **Grok**, with a plan that includes Grok Build, such as SuperGrok
+- **Gemini**, with a Google AI Pro or Ultra plan
 
 Sign in once and your coworkers run on the plan. The engine image ships the official Claude Code and Codex command-line tools that make this work, so there is nothing to install on the server.
 
@@ -89,6 +96,8 @@ A coworker on a ChatGPT plan also generates and edits images, with the image too
 ### Claude
 
 Click **Open Claude**, approve the sign-in with your Claude account, then paste the code Claude shows. A code works once, and only for the last **Open Claude** you clicked: if Claude refuses it, Rerun says so and does not send it again. Click **Open Claude again** and paste the new code.
+
+A new Claude connection runs Sonnet 5.5 until you pick another model. Opus 5.5 is one pick away, but it spends the 5-hour limit of a Pro plan much faster, all the more when several coworkers work at once.
 
 ### Grok
 
@@ -108,6 +117,30 @@ The sign-in needs `MOBILE_OAUTH_TICKET_SECRET` set, like every other sign-in of 
   The app offers Grok on a server whose engine is recent enough to run it. On an older engine it is not listed until the engine is updated.
 </Note>
 
+### Google AI
+
+Click **Google AI Pro or Ultra**, then **Sign in with Google**: the machine starts Google's sign-in and opens Google's page. Approve it with your Google account, paste the code Google shows, and name the connection (**Google AI** by default). A link lives 10 minutes: if it expires, or Google refuses the code, click **Get a new link**. There is no key to paste: a Google AI plan only arrives through this sign-in. The app does the same from **Add subscription**. The tokens stay on the machine, never in the browser, the phone or the hub.
+
+- One Google account per connection: the same account a second time is refused.
+- Use a personal Google account for Google AI Pro or Ultra. A Google Workspace (work) account always gets Antigravity's free quota, whatever its Workspace plan: only Gemini 4 Hydrogen, with a weekly allowance. The connection then says **On the free quota of Antigravity**. It shows the tier Google serves the account on, for example **Google AI Pro**.
+- Gemini 4 Hydrogen is the default and runs on every tier. The plan also offers Gemini 4 Neon and Gemini 4 Carbon; Claude Sonnet 5.5 and Claude Opus 5.5 from Google AI Pro; Gemini 4 Argon and GPT-OSS 120B on Ultra. Rerun reads which ones your account is served when it connects, on every session, and once a day: a model the plan leaves out shows **Not in your Google AI plan**.
+- Reasoning effort: Neon and Hydrogen go from Low to Extra high, Carbon and the Claude models from Low to High, Argon Medium and High. GPT-OSS has none.
+- Coworkers use up to 500k tokens of context on Google AI, and Rerun compacts a conversation before it fills it.
+- Every model of the plan reads images except GPT-OSS. A coworker opens an image a tool returns itself only when **Run commands** is on for it; without it, it asks for a description of the image, and the computer tools are not offered.
+- The connection shows two groups of limits, each with a **5-hour** and a **weekly** window: the Gemini models, and Claude and GPT (**Claude and GPT 5-hour**, **Claude and GPT weekly**). When one group runs out, only its models stop: Gemini keeps running when the Claude window is spent, and the other way round. When a window runs out, the chat says **Google AI weekly limit reached** (**Google AI usage limit reached** for a 5-hour window) with its reset, and coworkers move to your backup models, if you set any.
+- A Google account held back by Google reads **Google needs to verify this account**.
+- Google AI runs through Antigravity's command-line tool, on the machine. If Google turns the sign-in away, the connection asks you to **Sign in again**.
+- Removing the connection deletes its Google sign-in from the machine. It stays listed at myaccount.google.com/permissions under Antigravity, where you can revoke it: that also signs Antigravity out on your other devices.
+- A run on a Google AI plan costs no Rerun credit and shows **No price** in [Usage](/usage).
+
+The engine downloads Antigravity's command-line tool the first time you sign in with Google on a machine: about 126 MB, 355 MB once unpacked under `<data dir>/tools/agy/`, with about 1.25 GB of free disk needed. A machine that never connects Google never downloads it. It runs on Linux (x64 and arm64) and on Apple Silicon Macs. The machine must reach accounts.google.com, oauth2.googleapis.com, antigravity.google, cloudcode-pa.googleapis.com, daily-cloudcode-pa.googleapis.com and github.com. To use another binary instead of downloading, set `RERUN_AGY_PATH` (see [Configuration](/self-host/configuration#engine-variables)).
+
+The sign-in needs `MOBILE_OAUTH_TICKET_SECRET` set: see [Secrets](/self-host/configuration#secrets).
+
+<Note>
+  The app offers Google AI on a server whose engine is recent enough to run it. On an older engine it is not listed until the engine is updated.
+</Note>
+
 ### OpenCode
 
 Paste an OpenCode key (it starts with `oc_sk_`, get one at [opencode.ai/auth](https://opencode.ai/auth)) under **OpenCode Go or Console**. One key reaches both of OpenCode's catalogs:
@@ -118,6 +151,8 @@ Paste an OpenCode key (it starts with `oc_sk_`, get one at [opencode.ai/auth](ht
 The Go catalog also carries models OpenCode serves for nothing, marked **Free**. They are listed but start switched off, because a free endpoint can train on what it is sent: switch on the ones you want your coworkers to use for rough work. OpenCode serves every Go model, the free ones included, only to a key whose account has an active Go subscription: without one, the chat says **No OpenCode Go subscription**. The free models of the Console catalog are not offered: OpenCode refuses them to an API key and answers "subscribe to OpenCode Go".
 
 The **Privacy** settings of the OpenCode account also decide which Go models it may use. A model hosted outside Europe and the United States (DeepSeek, for one) runs only once **Global** is selected there, and a model that trains on what it is sent (Muse Spark, Iceman Contributor Free) only once endpoints that train on request data are allowed. Until then the chat says **Blocked by your OpenCode settings** and names the setting.
+
+The engine reads both catalogs again on its own, when it starts and then at most every half hour while the models are listed, so nothing has to be reconnected: a model OpenCode publishes later appears on the connection with a **New** badge, switched off until you switch it on, and a model OpenCode stops serving is no longer run.
 
 A model sold on both sides appears twice, once per catalog. OpenCode runs inside the engine itself, with no command-line tool.
 
@@ -133,6 +168,6 @@ Picking a model in the chat changes it for the coworker, in every conversation w
 
 ## Embeddings
 
-Semantic search of the services catalog and of the coworkers' memories needs embeddings. They run on `RERUN_EMBED_API_KEY`, an OpenRouter key, through the app. Without it, both searches fall back to keyword search, which works but matches less.
+Semantic search of the services catalog, of the use cases of the template library and of the coworkers' memories needs embeddings. They run on `RERUN_EMBED_API_KEY`, an OpenRouter key, through the app. Without it, these searches fall back to keyword search, which works but matches less.
 
 You can use the same OpenRouter key for both variables, or a separate one to see the two costs apart.

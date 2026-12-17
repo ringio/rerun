@@ -1,8 +1,4 @@
 {
-    "sheet": {
-        "back": "رجوع",
-        "close": "إغلاق"
-    },
     "badge": {
         "creditsUsedUp": "نفد الرصيد",
         "signInAgain": "سجّل الدخول مجددًا",
@@ -14,7 +10,7 @@
         "agentsFallBack": "سيعود {agents} إلى النموذج الافتراضي لمساحة العمل.",
         "automationsFallBack": "{count, plural, zero {لن تعود أي أتمتة} one {ستعود أتمتة واحدة} two {ستعود أتمتتان} few {ستعود # أتمتات} many {ستعود # أتمتة} other {ستعود # أتمتة}} إلى النموذج الافتراضي لمساحة العمل.",
         "agentsAndAutomationsFallBack": "سيعود {agents} و{count, plural, zero {لا أتمتة} one {أتمتة واحدة} two {أتمتتان} few {# أتمتات} many {# أتمتة} other {# أتمتة}} إلى النموذج الافتراضي لمساحة العمل.",
-        "holdsDefault": "يحمل النموذج الافتراضي لمساحة العمل، وسيتم مسحه: كل زميل لم يختر نموذجًا سيعود إلى Rerun.",
+        "holdsDefault": "يحمل النموذج الافتراضي لمساحة العمل، وسيتم مسحه: كل زميل لم يختر نموذجًا سيعود إلى {brand}.",
         "nothingRuns": "ستُحذف بيانات الاعتماد. لا شيء يعمل عليها."
     },
     "list": {
@@ -29,8 +25,8 @@
         "apiKeysPitch": "ادفع لمزوّدك مباشرة، حسب الرموز.",
         "addApiKey": "إضافة مفتاح API",
         "via": "عبر {name}",
-        "creditsUsedUpPickModel": "نفد رصيد Rerun حتى يعود {backOn}، لذا توقف مؤقتًا الزملاء الذين ليس لديهم نموذج خاص. اختر نموذجًا آخر ليواصلوا العمل.",
-        "creditsUsedUpAddSource": "نفد رصيد Rerun حتى يعود {backOn}، لذا توقف مؤقتًا الزملاء الذين ليس لديهم نموذج خاص. أضف خطة أو مفتاح API ليواصلوا العمل.",
+        "creditsUsedUpPickModel": "نفد رصيد {brand} حتى يعود {backOn}، لذا توقف مؤقتًا الزملاء الذين ليس لديهم نموذج خاص. اختر نموذجًا آخر ليواصلوا العمل.",
+        "creditsUsedUpAddSource": "نفد رصيد {brand} حتى يعود {backOn}، لذا توقف مؤقتًا الزملاء الذين ليس لديهم نموذج خاص. أضف خطة أو مفتاح API ليواصلوا العمل.",
         "defaultBroken": "توقف الزملاء الذين ليس لديهم نموذج خاص. أصلح {name} أو اختر نموذجًا آخر.",
         "signInAgain": "سجّل الدخول مجددًا",
         "addKey": "إضافة مفتاح"
@@ -60,8 +56,8 @@
     "credit": {
         "title": "رصيد هذا الشهر",
         "percent": "{percent}%",
-        "usedUp": "توقف مؤقتًا الزملاء الذين يعملون على Rerun حتى يعود الرصيد {backOn}. اختر نموذجًا افتراضيًا آخر ليواصلوا العمل.",
-        "included": "مضمّن في خطة Rerun. لا مفتاح ولا إعداد."
+        "usedUp": "توقف مؤقتًا الزملاء الذين يعملون على {brand} حتى يعود الرصيد {backOn}. اختر نموذجًا افتراضيًا آخر ليواصلوا العمل.",
+        "included": "مضمّن في خطة {brand}. لا مفتاح ولا إعداد."
     },
     "reconnect": {
         "signInRejected": "رُفض تسجيل الدخول هذا. الزملاء الذين يستخدمونه متوقفون حتى تسجّل الدخول مجددًا.",
@@ -109,13 +105,20 @@
         "connect": "ربط"
     },
     "modelSheet": {
-        "close": "إغلاق",
         "title": "اختر النموذج",
         "notAnswering": "جهاز مساحة العمل هذه لا يستجيب. حاول مرة أخرى بعد قليل.",
         "workspaceDefault": "افتراضي مساحة العمل",
+        "smartRouting": "التوجيه الذكي",
+        "smartRoutingLead": "يرسل كل محادثة إلى النموذج المناسب",
+        "smartRoutingFallback": "يعود إلى {model} عبر {connection}",
+        "smartRoutingFallbackModel": "يعود إلى {model}",
+        "smartRoutingNoRoute": "أضف مسارًا في مزوّدي الذكاء الاصطناعي على الويب أولًا",
         "addProvider": "إضافة مزوّد",
         "reasoning": "الاستدلال",
-        "reasoningOf": "استدلال {model}",
+        "pinned": "المثبّتة",
+        "pinToTop": "تثبيت في الأعلى",
+        "unpin": "إلغاء التثبيت",
+        "rowMenu": "خيارات {model}",
         "effortDefault": "افتراضي",
         "effortLow": "منخفض",
         "effortMedium": "متوسط",
@@ -136,7 +139,7 @@
     "claude": {
         "claudeTokenIsApiKey": "هذا مفتاح API من Anthropic. أضفه كاتصال Anthropic (API) بدلًا من ذلك.",
         "claudeTokenIsCode": "هذا هو الرمز من Claude. انقر على Get token أولًا، ثم الصق الرمز هنا.",
-        "approve": "وافق على Rerun في Claude",
+        "approve": "وافق على {brand} في Claude",
         "open": "افتح Claude",
         "openAgain": "افتح Claude مجددًا",
         "pasteStep": "الصق الرمز",
@@ -155,7 +158,7 @@
         "enterStep": "أدخل الرمز على OpenAI",
         "copied": "تم النسخ",
         "copyAdminMessage": "انسخ رسالة له",
-        "adminMessage": "مرحبًا! هل يمكنك تفعيل \"Device code authorization for Codex\" في إعدادات مساحة عمل ChatGPT لدينا؟ أحتاج إليه لربط خطة ChatGPT الخاصة بي بـ Rerun.",
+        "adminMessage": "مرحبًا! هل يمكنك تفعيل \"Device code authorization for Codex\" في إعدادات مساحة عمل ChatGPT لدينا؟ أحتاج إليه لربط خطة ChatGPT الخاصة بي بـ {brand}.",
         "copyCode": "نسخ الرمز",
         "openOpenAI": "افتح OpenAI",
         "enterHint": "أدخله في صفحة OpenAI ووافق. ستلتقطه هذه الشاشة تلقائيًا.",
@@ -191,5 +194,22 @@
         "enterHint": "الصق الرمز في صفحة xAI ووافق. ستلتقط هذه الشاشة ذلك تلقائيًا.",
         "plans": "يعمل مع اشتراك Grok يشمل Grok Build، مثل SuperGrok.",
         "expired": "انتهت صلاحية هذا الرمز. احصل على رمز جديد."
+    },
+    "nudge": {
+        "heading": "امنح زملاءك الذكاء الاصطناعي الخاص بك",
+        "description": "اربط خطة الذكاء الاصطناعي التي تدفع ثمنها بالفعل: يستخدم زملاؤك نماذج أقوى ولا يستهلكون أرصدة {brand} الخاصة بك.",
+        "apiKey": "استخدام مفتاح API",
+        "later": "لاحقًا"
+    },
+    "antigravity": {
+        "signInStep": "سجّل الدخول إلى Google",
+        "open": "سجّل الدخول عبر Google",
+        "openAgain": "افتح Google مجددًا",
+        "newLink": "احصل على رابط جديد",
+        "pasteStep": "الصق الرمز",
+        "codeLabel": "الرمز من Google",
+        "checking": "جارٍ التحقق من الرمز…",
+        "paste": "لصق",
+        "connect": "ربط"
     }
 }

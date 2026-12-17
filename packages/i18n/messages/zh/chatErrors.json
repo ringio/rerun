@@ -4,6 +4,9 @@
         "title": "模型已满载",
         "message": "此模型目前没有可用容量。请稍后重试，或选择其他模型。"
     },
+    "providerRefusal": {
+        "message": "模型提供方拒绝了此请求：“{reason}” 再次发送也会得到同样的回复，请切换到其他模型继续。"
+    },
     "opencodePrivacy": {
         "title": "被您的 OpenCode 设置阻止",
         "region": "您的 OpenCode 账号只允许使用托管在欧洲和美国的模型。请在 OpenCode console 的 Privacy 中选择 Global，或选择其他模型。",
@@ -27,7 +30,8 @@
         "machine_memory": "机器内存已满",
         "machine_disk": "机器磁盘已满",
         "machine_busy": "机器太忙",
-        "machine_starting": "机器正在启动"
+        "machine_starting": "机器正在启动",
+        "tool_loop": "同事陷入了循环"
     },
     "messages": {
         "budget": "本周期的 {brand} 积分已用完。请添加积分，或等待每月重置。",
@@ -42,7 +46,8 @@
         "machine_memory": "你的机器内存已满，有一条命令被停止。关闭同事不再需要的浏览器，把工作拆成更小的步骤，或换一台更大的机器。",
         "machine_disk": "你的机器磁盘已满，无法再保存任何内容。删除同事不再需要的文件，或添加存储。",
         "machine_busy": "你的机器太忙，没能及时响应：同时运行的任务太多。请稍后再试，或换一台更大的机器。",
-        "machine_starting": "你的机器正在重启，尚未就绪。请稍后再试。"
+        "machine_starting": "你的机器正在重启，尚未就绪。请稍后再试。",
+        "tool_loop": "同事一直重复同一个调用并得到同样的回复，因此运行已停止。请切换到更强的模型，或换个说法提出请求。"
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "已达到 OpenCode Go 上限",
             "openaiCredits": "OpenAI API 积分已用完",
             "anthropicCredits": "Anthropic API 积分已用完",
-            "grokNoSubscription": "没有 Grok 订阅"
+            "grokNoSubscription": "没有 Grok 订阅",
+            "googleFreeTier": "{model} 不在 Google 的免费层级中",
+            "antigravityVerify": "Google 需要验证此账号"
         },
         "messages": {
             "openaiCredits": "您的 OpenAI API 账号已没有积分。请在 platform.openai.com 上添加积分，或将此同事切换到其他模型。",
@@ -86,7 +93,10 @@
             "model": "您的 {plan} 套餐已达到 {model} 上限。其他 {plan} 模型仍可运行：请切换到其中之一。",
             "sessionResets": "您的 {plan} 套餐已用完当前用量窗口。它将于 {resetsAt} 恢复；在此期间，请将此同事切换到其他模型。",
             "session": "您的 {plan} 套餐已用完当前用量窗口。它会自动恢复；在此期间，请将此同事切换到其他模型。",
-            "grokNoSubscription": "此 xAI 账户没有包含 Grok Build 的 Grok 订阅。请在 grok.com 订阅，或将此同事切换到其他提供商。"
+            "antigravityVerify": "在您验证之前，Google 会暂时限制此账号。请在电脑上用它登录 Antigravity，按 Google 的步骤操作，然后重新发送消息。",
+            "antigravityVerifyLink": "在您验证之前，Google 会暂时限制此账号。请打开 {url}，按 Google 的步骤操作，然后重新发送消息。",
+            "grokNoSubscription": "此 xAI 账户没有包含 Grok Build 的 Grok 订阅。请在 grok.com 订阅，或将此同事切换到其他提供商。",
+            "googleFreeTier": "Google 的免费层级不包含 {model}。请为你的 AI Studio 密钥开启结算，或选择其他模型。"
         }
     }
 }

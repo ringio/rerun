@@ -1,10 +1,9 @@
-import { FOREMAN_AGENT_ID, parseHitlReply, reasoningEffortSchema, SESSION_ARCHIVED, type SessionKind } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, isCallPickUp, parseHitlReply, reasoningEffortSchema, SESSION_ARCHIVED, type SessionKind, voiceCallSchema } from '@rerun/contracts'
 
 import { actorFromContext, assertRunInReach, runSessionsInReach } from '@/app/api/_auth/access'
 import { resolveAgentTarget, type AgentChatTarget } from '@/app/api/_services/chat.service'
 import { sendTurn } from '@/lib/chat/send-turn'
 import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
-import { isPhoneStepPending } from '@rerun/cloud/phone.server'
 import { messageAuthorOf } from '@/app/api/_services/me.service'
 import { requestTimeZone } from '@/lib/i18n/request-locale'
 import { getWorkspaceConnection, NoEngineError } from '@/app/api/_services/workspace-engine.service'
@@ -17,9 +16,10 @@ import { readAnswers, writeAnswers } from '@/lib/foreman/profile'
 import { shownLanguage } from '@/lib/foreman/language'
 import { loadForemanState } from '@/lib/foreman/state'
 import { resolveForemanSurface } from '@/lib/foreman/surface.server'
+import { chiefOfStaffRefusal, workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
 import { drawsPlanCard } from '@/lib/foreman/subscription-offer'
 import { clientOf } from '@/app/api/v1/_lib/client-platform'
-import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
+import { randomUuid } from '@/lib/random-uuid'
 
 // The foreman of every workspace past its onboarding, running on the workspace's engine. The loop,
 // the model and the transcript are the engine's; the hub only hands it, on every turn, the
@@ -27,7 +27,7 @@ import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
 // does for an agent. The model is picked as
 // for an agent, a Claude or Codex subscription included, which the hub cannot reach.
 
-type EngineForemanBody = { sessionId?: unknown; text?: unknown; connectionId?: unknown; model?: unknown; effort?: unknown; queued?: unknown; kind?: unknown }
+type EngineForemanBody = { sessionId?: unknown; text?: unknown; connectionId?: unknown; model?: unknown; effort?: unknown; queued?: unknown; kind?: unknown; call?: unknown }
 
 function requestedKind(kind: unknown): SessionKind | null {
     return kind === 'general' || kind === 'thread' ? kind : null
@@ -41,13 +41,13 @@ async function authorize(): Promise<Awaited<ReturnType<typeof requireWorkspaceCo
         return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
     if (ctx.authUser.is_anonymous) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+    if (!(await workspaceHasChiefOfStaff(ctx.workspace.id))) return chiefOfStaffRefusal()
     return ctx
 }
 
 export async function POST(req: Request): Promise<Response> {
     const ctx = await authorize()
     if (ctx instanceof Response) return ctx
-    if (await isPhoneStepPending(ctx.supabase, ctx.userId)) return Response.json({ error: PHONE_REQUIRED_MESSAGE }, { status: 403 })
 
     let body: EngineForemanBody
     try {
@@ -66,11 +66,20 @@ export async function POST(req: Request): Promise<Response> {
     const model = typeof body.model === 'string' ? body.model : undefined
     const effort = reasoningEffortSchema.nullable().optional().catch(undefined).parse(body.effort)
     const queued = body.queued === true
+    // A call this hub cannot read is dropped: the turn still goes, the usual way.
+    const call = voiceCallSchema.optional().catch(undefined).parse(body.call)
 
     // The zone only helps the Chief of Staff: a request it cannot be read from still sends.
     const timezone = await requestTimeZone().catch(() => undefined)
     let existing = await engineSessionOf(ctx, sessionId)
-    if (existing?.archived) return Response.json({ error: SESSION_ARCHIVED }, { status: 409 })
+    if (existing?.archived && !existing.formerGeneral) return Response.json({ error: SESSION_ARCHIVED }, { status: 409 })
+    // General was reset while this client still held it (an app build that predates the reset, a tab
+    // asleep through it): the message goes to General as it is now, or opens one under an id of its own.
+    const formerGeneral = !!existing?.formerGeneral
+    if (formerGeneral) {
+        existing = null
+        sessionId = randomUuid()
+    }
 
     // The app sends its platform (`x-rerun-client`), the web nothing.
     const state = await loadForemanState(ctx, shownLanguage(req.headers), clientOf(req)?.platform ?? 'web')
@@ -88,10 +97,10 @@ export async function POST(req: Request): Promise<Response> {
     let kind: SessionKind = 'thread'
     if (!existing) {
         const general = await findForemanGeneral(ctx).catch(() => null)
-        kind = requestedKind(body.kind) ?? (general ? 'thread' : 'general')
+        kind = formerGeneral ? 'general' : (requestedKind(body.kind) ?? (general ? 'thread' : 'general'))
         if (kind === 'general' && general) {
             sessionId = general.id
-            existing = { engineSessionId: general.engineSessionId, archived: false }
+            existing = { engineSessionId: general.engineSessionId, archived: false, formerGeneral: false }
         }
     }
 
@@ -111,11 +120,11 @@ export async function POST(req: Request): Promise<Response> {
         sender: ctx,
         author: await messageAuthorOf(ctx, timezone),
         queued,
-        engine: () => foremanTurnParams(ctx, state, target, { connectionId, model, effort, source: 'dashboard', greeting, typed: !greeting && !parseHitlReply(text) }),
+        engine: () => foremanTurnParams(ctx, state, target, { connectionId, model, effort, source: 'dashboard', call, greeting, typed: !greeting && !parseHitlReply(text) }),
         conversationId: sessionId,
         engineSessionId: existing?.engineSessionId ?? undefined,
         log: 'agent=foreman',
-        preview: greeting ? null : text,
+        preview: greeting || isCallPickUp(text) ? null : text,
         // The first words the welcome page left owed, and the one relaunch of the plan card where it is
         // drawn, are spent once the engine took the turn.
         started: async () => {

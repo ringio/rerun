@@ -444,7 +444,7 @@
             },
             "where": {
                 "question": "Where do my Coworkers actually run?",
-                "answer": "On their own machine in the cloud, in Europe, one per workspace and isolated from everyone else. It is always on, and its files, its memory and its databases stay inside it."
+                "answer": "On their own machine in the cloud, in Europe or North America, one per workspace and isolated from everyone else. It is always on, and its files, its memory and its databases stay inside it."
             },
             "selfHost": {
                 "question": "Can I host Rerun myself?",
@@ -492,7 +492,7 @@
             },
             "phone": {
                 "question": "Can I use Rerun from my phone?",
-                "answer": "Yes. Rerun has its own app on the App Store and Google Play: the board, the conversations and the approvals, built for a small screen."
+                "answer": "Yes. Rerun has its own app on the App Store (TestFlight in the EU) and Google Play: the board, the conversations and the approvals, built for a small screen."
             },
             "billing": {
                 "question": "How does billing work? Do I pay per person?",

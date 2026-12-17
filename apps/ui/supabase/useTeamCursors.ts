@@ -6,12 +6,38 @@ import { createChannelRecovery } from '@/supabase/channel-recovery'
 import { createClient } from '@/supabase/client'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { REALTIME_CHANNEL_STATES, type RealtimeChannel } from '@supabase/supabase-js'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 export type { TeamCursor } from '@/lib/board/team-cursor'
 
 const STALE_MS = 5000
 const THROTTLE_MS = 100
+
+// The cursors live outside React's state: each message used to render the whole board again, up to
+// ten times a second per teammate. Only the layer that draws them reads this, once per frame.
+export type CursorStore = { get: () => TeamCursor[]; subscribe: (listener: () => void) => () => void }
+
+function createCursorStore(): CursorStore & { set: (cursors: TeamCursor[]) => void } {
+    let cursors: TeamCursor[] = []
+    const listeners = new Set<() => void>()
+    return {
+        get: () => cursors,
+        subscribe: listener => {
+            listeners.add(listener)
+            return () => listeners.delete(listener)
+        },
+        set: next => {
+            cursors = next
+            for (const listener of listeners) listener()
+        },
+    }
+}
+
+const NO_CURSORS: TeamCursor[] = []
+
+export function useCursors(store: CursorStore): TeamCursor[] {
+    return useSyncExternalStore(store.subscribe, store.get, () => NO_CURSORS)
+}
 
 export function useTeamCursors(workspaceId: number | undefined) {
     const { session, organizationStaff } = useSession()
@@ -28,8 +54,9 @@ export function useTeamCursors(workspaceId: number | undefined) {
         memberOfRef.current = memberOf
     })
 
-    const [cursors, setCursors] = useState<TeamCursor[]>([])
+    const [store] = useState(createCursorStore)
     const cursorsRef = useRef<Map<string, TimedCursor>>(new Map())
+    const frameRef = useRef(0)
     const channelRef = useRef<RealtimeChannel | null>(null)
     const lastSentRef = useRef(0)
     const visibleRef = useRef(visible)
@@ -39,7 +66,13 @@ export function useTeamCursors(workspaceId: number | undefined) {
         if (visible && userId && channel?.state === REALTIME_CHANNEL_STATES.joined) void channel.track({ userId })
     }, [visible, userId])
 
-    const flush = useCallback(() => setCursors(Array.from(cursorsRef.current.values())), [])
+    const flush = useCallback(() => {
+        if (frameRef.current) return
+        frameRef.current = requestAnimationFrame(() => {
+            frameRef.current = 0
+            store.set(Array.from(cursorsRef.current.values()))
+        })
+    }, [store])
 
     useEffect(() => {
         if (!channelKey || !userId) return
@@ -48,16 +81,16 @@ export function useTeamCursors(workspaceId: number | undefined) {
         const cursorsMap = cursorsRef.current
         let disposed = false
         let channel: RealtimeChannel | null = null
-        // Un canal fermé par le serveur (token expiré, onglet réveillé) n'est jamais rejoint par
-        // realtime-js : sans remplacement, les curseurs restent morts jusqu'au reload.
+        // A channel closed by the server (expired token, awakened tab) is never rejoined by
+        // realtime-js: without a replacement, the cursors stay dead until reload.
         const recovery = createChannelRecovery(() => {
             if (!disposed) void setup()
         })
 
-        // Le topic est une room broadcast partagée, donc il ne peut pas être rendu unique. Le
-        // client browser étant un singleton, un remontage rapide peut retomber sur le canal
-        // précédent encore joint (removeChannel est asynchrone) et ses `.on()` throwent : on
-        // attend la fin du teardown du canal homonyme avant d'en créer un neuf.
+        // The topic is a shared broadcast room, so it cannot be made unique. The browser client
+        // being a singleton, a quick remount can land on the previous channel still joined
+        // (removeChannel is asynchronous) and its `.on()` calls throw: wait for the teardown of the
+        // same-named channel before creating a new one.
         const setup = async () => {
             const stale = supabase.getChannels().find(c => c.topic === `realtime:${channelKey}`)
             if (stale) await supabase.removeChannel(stale)
@@ -108,18 +141,20 @@ export function useTeamCursors(workspaceId: number | undefined) {
             disposed = true
             recovery.dispose()
             clearInterval(prune)
+            cancelAnimationFrame(frameRef.current)
+            frameRef.current = 0
             cursorsMap.clear()
-            setCursors([])
+            store.set([])
             channelRef.current = null
             if (channel) supabase.removeChannel(channel)
         }
-    }, [channelKey, userId, flush])
+    }, [channelKey, userId, flush, store])
 
     const onPointerWorldMove = useCallback(
         (world: { x: number; y: number } | null) => {
             const channel = channelRef.current
-            // Hors d'un canal joint, realtime-js retombe sur un POST HTTP à chaque appel, soit jusqu'à
-            // 10 requêtes par seconde pendant un pan. Un curseur perdu n'a aucune importance.
+            // Outside a joined channel, realtime-js falls back on an HTTP POST on every call, up to
+            // 10 requests per second during a pan. A lost cursor does not matter.
             if (!visible || !channel || channel.state !== REALTIME_CHANNEL_STATES.joined || !userId) return
 
             if (!world) {
@@ -135,5 +170,5 @@ export function useTeamCursors(workspaceId: number | undefined) {
         [userId, visible]
     )
 
-    return { cursors, onPointerWorldMove }
+    return { cursors: store as CursorStore, onPointerWorldMove }
 }

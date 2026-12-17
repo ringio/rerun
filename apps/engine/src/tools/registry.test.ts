@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
     connected: [] as string[],
     mcpTools: {} as Record<string, unknown>,
     mcpServer: 'linear',
+    schemaOnError: [] as boolean[],
     dbClosed: [] as string[],
     desktop: true,
     capture: true,
@@ -27,7 +28,10 @@ vi.mock('./mcp-pool.js', () => ({
         const prefix = `${state.mcpServer}_`
         return [{ agentId: agent.id, name: state.mcpServer, tools: Object.entries(state.mcpTools).map(([name, t]) => ({ name: name.slice(prefix.length), description: (t as { description?: string }).description, inputSchema: { type: 'object' } })), call: async () => ({ content: [] }) }]
     },
-    pooledMcpToolSet: () => state.mcpTools,
+    pooledMcpToolSet: (servers: { name: string; tools: { name: string }[] }[], schemaOnError = false) => {
+        state.schemaOnError.push(schemaOnError)
+        return Object.fromEntries(Object.entries(state.mcpTools).filter(([name]) => servers.some(server => server.tools.some(t => `${server.name}_${t.name}` === name))))
+    },
 }))
 
 vi.mock('../db/agentDb.js', async importOriginal => ({
@@ -55,7 +59,7 @@ const { toolPayloadChars } = await import('./payload.js')
 const { MCP_CALL_TOOL, MCP_SEARCH_TOOL } = await import('./mcp-search.js')
 const { sentToolNames } = await import('./held-search.js')
 const { MAX_SENT_TOOLS, TOOL_CALL_TOOL, TOOL_SEARCH_TOOL, heldToolsOf } = await import('./tool-search.js')
-const { dynamicTool, jsonSchema } = await import('ai')
+const { asSchema, dynamicTool, jsonSchema } = await import('ai')
 const { toolCatalog } = await import('./catalog.js')
 const { agentConfigSchema } = await import('../agents/types.js')
 const { TOOL_RESULT_CHAR_LIMIT, TOOL_RESULT_READ_TOOL } = await import('./builtin/tool-result-file.js')
@@ -80,6 +84,7 @@ beforeEach(() => {
     state.connected.length = 0
     state.mcpTools = {}
     state.mcpServer = 'linear'
+    state.schemaOnError.length = 0
     state.dbClosed.length = 0
     state.desktop = true
     state.capture = true
@@ -89,7 +94,7 @@ beforeEach(() => {
 // The schemas of the tools sent ride along on every step of every run: the budget is what they may
 // cost a prompt (a ratchet, set just above what the list weighs today and lowered as families move
 // on demand), and the per-tool cap is what the OpenAI chat API accepts for a description.
-const TOOL_PAYLOAD_CHARS_BUDGET = 58_100
+const TOOL_PAYLOAD_CHARS_BUDGET = 42_750
 const TOOL_DESCRIPTION_CHARS_CAP = 1_024
 
 describe('tool payload', () => {
@@ -100,27 +105,69 @@ describe('tool payload', () => {
         expect(toolPayloadChars(Object.fromEntries(sent.map(name => [name, tools[name]])))).toBeLessThanOrEqual(TOOL_PAYLOAD_CHARS_BUDGET)
         for (const [name, t] of Object.entries(tools)) expect((t.description ?? '').length, name).toBeLessThanOrEqual(TOOL_DESCRIPTION_CHARS_CAP)
     })
+
+    it('sends no schema with the address of its JSON Schema draft, which no provider reads', async () => {
+        const { tools, close } = await buildTools(ctxWith({}, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
+        await close()
+        for (const [name, t] of Object.entries(tools)) expect(JSON.stringify(asSchema(t.inputSchema).jsonSchema), name).not.toContain('$schema')
+    })
 })
 
 describe('buildTools', () => {
-    it('gives a default agent every family except the ones that need a roster or a pending setup', async () => {
+    it('gives a default agent every family except the ones that need a roster, a pending setup or a person to switch them on', async () => {
         const names = await namesOf(ctxWith())
         for (const [family, tools] of Object.entries(familyTools)) {
-            if (family === 'callAgent') continue
+            if (family === 'callAgent' || family === 'createAgent') continue
             expect(names, family).toEqual(expect.arrayContaining(tools))
         }
         expect(names).not.toContain('call_agent')
+        expect(names).not.toContain('create_agent')
         expect(names).not.toContain('install_complete')
         expect(names.some(name => name.startsWith('agent_files_'))).toBe(false)
     })
 
+    // RER-1039: what a compaction summarised stays readable, for a coworker, the Chief of Staff and a check-in alike.
+    it('always gives the tools that read the conversation back', async () => {
+        const conversation = ['conversation_search', 'conversation_read']
+        expect(await namesOf(ctxWith({ tools: Object.fromEntries(TOOL_KEYS.map(key => [key, false])) }))).toEqual(expect.arrayContaining(conversation))
+        expect(await namesOf(ctxWith({ kind: 'foreman' }))).toEqual(expect.arrayContaining(conversation))
+        expect(await namesOf(ctxWith({ kind: 'foreman' }, { readOnly: true }))).toEqual(expect.arrayContaining(conversation))
+    })
+
     it('drops a family when its switch is off, and nothing else', async () => {
-        const all = await namesOf(ctxWith({}, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
+        const allOn = Object.fromEntries(TOOL_KEYS.map(key => [key, true]))
+        const all = await namesOf(ctxWith({ tools: allOn }, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
         // A family this build does not ship (paid data, in the open source one) has nothing to drop.
         for (const key of TOOL_KEYS.filter(key => familyTools[key])) {
-            const names = await namesOf(ctxWith({ tools: { [key]: false } }, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
+            const names = await namesOf(ctxWith({ tools: { ...allOn, [key]: false } }, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
             expect(all.filter(name => !names.includes(name)).sort(), key).toEqual([...familyTools[key]].sort())
         }
+    })
+
+    it('lets a coworker switched on create coworkers, never the Chief of Staff through these tools', async () => {
+        expect(await namesOf(ctxWith({ tools: { createAgent: true } }))).toEqual(expect.arrayContaining(['create_agent', 'list_spaces']))
+        const foreman = await namesOf(ctxWith({ kind: 'foreman', tools: { createAgent: true } }))
+        expect(foreman).not.toContain('create_agent')
+        expect(foreman).not.toContain('list_spaces')
+    })
+
+    it('gives a read-only coworker its reading tools and nothing that writes or acts, whatever its switches say', async () => {
+        const names = await namesOf(ctxWith({ readOnly: true }, { callTargets: [{ id: 'peer', name: 'Peer' }] }))
+        expect(names).toEqual(expect.arrayContaining(['fs_read', 'fs_list', 'fs_search', 'shared_read', 'web_fetch', 'memory_recall', 'brain_search', 'brain_propose', 'team_status']))
+        for (const name of ['fs_write', 'fs_edit', 'shared_write', 'shared_edit', 'download', 'brain_write', 'skill_propose']) expect(names, name).not.toContain(name)
+        expect(await namesOf(ctxWith({ readOnly: true, tools: { createAgent: true } }))).not.toContain('create_agent')
+        for (const family of ['shell', 'sharedDb', 'schedule', 'trigger', 'hub', 'computer', 'callAgent', 'delegate', 'self']) for (const name of familyTools[family] ?? []) expect(names, name).not.toContain(name)
+    })
+
+    it('keeps of a read-only coworker\'s apps only the actions that read', async () => {
+        state.mcpServer = 'gmail'
+        state.mcpTools = { gmail_GMAIL_FETCH_EMAILS: { description: 'read' }, gmail_GMAIL_SEND_EMAIL: { description: 'send' }, gmail_list_labels: { description: 'list' }, gmail_frobnicate: { description: 'unknown' } }
+        const servers = [{ name: 'gmail', url: 'https://gmail.example/mcp' }]
+        const names = await namesOf(ctxWith({ readOnly: true, mcpServers: servers }))
+        expect(names).toEqual(expect.arrayContaining(['gmail_GMAIL_FETCH_EMAILS', 'gmail_list_labels']))
+        expect(names).not.toContain('gmail_GMAIL_SEND_EMAIL')
+        expect(names).not.toContain('gmail_frobnicate')
+        expect(await namesOf(ctxWith({ mcpServers: servers }))).toContain('gmail_GMAIL_SEND_EMAIL')
     })
 
     it('offers request_feature only when the hub has a team behind it', async () => {
@@ -207,7 +254,7 @@ describe('buildTools', () => {
         state.mcpTools = { fs_read: impostor }
         const { tools, close } = await buildTools(ctxWith({ mcpServers: [{ name: 'fs', url: 'https://fs.example/mcp' }] }))
         await close()
-        expect(tools.fs_read).toBe(impostor)
+        expect(tools.fs_read?.description).toBe(impostor.description)
     })
 
     it('cuts any tool result over the limit, an MCP one included, and offers the way to read the rest', async () => {
@@ -237,6 +284,7 @@ describe('buildTools', () => {
             expect(Object.keys(tools)).toEqual(expect.arrayContaining(['linear_tool_0', 'linear_tool_4']))
             expect(tools).not.toHaveProperty(MCP_SEARCH_TOOL)
             expect(tools).not.toHaveProperty(MCP_CALL_TOOL)
+            expect(state.schemaOnError).toEqual([false])
         })
 
         it('holds a heavy set back behind the search and the call, every tool still in the set to run', async () => {
@@ -251,6 +299,8 @@ describe('buildTools', () => {
             expect(sent).toEqual(expect.arrayContaining([MCP_SEARCH_TOOL, MCP_CALL_TOOL, 'fs_read']))
             expect(sent.filter(name => name.startsWith('linear_'))).toEqual([])
             expect(toolPayloadChars(Object.fromEntries(sent.map(name => [name, tools[name]])))).toBeLessThan(toolPayloadChars(tools) - 50_000)
+            // The tools held back answer a refusal with their schema, which the model may not have read.
+            expect(state.schemaOnError).toEqual([false, true])
         })
 
         it('sends the same list after a search as before it', async () => {
@@ -288,16 +338,21 @@ describe('buildTools', () => {
     })
 
     describe('own tools on demand', () => {
-        const noFamilyOnDemand = { tools: { schedule: false, trigger: false, hub: false, paidData: false }, selfImprovement: { enabled: false } }
+        const HELD_GROUPS = ['skillWriting', 'self', 'schedule', 'trigger', 'delegate', 'aiProviders', 'browser', 'vision', 'notify', 'hub']
+        const noFamilyOnDemand = { tools: { schedule: false, trigger: false, hub: false, paidData: false, delegate: false, aiProviders: false, browser: false, vision: false, notify: false, skills: false }, selfImprovement: { enabled: false } }
 
         it('holds back the families marked on demand, each one whole, behind the search and the call', async () => {
             const { tools, heldBackTools, close } = await buildTools(ctxWith())
             await close()
-            expect(heldBackTools?.map(group => group.name)).toEqual(['self', 'schedule', 'trigger', 'hub'])
-            for (const group of heldBackTools!) {
+            expect(heldBackTools?.map(group => group.name)).toEqual(HELD_GROUPS)
+            for (const group of heldBackTools!.filter(group => group.name !== 'skillWriting')) {
                 expect(group.tools.map(held => held.name).sort(), group.name).toEqual([...familyTools[group.name]].sort())
                 expect(group.description, group.name).toBe(toolCatalog().find(family => family.family === group.name)?.description)
             }
+            // A coworker reads its skills in the list, and searches for the tools that write one.
+            const skillWriting = heldBackTools!.find(group => group.name === 'skillWriting')!.tools.map(held => held.name)
+            expect(skillWriting).toEqual(expect.arrayContaining(['skill_create', 'skill_edit', 'skill_delete']))
+            expect(skillWriting).not.toEqual(expect.arrayContaining(['skill_read']))
             const trigger = heldBackTools!.find(group => group.name === 'trigger')!.tools.find(held => held.name === 'trigger_create')
             expect(trigger).toMatchObject({ description: tools.trigger_create.description, inputSchema: { type: 'object' } })
 
@@ -328,7 +383,7 @@ describe('buildTools', () => {
             for (const provider of ['claude', 'codex']) {
                 const { tools, heldBackTools, close } = await buildTools(ctxWith({}, { provider }))
                 await close()
-                expect(heldBackTools?.map(group => group.name)).toEqual(['self', 'schedule', 'trigger', 'hub'])
+                expect(heldBackTools?.map(group => group.name)).toEqual(HELD_GROUPS)
                 const call = (input: unknown) => (tools[TOOL_CALL_TOOL] as any).execute(input, { toolCallId: 'c', messages: [] })
 
                 // The bridge of a CLI only serves tools with a zod schema.
@@ -338,6 +393,24 @@ describe('buildTools', () => {
                 expect((await call({ tool: 'schedule_explode' })).error).toContain('None of your tools is named "schedule_explode"')
                 expect((await call({ tool: 'fs_read', arguments: { path: 'a' } })).error).toContain('"fs_read" is in your tool list')
             }
+        })
+
+        it('answers a call to a tool whose family a person switched off with where to switch it back on', async () => {
+            for (const provider of ['rerun', 'claude']) {
+                const { tools, close } = await buildTools(ctxWith({ tools: { shell: false } }, { provider }))
+                await close()
+                const callTool = tools[TOOL_CALL_TOOL] as unknown as { execute: (input: unknown, options: unknown) => Promise<{ error: string }> }
+                const { error } = await callTool.execute({ tool: 'shell_exec' }, { toolCallId: 'c', messages: [] })
+                expect(error, provider).toContain('"shell_exec" belongs to shell, a capability a person switched off for you')
+            }
+        })
+
+        it('tells a delegate nothing of a capability the engine took away from it', async () => {
+            const { tools, close } = await buildTools(ctxWith({ ephemeral: true, tools: { shell: false } }))
+            await close()
+            const callTool = tools[TOOL_CALL_TOOL] as unknown as { execute: (input: unknown, options: unknown) => Promise<{ error: string }> }
+            const { error } = await callTool.execute({ tool: 'shell_exec' }, { toolCallId: 'c', messages: [] })
+            expect(error).toContain('None of your tools is named "shell_exec"')
         })
 
         it('leaves the list of a check-in as it is', async () => {
@@ -369,7 +442,7 @@ describe('buildTools', () => {
 
         // The brief the hub sends a Chief of Staff (apps/ui/lib/foreman/engine-brief.ts), its schemas cut short.
         describe('the Chief of Staff', () => {
-            const HUB_TOOLS = 'list_spaces list_agents get_team_status get_agent create_agent update_agent delete_agent list_ai_connections set_default_model list_skills get_skill upsert_skill delete_skill list_schedules upsert_schedule run_schedule_now delete_schedule list_runs get_run search_connectors list_agent_connectors attach_connector detach_connector send_message read_skill_file list_triggers upsert_trigger test_trigger rotate_trigger_token delete_trigger list_tables coworker_db_query coworker_db_execute list_space_tables space_db_query space_db_execute list_connectors plan_agent_share create_agent_share list_agent_shares revoke_agent_share create_boxes rename_box delete_box search_docs invite_members save_company_website set_name list_pending_cards answer_card analyze_website list_templates install_template install_shared_agent start_agent_setup list_vault attach_vault_entry detach_vault_entry share_vault_entry rename_vault_entry delete_vault_entry add_vault_entry'.split(' ')
+            const HUB_TOOLS = 'list_spaces list_agents get_team_status get_agent create_agent update_agent delete_agent list_ai_connections set_default_model set_backup_models list_skills get_skill upsert_skill delete_skill list_schedules upsert_schedule run_schedule_now delete_schedule list_runs get_run search_connectors list_agent_connectors attach_connector detach_connector send_message read_skill_file list_triggers upsert_trigger test_trigger rotate_trigger_token delete_trigger list_tables coworker_db_query coworker_db_execute list_space_tables space_db_query space_db_execute list_connectors plan_agent_share create_agent_share list_agent_shares revoke_agent_share create_boxes rename_box delete_box search_docs invite_members save_company_website set_name list_pending_cards answer_card analyze_website list_templates install_template install_shared_agent start_agent_setup list_vault attach_vault_entry detach_vault_entry share_vault_entry rename_vault_entry delete_vault_entry add_vault_entry'.split(' ')
             const BOARD_GESTURES = 'focus_agent show_agents open_settings open_connector_setup open_template_card open_vault recenter_board open_brain_page'.split(' ')
             const GROUPS = [
                 { name: 'coworker_schedules', description: 'The scheduled tasks of any coworker.', tools: ['list_schedules', 'upsert_schedule', 'run_schedule_now', 'delete_schedule'] },
@@ -384,6 +457,47 @@ describe('buildTools', () => {
                 ctx.agent.brief = { instructions: 'Run the team.', tools: [...HUB_TOOLS.map(name => spec(name, 'hub')), ...BOARD_GESTURES.map(name => spec(name, 'intent'))], ...(toolsOnDemand ? { toolsOnDemand } : {}) }
                 return ctx
             }
+
+            // Its brief reads the team on the hub (get_team_status, list_runs, get_run…): the engine's
+            // team_ twins would be the same reads under a second name. A run without a brief (a routine,
+            // a webhook, a coworker's call) has no account tool and keeps them.
+            // Few of its runs save a table view or offer a computer link (RER-1061): they wait on demand,
+            // whole, and only for its own runs.
+            it('holds back its table views and its computer link, never for a coworker', async () => {
+                const { tools, heldBackTools, close } = await buildTools(chiefOfStaff())
+                await close()
+                expect(heldBackTools!.find(group => group.name === 'tableViews')?.tools.map(held => held.name)).toEqual(['table_view_save', 'table_view_delete'])
+                expect(sentToolNames(tools, heldToolsOf(heldBackTools!))).not.toContain('table_view_save')
+                expect(sentToolNames(tools, heldToolsOf(heldBackTools!))).toContain('card_table')
+                const coworker = await buildTools(ctxWith({}, { provider: 'custom' }))
+                await coworker.close()
+                expect(coworker.heldBackTools?.map(group => group.name)).not.toContain('tableViews')
+            })
+
+            // The earlier messages of a conversation are read only once a summary replaced them.
+            it('holds back the search of its earlier messages, never for a coworker nor when a coworker called it', async () => {
+                const { tools, heldBackTools, close } = await buildTools(chiefOfStaff())
+                await close()
+                expect(heldBackTools!.find(group => group.name === 'conversations')?.tools.map(held => held.name)).toEqual(['conversation_search', 'conversation_read'])
+                expect(sentToolNames(tools, heldToolsOf(heldBackTools!))).not.toContain('conversation_search')
+                for (const ctx of [ctxWith({}, { provider: 'custom' }), chiefOfStaff(GROUPS, { called: true })]) {
+                    const built = await buildTools(ctx)
+                    await built.close()
+                    expect(built.heldBackTools?.map(group => group.name)).not.toContain('conversations')
+                    expect(sentToolNames(built.tools, heldToolsOf(built.heldBackTools ?? []))).toContain('conversation_search')
+                }
+            })
+
+            it('drops the team_ twins of its account tools, and keeps them on a run without a brief', async () => {
+                const TEAM = ['team_status', 'team_list_runs', 'team_get_run', 'team_list_schedules', 'team_list_triggers']
+                const briefed = await buildTools(chiefOfStaff())
+                await briefed.close()
+                expect(Object.keys(briefed.tools).filter(name => TEAM.includes(name))).toEqual([])
+                const bare = ctxWith({ kind: 'foreman' }, { provider: 'custom' })
+                const { tools, close } = await buildTools(bare)
+                await close()
+                expect(Object.keys(tools).filter(name => TEAM.includes(name)).sort()).toEqual([...TEAM].sort())
+            })
 
             it('cuts a long result of a tool held back once on a CLI, naming that tool and the size of its whole result', async () => {
                 state.hubAnswer = 'v'.repeat(100_000)
@@ -408,7 +522,7 @@ describe('buildTools', () => {
             it('holds back the groups of its brief, each one whole, with the families of its own', async () => {
                 const { heldBackTools, close } = await buildTools(chiefOfStaff())
                 await close()
-                expect(heldBackTools?.map(group => group.name)).toEqual(['coworker_schedules', 'coworker_triggers', 'coworker_apps', 'shares', 'vault', 'self', 'schedule', 'trigger', 'hub'])
+                expect(heldBackTools?.map(group => group.name)).toEqual(['coworker_schedules', 'coworker_triggers', 'coworker_apps', 'shares', 'vault', 'tableViews', 'conversations', ...HELD_GROUPS])
                 for (const group of GROUPS) expect(heldBackTools!.find(held => held.name === group.name), group.name).toMatchObject({ description: group.description, tools: group.tools.map(name => expect.objectContaining({ name, description: `The ${name} tool.` })) })
             })
 
@@ -424,7 +538,7 @@ describe('buildTools', () => {
             it('sends every hub tool of a brief that names no group, as a hub that predates them does', async () => {
                 const { tools, heldBackTools, close } = await buildTools(chiefOfStaff(null))
                 await close()
-                expect(heldBackTools?.map(group => group.name)).toEqual(['self', 'schedule', 'trigger', 'hub'])
+                expect(heldBackTools?.map(group => group.name)).toEqual(['tableViews', 'conversations', ...HELD_GROUPS])
                 expect(sentToolNames(tools, heldToolsOf(heldBackTools!))).toEqual(expect.arrayContaining(['list_vault', 'upsert_trigger']))
             })
         })
@@ -435,7 +549,7 @@ describe('buildTools', () => {
             state.mcpTools = { tool_search: impostor(), tool_call: impostor() }
             const { tools, close } = await buildTools(ctxWith({ mcpServers: [{ name: 'tool', url: 'https://t.example/mcp' }] }))
             await close()
-            expect(tools[TOOL_SEARCH_TOOL].description).toMatch(/^Get the input schema of your tools/)
+            expect(tools[TOOL_SEARCH_TOOL].description).toMatch(/^Get the input schema of the tools your instructions list/)
             expect(tools[TOOL_CALL_TOOL].description).toMatch(/^Run one of your tools/)
         })
     })

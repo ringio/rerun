@@ -2,11 +2,11 @@
 
 import { SCRIPT_DEFAULT_FOLDER, SCRIPT_TIMEOUT_CHOICES_SEC, SCRIPT_TIMEOUT_EXIT_CODE, type ScheduleScript } from '@rerun/contracts'
 import { formatDuration, shortRelativeTime } from '@rerun/i18n/format'
-import { ScrollFade } from '@rerun/ui/primitives'
+import { GlassStatus, ScrollFade } from '@rerun/ui/primitives'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 
-import { getScriptRunOutputAction, listScriptRunsAction } from '@/app/api/_actions/agent.actions'
+import { getScriptRunOutputAction, listScriptRunsAction } from '@/app/api/_actions/agent-routines.actions'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -16,17 +16,16 @@ import { Skeleton, SkeletonRows } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useMentionComputers } from '@/components/computers/useMentionComputers'
+import { ComputerSelect } from '@/components/computers/ComputerSelect'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import type { EngineRun } from '@/lib/engine/types'
-import { CalendarClockIcon, ChevronRightIcon, CircleCheckIcon, TerminalIcon, TimerIcon, XCircleIcon } from '@/lib/icons'
+import { CalendarClockIcon, ChevronRightIcon, TerminalIcon, TimerIcon } from '@/lib/icons'
 import type { TaskOutcome } from '@/lib/schedules/outcomes'
 import { cn } from '@/lib/utils'
 
 // A routine that runs a command as it is, with no model: its fields, how its last run ended and the
 // history of its runs. Each run keeps its exit code and the end of what it printed.
 
-export const WORKSPACE_MACHINE = 'workspace'
 const COMMAND_PLACEHOLDER = 'python3 scripts/sync_prices.py'
 const CARD_TAIL_LINES = 3
 const HISTORY_POLL_MS = 30_000
@@ -44,8 +43,8 @@ const timedOut = (run: RunEnd) => run.exitCode === SCRIPT_TIMEOUT_EXIT_CODE
 
 export function RunStatusIcon({ run }: { run: RunEnd }) {
     if (timedOut(run)) return <TimerIcon className="size-3.5 shrink-0 text-warning" />
-    if (failed(run)) return <XCircleIcon className="size-3.5 shrink-0 text-destructive" />
-    return <CircleCheckIcon className="size-3.5 shrink-0 text-success" />
+    if (failed(run)) return <GlassStatus tone="destructive" />
+    return <GlassStatus tone="success" />
 }
 
 export function ScriptGlyph() {
@@ -68,36 +67,17 @@ export function ModeLink({ label, onClick, disabled }: { label: string; onClick:
 export function ScriptFields({ script, onScript, command, onCommand, disabled, onInstructionInstead }: { script: ScriptDraft; onScript: (next: ScriptDraft) => void; command: string; onCommand: (next: string) => void; disabled?: boolean; onInstructionInstead: () => void }) {
     const t = useTranslations('agent.agentPanelScheduled.script')
     const timeoutLabel = (seconds: number) => (seconds >= 3600 ? t('timeoutHours', { hours: seconds / 3600 }) : t('timeoutMinutes', { minutes: seconds / 60 }))
-    const { computers } = useMentionComputers()
-    const runsOn = script.runsOn ?? WORKSPACE_MACHINE
-    // A computer that was unlinked since still shows under its id, so the field says where it ran.
-    const unknownComputer = script.runsOn && computers && !computers.some(computer => computer.id === script.runsOn)
 
-    const pickPlace = (value: string) => {
-        const onComputer = value !== WORKSPACE_MACHINE
+    const pickPlace = (runsOn: string | null) => {
+        const onComputer = runsOn !== null
         // A folder of the workspace machine means nothing on a computer, and the reverse.
         const folder = onComputer === Boolean(script.runsOn) ? script.folder : onComputer ? '' : SCRIPT_DEFAULT_FOLDER
-        onScript({ ...script, runsOn: onComputer ? value : null, folder })
+        onScript({ ...script, runsOn, folder })
     }
 
     return (
         <>
-            <Field label={t('runsOn')} helperText={script.runsOn ? t('onlineOnly') : undefined}>
-                <Select value={runsOn} onValueChange={pickPlace} disabled={disabled}>
-                    <SelectTrigger size="sm" className="w-full text-sm">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value={WORKSPACE_MACHINE}>{t('workspaceMachine')}</SelectItem>
-                        {(computers ?? []).map(computer => (
-                            <SelectItem key={computer.id} value={computer.id}>
-                                {t('linkedComputer', { name: computer.name })}
-                            </SelectItem>
-                        ))}
-                        {unknownComputer && <SelectItem value={script.runsOn!}>{t('unlinkedComputer')}</SelectItem>}
-                    </SelectContent>
-                </Select>
-            </Field>
+            <ComputerSelect value={script.runsOn} onChange={pickPlace} helperText={script.runsOn ? t('onlineOnly') : undefined} disabled={disabled} />
             <Textarea label={t('command')} hideRequired value={command} onChange={event => onCommand(event.target.value)} disabled={disabled} spellCheck={false} placeholder={COMMAND_PLACEHOLDER} className="min-h-20 font-mono text-xs" />
             <ModeLink label={t('instructionInstead')} onClick={onInstructionInstead} disabled={disabled} />
             <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-[1fr_7rem]">

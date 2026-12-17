@@ -1,9 +1,6 @@
 {
     "loading": "加载中...",
-    "theme": "主题",
-    "language": "语言",
     "signIn": "登录",
-    "purchaseCancelled": "购买已取消",
     "help": {
         "label": "帮助",
         "contactSupport": "联系支持"
@@ -16,7 +13,9 @@
         "shortcuts": "快捷键",
         "installApp": "安装应用",
         "desktopApp": "获取桌面应用",
-        "hireExpert": "聘请专家"
+        "hireExpert": "聘请专家",
+        "mobileApp": "获取移动应用",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "重启机器",
@@ -47,30 +46,15 @@
         "resize": "调整面板大小"
     },
     "paused": {
-        "title": "工作区已暂停。",
         "paymentFailed": "付款失败，工作区已暂停。",
-        "saved": "您的同事及其数据已保存。",
         "savedUntil": "您的同事及其数据将保存至 {date}。",
         "updatePayment": "更新付款方式",
-        "subscribe": "订阅以恢复"
-    },
-    "sandboxArchived": {
-        "title": "沙盒闲置 30 天后已归档。",
-        "requested": "已申请重新激活。",
-        "declined": "重新激活被拒绝。",
-        "declinedHint": "如果您认为这是误判，请联系我们。",
-        "savedUntil": "您的同事及其数据将保存至 {date}。",
-        "expired": "已保存的数据已过期，重新激活将从空沙盒开始。",
-        "requestedReason": "我们正在审核您的申请",
-        "request": "申请重新激活"
+        "pausedUntil": "已暂停至 {date}。您的同事和他们的文件会保留，在此之前不会扣费。"
     },
     "restoring": {
-        "title": "正在恢复您的工作区…",
-        "waitingApproved": "重新激活已获批准，您排在第一位。",
         "waitingPaid": "已收到付款，您排在第一位。",
         "waitingHint": "几分钟内会自动恢复。",
         "failed": "您的恢复需要我们这边检查一下。",
-        "failedApproved": "我们已收到提醒，正在手动恢复您的沙盒。",
         "failedPaid": "已收到付款。我们已收到提醒，正在手动恢复您的工作区。",
         "steps": {
             "machine": "已分配机器",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "工作区",
+        "rename": "重命名工作区",
         "summary": {
-            "sandbox": "专家沙盒",
             "seats": "{count, plural, other {# 个席位}}",
             "unlimitedSeats": "不限席位",
             "limits": "{agents} 位同事 · {seats}",
@@ -95,11 +79,11 @@
             "settings": "只有管理员可以更改工作区设置",
             "servers": "只有管理员可以管理服务器",
             "billing": "只有管理员可以管理账单",
-            "auditLog": "只有管理员可以查看审计日志",
-            "webhooks": "只有管理员可以管理 Webhook"
+            "auditLog": "只有管理员可以查看审计日志"
         },
         "needsPlan": "免费试用开始后可用",
         "apiKeys": "API 密钥和 MCP",
+        "webhooks": "Webhook",
         "settings": "设置",
         "members": "成员",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "Vault 中有应用已退出登录",
         "computers": "电脑",
-        "usage": "用量",
-        "auditLog": "审计日志",
         "servers": "服务器",
-        "billing": "账单",
         "inviteFriends": "邀请好友",
         "freeMonth": "免费一个月",
         "newWorkspace": "新建工作区",
-        "templates": "模板",
-        "myTemplates": "我的模板",
-        "newTemplate": "新建模板",
-        "expert": "专家",
-        "sandbox": "沙盒",
-        "preparingSandbox": "正在准备沙盒…",
-        "publicProfile": "公开主页",
         "admin": "管理",
         "adminPanel": "管理后台",
-        "notifications": "通知",
         "account": "账号",
-        "signOut": "退出登录",
-        "webhooks": "Webhook"
+        "signOut": "退出登录"
     },
     "update": {
         "reload": "重新加载",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "控制中心",
         "description": "{named, select, yes {跳转到智能体、设置或对话，或询问 {name}。} other {跳转到智能体、设置或对话，或询问您的 Chief of Staff。}}",
+        "descriptionWithoutAssistant": "跳转到同事、设置或对话。",
         "back": "返回",
         "askRerun": "{named, select, yes {询问 {name}} other {询问您的 Chief of Staff}}",
         "quotedQuery": "“{query}”",
@@ -214,13 +187,13 @@
             "billing": "账单",
             "ai_providers": "AI 服务商",
             "api_keys": "API 密钥和 MCP",
+            "webhooks": "Webhook",
             "company_brain": "公司 Brain",
             "shared_files": "共享文件",
             "account": "账号",
             "notifications": "通知",
             "shortcuts": "键盘快捷键",
-            "whats_new": "新功能",
-            "webhooks": "Webhook"
+            "whats_new": "新功能"
         },
         "sources": {
             "all": "全部",
@@ -264,6 +237,7 @@
         },
         "addStorage": "添加 {gb} GB · {price}/月",
         "dismiss": "关闭磁盘提醒",
+        "seeWhat": "查看占用内容",
         "cleaned": "机器已自行清空 {size} GB 缓存。"
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "更大的机器",
         "noUpgrade": "请工作区管理员换一台更大的机器。"
+    },
+    "machineRecap": {
+        "summary": "<strong>机器累计饱和 {duration}</strong><extra>（近 24 小时）{count, plural, =0 {} other { · # 个任务失败}}</extra>",
+        "action": "切换到{size}",
+        "dismiss": "关闭"
+    },
+    "mobileApp": {
+        "title": "获取移动应用",
+        "description": "您的同事，就在手机上",
+        "scan": "用手机相机扫描",
+        "qrLabel": "下载移动应用的二维码",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "获取移动应用",
+        "cornerTitle": "下载应用",
+        "scanShort": "用手机扫描",
+        "action": "获取应用",
+        "dismiss": "以后再说"
+    },
+    "discordCard": {
+        "title": "在 Discord 上加入我们",
+        "description": "{brand} 社区",
+        "join": "加入",
+        "dismiss": "以后再说"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "简短视频，助你更好地发挥同事的作用。",
+        "openOnSite": "打开 Academy",
+        "play": "播放 {title}",
+        "meta": "{topic} · {duration}",
+        "next": "接下来",
+        "readGuide": "阅读指南",
+        "empty": "暂无视频。",
+        "loadFailed": "无法加载 Academy。"
+    },
+    "settings": {
+        "title": "设置",
+        "description": "您的工作区和账号，集中在一处。",
+        "scopes": {
+            "workspace": "工作区",
+            "account": "我的账号"
+        },
+        "entries": {
+            "general": {
+                "label": "通用",
+                "description": "名称、标志、语言和时区。"
+            },
+            "members": {
+                "label": "成员",
+                "description": "工作区里有谁，以及他们的角色。"
+            },
+            "billing": {
+                "label": "账单",
+                "description": "套餐、积分和发票。"
+            },
+            "usage": {
+                "label": "用量",
+                "description": "同事每天的花费。"
+            },
+            "storage": {
+                "label": "存储",
+                "description": "占用机器磁盘的内容。"
+            },
+            "developers": {
+                "label": "API 和 MCP",
+                "description": "API 密钥、MCP 和 Webhook。"
+            },
+            "apiKeys": {
+                "label": "API 密钥",
+                "title": "API 密钥和 MCP",
+                "description": "供您的工具使用的密钥和 MCP 服务器。"
+            },
+            "webhooks": {
+                "label": "Webhook",
+                "title": "Webhook",
+                "description": "发送到您自有端点的事件。"
+            },
+            "auditLog": {
+                "label": "审计日志",
+                "description": "谁在何时改了什么。"
+            },
+            "profile": {
+                "label": "个人资料",
+                "description": "您的照片、姓名和登录方式。"
+            },
+            "security": {
+                "label": "安全",
+                "description": "两步验证、通行密钥和会话。"
+            },
+            "emails": {
+                "label": "邮件",
+                "description": "选择您要接收哪些账号邮件。"
+            },
+            "notifications": {
+                "label": "通知",
+                "description": "哪些内容会送达您，以及送到哪里。"
+            },
+            "coworkerNotifications": {
+                "label": "同事",
+                "title": "同事通知",
+                "description": "哪些事值得打扰您。更改会自动保存。"
+            },
+            "alerts": {
+                "label": "提醒",
+                "title": "运行提醒",
+                "description": "运行失败或审批积压时通知您。"
+            },
+            "preferences": {
+                "label": "偏好设置",
+                "description": "语言、主题和文字大小。"
+            }
+        },
+        "signOut": "退出登录",
+        "dangerZone": "危险区域",
+        "sections": {
+            "signIn": "登录方式",
+            "display": "显示",
+            "desktop": "桌面应用"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "正在进行夜间备份",
+            "description": "备份数据时，你的同事在休眠。"
+        },
+        "updating": {
+            "title": "正在更新你的机器",
+            "description": "你的同事将获得最新引擎。"
+        },
+        "restarting": {
+            "title": "正在重启你的机器",
+            "description": "你的同事稍后就会醒来。"
+        },
+        "archived": {
+            "title": "你的机器已归档",
+            "description": "你的同事和他们的数据都安全保存。重新激活即可唤醒他们。"
+        },
+        "restoring": {
+            "title": "正在重新激活你的机器",
+            "description": "数据恢复后，你的同事就会醒来。"
+        },
+        "back": {
+            "title": "你的机器已恢复",
+            "description": "你的同事已重新醒来。"
+        },
+        "eta": "约 {minutes, plural, other {# 分钟}}后恢复",
+        "etaSoon": "稍后恢复",
+        "etaUnknown": "几分钟内恢复",
+        "reactivate": "重新激活",
+        "tile": {
+            "backup": "备份期间休眠",
+            "updating": "更新期间休眠",
+            "restarting": "重启后正在醒来",
+            "archived": "随机器一起归档",
+            "restoring": "正在醒来"
+        },
+        "modelWaiting": "正在等待机器",
+        "composer": "机器恢复后，你就可以发送消息了。"
     }
 }

@@ -1,21 +1,7 @@
 import { APICallError, LoadAPIKeyError, RetryError } from 'ai'
-import { ANTHROPIC_KEY_NOT_SCOPED, CHATGPT_SPEND_CAP, CHATGPT_WORKSPACE_CREDITS, CHATGPT_WORKSPACE_LIMIT, CONTEXT_WINDOW, MODEL_NOT_IN_PLAN, OPENAI_API_CREDITS_USED_UP, PROVIDER_OVERLOADED, stripErrorPrefix, SUBSCRIPTION_LIMIT, type Provider } from '@rerun/contracts'
-import { isRerunBudgetError, RERUN_BUDGET_ERROR_CODE } from './budget-latch.js'
-
-export const RUN_ERROR_CODES = {
-    usageLimit: 'provider_usage_limit',
-    modelNotInPlan: 'provider_model_not_in_plan',
-    unauthorized: 'provider_unauthorized',
-    authRenewed: 'provider_auth_renewed',
-    overloaded: 'provider_overloaded',
-    contextWindow: 'provider_context_window',
-    turnFailed: 'provider_turn_failed',
-    streamIncomplete: 'provider_stream_incomplete',
-    refused: 'provider_refused',
-    engineRestarted: 'engine_restarted',
-} as const
-
-export type RunErrorCode = (typeof RUN_ERROR_CODES)[keyof typeof RUN_ERROR_CODES] | typeof RERUN_BUDGET_ERROR_CODE
+import { ANTHROPIC_KEY_NOT_SCOPED, ANTIGRAVITY_VERIFY_ACCOUNT, CHATGPT_SPEND_CAP, CHATGPT_WORKSPACE_CREDITS, CHATGPT_WORKSPACE_LIMIT, CONTEXT_WINDOW, googleQuotaOf, MODEL_NOT_IN_PLAN, OPENAI_API_CREDITS_USED_UP, PROVIDER_OVERLOADED, PROVIDER_UNAUTHORIZED, RERUN_BUDGET_ERROR_CODE, RUN_ERROR_CODES, stripErrorPrefix, SUBSCRIPTION_LIMIT, urlHost, type Provider, type RunErrorCode } from '@rerun/contracts'
+import { parseJsonOr } from '../lib/json.js'
+import { isRerunBudgetError } from './budget-latch.js'
 
 // The raw finish reason `openrouterStreamRetryMiddleware` puts on a step whose stream was cut and
 // could not be replayed. A finish rather than an error part: `onFinish` is the callback that keeps
@@ -91,7 +77,7 @@ export function unreachableEndpointError(baseUrl: string | undefined, error: unk
     const cause = RetryError.isInstance(error) ? error.lastError : error
     const code = UNREACHABLE.exec(errorText(cause))?.[1] ?? UNREACHABLE.exec(errorText((cause as { cause?: unknown })?.cause))?.[1]
     if (!code) return null
-    return new CustomEndpointUnreachableError(hostOf(baseUrl), code)
+    return new CustomEndpointUnreachableError(baseUrl ? (urlHost(baseUrl) ?? baseUrl) : 'its address', code)
 }
 
 // undici gave up waiting for a model: for its headers, or for the next piece of its body. The SDK
@@ -103,14 +89,6 @@ export function isFetchTimeout(error: unknown): boolean {
     return FETCH_TIMED_OUT.test(errorText(cause)) || FETCH_TIMED_OUT.test(errorText((cause as { cause?: unknown })?.cause))
 }
 
-function hostOf(baseUrl: string | undefined): string {
-    if (!baseUrl) return 'its address'
-    try {
-        return new URL(baseUrl).host
-    } catch {
-        return baseUrl
-    }
-}
 
 function serialized(value: unknown): string {
     try {
@@ -137,24 +115,16 @@ export function errorMessageOf(error: unknown): string {
     return serialized(error)
 }
 
-function parseJson(text: string): unknown {
-    try {
-        return JSON.parse(text)
-    } catch {
-        return null
-    }
-}
-
 // OpenRouter answers a refusal with its own "Provider returned error" and puts what the model provider
 // said in `error.metadata.raw`, often a JSON body of its own. The SDK's parsed `data` drops `metadata`,
 // so it is read from the raw response body. Mistral puts its `message` at the root of the body, where
 // the SDK does not look either.
 export function upstreamReason(error: unknown): string | null {
     if (!APICallError.isInstance(error) || !error.responseBody) return null
-    const body = parseJson(error.responseBody) as { error?: { message?: unknown; metadata?: { raw?: unknown } }; message?: unknown } | null
+    const body = parseJsonOr(error.responseBody, null) as { error?: { message?: unknown; metadata?: { raw?: unknown } }; message?: unknown } | null
     const raw = body?.error?.metadata?.raw
     if (typeof raw === 'string') {
-        const nested = parseJson(raw) as { message?: unknown; error?: { message?: unknown } } | null
+        const nested = parseJsonOr(raw, null) as { message?: unknown; error?: { message?: unknown } } | null
         const message = nested?.message ?? nested?.error?.message
         return typeof message === 'string' ? message : raw
     }
@@ -176,7 +146,7 @@ export function refusalReason(error: unknown): string | null {
 function providerErrorCodeOf(error: unknown): string | null {
     const cause = RetryError.isInstance(error) ? error.lastError : error
     if (APICallError.isInstance(cause)) {
-        const body = (cause.data ?? (cause.responseBody ? parseJson(cause.responseBody) : null)) as { error?: { code?: unknown } } | null
+        const body = (cause.data ?? (cause.responseBody ? parseJsonOr(cause.responseBody, null) : null)) as { error?: { code?: unknown } } | null
         return typeof body?.error?.code === 'string' ? body.error.code : null
     }
     if (cause instanceof Error || typeof cause !== 'object' || cause === null) return null
@@ -227,22 +197,56 @@ function apiCallErrorCode(error: unknown): RunErrorCode | null {
     return null
 }
 
+function isServerError(error: unknown): boolean {
+    const cause = RetryError.isInstance(error) ? error.lastError : error
+    return APICallError.isInstance(cause) && cause.statusCode !== undefined && cause.statusCode >= 500
+}
+
+// undici's own words when the server hangs up mid-answer ("TypeError: terminated", "other side
+// closed") or the socket dies under it, and the AI SDK's for a request that never got an answer.
+const CONNECTION_CUT = /^terminated\b|TypeError: terminated|other side closed|socket hang up|Cannot connect to API|\b(ECONNRESET|EPIPE|UND_ERR_SOCKET)\b/i
+
+function isConnectionLost(error: unknown): boolean {
+    const cause = RetryError.isInstance(error) ? error.lastError : error
+    const nested = (cause as { cause?: unknown })?.cause
+    return [cause, nested].some(e => CONNECTION_CUT.test(errorText(e)) || UNREACHABLE.test(errorText(e)))
+}
+
+// A failure of the provider rather than of the request: the next model of the chain takes the turn
+// over, where the same request would only be turned down again after a refusal or a bad key.
+const PASSING_FAILURES = new Set<RunErrorCode>([RUN_ERROR_CODES.overloaded, RUN_ERROR_CODES.streamIncomplete, RUN_ERROR_CODES.unavailable])
+
+export function isPassingFailure(errorCode: RunErrorCode | null | undefined): boolean {
+    return errorCode != null && PASSING_FAILURES.has(errorCode)
+}
+
 export function classifyProviderError(provider: Provider, error: unknown): RunErrorCode | null {
     if (provider === 'rerun' && isRerunBudgetError(error)) return RERUN_BUDGET_ERROR_CODE
     const text = `${errorText(error)} ${upstreamReason(error) ?? ''} ${providerErrorCodeOf(error) ?? ''}`
     // Both CLIs surface a spent subscription as free text on a generic error, with no status code
     // and no error kind of their own. Claude Code names the window that ran out rather than saying
     // "usage limit" at all: "You've hit your session limit · resets 3pm".
+    // Google words every quota as a spent one: a per-minute quota frees up on its own (`googleFetch`
+    // already waited for it), a model outside the key's tier never does, so neither is paused for
+    // like a plan's window.
+    const googleQuota = googleQuotaOf(text)?.kind
+    if (googleQuota === 'model_excluded') return RUN_ERROR_CODES.modelNotInPlan
+    if (googleQuota === 'per_minute') return RUN_ERROR_CODES.overloaded
     if (MODEL_NOT_IN_PLAN.test(text)) return RUN_ERROR_CODES.modelNotInPlan
+    // The chat words it like a plan limit, but no window brings the account back: only its owner can,
+    // at Google. Neither waited for nor handed to a backup, and not a sign-in to renew either.
+    if (text.toLowerCase().includes(ANTIGRAVITY_VERIFY_ACCOUNT.toLowerCase())) return null
     if (SUBSCRIPTION_LIMIT.test(text)) return RUN_ERROR_CODES.usageLimit
     if (LoadAPIKeyError.isInstance(error)) return RUN_ERROR_CODES.unauthorized
     // The AI SDK gives up on a retryable status after its own attempts and wraps the last one.
     const fromApiCall = apiCallErrorCode(RetryError.isInstance(error) ? error.lastError : error)
     if (fromApiCall) return fromApiCall
     if (ANTHROPIC_KEY_NOT_SCOPED.test(text)) return RUN_ERROR_CODES.unauthorized
-    if (/not logged in|please login|invalid api key|invalid x-api-key|unauthorized|authentication failed|failed to authenticate|authentication_error|invalid bearer token|oauth token has expired|been revoked|no auth credentials|\b401\b/i.test(text)) return RUN_ERROR_CODES.unauthorized
+    if (PROVIDER_UNAUTHORIZED.test(text)) return RUN_ERROR_CODES.unauthorized
     if (PROVIDER_OVERLOADED.test(text)) return RUN_ERROR_CODES.overloaded
     if (CONTEXT_WINDOW.test(text)) return RUN_ERROR_CODES.contextWindow
+    // After the reasons: a gateway answers a blown context or a refused key upstream with a 5xx of its own.
+    if (isServerError(error) || isFetchTimeout(error) || isConnectionLost(error)) return RUN_ERROR_CODES.unavailable
     // Checked last: a 400 that says why, a blown context or a bad key, is classified by its reason.
     if (APICallError.isInstance(error) && error.statusCode === 400) return RUN_ERROR_CODES.refused
     return null

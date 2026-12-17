@@ -31,7 +31,7 @@
         "sources.stack": "A source of facts: the tools detected on the company's website (analytics, CRM...).",
         "sources.registry": "A source of facts: the official register of companies.",
         "authors.seed": "Author of a page Rerun filled by reading the company's website.",
-        "authors.foreman": "Author of a page written by the Chief of Staff, the workspace's own assistant.",
+        "authors.routine": "Author of a file a routine wrote: {coworker} is the coworker (or the Chief of Staff) that runs it, {routine} is the routine's name.",
         "proposals.headlineEdit": "Title of a card proposing a change to a Brain page (the company's knowledge base). {title} is the page name.",
         "crumbs.everyone": "A section of the Brain: what is filed for the whole workspace rather than under one Box (a Box is a group of coworkers on the board).",
         "filing.box": "Label of the property saying which Box (a group of coworkers on the board) a page or a file is filed under. Keep \"Box\" as the product calls it.",
@@ -49,10 +49,6 @@
         "skills.audience.viaBox": "Beside a coworker ticked because its whole Box is. {box} is the Box name.",
         "skills.audience.itsSkill": "Beside the coworker a skill comes from, which cannot be unticked when sharing it.",
         "skills.shareDialog.help": "{coworker} is the coworker the skill comes from: it keeps using it."
-    },
-    "unavailable": {
-        "title": "The Brain is not on this box yet",
-        "description": "Your box runs a version of {brand} from before the Brain. It shows up here once the box is updated."
     },
     "crumbs": {
         "brain": "Brain",
@@ -225,12 +221,10 @@
         "noTableMatches": "No table matches",
         "proposals": "Proposals",
         "published": "Published",
-        "company": "Company",
         "notOnBox": "Not on this box yet",
         "newPage": "New page",
         "newPageIn": "New page in {name}",
         "products": "Products",
-        "database": "Database",
         "noTables": "No tables yet",
         "emptyFolder": "Empty folder",
         "noFiles": "No files yet",
@@ -243,7 +237,19 @@
         "skills": "Skills",
         "shareSkill": "Share a coworker's skill",
         "newSkill": "New skill",
-        "noSkills": "No skills yet"
+        "noSkills": "No skills yet",
+        "tabs": {
+            "label": "What to show",
+            "pages": "Pages",
+            "skills": "Skills",
+            "files": "Files",
+            "data": "Data"
+        },
+        "sharedOutside": "Shared outside",
+        "skillsHint": "Every coworker can use these",
+        "filesHint": "The shared folder",
+        "dataHint": "Tables of the shared database",
+        "closeSearch": "Close the search"
     },
     "workspace": {
         "unreachableFallback": "Could not reach the machine of this workspace.",
@@ -292,7 +298,7 @@
     },
     "authors": {
         "seed": "{brand}, from your website",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -311,6 +317,7 @@
         "readFirstBy": "Read first by",
         "noCoworkers": "No coworker in this Box yet",
         "empty": "Nothing is filed under this Box yet",
+        "newPage": "New page",
         "import": "Import"
     },
     "import": {
@@ -341,6 +348,7 @@
         "emptyTitle": "No skills in the Brain yet",
         "emptyDescription": "Write one here, or share one a coworker already has.",
         "usedBy": "Used by",
+        "canEdit": "Can edit",
         "addedBy": "Added by",
         "files": "Files",
         "edit": "Edit",
@@ -372,6 +380,7 @@
             "wholeWorkspace": "Whole workspace",
             "edit": "Edit",
             "search": "Search a Box or a coworker",
+            "searchCoworker": "Search a coworker",
             "empty": "Nothing matches.",
             "boxes": "Boxes",
             "coworkers": "Coworkers",
@@ -380,6 +389,10 @@
             "remove": "Remove {name}",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} other {# coworkers}}",
             "nobody": "Nobody yet"
+        },
+        "editors": {
+            "peopleOnly": "People only",
+            "adminOnly": "Only an admin chooses which coworkers can edit it"
         },
         "shareDialog": {
             "title": "Share {name} to the Brain",

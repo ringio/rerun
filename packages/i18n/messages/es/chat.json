@@ -14,6 +14,7 @@
         "copy": "Copiar",
         "copyLink": "Copiar enlace",
         "link": "Enlace",
+        "fork": "Bifurcar",
         "delete": "Eliminar",
         "editHint": "Las respuestas posteriores a este mensaje se reemplazan.",
         "cancel": "Cancelar",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "Abre este coworker desde el tablero para explorar su base de datos."
     },
+    "tableLinks": {
+        "action": "{action, select, created {Tabla creada} updated {Tabla actualizada} other {Tabla leída}}",
+        "openTable": "Abrir la tabla {table}"
+    },
     "conversation": {
         "emptyTitle": "Aún no hay mensajes",
         "emptyDescription": "Inicia una conversación para ver los mensajes aquí",
@@ -147,11 +152,6 @@
         "showLess": "Ver menos",
         "showMore": "Ver más",
         "openFile": "Abrir {path}",
-        "branch": {
-            "previous": "Rama anterior",
-            "next": "Rama siguiente",
-            "page": "{current} de {total}"
-        },
         "goodResponse": "Buena respuesta",
         "badResponse": "Mala respuesta",
         "regenerate": "Regenerar",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, one {# mensaje anterior resumido} other {# mensajes anteriores resumidos}}",
         "recovered": "~{tokens} tokens recuperados"
     },
+    "routeDivider": {
+        "label": "Enrutamiento inteligente",
+        "otherwise": "Todo lo demás",
+        "modelOn": "{model} en {connection}",
+        "why": "Por qué",
+        "whyTitle": "Por qué {route}",
+        "boundary": {
+            "first-message": "El enrutamiento inteligente leyó el primer mensaje de esta conversación.",
+            "compaction": "El enrutamiento inteligente volvió a leer el mensaje cuando se resumió esta conversación.",
+            "idle": "El enrutamiento inteligente volvió a leer el mensaje tras una pausa más larga que la duración de la caché."
+        },
+        "matched": "Coincidió con la ruta:",
+        "matchedSure": "Coincidió con la ruta, con un {percent} % de seguridad:",
+        "unsure": "Ninguna ruta coincidió claramente, así que esta conversación usa {model}, su modelo de respaldo.",
+        "unavailable": "El enrutamiento inteligente no respondió a tiempo, así que esta conversación usa {model}, su modelo de respaldo.",
+        "stays": "Esta conversación sigue en {model} hasta la próxima pausa o resumen, para que su caché siga funcionando."
+    },
     "providerSwitch": {
         "limit": "Límite de {plan} alcanzado · {model}",
         "limitUntil": "Límite de {plan} alcanzado · {model} hasta las {time}",
         "limitUntilDate": "Límite de {plan} alcanzado · {model} hasta el {date}, {time}",
-        "back": "{plan} se restableció. De vuelta en {model}."
+        "back": "{plan} se restableció. De vuelta en {model}.",
+        "failed": "{plan} no disponible · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "se reanuda a las {time}",
+        "resumesOn": "se reanuda el {date}, {time}",
+        "resuming": "reanudando ahora",
+        "switch": "Cambiar de modelo"
     },
     "scheduledRun": {
         "label": "Ejecución programada",
@@ -346,6 +370,25 @@
         "promptTitle": "Prompt de {name}",
         "payloadTitle": "Contenido de {name}"
     },
+    "triggerOrigin": {
+        "active": "Activo",
+        "paused": "En pausa",
+        "url": "URL",
+        "copyUrl": "Copiar URL",
+        "calls": "Llamadas",
+        "callsValue": "{count, plural, one {# llamada} other {# llamadas}}, la última {when}",
+        "callsNever": "Nunca llamado",
+        "when": "Cuándo",
+        "lastRun": "Última ejecución",
+        "lastRunNever": "Nunca ejecutada",
+        "instruction": "Instrucción",
+        "openInTriggers": "Abrir en Disparadores",
+        "openInScheduled": "Abrir en Programadas",
+        "webhookDeleted": "Este webhook ya no existe",
+        "routineDeleted": "Esta rutina ya no existe",
+        "webhookDeletedDescription": "Se eliminó después de esta ejecución.",
+        "routineDeletedDescription": "Se eliminó después de esta ejecución."
+    },
     "question": {
         "tooManyFiles": "Puedes adjuntar hasta {max} archivos. {rejected} no se añadieron.",
         "uploadsFailed": "{count, plural, one {# adjunto no se pudo subir. Reinténtalo o quítalo antes de responder.} other {# adjuntos no se pudieron subir. Reinténtalos o quítalos antes de responder.}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "Continuar la ejecución",
             "cta": "Continuar",
-            "description": "Retoma donde se interrumpió el coworker."
+            "description": "Retoma la ejecución donde se interrumpió."
         },
         "retry": {
             "title": "Intentar de nuevo",
@@ -476,14 +519,14 @@
             "cta": "Reactivar"
         },
         "preTrial": {
-            "body": "Has agotado los {credits} que vienen con una cuenta nueva. Suscribirte abre el resto.",
+            "body": "Has agotado los {credits, plural, one {# crédito} other {# créditos}} que vienen con una cuenta nueva. Suscribirte abre el resto.",
             "actionDescription": "Tus coworkers siguen trabajando, cancela cuando quieras."
         },
         "subscribe": {
             "title": "Suscríbete ahora",
             "cta": "Suscribirme",
-            "descriptionTrial": "Termina tu prueba hoy. {credits} incluidos cada mes.",
-            "description": "{credits} incluidos cada mes."
+            "descriptionTrial": "Termina tu prueba hoy. {credits, plural, one {# crédito} other {# créditos}} incluidos cada mes.",
+            "description": "{credits, plural, one {# crédito} other {# créditos}} incluidos cada mes."
         },
         "topUp": {
             "title": "Recarga tus créditos de {brand}",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "Este workspace aún no tiene créditos de {brand}.",
-            "trial": "Has agotado los {credits} de tu prueba gratuita.",
+            "trial": "Has agotado los {credits, plural, one {# crédito} other {# créditos}} de tu prueba gratuita.",
             "period": "Has agotado tus créditos de {brand} de este periodo."
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, one {{names} es demasiado grande para adjuntarlo.} =2 {{names} son demasiado grandes para adjuntarlos.} other {{names} y {more} más son demasiado grandes para adjuntarlos.}}",
-        "addFiles": "Añadir fotos o archivos",
-        "takeScreenshot": "Hacer una captura de pantalla",
         "noMatchingFiles": "Ningún archivo coincide con los tipos aceptados.",
         "tooManyFiles": "Puedes adjuntar hasta {max} archivos. {rejected} no se añadieron.",
         "uploadFiles": "Subir archivos",
@@ -649,7 +690,17 @@
         "inFolder": "En {folder}",
         "titleWindow": "{coworker, select, none {Usar {app} en <computer></computer>} other {{coworker} quiere usar {app} en <computer></computer>}}",
         "onlyThisWindow": "Solo esta ventana",
-        "screenNote": "Usa tu ratón y tu teclado hasta terminar. Mueve el ratón para recuperarlos."
+        "screenNote": "Usa tu ratón y tu teclado hasta terminar. Mueve el ratón para recuperarlos.",
+        "screenGrant": {
+            "allowOnce": "Permitir una vez",
+            "moreDurations": "Permitir por más tiempo",
+            "routinesOff": "Las rutinas seguirán sin usarla: esta computadora solo funciona mientras alguien está en un chat",
+            "menu": {
+                "hour": "Durante 1 hora",
+                "tonight": "Hasta esta noche",
+                "always": "Siempre"
+            }
+        }
     },
     "computerLink": {
         "title": "Vincula tu computadora",
@@ -684,6 +735,11 @@
         "label": "Trabajo terminado en <computer>#{handle}</computer>",
         "viewReport": "Ver informe",
         "reportTitle": "Lo que informó #{computer}"
+    },
+    "callEnd": {
+        "failed": "Falló",
+        "answered": "Respondió",
+        "viewReport": "Ver informe"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "Pidió la pantalla de #{computer}",
             "outsideWindow": "Clic fuera de {app} rechazado",
             "locked": "#{computer} está bloqueada",
-            "asleep": "#{computer} está en reposo",
+            "asleep": "La pantalla de #{computer} está apagada",
             "paused": "#{computer} está en pausa",
             "offline": "#{computer} está sin conexión",
             "screenRecordingOff": "La grabación de pantalla está desactivada en #{computer}",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "Solo la ventana elegida: {title}",
             "locked": "Desbloquéala y vuelve a pedirlo",
-            "asleep": "Actívala y vuelve a pedirlo",
+            "asleep": "Que alguien mueva el ratón en ella y vuelve a pedirlo",
             "paused": "Alguien la pausó desde la computadora",
             "offline": "La app de {brand} no se está ejecutando en ella",
             "screenRecordingOff": "Actívalo en tu cuenta, pestaña App de escritorio",
@@ -743,5 +799,16 @@
         },
         "captureGone": "La captura ya no se conserva",
         "captureAlt": "La ventana que vio el coworker"
+    },
+    "audio": {
+        "play": "Reproducir {name}",
+        "pause": "Pausar {name}",
+        "seek": "Avanzar en {name}",
+        "download": "Descargar {name}"
+    },
+    "fork": {
+        "forkedNew": "Bifurcado a un nuevo hilo",
+        "open": "Abrir",
+        "forkedFrom": "Bifurcado de"
     }
 }

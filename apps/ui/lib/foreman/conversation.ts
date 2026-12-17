@@ -1,16 +1,18 @@
 import 'server-only'
 
-import { engineMessageIdOf, FOREMAN_AGENT_ID, MESSAGE_PAGE_TURNS, type Conversation, type SessionKind, type SessionSource, type SessionStatus } from '@rerun/contracts'
+import { ATTENTION_STATUSES, bestEffort, CONVERSATION_LIST_MAX, engineMessageIdOf, FOREMAN_AGENT_ID, isUuid, MESSAGE_PAGE_TURNS, type Conversation, type ConversationListPage, type SessionKind, type SessionSource, type SessionStatus, reportBestEffortFailure, CALL_SESSION_TITLE, isCallPickUp } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 
 import { workspaceFounderUserId, type WorkspaceContext } from '@/app/api/_auth/ownership'
 import { selectWorkspaceMembers } from '@/app/api/_auth/workspace-members'
-import { FIRST_MESSAGE_MAX_CHARS, GENERAL_SESSION_TITLE, GeneralAlreadyOpenError, lastRunError, listSessionRuns, readUsageSeed, type GeneralSession, type SessionUsageSeed } from '@/app/api/_services/chat.service'
+import { actorFromContext } from '@/app/api/_auth/access'
+import { FIRST_MESSAGE_MAX_CHARS, GENERAL_SESSION_TITLE, GeneralAlreadyOpenError, findIdleSessions, lastRunError, listSessionRuns, readUsageSeed, type GeneralSession, type SessionUsageSeed } from '@/app/api/_services/chat.service'
 import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.service'
 import type { Database } from '@/app/api/database.types'
 import { generateSessionTitle } from '@/lib/ai/generate-title'
 import { seedSessionTitle } from '@/lib/chat/session-title'
 import { transformEngineMessages } from '@/lib/chat/engine-history'
+import { sweepZombieSessions } from '@/lib/board/live-sessions'
 import { openSkillProposal, pendingRequestPeek } from '@/lib/chat/pending-request-peek'
 import { cancelRun, getSessionMessagePage, getSessionMessages, listRuns, listSkillProposals } from '@/lib/engine/client'
 import { EMPTY_MESSAGE_PAGE } from '@/lib/engine/message-page'
@@ -24,6 +26,8 @@ import { createClient } from '@/supabase/server'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectMaybeSingle, selectMaybeSingleWithJoins } from '@/supabase/supabase-helpers'
 import { ensureForemanAgentRow } from './agent-row'
+import { readMembersNotificationPrefs, readNotificationPrefs } from '@/app/api/_services/notification-prefs.service'
+import { inboxShowsFinishedRuns } from '@/lib/notifications/routing'
 
 // A conversation with the Chief of Staff is a `sessions` row of its agent row, owned by the member who
 // holds it: the transcript stays on the engine, the row says whose it is and where to read it.
@@ -123,10 +127,7 @@ async function readEngineConversation(ctx: WorkspaceContext, data: EngineConvers
     return { ...base, ...transcript, proposals, ...runState }
 }
 
-const LIST_COLUMNS = ['id', 'kind', 'title', 'status', 'first_message', 'engine_session_id', 'created_at', 'updated_at', 'archived_at'] as const
-
-// As many as a coworker's General shows.
-const CONVERSATION_LIST_LIMIT = 200
+const LIST_COLUMNS = ['id', 'kind', 'title', 'status', 'first_message', 'engine_session_id', 'created_at', 'updated_at', 'archived_at', 'limit_resumes_at'] as const
 
 type ListedRow = Pick<Database['public']['Tables']['sessions']['Row'], (typeof LIST_COLUMNS)[number]>
 
@@ -150,22 +151,54 @@ export function foremanConversationOf(row: ListedRow): Conversation {
         createdAt: row.created_at,
         firstMessage: row.first_message,
         archivedAt: row.archived_at,
+        limitResumesAt: row.limit_resumes_at,
     }
 }
 
 // General and its threads, the latest first.
-// `unseen`, as on a coworker's: a run finished in it since the caller last had it on screen.
-// `withArchived` for the web's list, which folds them at its bottom; the app never shows them.
-export async function listForemanConversations(ctx: WorkspaceContext, { withArchived = false }: { withArchived?: boolean } = {}): Promise<Conversation[]> {
-    const owner = { ...(await ownedBy(ctx)), ...(withArchived ? {} : { archived_at: { isNull: true } as const }) }
+// `unseen`, as on a coworker's: a run finished in it since the caller last had it on screen. Under « Only
+// when I am needed » none, unless the Chief of Staff is set to « All activity », as on the web's tile.
+// The archived ones are left out: the web reads them apart, the app never shows them.
+// With `limit`, a page of the threads updated at or before `before`, General on the first one; without
+// it, as many as a build before paging reads.
+export async function listForemanConversations(ctx: WorkspaceContext, { before, limit, with: shown }: ConversationListPage = {}): Promise<Conversation[]> {
+    const owner = { ...(await ownedBy(ctx)), archived_at: { isNull: true } as const }
     // `unseen_runs` answers for `auth.uid()`: it runs as the caller, not through the service role.
     const asCaller = await createClient()
-    const [{ data }, unseen] = await Promise.all([
-        selectMany(createServiceRoleClient(), 'sessions', LIST_COLUMNS, owner, { column: 'updated_at', ascending: false }, CONVERSATION_LIST_LIMIT),
+    const [rows, unseen, prefs] = await Promise.all([
+        limit === undefined ? listedRows(owner) : pageOfRows(owner, before, limit, shown),
         asCaller.rpc('unseen_runs', { p_workspace_id: ctx.workspace.id }),
+        readNotificationPrefs(ctx.userId, ctx.workspace.id).catch(() => null),
     ])
-    const unseenIds = unseen.error ? null : new Set((unseen.data ?? []).filter(run => run.agent_id === owner.agent_id).map(run => run.session_id))
-    return (data ?? []).map(row => ({ ...foremanConversationOf(row), ...(unseenIds && { unseen: unseenIds.has(row.id) }) }))
+    const counted = prefs && inboxShowsFinishedRuns(prefs, FOREMAN_AGENT_ID) ? (unseen.data ?? []) : []
+    const unseenIds = unseen.error || !prefs ? null : new Set(counted.filter(run => run.agent_id === owner.agent_id).map(run => run.session_id))
+    return rows.map(row => ({ ...foremanConversationOf(row), ...(unseenIds && { unseen: unseenIds.has(row.id) }) }))
+}
+
+type ListOwner = { agent_id: string; owner_user_id: string; archived_at: { isNull: true } }
+const BY_UPDATE = { column: 'updated_at', ascending: false } as const
+
+async function listedRows(owner: ListOwner): Promise<ListedRow[]> {
+    const { data, error } = await selectMany(createServiceRoleClient(), 'sessions', LIST_COLUMNS, owner, BY_UPDATE, CONVERSATION_LIST_MAX)
+    if (error) throw error
+    return data ?? []
+}
+
+// General and the threads waiting on the person come on the first page, whatever their date (what
+// waits shows apart, counted), and the conversation on screen (`shown`) on every one.
+async function pageOfRows(owner: ListOwner, before: string | undefined, limit: number, shown: string | undefined): Promise<ListedRow[]> {
+    const supabase = createServiceRoleClient()
+    const none = { data: [], error: null }
+    const [threads, general, waiting, onScreen] = await Promise.all([
+        selectMany(supabase, 'sessions', LIST_COLUMNS, { ...owner, kind: 'thread', updated_at: before ? { lte: before } : undefined }, BY_UPDATE, limit),
+        before ? none : selectMany(supabase, 'sessions', LIST_COLUMNS, { ...owner, kind: 'general' }, undefined, 1),
+        before ? none : selectMany(supabase, 'sessions', LIST_COLUMNS, { ...owner, kind: 'thread', status: [...ATTENTION_STATUSES] }, BY_UPDATE, CONVERSATION_LIST_MAX),
+        shown && isUuid(shown) ? selectMany(supabase, 'sessions', LIST_COLUMNS, { ...owner, id: shown }, undefined, 1) : none,
+    ])
+    for (const read of [threads, general, waiting, onScreen]) if (read.error) throw read.error
+    const rows = [...(general.data ?? []), ...(threads.data ?? [])]
+    for (const row of [...(waiting.data ?? []), ...(onScreen.data ?? [])]) if (!rows.some(listed => listed.id === row.id)) rows.push(row)
+    return rows
 }
 
 async function readEngineTranscript(conn: EngineConnection, engineSessionId: string): Promise<UIMessage[]> {
@@ -218,15 +251,17 @@ export async function cancelForemanSessionRuns(ctx: WorkspaceContext, sessionId:
     const { engineSessionId } = session
     const conn = await getWorkspaceConnection(ctx.workspace.id)
     const runs = await listRuns(conn, FOREMAN_AGENT_ID, { sessionId: engineSessionId, status: 'running', limit: 200 })
-    await Promise.all(runs.filter(run => run.sessionId === engineSessionId && run.status === 'running').map(run => cancelRun(conn, FOREMAN_AGENT_ID, run.id).catch(() => {})))
+    await Promise.all(runs.filter(run => run.sessionId === engineSessionId && run.status === 'running').map(run => cancelRun(conn, FOREMAN_AGENT_ID, run.id).catch(err => reportBestEffortFailure(err, 'run not cancelled', { run: run.id }))))
 }
 
 // The engine session a conversation of the caller continues: null for a conversation that is not
 // theirs, `engineSessionId` null for one that has not started yet.
 // `archived`: the conversation refuses every turn until it is restored.
-export async function engineSessionOf(ctx: WorkspaceContext, sessionId: string): Promise<{ engineSessionId: string | null; archived: boolean } | null> {
-    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'sessions', ['engine_session_id', 'archived_at'] as const, { ...(await ownedBy(ctx)), id: sessionId })
-    return data ? { engineSessionId: data.engine_session_id, archived: !!data.archived_at } : null
+// `formerGeneral`: archived by Reset General, so a client that has not heard of the reset yet still
+// names it for General.
+export async function engineSessionOf(ctx: WorkspaceContext, sessionId: string): Promise<{ engineSessionId: string | null; archived: boolean; formerGeneral: boolean } | null> {
+    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'sessions', ['engine_session_id', 'archived_at', 'general_reset_at'] as const, { ...(await ownedBy(ctx)), id: sessionId })
+    return data ? { engineSessionId: data.engine_session_id, archived: !!data.archived_at, formerGeneral: !!data.archived_at && !!data.general_reset_at } : null
 }
 
 // This person's General, once they have spoken in it.
@@ -235,11 +270,30 @@ export async function findForemanGeneral(ctx: WorkspaceContext): Promise<General
     return data ? { id: data.id, engineSessionId: data.engine_session_id } : null
 }
 
+// The caller's conversations left `working` with no run on the engine: the end of a run the hub never
+// heard of, or a thread it mirrored only once the run was over (RER-1169). The board sweeps the
+// coworkers of a Box the same way; nothing else ever puts these back. Never thrown.
+export async function sweepForemanThreads(ctx: WorkspaceContext): Promise<void> {
+    try {
+        const supabase = createServiceRoleClient()
+        const { data, error } = await selectMany(supabase, 'sessions', ['id', 'agent_id'] as const, { ...(await ownedBy(ctx)), status: 'working', archived_at: { isNull: true } })
+        if (error) throw error
+        const working = (data ?? []).map(row => ({ id: row.id, agentId: row.agent_id, originAgentId: null, status: 'working' as const }))
+        const actor = actorFromContext(ctx)
+        const swept = await sweepZombieSessions(supabase, working, sessionIds => findIdleSessions(sessionIds, actor))
+        for (const id of swept) await copyToShippedForemanRow(id)
+    } catch (err) {
+        reportBestEffortFailure(err, 'foreman threads not swept', { workspaceId: ctx.workspace.id })
+    }
+}
+
 // Throws GeneralAlreadyOpenError when a General is inserted for a member who already has one: two
 // tabs raced to open it, and the one that lost is told which row won so the message can start over there.
 export async function startEngineConversation(ctx: WorkspaceContext, sessionId: string, engineSessionId: string, firstText: string, kind: SessionKind, source: SessionSource = 'dashboard'): Promise<void> {
     const supabase = createServiceRoleClient()
-    const seed = stripVoiceMarker(stripAttachmentsRef(firstText)).trim()
+    // A call opens on the cue of its pick-up, which nobody said: it is named a call, never after the cue.
+    const pickUp = isCallPickUp(firstText)
+    const seed = pickUp ? CALL_SESSION_TITLE : stripVoiceMarker(stripAttachmentsRef(firstText)).trim()
     const { error } = await supabase.from('sessions').insert<SessionInsert>({
         id: sessionId,
         ...(await ownedBy(ctx)),
@@ -248,7 +302,7 @@ export async function startEngineConversation(ctx: WorkspaceContext, sessionId: 
         status: 'working',
         source,
         title: kind === 'general' ? GENERAL_SESSION_TITLE : seedSessionTitle(seed),
-        first_message: kind === 'general' ? null : seed.slice(0, FIRST_MESSAGE_MAX_CHARS) || null,
+        first_message: kind === 'general' || pickUp ? null : seed.slice(0, FIRST_MESSAGE_MAX_CHARS) || null,
     })
     if (error) {
         if (kind === 'general' && error.code === UNIQUE_VIOLATION) {
@@ -261,14 +315,22 @@ export async function startEngineConversation(ctx: WorkspaceContext, sessionId: 
 
     // General keeps its name; a thread is named after what it opens with, unless someone renamed it
     // first. Not awaited: the stream is waiting on this row, not on its title.
-    if (kind === 'general' || !seed) return
-    void generateSessionTitle(seed)
-        .then(async title => {
+    if (kind === 'general' || pickUp || !seed) return
+    nameThreadAfter(sessionId, seed)
+}
+
+// Not awaited: the thread's row is there, only its title comes later, and only if nobody renamed it
+// in the meantime.
+export function nameThreadAfter(sessionId: string, seed: string): void {
+    bestEffort(
+        generateSessionTitle(seed).then(async title => {
             if (!title) return
-            const { data } = await supabase.from('sessions').update<SessionUpdate>({ title }).eq('id', sessionId).eq('title', seedSessionTitle(seed)).select('id')
+            const { data } = await createServiceRoleClient().from('sessions').update<SessionUpdate>({ title }).eq('id', sessionId).eq('title', seedSessionTitle(seed)).select('id')
             if (data?.length) await copyToShippedForemanRow(sessionId)
-        })
-        .catch(() => {})
+        }),
+        'session title not written',
+        { sessionId },
+    )
 }
 
 // Who reads what a routine of the foreman did: a member who follows it, as the one who scheduled it
@@ -278,8 +340,8 @@ async function routineReaderOf(workspaceId: number): Promise<string | null> {
     const supabase = createServiceRoleClient()
     const { data: members } = await selectWorkspaceMembers(supabase, ['user_id'] as const, { workspace_id: workspaceId })
     const idsByAge = (members ?? []).map(member => member.user_id)
-    const { data: users } = idsByAge.length ? await selectMany(supabase, 'users', ['id', 'email_notification_prefs'] as const, { id: idsByAge }) : { data: [] }
-    const followers = new Set((users ?? []).filter(user => coworkerRuleOf(normalizeNotificationPrefs(user.email_notification_prefs), FOREMAN_AGENT_ID).follow === true).map(user => user.id))
+    const prefsOfMembers = await readMembersNotificationPrefs(supabase, workspaceId, idsByAge)
+    const followers = new Set(prefsOfMembers.filter(member => coworkerRuleOf(normalizeNotificationPrefs(member.prefs), FOREMAN_AGENT_ID).follow === true).map(member => member.id))
     return idsByAge.find(id => followers.has(id)) ?? (await workspaceFounderUserId(workspaceId))
 }
 
@@ -291,7 +353,8 @@ async function routineReaderOf(workspaceId: number): Promise<string | null> {
 // A check-in that spoke names who it is for, already checked (`target`), and is opened waiting to be
 // read: what its run said is a message for them. Hands back the thread it opened, null when it
 // opened none, the engine telling it a second time included.
-export type ForemanThreadTarget = { userId: string | null; status: SessionStatus }
+// `routine` groups the threads under one routine of the list rather than one per title.
+export type ForemanThreadTarget = { userId: string | null; status: SessionStatus; routine?: string }
 
 export async function openForemanRoutineThread(workspaceId: number, engineSessionId: string, title: string, target?: ForemanThreadTarget, source: SessionSource = 'schedule'): Promise<{ id: string; userId: string } | null> {
     const supabase = createServiceRoleClient()
@@ -303,7 +366,7 @@ export async function openForemanRoutineThread(workspaceId: number, engineSessio
         if (!userId) return null
         const { data, error } = await supabase
             .from('sessions')
-            .insert<SessionInsert>({ agent_id: agentId, owner_user_id: userId, engine_session_id: engineSessionId, kind: 'thread', status: target?.status ?? 'working', source, title: seedSessionTitle(title), automation_name: source === 'schedule' || source === 'trigger' ? title : null })
+            .insert<SessionInsert>({ agent_id: agentId, owner_user_id: userId, engine_session_id: engineSessionId, kind: 'thread', status: target?.status ?? 'working', source, title: seedSessionTitle(title), automation_name: source === 'schedule' || source === 'trigger' ? (target?.routine ?? title) : null })
             .select('id')
             .single()
         if (error || !data) {

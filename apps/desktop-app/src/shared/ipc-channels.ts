@@ -20,6 +20,7 @@ export const IPC = {
     settingsGet: 'rerun-shell:settings:get',
     settingsSet: 'rerun-shell:settings:set',
     localeSet: 'rerun-shell:locale:set',
+    brandSet: 'rerun-shell:brand:set',
     serverOpenPicker: 'rerun-shell:server:open-picker',
     quickAskClose: 'rerun-shell:quick-ask:close',
     quickAskSent: 'rerun-shell:quick-ask:sent',
@@ -40,6 +41,9 @@ export const IPC = {
     remoteComputerChooseWorkDir: 'rerun-shell:remote-computer:choose-work-dir',
     remoteComputerSetScreen: 'rerun-shell:remote-computer:set-screen',
     remoteComputerOpenScreenPermission: 'rerun-shell:remote-computer:open-screen-permission',
+    remoteComputerSetAdmin: 'rerun-shell:remote-computer:set-admin',
+    remoteComputerSaveAdminPassword: 'rerun-shell:remote-computer:save-admin-password',
+    remoteComputerForgetAdminPassword: 'rerun-shell:remote-computer:forget-admin-password',
     localScreenStop: 'rerun-shell:local:screen-stop',
     coworkerDockPublish: 'rerun-shell:coworker-dock:publish',
     coworkerDockGet: 'rerun-shell:coworker-dock:get',
@@ -56,6 +60,16 @@ export const IPC = {
     coworkerDockSetRegions: 'rerun-shell:coworker-dock:set-regions',
     coworkerDockSetFocusable: 'rerun-shell:coworker-dock:set-focusable',
     coworkerDockOpenChat: 'rerun-shell:coworker-dock:open-chat',
+    notchIslandGet: 'rerun-shell:notch-island:get',
+    notchIslandSetInteractive: 'rerun-shell:notch-island:set-interactive',
+    notchIslandSetFocusable: 'rerun-shell:notch-island:set-focusable',
+    notchIslandOpen: 'rerun-shell:notch-island:open',
+    notchIslandOpenNote: 'rerun-shell:notch-island:open-note',
+    notchIslandOpenChat: 'rerun-shell:notch-island:open-chat',
+    notchIslandMarkRead: 'rerun-shell:notch-island:mark-read',
+    notchIslandAsk: 'rerun-shell:notch-island:ask',
+    batteryMotionGet: 'rerun-shell:battery-motion:get',
+    aiPlansGet: 'rerun-shell:ai-plans:get',
     browserAttach: 'rerun-shell:browser:attach',
     browserSetBounds: 'rerun-shell:browser:set-bounds',
     browserBack: 'rerun-shell:browser:back',
@@ -84,20 +98,26 @@ export const IPC_EVENTS = {
     coworkerDockOpenNote: 'rerun-shell:event:coworker-dock-open-note',
     coworkerDockMarkRead: 'rerun-shell:event:coworker-dock-mark-read',
     coworkerDockOpenChat: 'rerun-shell:event:coworker-dock-open-chat',
+    notchIslandView: 'rerun-shell:event:notch-island-view',
+    batteryMotion: 'rerun-shell:event:battery-motion',
     browserOpen: 'rerun-shell:event:browser-open',
     browserState: 'rerun-shell:event:browser-state',
 } as const
 
-export type AppBootstrap = {
+type AppBootstrap = {
     audience: 'app'
     apiVersion: number
     version: string
     platform: DesktopShellPlatform
     channel: DesktopShellChannel
+    productName: string
     capabilities: readonly DesktopShellCapability[]
+    // With the `batteryMotion` capability: whether animations are stopped when the page loads.
+    batteryReducesMotion?: boolean
 }
 
-export type ShellBootstrap = AppBootstrap | { audience: 'local'; locale: string; platform: DesktopShellPlatform } | null
+// `brandName`: what the shell's own pages call the product (main/messages.ts).
+export type ShellBootstrap = AppBootstrap | { audience: 'local'; locale: string; brandName: string; platform: DesktopShellPlatform } | null
 
 export type FindRequest = { text: string; forward: boolean; findNext: boolean }
 

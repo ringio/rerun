@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const workspace = { id: 7, subscription_status: 'active', is_sandbox: false, rerun_used_micros: 2_000_000, rerun_budget_micros: 10_000_000, rerun_topup_micros: 0, current_period_end: '2026-11-01T00:00:00Z' }
+const workspace = { id: 7, subscription_status: 'active', rerun_used_micros: 2_000_000, rerun_budget_micros: 10_000_000, rerun_topup_micros: 0, current_period_end: '2026-11-01T00:00:00Z' }
 let signedIn = true
 let role: 'admin' | 'member' = 'admin'
 // The dialog of a workspace on Rerun Cloud's plans: the billing of ee/ is pinned here, whatever the
@@ -57,6 +57,7 @@ const engine = {
     supportsOpencode: vi.fn(),
     supportsCustomProvider: vi.fn(),
     supportsGrok: vi.fn(),
+    supportsAntigravity: vi.fn(),
     probeCustomEndpoint: vi.fn(),
     listConnections: vi.fn(),
     createConnection: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock('@/lib/engine/client', async importOriginal => ({
     supportsOpencode: (...args: unknown[]) => engine.supportsOpencode(...args),
     supportsCustomProvider: (...args: unknown[]) => engine.supportsCustomProvider(...args),
     supportsGrok: (...args: unknown[]) => engine.supportsGrok(...args),
+    supportsAntigravity: (...args: unknown[]) => engine.supportsAntigravity(...args),
     probeCustomEndpoint: (...args: unknown[]) => engine.probeCustomEndpoint(...args),
     createConnection: (...args: unknown[]) => engine.createConnection(...args),
     patchConnection: (...args: unknown[]) => engine.patchConnection(...args),
@@ -102,7 +104,6 @@ const connectionRoute = await import('./[id]/route')
 const usageRoute = await import('./[id]/usage/route')
 const claudeFinish = await import('./claude/finish/route')
 const codexPoll = await import('./codex/poll/route')
-const { EngineRequestError } = await import('@/lib/engine/client')
 
 const base = 'https://app.rerun.build/api/v1/ai-connections'
 const send = (handler: (req: Request, segment: { params: Promise<Record<string, string>> }) => Promise<Response>, method: string, path = '', body?: object, params: Record<string, string> = {}, headers: Record<string, string> = {}) =>
@@ -123,6 +124,7 @@ beforeEach(() => {
     engine.supportsOpencode.mockResolvedValue(true)
     engine.supportsCustomProvider.mockResolvedValue(false)
     engine.supportsGrok.mockResolvedValue(false)
+    engine.supportsAntigravity.mockResolvedValue(false)
     engine.probeCustomEndpoint.mockImplementation(async (_conn: unknown, input: { baseUrl: string; model?: string }) => ({ baseUrl: input.baseUrl, models: [{ id: input.model ?? 'qwen3:4b', contextWindow: null }], problem: null, detail: null }))
     cloud = true
     vi.unstubAllEnvs()

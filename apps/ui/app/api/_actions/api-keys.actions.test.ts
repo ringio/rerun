@@ -2,20 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { hashApiKey } from '@/lib/mcp/api-keys'
 import { fakeSupabase, writeMethodOf, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { sessionWithMembership } from '@/test/session-membership'
 vi.mock('@rerun/cloud/billing', async importOriginal => ({ ...(await importOriginal<object>()), ...(await import('@/test/cloud-fakes')).CLOUD_ENTITLEMENTS }))
 
 const mocks = vi.hoisted(() => ({ getServerSession: vi.fn() }))
 
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/brand/workspace', async () => ({ workspaceBrand: async () => ({ ...(await import('@rerun/contracts')).RERUN_BRAND, name: 'Nordlys' }) }))
 vi.mock('@/lib/app-origin', () => ({ appOriginOf: async () => 'https://app.rerun.build' }))
-vi.mock('@/app/api/_auth/access', async importOriginal => ({ ...(await importOriginal<object>()), manageableSpaceIds: vi.fn(async () => 'all') }))
 
-const { createServiceRoleClient } = await import('@/supabase/serviceRole')
-const { createApiKeyAction, createImportKeyAction, listApiKeysAction, revokeApiKeyAction } = await import('./api-keys.actions')
-const { manageableSpaceIds } = await import('@/app/api/_auth/access')
+const { createApiKeyAction, listApiKeysAction, revokeApiKeyAction } = await import('./api-keys.actions')
 
 const WORKSPACE_ID = 7
 const READ_ONLY = { type: 'read_only' } as const
@@ -23,11 +21,11 @@ const NOTHING = { coworkers: 'none', conversations: 'none', memory: 'none', data
 
 function database(resolve: (table: string, calls: readonly SupabaseCall[]) => { data?: unknown; count?: number } | undefined = () => undefined, role: 'admin' | 'member' = 'admin'): FakeSupabase {
     const db = fakeSupabase((table, calls) => (table === 'workspace_members' ? { data: { user_id: 'user-1', role } } : resolve(table, calls)))
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     return db
 }
 
-function signedIn(workspace: { subscription_status: string | null; is_sandbox: boolean }) {
+function signedIn(workspace: { subscription_status: string | null }) {
     mocks.getServerSession.mockImplementation(
         sessionWithMembership({
             user: { id: 'user-1', workspace_id: WORKSPACE_ID },
@@ -40,7 +38,7 @@ function signedIn(workspace: { subscription_status: string | null; is_sandbox: b
 
 beforeEach(() => {
     vi.clearAllMocks()
-    signedIn({ subscription_status: 'active', is_sandbox: false })
+    signedIn({ subscription_status: 'active' })
 })
 
 describe('createApiKeyAction', () => {
@@ -52,7 +50,7 @@ describe('createApiKeyAction', () => {
     })
 
     it('refuses a workspace whose subscription is over', async () => {
-        signedIn({ subscription_status: 'canceled', is_sandbox: false })
+        signedIn({ subscription_status: 'canceled' })
         const db = database()
 
         const result = await createApiKeyAction('CI', READ_ONLY)
@@ -63,14 +61,7 @@ describe('createApiKeyAction', () => {
 
 
     it('lets a workspace on trial create a key', async () => {
-        signedIn({ subscription_status: 'trialing', is_sandbox: false })
-        database(() => ({ count: 0 }))
-
-        await expect(createApiKeyAction('CI', READ_ONLY)).resolves.toMatchObject({ ok: true })
-    })
-
-    it('lets a sandbox create a key without a subscription', async () => {
-        signedIn({ subscription_status: null, is_sandbox: true })
+        signedIn({ subscription_status: 'trialing' })
         database(() => ({ count: 0 }))
 
         await expect(createApiKeyAction('CI', READ_ONLY)).resolves.toMatchObject({ ok: true })
@@ -78,12 +69,11 @@ describe('createApiKeyAction', () => {
 
     it('names the brand on a key the team of the organization creates', async () => {
         const db = fakeSupabase((table, calls) => (table === 'workspace_members' ? { data: { user_id: 'user-1', role: 'admin', organization_staff: true } } : writeMethodOf(calls) ? undefined : { data: [{ id: 'box-1' }], count: 0 }))
-        vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+        withServiceRole(db)
 
         await createApiKeyAction('CI', READ_ONLY)
-        await createImportKeyAction('openclaw')
 
-        expect(db.writes('api_keys').map(write => (write.payload as { created_by: string }).created_by)).toEqual(['Nordlys', 'Nordlys'])
+        expect(db.writes('api_keys').map(write => (write.payload as { created_by: string }).created_by)).toEqual(['Nordlys'])
     })
 
     it('refuses a twenty-first active key', async () => {
@@ -176,59 +166,6 @@ describe('revokeApiKeyAction', () => {
         const [write] = db.writes('api_keys')
         expect(write.payload).toEqual({ revoked_at: expect.any(String) })
         expect(write.filters.map(call => call.args)).toEqual([['id', 'key-1']])
-    })
-})
-
-describe('createImportKeyAction', () => {
-    const spaces = (rows: { id: string }[]) => (table: string) => (table === 'spaces' ? { data: rows } : undefined)
-
-    it('stores an import key that expires in a day, and puts it in the connector URL and the prompt', async () => {
-        const db = database(spaces([{ id: 'box-1' }]), 'member')
-        const before = Date.now()
-
-        const result = await createImportKeyAction('openclaw')
-        if (!result.ok) throw new Error(result.error)
-
-        const [write] = db.writes('api_keys')
-        const payload = write.payload as Record<string, unknown>
-        expect(payload).toMatchObject({ workspace_id: WORKSPACE_ID, name: 'Import · OpenClaw', scope: 'agent_import', created_by_user_id: 'user-1' })
-        const ttl = Date.parse(payload.expires_at as string) - before
-        expect(ttl).toBeGreaterThan(23.9 * 3600_000)
-        expect(ttl).toBeLessThanOrEqual(24 * 3600_000 + 1000)
-
-        const key = result.connectorUrl.split('/').pop()!
-        expect(result.connectorUrl).toBe(`https://app.rerun.build/api/mcp/account/${key}`)
-        expect(payload.key_hash).toBe(hashApiKey(key))
-        expect(JSON.stringify(payload)).not.toContain(key)
-        expect(result.prompt).toContain(result.connectorUrl)
-        expect(result.prompt).toContain('spaceId "box-1"')
-    })
-
-    it('lands in the Box asked for when the member manages it, otherwise in the first one they manage', async () => {
-        database(spaces([{ id: 'box-1' }, { id: 'box-2' }]), 'member')
-        vi.mocked(manageableSpaceIds).mockResolvedValueOnce(new Set(['box-2']))
-        const managed = await createImportKeyAction('hermes', 'box-1')
-        expect(managed.ok && managed.prompt).toContain('spaceId "box-2"')
-
-        const asked = await createImportKeyAction('hermes', 'box-2')
-        expect(asked.ok && asked.prompt).toContain('spaceId "box-2"')
-    })
-
-    it('refuses a member who manages no Box, and an unknown source', async () => {
-        const db = database(spaces([{ id: 'box-1' }]), 'member')
-        vi.mocked(manageableSpaceIds).mockResolvedValueOnce(new Set())
-
-        await expect(createImportKeyAction('grok')).resolves.toEqual({ ok: false, error: 'You manage no Box in this workspace yet. Create one first.', code: 'noManagedBox' })
-        await expect(createImportKeyAction('nope' as 'grok')).resolves.toEqual({ ok: false, error: 'Unknown source', code: 'unknownSource' })
-        expect(db.writes('api_keys')).toHaveLength(0)
-    })
-
-    it('refuses a workspace whose subscription is over', async () => {
-        signedIn({ subscription_status: 'canceled', is_sandbox: false })
-        const db = database(spaces([{ id: 'box-1' }]))
-
-        await expect(createImportKeyAction('openclaw')).resolves.toMatchObject({ ok: false })
-        expect(db.writes('api_keys')).toHaveLength(0)
     })
 })
 

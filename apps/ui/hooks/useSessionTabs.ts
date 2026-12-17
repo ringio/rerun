@@ -1,6 +1,7 @@
 'use client'
 
-import { MAX_OPEN_CHATS, type Arrival, type OpenChat } from '@rerun/contracts'
+import { arrayMove } from '@dnd-kit/sortable'
+import type { Arrival, OpenChat } from '@rerun/contracts'
 import { nanoid } from 'nanoid'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { adoptDraftModel, draftConversationId, forgetDraftModel } from '@/hooks/useAgentModel'
@@ -11,6 +12,9 @@ export type SessionTab = {
     title: string
     // The coworker's main conversation: pinned first, never closed, never written to storage.
     kind?: 'general'
+    // How many times General started over here: its chat mounts again on each, under the same uid, so
+    // its draft keeps its key across a reload.
+    restarts?: number
 }
 
 export type SessionTabsState = {
@@ -20,14 +24,14 @@ export type SessionTabsState = {
     hubRevision?: number
 }
 
-export const GENERAL_TAB_TITLE = 'General'
+const GENERAL_TAB_TITLE = 'General'
 export const NEW_THREAD_TITLE = 'New conversation'
 
 export const isGeneralTab = (tab: SessionTab | undefined): boolean => tab?.kind === 'general'
 
 const isBlankThread = (tab: SessionTab): boolean => tab.id === null && !isGeneralTab(tab)
 
-export const generalTabUid = (agentId: string) => `general:${agentId}`
+const generalTabUid = (agentId: string) => `general:${agentId}`
 
 // Its id is null until the row is known: read on mount, or created by the first message sent there.
 function generalTab(agentId: string): SessionTab {
@@ -46,32 +50,53 @@ export function adoptGeneralId(state: SessionTabsState, sessionId: string): Sess
     return { ...state, tabs, activeIndex }
 }
 
-// Keeps the newest threads, and always the active one: a list saved under the old, higher ceiling
-// can hold it among the oldest. General, when it leads the list, is neither counted nor dropped.
-export function remember(state: SessionTabsState): SessionTabsState {
-    const pinned = isGeneralTab(state.tabs[0]) ? state.tabs.slice(0, 1) : []
-    const threads = state.tabs.slice(pinned.length)
-    if (threads.length <= MAX_OPEN_CHATS) return state
-    const active = state.tabs[state.activeIndex]
-    const newest = threads.slice(-MAX_OPEN_CHATS)
-    const kept = !active || isGeneralTab(active) || newest.includes(active) ? newest : [active, ...newest.slice(1)]
-    const tabs = [...pinned, ...kept]
-    return { ...state, tabs, activeIndex: Math.max(0, tabs.indexOf(active)) }
+// General starts over empty: its tab forgets the row it had, and its chat mounts again without the
+// messages it held.
+export function restartGeneral(state: SessionTabsState): SessionTabsState {
+    const general = state.tabs[0]
+    if (!isGeneralTab(general)) return state
+    return { ...state, tabs: [{ ...general, id: null, restarts: (general.restarts ?? 0) + 1 }, ...state.tabs.slice(1)] }
 }
 
-// The threads the hub holds, in its order, then what only this device knows: a draft, and a thread
-// `keep` says the hub has not heard of yet.
+// What a chat of a tab is keyed on: General mounts again each time it starts over.
+export const tabChatKey = (tab: SessionTab) => (tab.restarts ? `${tab.uid}:${tab.restarts}` : tab.uid)
+
+// A thread dragged to another place in the row. General stays first: nothing moves to or from it.
+export function moveTabs(state: SessionTabsState, from: number, to: number): SessionTabsState {
+    const first = isGeneralTab(state.tabs[0]) ? 1 : 0
+    const last = state.tabs.length - 1
+    if (from === to || Math.min(from, to) < first || Math.max(from, to) > last) return state
+    const active = state.tabs[state.activeIndex]
+    const tabs = arrayMove(state.tabs, from, to)
+    return { ...state, tabs, activeIndex: tabs.indexOf(active) }
+}
+
+// Every thread but the one picked closes, save those `stays` keeps (one still working); the one picked comes on screen.
+export function closeOthers(state: SessionTabsState, index: number, stays: (tab: SessionTab) => boolean): SessionTabsState {
+    const kept = state.tabs[index]
+    if (!kept) return state
+    const tabs = state.tabs.filter(tab => tab === kept || isGeneralTab(tab) || stays(tab))
+    return { ...state, tabs, activeIndex: tabs.indexOf(kept) }
+}
+
+// The threads the hub holds, in its order, and what only this device knows (a draft, a thread `keep`
+// says the hub has not heard of yet) right after the thread it followed, first when none did.
 export function arriveTabs(state: SessionTabsState, arrival: Arrival, chats: OpenChat[], keep: (sessionId: string) => boolean): SessionTabsState {
     const pinned = isGeneralTab(state.tabs[0]) ? state.tabs.slice(0, 1) : []
     const threads = state.tabs.slice(pinned.length)
-    const titles = new Map(chats.map(chat => [chat.id, chat.title]))
+    const held = new Map(chats.map(chat => [chat.id, chat]))
     const open = arrival.openIds.map((id): SessionTab => {
         const tab = threads.find(thread => thread.id === id) ?? { uid: nanoid(), id, title: NEW_THREAD_TITLE }
-        const title = titles.get(id) ?? tab.title
+        const title = held.get(id)?.title ?? tab.title
         return title === tab.title ? tab : { ...tab, title }
     })
-    const local = threads.filter(thread => thread.id === null || (!arrival.openIds.includes(thread.id) && keep(thread.id)))
-    const tabs = [...pinned, ...open, ...local]
+    const row = [...open]
+    let cursor = 0
+    for (const thread of threads) {
+        if (thread.id !== null && arrival.openIds.includes(thread.id)) cursor = row.findIndex(tab => tab.id === thread.id) + 1
+        else if (thread.id === null || keep(thread.id)) row.splice(cursor++, 0, thread)
+    }
+    const tabs = [...pinned, ...row]
     const stays = state.tabs[state.activeIndex]
     const active = arrival.activeId === undefined ? tabs.findIndex(tab => tab.uid === stays?.uid) : arrival.activeId === null ? 0 : tabs.findIndex(tab => tab.id === arrival.activeId)
     return { tabs, activeIndex: Math.max(0, active), hubRevision: (state.hubRevision ?? 0) + 1 }
@@ -95,11 +120,10 @@ export function loadFromStorage(agentId: string): SessionTabsState | null {
         if (!raw) return null
         const parsed = JSON.parse(raw) as StoredState
         if (!parsed?.tabs) return null
-        // Migration: anciens onglets stockés sans `uid` → en générer un. Le plafond a baissé
-        // depuis que les onglets se voient : un état sauvé au-dessus est ramené dessous.
+        // Migration: tabs stored before `uid` existed get one.
         const threads = parsed.tabs.filter(t => !isGeneralTab(t)).map(t => (t.uid ? t : { ...t, uid: nanoid() }))
         const activeIndex = Math.min(Math.max(0, (parsed.activeIndex ?? 0) + (parsed.pinned === 'general' ? 0 : 1)), threads.length)
-        return remember({ tabs: [generalTab(agentId), ...threads], activeIndex })
+        return { tabs: [generalTab(agentId), ...threads], activeIndex }
     } catch {
         return null
     }
@@ -179,15 +203,17 @@ export function useSessionTabs(agentId: string) {
         })
     }, [])
 
-    // A draft takes no thread's place: what the ceiling closes here is closed on every device.
-    const openTab = useCallback((sessionId: string, title: string, { draft = false }: { draft?: boolean } = {}) => {
+    const closeOtherTabs = useCallback((index: number, stays: (tab: SessionTab) => boolean) => {
+        setState(prev => closeOthers(prev, index, stays))
+    }, [])
+
+    const openTab = useCallback((sessionId: string, title: string) => {
         setState(prev => {
             const existing = prev.tabs.findIndex(t => t.id === sessionId)
             if (existing !== -1) {
                 return { ...prev, activeIndex: existing }
             }
-            const opened = { ...prev, tabs: [...prev.tabs, { uid: nanoid(), id: sessionId, title }], activeIndex: prev.tabs.length }
-            return draft ? opened : remember(opened)
+            return { ...prev, tabs: [...prev.tabs, { uid: nanoid(), id: sessionId, title }], activeIndex: prev.tabs.length }
         })
     }, [])
 
@@ -198,7 +224,11 @@ export function useSessionTabs(agentId: string) {
             adoptDraftModel(agentId, draftConversationId(uid), sessionId)
             setState(prev => ({
                 ...prev,
-                tabs: prev.tabs.map(t => (t.uid === uid ? { ...t, id: sessionId, title: isGeneralTab(t) ? t.title : (title ?? t.title) } : t)),
+                tabs: prev.tabs.map(t => {
+                    if (t.uid !== uid) return t
+                    if (isGeneralTab(t)) return { ...t, id: sessionId }
+                    return { ...t, id: sessionId, title: title ?? t.title }
+                }),
             }))
         },
         [agentId]
@@ -220,6 +250,14 @@ export function useSessionTabs(agentId: string) {
         [agentId]
     )
 
+    const startGeneralOver = useCallback(() => {
+        setState(restartGeneral)
+    }, [])
+
+    const moveTab = useCallback((from: number, to: number) => {
+        setState(prev => moveTabs(prev, from, to))
+    }, [])
+
     const applyArrival = useCallback((arrival: Arrival, chats: OpenChat[], keep: (sessionId: string) => boolean) => {
         setState(prev => arriveTabs(prev, arrival, chats, keep))
     }, [])
@@ -232,10 +270,13 @@ export function useSessionTabs(agentId: string) {
         createNew,
         selectTab,
         closeTab,
+        closeOtherTabs,
+        moveTab,
         openTab,
         updateTabByUid,
         updateTabTitle,
         setGeneralSessionId,
+        startGeneralOver,
         applyArrival,
     }
 }

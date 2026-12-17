@@ -8,12 +8,7 @@
         "agentIdle.createdHoursAgo": "Value of the \"Created\" row of a table: how long ago a coworker was created.",
         "agentIdle.createdYesterday": "Value of the \"Created\" row of a table: how long ago a coworker was created.",
         "agentIdle.createdDaysAgo": "Value of the \"Created\" row of a table: how long ago a coworker was created. Never 1, which reads createdYesterday.",
-        "automateAgent.periods": "Used as {period} in automateAgent.body: \"in the last week\".",
-        "archiveExpiring": "{kind} is \"sandbox\" for a creator's free sandbox, anything else for a paid workspace that was paused.",
-        "creatorInvite.button": "\"Box\" is the coworkers' machine, a product name kept as is.",
-        "creatorInvite.signoff": "Signature at the bottom of the email.",
-        "trialStarted.perMonth": "{price} is an amount with its currency (\"$49\").",
-        "runFailed": "Email sent when a coworker's run broke. The heading is both the subject and the title; the error follows in a bubble.",
+        "trialStarted.perMonth": "{price} is an amount with its currency (\"$29\").",
         "accountSignedOut": "Email to the admins of a workspace when the AI account its coworkers run on stopped working. {account} is a provider (\"Claude\", \"ChatGPT\", \"OpenAI\"), {coworkers} an already formatted list of names, {workspace} the workspace's name.",
         "accountSignedOut.app": "The same email for an app of the Vault (HubSpot, a custom MCP server) whose sign-in was lost or whose server refused a test. {account} is the app's name.",
         "accountSignedOut.more": "Last item of the list of coworkers: \"Lead Scout, Blog Writer and 2 more\".",
@@ -21,7 +16,12 @@
         "organizationCreditOut.bodyNamed": "To the team of an agency: one of the workspaces it runs for a client has no AI credits left.",
         "organizationBilling": "To the owners of an organization: an agency that resells Rerun to its own clients under its own brand, and pays Rerun a monthly subscription for a number of client workspaces. {organization} is the agency's name, kept as is.",
         "subjects.paymentFailed": "{days} is how many days the workspace keeps running before it pauses: 1 for a first charge, 3 to 7 for a customer who has paid before.",
-        "subjects.organizationBillingWelcome": "{organization} is the name of the agency's organization, kept as is. {date} is a day, \"28 February 2027\"."
+        "subjects.organizationBillingWelcome": "{organization} is the name of the agency's organization, kept as is. {date} is a day, \"28 February 2027\".",
+        "trialEnding.card": "Sent the day before a trial with a card on file turns into the paid plan. {when} is a date and a time with its zone, like '12 March, 14:00 UTC'. {amount} is a price with its currency, like '$29.00'.",
+        "founderNote": "A plain-text note from Théo, co-founder, a day into the trial. Written in his own voice: in French it uses \"tu\" on purpose, unlike the rest of the app. Keep it short and personal, and keep \"Templates\" as the button is named in the app.",
+        "subjects.connectToolAny": "Subject of the \"connect a tool\" email when the person ticked no tool at sign-up: it names LinkedIn and WhatsApp.",
+        "agencyWhiteLabel.button": "\"White Label\" is the product name, kept in English.",
+        "moreTimeLight.body": "Sent on the last day of a trial to someone who launched a coworker but came back only once or twice. Signed by the team (\"we\"), not by a person."
     },
     "common": {
         "footer": {
@@ -38,7 +38,7 @@
             "accessEnds": "Access ends",
             "amount": "Amount",
             "archivedOn": "Archived on",
-            "archivedSince": "Archived since",
+            "backOn": "Back on",
             "coworker": "Coworker",
             "coworkers": "Coworkers",
             "coworkersSaved": "Coworkers saved",
@@ -49,6 +49,7 @@
             "pausedSince": "Paused since",
             "renewsOn": "Renews on",
             "runs": "Runs",
+            "runsLast90Days": "Runs, last 90 days",
             "savedUntil": "Saved until",
             "then": "Then",
             "trialEnded": "Trial ended",
@@ -61,33 +62,50 @@
         "signInCode": "Your {brand} code: {code}",
         "publishedAccessCode": "Your code to open {pageTitle}: {code}",
         "lifetimeCode": "Your Rerun lifetime code: {code}",
+        "partnerOffer": "Your {partner} offer on {brand} is paid",
         "workspaceInvite": "You're invited to {workspaceName} on {brand}",
         "appNotice": "{appName}: action needed",
         "budgetExhausted": "{workspace} is out of {brand} credits",
-        "onboardingResume": "Your {brand} setup isn't finished",
+        "onboardingResume": "Finish your {brand} setup, we already miss you",
         "agentRecommendations": "{count, plural, one {# {brand} coworker that fits {company}} other {# {brand} coworkers that fit {company}}}",
         "agentIdle": "{agentName} is ready, but hasn't run yet",
-        "teamInvite": "Bring your team into {workspaceName}",
-        "automateAgent": "You've run {agentName} by hand {manualRuns, plural, other {# times}}, schedule the next one",
+        "teamInvite": "Invite your colleagues to {workspaceName} for free ({brand})",
+        "automateAgent": "Let your coworker work on autopilot, without you",
         "trialStarted": "Your {trialDays}-day {brand} trial is active",
         "trialEnding": "{daysLeft, plural, =1 {Your {brand} trial ends tomorrow} other {Your {brand} trial ends in # days}}",
-        "trialFinalNoticeCard": "Your {brand} plan starts in 2 hours",
         "trialFinalNoticeNoCard": "Your {brand} trial ends in 2 hours, add a card to keep your coworkers running",
         "trialEndedPaymentFailed": "Your first {brand} payment failed, your workspace is paused in 24 hours",
         "trialEndedNoCard": "Your {brand} trial has ended, your workspace is paused in 2 hours",
         "paymentFailed": "Payment declined: your workspace pauses in {days, plural, =1 {a day} other {# days}}",
         "subscriptionEnding": "{daysLeft, plural, =1 {Your {brand} subscription ends tomorrow} other {Your {brand} subscription ends in # days}}",
-        "archiveExpiring": "{kind, select, sandbox {Your archived {brand} sandbox is deleted on {date}} other {Your paused {brand} workspace is deleted on {date}}}",
-        "sandboxIdle": "Your {brand} sandbox is archived on {date} unless you open it",
+        "archiveExpiring": "Your paused {brand} workspace is deleted on {date}",
         "renewalReminder": "{daysLeft, plural, =1 {Your {brand} plan renews tomorrow} other {Your {brand} plan renews in # days}}",
-        "creatorPitch": "Sell the coworkers you build on Rerun",
         "organizationCreditOut": "{workspaceName} is out of credits",
         "organizationBillingWelcome": "{organization} is ready on {brand}",
+        "organizationBillingTrialStarted": "Your free trial of {organization} has started",
+        "organizationBillingTrialEnding": "Your free trial of {organization} ends tomorrow",
         "organizationBillingPaymentFailed": "Payment declined for {organization}",
         "organizationBillingSuspended": "{organization} is suspended",
         "organizationBillingDeletion": "{organization} and its workspaces are deleted on {date}",
-        "machineDisk": "{level, select, nearlyFull {The disk of {workspace} is nearly full} other {The disk of {workspace} is {percent} full}}",
-        "runAlert": "Alert: {sentence}"
+        "organizationBillingAppsPack": "Your {organization} apps are on their way",
+        "machineDisk": "The disk of {workspace} is {percent} full",
+        "runAlert": "Alert: {sentence}",
+        "workspacePaused": "Your {brand} workspace is paused, everything is kept until {keptUntil}",
+        "connectAi": "Plug in your AI to {brand} (Claude, ChatGPT...)",
+        "connectTool": "Connect {tool} to {brand} so your coworkers can work inside it",
+        "moreTime": "Need more time? Take {count} more days",
+        "cardAbandonedReminder": "Didn't finish? We have a gift for you",
+        "cardAbandonedCardless": "Your {days}-day {brand} free trial, no card needed",
+        "pauseResuming": "{daysLeft, plural, =1 {Your {brand} workspace comes back tomorrow} other {Your {brand} workspace comes back on {date}}}",
+        "switchToYearly": "Save {percent}% on {brand} with the yearly plan",
+        "referralInvite": "Give a friend a month of {brand}, get one too",
+        "usageReview": "{months} months of {brand}: what your coworkers did",
+        "usageDrop": "What your {brand} coworkers did this month",
+        "agencyWhiteLabelIntro": "Meet {brand} White Label: sell AI agents to your clients",
+        "agencyWhiteLabelCancelled": "Before you go: could {brand} White Label be a fit?",
+        "trustpilotInvite": "Your feedback on {brand} would help us a ton",
+        "connectToolAny": "Connect LinkedIn and WhatsApp to {brand} so your coworkers can work inside them",
+        "moreTimeLight": "Need more time? Take {count} more days of trial"
     },
     "reasons": {
         "mine": "You started this run.",
@@ -122,6 +140,13 @@
         "button": "Redeem my code",
         "footnote": "The code works once, on one workspace. Keep this email: it is your proof of purchase. Questions? Reply to this email."
     },
+    "partnerOffer": {
+        "preview": "Your {partner} offer is paid, activate it on your workspace",
+        "heading": "Your offer is paid",
+        "body": "Thanks for your purchase. Your first {months, plural, one {month} other {# months}} of {brand} are covered. Sign in or create your account to start your plan.",
+        "button": "Activate my offer",
+        "footnote": "The offer works once, on one workspace. After that, your plan renews every month at its usual price until you cancel. Questions? Reply to this email."
+    },
     "workspaceInvite": {
         "preview": "You're invited to {workspaceName} on {brand}",
         "heading": "You're invited",
@@ -134,15 +159,12 @@
     "teamInvite": {
         "preview": "Bring your team into {workspaceName}",
         "heading": "Bring your team into {workspaceName}",
-        "firstRun": "<strong>{agentName}</strong> completed its first successful run, and you are still the only person in this workspace.",
-        "access": "If someone else should read its results, approve what it is about to do, or keep its workflow running when you are away, they need their own access.",
         "button": "Invite your team",
         "footnote": "You decide who joins. Nothing is shared until you send an invitation.",
-        "fallbackAgent": "Your coworker"
-    },
-    "runFailed": {
-        "heading": "{agentName} stopped on an error",
-        "button": "See what broke"
+        "fallbackAgent": "Your coworker",
+        "alone": "You are still the only person in this workspace, and <strong>{agentName}</strong> works for you alone.",
+        "free": "Invited members are free: they talk to the same coworkers, hand them tasks and approve what they are about to do.",
+        "dayOnUs": "Inviting a teammate adds a free day to your trial."
     },
     "budgetExhausted": {
         "heading": "You are out of {brand} credits",
@@ -209,72 +231,49 @@
         "footnote": "Nothing runs until you pick one and review its setup."
     },
     "automateAgent": {
-        "preview": "You've started {agentName} by hand {manualRuns, plural, other {# times}}",
-        "heading": "Let {agentName} start itself",
-        "body": "You started <strong>{agentName}</strong> yourself <strong>{manualRuns, plural, other {# times}}</strong> in {period}, and every one of them finished.",
-        "workflowWorks": "The workflow works. On a schedule it does the same job without you opening the app to launch it.",
-        "button": "Schedule the next run",
-        "footnote": "You review the schedule before it is saved, and you can pause it at any time.",
-        "periods": {
-            "lastWeek": "the last week",
-            "lastTwoWeeks": "the last two weeks"
-        }
+        "preview": "{agentName} can work on its own, every day",
+        "heading": "Let {agentName} work without you",
+        "body": "For now <strong>{agentName}</strong> only works when you ask. Give it a task that runs on its own, every day, even when you are away.",
+        "examples": "A briefing every morning, a weekly report, a follow-up on the leads that went quiet: you set it once.",
+        "button": "Give it a daily task",
+        "footnote": "You review the schedule before it is saved, and you can pause it at any time."
     },
     "onboardingResume": {
         "preview": "Your {brand} setup isn't finished",
         "headingNamed": "{firstName}, your setup isn't finished",
         "heading": "Your setup isn't finished",
-        "leftEarly": "Your workspace is created, but you left before the end of the setup. It takes about a minute: your site, and the tools you already work with.",
-        "whyItMatters": "Those two answers are what decide which coworkers {brand} puts in front of you. Without them you get the generic list.",
+        "leftEarly": "Your workspace is created, but you left before the end of the setup. Every answer you gave is kept: pick up where you left off.",
+        "whyItMatters": "Once it is done, your Chief of Staff builds your first coworkers with you, for the work you want off your plate.",
         "button": "Finish setup",
-        "footnote": "The questions reopen on their own when you land on your workspace."
+        "stoppedAt": "You stopped at <strong>{step}</strong>. Every answer you gave is kept: pick up right there.",
+        "steps": {
+            "industry": "telling us what you do",
+            "team": "inviting your team",
+            "view": "choosing how you see your workspace",
+            "engine": "starting your workspace"
+        },
+        "video": "New to {brand}? <video>See how to build your first coworker in 5 minutes</video>."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {Your archived {brand} sandbox is deleted on {date}} other {Your paused {brand} workspace is deleted on {date}}}",
-        "heading": "{kind, select, sandbox {Your archived sandbox is deleted on {date}} other {Your paused workspace is deleted on {date}}}",
-        "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong> has been archived since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.} other {<strong>{workspaceName}</strong> has been paused since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.}}",
-        "statusUnnamed": "{kind, select, sandbox {Your workspace has been archived since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.} other {Your workspace has been paused since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.}}",
-        "deletion": "{kind, select, sandbox {On <strong>{date}</strong>, the saved copy is deleted for good and cannot be recovered. Open your sandbox and request its reactivation before then to get it back exactly as you left it.} other {On <strong>{date}</strong>, the saved copy is deleted for good and cannot be recovered. Subscribe before then and your workspace comes back exactly as you left it.}}",
-        "button": "{kind, select, sandbox {Open my sandbox} other {Bring my workspace back}}",
-        "footnote": "{kind, select, sandbox {This is the last email about this sandbox.} other {This is the last email about this workspace.}}"
-    },
-    "creatorInvite": {
-        "previewOutreach": "Built from your public work. Claim your profile and your sandbox.",
-        "previewApplication": "You are in. Claim your sandbox and start building templates.",
-        "headingOutreach": "Congratulations, {firstName}",
-        "headingApplication": "You are in, {firstName}",
-        "introOutreach": "Your profile was just added to our directory of professionals who design and deploy AI coworkers. We pre-filled your listing from your public work.",
-        "introApplication": "We reviewed your application to the Rerun Creator program and we would love to have you on board.",
-        "cardAlt": "{firstName}'s Rerun Expert card",
-        "sandbox": "The link below creates your creator account and hands you a sandbox: an unlimited workspace where you build coworkers, capture them as templates, and publish them to the marketplace. Creators keep the revenue on every paid template they ship.",
-        "button": "Claim my box",
-        "conditions": "You will be asked to accept the program conditions before the sandbox opens. It takes a minute. Your public listing stays yours to edit from the app, whenever you want.",
-        "fallbackLink": "If the button does not work, paste this into your browser: <link>{url}</link>",
-        "signoff": "The Rerun Team",
-        "unsubscribe": "Remove my profile"
-    },
-    "creatorPitch": {
-        "preview": "Sell the coworkers you build on Rerun",
-        "headingNamed": "{firstName}, sell what you built",
-        "heading": "Sell what you built",
-        "bodyWithAgent": "You built <strong>{agentName}</strong> in Rerun. If it solves a problem other people have too, you can package it as a template they install in one click.",
-        "bodyWithoutAgent": "You built working coworkers in Rerun. If one of them solves a problem other people have too, you can package it as a template they install in one click.",
-        "creator": "As a Rerun Creator you set the price, we handle the checkout and the payouts, and buyers land on a setup that already runs.",
-        "button": "Become a Creator",
-        "footnoteWithAgent": "Start with {agentName}, or build something for the marketplace from scratch.",
-        "footnoteWithoutAgent": "Start from a coworker you already have, or build something for the marketplace from scratch."
+        "preview": "Your paused {brand} workspace is deleted on {date}",
+        "heading": "Your paused workspace is deleted on {date}",
+        "statusNamed": "<strong>{workspaceName}</strong> has been paused since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.",
+        "statusUnnamed": "Your workspace has been paused since <strong>{pausedOn}</strong>. Its coworkers and everything they know are still saved, and this is the last week they will be.",
+        "deletion": "On <strong>{date}</strong>, the saved copy is deleted for good and cannot be recovered. Subscribe before then and your workspace comes back exactly as you left it.",
+        "button": "Bring my workspace back",
+        "footnote": "This is the last email about this workspace."
     },
     "paymentFailed": {
         "heading": "Your payment was declined",
         "renewal": {
-            "bodyWithAmount": "The renewal of {workspace}, {amount}, did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted.",
-            "body": "The renewal of {workspace} did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted."
+            "bodyWithAmount": "The renewal of {workspace}, {amount}, did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted. Pay with another card and they keep running.",
+            "body": "The renewal of {workspace} did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted. Pay with another card and they keep running."
         },
         "first": {
-            "bodyWithAmount": "The first payment of {workspace}, {amount}, did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted.",
-            "body": "The first payment of {workspace} did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted."
+            "bodyWithAmount": "The first payment of {workspace}, {amount}, did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted. Pay with another card and they keep running.",
+            "body": "The first payment of {workspace} did not go through. Your coworkers stop on {pausedAt}. Nothing is deleted. Pay with another card and they keep running."
         },
-        "button": "Pay the invoice"
+        "button": "Pay with another card"
     },
     "renewalReminder": {
         "preview": "Your {brand} plan renews on {date}",
@@ -282,13 +281,6 @@
         "body": "You asked us to remind you before the plan for <strong>{workspace}</strong> renews. It renews on <strong>{date}</strong>, and the card on file is charged then. Until that date your coworkers keep running as they are.",
         "button": "Review my plan",
         "footnote": "Want to cancel? Do it before {date} from Billing, in your workspace menu, and your card is not charged again."
-    },
-    "sandboxIdle": {
-        "preview": "Your {brand} sandbox is archived on {date} unless you open it",
-        "heading": "Your sandbox is archived on {date}",
-        "unused": "Your {brand} sandbox has not been opened since <strong>{lastActive}</strong>. A sandbox keeps a machine running for you, so one that sits unused for 30 days is archived to free it.",
-        "openBefore": "Open your sandbox before <strong>{date}</strong> and nothing changes. After that date its coworkers and their data are saved, but getting it back means asking us to reactivate it.",
-        "button": "Open my sandbox"
     },
     "subscriptionEnding": {
         "preview": "Your {brand} subscription ends on {date}",
@@ -303,27 +295,30 @@
         "heading": "{reason, select, payment_failed {Your first payment failed} other {Your trial has ended}}",
         "ended": "{reason, select, payment_failed {The trial for <strong>{workspace}</strong> ended on <strong>{date}</strong>, and the first charge to your card did not go through. Your bank may simply be asking you to confirm it.} other {The trial for <strong>{workspace}</strong> ended on <strong>{date}</strong>, and your coworkers have stopped.}}",
         "paused": "{reason, select, payment_failed {Your workspace is <strong>paused on {pausedAt}</strong>. Nothing is deleted: your coworkers and everything they know are saved until <strong>{keptUntil}</strong>. Pay the invoice before it is paused to keep it running, or subscribe any time before then and it all comes back exactly as you left it.} other {Your workspace is <strong>paused on {pausedAt}</strong>. Nothing is deleted: your coworkers and everything they know are saved until <strong>{keptUntil}</strong>. Subscribe any time before then and it all comes back exactly as you left it.}}",
-        "button": "{reason, select, payment_failed {Pay the invoice} other {Start my plan}}",
+        "button": "{reason, select, payment_failed {Pay the invoice} other {Activate my subscription}}",
         "footnote": "Not the right time? You can leave it, nothing further will be charged. Your workspace stays saved until {keptUntil}."
     },
     "trialEnding": {
         "preview": "Your {brand} trial ends on {date}",
         "heading": "Your trial ends in {daysLeft, plural, =1 {a day} other {# days}}",
-        "endsOn": "The trial for <strong>{workspace}</strong> ends on <strong>{date}</strong>. From then on your plan bills to the card on file every month. Without a card on file, your coworkers stop running and your workspace is paused 2 hours after your trial ends.",
+        "endsOn": "The trial for <strong>{workspace}</strong> ends on <strong>{date}</strong>. To keep your coworkers running, activate your subscription here: it takes a minute, on Stripe's secure page. Without it, your workspace is paused 2 hours after your trial ends.",
         "nothingDeleted": "Nothing is deleted: your coworkers and everything they know are saved until {keptUntil}, and subscribing brings it all back exactly as you left it.",
-        "button": "Start my plan",
-        "footnote": "Not planning to continue? Cancel before {date} from Billing, in your workspace menu, and nothing is charged."
+        "button": "Activate my subscription",
+        "card": {
+            "heading": "Your plan starts tomorrow",
+            "chargeWithAmount": "Your trial of <strong>{workspace}</strong> ends on <strong>{when}</strong>. Your plan starts then: <strong>{amount}</strong> is charged to the card on file, then every month.",
+            "charge": "Your trial of <strong>{workspace}</strong> ends on <strong>{when}</strong>. Your plan starts then and the card on file is charged, then every month.",
+            "promise": "As promised, here is your reminder the day before. Nothing to do to keep your coworkers running.",
+            "button": "Manage my subscription",
+            "footnote": "Not planning to continue? Cancel before {when} from Billing, in your workspace menu, and nothing is charged."
+        }
     },
     "trialFinalNotice": {
-        "previewCard": "Your {brand} plan starts at {date}",
         "previewNoCard": "Add a card before {date} to keep your {brand} coworkers running",
         "heading": "Your trial ends in 2 hours",
-        "bodyCard": "The trial for <strong>{workspace}</strong> ends at <strong>{date}</strong>. Your plan starts then, and the card on file is charged for your first month. Your coworkers keep running, there is nothing to do.",
         "noCard": "The trial for <strong>{workspace}</strong> ends at <strong>{date}</strong>, and there is no card on file.",
         "noCardPause": "Without a plan, your coworkers stop at the end of the trial and your workspace is <strong>paused at {pausedAt}</strong>. Nothing is deleted: your coworkers and everything they know are saved until {keptUntil}, and subscribing brings it all back exactly as you left it.",
-        "buttonCard": "Review my plan",
-        "buttonNoCard": "Start my plan",
-        "footnoteCard": "Not planning to continue? Cancel before {date} from Billing, in your workspace menu, and your card is not charged."
+        "buttonNoCard": "Start my plan"
     },
     "trialStarted": {
         "preview": "Your {trialDays}-day {brand} trial is active",
@@ -332,7 +327,7 @@
         "included": "{coworkers, plural, one {# coworker} other {# coworkers}} and {credits, plural, one {# credit} other {# credits}}",
         "perMonth": "{price}/month",
         "button": "Open workspace",
-        "footnoteCard": "Your plan starts on its own on {date}: {price} is charged to the card you added, then every month. Not planning to continue? Cancel before {date} from Billing, in your workspace menu, and nothing is charged.",
+        "footnoteCard": "Your plan starts on its own on {date}: {price} is charged to the card you added, then every month. We email you the day before the first charge, and you cancel in one click from Billing, in your workspace menu.",
         "footnoteNoCard": "No card needed for the trial. To keep going after {date}, add one from Billing, in your workspace menu, and your plan starts at {price}/month. Without one, your coworkers stop and nothing is charged."
     },
     "organizationCreditOut": {
@@ -349,6 +344,16 @@
             "body": "Your organization is open, with room for {count, plural, one {# client workspace} other {# client workspaces}}. Add your logo and your colour, connect your domain, invite your team, then open your first client.",
             "button": "Open your console"
         },
+        "trialStarted": {
+            "heading": "Your free trial has started, {organization}",
+            "body": "{organization} is open for {days} days with one client workspace, free. On {date} your card is charged {amount} a month for {count, plural, one {# client workspace} other {# client workspaces}}, taxes excluded, then every month until you cancel. To stop before, cancel from Billing in your console: nothing is charged.",
+            "button": "Open your console"
+        },
+        "trialEnding": {
+            "heading": "Your free trial ends tomorrow",
+            "body": "On {date} your card is charged {amount} for {count, plural, one {# client workspace} other {# client workspaces}} of {organization}, taxes excluded, then every month until you cancel. To stop, cancel from Billing in your console before then.",
+            "button": "Manage billing"
+        },
         "paymentFailed": {
             "heading": "Your payment was declined",
             "bodyWithAmount": "We could not charge {amount} for {organization}. We will try again over the next days: pay the invoice or change your card to keep your client workspaces running.",
@@ -364,24 +369,175 @@
             "heading": "{organization} is deleted on {date}",
             "body": "Your subscription ended and your client workspaces are archived. On {date}, the organization, its workspaces and their archives are deleted for good. Subscribe again before then to keep them.",
             "button": "Subscribe again"
+        },
+        "appsPack": {
+            "heading": "Your apps are on their way, {organization}",
+            "body": "{organization} now has its own apps under its brand. The guide lists the accounts to open and who to invite; we build, test and publish the apps once your part is done. Follow where each step stands in the Apps tab of your console.",
+            "button": "Open the guide"
         }
     },
     "machineDisk": {
-        "filling": {
-            "heading": "Your machine’s disk is {percent} full",
-            "canAdd": "{used} of {total} GB are in use. Add {gb} GB for {price} a month before it fills up: the disk grows at once, nothing restarts.",
-            "cannotAdd": "{used} of {total} GB are in use. Delete the files your coworkers no longer need before it fills up."
-        },
-        "nearlyFull": {
-            "heading": "Your machine’s disk is nearly full",
-            "canAdd": "{used} of {total} GB are in use. Once it is full, your coworkers can no longer save their work. Add {gb} GB for {price} a month: the disk grows at once, nothing restarts.",
-            "cannotAdd": "{used} of {total} GB are in use. Once it is full, your coworkers can no longer save their work. Delete the files they no longer need."
-        },
-        "addStorage": "Add storage"
+        "heading": "Your machine’s disk is {percent} full",
+        "usage": "{used} of {total} GB are in use. Once it is full, your coworkers can no longer save their work.",
+        "free": "To free space, ask one of your coworkers to delete the old files it no longer needs.",
+        "grow": "Or give it more room, your files are kept:",
+        "storageOption": "{gb} GB more storage for {price} a month",
+        "machineOption": "{size, select, medium {A Medium machine} large {A Large machine} other {A bigger machine}} for {price} more a month",
+        "openBilling": "See the options"
     },
     "runAlert": {
         "body": "You set this alert in Notifications, Alerts. Change it or turn it off there.",
         "openRuns": "See the runs",
         "openRequests": "See what is waiting"
+    },
+    "workspacePaused": {
+        "preview": "Your workspace is paused, everything is kept until {keptUntil}",
+        "heading": "Your workspace is paused",
+        "body": "The payment for <strong>{workspace}</strong> did not go through, so its coworkers are paused. Nothing is deleted: they and everything they know are kept until <strong>{keptUntil}</strong>. Add another card and it all comes back in one click, exactly as you left it.",
+        "button": "Use another card",
+        "footnote": "Not the right time? Nothing more is charged while it is paused."
+    },
+    "connectAi": {
+        "preview": "Your coworkers run on your own AI, with no credit to run out",
+        "heading": "Plug in your AI subscription (Claude, ChatGPT...)",
+        "body": "Without an AI of your own plugged in, <strong>{agentName}</strong> and your other coworkers run on your {brand} credits, and stop when they run out.",
+        "how": "Plug in your Claude, ChatGPT or Grok subscription, or an API key: it takes 2 minutes, and nothing is charged.",
+        "button": "Plug in my AI",
+        "dayOnUs": "Plugging in your AI adds a free day to your trial."
+    },
+    "founderNote": {
+        "subject": "Quick question",
+        "greetingNamed": "Hey {firstName},",
+        "greeting": "Hey,",
+        "intro": "Théo here, co-founder of {brand}. Thanks for starting your trial.",
+        "question": "Just one question: what would you like {brand} to do for you?",
+        "templates": "If you don't have an idea yet, click \"Templates\" in the app (left column, or the Template button on your board). You'll find ready-made coworkers you can install as they are.",
+        "video": "And to see how to build your first coworker in 5 minutes: {url}",
+        "reply": "Just reply to this email, I read everything.",
+        "signature": "Théo",
+        "unsubscribe": "Unsubscribe from these emails: {url}"
+    },
+    "connectTool": {
+        "preview": "Your coworker works in your own tools, even when your computer is off",
+        "headingNamed": "Connect {tool} to your workspace",
+        "heading": "Connect a work tool to {agentName}",
+        "bodyNamed": "Once {tool} is connected, <strong>{agentName}</strong> works in it for you: it sorts, answers and follows up, even when your computer is off.",
+        "body": "Connect LinkedIn or WhatsApp and <strong>{agentName}</strong> can prospect for you or answer your messages, even when your computer is off.",
+        "button": "Connect a tool",
+        "video": "<video>See how to build an outreach coworker</video>.",
+        "dayOnUs": "Connecting a tool adds 1 more day to your free trial."
+    },
+    "moreTime": {
+        "preview": "{count} more days of trial, in one click",
+        "heading": "Need more time?",
+        "body": "You kept coming back these last days, and <strong>{agentName}</strong> still has plenty to show you. Take {count, plural, one {# more day} other {# more days}} of trial, at no charge.",
+        "button": "{count, plural, one {Add # day to my trial} other {Add # days to my trial}}",
+        "footnote": "Your card is charged only when the trial ends. You can still cancel in one click before then."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "Your coworkers are one step away",
+            "heading": "Your {days}-day {brand} trial is waiting for you",
+            "body": "Your answers are saved and your workspace is ready: start your {days}-day trial and your Chief of Staff builds your first coworkers with you.",
+            "button": "Start my free trial",
+            "footnote": "We email you the day before the first charge, and you cancel in one click from Billing."
+        },
+        "cardless": {
+            "preview": "{days} days to try it, without a card",
+            "heading": "Try {brand} for {days} days, no card needed",
+            "body": "Start your {days}-day trial now, no card needed: your Chief of Staff builds your first coworkers with you, and nothing is charged.",
+            "button": "Start my trial without a card",
+            "footnote": "The link works for 7 days, only for your workspace. At the end of the trial, add a card to keep your coworkers running."
+        }
+    },
+    "pauseResuming": {
+        "preview": "Your {brand} workspace comes back on {date}",
+        "heading": "Your workspace comes back in {daysLeft, plural, =1 {a day} other {# days}}",
+        "body": "The pause of <strong>{workspace}</strong> ends on <strong>{date}</strong>. Your coworkers come back that day with their memory and files, and your plan is billed again from then.",
+        "button": "Review my plan",
+        "footnote": "Not ready to come back? Cancel before {date} from Billing, in your workspace menu, and your card is not charged again."
+    },
+    "switchToYearly": {
+        "preview": "The same plan, {percent}% less, billed once a year",
+        "heading": "Save {percent}% with the yearly plan",
+        "headingNamed": "{firstName}, save {percent}% with the yearly plan",
+        "body": "You used {brand} on <strong>{days, plural, one {# day} other {# days}}</strong> of the last 30. Billed once a year, the same plan costs <strong>{percent}% less</strong> than month by month.",
+        "button": "Switch to yearly",
+        "footnote": "The year starts the day you switch, and the unused part of this month is credited."
+    },
+    "referral": {
+        "rule": "Your friend gets a month free, and you get a month free for each friend who subscribes, up to {cap}."
+    },
+    "referralInvite": {
+        "preview": "Your link to give a friend a month free",
+        "heading": "Give a friend a month of {brand}",
+        "headingNamed": "{firstName}, give a friend a month of {brand}",
+        "body": "Someone you know could use coworkers too? Send them your link.",
+        "button": "See your referrals",
+        "footnote": "Only a new account can use your link. The months come off your next invoices."
+    },
+    "usageReview": {
+        "preview": "{months} months in, what your coworkers did",
+        "heading": "{months} months of {brand}",
+        "headingNamed": "{firstName}, {months} months with {brand}",
+        "body": "Here is what your coworkers did for you.",
+        "coworkers": "{count, plural, one {# coworker} other {# coworkers}}",
+        "runs": "{count, plural, one {# successful run} other {# successful runs}}",
+        "highlight": {
+            "storage": "Your machine's disk is {percent}% full. {gb} GB more costs {price} a {period, select, year {year} other {month}}, and every file stays where it is.",
+            "linkedin": "Give a coworker a LinkedIn account to prospect from, with messages, invitations and profile search, for {price} a {period, select, year {year} other {month}}.",
+            "whatsapp": "Give a coworker a WhatsApp number to answer from, with text, files and voice notes, for {price} a {period, select, year {year} other {month}}."
+        },
+        "button": {
+            "storage": "Add storage",
+            "linkedin": "Add LinkedIn Pro",
+            "whatsapp": "Add WhatsApp Pro",
+            "open": "Open {brand}"
+        },
+        "referralIntro": "Know someone who could use coworkers?"
+    },
+    "usageDrop": {
+        "preview": "What your coworkers did this month, and one more to try",
+        "heading": "One more coworker to try",
+        "headingNamed": "{firstName}, one more coworker to try",
+        "headingRuns": "{count, plural, one {# run for you this month} other {# runs for you this month}}",
+        "runs": "Over the last 30 days your coworkers finished <strong>{count, plural, one {# run} other {# runs}}</strong>, while you were busy with the rest.",
+        "idea": "An idea for the next one: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "Set it up in the app",
+            "open": "Open {brand}"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "The white label: a workspace for each client, under your brand",
+            "heading": "Your coworkers, for your clients, under your brand",
+            "headingNamed": "{firstName}, your coworkers for your clients, under your brand",
+            "body": "With the white label, each of your clients gets a workspace of their own, with its coworkers, under your name and your logo. It starts from 5 client workspaces, with a free trial.",
+            "video": "<video>Watch: White label AI agents under your own brand</video>"
+        },
+        "cancelled": {
+            "preview": "If you were building coworkers for clients",
+            "heading": "Before you go: {brand} under your own brand",
+            "headingNamed": "{firstName}, before you go: {brand} under your own brand",
+            "body": "If you were selling AI to clients, the white label gives each of them a workspace of their own, under your name and your logo. It starts from 5 client workspaces, with a free trial.",
+            "video": "<video>Watch: White label AI agents under your own brand</video>"
+        },
+        "button": "See {brand} White Label",
+        "footnote": "Want to talk it through first? <call>Book a call</call>, it is optional."
+    },
+    "trustpilotInvite": {
+        "preview": "Two minutes on Trustpilot, whatever you think of it",
+        "heading": "How is {brand} working for you?",
+        "headingNamed": "{firstName}, how is {brand} working for you?",
+        "body": "Whatever you think of it, a review on Trustpilot tells the next teams what to expect, and tells us what to fix. It takes two minutes.",
+        "button": "Write a review",
+        "footnote": "It takes two minutes, and we read every review."
+    },
+    "moreTimeLight": {
+        "preview": "{count} more days of free trial for you",
+        "heading": "{count} more days of free trial for you",
+        "body": "We feel like you haven't fully explored {brand}'s potential yet. That's why we're giving you {count} more days for free, so you can try {brand} some more.",
+        "button": "{count, plural, one {Add # more day to my trial} other {Add # more days to my trial}}"
     }
 }

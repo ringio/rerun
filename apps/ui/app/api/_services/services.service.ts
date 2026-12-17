@@ -1,14 +1,19 @@
-import { FOREMAN_AGENT_ID, parseServiceRegistryKey, vaultAccountLabel, type VaultItemSummary } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, parseServiceRegistryKey, vaultAccountLabel, type VaultItemSummary, reportBestEffortFailure } from '@rerun/contracts'
 
-import { requireLightSessionActor, signerIdOf, workspaceActor, type Actor, agentRowIdOf } from '@/app/api/_auth/access'
+import { requireLightSessionActor, signerIdOf, type Actor, agentRowIdOf } from '@/app/api/_auth/access'
 import { AuthorizationError } from '@/app/api/_auth/ownership'
-import { auditByOf, auditByOfCaller, recordAudit } from '@/app/api/_services/audit.service'
+import { auditByOfCaller, recordAudit } from '@/app/api/_services/audit.service'
 import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { syncAppConnector, unbindAgent } from '@rerun/cloud/apps.server'
 import { isAppSlug } from '@rerun/cloud/apps'
-import { arePaidAppsOffered, isOrganizationPlan } from '@/ee/lib/billing/plans'
+import { paidAppsOffered } from '@/ee/lib/billing/paid-apps-offered'
+import { isLifetimePlan } from '@/ee/lib/billing/plans'
+import { appOfService, onlyOfferedPaidApps } from '@/lib/apps/catalog'
+import type { AppSlug } from '@/lib/apps/types'
 import { agentConnections, heldAccountsSignedOut } from '@/lib/apps/connections'
-import { deleteConnectedAccount } from '@/lib/composio/client'
+import { deleteConnectedAccountOf } from '@/lib/composio/project'
+import { type Edition, manifestForEdition, workspaceEdition } from '@/lib/services/editions'
+import { hiddenSlugsOf, onlyServedInWorkspace, workspaceOfAgent } from './service-editions.service'
 import { staleAccountLabel } from '@/lib/composio/connected-account'
 import { attachVaultItem, getVaultItem, listVaultItems, patchVaultItem, createVaultItem, deleteVaultItem, detachVaultItem, updateVaultItemEnv } from '@/lib/engine/vault-client'
 import { deleteConnectorToken } from '@/lib/vault/tokens'
@@ -26,13 +31,6 @@ import { compileService, decompileService } from '@/lib/services/compiler'
 import { embedText, toVectorLiteral } from '@/lib/services/embed'
 import { type AuthMethod, type ServiceManifest, defaultMethod, getMethod, goesThroughThirdParty, isPaidApp, missingRequiredInputs, predictInstall, requiredSecretInputs, serviceManifestSchema, takesSeveralAccounts, usesInstances } from '@/lib/services/manifest'
 import { type ServiceInstanceSeed, heldAccounts, instanceServerName, nextServiceInstance, ordinalInstanceLabel } from '@/lib/services/instances'
-import { isPublishedAccess } from '@/lib/published/access'
-import { brandDescriptions, brandText } from '@/lib/brand/text'
-import { workspaceBrand } from '@/lib/brand/workspace'
-import { searchDocs } from '@/lib/foreman/search-docs'
-import { listPublished, publishWithThumbnail, unpublishFile } from '@/lib/services/publish-thumbnail'
-import type { PageTableRequest } from '@/lib/published/page-tables'
-import { isDataGrantLevel } from '@/lib/published/data-grants'
 import {
     type ServiceRegistry,
     entriesOfSlug,
@@ -50,10 +48,8 @@ import { checkShopifyCredentials } from '@/lib/services/shopify-credentials'
 import { sanitizeIlike } from '@/lib/search/ilike'
 import { ALTERNATIVE_THRESHOLD, MAX_OFFERED_ALTERNATIVES } from '@/lib/services/alternatives'
 import type { AgentServiceStatus, AuthMethodSummary, InstallResult, InstalledService, ResetConnectionResult, ServiceAlternative, ServiceDetails, ServiceSearchResult } from '@/lib/services/types'
-import { triggerWebhookUrl } from '@/lib/triggers/webhook'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectMaybeSingle, selectSingle } from '@/supabase/supabase-helpers'
-import { assertToolAllowed } from '@/lib/workspace/features.server'
 
 // Recall floor for the vector retrieval. Kept low on purpose: pgvector only shortlists
 // candidates, and the Haiku re-rank (lib/services/rerank.ts) does the actual relevance
@@ -89,6 +85,14 @@ export async function loadManifest(slugOrKey: string): Promise<ServiceManifest |
     const { data } = await selectSingle(supabase, 'services', ['manifest', 'enabled'] as const, { slug: parseServiceRegistryKey(slugOrKey).slug })
     if (!data || !data.enabled) return null
     return serviceManifestSchema.parse(data.manifest)
+}
+
+// The manifest as a workspace may use it: only the ways of connecting its edition offers, none at all
+// for an app it cannot connect.
+export async function loadWorkspaceManifest(slugOrKey: string, workspaceId: number | undefined): Promise<ServiceManifest | null> {
+    const manifest = await loadManifest(slugOrKey)
+    if (!manifest || workspaceId === undefined) return manifest
+    return manifestForEdition(manifest, await workspaceEdition(workspaceId))
 }
 
 // Client-safe view of a service's auth methods (never leaks mcpServers/envKeys).
@@ -148,8 +152,11 @@ const CONNECTED_SETUP: ReturnType<typeof predictInstall> = { outcome: 'active', 
 
 type CatalogRow = { slug: string; name: string; category: string; summary: string; icon: string | null; manifest: unknown; verified?: boolean }
 
-function toSearchResult(s: CatalogRow, installed: Map<string, AgentServiceStatus>, similarity?: number): ServiceSearchResult {
-    const manifest = serviceManifestSchema.parse(s.manifest)
+// `edition`: the ways of connecting the workspace is offered, so a method of the other edition never
+// shows in what the result says about connecting.
+function toSearchResult(s: CatalogRow, installed: Map<string, AgentServiceStatus>, edition: Edition, similarity?: number): ServiceSearchResult {
+    const full = serviceManifestSchema.parse(s.manifest)
+    const manifest = manifestForEdition(full, edition) ?? full
     const status = installed.get(s.slug) ?? null
     // A prediction of what an install would ask for, read next to a working connection, made a
     // coworker doubt it (RER-575).
@@ -178,15 +185,16 @@ function toSearchResult(s: CatalogRow, installed: Map<string, AgentServiceStatus
 // service surfaces even with no shared keywords. Falls back to substring matching when
 // there's no query or no embedding key configured — nothing breaks before the backfill.
 export async function searchServices(agentId: string, query?: string, category?: string, actor?: Actor): Promise<{ results: ServiceSearchResult[] }> {
-    const [installed, paidApps] = await Promise.all([installedStatuses(agentId, actor), arePaidAppsOfferedTo(agentId, actor)])
-    const results = await searchCatalog(installed, query, category)
-    return { results: paidApps ? results : withoutPaidApps(results) }
+    const [installed, { offered, workspaceId }] = await Promise.all([installedStatuses(agentId, actor), paidAppsOfferedTo(agentId, actor)])
+    const results = await searchCatalog(installed, await editionOf(workspaceId), query, category)
+    return { results: await onlyServedInWorkspace(onlyOfferedPaidApps(results, offered), workspaceId) }
 }
 
-// The paid apps (LinkedIn Pro, WhatsApp Pro) are not sold to an AppSumo workspace: they are left out
-// of its catalog rather than shown with a Connect button that can never work.
-export function withoutPaidApps(results: ServiceSearchResult[]): ServiceSearchResult[] {
-    return results.filter(result => !result.paidApp)
+// The whole catalog, a page at a time, each app marked as the coworker holds it.
+export async function browseServices(agentId: string, page: { category?: string; offset?: number; limit?: number }, actor?: Actor): Promise<{ results: ServiceSearchResult[] }> {
+    const [installed, { offered, workspaceId }] = await Promise.all([installedStatuses(agentId, actor), paidAppsOfferedTo(agentId, actor)])
+    const [except, edition] = await Promise.all([hiddenSlugsOf(workspaceId), editionOf(workspaceId)])
+    return { results: onlyOfferedPaidApps(await listCatalogServices({ ...page, except, edition }, installed), offered) }
 }
 
 // The row a paid app's account is bound to (app_connection_agents): a coworker's own, and the Chief
@@ -200,15 +208,16 @@ async function appHolderOf(agentId: string, actor?: Actor): Promise<{ id: string
     return data
 }
 
-async function arePaidAppsOfferedTo(agentId: string, actor?: Actor): Promise<boolean> {
-    return arePaidAppsOffered(await planOfHolder(agentId, actor))
+// No workspace (an agent out of reach): the classic cloud's view, which the sign-in itself narrows.
+async function editionOf(workspaceId: number | undefined): Promise<Edition> {
+    return workspaceId === undefined ? 'classic' : workspaceEdition(workspaceId)
 }
 
-async function planOfHolder(agentId: string, actor?: Actor): Promise<{ plan: string | null } | null> {
+async function paidAppsOfferedTo(agentId: string, actor?: Actor): Promise<{ offered: AppSlug[]; workspace: { plan: string | null } | null; workspaceId: number | undefined }> {
     const agent = await appHolderOf(agentId, actor)
-    if (!agent) return null
-    const { data: workspace } = await selectMaybeSingle(createServiceRoleClient(), 'workspaces', ['plan'] as const, { id: agent.workspace_id })
-    return workspace
+    const supabase = createServiceRoleClient()
+    const workspace = agent ? (await selectMaybeSingle(supabase, 'workspaces', ['id', 'plan'] as const, { id: agent.workspace_id })).data : null
+    return { offered: await paidAppsOffered(supabase, workspace), workspace, workspaceId: agent?.workspace_id }
 }
 
 // Vector shortlist shared by search and use-case suggestion: embed the query, let pgvector
@@ -285,23 +294,23 @@ async function literalMatches(
 // first and bypass the re-rank gate (they are exactly what the user typed), then the semantic
 // results fill in, deduped by slug. The `installed` map is the only per-agent input — pass an
 // empty map for the agent-less catalog browse.
-async function searchCatalog(installed: Map<string, AgentServiceStatus>, query?: string, category?: string): Promise<ServiceSearchResult[]> {
+async function searchCatalog(installed: Map<string, AgentServiceStatus>, edition: Edition, query?: string, category?: string): Promise<ServiceSearchResult[]> {
     const supabase = createServiceRoleClient()
     const q = (query ?? '').trim()
 
     if (!q) {
         const { rows } = await shortlistCandidates(supabase, q, category, CANDIDATE_COUNT)
-        return rows.map(s => toSearchResult(s, installed))
+        return rows.map(s => toSearchResult(s, installed, edition))
     }
 
     const [literal, semantic] = await Promise.all([
         literalMatches(supabase, q, category, LITERAL_MATCH_LIMIT),
-        semanticCatalog(supabase, installed, q, category),
+        semanticCatalog(supabase, installed, edition, q, category),
     ])
 
     const seen = new Set<string>()
     const merged: ServiceSearchResult[] = []
-    for (const s of literal.map(r => toSearchResult(r, installed))) {
+    for (const s of literal.map(r => toSearchResult(r, installed, edition))) {
         if (seen.has(s.slug)) continue
         seen.add(s.slug)
         merged.push(s)
@@ -319,6 +328,7 @@ async function searchCatalog(installed: Map<string, AgentServiceStatus>, query?:
 async function semanticCatalog(
     supabase: ReturnType<typeof createServiceRoleClient>,
     installed: Map<string, AgentServiceStatus>,
+    edition: Edition,
     q: string,
     category: string | undefined,
 ): Promise<ServiceSearchResult[]> {
@@ -332,38 +342,36 @@ async function semanticCatalog(
             // which case the semantic half is empty and only literal matches remain.
             const ranked = await rerankRelevant(q, vrows.map(r => ({ slug: r.slug, name: r.name, summary: r.summary })))
             const ordered = ranked.map(slug => bySlug.get(slug)).filter((r): r is CatalogRow & { similarity: number } => Boolean(r))
-            return ordered.map(s => toSearchResult(s, installed, s.similarity))
+            return ordered.map(s => toSearchResult(s, installed, edition, s.similarity))
         } catch {
             // Re-rank unavailable → degrade to the raw vector ranking with a
             // relative cutoff rather than black-holing the search.
             const cutoff = vrows[0].similarity * RELATIVE_MARGIN
-            return vrows.filter(s => s.similarity >= cutoff).map(s => toSearchResult(s, installed, s.similarity))
+            return vrows.filter(s => s.similarity >= cutoff).map(s => toSearchResult(s, installed, edition, s.similarity))
         }
     }
 
-    return rows.map(s => toSearchResult(s, installed))
+    return rows.map(s => toSearchResult(s, installed, edition))
 }
 
 // Semantic catalog search with no agent context. Same pipeline as searchServices, but `installed`
 // is always empty since there is no agent to install into.
-export async function searchCatalogServices(query?: string, category?: string): Promise<ServiceSearchResult[]> {
-    return searchCatalog(new Map(), query, category)
+export async function searchCatalogServices(query?: string, category?: string, edition: Edition = 'classic'): Promise<ServiceSearchResult[]> {
+    return searchCatalog(new Map(), edition, query, category)
 }
 
 // Paginated catalog browse without an agent context. No per-agent install state, so `installed`
 // is always false. Ordered by (category, name) for a stable, groupable infinite scroll; the
 // caller keeps loading pages until a short one comes back.
-export async function listCatalogServices(opts?: { category?: string; limit?: number; offset?: number }): Promise<ServiceSearchResult[]> {
+// `except`: the apps left out (hiddenSlugsOf), in the query so the page keeps its size.
+export async function listCatalogServices(opts?: { category?: string; limit?: number; offset?: number; except?: string[]; edition?: Edition }, installed: Map<string, AgentServiceStatus> = new Map()): Promise<ServiceSearchResult[]> {
     const supabase = createServiceRoleClient()
     const limit = opts?.limit ?? BROWSE_PAGE_SIZE
     const offset = opts?.offset ?? 0
 
-    let query = supabase.from('services').select('slug, name, category, summary, icon, manifest, verified').eq('enabled', true)
-    if (opts?.category) query = query.eq('category', opts.category)
+    const { data } = await selectMany(supabase, 'services', ['slug', 'name', 'category', 'summary', 'icon', 'manifest', 'verified'] as const, { enabled: true, category: opts?.category || undefined, slug: { notIn: opts?.except ?? [] } }, [{ column: 'category' }, { column: 'name' }], limit, offset)
 
-    const { data } = await query.order('category', { ascending: true }).order('name', { ascending: true }).range(offset, offset + limit - 1)
-
-    return ((data ?? []) as CatalogRow[]).map(s => toSearchResult(s, new Map()))
+    return (data ?? []).map(s => toSearchResult(s, installed, opts?.edition ?? 'classic'))
 }
 
 // Resolve full catalog metadata for a specific set of slugs. Seeds the agent-creation
@@ -373,7 +381,7 @@ export async function getCatalogServicesBySlugs(slugs: string[]): Promise<Servic
     if (slugs.length === 0) return []
     const supabase = createServiceRoleClient()
     const { data } = await selectMany(supabase, 'services', ['slug', 'name', 'category', 'summary', 'icon', 'manifest', 'verified'] as const, { slug: { in: slugs }, enabled: true })
-    return (data ?? []).map(s => toSearchResult(s, new Map()))
+    return (data ?? []).map(s => toSearchResult(s, new Map(), 'classic'))
 }
 
 // The best replacements for each slug, strongest first. Disabled services drop out here rather
@@ -395,8 +403,9 @@ export async function getServiceAlternatives(slugs: string[]): Promise<Record<st
 }
 
 export async function getServiceDetails(agentId: string, slugOrKey: string, actor?: Actor): Promise<ServiceDetails> {
-    const manifest = await loadManifest(slugOrKey)
-    if (!manifest) throw new Error(`Service not found: ${slugOrKey}`)
+    const [full, workspaceId] = await Promise.all([loadManifest(slugOrKey), workspaceOfAgent(agentId, 'use', actor)])
+    if (!full) throw new Error(`Service not found: ${slugOrKey}`)
+    const served = workspaceId === undefined ? full : manifestForEdition(full, await workspaceEdition(workspaceId))
 
     // A registry entry alone proves nothing: needs_config and needs_auth entries are declared
     // on the agent but unusable, and reporting them as installed leaves the user with no way
@@ -414,7 +423,7 @@ export async function getServiceDetails(agentId: string, slugOrKey: string, acto
         const reg = await readRegistry(conn, engineAgentId)
         const entry = resolveRegistryEntry(reg, slugOrKey)?.entry
         label = entry && vaultAccountLabel(entry)
-        instances = entriesOfSlug(reg, manifest.slug).map(({ key, entry: other }) => {
+        instances = entriesOfSlug(reg, full.slug).map(({ key, entry: other }) => {
             const otherLabel = vaultAccountLabel(other)
             return { key, status: other.status, ...(otherLabel ? { label: otherLabel } : {}) }
         })
@@ -431,6 +440,11 @@ export async function getServiceDetails(agentId: string, slugOrKey: string, acto
         if (err instanceof AuthorizationError) throw err
         console.warn(`[services] could not read ${slugOrKey} on agent ${agentId}:`, err instanceof Error ? err.message : err)
     }
+
+    // An app the edition hides still opens for the coworker that holds it, to be removed or to hear
+    // why it no longer signs in (assertSignInOffered).
+    const manifest = served ?? (installStatus !== null ? full : null)
+    if (!manifest) throw new Error(`Service not found: ${slugOrKey}`)
 
     return {
         key: slugOrKey,
@@ -469,11 +483,12 @@ export async function installService(
     actor?: Actor,
     opts?: { newInstance?: boolean; pending?: boolean; ownEntry?: boolean },
 ): Promise<InstallResult> {
-    const manifest = await loadManifest(slugOrKey)
+    const manifest = await loadWorkspaceManifest(slugOrKey, await workspaceOfAgent(agentId, 'manage', actor))
     if (!manifest) throw new Error(`Service not found: ${slugOrKey}`)
     if (isPaidApp(manifest)) {
-        const workspace = await planOfHolder(agentId, actor)
-        if (!arePaidAppsOffered(workspace)) throw new Error(isOrganizationPlan(workspace) ? `${manifest.name} is not available in this workspace.` : `${manifest.name} is not included in the lifetime plan.`)
+        const app = appOfService(manifest.slug)
+        const { offered, workspace } = await paidAppsOfferedTo(agentId, actor)
+        if (!app || !offered.includes(app)) throw new Error(isLifetimePlan(workspace) ? `${manifest.name} is not included in the lifetime plan.` : `${manifest.name} is not available in this workspace.`)
     }
 
     const instance = await installTarget(agentId, manifest, slugOrKey, Boolean(opts?.newInstance), actor)
@@ -522,7 +537,7 @@ export async function installService(
         }
     }
     // A paid app is logged when an account is picked for the coworker (`attachAgentToConnection`).
-    if (!app) recordInstalled(agentId, manifest.name, actor, vault, intoVault?.item ?? null)
+    if (!app) recordInstalled(agentId, manifest.name, actor, vault, intoVault?.item ?? null, Object.values(checked).some(value => value.trim() !== ''))
     if (test?.outcome === 'outage') {
         return { status: 'installed', key, slug: manifest.slug, name: manifest.name, toolNames, test, message: `${manifest.name} installed with the key the user typed, but ${manifest.name} did not answer the connection test (down or slow). The key is kept: tell the user to try again in a minute if its tools fail.` }
     }
@@ -707,7 +722,7 @@ export async function resetServiceConnection(agentId: string, key: string, actor
     // account at Composio (best-effort) and sending the entry back to its sign-in step.
     if (entry.composio?.serverName && entry.composio.toolkit) {
         if (entry.composio.connectedAccountId) {
-            await deleteConnectedAccount(entry.composio.connectedAccountId).catch(err => {
+            await deleteConnectedAccountOf(conn.workspaceId, entry.composio.connectedAccountId).catch(err => {
                 console.warn(`[composio] could not delete connected account ${entry.composio?.connectedAccountId}:`, err instanceof Error ? err.message : err)
             })
         }
@@ -722,7 +737,7 @@ export async function resetServiceConnection(agentId: string, key: string, actor
     const serverName = entry.oauth?.serverName ?? entryManaged?.serverName
     if (!serverName || !(entry.oauth?.url || entryManaged?.provider)) return { mode: 'config', authMethodId: entry.authMethodId }
 
-    await deleteConnectorToken(conn, engineAgentId, serverName).catch(() => {})
+    await deleteConnectorToken(conn, engineAgentId, serverName).catch(err => reportBestEffortFailure(err, 'connector token not deleted', { server: serverName }))
     // provider/serverName are what markManagedAuthorized reads back after the new sign-in; only
     // the account label is stale.
     const managed = entryManaged ? { provider: entryManaged.provider, serverName: entryManaged.serverName } : undefined
@@ -830,12 +845,12 @@ async function recordUninstalled(workspaceId: number, agentId: string, engineAge
 }
 
 // An app a coworker can use from now on, connected from its panel, the API or its own run: a new
-// entry of the Vault, or one of the Vault it joins.
-function recordInstalled(agentId: string, app: string, actor: Actor | undefined, vault: VaultInstallTarget | null, item: VaultItemSummary | null) {
+// entry of the Vault, or one of the Vault it joins. `workTool`: something was typed for it, so it counts.
+function recordInstalled(agentId: string, app: string, actor: Actor | undefined, vault: VaultInstallTarget | null, item: VaultItemSummary | null, workTool = true) {
     const by = auditByOfCaller(actor, { agentId })
     if (vault && item) {
         if (vault.joining) return recordVaultAccess(vault.ctx, { ...item, agentIds: item.agentIds.filter(id => id !== vault.engineAgentId) }, item, { engineAgentId: vault.engineAgentId }, by)
-        return recordVaultAdded(vault.ctx, item, by)
+        return recordVaultAdded(vault.ctx, item, by, workTool && item.status === 'active')
     }
     void resolveAgentTarget(agentId, 'use', actor)
         .then(({ conn }) => {
@@ -852,84 +867,5 @@ async function recordSignedIn(agentId: string, key: string, vaultItemId: string 
         recordVaultAdded(ctx, await readItem(ctx, vaultItemId), auditByOfCaller(actor, { agentId }))
     } catch (err) {
         console.error('[audit] app sign-in not written to the audit log', err)
-    }
-}
-
-// --- Hub dispatch (called by app/api/hub/route.ts) ---
-
-function asString(v: unknown): string | undefined {
-    return typeof v === 'string' ? v : undefined
-}
-
-function requireString(v: unknown, field: string): string {
-    if (typeof v !== 'string' || !v) throw new Error(`Missing required argument: ${field}`)
-    return v
-}
-
-function asStringArray(v: unknown): string[] | undefined {
-    if (typeof v === 'string') return v.split(',')
-    return Array.isArray(v) ? v.filter((entry): entry is string => typeof entry === 'string') : undefined
-}
-
-function pageTableRequests(v: unknown): PageTableRequest[] | undefined {
-    if (!Array.isArray(v)) return undefined
-    return v.flatMap(entry => {
-        if (!entry || typeof entry !== 'object') return []
-        const { name, database, access } = entry as Record<string, unknown>
-        if (typeof name !== 'string' || !name.trim() || !isDataGrantLevel(access)) return []
-        return [{ name: name.trim(), database: database === 'own' ? 'own' : 'shared', access }]
-    })
-}
-
-function asStringRecord(v: unknown): Record<string, string> {
-    if (!v || typeof v !== 'object') return {}
-    const out: Record<string, string> = {}
-    for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (typeof val === 'string') out[k] = val
-    return out
-}
-
-// The caller is the engine, authenticated by its Box key, so there is no browser session to
-// resolve a workspace from: the route hands over the one it authenticated. Without it every
-// registry read below fails authorization and the agent is told its live connectors are absent.
-// `actor` is the workspace for a coworker of the box, and the member a foreman's turn speaks for.
-export async function dispatchHubTool(agentId: string, name: string, args: Record<string, unknown>, workspaceId: number, actor: Actor = workspaceActor(workspaceId)): Promise<unknown> {
-    await assertToolAllowed(actor, name, args)
-    switch (name) {
-        case 'service_search': {
-            const [{ results }, brand] = await Promise.all([searchServices(agentId, asString(args.query), asString(args.category), actor), workspaceBrand(workspaceId)])
-            return { results: results.map(result => ({ ...result, setupReason: brandText(result.setupReason, brand) })) }
-        }
-        case 'service_details':
-            return brandDescriptions(await getServiceDetails(agentId, requireString(args.slug, 'slug'), actor), await workspaceBrand(workspaceId))
-        case 'service_install':
-            return installService(agentId, requireString(args.slug, 'slug'), asStringRecord(args.values), asString(args.authMethodId), actor)
-        case 'service_list_installed':
-            return listInstalledServices(agentId, actor)
-        case 'service_uninstall': {
-            const slug = requireString(args.slug, 'slug')
-            await uninstallService(agentId, slug, actor)
-            return { status: 'uninstalled', slug }
-        }
-        // A published file belongs to a row: the Chief of Staff's, which the engine calls by its name.
-        case 'publish_file':
-            return publishWithThumbnail(await agentRowIdOf(agentId, workspaceId), requireString(args.path, 'path'), asString(args.slug), {
-                access: isPublishedAccess(args.access) ? args.access : undefined,
-                invite: asStringArray(args.invite),
-                password: asString(args.password),
-                tables: pageTableRequests(args.tables),
-                audit: auditByOf(actor, { agentId }),
-            })
-        case 'unpublish_file':
-            return unpublishFile(await agentRowIdOf(agentId, workspaceId), { path: asString(args.path), slug: asString(args.slug) }, auditByOf(actor, { agentId }))
-        case 'list_published':
-            return listPublished(await agentRowIdOf(agentId, workspaceId))
-        // The engine addresses agents by its own local ids, so only the hub can build a trigger's
-        // public URL. No DB read: the caller already proved it owns this agent's engine.
-        case 'trigger_url':
-            return { url: await triggerWebhookUrl(agentId, workspaceId, requireString(args.slug, 'slug'), requireString(args.token, 'token')) }
-        case 'search_docs':
-            return searchDocs(requireString(args.query, 'query'), await workspaceBrand(workspaceId))
-        default:
-            throw new Error(`Unknown Hub tool: ${name}`)
     }
 }

@@ -1,6 +1,4 @@
 {
-    "title": "Consumo",
-    "description": "Tokens, modelos y gasto de cada coworker, en tiempo real.",
     "live": "En vivo",
     "truncated": "Solo se muestran las ejecuciones más recientes de este periodo. Elige un periodo más corto para verlas todas.",
     "lessThan": "<{amount}",
@@ -76,6 +74,7 @@
         "tokens": "Entrada · salida",
         "inOut": "{input} · {output}",
         "tokensDetail": "Tokens leídos y escritos",
+        "cachedDetail": "{cached} en caché",
         "notPriced": "Sin precio",
         "notPricedDetail": "Suscripción o modelo personalizado",
         "notRecorded": "Sin registrar",
@@ -127,10 +126,12 @@
         "startedBy": "Iniciado por",
         "model": "Modelo",
         "input": "Entrada",
+        "cached": "En caché",
         "output": "Salida",
         "cost": "Coste",
         "running": "En curso",
         "inOut": "{input} entrada · {output} salida",
+        "inCachedOut": "{input} entrada ({cached} en caché) · {output} salida",
         "none": "Ninguna ejecución con estos filtros.",
         "more": "Mostrar {count} más"
     },

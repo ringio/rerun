@@ -9,11 +9,12 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import { TooltipLabeled } from '@/components/ui/tooltip'
 import type { BillingNotice } from '@/ee/lib/organizations/billing-notice'
 import { CONSOLE_HOME, CONSOLE_NEW_WORKSPACE, consoleWorkspacePath } from '@/ee/lib/organizations/console-routes'
-import { ArrowLeftIcon, ChevronsUpDownIcon, PlusIcon, TriangleAlertIcon } from '@/lib/icons'
+import { ChevronsUpDownIcon, ClockIcon, PlusIcon, TriangleAlertIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 import type { ConsoleViewer } from './ConsoleProvider'
@@ -21,16 +22,17 @@ import { Face } from './parts'
 import { SquareLogo } from './SquareLogo'
 import type { ConsoleSection, ConsoleWorkspace, OrganizationIdentity } from './types'
 
-const SECTIONS: ConsoleSection[] = ['workspaces', 'access', 'models', 'credit', 'brand', 'domains', 'team', 'api', 'billing']
+const SECTIONS: ConsoleSection[] = ['workspaces', 'templates', 'access', 'models', 'credit', 'brand', 'apps', 'domains', 'team', 'api', 'billing']
 
 type OrganizationShellProps = {
     organization: OrganizationIdentity
     active: ConsoleSection
     // The sections it shows: the ones that have a page.
     hrefs: Partial<Record<ConsoleSection, string>>
-    backHref: string
     suspended?: boolean
     billingNotice?: BillingNotice | null
+    // The workspaces it holds and may hold, said by the notice of its trial.
+    places?: { taken: number; max: number }
     viewer: ConsoleViewer | null
     // Null while they are read.
     reserveMicros: number | null
@@ -40,7 +42,7 @@ type OrganizationShellProps = {
     children: ReactNode
 }
 
-export function OrganizationShell({ organization, active, hrefs, backHref, suspended = false, billingNotice = null, viewer, reserveMicros, alerts, current, children }: OrganizationShellProps) {
+export function OrganizationShell({ organization, active, hrefs, suspended = false, billingNotice = null, places, viewer, reserveMicros, alerts, current, children }: OrganizationShellProps) {
     const t = useTranslations('organization')
     return (
         <div className="flex h-dvh flex-col bg-background text-foreground">
@@ -60,7 +62,7 @@ export function OrganizationShell({ organization, active, hrefs, backHref, suspe
                             </>
                         )}
                     </div>
-                    <Account hrefs={hrefs} backHref={backHref} viewer={viewer} reserveMicros={reserveMicros} />
+                    <Account hrefs={hrefs} viewer={viewer} reserveMicros={reserveMicros} />
                 </div>
                 <nav aria-label={t('nav.label')}>
                     <HScrollFade fadeClassName="from-background" className="gap-0">
@@ -73,7 +75,7 @@ export function OrganizationShell({ organization, active, hrefs, backHref, suspe
             </header>
             <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl border border-b-0 border-border bg-card sm:mx-2">
                 {billingNotice ? (
-                    <BillingNoticeBar notice={billingNotice} billingHref={hrefs.billing} />
+                    <BillingNoticeBar notice={billingNotice} places={places} billingHref={hrefs.billing} />
                 ) : (
                     suspended && (
                         <div className="mx-auto w-full max-w-6xl shrink-0 px-4 pt-4 sm:px-8">
@@ -113,7 +115,7 @@ function WorkspaceSwitcher({ workspace, workspaces }: { workspace: ConsoleWorksp
     )
 }
 
-function Account({ hrefs, backHref, viewer, reserveMicros }: Pick<OrganizationShellProps, 'hrefs' | 'backHref' | 'viewer' | 'reserveMicros'>) {
+function Account({ hrefs, viewer, reserveMicros }: Pick<OrganizationShellProps, 'hrefs' | 'viewer' | 'reserveMicros'>) {
     const t = useTranslations('organization')
     const locale = useLocale()
     const name = viewer?.name ?? viewer?.email ?? ''
@@ -131,25 +133,15 @@ function Account({ hrefs, backHref, viewer, reserveMicros }: Pick<OrganizationSh
                     <PlusIcon />
                 </Link>
             </Button>
-            <DropdownMenu>
-                <DropdownMenuTrigger aria-label={t('nav.account')} className="ms-1 flex size-9 items-center justify-center rounded-full transition-colors hover:bg-muted">
-                    {viewer ? <Face name={name} photo={viewer.photo} className="size-7" /> : <Skeleton className="size-7 rounded-full" />}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                    {name && (
-                        <>
-                            <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{name}</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                        </>
-                    )}
-                    <DropdownMenuItem asChild>
-                        <Link href={backHref}>
-                            <ArrowLeftIcon />
-                            {t('nav.back')}
-                        </Link>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+            {viewer && name ? (
+                <TooltipLabeled label={name}>
+                    <span tabIndex={0} role="img" aria-label={name} className="ms-1 flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <Face name={name} photo={viewer.photo} className="size-7" />
+                    </span>
+                </TooltipLabeled>
+            ) : (
+                <span className="ms-1 flex size-9 items-center justify-center">{viewer ? <Face name={name} photo={viewer.photo} className="size-7" /> : <Skeleton className="size-7 rounded-full" />}</span>
+            )}
         </div>
     )
 }
@@ -177,24 +169,27 @@ function SectionTab({ href, active, label, alerts }: { href: string; active: boo
     )
 }
 
-// A payment to settle, a cancellation on its way, or an organization whose subscription ended: said on
-// every page, with the way to Billing for an owner.
-function BillingNoticeBar({ notice, billingHref }: { notice: BillingNotice; billingHref?: string }) {
+const NOTICE_VARIANTS = { trialing: 'default', canceling: 'warning', past_due: 'danger', ended: 'danger' } as const
+
+// The free trial and its end, a payment to settle, a cancellation on its way, or an organization whose
+// subscription ended: said on every page, with the way to Billing for an owner.
+function BillingNoticeBar({ notice, places, billingHref }: { notice: BillingNotice; places?: { taken: number; max: number }; billingHref?: string }) {
     const t = useTranslations('organization.billingNotice')
     const locale = useLocale()
     const date = notice.date ? longDate(notice.date, locale) : ''
+    const values = { date, taken: places?.taken ?? 0, max: places?.max ?? 0 }
     return (
         <div className="mx-auto w-full max-w-6xl shrink-0 px-4 pt-4 sm:px-8">
-            <Alert variant={notice.status === 'canceling' ? 'warning' : 'danger'} animated={false} glow={false}>
-                <TriangleAlertIcon />
-                <AlertTitle>{t(`${notice.status}.title`, { date })}</AlertTitle>
-                <AlertDescription>{t(`${notice.status}.description`, { date })}</AlertDescription>
+            <Alert variant={NOTICE_VARIANTS[notice.status]} beam={false} stripes className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3">
+                {notice.status === 'trialing' ? <ClockIcon className="relative size-4 shrink-0 text-muted-foreground" /> : <TriangleAlertIcon className="relative size-4 shrink-0" />}
+                <div className="relative min-w-0 flex-1 basis-56">
+                    <AlertTitle>{t(`${notice.status}.title`, values)}</AlertTitle>
+                    <AlertDescription>{t(`${notice.status}.description`, values)}</AlertDescription>
+                </div>
                 {billingHref && (
-                    <div className="col-start-2 mt-2">
-                        <Button variant="outline" size="sm" asChild>
-                            <Link href={billingHref}>{t(`${notice.status}.action`)}</Link>
-                        </Button>
-                    </div>
+                    <Button variant="outline" size="sm" className="relative shrink-0" asChild>
+                        <Link href={billingHref}>{t(`${notice.status}.action`)}</Link>
+                    </Button>
                 )}
             </Alert>
         </div>

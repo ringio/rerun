@@ -1,29 +1,20 @@
-import { createProviderRegistry, wrapLanguageModel, type LanguageModel, type ToolSet } from 'ai'
+import { mkdirSync } from 'node:fs'
+import { createProviderRegistry, wrapLanguageModel, type LanguageModel, type LanguageModelMiddleware, type ToolSet } from 'ai'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { createClaudeCode, createCustomMcpServer, type McpServerConfig, type MinimalCallToolResult } from 'ai-sdk-provider-claude-code'
-import {
-    createCodexAppServer,
-    createCodexExec,
-    createSdkMcpServer,
-    tool as codexTool,
-    type CodexAppServerSettings,
-    type CodexExecSettings,
-    type LocalTool,
-} from 'ai-sdk-provider-codex-cli'
-import type { ZodObject, ZodRawShape, ZodType } from 'zod'
+import { createClaudeCode } from 'ai-sdk-provider-claude-code'
+import { createCodexAppServer, createCodexExec, type CodexAppServerSettings, type CodexExecSettings } from 'ai-sdk-provider-codex-cli'
 import type { ContextOccupancy, McpServer, Provider, ReasoningEffort } from '@rerun/contracts'
 import { env } from '../config/env.js'
 import { codexHasAgentsSwitch, codexPath } from '../runtime/codex-cli.js'
-import { codexHomeDir } from '../config/paths.js'
-import { CONNECTION_TOKEN_KEY, RERUN_CONNECTION_ID } from '@rerun/contracts'
+import { claudeConfigDir, codexHomeDir } from '../config/paths.js'
+import { CONNECTION_TOKEN_KEY, PROMPT_CACHE_TTL_HEADER, RERUN_CONNECTION_ID, customHeadersOf, trimBaseUrl } from '@rerun/contracts'
 import { childProcessEnv, envOverlay } from '../lib/child-env.js'
-import { newId } from '../lib/ids.js'
-import { resolveTransport } from '../tools/mcp.js'
-import { relayMcpServer, type RunMcpServer } from '../tools/mcp-relay.js'
-import { MCP_TOOL_CALL_OPTIONS, MCP_TOOL_MAX_MS, MCP_TOOL_TIMEOUT_MS } from '../tools/mcp-pool.js'
+import type { RunMcpServer } from '../tools/mcp-relay.js'
+import { claudeMcpConfig, codexMcpConfig, codexRelayOverrides, type CodexConfigOverrides, type ScreenshotLookup } from './cli-mcp-config.js'
 import { claudeContextCapture, type ClaudeCompaction, type ClaudeContextCapture } from './claude-context.js'
+import type { CallSession } from '../runtime/call/call-session.js'
 import { claudeScreenshotMiddleware } from './claude-stream.js'
 import { codexContextCapture, codexMcpCompatibilityMiddleware } from './codex-stream.js'
 import { createCodexImageMiddleware } from './codex-images.js'
@@ -37,13 +28,16 @@ import { cacheBreakpointsFetch } from './openrouter-cache.js'
 import { openrouterStreamRetryMiddleware } from './openrouter-stream-retry.js'
 import { opencodeLanguageModel } from './opencode.js'
 import { grokLanguageModel } from './grok.js'
+import { antigravityLanguageModel } from './antigravity.js'
 import { customEndpointFetch } from './custom-endpoint-fetch.js'
+import { googleFetch } from './google-fetch.js'
+import { chatThenResponsesModel, customResponsesMiddleware } from './custom-endpoint-wire.js'
 import { opencodeChatReasoningMiddleware, opencodeUsageMiddleware } from './opencode-stream.js'
+import { inlineThinkMiddleware } from './inline-think.js'
 import { agentProcessEnv } from './process-env.js'
-import { BRIDGE_SERVER_NAME, CLI_PROVIDERS, type LoadedAgent } from './types.js'
-import { hubCallerHeaders } from '../runtime/hub.js'
+import { BRIDGE_SERVER_NAME, CLI_PROVIDERS, keepsAgyFileReader, type LoadedAgent } from './types.js'
+import { HUB_ROUTES, hubBaseUrl, hubCallerHeaders } from '../runtime/hub-fetch.js'
 import { COMPACTION_TRIGGER_RATIO } from '../runtime/compaction/config.js'
-import type { StoredScreenshot } from '../runtime/screenshots.js'
 
 export { CLI_PROVIDERS }
 
@@ -58,7 +52,7 @@ const CODEX_MIN_VERSION = '0.144.0'
 // finishes fine and leaves the caller with no way to recover the result.
 const BRIDGE_TOOL_TIMEOUT_SEC = 3600
 
-// The CLI is a transport for the subscription and nothing more: no built-in tool but WebSearch
+// The CLI is a transport for the subscription and nothing more: no built-in tool but its tool search and WebSearch
 // (Rerun's reach it bridged over MCP), no settings file, no prompt of its own. What it still does
 // on its own initiative is switched off here so a run holds only what Rerun put in it. Every name exists in
 // the CLI the Agent SDK ships (2.1.322); the provider forwards any `CLAUDE_*` through its allowlist
@@ -74,12 +68,16 @@ export const CLAUDE_HARNESS_ENV = {
     // The CLI process exits with the turn, so nothing started in the background would outlive it.
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
     CLAUDE_CODE_DISABLE_CRON: '1',
+    // The tokens left in the plan, a reminder added to the first message and after every batch of tool results.
+    CLAUDE_CODE_TOTAL_TOKENS_REMINDER: 'off',
 } as const
 
 // Rerun compacts the conversation before the turn, but a whole turn is a single step to the loop:
 // only the CLI can compact a long one as it goes. It does so in its own process, which
 // `persistSession: false` throws away with the turn, so the history Rerun stores stays whole. The
-// CLI reads the override as a percentage of the window, and still keeps 13k tokens below it.
+// CLI reads the override as a percentage of the window, and still keeps 13k tokens below it. Capping
+// that window as well (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) made a million-token model summarise in
+// nearly every turn, each summary some 65,000 tokens of output (token bench, 15/12/2026).
 export const CLAUDE_COMPACTION_ENV = {
     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: String(Math.round(COMPACTION_TRIGGER_RATIO * 100)),
 } as const
@@ -94,10 +92,6 @@ export const CODEX_DISABLED_FEATURES = ['multi_agent', 'multi_agent_v2'] as cons
 // and sitting in a home that belongs to the connection rather than to the agent. There is no
 // `features.skills` flag, so the `[skills]` table of config.toml is what closes it.
 export const CODEX_SKILL_OVERRIDES = { 'skills.bundled.enabled': false, 'skills.include_instructions': false } as const
-
-// The package declares these but does not export them.
-type CodexMcpServerConfig = NonNullable<CodexAppServerSettings['mcpServers']>[string]
-type CodexConfigOverrides = NonNullable<CodexAppServerSettings['configOverrides']>
 
 // The Codex counterpart of CLAUDE_HARNESS_ENV, as config overrides. An unknown key is swallowed
 // without a word, so every line here was read back from a run against 0.154 rather than trusted.
@@ -154,135 +148,22 @@ function openaiChat(options: Parameters<typeof createOpenAI>[0]) {
     return Object.assign(p, { languageModel: (id: string) => p.chat(id) })
 }
 
-function isZodSchema(schema: unknown): boolean {
-    return !!schema && typeof schema === 'object' && ('_def' in schema || '~standard' in schema)
-}
-
-function bridgeableTools(tools: ToolSet): ToolSet {
-    const out: ToolSet = {}
-    for (const [name, t] of Object.entries(tools)) {
-        if (typeof t.execute === 'function' && isZodSchema(t.inputSchema)) out[name] = t
-    }
-    return out
-}
-
-// A server the pool could not reach is dialed by the CLI itself, and waited on no longer than a relayed
-// one: its `timeout` overrides the hour `MCP_TOOL_TIMEOUT` gives the bridge.
-function nativeMcpEntry(server: McpServer): McpServerConfig | null {
-    const kind = resolveTransport(server)
-    const timeout = MCP_TOOL_TIMEOUT_MS
-    if (kind === 'stdio') return server.command ? { type: 'stdio', command: server.command, args: server.args, env: server.env, timeout } : null
-    if (!server.url) return null
-    if (kind === 'http') return { type: 'http', url: server.url, headers: server.headers, timeout }
-    return { type: 'sse', url: server.url, headers: server.headers, timeout }
-}
-
-export type ScreenshotLookup = (id: string) => StoredScreenshot | undefined
-
-type BridgedTool = ToolSet[string]
-type BridgeCall = { requestId?: unknown; signal?: AbortSignal }
-
-const bridgeError = (message: string): MinimalCallToolResult => ({ isError: true, content: [{ type: 'text', text: message }] })
-
-// What the model reads is the text the tool returned, as with any bridged tool. A result that names
-// a screenshot of the run also carries the picture, which only this side of the bridge can attach.
-export function claudeBridgeHandler(bridged: BridgedTool, screenshots?: ScreenshotLookup) {
-    return async (args: Record<string, unknown>, extra: unknown): Promise<MinimalCallToolResult> => {
-        const call = (extra ?? {}) as BridgeCall
-        try {
-            const result: unknown = await bridged.execute!(args, { toolCallId: call.requestId !== undefined ? String(call.requestId) : newId(), abortSignal: call.signal, messages: [] })
-            const text = typeof result === 'string' ? result : (JSON.stringify(result) ?? 'undefined')
-            const id = (result as { screenshotId?: unknown } | null)?.screenshotId
-            const screenshot = typeof id === 'string' ? screenshots?.(id) : undefined
-            return { content: [{ type: 'text', text }, ...(screenshot ? [{ type: 'image' as const, data: screenshot.image.toString('base64'), mimeType: screenshot.mediaType }] : [])] }
-        } catch (error) {
-            return bridgeError(error instanceof Error ? error.message : String(error))
-        }
-    }
-}
-
-export function claudeMcpConfig(tools?: ToolSet, mcpServers: RunMcpServer[] = [], screenshots?: ScreenshotLookup): { mcpServers: Record<string, McpServerConfig>; allowedTools: string[] } {
-    const bridged = tools ? bridgeableTools(tools) : {}
-    const names = Object.keys(bridged)
-    const servers: Record<string, McpServerConfig> = {}
-    const allowedTools: string[] = []
-    if (names.length) {
-        servers[BRIDGE_SERVER_NAME] = createCustomMcpServer({
-            name: BRIDGE_SERVER_NAME,
-            tools: Object.fromEntries(names.map(name => [name, { description: bridged[name]!.description ?? '', inputSchema: bridged[name]!.inputSchema as ZodObject<ZodRawShape>, handler: claudeBridgeHandler(bridged[name]!, screenshots) }])),
-        })
-        allowedTools.push(...names.map(n => `mcp__${BRIDGE_SERVER_NAME}__${n}`))
-    }
-    for (const server of mcpServers) {
-        const entry = server.relay ? relayMcpServer(server.relay, MCP_TOOL_CALL_OPTIONS, server.guard) : nativeMcpEntry(server)
-        if (!entry || server.name === BRIDGE_SERVER_NAME) continue
-        servers[server.name] = entry
-        allowedTools.push(`mcp__${server.name}`)
-    }
-    return { mcpServers: servers, allowedTools }
-}
-
-// A server the engine relays is reached on the relay, which cuts and saves a long result the way the
-// Claude relay does. Codex has no SSE transport, so an SSE server it would dial itself is dropped
-// rather than mangled into an http entry.
-function codexMcpEntry(server: RunMcpServer): CodexMcpServerConfig | null {
-    if (server.relayHttp) return { transport: 'http', url: server.relayHttp.url, httpHeaders: { Authorization: `Bearer ${server.relayHttp.bearerToken}` } }
-    const kind = resolveTransport(server)
-    if (kind === 'stdio') return server.command ? { transport: 'stdio', command: server.command, args: server.args, env: server.env } : null
-    if (kind === 'http' && server.url) return { transport: 'http', url: server.url, httpHeaders: server.headers }
-    return null
-}
-
-// Codex's `tool()` takes `parameters` where the AI SDK takes `inputSchema`, and hands `execute` the
-// parsed input alone, with no abort signal and no id of the model's call. A tool that has to stop
-// with its run reads `RunContext.abortSignal` instead, and nothing can join on `toolCallId`.
-function codexBridgedTools(tools: ToolSet): LocalTool[] {
-    return Object.entries(bridgeableTools(tools)).map(([name, t]) =>
-        codexTool({
-            name,
-            description: t.description ?? name,
-            parameters: t.inputSchema as ZodType,
-            execute: async input => t.execute!(input, { toolCallId: newId(), messages: [] }),
-        }),
-    )
-}
-
-export function codexMcpConfig(tools?: ToolSet, mcpServers: RunMcpServer[] = []): Record<string, CodexMcpServerConfig> {
-    const servers: Record<string, CodexMcpServerConfig> = {}
-    const bridged = tools ? codexBridgedTools(tools) : []
-    if (bridged.length) servers[BRIDGE_SERVER_NAME] = createSdkMcpServer({ name: BRIDGE_SERVER_NAME, tools: bridged })
-    for (const server of mcpServers) {
-        const entry = codexMcpEntry(server)
-        if (!entry || server.name === BRIDGE_SERVER_NAME) continue
-        servers[server.name] = entry
-    }
-    return servers
-}
-
-// Codex drops a tool call at its own default timeout, while the pool still waits on a server that
-// reports progress: a relayed server gets the pool's hour, so the pool decides, and the model reads
-// its message rather than Codex's generic one.
-export function codexRelayOverrides(mcpServers: RunMcpServer[]): CodexConfigOverrides {
-    const relayed = mcpServers.filter(server => server.relayHttp && server.name !== BRIDGE_SERVER_NAME)
-    return Object.fromEntries(relayed.map(server => [`mcp_servers.${server.name}.tool_timeout_sec`, MCP_TOOL_MAX_MS / 1000]))
-}
-
 // What a CLI provider takes from the run beyond its tools. `system` is the run's prompt, which the
 // CLI takes through its settings rather than through the AI SDK message (see `applyCaching`): a
 // one-shot call (compaction, curator, vision) has none here and keeps passing its own to
 // generateText, where the provider folds it into the user turn. `claudeTools` reopens named Claude
-// built-ins for that call alone; a run has only CLAUDE_RUN_TOOLS.
+// built-ins for that call alone; a run has CLAUDE_TOOL_SEARCH and CLAUDE_RUN_TOOLS.
 //
 // `sessionId` is what an OpenCode request names its conversation by: a one-shot call inside a run
 // (compaction, vision) passes the run's own, the others one of their own making.
 //
 // `readOnly` is a check-in: Codex runs its own shell in a sandbox that writes nowhere.
-export type CliModelOptions = { system?: string; claudeTools?: readonly string[]; screenshots?: ScreenshotLookup; sessionId?: string; readOnly?: boolean }
+export type CliModelOptions = { system?: string; claudeTools?: readonly string[]; screenshots?: ScreenshotLookup; sessionId?: string; readOnly?: boolean; historyAsBlocks?: boolean; liveTurn?: CallSession['liveTurn'] }
 
 // What a run hands its model beyond the tools: the prompt and the screenshots for the CLIs, the
 // conversation for OpenCode. `effort` reaches the transports that take it in their settings or their
 // request (the Claude CLI, OpenRouter); the others read it from the run's provider options.
-export type ResolveModelOptions = { system?: string; screenshots?: ScreenshotLookup; sessionId?: string; readOnly?: boolean; effort?: ReasoningEffort | null; onClaudeCompaction?: (compaction: ClaudeCompaction) => void }
+export type ResolveModelOptions = { system?: string; screenshots?: ScreenshotLookup; sessionId?: string; readOnly?: boolean; effort?: ReasoningEffort | null; onClaudeCompaction?: (compaction: ClaudeCompaction) => void; call?: CallSession; runSignal?: AbortSignal }
 
 function oneShotSessionId(agent: LoadedAgent, options?: { sessionId?: string }): string {
     return options?.sessionId ?? `${agent.id}:one-shot`
@@ -291,6 +172,11 @@ function oneShotSessionId(agent: LoadedAgent, options?: { sessionId?: string }):
 // The subscription pays for the CLI's own web search, where Rerun's web_search would bill its search provider to
 // Rerun. Its WebFetch stays closed: it hands back a summary of the page, web_fetch the page itself.
 export const CLAUDE_RUN_TOOLS = ['WebSearch'] as const
+
+// Without its tool search the CLI puts every tool of every MCP server of the coworker in every call:
+// 400K to 560K tokens a call for coworkers with a few services of the Vault (RER-851, 08/12/2026).
+// With it they wait, named, until the model looks one up. The APIs do the same with `mcp_search`.
+export const CLAUDE_TOOL_SEARCH = 'ToolSearch'
 
 // A token handed over by environment variable is read by the CLI as inference-only whatever it was
 // issued with, and the plan limits are only read with the profile scope. Only the sign-in flow asks
@@ -314,12 +200,23 @@ export function withCardTagNudge(hooks: ClaudeHooks | undefined): ClaudeHooks {
     return { ...hooks, Stop: [...stop, { hooks: [cardTagStopHook] }] }
 }
 
+// The CLI keeps the account it signed in with in its config folder, and writes it into the first message
+// of every request. One folder per connection: in a shared one, two subscriptions of a box would read
+// each other's account, and the start of the prompt would change from one to the other.
+function claudeConfigFolder(agent: LoadedAgent): string {
+    const dir = claudeConfigDir(agent.resolved.connection?.id ?? RERUN_CONNECTION_ID)
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    return dir
+}
+
 function claudeProvider(agent: LoadedAgent, tools?: ToolSet, mcpServers: RunMcpServer[] = [], capture?: ClaudeContextCapture, options: CliModelOptions = {}) {
     const { mcpServers: servers, allowedTools } = claudeMcpConfig(tools, mcpServers, options.screenshots)
     const { cwd, env: agentEnv } = agentProcessEnv(agent)
     return createClaudeCode({
         defaultSettings: {
             persistSession: false,
+            // No settings file, no skill and no CLAUDE.md of the machine, whatever the provider's default.
+            settingSources: [],
             permissionMode: 'bypassPermissions',
             allowDangerouslySkipPermissions: true,
             tools: [...(options.claudeTools ?? [])],
@@ -334,12 +231,18 @@ function claudeProvider(agent: LoadedAgent, tools?: ToolSet, mcpServers: RunMcpS
                 ...CLAUDE_HARNESS_ENV,
                 ...CLAUDE_COMPACTION_ENV,
                 ...claudeAuthEnv(connectionEnv(agent)),
+                CLAUDE_CONFIG_DIR: claudeConfigFolder(agent),
                 ANTHROPIC_API_KEY: undefined,
                 MCP_TOOL_TIMEOUT: String(BRIDGE_TOOL_TIMEOUT_SEC * 1000),
             },
             ...(options.system !== undefined ? { systemPrompt: options.system } : {}),
+            // The history goes as blocks (the patch of `ai-sdk-provider-claude-code`): what the person
+            // wrote and what the model answered, turn after turn. Folded into one string, nothing past
+            // the prompt and the tools was ever read back from the cache.
+            ...(options.historyAsBlocks ? { streamingInput: 'always' as const } : {}),
             ...(allowedTools.length ? { mcpServers: servers, allowedTools } : {}),
             ...(capture ? { ...capture.settings, hooks: withCardTagNudge(capture.settings.hooks) } : {}),
+            ...(options.liveTurn ? { liveTurn: options.liveTurn } : {}),
         },
     })
 }
@@ -384,17 +287,32 @@ function codexExecProvider(agent: LoadedAgent) {
     })
 }
 
+// A check-in runs in Codex's read-only sandbox, where a call to a Rerun tool needs an approval: with
+// `never` Codex declines every one and the check-in reads nothing (RER-814). Only the tool calls are
+// approved, a command or a file change Codex asks for stays declined.
+// A read-only coworker runs there too, its apps' servers approved with the bridge: the relay already
+// answers only the tools that read.
+function codexReadOnlyApprovals(servers: readonly string[]): Pick<CodexAppServerSettings, 'approvalPolicy' | 'sandboxPolicy' | 'autoApprove' | 'serverRequests'> {
+    const approved = new Set([BRIDGE_SERVER_NAME, ...servers])
+    return {
+        approvalPolicy: 'on-request',
+        sandboxPolicy: 'read-only',
+        autoApprove: false,
+        serverRequests: {
+            onMcpElicitation: async request => (approved.has(request.params.serverName) && request.params._meta?.codex_approval_kind === 'mcp_tool_call' ? { action: 'accept', content: {} } : undefined),
+        },
+    }
+}
+
 // The chat/run transport. Only the app-server emits real text deltas — exec returns the whole turn
 // as a single chunk, which would leave the chat blank for the length of an agentic loop.
 function codexAppServerProvider(agent: LoadedAgent, tools?: ToolSet, mcpServers: RunMcpServer[] = [], options: CliModelOptions = {}) {
     return createCodexAppServer({
         defaultSettings: {
             ...codexShared(agent),
-            approvalPolicy: 'never',
-            sandboxPolicy: options.readOnly ? 'read-only' : 'danger-full-access',
-            autoApprove: true,
+            ...(options.readOnly || agent.config.readOnly ? codexReadOnlyApprovals(mcpServers.filter(server => server.relay).map(server => server.name)) : { approvalPolicy: 'never', sandboxPolicy: 'danger-full-access', autoApprove: true }),
             // A thread written to disk, so the next message can resume it: the run passes its id
-            // back (see `codexThreadToResume`), and Codex keys OpenAI's prompt cache on it.
+            // back (see `cliThreadToResume`), and Codex keys OpenAI's prompt cache on it.
             threadMode: 'persistent',
             minCodexVersion: CODEX_MIN_VERSION,
             rmcpClient: true,
@@ -419,13 +337,19 @@ function codexAppServerProvider(agent: LoadedAgent, tools?: ToolSet, mcpServers:
     })
 }
 
+// OpenAI's own API at the host the connection names, such as the European one a data-residency
+// project is served from. Empty leaves the SDK on its default, api.openai.com.
+function openaiOptions(agent: LoadedAgent, apiKey: string | undefined): Parameters<typeof createOpenAI>[0] {
+    const baseURL = trimBaseUrl(agent.resolved.connection?.config.baseUrl ?? '')
+    return { apiKey, ...(baseURL ? { baseURL } : {}) }
+}
+
 // The two providers that speak the OpenAI chat format to OpenRouter: the keyless `rerun` one
 // through the hub proxy, and the user's own key straight to OpenRouter (or to the router they
 // pointed their connection at).
 function openrouterCompatibleOptions(agent: LoadedAgent, provider: 'rerun' | 'openrouter'): Parameters<typeof createOpenAI>[0] {
     if (provider === 'rerun') {
-        const { RERUN_HUB_BASE_URL: hub, RERUN_API_KEY: hubKey } = env()
-        return { apiKey: hubKey ?? '', baseURL: `${(hub ?? '').replace(/\/$/, '')}/api/llm`, headers: hubCallerHeaders(agent) }
+        return { apiKey: env().RERUN_API_KEY ?? '', baseURL: `${hubBaseUrl() ?? ''}${HUB_ROUTES.llm}`, headers: { ...hubCallerHeaders(agent), ...(agent.promptCacheTtl ? { [PROMPT_CACHE_TTL_HEADER]: agent.promptCacheTtl } : {}) } }
     }
     return {
         apiKey: connectionEnv(agent).OPENROUTER_API_KEY,
@@ -439,23 +363,54 @@ function openrouterCompatibleOptions(agent: LoadedAgent, provider: 'rerun' | 'op
 function customOptions(agent: LoadedAgent): Parameters<typeof createOpenAI>[0] {
     return {
         apiKey: connectionEnv(agent)[CONNECTION_TOKEN_KEY.custom] || 'none',
+        headers: customHeadersOf(connectionEnv(agent)),
         baseURL: (agent.resolved.connection?.config.baseUrl ?? '').trim().replace(/\/+$/, ''),
         fetch: customEndpointFetch(),
     }
 }
 
-function registryFor(agent: LoadedAgent, tools?: ToolSet, mcpServers?: McpServer[], options?: CliModelOptions) {
+// The reasoning a DeepSeek or a vLLM server streams back over chat comes as `reasoning_content`, read
+// the way OpenCode's chat models are, without asking for it in the request; MiniMax's, between
+// <think> tags in the answer, by `inlineThinkMiddleware`.
+function customLanguageModel(agent: LoadedAgent, model: string): { model: Parameters<typeof wrapLanguageModel>[0]['model']; middleware: LanguageModelMiddleware[] } {
+    const options = customOptions(agent)
+    if (agent.resolved.connection?.config.wire === 'responses') return { model: createOpenAI(options).responses(model), middleware: customResponsesMiddleware }
+    const chat = wrapLanguageModel({ model: openaiChat(options).languageModel(model), middleware: [openrouterStreamRetryMiddleware, opencodeChatReasoningMiddleware, ...inlineThinkMiddleware] })
+    const responses = wrapLanguageModel({ model: createOpenAI(options).responses(model), middleware: customResponsesMiddleware })
+    return { model: chatThenResponsesModel({ baseUrl: options?.baseURL ?? '', chat, responses }), middleware: [] }
+}
+
+// Only the provider the call names is built. Nothing is kept from one call to the next, since a
+// provider holds the token and the variables it was built with.
+function registryProvider(agent: LoadedAgent, provider: Provider, tools?: ToolSet, mcpServers?: McpServer[], options?: CliModelOptions) {
     const e = connectionEnv(agent)
-    return createProviderRegistry({
-        rerun: openaiChat(openrouterCompatibleOptions(agent, 'rerun')),
-        anthropic: createAnthropic({ apiKey: e.ANTHROPIC_API_KEY }),
-        claude: claudeProvider(agent, tools, mcpServers, undefined, options),
-        codex: codexExecProvider(agent),
-        openai: createOpenAI({ apiKey: e.OPENAI_API_KEY }),
-        google: createGoogleGenerativeAI({ apiKey: e.GOOGLE_GENERATIVE_AI_API_KEY ?? e.GOOGLE_API_KEY }),
-        openrouter: openaiChat(openrouterCompatibleOptions(agent, 'openrouter')),
-        custom: openaiChat(customOptions(agent)),
-    })
+    switch (provider) {
+        case 'rerun':
+            return openaiChat(openrouterCompatibleOptions(agent, 'rerun'))
+        case 'anthropic':
+            return createAnthropic({ apiKey: e.ANTHROPIC_API_KEY })
+        case 'claude':
+            return claudeProvider(agent, tools, mcpServers, undefined, options)
+        case 'codex':
+            return codexExecProvider(agent)
+        case 'openai':
+            return createOpenAI(openaiOptions(agent, e.OPENAI_API_KEY))
+        case 'google':
+            return createGoogleGenerativeAI({ apiKey: e.GOOGLE_GENERATIVE_AI_API_KEY ?? e.GOOGLE_API_KEY, fetch: googleFetch() })
+        case 'openrouter':
+            return openaiChat(openrouterCompatibleOptions(agent, 'openrouter'))
+        default:
+            return null
+    }
+}
+
+function registryFor(agent: LoadedAgent, provider: Provider, tools?: ToolSet, mcpServers?: McpServer[], options?: CliModelOptions) {
+    // Every call used to build the Claude CLI provider, which creates the coworker's folders: a call
+    // on any provider still does, for the tools that write there without creating them.
+    agentProcessEnv(agent)
+    const built = registryProvider(agent, provider, tools, mcpServers, options)
+    const providers: Record<string, NonNullable<typeof built>> = built ? { [provider]: built } : {}
+    return createProviderRegistry(providers)
 }
 
 // A run's model, as asked for. The provider is the connection's — the override only ever names a
@@ -474,6 +429,9 @@ function pairFor(agent: LoadedAgent, override?: ModelOverride): { provider: Prov
 // and exits — nothing to dispose. A run that streams must use `resolveModel` instead.
 export function modelFor(agent: LoadedAgent, override?: ModelOverride, tools?: ToolSet, mcpServers?: McpServer[], options?: CliModelOptions): LanguageModel {
     const { provider, model } = pairFor(agent, override)
+    // A session of its own, closed with the call: nothing of a run, neither its tools nor its thread,
+    // and none of Antigravity's own either.
+    if (provider === 'antigravity') return antigravityLanguageModel({ connection: agent.resolved.connection, model, agentId: agent.id, system: options?.system }).model
     if (provider === 'grok') {
         const grok = grokLanguageModel(agent.resolved.connection, model, oneShotSessionId(agent, options))
         return wrapLanguageModel({ model: grok.model, middleware: grok.middleware })
@@ -482,7 +440,11 @@ export function modelFor(agent: LoadedAgent, override?: ModelOverride, tools?: T
         const opencode = opencodeLanguageModel(agent.resolved.connection, model, oneShotSessionId(agent, options))
         return wrapLanguageModel({ model: opencode.model, middleware: opencode.middleware })
     }
-    return registryFor(agent, tools, mcpServers, options).languageModel(`${provider}:${model}`)
+    if (provider === 'custom') {
+        const custom = customLanguageModel(agent, model)
+        return wrapLanguageModel({ model: custom.model, middleware: custom.middleware })
+    }
+    return registryFor(agent, provider, tools, mcpServers, options).languageModel(`${provider}:${model}`)
 }
 
 // A model plus whatever has to be torn down once the run is over. Only the Codex app-server holds a
@@ -495,7 +457,7 @@ export type ResolvedModel = { model: ReturnType<typeof wrapLanguageModel>; close
 
 const noClose = async (): Promise<void> => {}
 
-export function resolveModel(agent: LoadedAgent, override?: ModelOverride, tools?: ToolSet, mcpServers?: RunMcpServer[], { system, screenshots, sessionId, readOnly, effort, onClaudeCompaction }: ResolveModelOptions = {}): ResolvedModel {
+export function resolveModel(agent: LoadedAgent, override?: ModelOverride, tools?: ToolSet, mcpServers?: RunMcpServer[], { system, screenshots, sessionId, readOnly, effort, onClaudeCompaction, call, runSignal }: ResolveModelOptions = {}): ResolvedModel {
     const { provider, model } = pairFor(agent, override)
     // `wrapLanguageModel` runs the list from the end: the guard sits nearest the model, so no other
     // middleware ever reads a fake tool call, the card tags go next, and the quick replies read the
@@ -504,15 +466,25 @@ export function resolveModel(agent: LoadedAgent, override?: ModelOverride, tools
     const cardTags = createCardTagGuard(agent.id, provider)
     const guard = createFakeToolCallGuard(agent.id)
     if (provider === 'codex') {
-        const codex = codexAppServerProvider(agent, tools, mcpServers, { system, readOnly })
+        // A voice call keeps its server, and the bridge in it, from one turn to the next: the call closes it.
+        const open = () => codexAppServerProvider(agent, call && tools ? call.routedTools(tools) : tools, mcpServers, { system, readOnly })
+        const codex = call ? call.keepCodex(open) : open()
         const context = codexContextCapture(model)
-        return { model: wrapLanguageModel({ model: codex(model), middleware: [codexMcpCompatibilityMiddleware, createCodexImageMiddleware(agent.id), replies.middleware, cardTags, guard, context.middleware] }), close: () => codex.close(), contextUsage: context.read, quickReplies: replies.read }
+        return { model: wrapLanguageModel({ model: codex(model), middleware: [codexMcpCompatibilityMiddleware, createCodexImageMiddleware(agent.id), replies.middleware, cardTags, guard, context.middleware] }), close: call ? noClose : () => codex.close(), contextUsage: context.read, quickReplies: replies.read }
+    }
+    // Antigravity runs the whole turn in its CLI, Rerun's tools bridged to it over MCP, the thread
+    // resumed from one message to the next (`cliThreadToResume`).
+    if (provider === 'antigravity') {
+        const agy = antigravityLanguageModel({ connection: agent.resolved.connection, model, agentId: agent.id, system, effort, fileReader: keepsAgyFileReader(agent.config, !!readOnly), tools, mcpServers, screenshots, runSignal: call ? undefined : runSignal })
+        return { model: wrapLanguageModel({ model: agy.model, middleware: [replies.middleware, cardTags, guard] }), close: agy.close, contextUsage: agy.contextUsage, quickReplies: replies.read }
     }
     if (provider === 'claude') {
-        const capture = claudeContextCapture(agent.resolved.connection?.id, onClaudeCompaction)
+        // A voice call keeps one CLI for all its turns: its context capture and its bridge are the call's.
+        const capture = call?.capture ?? claudeContextCapture(agent.resolved.connection?.id, onClaudeCompaction)
         // `ultra` is Codex's alone: `runEffort` never hands it to a Claude model.
         const claudeEffort = effort === 'ultra' ? null : effort
-        const claude = claudeProvider(agent, tools, mcpServers, capture, { system, screenshots, claudeTools: agent.config.tools.web ? CLAUDE_RUN_TOOLS : [] }).languageModel(model, claudeEffort ? { effort: claudeEffort } : undefined)
+        const bridged = call && tools ? call.routedTools(tools) : tools
+        const claude = claudeProvider(agent, bridged, mcpServers, capture, { system, screenshots, claudeTools: [CLAUDE_TOOL_SEARCH, ...(agent.config.tools.web ? CLAUDE_RUN_TOOLS : [])], historyAsBlocks: true, liveTurn: call?.liveTurn }).languageModel(model, claudeEffort ? { effort: claudeEffort } : undefined)
         return { model: wrapLanguageModel({ model: claude, middleware: [claudeScreenshotMiddleware, replies.middleware, cardTags, guard] }), close: noClose, contextUsage: capture.read, quickReplies: replies.read }
     }
     // OpenCode runs in Rerun's own loop, on the SDK of whichever format the model is served on.
@@ -525,14 +497,12 @@ export function resolveModel(agent: LoadedAgent, override?: ModelOverride, tools
     // (compaction, curator, vision, memory reconcile) have no one to show a thought to.
     if (provider === 'rerun' || provider === 'openrouter') {
         const withReasoning = reasoningFetchFor(provider === 'openrouter' ? (effort ?? null) : null)
-        const openrouter = openaiChat({ ...openrouterCompatibleOptions(agent, provider), fetch: provider === 'openrouter' ? cacheBreakpointsFetch(withReasoning) : withReasoning })
+        const openrouter = openaiChat({ ...openrouterCompatibleOptions(agent, provider), fetch: provider === 'openrouter' ? cacheBreakpointsFetch(withReasoning, agent.promptCacheTtl) : withReasoning })
         return { model: wrapLanguageModel({ model: openrouter.languageModel(model), middleware: [openrouterStreamRetryMiddleware, openrouterReasoningMiddleware, replies.middleware, cardTags, guard] }), close: noClose, quickReplies: replies.read }
     }
-    // The reasoning a DeepSeek or a vLLM server streams back comes as `reasoning_content`, read the
-    // way OpenCode's chat models are, without asking for it in the request.
     if (provider === 'custom') {
-        const custom = openaiChat(customOptions(agent))
-        return { model: wrapLanguageModel({ model: custom.languageModel(model), middleware: [openrouterStreamRetryMiddleware, opencodeChatReasoningMiddleware, replies.middleware, cardTags, guard] }), close: noClose, quickReplies: replies.read }
+        const custom = customLanguageModel(agent, model)
+        return { model: wrapLanguageModel({ model: custom.model, middleware: [...custom.middleware, replies.middleware, cardTags, guard] }), close: noClose, quickReplies: replies.read }
     }
     // Grok runs in Rerun's own loop too, on the Responses API of its subscription's proxy.
     if (provider === 'grok') {
@@ -540,5 +510,5 @@ export function resolveModel(agent: LoadedAgent, override?: ModelOverride, tools
         return { model: wrapLanguageModel({ model: grok.model, middleware: [...grok.middleware, replies.middleware, cardTags, guard] }), close: noClose, quickReplies: replies.read }
     }
     const middleware = provider === 'google' ? [googleToolSchemaMiddleware, replies.middleware, cardTags, guard] : [replies.middleware, cardTags, guard]
-    return { model: wrapLanguageModel({ model: registryFor(agent, tools, mcpServers).languageModel(`${provider}:${model}`), middleware }), close: noClose, quickReplies: replies.read }
+    return { model: wrapLanguageModel({ model: registryFor(agent, provider, tools, mcpServers).languageModel(`${provider}:${model}`), middleware }), close: noClose, quickReplies: replies.read }
 }

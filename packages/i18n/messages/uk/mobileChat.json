@@ -9,13 +9,14 @@
         "discardRecording": "Скасувати запис",
         "files": "Файли",
         "modelLabel": "Модель, {model}",
+        "modelUsageLabel": "Модель, {model}, {usage}",
+        "windowUsed": "{name}: використано {percent}%",
         "photos": "Фото",
         "recordVoice": "Записати голосове повідомлення",
         "removeAttachment": "Прибрати {name}",
         "retryRecording": "Повторно надіслати запис",
         "send": "Надіслати",
         "sendRecording": "Надіслати запис",
-        "sendTo": "Надіслати: {name}",
         "skills": "Навички",
         "stop": "Зупинити",
         "tooLargeBody": "{files}: не більше {megabytes} МБ.",
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "Прибрати помилку",
         "connectChatGpt": "Підключити ChatGPT",
         "connectClaude": "Підключити Claude",
-        "creditsBody": "Ви використали кредити Rerun за цей період. Уже платите за Claude чи ChatGPT? Запускайте колег на цьому плані без доплат тут.",
-        "creditsTitle": "Кредити Rerun",
+        "creditsBody": "Ви використали кредити {brand} за цей період. Уже платите за Claude чи ChatGPT? Запускайте колег на цьому плані без доплат тут.",
+        "creditsTitle": "Кредити {brand}",
         "fallbackTitle": "Щось пішло не так",
         "reconnect": "Перепідключити",
         "switchModel": "Змінити модель",
@@ -174,31 +176,28 @@
         "archiveConversation": "Архівувати",
         "archiveFailed": "Не вдалося архівувати",
         "back": "Назад",
-        "closeConversation": "Закрити розмову",
-        "conversationCount": "{count, plural, one {# розмова} few {# розмови} many {# розмов} other {# розмови}}",
-        "conversations": "Розмови",
         "coworkerDetails": "Про колегу",
         "deleteConversation": "Видалити",
         "deleteFailed": "Не вдалося видалити",
         "deleteMessage": "Його повідомлення зникнуть назавжди. Щоб зберегти їх, краще архівуйте його.",
         "deleteTitle": "Видалити цей тред?",
-        "earlier": "Раніше",
         "general": "Загальна",
+        "generalActions": "Дії для «Загальної»",
         "identityLabel": "{name}, {title}",
-        "newChat": "Новий чат",
-        "newConversation": "Нова розмова",
         "newThread": "Новий тред",
         "rename": "Перейменувати",
         "renameConversation": "Перейменувати розмову",
         "renameFailed": "Не вдалося перейменувати",
+        "resetConfirm": "Скинути",
+        "resetFailed": "Не вдалося скинути",
+        "resetGeneral": "Скинути «Загальна»",
+        "resetMessage": "Очищає розмову для всіх.",
+        "resetMessageOwn": "Очищає вашу розмову.",
+        "resetTitle": "Скинути «Загальна»?",
         "save": "Зберегти",
-        "sections": {
-            "needs-you": "Чекають на вас",
-            "new": "Непрочитані",
-            "running": "Виконуються"
-        },
-        "threadCount": "{count, plural, one {# тред} few {# треди} many {# тредів} other {# треду}}",
-        "threads": "Треди"
+        "threadActions": "Дії з тредом",
+        "threads": "Треди",
+        "threadsWaiting": "Треди, на вас чекають: {count}"
     },
     "markdown": {
         "code": "код",
@@ -208,16 +207,13 @@
         "image": "Зображення"
     },
     "messages": {
-        "askRerun": "{named, select, yes {Спитати {name}} other {Спитати Chief of Staff}}",
         "badResponse": "Погана відповідь",
         "compacting": "Стискання",
         "copy": "Копіювати",
         "goodResponse": "Добра відповідь",
-        "needsYourAnswer": "Чекає на вашу відповідь",
         "open": "Відкрити {name}",
         "photo": "Фото",
         "regenerate": "Згенерувати знову",
-        "replyBelow": "Відповідайте нижче.",
         "runningTool": "Виконується {tool}",
         "scrollToLatest": "До останнього повідомлення",
         "sentBy": "Надіслав {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "Отримано вебхук",
         "jobEnded": "Завдання завершено на #{computer}",
         "viewReport": "Переглянути звіт",
-        "reportOf": "Що повідомив #{computer}"
+        "reportOf": "Що повідомив #{computer}",
+        "callFailed": "Не вдалося",
+        "callAnswered": "Відповів",
+        "smartRouting": "Розумна маршрутизація",
+        "routeOtherwise": "Усе інше",
+        "routeModelOn": "{model} через {connection}",
+        "routeWhy": "Чому",
+        "routeWhyTitle": "Чому {route}",
+        "routeBoundary": {
+            "first-message": "Розумна маршрутизація прочитала перше повідомлення цього чату.",
+            "compaction": "Розумна маршрутизація перечитала повідомлення після підсумовування цього чату.",
+            "idle": "Розумна маршрутизація перечитала повідомлення після паузи, довшої за час, який кеш зберігає чат."
+        },
+        "routeMatched": "Збіг із маршрутом:",
+        "routeMatchedSure": "Збіг із маршрутом, впевненість {percent}%:",
+        "routeUnsure": "Жоден маршрут не підійшов чітко, тож цей чат працює на резервній моделі {model}.",
+        "routeUnavailable": "Розумна маршрутизація не відповіла вчасно, тож цей чат працює на резервній моделі {model}.",
+        "routeStays": "Цей чат лишається на {model} до наступної паузи чи підсумку, щоб кеш і далі працював."
     },
     "paidSources": {
         "count": "{count, plural, one {# джерело} few {# джерела} many {# джерел} other {# джерела}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "Відповісти: {name}",
         "attachFailed": "Не вдалося додати файли",
+        "attachConnectionLost": "З’єднання обірвалося під час надсилання файлів. Спробуйте ще раз зі стабільнішим з’єднанням.",
         "defaultModel": "За замовчуванням · {model}",
+        "smartRouting": "Розумна маршрутизація",
         "loadFailed": "Не вдалося завантажити цю розмову.",
         "loading": "Завантаження розмови",
         "openBrowser": "Відкрити браузер",
         "retry": "Повторити",
         "stopTaskFailed": "Не вдалося зупинити це завдання",
+        "stopRunFailed": "Не вдалося зупинити цей запуск",
         "takeControl": "Взяти керування"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "Відкрити в браузері",
         "copyLink": "Копіювати посилання",
         "backToChat": "Назад до розмови",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "Відповісти на цей фрагмент…",
@@ -365,10 +381,12 @@
         "showSource": "До цитованого повідомлення"
     },
     "messageActions": {
+        "reply": "Відповісти",
         "edit": "Змінити",
         "regenerate": "Згенерувати знову",
         "copy": "Копіювати",
         "copyLink": "Копіювати посилання",
+        "fork": "Відгалузити",
         "delete": "Видалити",
         "cancel": "Скасувати",
         "editing": "Редагування повідомлення",
@@ -381,5 +399,56 @@
         "engineOutdated": "Оновіть машину цього робочого простору, щоб редагувати повідомлення.",
         "notReady": "Повідомлення ще зберігається. Спробуйте ще раз за мить.",
         "failed": "Не вдалося змінити повідомлення. Спробуйте ще раз."
+    },
+    "fork": {
+        "forkedNew": "Відгалужено в новий тред",
+        "open": "Відкрити",
+        "dismiss": "OK",
+        "forkedFrom": "Відгалужено з",
+        "failed": "Не вдалося відгалузити повідомлення."
+    },
+    "limitPause": {
+        "resumesAt": "продовжиться о {time}",
+        "resumesOn": "продовжиться {date}, {time}",
+        "resuming": "продовжується зараз"
+    },
+    "threadsSheet": {
+        "close": "Закрити",
+        "emptyDescription": "Тред відкривається, коли ви його починаєте або коли рутина чи інший колега дає цьому колезі роботу.",
+        "emptyTitle": "Тредів ще немає",
+        "places": {
+            "needsYou": "Чекає на вас",
+            "chats": "Чати",
+            "fromCoworkers": "Від колег"
+        },
+        "placesLabel": "Місця тредів",
+        "emptyNeeds": "Ніщо не чекає на вас",
+        "emptyPlace": "Тут ще немає тредів",
+        "showOlder": "Показати старіші треди",
+        "title": "Треди"
+    },
+    "call": {
+        "call": "Дзвінок",
+        "noMachine": "Для дзвінків потрібна машина робочого простору",
+        "calling": "Виклик…",
+        "listening": "Слухає",
+        "thinking": "Думає…",
+        "speaking": "Говорить",
+        "muted": "Мікрофон вимкнено",
+        "mute": "Вимкнути мікрофон",
+        "unmute": "Увімкнути мікрофон",
+        "end": "Завершити дзвінок",
+        "showCaptions": "Показати субтитри",
+        "hideCaptions": "Сховати субтитри",
+        "interrupt": "Перервати",
+        "microphoneBlocked": "Дозвольте мікрофон і розпізнавання мовлення в Налаштуваннях",
+        "recognitionFailed": "Розпізнавання мовлення зупинилося",
+        "stillAnswering": "Ще відповідає. Скажіть ще раз.",
+        "sendFailed": "Не вдалося надіслати. Скажіть ще раз.",
+        "ack1": "Угу.",
+        "ack2": "Звісно, зараз гляну.",
+        "ack3": "Гм, секунду.",
+        "ack4": "Добре, перевірю.",
+        "hangingWords": "і, але, тому, або, бо, що, цей, ця, до, з, із, ну, е, ем, тобто"
     }
 }

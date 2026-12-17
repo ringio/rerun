@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import type { RemoteScreenEndReason, RemoteScreenWindow } from '@rerun/contracts'
+import { bestEffort, type RemoteScreenEndReason, type RemoteScreenWindow } from '@rerun/contracts'
 import { logger } from '../lib/logger.js'
 import { newId } from '../lib/ids.js'
 import type { RunContext } from '../runtime/context.js'
@@ -80,11 +80,24 @@ export function openScreenSession(ctx: RunContext, fields: Pick<ScreenSession, '
     return session
 }
 
+// The computers whose screen the person took back during a run (moved the mouse, pressed Stop): a
+// window they kept for longer no longer serves that run without a new yes.
+const takenBackByRun = new WeakMap<RunContext, Set<string>>()
+
+export function noteScreenTakenBack(run: RunContext, computerId: string): void {
+    const taken = takenBackByRun.get(run) ?? new Set<string>()
+    taken.add(computerId)
+    takenBackByRun.set(run, taken)
+}
+
+export const screenTakenBackInRun = (run: RunContext, computerId: string): boolean => takenBackByRun.get(run)?.has(computerId) ?? false
+
 // The session is over for good: its card is spent, and the next call of the coworker reads why.
 export function markScreenEnded(session: ScreenSession, reason: RemoteScreenEndReason): void {
     if (session.ended) return
     session.ended = reason
     spend(session.card)
+    if (reason === 'taken_back' || reason === 'stopped') noteScreenTakenBack(session.run, session.computerId)
 }
 
 export function forgetScreenSession(session: ScreenSession): void {
@@ -95,7 +108,7 @@ export function forgetScreenSession(session: ScreenSession): void {
 function endOnComputer(session: ScreenSession, reason: 'done' | 'stopped'): void {
     const connection = liveConnection(session.computerId)
     if (!connection) return
-    void connection.call('screen.end', { session: session.session, reason }).catch(err => logger.warn({ err: String(err), computerId: session.computerId }, 'screen session not ended on the computer'))
+    void connection.call('screen.end', { session: session.session, reason }).catch(err => logger.warn({ err, computerId: session.computerId }, 'screen session not ended on the computer'))
 }
 
 // Stop in the chat: every window a coworker drives in that conversation is let go at once, and a yes
@@ -123,7 +136,7 @@ export function endRunScreenSessions(run: RunContext): void {
         forgetScreenSession(session)
     }
     const dir = screensDirs.get(run)
-    if (dir) void rm(dir, { recursive: true, force: true }).catch(() => {})
+    if (dir) bestEffort(rm(dir, { recursive: true, force: true }), 'removing the screens of a run failed', { run: run.runId })
 }
 
 onRemoteEvent((computerId, event) => {

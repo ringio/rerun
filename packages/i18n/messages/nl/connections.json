@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "Log in met je xAI-account"
+            },
+            "antigravity": {
+                "title": "Google AI Pro of Ultra",
+                "hint": "Log in met je Google-account"
             }
         },
         "summary": "{kind} · {count, plural, one {# model} other {# modellen}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "Sessie",
             "fiveHour": "5 uur",
+            "groupFiveHour": "{label} 5 uur",
             "weekly": "Wekelijks",
             "monthly": "Maandelijks",
             "modelWeekly": "{label} wekelijks",
@@ -76,7 +81,8 @@
             "opencodeRetired": "Niet meer aangeboden door OpenCode",
             "codexOutdated": "Codex CLI verouderd op deze box",
             "notInChatgptPlan": "Niet in je ChatGPT-abonnement",
-            "notInGrokPlan": "Niet in je Grok-abonnement"
+            "notInGrokPlan": "Niet in je Grok-abonnement",
+            "notInGooglePlan": "Niet in je Google AI-abonnement"
         },
         "pricePerMillion": "{input} in · {output} uit /M",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "Stuur verzoeken naar je eigen OpenRouter-compatibele router",
         "inputLabel": "OpenRouter-basis-URL"
     },
+    "openaiBaseUrl": {
+        "label": "Regionaal endpoint",
+        "helper": "Voor een project met dataresidentie, zoals Europa via eu.api.openai.com",
+        "inputLabel": "Basis-URL van OpenAI"
+    },
     "planLimits": {
         "title": "Gebruik van abonnement",
         "empty": "Het gebruik verschijnt hier na de volgende run op dit abonnement.",
         "updatedJustNow": "Zojuist bijgewerkt",
         "updatedAgo": "{age} geleden bijgewerkt",
         "used": "{percent} verbruikt",
-        "usedWithReset": "{percent} verbruikt, {reset}"
+        "usedWithReset": "{percent} verbruikt, {reset}",
+        "resetsToday": "reset om {time}",
+        "resetsOn": "reset {day} om {time}"
     },
     "meter": {
         "planLimit": "{name}-limiet verbruikt",
         "monthlyCredits": "Maandtegoed verbruikt"
-    },
-    "providerPicker": {
-        "added": "Toegevoegd"
     },
     "status": {
         "paused": "Gepauzeerd",
@@ -176,7 +186,9 @@
         "codeExpired": "De code is verlopen, begin opnieuw",
         "deleteFailed": "Kon de verbinding niet verwijderen",
         "defaultFailed": "Kon het standaardmodel niet wijzigen",
-        "backupsFailed": "Kon de reservemodellen niet opslaan"
+        "backupsFailed": "Kon de reservemodellen niet opslaan",
+        "routesFailed": "Kon de routes niet opslaan",
+        "smartRoutingForAllFailed": "De coworkers konden niet op slimme routering worden gezet"
     },
     "addProvider": {
         "addKey": "Sleutel toevoegen"
@@ -217,11 +229,14 @@
         "lockDefault": "Dit is het standaardmodel. Kies eerst een andere standaard.",
         "lockLast": "Coworkers hebben minstens één model van deze bron nodig.",
         "lockCustom": "Eigen model. Verwijder het hieronder.",
-        "available": "Je coworkers kunnen gebruiken",
-        "count": "{on} van {total}",
         "availableEmpty": "Sleep een model hierheen zodat coworkers het kunnen gebruiken.",
         "hidden": "Uitgezet",
-        "hiddenEmpty": "Sleep een model hierheen om het bij coworkers weg te houden."
+        "hiddenEmpty": "Sleep een model hierheen om het bij coworkers weg te houden.",
+        "picker": {
+            "title": "In de modelkiezer",
+            "hint": "Coworkers zien ze in deze volgorde."
+        },
+        "hiddenHint": "Coworkers kunnen deze niet kiezen."
     },
     "opencode": {
         "goTitle": "Inbegrepen in OpenCode Go",
@@ -257,16 +272,9 @@
         "adminOnly": "Alleen een beheerder kan de AI-providers wijzigen",
         "groups": {
             "default": "Standaardmodel",
+            "routes": "Routes",
             "backups": "Reservemodellen",
-            "included": "Inbegrepen",
-            "plans": "Je abonnementen",
-            "keys": "Je API-sleutels",
-            "noPlan": "Je abonnementen en API-sleutels"
-        },
-        "pitch": {
-            "plans": "Gebruik je al {tools}? Je coworkers kunnen op je abonnement draaien.",
-            "keysWithCustom": "Betaal je provider direct, per token, of draai je eigen model.",
-            "keys": "Betaal je provider direct, per token."
+            "lastResort": "Laatste redmiddel"
         },
         "default": {
             "via": "Via {source}. Coworkers zonder eigen model draaien hierop.",
@@ -282,8 +290,99 @@
             "noOtherModel": "Er is geen ander model klaar. Voeg eerst een abonnement of API-sleutel toe.",
             "change": "Wijzigen"
         },
+        "routes": {
+            "auto": "Slimme routering",
+            "otherwise": "Al het andere",
+            "followsDefault": "Standaardmodel ({model})",
+            "add": "Route toevoegen",
+            "full": "Tot {max} routes",
+            "notReady": "{source} is niet klaar: deze route draait op het standaardmodel",
+            "remove": "Route verwijderen",
+            "done": "Klaar",
+            "removeExample": "‘{example}’ verwijderen",
+            "pickTemplate": "Wat voor taak?",
+            "custom": {
+                "name": "Eigen route",
+                "description": "Beschrijf je eigen soort taak"
+            },
+            "templates": {
+                "quick": {
+                    "name": "Snelle vragen",
+                    "description": "een korte feitelijke vraag stelt, of om een definitie of iets snel opzoeken vraagt",
+                    "example1": "Hoe laat is het in Tokio?",
+                    "example2": "Wat betekent EBITDA?"
+                },
+                "rewrite": {
+                    "name": "Herschrijven en vertalen",
+                    "description": "vraagt om een meegestuurde tekst te herschrijven, in te korten, na te lezen, te vertalen of op te maken",
+                    "example1": "Maak deze e-mail korter",
+                    "example2": "Vertaal dit naar het Spaans"
+                },
+                "summaries": {
+                    "name": "Samenvattingen",
+                    "description": "vraagt om een e-mail, document, webpagina of thread samen te vatten",
+                    "example1": "Vat deze thread samen",
+                    "example2": "Wat staat er in deze pdf?"
+                },
+                "digests": {
+                    "name": "Routine-overzichten",
+                    "description": "vraagt om een terugkerend overzicht of een statusupdate, zoals een routine doet",
+                    "example1": "Dagelijkse samenvatting van nieuwe leads",
+                    "example2": "Wekelijkse status van de open tickets"
+                },
+                "inbox": {
+                    "name": "Inbox sorteren",
+                    "description": "vraagt om inkomende e-mails of berichten te sorteren, te labelen of te archiveren, zonder iemand te schrijven",
+                    "example1": "Sorteer mijn ongelezen e-mails",
+                    "example2": "Archiveer de nieuwsbrieven"
+                },
+                "code": {
+                    "name": "Code",
+                    "description": "vraagt om code of een script te schrijven, te reviewen of te debuggen",
+                    "example1": "Repareer de falende test in deze repository",
+                    "example2": "Schrijf een script dat deze bestanden hernoemt"
+                },
+                "planning": {
+                    "name": "Planning en strategie",
+                    "description": "vraagt om een plan, een strategie of een beslissing die opties afweegt",
+                    "example1": "Plan de lancering van ons nieuwe aanbod",
+                    "example2": "Moeten we onze prijzen verhogen?"
+                },
+                "analysis": {
+                    "name": "Diepgaande analyse",
+                    "description": "vraagt om gegevens, cijfers of documenten in meerdere stappen te analyseren en conclusies te trekken",
+                    "example1": "Waarom daalde de omzet vorige maand?",
+                    "example2": "Vergelijk deze drie contracten"
+                },
+                "clients": {
+                    "name": "Klantberichten",
+                    "description": "vraagt om iets te schrijven dat een klant of prospect gaat lezen",
+                    "example1": "Beantwoord de klacht van deze klant",
+                    "example2": "Schrijf een voorstel voor deze prospect"
+                }
+            },
+            "whenPlaceholder": "een korte vraag stelt, of om iets opzoeken of een samenvatting vraagt",
+            "thenRun": "Draait op",
+            "exampleAdd": "Voorbeeld",
+            "examplesFull": "Maximaal {max} voorbeelden",
+            "name": "Routenaam",
+            "when": "Als het eerste bericht…",
+            "toggle": "Automatische routering",
+            "autoLead": "Stuurt elke chat naar het juiste model",
+            "forAll": "Voor alle coworkers",
+            "forAllNoRoute": "Voeg eerst een route toe",
+            "forAllTitle": "Slimme routering voor alle coworkers?",
+            "forAllDescription": "Elke coworker houdt zijn model als reserve.",
+            "forAllConfirm": "Voor iedereen",
+            "forAllDone": "{count, plural, one {# coworker gebruikt} other {# coworkers gebruiken}} nu slimme routering",
+            "forAllAlready": "Alle coworkers gebruiken al slimme routering",
+            "forAllFailed": "{count, plural, one {# coworker staat} other {# coworkers staan}} nog niet op slimme routering: {names}",
+            "groupLight": "Lichter · {model}",
+            "groupStrong": "Sterker · {model}"
+        },
         "backups": {
             "add": "Reservemodel toevoegen",
+            "addHint": "Neemt over als een abonnement op is",
             "rank": "{rank, selectordinal, other {#e}} · via {source}",
             "rankNotReady": "{rank, selectordinal, other {#e}} · {source} is niet klaar, overgeslagen",
             "moveUp": "{model} omhoog",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "Abonnement toevoegen",
-        "addApiKey": "API-sleutel toevoegen"
+        "addApiKey": "API-sleutel toevoegen",
+        "sections": {
+            "models": {
+                "label": "Routering",
+                "description": "Welk model draait en wat neemt het over"
+            },
+            "plans": {
+                "label": "Abonnementen",
+                "description": "Draai op een abonnement waar je al voor betaalt"
+            },
+            "keys": {
+                "label": "API-sleutels",
+                "description": "Betaal je provider rechtstreeks, per token"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "Inloggen met code toestaan in ChatGPT",
@@ -364,7 +477,6 @@
         "done": "Klaar",
         "helper": "Zichtbaar in de modelkiezer van elke coworker."
     },
-    "letsGo": "Aan de slag",
     "custom": {
         "server": "Server",
         "other": "Anders",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "In tokens, voor modellen waarvan de server de grootte niet zelf opgeeft",
         "vision": "Modellen zien afbeeldingen",
         "visionHelper": "Nodig voor screenshots en de computer",
+        "responsesApi": "De Responses API gebruiken",
+        "responsesApiHelper": "Voor elk model. Modellen die het nodig hebben schakelen vanzelf over",
         "probe": {
             "unreachableCloud": "Kon {host} niet bereiken. Het moet een openbaar adres zijn dat antwoordt.",
             "unreachableLocal": "Kon {host} niet bereiken. Controleer of de server draait en bereikbaar is vanaf de engine.",
             "unauthorized": "De server weigerde deze sleutel. Controleer of hij volledig is gekopieerd.",
-            "forbiddenNoKey": "De server weigerde het verzoek zonder sleutel ({status}). Achter een tunnel heeft Ollama --http-host-header localhost:11434 op de tunnel nodig, of plak de sleutel die de server verwacht.",
+            "unauthorizedHeaders": "De server weigerde het verzoek ({status}). Controleer of de sleutel en de headers volledig zijn gekopieerd.",
+            "cloudflareAccess": "Cloudflare Access weigerde het verzoek. Voeg zijn servicetoken toe als headers: CF-Access-Client-Id en CF-Access-Client-Secret.",
+            "forbiddenNoKey": "De server weigerde het verzoek zonder sleutel ({status}). Achter een tunnel heeft Ollama --http-host-header localhost:11434 op de tunnel nodig. Achter Cloudflare Access voeg je het service token toe als headers. Plak anders de sleutel die de server verwacht.",
             "notListed": "Deze server vermeldt zijn modellen niet. Typ het id van het model dat moet draaien.",
             "refused": "De server weigerde {model}: {detail}",
             "refusedPlain": "De server weigerde {model}.",
             "refusedUnnamedDetail": "De server weigerde dit model: {detail}",
             "refusedUnnamed": "De server weigerde dit model."
+        },
+        "headers": {
+            "add": "Headers toevoegen",
+            "addOne": "Header toevoegen",
+            "title": "Headers",
+            "helper": "Wordt met elk verzoek meegestuurd, zoals een Cloudflare Access service token",
+            "name": "Header",
+            "value": "Waarde",
+            "saved": "Opgeslagen, typ om te vervangen",
+            "saveFailed": "De header kon niet worden opgeslagen.",
+            "invalid": "Controleer de header {name}: hij heeft een waarde van gewone tekens nodig, en een naam van letters, cijfers en streepjes die één keer voorkomt en niet Authorization, Host of Content-Type is.",
+            "removeTitle": "De header {name} verwijderen?",
+            "removeDescription": "Verzoeken naar de server bevatten hem niet meer. Een server die hem nodig heeft, weigert ze.",
+            "remove": "Verwijderen"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "Die code is verlopen.",
             "retry": "Nog een poging.",
             "grabCode": "Haal eerst een code op."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "Ik wacht hier.",
+            "waiting": "Plak wat Google je gaf.",
+            "checking": "Controleren",
+            "expired": "Die link is verlopen.",
+            "connected": "Helemaal klaar!"
+        },
+        "signInStep": "Log in bij Google",
+        "opening": "Google opent in een nieuw tabblad",
+        "open": "Inloggen met Google",
+        "openAgain": "Google opnieuw openen",
+        "newLink": "Nieuwe link ophalen",
+        "pasteStep": "Plak de code",
+        "checkingCode": "Code controleren…",
+        "codeAccepted": "Code geaccepteerd",
+        "codePlaceholder": "Code van Google",
+        "paste": "Plakken",
+        "pasteHint": "Plak hem in het veld met ⌘V of Ctrl+V.",
+        "freeTier": "Op het gratis quotum van Antigravity. Google AI Pro en Ultra horen bij een persoonlijk Google-account."
+    },
+    "foundPlans": {
+        "onComputer": "Aangemeld op deze computer",
+        "connect": "Verbinden",
+        "later": "Niet nu",
+        "pair": {
+            "title": "{plan} in {brand} gebruiken?",
+            "titleMany": "Je AI-abonnementen in {brand} gebruiken?",
+            "linked": "Je AI-abonnement gekoppeld aan {brand}"
         }
     }
 }

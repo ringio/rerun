@@ -14,9 +14,9 @@ vi.mock('./notify.js', async importOriginal => ({ ...(await importOriginal<typeo
 vi.mock('../tools/registry.js', () => ({ buildTools: async () => ({ tools: {}, close: async () => {} }) }))
 vi.mock('../connections/cli-auth.js', () => ({ ensureCliAuth: async () => () => {} }))
 vi.mock('../connections/codex-auth.js', () => ({ syncCodexAuth: async () => {} }))
-vi.mock('../connections/codex-plan-limits.js', () => ({ refreshCodexPlanLimits: async () => {} }))
+vi.mock('../connections/codex-plan-limits.js', () => ({ codexPlanLimits: { refresh: async () => {}, refreshStale: () => {}, pending: () => undefined, forget: () => {}, lastAttemptAt: () => 0 } }))
 // The real curator spawns the Codex CLI after each turn and logs once the file is torn down.
-vi.mock('./curator.js', () => ({ runCurator: async () => {} }))
+vi.mock('./curator.js', () => ({ curate: async () => {} }))
 vi.mock('../agents/availability.js', async importOriginal => ({
     ...(await importOriginal<typeof import('../agents/availability.js')>()),
     resolveRunModel: async () => ({ provider: 'codex', model: 'gpt-5.5', connection: { id: 'codex-cnx', provider: 'codex', env: {}, config: {} } }),
@@ -42,7 +42,7 @@ vi.mock('../agents/providers.js', async importOriginal => {
                                 controller.enqueue({
                                     type: 'finish',
                                     finishReason: { unified: 'stop', raw: 'completed' },
-                                    usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+                                    usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
                                     providerMetadata: { 'codex-app-server': { threadId: turn.threadId } },
                                 })
                                 controller.close()
@@ -66,7 +66,7 @@ const { agentDir } = await import('../config/paths.js')
 const { getAgent } = await import('../agents/registry.js')
 const { createSession } = await import('../db/repos/sessions.js')
 const { appendMessage } = await import('../db/repos/messages.js')
-const { forgetCodexThreadsOf } = await import('../agents/codex-threads.js')
+const { forgetCliThreadsOf } = await import('../agents/cli-threads.js')
 const { runAgent } = await import('./loop.js')
 
 const id = 'codexthreadagent'
@@ -88,7 +88,7 @@ describe('a Codex conversation keeps its thread', () => {
         turn.threadId = 'thread-1'
         turn.fail = false
         turn.closeHangs = false
-        forgetCodexThreadsOf('codex-cnx')
+        forgetCliThreadsOf('codex-cnx')
     })
 
     afterEach(() => {

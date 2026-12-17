@@ -1,35 +1,4 @@
 {
-    "title": "Hesap",
-    "tabs": {
-        "profile": {
-            "label": "Profil",
-            "description": "Ekip arkadaşlarınızın gördüğü fotoğrafınız ve adınız."
-        },
-        "signIn": {
-            "label": "Giriş",
-            "description": "Bu hesaba giriş yapma yollarınız."
-        },
-        "security": {
-            "label": "Güvenlik",
-            "description": "İki adımlı doğrulama, geçiş anahtarları ve giriş yaptığınız yerler."
-        },
-        "language": {
-            "label": "Dil",
-            "description": "{brand}'ın sizinle kullandığı dil."
-        },
-        "display": {
-            "label": "Görünüm",
-            "description": "{brand}'ın bu cihazdaki görünümü."
-        },
-        "desktop": {
-            "label": "Masaüstü uygulaması",
-            "description": "Rerun uygulamasının bu bilgisayardaki davranışı."
-        },
-        "delete": {
-            "label": "Hesabı sil",
-            "description": "{brand} hesabınızı kalıcı olarak kapatın."
-        }
-    },
     "language": {
         "field": "Dil",
         "automatic": "Otomatik",
@@ -45,7 +14,9 @@
         "large": "Büyük",
         "reduceMotion": "Hareketi azalt",
         "reduceMotionHint": "Yalnızca bu cihazda",
-        "reduceMotionSystem": "Sisteminiz hareketi zaten azaltıyor"
+        "reduceMotionSystem": "Sisteminiz hareketi zaten azaltıyor",
+        "holidayTheme": "Yılbaşı teması",
+        "holidayThemeHint": "Noel Baba şapkaları ve kar, 6 Ocak’a kadar"
     },
     "profile": {
         "photo": "Fotoğraf",

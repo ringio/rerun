@@ -7,7 +7,6 @@ import { TemplateLibraryDialog } from '@/components/templates/TemplateLibraryDia
 import { IsoBoard } from '@/components/builder/IsoBoard'
 import { BuilderToolbar } from '@/components/builder/BuilderToolbar'
 import { BoardCornerActions } from '@/components/layout/BoardCornerActions'
-import { Stripes } from '@rerun/ui/primitives'
 import { getSharedTemplateAction } from '@/app/api/_actions/template.actions'
 import { useLibraryViewerSignals } from '@/lib/templates/useLibraryViewerSignals'
 import { useOnboardingStore } from '@/stores/onboarding.store'
@@ -41,9 +40,9 @@ export function BuilderView({ initialSpaces = [] }: { initialSpaces?: SpacePubli
         setNewAgentOpen(true)
     }, [])
 
-    // Un lien de template sur un compte qui n'a jamais fait l'onboarding : la fiche ne s'ouvre pas
-    // d'elle-même, c'est le Foreman qui reprend le lien et en fait le début de la conversation. On
-    // précharge quand même, pour que la fiche s'ouvre sans son skeleton quand il y envoie.
+    // A template link on an account that never did onboarding: the sheet does not open by itself, the
+    // Foreman takes the link over and makes it the start of the conversation. We still preload, so the
+    // sheet opens without its skeleton when it sends the user there.
     const pendingTemplateLink = useOnboardingStore(s => s.pendingTemplateLink)
     useEffect(() => {
         if (!pendingTemplateLink) return
@@ -52,9 +51,9 @@ export function BuilderView({ initialSpaces = [] }: { initialSpaces?: SpacePubli
         })
     }, [pendingTemplateLink])
 
-    // Une seule dialog d'installation à la fois, et c'est la fiche d'une template (lien partagé,
-    // retour de checkout) qui gagne : elle est la seule à porter une intention explicite. On ferme
-    // plutôt qu'on ne masque, sinon la library ressurgirait dès que la fiche se referme.
+    // Only one install dialog at a time, and a template's sheet (shared link, checkout return) wins: it
+    // is the only one carrying an explicit intent. We close rather than hide, otherwise the library
+    // would resurface as soon as the sheet closes.
     useEffect(() => {
         const unsubscribeTemplate = useTemplateFlowStore.subscribe(state => {
             if (isTemplateFlowBusy(state)) setLibraryOpen(false)
@@ -70,13 +69,12 @@ export function BuilderView({ initialSpaces = [] }: { initialSpaces?: SpacePubli
 
     return (
         <>
-            {/* La grille est isolée sur son propre layer GPU (translateZ) : ses pixels sont mis en
-                cache comme une texture, donc le scroll du chat (autre layer) ne la fait plus
-                repeindre. C'est ce qui supprime le "tout l'écran repeint au scroll". */}
+            {/* The grid is isolated on its own GPU layer (translateZ): its pixels are cached as a texture, so
+                the chat's scroll (another layer) no longer repaints it. This is what removes the "whole screen
+                repaints on scroll". */}
             <div style={{ position: 'absolute', inset: 0, transform: 'translateZ(0)' }}>
                 <IsoBoard onRequestRecruitAgent={startRecruiting} onRequestBoxAgent={recruitInBox} initialSpaces={initialSpaces} />
             </div>
-            {workspace?.is_sandbox && <Stripes fade="edges" edgeWidth={104} color="rgb(245 158 11 / 0.16)" />}
             <BuilderToolbar />
             <BoardCornerActions />
             <AgentPanel />

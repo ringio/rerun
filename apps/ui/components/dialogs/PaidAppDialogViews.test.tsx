@@ -3,10 +3,11 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AppsOverview } from '@/app/api/_services/apps.service'
+import type { AppsOverview } from '@/lib/apps/types'
 
 vi.mock('@/hooks/useCatalogServices', () => ({ useCatalogServices: () => ({ resolved: new Map() }) }))
 vi.mock('@/supabase/session/SessionProvider', () => ({ useIsWorkspaceAdmin: () => true }))
+vi.mock('@/components/brand/useWorkspaceManager', () => ({ useWorkspaceManager: () => ({ name: 'Nordlys', supportEmail: null, billingUrl: null }) }))
 
 const { WhatsappProDialogView } = await import('./WhatsappProDialogView')
 type SenderRoutingProps = NonNullable<Parameters<typeof WhatsappProDialogView>[0]['senderRouting']>
@@ -18,6 +19,7 @@ const overview = (slug: AppsOverview['slug']): AppsOverview => ({
     stripeSlots: 1,
     heldSlots: 0,
     slotPriceCents: 1900,
+    planPriceCents: 2900,
     interval: 'monthly',
     workspaceTrialing: false,
     subscribed: true,
@@ -27,6 +29,7 @@ const overview = (slug: AppsOverview['slug']): AppsOverview => ({
     slotsEndAt: null,
     paused: false,
     subscriberTrialEndsAt: null,
+    managed: false,
     allowance: 'free_slot',
     slotsInUse: 0,
     canRemoveSlot: false,
@@ -103,11 +106,22 @@ describe('WhatsApp Pro dialog', () => {
         label: 'Le Comptoir',
         senders: [{ id: 'r1', name: 'Deniz', number: '+905330002207', agentId: 'a-sales' }],
         unlisted: { kind: 'everyone' },
+        access: {},
         coworkers: [
             { id: 'a-chief', name: 'Chief of Staff' },
             { id: 'a-sales', name: 'Sales' },
         ],
     }
+
+    // A client workspace of an agency: the agency gives its accounts, it never sees a price nor buys one.
+    it('asks the agency for another account once every one it gave is taken, with no price', () => {
+        const connection = { id: 'c1', label: 'Le Comptoir', status: 'connected' as const, pauseReason: null, pausedUntil: null, createdAt: '2026-12-01T00:00:00Z', agents: [] }
+        show({ kind: 'accounts' }, noop, undefined, { ...overview('whatsapp'), managed: true, allowance: 'buy_slot', connections: [connection] })
+        const text = document.body.textContent ?? ''
+        expect(text).toContain('Ask Nordlys to add an account')
+        expect(text).toContain('given by Nordlys')
+        expect(text).not.toMatch(/\$|\/mo/)
+    })
 
     it('opens who answers from a connected number', async () => {
         const senderRouting = routing(null)
@@ -159,6 +173,57 @@ describe('WhatsApp Pro dialog', () => {
     })
 })
 
+describe('WhatsApp Pro, what a coworker reads', () => {
+    const CHATS = [
+        { id: 'site@g.us', name: 'Chantier Lyon', kind: 'group' as const },
+        { id: 'family@g.us', name: 'Famille', kind: 'group' as const },
+    ]
+    const ACCESS_VIEW: SenderRoutingProps['view'] = { connectionId: 'c1', label: 'Le Comptoir', senders: [], unlisted: { kind: 'everyone' }, access: {}, coworkers: [{ id: 'a-front', name: 'Reception' }] }
+
+    const showAccess = (access: Record<string, unknown>, onChange: (agentId: string, access: unknown) => void) =>
+        act(() =>
+            root.render(
+                <WhatsappProDialogView
+                    open
+                    {...handlers}
+                    overview={overview('whatsapp')}
+                    screen={{ kind: 'access', connectionId: 'c1', label: 'Le Comptoir', agentId: 'a-front' }}
+                    pending={null}
+                    error={null}
+                    defaultCountry="FR"
+                    defaultMethod="qr"
+                    onSubmitNumber={noop}
+                    onNewCode={noop}
+                    onSwitchMethod={noop}
+                    senderRouting={{ view: { ...ACCESS_VIEW!, access: { 'a-front': access as never } }, onOpen: noop, onAdd: vi.fn(async () => true), onRouteAgent: noop, onRemove: noop, onUnlisted: noop }}
+                    chatAccess={{ chats: CHATS, onOpen: noop, onChange }}
+                />
+            )
+        )
+    const OPEN = { chats: null, hidden: [], keywords: [], types: [], readOnly: false }
+    const click = (label: string) => act(async () => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click())
+
+    it('hides one chat and leaves every other one, new ones included', async () => {
+        const onChange = vi.fn()
+        showAccess(OPEN, onChange)
+        await click('Hide Famille')
+        expect(onChange).toHaveBeenLastCalledWith('a-front', { ...OPEN, hidden: ['family@g.us'] })
+    })
+
+    it('gives only the chats shown after Hide all, and every chat back with Show all', async () => {
+        const onChange = vi.fn()
+        showAccess(OPEN, onChange)
+        await click('Hide all')
+        expect(onChange).toHaveBeenLastCalledWith('a-front', { ...OPEN, chats: [] })
+
+        showAccess({ ...OPEN, chats: [] }, onChange)
+        await click('Show Chantier Lyon')
+        expect(onChange).toHaveBeenLastCalledWith('a-front', { ...OPEN, chats: ['site@g.us'] })
+        await click('Show all')
+        expect(onChange).toHaveBeenLastCalledWith('a-front', OPEN)
+    })
+})
+
 describe('LinkedIn Pro dialog', () => {
     const show = (screen: Parameters<typeof LinkedinProDialogView>[0]['screen']) =>
         act(() =>
@@ -177,5 +242,150 @@ describe('LinkedIn Pro dialog', () => {
         show({ kind: 'checkpoint', connectionId: 'c1', checkpointType: 'sms', sentTo: 'phone number ending with 23' })
         expect(title()).toContain('Confirm it is you')
         expect(backButtons().map(button => button.getAttribute('aria-label'))).toEqual(['Back to Connect LinkedIn'])
+    })
+})
+
+// A workspace on its trial may never have seen what the plan costs: every price of a slot names the
+// plan it comes on top of, or "$9 after the trial" reads as the whole bill (RER-1255).
+describe('A paid app during the workspace trial', () => {
+    const trial = (slug: AppsOverview['slug']): AppsOverview => ({ ...overview(slug), stripeSlots: 0, slotPriceCents: 900, workspaceTrialing: true, allowance: 'workspace_trial_slot' })
+    const connection = { id: 'c1', label: 'Léa', status: 'connected' as const, pauseReason: null, pausedUntil: null, createdAt: '2026-12-01T00:00:00Z', agents: [] }
+    const showLinkedin = (screen: Parameters<typeof LinkedinProDialogView>[0]['screen'], shown: AppsOverview) =>
+        act(() =>
+            root.render(
+                <LinkedinProDialogView open {...handlers} overview={shown} screen={screen} pending={null} error={null} defaultCountry="FR" onSubmitCredentials={noop} onSubmitCode={noop} onResend={noop} />
+            )
+        )
+    const text = () => document.body.textContent ?? ''
+
+    it('adds the slot to the plan and names the plan on the intro', () => {
+        showLinkedin({ kind: 'accounts' }, trial('linkedin'))
+        expect(text()).toContain('$0 during your trial')
+        expect(text()).toContain('Then $9/mo per account, on top of your Pro plan ($29/mo)')
+    })
+
+    it('names the plan on the sign-in step', () => {
+        showLinkedin({ kind: 'connect', reconnect: null }, trial('linkedin'))
+        expect(text()).toContain('$0 during your trial, then $9/mo + Pro plan ($29/mo)')
+    })
+
+    it('names the plan under the accounts, over a yearly plan too', () => {
+        showLinkedin({ kind: 'accounts' }, { ...trial('linkedin'), interval: 'yearly', slotPriceCents: 10800, planPriceCents: 27600, stripeSlots: 1, allowance: 'buy_slot', connections: [connection] })
+        expect(text()).toContain('$0 during your trial, then $108/yr each on top of your Pro plan ($276/yr)')
+    })
+
+    it('says the same for WhatsApp Pro', () => {
+        act(() =>
+            root.render(
+                <WhatsappProDialogView open {...handlers} overview={trial('whatsapp')} screen={{ kind: 'accounts' }} pending={null} error={null} defaultCountry="FR" defaultMethod="qr" onSubmitNumber={noop} onNewCode={noop} onSwitchMethod={noop} />
+            )
+        )
+        expect(text()).toContain('Then $9/mo per account, on top of your Pro plan ($29/mo)')
+    })
+
+    it('prices Slack Pro per coworker, on top of the plan', async () => {
+        const { SlackProDialogView } = await import('./SlackProDialogView')
+        act(() =>
+            root.render(
+                <SlackProDialogView
+                    open
+                    {...handlers}
+                    overview={{ ...trial('slack'), slotPriceCents: 300 }}
+                    teamName="Acme"
+                    tokenReady
+                    candidates={[]}
+                    screen={{ kind: 'accounts' }}
+                    pending={null}
+                    error={null}
+                    onRenewToken={noop}
+                    onSubmitToken={noop}
+                    onPick={noop}
+                />
+            )
+        )
+        expect(text()).toContain('Then $3/mo per coworker, on top of your Pro plan ($29/mo)')
+    })
+
+    // A lifetime workspace on the trial of its slots subscription reads the same allowance, with no Pro plan.
+    describe('of a lifetime workspace', () => {
+        const lifetimeTrial = (slug: AppsOverview['slug']): AppsOverview => ({ ...trial(slug), lifetime: true })
+        const showWhatsapp = (screen: Parameters<typeof WhatsappProDialogView>[0]['screen']) =>
+            act(() =>
+                root.render(
+                    <WhatsappProDialogView open {...handlers} overview={lifetimeTrial('whatsapp')} screen={screen} pending={null} error={null} defaultCountry="FR" defaultMethod="qr" onSubmitNumber={noop} onNewCode={noop} onSwitchMethod={noop} />
+                )
+            )
+
+        it('bills the slot monthly on the intro, without a Pro plan', () => {
+            showWhatsapp({ kind: 'accounts' })
+            expect(text()).toContain('Then $9/mo per account, billed monthly')
+            expect(text()).not.toContain('Pro plan')
+        })
+
+        it('names no Pro plan on the sign-in step', () => {
+            showWhatsapp({ kind: 'connect', reconnect: null })
+            expect(text()).toContain('$0 during your trial, then $9/mo')
+            expect(text()).not.toContain('Pro plan')
+        })
+
+        it('prices Slack Pro per coworker, billed monthly', async () => {
+            const { SlackProDialogView } = await import('./SlackProDialogView')
+            act(() =>
+                root.render(
+                    <SlackProDialogView
+                        open
+                        {...handlers}
+                        overview={{ ...lifetimeTrial('slack'), slotPriceCents: 300 }}
+                        teamName="Acme"
+                        tokenReady
+                        candidates={[]}
+                        screen={{ kind: 'accounts' }}
+                        pending={null}
+                        error={null}
+                        onRenewToken={noop}
+                        onSubmitToken={noop}
+                        onPick={noop}
+                    />
+                )
+            )
+            expect(text()).toContain('Then $3/mo per coworker, billed monthly')
+            expect(text()).not.toContain('Pro plan')
+        })
+    })
+
+    it('keeps the price of a paid workspace as it was', () => {
+        showLinkedin({ kind: 'accounts' }, { ...overview('linkedin'), slotPriceCents: 900, stripeSlots: 2, allowance: 'buy_slot', connections: [connection] })
+        expect(text()).toContain('$9/mo each, billed with your plan')
+        expect(text()).not.toContain('Pro plan')
+    })
+})
+
+describe('Slack Pro dialog', () => {
+    // A client workspace of an agency takes a coworker out of its Slack: the slot frees for a coworker.
+    it('tells the client of an agency the slot stays free for another coworker', async () => {
+        const { SlackProDialogView } = await import('./SlackProDialogView')
+        const connection = { id: 'c1', label: 'Léa', status: 'connected' as const, pauseReason: null, pausedUntil: null, createdAt: '2026-12-01T00:00:00Z', agents: [{ id: 'agent-1', name: 'Léa' }] }
+        act(() =>
+            root.render(
+                <SlackProDialogView
+                    open
+                    {...handlers}
+                    overview={{ ...overview('slack'), managed: true, allowance: 'buy_slot', connections: [connection] }}
+                    teamName="Acme"
+                    tokenReady
+                    candidates={[]}
+                    screen={{ kind: 'accounts' }}
+                    pending={null}
+                    error={null}
+                    onRenewToken={noop}
+                    onSubmitToken={noop}
+                    onPick={noop}
+                />
+            )
+        )
+        await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Disconnect Léa"]')?.click())
+        const text = document.body.textContent ?? ''
+        expect(text).toContain('It leaves your Slack right away. Its slot stays free for another coworker.')
+        expect(text).not.toContain('another account')
     })
 })

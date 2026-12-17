@@ -6,7 +6,7 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-health-'))
 process.env.RERUN_API_KEY = 'secret'
 
 const { describe, expect, it, vi } = await import('vitest')
-const { ENGINE_CAPABILITY_ARTIFACT_UPDATE, ENGINE_CAPABILITY_SCHEDULE_WEEKS, ENGINE_CAPABILITY_DEEP_EFFORT, ENGINE_CAPABILITY_FILES_STREAM, ENGINE_CAPABILITY_FILES_ZIP, ENGINE_CAPABILITY_FOREMAN_COWORKER, ENGINE_CAPABILITY_FOREMAN_FILES, ENGINE_CAPABILITY_MCP_FILE_SECRETS, ENGINE_CAPABILITY_MESSAGE_EDIT, ENGINE_CAPABILITY_SCHEDULE_RENAME, ENGINE_CAPABILITY_SCRIPT_ROUTINES, ENGINE_CAPABILITY_SERVICE_TARGET, ENGINE_CAPABILITY_SIDE_QUESTION, ENGINE_CAPABILITY_OPENCODE, ENGINE_CAPABILITY_REMOTE_COMPUTERS, ENGINE_CAPABILITY_VAULT_INSTANCE, ENGINE_CAPABILITY_VAULT_RENAME } = await import('@rerun/contracts')
+const { healthSchema, ENGINE_CAPABILITY_AGENT_BACKUPS, ENGINE_CAPABILITY_ARTIFACT_UPDATE, ENGINE_CAPABILITY_BROWSER_ALLOWED_SITES, ENGINE_CAPABILITY_READ_ONLY, ENGINE_CAPABILITY_COWORKER_INTRO, ENGINE_CAPABILITY_BROWSER_FRESH_SESSION, ENGINE_CAPABILITY_APPROVER, ENGINE_CAPABILITY_BROWSER_KEEP_CONSENT_BANNERS, ENGINE_CAPABILITY_SCHEDULE_WEEKS, ENGINE_CAPABILITY_DEEP_EFFORT, ENGINE_CAPABILITY_FILES_STREAM, ENGINE_CAPABILITY_FILES_ZIP, ENGINE_CAPABILITY_FOREMAN_COWORKER, ENGINE_CAPABILITY_FOREMAN_FILES, ENGINE_CAPABILITY_MCP_FILE_SECRETS, ENGINE_CAPABILITY_MESSAGE_EDIT, ENGINE_CAPABILITY_SCHEDULE_RENAME, ENGINE_CAPABILITY_SCRIPT_ROUTINES, ENGINE_CAPABILITY_SERVICE_TARGET, ENGINE_CAPABILITY_FOREMAN_TOOL_RULES, ENGINE_CAPABILITY_SIDE_QUESTION, ENGINE_CAPABILITY_HELD_TRIGGER, ENGINE_CAPABILITY_OPENCODE, ENGINE_CAPABILITY_REMOTE_COMPUTERS, ENGINE_CAPABILITY_VAULT_INSTANCE, ENGINE_CAPABILITY_VAULT_OAUTH_CLIENT, ENGINE_CAPABILITY_VAULT_RENAME } = await import('@rerun/contracts')
 const { createServer } = await import('../server.js')
 const { claimSession, registerRunAbort, releaseSession, unregisterRunAbort } = await import('../../runtime/run-control.js')
 const { buildCommit, processStartedAt } = await import('../../runtime/build-info.js')
@@ -28,6 +28,11 @@ describe('GET /health', () => {
         expect((await app.request('/health')).status).toBe(200)
     })
 
+    it('answers the contract the hub parses, with no field the contract does not name', async () => {
+        const body = await (await app.request('/health')).json()
+        expect(healthSchema.strict().safeParse(body).error).toBeUndefined()
+    })
+
     it('says whether the credentials of the box are sealed, and never the key', async () => {
         const body = (await (await app.request('/health')).json()) as { secrets: unknown }
         expect(body.secrets).toEqual({ state: 'plain', sealedFiles: 0, callerMatches: null, reason: null })
@@ -44,14 +49,24 @@ describe('GET /health', () => {
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_SCHEDULE_WEEKS)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_SCHEDULE_RENAME)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_VAULT_RENAME)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_BROWSER_ALLOWED_SITES)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_BROWSER_KEEP_CONSENT_BANNERS)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_BROWSER_FRESH_SESSION)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_APPROVER)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_AGENT_BACKUPS)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_READ_ONLY)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_COWORKER_INTRO)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_VAULT_INSTANCE)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_VAULT_OAUTH_CLIENT)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_SIDE_QUESTION)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_HELD_TRIGGER)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_OPENCODE)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_ARTIFACT_UPDATE)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_MESSAGE_EDIT)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_MCP_FILE_SECRETS)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_DEEP_EFFORT)
         expect(body.capabilities).toContain(ENGINE_CAPABILITY_SERVICE_TARGET)
+        expect(body.capabilities).toContain(ENGINE_CAPABILITY_FOREMAN_TOOL_RULES)
         expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false)
     })
 

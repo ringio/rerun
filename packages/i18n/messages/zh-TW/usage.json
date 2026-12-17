@@ -1,6 +1,4 @@
 {
-    "title": "用量",
-    "description": "每位同事的 token、模型與花費，即時呈現。",
     "live": "即時",
     "truncated": "僅顯示此期間最近的執行。選擇較短的期間即可查看全部。",
     "lessThan": "<{amount}",
@@ -76,6 +74,7 @@
         "tokens": "輸入 · 輸出",
         "inOut": "{input} · {output}",
         "tokensDetail": "讀取與寫入的 token",
+        "cachedDetail": "快取 {cached}",
         "notPriced": "未定價",
         "notPricedDetail": "訂閱或自訂模型",
         "notRecorded": "未記錄",
@@ -127,10 +126,12 @@
         "startedBy": "啟動者",
         "model": "模型",
         "input": "輸入",
+        "cached": "快取",
         "output": "輸出",
         "cost": "費用",
         "running": "執行中",
         "inOut": "輸入 {input} · 輸出 {output}",
+        "inCachedOut": "輸入 {input}（快取 {cached}）· 輸出 {output}",
         "none": "沒有符合這些篩選條件的執行。",
         "more": "再顯示 {count} 個"
     },

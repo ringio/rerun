@@ -53,6 +53,9 @@
     },
     "file": {
         "open": "Deschideți {name}",
+        "play": "Redați {name}",
+        "pause": "Puneți pe pauză {name}",
+        "seek": "Derulați în {name}",
         "title": "{count, plural, =0 {Fișier} one {Fișier} few {# fișiere} other {# de fișiere}}",
         "size": {
             "b": "{value} B",
@@ -76,7 +79,12 @@
         "count": "{count, plural, one {# sursă} few {# surse} other {# de surse}}"
     },
     "table": {
-        "partial": "{shown} din {total}"
+        "partial": "{shown} din {total}",
+        "open": "Deschideți tabelul",
+        "openTable": "Deschideți tabelul {table}",
+        "rowsAndColumns": "{rows, plural, one {# rând} few {# rânduri} other {# de rânduri}} · {columns, plural, one {# coloană} few {# coloane} other {# de coloane}}",
+        "boxDatabase": "Baza de date a Box-ului",
+        "empty": "Acest tabel nu are încă niciun rând."
     },
     "published": {
         "asksPublic": "{coworker} vrea ca oricine are linkul să o poată deschide",
@@ -97,6 +105,15 @@
             "workspace": "Membrii din {workspace}",
             "password": "Oricine are parola",
             "invited": "Doar persoanele invitate"
-        }
+        },
+        "reload": "Reîncarcă"
+    },
+    "routineOffer": {
+        "title": "{name} a terminat prima sarcină",
+        "text": "Doriți să fie repetată în fiecare dimineață, fără să o cereți? Transformați-o în rutină cu un clic.",
+        "accept": "Da, în fiecare dimineață",
+        "notNow": "Nu acum",
+        "created": "Rutină creată: în fiecare dimineață la 8",
+        "failed": "Rutina nu a putut fi creată. Încercați din nou în câteva momente."
     }
 }

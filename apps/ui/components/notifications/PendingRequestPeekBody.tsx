@@ -12,6 +12,7 @@ import { QuestionForm } from '@/components/chat/QuestionForm'
 import { SecretRequestBlock } from '@/components/chat/SecretRequestBlock'
 import { SkillProposalBlock } from '@/components/chat/SkillProposalBlock'
 import type { InboxPeek, PeekAnswerOutcome, PeekDecisionOutcome } from '@/hooks/useInboxPeek'
+import { useApprovalApprover } from '@/hooks/useApprovalApprover'
 import { HITL_CANCELLED, parseHitlReply, pendingApprovals, pendingQuestions, pendingSecrets, serializeApprovalDecisions } from '@/lib/chat-hitl'
 import { summarizePendingHitl } from '@/lib/chat/hitl-cue'
 import type { PendingRequestPeek } from '@/lib/chat/pending-request-peek'
@@ -98,6 +99,46 @@ export function usePeekAnswer({ answer, decide }: PeekActions, onDone: (rearm: (
     return { phase, notice, attempt, submit, submitDecision, rearm }
 }
 
+/** The card's own answer is on its way, or its receipt shows. */
+export const isPeekBusy = (phase: PeekPhase) => phase.step === 'sending' || phase.step === 'sent' || phase.step === 'decided'
+
+/**
+ * The revision a card reads its request at: it follows `revision`, except while the card is busy, so
+ * neither its answer nor its receipt loses the request it is about. Call `follow` once busy is known.
+ */
+export function useHeldRevision(revision: string) {
+    const [held, setHeld] = useState(revision)
+    const follow = (busy: boolean) => {
+        if (!busy && held !== revision) setHeld(revision)
+    }
+    return [held, follow] as const
+}
+
+const requestIdOf = (peek: InboxPeek) => (peek.state === 'ready' ? (peek.peek.pending?.toolCallId ?? peek.peek.proposal?.id ?? null) : undefined)
+
+/**
+ * A card that showed a request closes once a read finds it gone: answered in the chat, in another tab
+ * or by a teammate. Its own answer closes it after the receipt instead, and a card opened on a request
+ * already answered keeps its note. A new request that takes the place of the one shown gets a fresh
+ * form, even after an answer that came too late for the previous one.
+ */
+export function useCloseWhenAnswered(peek: InboxPeek, phase: PeekPhase, onClose: () => void, rearm: () => void) {
+    const request = requestIdOf(peek)
+    const [shown, setShown] = useState<string | null>(null)
+    if (request && request !== shown) {
+        if (shown !== null && !isPeekBusy(phase)) rearm()
+        setShown(request)
+    }
+    const answered = shown !== null && request === null && !isPeekBusy(phase)
+    const onCloseRef = useRef(onClose)
+    useEffect(() => {
+        onCloseRef.current = onClose
+    })
+    useEffect(() => {
+        if (answered) onCloseRef.current()
+    }, [answered])
+}
+
 type PeekRequestProps = {
     peek: Extract<InboxPeek, { state: 'ready' } | { state: 'unreadable' }>
     phase: PeekPhase
@@ -130,10 +171,10 @@ export function PeekRequest({ peek, phase, notice, attempt, agentId, agentName, 
                 <PeekNote>{t('stale')}</PeekNote>
             ) : pending && isAnswerable(pending) && peek.state === 'ready' ? (
                 <div ref={widgetRef} className={cn(sending && 'pointer-events-none opacity-60')}>
-                    <PeekWidget key={attempt} pending={pending} agentId={agentId} sessionId={peek.sessionId} onSubmit={onSubmit} onDismiss={onDismiss} skippable={skippable} />
+                    <PeekWidget key={`${pending.toolCallId}:${attempt}`} pending={pending} agentId={agentId} sessionId={peek.sessionId} onSubmit={onSubmit} onDismiss={onDismiss} skippable={skippable} />
                 </div>
             ) : proposal ? (
-                <SkillProposalBlock key={attempt} agentId={agentId} proposal={proposal} pinned pending={sending} onDecide={onDecide} />
+                <SkillProposalBlock key={`${proposal.id}:${attempt}`} agentId={agentId} proposal={proposal} pinned pending={sending} onDecide={onDecide} />
             ) : pending && onOpenConversation ? (
                 <InConversationRequest pending={pending} onOpenConversation={onOpenConversation} />
             ) : (
@@ -162,8 +203,9 @@ export function PeekReceipt({ phase, pending, agentId, agentName }: { phase: Pee
 }
 
 export function PeekWidget({ pending, agentId, sessionId, onSubmit, onDismiss, skippable = true }: { pending: PendingRequest; agentId: string; sessionId: string; onSubmit: (text: string) => void; onDismiss: () => void; skippable?: boolean }) {
+    const approver = useApprovalApprover(pending, agentId)
     if (pending.kind === 'question') return <QuestionForm inline skippable={skippable} target={{ kind: 'agent', agentId }} questions={pendingQuestions(pending.input)} onSend={onSubmit} />
-    if (pending.kind === 'approval') return <ActionApprovalBlock inline approvals={pendingApprovals(pending.input)} onSubmit={decisions => onSubmit(serializeApprovalDecisions(decisions))} />
+    if (pending.kind === 'approval') return approver === null ? null : <ActionApprovalBlock inline approvals={pendingApprovals(pending.input)} approver={approver} onSubmit={decisions => onSubmit(serializeApprovalDecisions(decisions))} />
     return <SecretRequestBlock inline agentId={agentId} sessionId={sessionId} secrets={pendingSecrets(pending.input)} reason={typeof pending.input.reason === 'string' ? pending.input.reason : undefined} onDone={onSubmit} {...(skippable && { onSkip: () => onSubmit(HITL_CANCELLED.secret), onDismiss })} />
 }
 

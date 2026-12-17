@@ -1,19 +1,39 @@
-import { mobileApi, type CoworkerFiles, type InstalledServiceView, type MentionMember, type RoutineKind, type RoutineView, type SkillSummary } from '@rerun/contracts'
+import { mobileApi, type CoworkerFiles, type CoworkerTable, type CoworkerLook, type InstalledServiceView, type MentionMember, type RoutineKind, type RoutineRun, type RoutineView, type SkillSummary } from '@rerun/contracts'
 
-import { hub } from '@/api/client'
-
-type Caller = { accessToken: string; workspaceId: number }
+import { hub, type Caller } from '@/api/client'
 
 export async function renameCoworker(caller: Caller, agentId: string, name: string): Promise<void> {
     await hub(mobileApi.renameAgent, { ...caller, params: { id: agentId }, body: { name } })
+}
+
+// The look as it is saved, which the board adapts to older builds: the editor starts from this one.
+export async function fetchSavedCoworkerLook(caller: Caller, agentId: string): Promise<CoworkerLook | null> {
+    return (await hub(mobileApi.getAgentLook, { ...caller, params: { id: agentId } })).look
+}
+
+// Null gives it back the look hashed from its id.
+export async function setCoworkerLook(caller: Caller, agentId: string, look: CoworkerLook | null): Promise<void> {
+    await hub(mobileApi.renameAgent, { ...caller, params: { id: agentId }, body: { look } })
 }
 
 export async function deleteCoworker(caller: Caller, agentId: string): Promise<void> {
     await hub(mobileApi.deleteAgent, { ...caller, params: { id: agentId } })
 }
 
+export async function clearCoworkerErrors(caller: Caller, agentId: string): Promise<void> {
+    await hub(mobileApi.clearCoworkerErrors, { ...caller, params: { id: agentId } })
+}
+
+export async function fetchCoworkerEmail(caller: Caller, agentId: string): Promise<string | null> {
+    return (await hub(mobileApi.getAgentEmail, { ...caller, params: { id: agentId } })).address
+}
+
 export async function fetchCoworkerFiles(caller: Caller, agentId: string): Promise<CoworkerFiles> {
     return hub(mobileApi.listAgentFiles, { ...caller, params: { id: agentId } })
+}
+
+export async function fetchCoworkerTable(caller: Caller, agentId: string, table: string, scope: CoworkerTable['scope']): Promise<CoworkerTable> {
+    return hub(mobileApi.readAgentTable, { ...caller, params: { id: agentId, table }, query: { scope } })
 }
 
 export async function fetchInstalledServices(caller: Caller, agentId: string): Promise<InstalledServiceView[]> {
@@ -34,4 +54,9 @@ export async function fetchMentionMembers(caller: Caller, agentId: string): Prom
 
 export async function setRoutineEnabled(caller: Caller, agentId: string, kind: RoutineKind, slug: string, enabled: boolean): Promise<void> {
     await hub(mobileApi.setAgentRoutineEnabled, { ...caller, params: { id: agentId, kind, slug }, body: { enabled } })
+}
+
+// Only a scheduled task runs on demand: a trigger fires on its webhook.
+export async function runRoutine(caller: Caller, agentId: string, slug: string): Promise<RoutineRun> {
+    return hub(mobileApi.runAgentRoutine, { ...caller, params: { id: agentId, kind: 'schedule', slug } })
 }

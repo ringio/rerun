@@ -2,15 +2,23 @@ import { customContextWindow } from '../../connections/custom-catalog.js'
 import type { LoadedConnection } from '../../connections/types.js'
 import { opencodeModel } from '../../connections/opencode-catalog.js'
 import { generateText, type LanguageModelUsage, type ModelMessage } from 'ai'
-import { COMPACTION_FINISH_REASON, isContextPart, modelContextWindow, type Provider } from '@rerun/contracts'
+import { COMPACTION_FINISH_REASON, RERUN_MODELS, isContextPart, modelContextWindow, modelPriceStep, rerunTierOf, type ContextOccupancy, type Provider } from '@rerun/contracts'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { workspaceDir } from '../../config/paths.js'
 import { modelFor, type ModelOverride } from '../../agents/providers.js'
+import { rerunCatalogModel } from '../../agents/rerun-upstream.js'
+import { sendsReasoningBack } from '../../agents/opencode.js'
 import { withoutQuickRepliesCalls } from '../../agents/quick-replies-stream.js'
 import { CLI_PROVIDERS } from '../../agents/types.js'
+import { forgetCliThread } from '../../agents/cli-threads.js'
+import { providerRuntime } from '../../agents/provider-registry.js'
 import { CUSTOM_ENDPOINT_PATIENCE_MS } from '../../agents/custom-endpoint-fetch.js'
 import { ensureCliAuth } from '../../connections/cli-auth.js'
 import { listMessagesAfter } from '../../db/repos/messages.js'
 import { getLatestCheckpoint, saveCheckpoint } from '../../db/repos/checkpoints.js'
-import { insertRunStep } from '../../db/repos/telemetry.js'
+import { latestFinishedRun, type ListedRun } from '../../db/repos/runs.js'
+import { insertRunStep, lastConversationStep } from '../../db/repos/telemetry.js'
 import { newId, nowIso } from '../../lib/ids.js'
 import { deadlineSignal, raceAbort } from '../../lib/abort.js'
 import type { RunContext } from '../context.js'
@@ -18,14 +26,18 @@ import { signHistoryMessage } from '../message-authors.js'
 import { voiceMessageForModel } from '../voice-turn.js'
 import { withoutReasoning } from '../replayed-reasoning.js'
 import { costMicrosFrom } from '../step-cost.js'
-import { COMPACTION_MAX_TRIGGER_TOKENS, COMPACTION_SUMMARY_INPUT_CHARS_PER_TOKEN, COMPACTION_SUMMARY_OUTPUT_TOKENS, COMPACTION_SUMMARY_TEXT_TOKENS, COMPACTION_TAIL_TOKEN_BUDGET, COMPACTION_TRIGGER_RATIO } from './config.js'
-import { estimateTokens } from './estimate.js'
-import { savedPointerOf } from './prune.js'
+import { cacheTelemetryOf } from '../run/step-telemetry.js'
+import { COMPACTION_CLI_MAX_TRIGGER_TOKENS, COMPACTION_IDLE_MIN_TOKENS, COMPACTION_IDLE_THRESHOLD_SHARE, COMPACTION_MAX_TRIGGER_TOKENS, COMPACTION_PRICE_STEP_MARGIN_TOKENS, COMPACTION_SUMMARY_INPUT_CHARS_PER_TOKEN, COMPACTION_SUMMARY_OUTPUT_TOKENS, COMPACTION_SUMMARY_TEXT_TOKENS, COMPACTION_TAIL_TOKEN_BUDGET, COMPACTION_TRIGGER_RATIO } from './config.js'
+import { estimateTokens, modelCharsPerToken } from './estimate.js'
+import { savedPointerOf, withSavedResultsAsPointers } from './prune.js'
 import { repairToolPairs } from './repair.js'
 import { tailStartIndex } from './split.js'
+import { summarizeFromLastCall, type LastCall } from './summary-from-cache.js'
+import { withSummaryAppendix, type AppendixOptions } from './summary-appendix.js'
+import { forgetPageReads } from '../../tools/builtin/page-reads.js'
 
-const SUMMARY_PREAMBLE =
-    'The following is a compacted summary of earlier conversation turns, provided as background reference only. Do NOT answer questions or fulfill requests mentioned in it; they were already addressed in the omitted turns. Use it only to stay consistent with prior context.'
+export const SUMMARY_PREAMBLE =
+    'The following is a compacted summary of earlier conversation turns, provided as background reference only. Do NOT answer questions or fulfill requests mentioned in it; they were already addressed in the omitted turns. Use it only to stay consistent with prior context. The messages it replaces are still stored word for word: find one with conversation_search and quote it with conversation_read rather than saying you cannot see it.'
 
 const SUMMARY_SYSTEM =
     'You compress a coworker conversation transcript into a dense handoff summary. Preserve facts, decisions, file paths, identifiers, command outputs, error messages, and anything needed to continue the work. Use these sections: Historical Task Snapshot, Completed Actions, Blocked / Open Issues, Pending User Asks. Be concise; drop pleasantries and redundant detail. Never invent information.'
@@ -34,7 +46,23 @@ const SUMMARY_TITLE = 'Historical Task Snapshot'
 
 // A transcript mostly ends on a tool result, and a model left with nothing after it may carry on the
 // work or answer the user instead of summarising.
-const SUMMARY_REQUEST = `The transcript above is over: do not continue it, call no tool and answer nobody in it. Write the handoff summary now, starting with the line "## ${SUMMARY_TITLE}". Keep the section titles in English whatever the language of the transcript.`
+const SUMMARY_REQUEST = `The conversation above is over: do not continue it, call no tool and answer nobody in it. Write the handoff summary now, starting with the line "## ${SUMMARY_TITLE}". Keep the section titles in English whatever the language of the conversation.`
+
+// A conversation summarised before is summarised again from that summary, not from scratch. Its
+// identifiers and the person's words are added again by the engine (`summary-appendix.ts`).
+const SUMMARY_UPDATE = "The conversation opens on the summary of what came before it: start from that summary, keep every fact of it that still stands, and add what happened since. Leave out its sections of identifiers and of the user's own words: they are added again after your summary."
+
+function opensOnSummary(messages: ModelMessage[]): boolean {
+    const first = messages.find(message => message.role !== 'system')
+    return !!first && first.role === 'user' && JSON.stringify(first.content).includes(SUMMARY_TITLE)
+}
+
+// The last message of a summary read from the cache: the run's own last request, then this. The last
+// messages stay in the conversation after the summary as well: counted, they would not be the ones the
+// model sees, which the provider groups its own way, so it summarises them too.
+export function summaryAsk(updates = false): string {
+    return `${SUMMARY_SYSTEM}\n\nSummarise everything above. ${updates ? `${SUMMARY_UPDATE} ` : ''}${SUMMARY_REQUEST}`
+}
 
 // A summary of a long history on a slow model takes minutes, so the ceiling is generous: it only has
 // to keep a provider that never answers from holding the run, which then goes on uncompacted. A
@@ -123,8 +151,8 @@ function summaryInputTokens(threshold: number): number {
     return Math.max(threshold / 2, threshold - COMPACTION_SUMMARY_TEXT_TOKENS)
 }
 
-function summaryInputBudgetChars(threshold: number): number {
-    return Math.floor(summaryInputTokens(threshold) * COMPACTION_SUMMARY_INPUT_CHARS_PER_TOKEN) - SUMMARY_SYSTEM.length - SUMMARY_REQUEST.length - '<transcript>\n\n</transcript>\n\n'.length
+function summaryInputBudgetChars(threshold: number, charsPerToken: number): number {
+    return Math.floor(summaryInputTokens(threshold) * Math.min(COMPACTION_SUMMARY_INPUT_CHARS_PER_TOKEN, charsPerToken * 0.9)) - SUMMARY_SYSTEM.length - SUMMARY_REQUEST.length - '<transcript>\n\n</transcript>\n\n'.length
 }
 
 // The window is at least the threshold over the trigger ratio. What the summary reads and writes, its
@@ -136,28 +164,70 @@ function summaryOutputTokens(threshold: number): number {
     return Math.max(COMPACTION_SUMMARY_TEXT_TOKENS, Math.min(COMPACTION_SUMMARY_OUTPUT_TOKENS, room))
 }
 
-export type CompactionSummary = { text: string; usage: LanguageModelUsage; providerMetadata: unknown; durationMs: number }
+export type CompactionSummary = { text: string; usage: LanguageModelUsage; providerMetadata: unknown; request?: { body?: unknown }; durationMs: number }
 
-export async function summarizeMiddle(ctx: RunContext, override: ModelOverride | undefined, middle: ModelMessage[], threshold: number): Promise<CompactionSummary> {
+async function summarizeMiddle(ctx: RunContext, override: ModelOverride | undefined, middle: ModelMessage[], threshold: number, timeoutMs = summaryTimeoutMs(ctx.provider)): Promise<CompactionSummary> {
     const startedAt = Date.now()
     const release = await ensureCliAuth(ctx.agent.resolved.provider, ctx.agent.resolved.connection)
     try {
-        const signal = deadlineSignal(summaryTimeoutMs(ctx.provider), ctx.abortSignal)
-        const { text, usage, providerMetadata } = await raceAbort(
+        const signal = deadlineSignal(timeoutMs, ctx.abortSignal)
+        const { text, usage, providerMetadata, request } = await raceAbort(
             generateText({
                 model: modelFor(ctx.agent, override, undefined, undefined, { sessionId: ctx.sessionId }),
                 system: SUMMARY_SYSTEM,
-                prompt: `<transcript>\n${serializeForSummary(middle, summaryInputBudgetChars(threshold))}\n</transcript>\n\n${SUMMARY_REQUEST}`,
+                prompt: `<transcript>\n${serializeForSummary(middle, summaryInputBudgetChars(threshold, modelCharsPerToken(billedModel(ctx.provider, ctx.model))))}\n</transcript>\n\n${opensOnSummary(middle) ? `${SUMMARY_UPDATE} ` : ''}${SUMMARY_REQUEST}`,
                 // No temperature: the reasoning models refuse any but their own (RER-719).
                 maxOutputTokens: summaryOutputTokens(threshold),
                 abortSignal: signal,
             }),
             signal,
         )
-        return { text: text.trim(), usage, providerMetadata, durationMs: Date.now() - startedAt }
+        return { text: text.trim(), usage, providerMetadata, request, durationMs: Date.now() - startedAt }
     } finally {
         release()
     }
+}
+
+// The providers whose own cache a summary can read the run's last request from. A CLI builds its
+// requests itself, and a server of one's own (`custom`) seldom caches: it reads a transcript of its size.
+export function summarizesFromCache(provider: Provider): boolean {
+    return !CLI_PROVIDERS.has(provider) && provider !== 'custom'
+}
+
+export type CachedConversation = { call: () => LastCall; conversation: ModelMessage[] }
+
+/**
+ * The summary of a conversation, asked as one more message at the end of the run's last request when
+ * the provider caches it, which then bills the conversation at the price of a cache read. A model that
+ * calls a tool instead, writes something else than the summary, or fails, leaves the summary to a
+ * transcript of `middle` in a prompt of its own. What each attempt cost is recorded. Both share one
+ * deadline: a provider too slow for the first will not be given the whole of it again.
+ */
+export async function summarizeConversation(ctx: RunContext, override: ModelOverride | undefined, middle: ModelMessage[], threshold: number, stepNumber: number, cached?: CachedConversation): Promise<CompactionSummary> {
+    const deadline = Date.now() + summaryTimeoutMs(ctx.provider)
+    if (cached && summarizesFromCache(ctx.provider)) {
+        try {
+            const summary = await summarizeFromLastCall(ctx, cached.call(), cached.conversation, summaryAsk(opensOnSummary(cached.conversation)), summaryOutputTokens(threshold), deadline - Date.now())
+            await recordCompactionUsage(ctx, stepNumber, summary)
+            if (summary.calledTools.length > 0) throw new Error(`the model called ${summary.calledTools.join(', ')} instead of summarising`)
+            summaryMessageOf('', summary.text)
+            return summary
+        } catch (error) {
+            if (ctx.abortSignal?.aborted) throw error
+            ctx.logger.warn({ agent: ctx.agent.id, session: ctx.sessionId, err: error }, 'summary from the cache failed, summarising a transcript instead')
+        }
+    }
+    const left = deadline - Date.now()
+    if (left <= 0) throw new Error('no time left to summarise a transcript')
+    const summary = await summarizeMiddle(ctx, override, middle, threshold, left)
+    await recordCompactionUsage(ctx, stepNumber, summary)
+    return summary
+}
+
+// What the model wrote, checked to be a summary before the engine adds to it what it keeps word for word.
+export function checkedSummary(text: string, replaced: ModelMessage[], options: AppendixOptions): string {
+    summaryMessageOf('', text)
+    return withSummaryAppendix(text, replaced, options)
 }
 
 export function summaryMessageOf(preamble: string, text: string): ModelMessage {
@@ -168,12 +238,13 @@ export function summaryMessageOf(preamble: string, text: string): ModelMessage {
 // The summary is a model call the run pays like any step, so it gets its row among the run's
 // steps: without it the tokens a compaction saves could never be weighed against what it cost.
 // Its cost goes into the run's own, its tokens do not: the run's usage stays what its steps read.
-export async function recordCompactionUsage(ctx: RunContext, stepNumber: number, summary: CompactionSummary): Promise<void> {
+async function recordCompactionUsage(ctx: RunContext, stepNumber: number, summary: CompactionSummary): Promise<void> {
     if (!ctx.runId) return
     const { usage } = summary
     const costMicros = costMicrosFrom(summary.providerMetadata)
     if (costMicros !== null) ctx.compactionCostMicros = (ctx.compactionCostMicros ?? 0) + costMicros
     await insertRunStep(ctx.agent.id, {
+        ...cacheTelemetryOf({ agentId: ctx.agent.id, sessionId: ctx.sessionId, provider: ctx.provider }, summary, { summary: true }),
         id: newId(),
         runId: ctx.runId,
         agentId: ctx.agent.id,
@@ -193,7 +264,7 @@ export async function recordCompactionUsage(ctx: RunContext, stepNumber: number,
         textLength: summary.text.length,
         durationMs: summary.durationMs,
         createdAt: nowIso(),
-    }).catch(err => ctx.logger.warn({ agent: ctx.agent.id, err: String(err) }, 'record compaction usage failed'))
+    }).catch(err => ctx.logger.warn({ agent: ctx.agent.id, err }, 'record compaction usage failed'))
 }
 
 // An OpenCode model OpenCode published after this build is only known to the live catalog, which
@@ -201,35 +272,117 @@ export async function recordCompactionUsage(ctx: RunContext, stepNumber: number,
 export function runContextWindow(model: string, provider: Provider, connection?: LoadedConnection | null): number | undefined {
     if (provider === 'opencode') return opencodeModel(model)?.contextWindow ?? modelContextWindow(model, provider)
     if (provider === 'custom') return customContextWindow(connection, model)
+    // A model of an organization's catalogue carries the window the hub read off OpenRouter.
+    if (provider === 'rerun') return modelContextWindow(model, provider) ?? rerunCatalogModel(model)?.contextWindow ?? undefined
     return modelContextWindow(model, provider)
 }
 
-export function compactionThreshold(contextWindow: number, provider: Provider): number {
-    const ratio = contextWindow * COMPACTION_TRIGGER_RATIO
-    return CLI_PROVIDERS.has(provider) ? ratio : Math.min(ratio, COMPACTION_MAX_TRIGGER_TOKENS)
+// The model a run is billed for. A box provisioned before the `rerun-max` alias still names the id
+// it had then, which the hub serves as Balanced: it is counted and priced as Balanced.
+export function billedModel(provider: Provider, model: string): string {
+    return provider === 'rerun' ? RERUN_MODELS[rerunTierOf(model)] : model
 }
 
-export async function prepareRunHistory(ctx: RunContext, system: string, override?: ModelOverride, signSenders = false, toolChars = 0, skipMessageId?: string): Promise<ModelMessage[]> {
+// A subscription bills no price step: only a model paid by the token is held under it, and the
+// summary it reads stays under it too (`summaryInputTokens`).
+export function compactionThreshold(contextWindow: number, provider: Provider, model?: string): number {
+    const ratio = contextWindow * COMPACTION_TRIGGER_RATIO
+    if (CLI_PROVIDERS.has(provider)) return Math.min(ratio, COMPACTION_CLI_MAX_TRIGGER_TOKENS)
+    const step = modelPriceStep(model && billedModel(provider, model))
+    return Math.min(ratio, COMPACTION_MAX_TRIGGER_TOKENS, step ? step - COMPACTION_PRICE_STEP_MARGIN_TOKENS : Infinity)
+}
+
+// A turn cut off while the model was still thinking goes, even to a model that reads its thoughts
+// back: replayed empty, it is refused ("Assistant message must have either content or tool_calls").
+function holdsOnlyReasoning(message: ModelMessage): boolean {
+    return Array.isArray(message.content) && message.content.every(part => part.type === 'reasoning')
+}
+
+// What the previous run of the session last sent, as its model counted it: the context gauge of a
+// CLI, the last step of an API run. It holds what the estimate can miss (images, a model it was
+// never calibrated on). A summary saved after that run leaves it stale, and a CLI step adds up
+// every call of its turn, so neither is taken.
+async function measuredContextTokens(ctx: RunContext, run: ListedRun | undefined, checkpointCreatedAt: string | undefined): Promise<number> {
+    if (!run?.finishedAt || run.model !== ctx.model) return 0
+    if (checkpointCreatedAt && checkpointCreatedAt > run.finishedAt) return 0
+    const gauge = run.usageJson ? (JSON.parse(run.usageJson) as { context?: ContextOccupancy }).context : undefined
+    if (gauge) return gauge.usedTokens
+    if (run.provider && CLI_PROVIDERS.has(run.provider as Provider)) return 0
+    const step = await lastConversationStep(ctx.agent.id, run.id)
+    return (step?.inputTokens ?? 0) + (step?.outputTokens ?? 0)
+}
+
+// How long a provider keeps a conversation in its cache: an hour (`agents/caching.ts`).
+const CACHED_CONVERSATION_MS = 60 * 60 * 1000
+
+// The previous run's last request is still in the provider's cache: the same model sent it within its
+// lifetime. Past that, a summary asked at its end would write it all again at the price of a cache write.
+function stillCached(ctx: RunContext, previous: ListedRun | undefined): boolean {
+    return !!previous?.finishedAt && previous.model === ctx.model && Date.now() - Date.parse(previous.finishedAt) < CACHED_CONVERSATION_MS
+}
+
+// `system` is the prompt with the state of the workspace: the turn carries that state whole when the
+// history holds none of it. `keepLastTurn` is for a run that carries on a turn it already started.
+// `lastCall` is the request the previous run of the session last sent, rebuilt with this run's prompt
+// and tools: a summary taken before the turn is asked at the end of it.
+export async function prepareRunHistory(ctx: RunContext, system: string, override?: ModelOverride, signSenders = false, toolChars = 0, skipMessageId?: string, keepLastTurn = false, lastCall?: () => LastCall): Promise<ModelMessage[]> {
+    return historyOf(ctx, system, { override, signSenders, toolChars, skipMessageId, keepLastTurn, lastCall })
+}
+
+export type IdleCompaction = { override?: ModelOverride; signSenders?: boolean; toolChars?: number; lastCall?: () => LastCall }
+
+/**
+ * A conversation idle for almost the lifetime of its cache, summarised while the provider still reads
+ * it from there: past half of its threshold, and 60,000 tokens. `ctx.runId` is its last run, which
+ * the summary's cost and step are filed under.
+ */
+export async function compactIdleConversation(ctx: RunContext, system: string, options: IdleCompaction): Promise<void> {
+    await historyOf(ctx, system, { ...options, idle: true })
+}
+
+type HistoryOptions = IdleCompaction & { skipMessageId?: string; keepLastTurn?: boolean; idle?: boolean }
+
+async function historyOf(ctx: RunContext, system: string, { override, signSenders = false, toolChars = 0, skipMessageId, keepLastTurn = false, lastCall, idle = false }: HistoryOptions): Promise<ModelMessage[]> {
     const agentId = ctx.agent.id
     const cp = await getLatestCheckpoint(agentId, ctx.sessionId)
-    const rows = (await listMessagesAfter(agentId, ctx.sessionId, cp?.throughCreatedAt)).filter(row => row.id !== skipMessageId)
+    const rows = (await listMessagesAfter(agentId, ctx.sessionId, cp ? { id: cp.throughMessageId, createdAt: cp.throughCreatedAt } : undefined)).filter(row => row.id !== skipMessageId)
     const priorSummary: ModelMessage | null = cp ? (JSON.parse(cp.summaryJson) as ModelMessage) : null
+    const keepsReasoning = sendsReasoningBack(ctx.provider, ctx.model)
+    const replayed = (message: ModelMessage): ModelMessage => (keepsReasoning && !holdsOnlyReasoning(message) ? message : withoutReasoning(message))
     const live = rows.flatMap(r => {
-        const message = withoutQuickRepliesCalls(withoutReasoning({ role: r.role, content: JSON.parse(r.contentJson) } as ModelMessage))
+        const stored = withoutQuickRepliesCalls({ role: r.role, content: JSON.parse(r.contentJson) } as ModelMessage)
+        const message = stored && replayed(stored)
         if (!message || (Array.isArray(message.content) && message.content.length === 0)) return []
         const spoken = voiceMessageForModel(message)
         return [{ row: r, message: signSenders ? signHistoryMessage(spoken, r) : spoken }]
     })
     const liveMessages = live.map(entry => entry.message)
-    const working = priorSummary ? [priorSummary, ...liveMessages] : liveMessages
+    const whole = priorSummary ? [priorSummary, ...liveMessages] : liveMessages
+    // The summary reads the results whole; the model reads the earlier ones as their saved copy.
+    const exists = (path: string) => existsSync(join(workspaceDir(agentId), path))
+    const { messages: working, lastTurnChars } = withSavedResultsAsPointers(whole, { exists, keepLastTurn })
 
     const contextWindow = runContextWindow(ctx.model, ctx.provider, ctx.agent.resolved.connection)
     if (!contextWindow) return working
-    const threshold = compactionThreshold(contextWindow, ctx.provider)
-    if (estimateTokens(working, system, toolChars) < threshold) return working
+    const threshold = compactionThreshold(contextWindow, ctx.provider, ctx.model)
+    const charsPerToken = modelCharsPerToken(billedModel(ctx.provider, ctx.model))
+    // The previous run still sent its own results whole: what of them now goes as a pointer is not counted.
+    // An idle conversation is measured on the run that just ended: the one a turn starting would leave aside.
+    const previous = await latestFinishedRun(agentId, ctx.sessionId, idle ? undefined : ctx.runId).catch(() => undefined)
+    const measured = (await measuredContextTokens(ctx, previous, cp?.createdAt).catch(() => 0)) - Math.ceil(lastTurnChars / charsPerToken)
+    const estimated = estimateTokens(working, system, toolChars, charsPerToken)
+    const trigger = idle ? Math.max(threshold * COMPACTION_IDLE_THRESHOLD_SHARE, COMPACTION_IDLE_MIN_TOKENS) : threshold
+    if (Math.max(measured, estimated) < trigger) return working
+    // A summary only shrinks the history. When the measure stays over the threshold without it (a CLI
+    // that loads its own prompt and servers), every turn would be summarised again for nothing (RER-851).
+    if (CLI_PROVIDERS.has(ctx.provider) && estimated < trigger && measured - estimateTokens(working, undefined, 0, charsPerToken) + COMPACTION_TAIL_TOKEN_BUDGET + COMPACTION_SUMMARY_TEXT_TOKENS >= trigger) {
+        // On Codex that gap is the thread's own history, results it still holds whole: a new thread from `working` drops it (RER-954).
+        if (providerRuntime(ctx.provider).keepsThread) forgetCliThread(agentId, ctx.sessionId)
+        return working
+    }
 
     const offset = priorSummary ? 1 : 0
-    const tailStart = tailStartIndex(working, COMPACTION_TAIL_TOKEN_BUDGET)
+    const tailStart = tailStartIndex(working, COMPACTION_TAIL_TOKEN_BUDGET, charsPerToken)
     const newThroughIndex = tailStart - 1 - offset
     if (newThroughIndex < 0) return working
 
@@ -237,22 +390,26 @@ export async function prepareRunHistory(ctx: RunContext, system: string, overrid
     ctx.writer?.write({ type: 'data-compaction', id: checkpointId, data: { status: 'running' } })
 
     try {
-        const middle = working.slice(0, tailStart)
+        const middle = whole.slice(0, tailStart)
         const tail = working.slice(tailStart)
-        const summary = await summarizeMiddle(ctx, override, middle, threshold)
-        await recordCompactionUsage(ctx, 0, summary)
-        const summaryMessage = summaryMessageOf(SUMMARY_PREAMBLE, summary.text)
+        // The previous run sent its own turn's results whole: so does the request rebuilt from its history.
+        const asLastSent = lastCall && stillCached(ctx, previous) ? { call: lastCall, conversation: withSavedResultsAsPointers(whole, { exists, keepLastTurn: true }).messages } : undefined
+        const summary = await summarizeConversation(ctx, override, middle, threshold, 0, asLastSent)
+        const summaryMessage = summaryMessageOf(SUMMARY_PREAMBLE, checkedSummary(summary.text, middle.slice(offset), { threshold, earlier: priorSummary ?? undefined, personal: !ctx.unattended && !ctx.called }))
         const throughRow = live[newThroughIndex].row
         await saveCheckpoint(agentId, ctx.sessionId, { summaryMessage, throughMessageId: throughRow.id, throughCreatedAt: throughRow.createdAt })
+        forgetPageReads(agentId, ctx.sessionId)
+        // A resumed thread replays its whole history and never reads the summary (RER-954).
+        if (providerRuntime(ctx.provider).keepsThread) forgetCliThread(agentId, ctx.sessionId)
 
         const view = repairToolPairs([summaryMessage, ...tail])
-        const tokensRecovered = Math.max(0, estimateTokens(middle) - estimateTokens([summaryMessage]))
+        const tokensRecovered = Math.max(0, estimateTokens(middle, undefined, 0, charsPerToken) - estimateTokens([summaryMessage], undefined, 0, charsPerToken))
         ctx.writer?.write({ type: 'data-compaction', id: checkpointId, data: { status: 'done', messagesCompacted: newThroughIndex + 1, tokensRecovered } })
         ctx.logger.info({ agent: agentId, session: ctx.sessionId, messagesCompacted: newThroughIndex + 1, tokensRecovered, usage: summary.usage }, 'context compacted')
         return view
     } catch (error) {
         ctx.writer?.write({ type: 'data-compaction', id: checkpointId, data: { status: 'error' } })
-        ctx.logger.error({ agent: agentId, err: String(error) }, 'compaction failed')
+        ctx.logger.error({ agent: agentId, err: error }, 'compaction failed')
         return working
     }
 }

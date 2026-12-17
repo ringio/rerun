@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "התחברו עם חשבון ה-xAI שלכם"
+            },
+            "antigravity": {
+                "title": "Google AI Pro או Ultra",
+                "hint": "התחברו עם חשבון Google שלכם"
             }
         },
         "summary": "{kind} · {count, plural, one {# מודל} two {# מודלים} other {# מודלים}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "סשן",
             "fiveHour": "5 שעות",
+            "groupFiveHour": "{label} 5 שעות",
             "weekly": "שבועי",
             "monthly": "חודשי",
             "modelWeekly": "{label} שבועי",
@@ -76,7 +81,8 @@
             "opencodeRetired": "OpenCode כבר לא מציעים אותו",
             "codexOutdated": "גרסת Codex CLI ישנה ב-Box הזה",
             "notInChatgptPlan": "לא כלול במנוי ChatGPT שלך",
-            "notInGrokPlan": "לא כלול במינוי ה-Grok שלכם"
+            "notInGrokPlan": "לא כלול במינוי ה-Grok שלכם",
+            "notInGooglePlan": "לא כלול במינוי Google AI שלכם"
         },
         "pricePerMillion": "{input} קלט · {output} פלט /M",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "לשלוח בקשות לנתב משלך שתואם OpenRouter",
         "inputLabel": "כתובת בסיס של OpenRouter"
     },
+    "openaiBaseUrl": {
+        "label": "נקודת קצה אזורית",
+        "helper": "לפרויקט עם אחסון נתונים באזור מוגדר, כמו eu.api.openai.com לאירופה",
+        "inputLabel": "כתובת בסיס של OpenAI"
+    },
     "planLimits": {
         "title": "שימוש במנוי",
         "empty": "השימוש יופיע כאן אחרי ההרצה הבאה על המנוי הזה.",
         "updatedJustNow": "עודכן הרגע",
         "updatedAgo": "עודכן לפני {age}",
         "used": "נוצלו {percent}",
-        "usedWithReset": "נוצלו {percent}, {reset}"
+        "usedWithReset": "נוצלו {percent}, {reset}",
+        "resetsToday": "מתאפס ב-{time}",
+        "resetsOn": "מתאפס ב{day} ב-{time}"
     },
     "meter": {
         "planLimit": "ניצול מגבלת {name}",
         "monthlyCredits": "ניצול הקרדיטים החודשיים"
-    },
-    "providerPicker": {
-        "added": "נוסף"
     },
     "status": {
         "paused": "מושהה",
@@ -176,7 +186,9 @@
         "codeExpired": "הקוד פג, צריך להתחיל מחדש",
         "deleteFailed": "מחיקת החיבור נכשלה",
         "defaultFailed": "שינוי מודל ברירת המחדל נכשל",
-        "backupsFailed": "שמירת מודלי הגיבוי נכשלה"
+        "backupsFailed": "שמירת מודלי הגיבוי נכשלה",
+        "routesFailed": "לא ניתן היה לשמור את הנתיבים",
+        "smartRoutingForAllFailed": "לא ניתן היה להעביר את העמיתים לניתוב חכם"
     },
     "addProvider": {
         "addKey": "להוסיף מפתח"
@@ -217,11 +229,14 @@
         "lockDefault": "זה מודל ברירת המחדל. צריך לבחור ברירת מחדל אחרת קודם.",
         "lockLast": "העמיתים צריכים לפחות מודל אחד מהמקור הזה.",
         "lockCustom": "מודל מותאם. אפשר להסיר אותו למטה.",
-        "available": "העמיתים שלך יכולים להשתמש",
-        "count": "{on} מתוך {total}",
         "availableEmpty": "לגרור לכאן מודל כדי שהעמיתים יוכלו להשתמש בו.",
         "hidden": "כבויים",
-        "hiddenEmpty": "לגרור לכאן מודל כדי למנוע מהעמיתים להשתמש בו."
+        "hiddenEmpty": "לגרור לכאן מודל כדי למנוע מהעמיתים להשתמש בו.",
+        "picker": {
+            "title": "בבורר המודלים",
+            "hint": "העמיתים רואים אותם בסדר הזה."
+        },
+        "hiddenHint": "העמיתים לא יכולים לבחור בהם."
     },
     "opencode": {
         "goTitle": "כלול ב-OpenCode Go",
@@ -257,16 +272,9 @@
         "adminOnly": "רק מנהל יכול לשנות את ספקי ה-AI",
         "groups": {
             "default": "מודל ברירת מחדל",
+            "routes": "נתיבים",
             "backups": "גיבויים",
-            "included": "כלול",
-            "plans": "המנויים שלך",
-            "keys": "מפתחות ה-API שלך",
-            "noPlan": "המנויים ומפתחות ה-API שלך"
-        },
-        "pitch": {
-            "plans": "כבר משתמשים ב-{tools}? העמיתים שלכם יכולים לפעול על המינוי שלכם.",
-            "keysWithCustom": "לשלם ישירות לספק, לפי טוקן, או להריץ מודל משלך.",
-            "keys": "לשלם ישירות לספק, לפי טוקן."
+            "lastResort": "מוצא אחרון"
         },
         "default": {
             "via": "דרך {source}. עמיתים שאין להם מודל משלהם רצים עליו.",
@@ -282,8 +290,99 @@
             "noOtherModel": "אין מודל אחר מוכן. צריך להוסיף מנוי או מפתח API קודם.",
             "change": "לשנות"
         },
+        "routes": {
+            "auto": "ניתוב חכם",
+            "otherwise": "כל דבר אחר",
+            "followsDefault": "מודל ברירת מחדל ({model})",
+            "add": "להוסיף נתיב",
+            "full": "עד {max} נתיבים",
+            "notReady": "{source} לא מוכן: הנתיב הזה רץ על מודל ברירת המחדל",
+            "remove": "למחוק את הנתיב",
+            "done": "סיום",
+            "removeExample": "להסיר את “{example}”",
+            "pickTemplate": "איזה סוג משימה?",
+            "custom": {
+                "name": "נתיב מותאם אישית",
+                "description": "אפשר לתאר סוג משימה משלך"
+            },
+            "templates": {
+                "quick": {
+                    "name": "שאלות מהירות",
+                    "description": "שואלת שאלה עובדתית קצרה, מבקשת הגדרה או חיפוש מהיר",
+                    "example1": "מה השעה בטוקיו?",
+                    "example2": "מה זה EBITDA?"
+                },
+                "rewrite": {
+                    "name": "ניסוח מחדש ותרגום",
+                    "description": "מבקשת לנסח מחדש, לקצר, להגיה, לתרגם או לעצב טקסט שהיא מכילה",
+                    "example1": "תקצר את המייל הזה",
+                    "example2": "תתרגם את זה לספרדית"
+                },
+                "summaries": {
+                    "name": "סיכומים",
+                    "description": "מבקשת לסכם מייל, מסמך, דף אינטרנט או שרשור",
+                    "example1": "תסכם את השרשור הזה",
+                    "example2": "מה כתוב בקובץ ה-PDF הזה?"
+                },
+                "digests": {
+                    "name": "סיכומים קבועים",
+                    "description": "מבקשת סיכום תקופתי או עדכון סטטוס, כמו ששגרה עושה",
+                    "example1": "סיכום יומי של לידים חדשים",
+                    "example2": "סטטוס שבועי של הפניות הפתוחות"
+                },
+                "inbox": {
+                    "name": "מיון תיבת הדואר",
+                    "description": "מבקשת למיין, לתייג או לארכב מיילים או הודעות נכנסים, בלי לכתוב לאף אחד",
+                    "example1": "תמיין את המיילים שלא קראתי",
+                    "example2": "תעביר לארכיון את הניוזלטרים"
+                },
+                "code": {
+                    "name": "קוד",
+                    "description": "מבקשת לכתוב, לבדוק או לדבג קוד או סקריפט",
+                    "example1": "תתקן את הבדיקה שנכשלת במאגר הזה",
+                    "example2": "תכתוב סקריפט שמשנה את השמות של הקבצים האלה"
+                },
+                "planning": {
+                    "name": "תכנון ואסטרטגיה",
+                    "description": "מבקשת תוכנית, אסטרטגיה או החלטה ששוקלת אפשרויות",
+                    "example1": "תתכנן את ההשקה של ההצעה החדשה שלנו",
+                    "example2": "כדאי לנו להעלות מחירים?"
+                },
+                "analysis": {
+                    "name": "ניתוח מעמיק",
+                    "description": "מבקשת לנתח נתונים, מספרים או מסמכים בכמה שלבים ולהסיק מסקנות",
+                    "example1": "למה המכירות ירדו בחודש שעבר?",
+                    "example2": "תשווה בין שלושת החוזים האלה"
+                },
+                "clients": {
+                    "name": "הודעות ללקוחות",
+                    "description": "מבקשת לכתוב משהו שלקוח או לקוח פוטנציאלי יקרא",
+                    "example1": "תענה לתלונה של הלקוח הזה",
+                    "example2": "תכתוב הצעה ללקוח הפוטנציאלי הזה"
+                }
+            },
+            "whenPlaceholder": "שואלת שאלה קצרה, מבקשת חיפוש או סיכום",
+            "thenRun": "להריץ על",
+            "exampleAdd": "דוגמה",
+            "examplesFull": "עד {max} דוגמאות",
+            "name": "שם הנתיב",
+            "when": "כשההודעה הראשונה…",
+            "toggle": "ניתוב אוטומטי",
+            "autoLead": "שולח כל שיחה למודל המתאים",
+            "forAll": "לכל העמיתים",
+            "forAllNoRoute": "קודם צריך להוסיף נתיב",
+            "forAllTitle": "ניתוב חכם לכל העמיתים?",
+            "forAllDescription": "כל אחד שומר את המודל שלו כגיבוי.",
+            "forAllConfirm": "לכולם",
+            "forAllDone": "{count, plural, one {עמית אחד עבר} other {# עמיתים עברו}} לניתוב חכם",
+            "forAllAlready": "כל העמיתים כבר בניתוב חכם",
+            "forAllFailed": "{count, plural, one {עמית אחד לא עבר} other {# עמיתים לא עברו}} לניתוב חכם: {names}",
+            "groupLight": "קל יותר · {model}",
+            "groupStrong": "חזק יותר · {model}"
+        },
         "backups": {
             "add": "להוסיף גיבוי",
+            "addHint": "נכנס לפעולה כשמנוי נגמר",
             "rank": "{rank, selectordinal, other {מס׳ #}} · דרך {source}",
             "rankNotReady": "{rank, selectordinal, other {מס׳ #}} · {source} לא מוכן, מדלגים",
             "moveUp": "להזיז את {model} למעלה",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "להוסיף מנוי",
-        "addApiKey": "להוסיף מפתח API"
+        "addApiKey": "להוסיף מפתח API",
+        "sections": {
+            "models": {
+                "label": "ניתוב",
+                "description": "איזה מודל רץ ומי ממשיך אחריו"
+            },
+            "plans": {
+                "label": "מנויים",
+                "description": "להריץ על מנוי שכבר משלמים עליו"
+            },
+            "keys": {
+                "label": "מפתחות API",
+                "description": "לשלם לספק ישירות, לפי טוקן"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "לאפשר התחברות עם קוד ב-ChatGPT",
@@ -364,7 +477,6 @@
         "done": "סיום",
         "helper": "מוצג בבורר המודלים של כל עמית."
     },
-    "letsGo": "יאללה",
     "custom": {
         "server": "שרת",
         "other": "אחר",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "בטוקנים, למודלים שהשרת לא מגדיר להם גודל בעצמו",
         "vision": "המודלים רואים תמונות",
         "visionHelper": "צילומי מסך והמחשב צריכים את זה",
+        "responsesApi": "שימוש ב-Responses API",
+        "responsesApiHelper": "לכל המודלים. מודלים שצריכים אותו עוברים אליו לבד",
         "probe": {
             "unreachableCloud": "לא ניתן להגיע אל {host}. זו צריכה להיות כתובת ציבורית שעונה.",
             "unreachableLocal": "לא ניתן להגיע אל {host}. צריך לבדוק שהשרת פועל ונגיש מהמנוע.",
             "unauthorized": "השרת דחה את המפתח הזה. צריך לבדוק שהוא הועתק במלואו.",
-            "forbiddenNoKey": "השרת דחה את הבקשה בלי מפתח ({status}). מאחורי מנהרה, Ollama צריך את --http-host-header localhost:11434 במנהרה, או להדביק את המפתח שהשרת מצפה לו.",
+            "unauthorizedHeaders": "השרת דחה את הבקשה ({status}). צריך לבדוק שהמפתח והכותרות הועתקו במלואם.",
+            "cloudflareAccess": "Cloudflare Access דחה את הבקשה. צריך להוסיף את אסימון השירות שלו ככותרות: CF-Access-Client-Id ו-CF-Access-Client-Secret.",
+            "forbiddenNoKey": "השרת דחה את הבקשה בלי מפתח ({status}). מאחורי מנהרה, Ollama צריך את --http-host-header localhost:11434 במנהרה. מאחורי Cloudflare Access, צריך להוסיף את אסימון השירות שלו ככותרות. אחרת, צריך להדביק את המפתח שהשרת מצפה לו.",
             "notListed": "השרת הזה לא מציג את המודלים שלו. צריך להקליד את המזהה של המודל להרצה.",
             "refused": "השרת דחה את {model}: {detail}",
             "refusedPlain": "השרת דחה את {model}.",
             "refusedUnnamedDetail": "השרת דחה את המודל הזה: {detail}",
             "refusedUnnamed": "השרת דחה את המודל הזה."
+        },
+        "headers": {
+            "add": "הוספת כותרות",
+            "addOne": "הוספת כותרת",
+            "title": "כותרות",
+            "helper": "נשלחות עם כל בקשה, למשל אסימון שירות של Cloudflare Access",
+            "name": "כותרת",
+            "value": "ערך",
+            "saved": "נשמר, צריך להקליד כדי להחליף",
+            "saveFailed": "לא ניתן היה לשמור את הכותרת.",
+            "invalid": "צריך לבדוק את הכותרת {name}: היא צריכה ערך של תווים פשוטים ושם של אותיות, ספרות ומקפים, שמופיע פעם אחת ושונה מ-Authorization, Host ו-Content-Type.",
+            "removeTitle": "להסיר את הכותרת {name}?",
+            "removeDescription": "הבקשות לשרת יפסיקו לשאת אותה. שרת שזקוק לה ידחה אותן.",
+            "remove": "הסרה"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "תוקף הקוד הזה פג.",
             "retry": "ננסה שוב.",
             "grabCode": "קודם קבלו קוד."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "אני מחכה כאן.",
+            "waiting": "הדביקו את מה ש-Google נתנה.",
+            "checking": "בודקים",
+            "expired": "תוקף הקישור פג.",
+            "connected": "הכול מוכן!"
+        },
+        "signInStep": "התחברו ל-Google",
+        "opening": "Google נפתחת בכרטיסייה חדשה",
+        "open": "התחברות עם Google",
+        "openAgain": "פתיחת Google שוב",
+        "newLink": "קבלת קישור חדש",
+        "pasteStep": "הדביקו את הקוד",
+        "checkingCode": "בודקים את הקוד…",
+        "codeAccepted": "הקוד התקבל",
+        "codePlaceholder": "קוד מ-Google",
+        "paste": "הדבקה",
+        "pasteHint": "הדביקו אותו בשדה עם ⌘V או Ctrl+V.",
+        "freeTier": "במכסה החינמית של Antigravity. Google AI Pro ו-Ultra מגיעים עם חשבון Google אישי."
+    },
+    "foundPlans": {
+        "onComputer": "מחובר במחשב הזה",
+        "connect": "חיבור",
+        "later": "לא עכשיו",
+        "pair": {
+            "title": "להשתמש ב-{plan} ב-{brand}?",
+            "titleMany": "להשתמש במינויי ה-AI שלך ב-{brand}?",
+            "linked": "מינוי ה-AI שלך מחובר ל-{brand}"
         }
     }
 }

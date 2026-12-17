@@ -4,6 +4,9 @@
         "title": "Modelo sem capacidade",
         "message": "Este modelo está sem espaço agora. Tente de novo em instantes ou escolha outro modelo."
     },
+    "providerRefusal": {
+        "message": "O provedor do modelo recusou esta solicitação: “{reason}” Enviá-la de novo vai dar a mesma resposta, então mude para outro modelo para continuar."
+    },
     "opencodePrivacy": {
         "title": "Bloqueado pelas suas configurações do OpenCode",
         "region": "Sua conta OpenCode só permite modelos hospedados na Europa e nos Estados Unidos. Selecione Global em Privacy no console do OpenCode ou escolha outro modelo.",
@@ -27,7 +30,8 @@
         "machine_memory": "Memória da máquina cheia",
         "machine_disk": "Disco da máquina cheio",
         "machine_busy": "Máquina ocupada demais",
-        "machine_starting": "Máquina iniciando"
+        "machine_starting": "Máquina iniciando",
+        "tool_loop": "Coworker preso em um loop"
     },
     "messages": {
         "budget": "Os créditos {brand} deste período acabaram. Adicione créditos ou aguarde a renovação mensal.",
@@ -42,7 +46,8 @@
         "machine_memory": "A memória da sua máquina encheu e um comando foi interrompido. Feche os navegadores de que os coworkers não precisam mais, dê etapas menores a eles ou passe para uma máquina maior.",
         "machine_disk": "O disco da sua máquina está cheio: nada mais pode ser salvo. Apague os arquivos de que os coworkers não precisam mais ou adicione armazenamento.",
         "machine_busy": "Sua máquina estava ocupada demais para responder a tempo: há coisas demais rodando ao mesmo tempo. Tente de novo em instantes ou passe para uma máquina maior.",
-        "machine_starting": "Sua máquina está reiniciando e ainda não está pronta. Tente de novo em instantes."
+        "machine_starting": "Sua máquina está reiniciando e ainda não está pronta. Tente de novo em instantes.",
+        "tool_loop": "O coworker repetia a mesma chamada e recebia a mesma resposta, então a execução foi interrompida. Mude para um modelo mais forte ou reformule seu pedido."
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "Limite do OpenCode Go atingido",
             "openaiCredits": "Créditos da API da OpenAI esgotados",
             "anthropicCredits": "Créditos da API da Anthropic esgotados",
-            "grokNoSubscription": "Sem assinatura do Grok"
+            "grokNoSubscription": "Sem assinatura do Grok",
+            "googleFreeTier": "{model} não está no nível gratuito do Google",
+            "antigravityVerify": "O Google precisa verificar esta conta"
         },
         "messages": {
             "openaiCredits": "Sua conta da API da OpenAI não tem mais créditos. Adicione créditos em platform.openai.com ou mude este coworker para outro modelo.",
@@ -86,7 +93,10 @@
             "model": "Seu plano {plan} atingiu o limite do {model}. Os outros modelos do {plan} continuam funcionando: mude para um deles.",
             "sessionResets": "Seu plano {plan} esgotou a janela de uso atual. Ela é recarregada às {resetsAt}; enquanto isso, mude este coworker para outro modelo.",
             "session": "Seu plano {plan} esgotou a janela de uso atual. Ela é recarregada sozinha; enquanto isso, mude este coworker para outro modelo.",
-            "grokNoSubscription": "Esta conta xAI não tem uma assinatura do Grok que inclua o Grok Build. Assine em grok.com ou mude este coworker para outro provedor."
+            "antigravityVerify": "O Google mantém esta conta bloqueada até você verificá-la. Entre no Antigravity com ela em um computador, siga as etapas do Google e envie sua mensagem de novo.",
+            "antigravityVerifyLink": "O Google mantém esta conta bloqueada até você verificá-la. Abra {url}, siga as etapas do Google e envie sua mensagem de novo.",
+            "grokNoSubscription": "Esta conta xAI não tem uma assinatura do Grok que inclua o Grok Build. Assine em grok.com ou mude este coworker para outro provedor.",
+            "googleFreeTier": "O nível gratuito do Google não inclui {model}. Ative o faturamento da sua chave do AI Studio, ou escolha outro modelo."
         }
     }
 }

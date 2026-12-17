@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "Nog één stap",
-        "subtitle": "Voeg je telefoonnummer toe."
-    },
     "boxAccess": {
         "title": "Toegang tot {box}",
         "description": "Toegang geldt voor elke coworker in deze Box",
@@ -289,12 +285,24 @@
         "nameTooLong": "Houd het onder {max} tekens"
     },
     "newAgent": {
-        "title": "Nieuwe coworker",
-        "description": "Beschrijf de taak, of begin met een suggestie of een template.",
         "headingNamed": "Wat moet {name} doen?",
         "heading": "Wat moet je nieuwe coworker doen?",
         "suggestionsForBox": "Of begin met een suggestie voor {boxName}",
         "model": "Model: {model}"
+    },
+    "newCoworker": {
+        "title": "Nieuwe coworker",
+        "description": "Geef je coworker een naam, een uiterlijk en een Box. Daarna vraagt die je in de chat naar het werk.",
+        "nameLabel": "Naam",
+        "namePlaceholder": "Ada",
+        "next": "Volgende",
+        "back": "Terug",
+        "create": "Chat met {name}",
+        "stage": {
+            "name": "Hoe heet ik?",
+            "look": "Hoe zie ik eruit?",
+            "box": "Waar werk ik?"
+        }
     },
     "renameAgent": {
         "title": "Naam van coworker wijzigen",
@@ -309,17 +317,6 @@
         "description": "Dit verwijdert de coworker en zijn data op de engine definitief. Dit kan niet ongedaan worden gemaakt.",
         "typeToConfirm": "Typ <b>{name}</b> om te bevestigen.",
         "confirm": "Verwijderen"
-    },
-    "importAgent": {
-        "title": "Coworker importeren",
-        "description": "Je agent verhuist zichzelf hierheen, met zijn skills, taken en geheugen.",
-        "connectorUrl": "Connector-URL",
-        "copyConnectorUrl": "Connector-URL kopiëren",
-        "pasteIn": "Plakken in {source}",
-        "expires": "Verloopt over 24 uur.",
-        "copyPrompt": "Prompt kopiëren",
-        "otherSource": "Anders",
-        "grokConnectorStep": "Voeg de URL toe in grok.com/connectors als eigen connector en plak dan de prompt."
     },
     "agentShare": {
         "unavailable": "Deze deellink is niet meer beschikbaar",
@@ -336,7 +333,6 @@
         "description": "Bekijk wat deze template installeert en zet de coworkers dan op je bord."
     },
     "createTemplate": {
-        "defaultDescription": "Maak een template op basis van je sandbox. Het Rerun-team bekijkt hem voordat hij live gaat.",
         "title": "Nieuwe template",
         "doneLabel": "Template openen",
         "titleField": "Titel",
@@ -346,15 +342,8 @@
         "titleRequired": "Een titel is verplicht",
         "continue": "Doorgaan"
     },
-    "expertProfile": {
-        "title": "Je openbare profiel",
-        "submit": "Opslaan en publiceren",
-        "submitting": "Opslaan…",
-        "saved": "Je openbare profiel is bijgewerkt."
-    },
     "apiKeys": {
         "title": "API-sleutels",
-        "description": "Koppel Claude Code of een andere MCP-client aan deze workspace.",
         "connectSection": "Client koppelen",
         "keysSection": "Sleutels",
         "docsLink": "API-sleutels",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "Webhooks",
-        "description": "Stuur gebeurtenissen over runs en goedkeuringen naar je eigen tools.",
         "adminOnly": "Alleen een admin kan webhooks beheren",
         "endpointsSection": "Endpoints",
         "emptyTitle": "Nog geen webhook",
@@ -617,17 +605,6 @@
         "confirm": "Leegmaken"
     },
     "notifications": {
-        "title": "Meldingen",
-        "tabs": {
-            "coworkers": "Coworkers",
-            "alerts": "Waarschuwingen",
-            "account": "Account"
-        },
-        "descriptions": {
-            "coworkers": "Waarvoor je gestoord mag worden. Wordt meteen opgeslagen.",
-            "alerts": "Hoor het als runs mislukken of goedkeuringen blijven liggen.",
-            "account": "Kies welke account-e-mails je ontvangt."
-        },
         "pickCoworker": "Kies een coworker"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "Controlecentrum openen",
             "askRerun": "{named, select, yes {{name} iets vragen, buiten een chat} other {Je Chief of Staff iets vragen, buiten een chat}}",
+            "askRerunAnywhere": "{named, select, yes {{name} iets vragen, waar je ook bent} other {Je Chief of Staff iets vragen, waar je ook bent}}",
             "holdToTalk": "{named, select, yes {Ingedrukt houden om met {name} te praten} other {Ingedrukt houden om met je Chief of Staff te praten}}",
             "searchInPage": "Zoeken op de pagina",
             "newConversation": "Nieuw gesprek",
             "closeTab": "Actief tabblad sluiten",
             "sendMessage": "Bericht versturen",
             "newLine": "Nieuwe regel",
+            "sendNow": "Nu versturen, stopt de huidige run",
             "selectMessage": "Bericht selecteren",
             "editMessage": "Geselecteerd bericht bewerken",
             "regenerateReply": "Geselecteerd antwoord opnieuw genereren",
@@ -736,33 +715,6 @@
         "signedInAs": "Ingelogd als <b>{email}</b>",
         "signOut": "Uitloggen"
     },
-    "sandboxReactivation": {
-        "title": "Heractivering aanvragen",
-        "description": "Je sandbox komt terug zodra we je aanvraag hebben goedgekeurd.",
-        "asideTitle": "Waarom is mijn sandbox gearchiveerd?",
-        "points": {
-            "archived": {
-                "label": "Gearchiveerd na 30 dagen ongebruikt",
-                "description": "Een sandbox houdt een machine draaiende, dus een sandbox die niemand opent geeft hem terug."
-            },
-            "kept": {
-                "label": "Er is niets weggegooid",
-                "description": "Je coworkers, hun geheugen en hun bestanden zijn met het archief bewaard."
-            },
-            "reviewed": {
-                "label": "We bekijken elke aanvraag",
-                "description": "Vertel ons wat je bouwt en we brengen je sandbox terug."
-            },
-            "restored": {
-                "label": "Terug precies zoals je hem achterliet",
-                "description": "Na goedkeuring duurt het herstellen een paar minuten."
-            }
-        },
-        "noteLabel": "Wat wil je bouwen?",
-        "noteHint": "Een zin of twee is genoeg.",
-        "submit": "Aanvraag versturen",
-        "failed": "Kon je aanvraag niet versturen. Probeer het opnieuw."
-    },
     "paidApp": {
         "slotAdded": "Plek toegevoegd aan je abonnement.",
         "slotAddedTrial": "Plek toegevoegd, {price} tijdens je proefperiode.",
@@ -813,30 +765,50 @@
             "unlistedTitle": "Een nummer dat niet in de lijst staat",
             "unlistedHint": "Klanten, leveranciers, nieuwe contacten",
             "everyone": "Elke coworker op dit nummer",
-            "nobody": "Niemand, negeren"
+            "nobody": "Niemand, negeren",
+            "coworkers": "Coworkers",
+            "reach": "Ziet {seen} van {total} chats",
+            "readOnly": "Alleen lezen",
+            "coworkersHint": "Wat ieder leest en of die antwoordt",
+            "sendersHint": "Hun berichten wekken de gekozen coworker",
+            "anyoneElseHint": "Elk ander nummer dat schrijft"
+        },
+        "access": {
+            "seesOf": "Ziet {count} van {total} chats",
+            "hideAll": "Alles verbergen",
+            "showAll": "Alles tonen",
+            "hide": "{name} verbergen",
+            "show": "{name} tonen",
+            "keyword": "Trefwoord",
+            "removeKeyword": "{word} verwijderen",
+            "anyWord": "Elk woord",
+            "anyType": "Elk type",
+            "type": {
+                "text": "Tekst",
+                "voice": "Spraakbericht",
+                "document": "Document",
+                "image": "Afbeelding"
+            },
+            "canReply": "Mag antwoorden",
+            "wakesOn": "Wordt wakker bij",
+            "wakesOnHint": "Alleen berichten die overeenkomen",
+            "chats": "Gelezen chats",
+            "chatsHint": "Een verborgen chat blijft privé",
+            "replies": "Antwoordt",
+            "repliesHint": "Uit: alleen lezen",
+            "group": "Groep",
+            "noChats": "Nog geen chats"
         }
     },
     "subscriptionOffer": {
-        "title": "Laat je coworkers draaien op je Claude- of ChatGPT-abonnement",
-        "titleWithoutClaude": "Laat je coworkers draaien op je ChatGPT-abonnement of een API-sleutel",
-        "back": "Terug",
         "connect": "Koppelen",
         "or": "of",
         "useApiKey": "API-sleutel gebruiken",
         "plans": {
             "claude": "Claude Pro of Max",
             "codex": "ChatGPT Plus of Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "Ik blijf liever op {brand}-credits",
-            "selfHosted": "Ik blijf liever op OpenRouter"
-        },
-        "offer": {
-            "title": "{brand} werkt beter met je Claude- of ChatGPT-abonnement",
-            "description": "Koppel het en je coworkers draaien op het abonnement waar je al voor betaalt.",
-            "titleWithoutClaude": "Je coworkers draaien op je eigen AI",
-            "descriptionWithoutClaude": "Koppel je ChatGPT-abonnement of een API-sleutel, en je coworkers draaien erop."
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "Boekhouding"
             }
         },
-        "plan": {
-            "title": "Koppel je {name}-abonnement",
-            "linked": "Je coworkers draaien op {name}",
-            "switching": "Je coworkers stappen over op {name}"
-        },
-        "key": {
-            "title": "API-sleutel gebruiken",
-            "detail": "Je coworkers draaien op je sleutel, per token gefactureerd door de provider.",
-            "opencodeTitle": "OpenCode koppelen",
-            "opencodeDetail": "Plak je OpenCode-sleutel: de Go-modellen draaien op je abonnement, de Console-modellen op je credits.",
-            "field": "API-sleutel",
-            "placeholder": "Plak je sleutel",
-            "add": "Sleutel toevoegen",
-            "connecting": "Verbinden…",
-            "failed": "Sleutel toevoegen mislukt",
-            "somethingWentWrong": "Er ging iets mis. Probeer het opnieuw."
-        },
-        "connected": {
-            "title": "{name} is gekoppeld",
-            "planDetail": "Je coworkers draaien nu op je {name}-abonnement.",
-            "opencodeDetail": "Je coworkers draaien nu op je OpenCode Go-abonnement.",
-            "keyDetail": "Je coworkers draaien nu op deze sleutel.",
-            "done": "Klaar"
+        "nudge": {
+            "title": "Geef je coworkers je eigen AI",
+            "description": "Koppel het AI-abonnement waarvoor je al betaalt: je coworkers gebruiken sterkere modellen en verbruiken je {brand}-credits niet meer.",
+            "later": "Later"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "Heeft gewijzigd wie {target} kan gebruiken",
             "soulChanged": "Heeft de soul van {target} bewerkt"
         }
+    },
+    "phonePrompt": {
+        "title": "Hulp via WhatsApp tijdens je proefperiode",
+        "description": "We sturen je een paar tips via WhatsApp om het meeste uit je proefperiode te halen, plus de link naar de mobiele app.",
+        "later": "Later",
+        "descriptionUnblock": "Je coworker stuurt je een bericht via WhatsApp als er iets ontbreekt om te starten, zoals je AI of een tool om te koppelen."
     }
 }

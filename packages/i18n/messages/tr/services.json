@@ -137,6 +137,10 @@
                 "title": "Sunucuya erişilemiyor.",
                 "detail": "{host} adresinden yanıt gelmiyor."
             },
+            "blocked": {
+                "title": "{name}, {brand} erişimini engelliyor.",
+                "detail": "Bot koruması {brand} sunucularını geri çeviriyor. Sahibinden izin vermesini isteyin veya bağlı bir bilgisayarda çalıştırın."
+            },
             "outage": {
                 "title": "{name} yanıt vermiyor.",
                 "detail": "Anahtar saklandı. Bir dakika sonra tekrar deneyin."
@@ -192,7 +196,7 @@
         "fromVault": "Zaten Vault'ta",
         "useAccount": "Kullan: {label}",
         "connectNew": "Yeni hesap",
-        "otherAccountHint": "Başka bir hesap seçmek için önce bu tarayıcıda şu uygulamadan çıkış yapın: {name}",
+        "otherAccountHint": "Önce tarayıcınızda {name} oturumunu kapatın veya {name} sorarsa diğer hesabı seçin.",
         "computer": {
             "divider": "Veya ücretsiz",
             "or": "Veya",

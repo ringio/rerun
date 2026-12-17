@@ -39,16 +39,17 @@ export function errorCardActions(agentId: string, models: AgentModels | null, fr
 // The web's ProviderErrorNotice and BudgetExhaustedNotice, without what the app cannot sell: a
 // refusal that repeats on every send is offered its fix instead of a retry. A fix the screen does not
 // offer falls back to Try again, or to `retryLabel` where the card sits outside the conversation that failed.
-export function ErrorCard({ message, retryLabel, onRetry, onReconnect, onSwitchModel, onConnect }: { message: string; retryLabel?: string } & ErrorCardActions) {
+// `onClear`: where the card sits outside the conversation that failed, the coworker's error mark can be put away (RER-1328).
+export function ErrorCard({ message, retryLabel, onRetry, onReconnect, onSwitchModel, onConnect, onClear }: { message: string; retryLabel?: string; onClear?: () => void } & ErrorCardActions) {
     const theme = useTheme()
     const t = useTranslations('mobileChat.error')
     const tErrors = useTranslations('chatErrors')
     const kind = classifyChatError(message)
     const budget = kind === 'budget' && onConnect
     const reconnect = kind === 'unauthorized' && onReconnect
-    const switchable = (kind === 'usage_limit' || kind === 'provider_error' || kind === 'context_window' || kind === 'overloaded' || kind === 'generic') && onSwitchModel
+    const switchable = (kind === 'usage_limit' || kind === 'provider_error' || kind === 'context_window' || kind === 'overloaded' || kind === 'tool_loop' || kind === 'generic') && onSwitchModel
     // A conversation the coworker cannot reach answers every resend the same way.
-    const retry = !budget && !reconnect && kind !== 'session_gone' && (kind === 'overloaded' || kind === 'generic' || kind === 'interrupted' || kind === 'run_in_flight' || kind === 'thinking_replay' || !switchable)
+    const retry = !budget && !reconnect && kind !== 'session_gone' && (kind === 'overloaded' || kind === 'generic' || kind === 'interrupted' || kind === 'run_in_flight' || kind === 'thinking_replay' || kind === 'tool_loop' || !switchable)
 
     return (
         <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 1, borderColor: withAlpha(theme.destructive, 0.35), backgroundColor: withAlpha(theme.destructive, theme.scheme === 'dark' ? 0.1 : 0.05) }}>
@@ -66,6 +67,7 @@ export function ErrorCard({ message, retryLabel, onRetry, onReconnect, onSwitchM
                 {reconnect && <PillButton label={t('reconnect')} onPress={onReconnect} />}
                 {retry && <PillButton label={retryLabel ?? t('tryAgain')} variant="secondary" onPress={onRetry} />}
                 {switchable && <PillButton label={t('switchModel')} variant={retry ? 'secondary' : 'primary'} onPress={onSwitchModel} />}
+                {onClear && <PillButton label={t('clearError')} variant="secondary" onPress={onClear} />}
             </View>
         </View>
     )

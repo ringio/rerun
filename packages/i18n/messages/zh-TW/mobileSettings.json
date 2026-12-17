@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "偏好設定",
-        "close": "關閉",
         "yourAccount": "您的帳號",
         "workspace": "工作區",
         "aiProviders": "AI 供應商",
@@ -9,15 +8,18 @@
         "appearanceSystem": "跟隨系統",
         "appearanceLight": "淺色",
         "appearanceDark": "深色",
+        "holidayTheme": "節慶主題",
         "coworkers": "同事",
         "groupRecent": "最近",
         "groupByBox": "依 Box",
         "openLinksIn": "連結開啟方式",
         "linksBrowser": "瀏覽器",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "語言",
         "notifications": "通知",
         "pushOff": "推播已關閉",
+        "storage": "儲存空間",
+        "computers": "電腦",
         "support": "支援",
         "contactSupport": "聯絡支援團隊",
         "privacy": "隱私權政策",
@@ -27,7 +29,8 @@
         "environment": "環境",
         "signOut": "登出",
         "deleteAccount": "刪除帳號",
-        "server": "伺服器"
+        "server": "伺服器",
+        "voice": "通話語音"
     },
     "notifications": {
         "title": "通知",
@@ -39,7 +42,9 @@
             "off": "關閉",
             "turnOn": "開啟",
             "openSettings": "{platform, select, android {開啟 Android 設定} other {開啟 iOS 設定}}",
-            "footnote": "{platform, select, android {開啟推播前，以下通知都不會傳到這支手機。} other {開啟推播前，以下通知都不會傳到這支 iPhone。}}"
+            "footnote": "{platform, select, android {開啟推播前，以下通知都不會傳到這支手機。} other {開啟推播前，以下通知都不會傳到這支 iPhone。}}",
+            "workspaceOn": "{platform, select, android {這支手機會收到 {workspace} 的推播。每個工作區都有各自的開關。} other {這支 iPhone 會收到 {workspace} 的推播。每個工作區都有各自的開關。}}",
+            "workspaceOff": "{platform, select, android {在這裡開啟推播前，{workspace} 的通知都不會傳到這支手機。} other {在這裡開啟推播前，{workspace} 的通知都不會傳到這支 iPhone。}}"
         },
         "channels": {
             "messages": {
@@ -136,8 +141,121 @@
             "deny": "已拒絕。{agent} 不會執行。",
             "reply": "已傳送。{agent} 正在處理。",
             "failed": "未傳送：{reason}",
-            "signedOut": "請開啟 Rerun 重新登入。",
+            "signedOut": "請開啟 {brand} 重新登入。",
             "fallbackAgent": "您的同事"
         }
+    },
+    "storage": {
+        "title": "儲存空間",
+        "of": "共 {total}",
+        "free": "{percent} · 可用 {free}",
+        "measured": "測量於 {ago}",
+        "measuring": "正在測量磁碟…",
+        "tabs": {
+            "overview": "總覽",
+            "files": "最大的檔案"
+        },
+        "freeNow": "立即釋放 {size}",
+        "overview": "磁碟被什麼佔用",
+        "kinds": {
+            "coworker": "同事",
+            "shared": "共用檔案",
+            "brain": "Brain",
+            "uploads": "聊天上傳",
+            "caches": "快取",
+            "logs": "記錄",
+            "system": "系統"
+        },
+        "hints": {
+            "coworker": "他們的檔案、資料庫、記憶和技能",
+            "shared": "共用資料夾和資料庫",
+            "brain": "公司頁面和共用技能",
+            "uploads": "在聊天中傳送的檔案",
+            "caches": "安裝時下載的內容，需要時會重新取得",
+            "logs": "引擎和指令寫入的內容",
+            "system": "執行機器所需"
+        },
+        "parts": {
+            "files": "檔案",
+            "database": "資料庫",
+            "memory": "記憶",
+            "skills": "技能",
+            "browser": "瀏覽器"
+        },
+        "otherCoworkers": "其他同事",
+        "grew": "本週 +{size}",
+        "empty": "這裡沒有大型檔案",
+        "clear": "清除",
+        "delete": "刪除",
+        "cancel": "取消",
+        "confirm": {
+            "deleteTitle": "刪除 {name}？",
+            "deleteBody": "這會釋放 {size}。此操作無法復原。",
+            "deleteFolderBody": "資料夾及其中所有內容都會刪除，釋放 {size}。此操作無法復原。",
+            "clearTitle": "清除 {name}？",
+            "clearBody": "這會釋放 {size}。同事下次安裝時會重新下載所需內容。",
+            "clearLogsBody": "這會釋放 {size}。最近幾小時的記錄會保留。"
+        },
+        "freeAdminOnly": "只有工作區管理員可以釋放空間。",
+        "freeFailed": "無法釋放這些空間。請稍後再試。",
+        "error": {
+            "noEngine": {
+                "title": "還沒有機器",
+                "description": "工作區的機器執行第一位同事後，這裡就會顯示儲存空間。"
+            },
+            "unreachable": {
+                "title": "儲存空間目前無法使用",
+                "description": "工作區的機器沒有回應。請稍後再試。"
+            },
+            "outdated": {
+                "title": "儲存空間需要較新的機器",
+                "description": "工作區的機器執行的是舊版本。更新後就會顯示儲存空間。"
+            }
+        }
+    },
+    "computers": {
+        "title": "電腦",
+        "loadFailed": "無法載入電腦",
+        "empty": "沒有已連結的電腦",
+        "perCoworker": "依同事設定",
+        "everyoneElse": "其他同事皆為{mode}",
+        "add": "新增同事",
+        "modeOf": "{name} 的核准模式",
+        "durationOf": "{name} 的模式保留多久",
+        "remove": "改回電腦的模式",
+        "modes": {
+            "ask": {
+                "label": "每次都詢問",
+                "description": "每個指令都需等待您同意"
+            },
+            "remember": {
+                "label": "詢問後記住",
+                "description": "信任某個程式後即永遠允許"
+            },
+            "full": {
+                "label": "完整存取",
+                "description": "不經詢問直接執行，敏感資料夾除外"
+            }
+        },
+        "durations": {
+            "none": "無結束日期",
+            "hour": "1 小時",
+            "tonight": "到今晚",
+            "week": "7 天"
+        },
+        "noEnd": "無結束日期",
+        "endsIn": "{unit, select, minute {{count} 分鐘後結束} hour {{count} 小時後結束} other {{count} 天後結束}}",
+        "ended": "已結束",
+        "exclusions": "永遠詢問",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "停止詢問 {label}",
+        "managersOnly": "只有管理員或連結此電腦的人可以變更",
+        "needsEngine": "工作區的機器回應後即可使用"
+    },
+    "voice": {
+        "title": "通話語音",
+        "phone": "手機語音",
+        "preview": "你好，我是{name}。有什麼可以幫您？",
+        "previewPhone": "你好，我是您手機的語音。有什麼可以幫您？"
     }
 }

@@ -7,7 +7,11 @@ import { keepMachine, keepTokenWorkspace, keptMachine, keptTokenWorkspace } from
 import type { EngineConnection } from '@/lib/engine/types'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle, selectMaybeSingleWithJoins } from '@/supabase/supabase-helpers'
-import { AppError, failure, type ActionFailure } from '@/lib/i18n/action-error'
+import { failure, type ActionFailure } from '@/lib/i18n/action-error'
+
+import { NoEngineError } from './no-engine-error'
+
+export { NoEngineError }
 
 // One workspace, one machine. The engine lives in `engine_pool`, claimed by a workspace, and every
 // door onto it opens here: the Boxes drawn on the board are a way to arrange agents, not a way to
@@ -17,13 +21,6 @@ import { AppError, failure, type ActionFailure } from '@/lib/i18n/action-error'
 // service-role only, which is the reason the binding lives there rather than on `workspaces`.
 
 const ENGINE_COLUMNS = ['id', 'engine_host', 'engine_api_key', 'provider_server_id'] as const
-
-export class NoEngineError extends AppError {
-    constructor() {
-        super('noMachineYet')
-        this.name = 'NoEngineError'
-    }
-}
 
 export type WorkspaceEngine = {
     instanceId: string
@@ -80,8 +77,13 @@ export async function ensureWorkspaceEngine(workspaceId: number, { forRestore = 
     }
     const { instance } = claim
 
-    // A restored data-dir carries its own Company Brain.
-    if (!forRestore) await requestCompanyBrainSeed(workspaceId, `brain-seed-${workspaceId}`)
+    // A restored data-dir carries its own Company Brain, and its own default model.
+    if (!forRestore) {
+        await requestCompanyBrainSeed(workspaceId, `brain-seed-${workspaceId}`)
+        // Loaded here rather than at the top: the organization's models read the machine through this file.
+        const { applyWorkspaceDefaultModel } = await import('@/ee/services/organization-workspace-models.service')
+        await applyWorkspaceDefaultModel(workspaceId)
+    }
     return { ok: true, instanceId: instance.id }
 }
 
@@ -104,7 +106,7 @@ export async function attachCustomEngine(workspaceId: number, params: { engineHo
     if (error) throw new Error(error.message)
 }
 
-export type AuthenticatedWorkspace = { workspaceId: number; isSandbox: boolean }
+export type AuthenticatedWorkspace = { workspaceId: number }
 
 // The identity an engine proves when it calls back into the hub (webhooks, Hub MCP, the LLM proxy,
 // embeddings): its RERUN_API_KEY, unique across the pool. An engine nobody claimed authenticates
@@ -118,11 +120,11 @@ export async function authenticateEngineToken(token: string): Promise<Authentica
         supabase,
         'engine_pool',
         ['claimed_by_workspace_id'] as const,
-        { workspace: { table: 'workspaces', foreignKey: 'workspaces', columns: ['id', 'is_sandbox'] } as const },
+        { workspace: { table: 'workspaces', foreignKey: 'workspaces', columns: ['id'] } as const },
         { engine_api_key: token },
     )
     if (!data?.claimed_by_workspace_id || !data.workspace) return null
-    const workspace: AuthenticatedWorkspace = { workspaceId: data.workspace.id, isSandbox: data.workspace.is_sandbox }
+    const workspace: AuthenticatedWorkspace = { workspaceId: data.workspace.id }
     keepTokenWorkspace(token, workspace)
     return workspace
 }

@@ -43,7 +43,7 @@ Rerun reads its settings from `.env` at the root of your clone. `.env.example` l
 | Variable | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `OPENROUTER_API_KEY` | Optional | empty | Runs the onboarding of a new workspace and the helpers behind it (company research, naming, coworker ideas), the [Rerun models](/self-host/models), the transcription of voice messages and the re-ranking of the services catalog search. Without it, a new workspace skips the onboarding, the Chief of Staff and the coworkers run on the AI provider you connect, and voice messages cannot be transcribed. |
-| `RERUN_EMBED_API_KEY` | Optional | empty | An OpenRouter key for embeddings. It turns on semantic search of the services catalog and of the coworkers' memories. Without it, both fall back to keyword search. |
+| `RERUN_EMBED_API_KEY` | Optional | empty | An OpenRouter key for embeddings. It turns on semantic search of the services catalog, of the use cases of the template library and of the coworkers' memories. Without it, these searches fall back to keyword search. |
 | `RERUN_EMBED_BASE_URL` | Optional | `https://openrouter.ai/api/v1` | Any OpenAI-compatible endpoint for embeddings. |
 | `RERUN_EMBED_MODEL` | Optional | `openai/text-embedding-3-small` | The embedding model. The seeded catalog is embedded with this one, in 1536 dimensions: keep it unless you re-embed the catalog. |
 
@@ -57,7 +57,9 @@ The models behind the Chief of Staff and its helpers run on `OPENROUTER_API_KEY`
 | `RERUN_CHECKIN_TRIAGE_MODEL` | `typesafe/jev-1.14` | Deciding, on a quiet day, whether the Chief of Staff [checks in](/chief-of-staff#check-ins). Without `OPENROUTER_API_KEY` the server decides by its own rules |
 | `RERUN_SCREEN_MODEL` | `typesafe/jev-1.14` | Reading what a coworker brings from outside (a web page, what a connected app returns, a message that fires a trigger) for orders planted for it, before the coworker reads it. Without `OPENROUTER_API_KEY` nothing is screened |
 | `RERUN_SCREEN_THRESHOLD` | `0.7` | How sure the screening model has to be, between 0 and 1, before a passage is withheld |
-| `RERUN_AGENT_IDEAS_MODEL` | `anthropic/claude-opus-5.5` | Suggesting coworker ideas |
+| `RERUN_ROUTE_MODEL` | `typesafe/jev-1.14` | Picking the route of a conversation, a routine or a trigger on [Smart routing](/agents/configure#smart-routing). Without `OPENROUTER_API_KEY` nothing is routed: every run keeps its coworker's model |
+| `RERUN_ROUTE_THRESHOLD` | `0.5` | How sure the routing model has to be, between 0 and 1, before a conversation leaves its coworker's model for a route |
+| `RERUN_AGENT_IDEAS_MODEL` | `anthropic/claude-sonnet-5.5` | Suggesting coworker ideas |
 | `RERUN_STARTER_NAMING_MODEL` | `anthropic/claude-haiku-4.5` | Naming the first team |
 | `RERUN_JOB_READER_MODEL` | `google/gemini-2.5-flash-lite` | Reading a coworker's job while you type it |
 | `RERUN_RECOMMEND_MODEL` | `anthropic/claude-haiku-4.5` | Recommending templates |
@@ -81,7 +83,7 @@ Keep every secret stable once set: changing one invalidates what it already sign
 | `FOREMAN_HUB_TOKEN_SECRET` | Generated | empty | Signs the token the Chief of Staff calls the app with. |
 | `FOREMAN_HUB_TOKEN_REQUIRED` | Optional | `1` in `.env.example` | With `FOREMAN_HUB_TOKEN_SECRET` set, the app refuses a Chief of Staff call without a valid token. `0` lets such a call through and logs it. Leave it at `1`. |
 | `BOARD_IMAGE_SECRET` | Generated | empty | Signs the board images the app captures for sharing and for emails. |
-| `MOBILE_OAUTH_TICKET_SECRET` | Generated | empty | Signs the short-lived context of every OAuth sign-in to an app (catalog apps, MCP servers, Composio, managed sign-in), from the browser, the desktop app or the mobile app, the Claude and ChatGPT sign-ins started from the mobile app, and the Grok sign-in wherever it is started, the browser included. It also signs the registration of Claude Desktop, claude.ai, the ChatGPT app or any client that connects to the API by OAuth: changing it makes those clients register and sign in again. Without it, those sign-ins fail with "MOBILE_OAUTH_TICKET_SECRET is not configured on this server.", and the OAuth registration of the API answers `503`. |
+| `MOBILE_OAUTH_TICKET_SECRET` | Generated | empty | Signs the short-lived context of every OAuth sign-in to an app (catalog apps, MCP servers, Composio, managed sign-in), from the browser, the desktop app or the mobile app, the Claude and ChatGPT sign-ins started from the mobile app, and the Grok and Google AI sign-ins wherever they are started, the browser included. It also signs the registration of Claude Desktop, claude.ai, the ChatGPT app or any client that connects to the API by OAuth: changing it makes those clients register and sign in again. Without it, those sign-ins fail with "MOBILE_OAUTH_TICKET_SECRET is not configured on this server.", and the OAuth registration of the API answers `503`. |
 | `UNSUBSCRIBE_SECRET` | Generated | empty | Signs the unsubscribe link of notification emails. See [Email](#email). |
 | `TWO_STEP_SEAL_KEY` | Generated | empty | Seals the secret Rerun finishes a sign-in with after a backup code, a passkey or the desktop app's hand-off, on accounts with [two-step verification](/account-security). One key or several, comma separated: the first seals, every one opens. See [Sign-in](#sign-in). |
 | `WEBHOOK_SEAL_KEY` | Generated | empty | Seals the signing secret of every [outgoing webhook](/api/outgoing-webhooks). One key or several, comma separated: the first seals, every one opens. Without it, `SUPABASE_SECRET_KEY` seals them. |
@@ -98,7 +100,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 A self-hosted Rerun sends its own emails through your [Resend](https://resend.com) account. Without `RESEND_API_KEY`, nothing is sent: an invitation gives you its link to send yourself, and a published page cannot be shared by invitation.
 
-With it, the app emails invitations to a workspace and the access codes of pages shared by invitation. It also emails each person who turned **Email** on when a coworker needs them or breaks while they are away, and the admins when an AI account is signed out or a key is refused. Those emails open on the usual banner: the picture of your board in them needs Rerun Cloud's capture service.
+With it, the app emails invitations to a workspace and the access codes of pages shared by invitation. It also emails each person who turned **Email** on when a coworker needs them while they are away, and the admins when an AI account is signed out or a key is refused. Those emails open on the usual banner: the picture of your board in them needs Rerun Cloud's capture service.
 
 | Variable | Required | Default | What it does |
 | --- | --- | --- | --- |
@@ -110,6 +112,21 @@ With it, the app emails invitations to a workspace and the access codes of pages
 | `SEND_EMAIL_HOOK_SECRET` | Optional | empty | The secret of a Supabase **Send Email Hook** pointed at `NEXT_PUBLIC_APP_URL/api/webhooks/supabase-auth-email`. With both, sign-in codes go out through Resend, in the account's language, instead of through Supabase's mailer. |
 
 Sign-in codes go out through Supabase unless you set up that hook. See [Set up Supabase](/self-host/install#2-set-up-supabase).
+
+### Coworker email addresses
+
+Each coworker can have an [email address of its own](/agents/email) on a domain you give it. Without `COWORKER_EMAIL_DOMAIN`, coworkers have none: no address shows on their card, nothing is received and nothing is sent.
+
+1. In Resend, add the domain (a domain or a subdomain used for nothing else, like `team.example.com`), verify it for sending (SPF and DKIM records) and turn **Receiving** on (its MX record). Add a DMARC record too.
+2. Add a webhook in Resend for the `email.received` event, pointed at `NEXT_PUBLIC_APP_URL/api/webhooks/email`, and copy its signing secret.
+3. Set the variables below and restart the app.
+
+| Variable | Required | Default | What it does |
+| --- | --- | --- | --- |
+| `COWORKER_EMAIL_DOMAIN` | Optional | empty | Turns coworker addresses on, on this domain. Needs `RESEND_API_KEY`. |
+| `RESEND_WEBHOOK_SECRET` | With addresses | empty | The signing secret of the `email.received` webhook. Mail is refused without it. |
+
+A held mail from a stranger needs an engine that can hold it: an older engine leaves such mail unread until it updates.
 
 ## Browser notifications
 
@@ -166,14 +183,16 @@ Each one switches a feature on. Empty means the feature is off, and the rest of 
 | `KEIROLABS_API_KEY` | empty | Web search for the coworkers, through [Keirolabs](https://keirolabs.cloud), when `BRAVE_SEARCH_API_KEY` is empty and Firecrawl has no key, is out of credits or is over its rate limit. One of the three keys is enough. |
 | `RERUN_FIRECRAWL_BASE_URL` | `https://api.firecrawl.dev` | Another Firecrawl address, for a Firecrawl you host. |
 | `APIFY_TOKEN` | empty | LinkedIn and Google Maps research during onboarding, through [Apify](https://apify.com). |
+| `ELEVENLABS_API_KEY` | empty | The voice a coworker answers with when someone [calls it from the mobile app](/iphone-app#call-a-coworker), through [ElevenLabs](https://elevenlabs.io). Without it, the phone reads the answers with its own voice. |
 | `APIFY_LINKEDIN_ACTOR` | `apimaestro/linkedin-profile-detail` | The Apify actor that reads a LinkedIn profile. |
 | `APIFY_LINKEDIN_COMPANY_ACTOR` | `harvestapi/linkedin-company` | The Apify actor that reads a LinkedIn company page. |
 | `APIFY_GOOGLE_PLACES_ACTOR` | `compass/crawler-google-places` | The Apify actor that reads a Google Maps listing. |
-| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | empty | Product analytics with [PostHog](https://posthog.com). Off when empty, and the cookie banner only shows when it is set. Baked in by the build. |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | empty | Product analytics with [PostHog](https://posthog.com), and the errors the server hits (the pattern of the route, its method, the error and its stack, the workspace id; never the path asked for, a request body nor a refusal such as a signed-out session). Off when empty, and the cookie banner only shows when it is set. The browser sends nothing from `localhost` nor from a page your coworkers publish. Baked in by the build. |
+| `RERUN_PROXY_COMPRESSES` | empty | `true` when a reverse proxy in front of the app compresses its responses (Traefik's `compress` middleware, Caddy's `encode`): the app then sends them as they are and leaves the work to the proxy. Leave it empty otherwise, or pages go out uncompressed. |
 
 ## OAuth apps of your own
 
-A few services in the catalog sign in through an OAuth app registered by the install itself. Without its id and secret, that sign-in does not work: GitHub and Asana still connect with a personal access token, Facebook and Typeform do not connect, WordPress.com does not connect from an install on a rented server, whose address it refuses, and Dropbox does not connect, since it registers on its own only the clients of its partners. See [Services and apps](/self-host/services#oauth-apps-of-your-own).
+A few services in the catalog sign in through an OAuth app registered by the install itself. Without its id and secret, that sign-in does not work: GitHub and Asana still connect with a personal access token, Facebook and Typeform do not connect, WordPress.com does not connect from an install on a rented server, whose address it refuses, Dropbox does not connect, since it registers on its own only the clients of its partners, and Nifty, which registers no client on its own either, still connects with a personal access token. Nifty's client is public: its id is the only variable, with no secret. See [Services and apps](/self-host/services#oauth-apps-of-your-own).
 
 | Variables | Service | Redirect URL to register |
 | --- | --- | --- |
@@ -182,6 +201,7 @@ A few services in the catalog sign in through an OAuth app registered by the ins
 | `RERUN_WORDPRESS_MCP_CLIENT_ID`, `RERUN_WORDPRESS_MCP_CLIENT_SECRET` | WordPress.com, **Connect WordPress.com** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` |
 | `RERUN_DROPBOX_MCP_CLIENT_ID`, `RERUN_DROPBOX_MCP_CLIENT_SECRET` | Dropbox, **Connect Dropbox** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` |
 | `RERUN_XERO_MCP_CLIENT_ID`, `RERUN_XERO_MCP_CLIENT_SECRET` | Xero, **Connect Xero** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` |
+| `RERUN_NIFTY_MCP_CLIENT_ID` | Nifty, **Sign in with Nifty** | `NEXT_PUBLIC_APP_URL/api/mcp/oauth/callback` |
 | `RERUN_FACEBOOK_CLIENT_ID`, `RERUN_FACEBOOK_CLIENT_SECRET` | Facebook, **Connect with Facebook** | `NEXT_PUBLIC_APP_URL/api/oauth/managed/facebook/callback` |
 | `RERUN_TYPEFORM_CLIENT_ID`, `RERUN_TYPEFORM_CLIENT_SECRET` | Typeform, **Connect with Typeform** | `NEXT_PUBLIC_APP_URL/api/oauth/managed/typeform/callback` |
 
@@ -192,7 +212,7 @@ Coworkers can publish a file or a folder and share its link.
 | Variable | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `RERUN_HUB_BASE_URL` | Recommended | `http://localhost:3050` | The address the share links of published files start with (`<address>/p/<slug>`). docker compose does not set it for the app, so set it to your `NEXT_PUBLIC_APP_URL`, or the links point at port 3050. |
-| `PUBLISH_HOST` | Optional | empty | A domain under which each published link gets its own host, `<slug>.<PUBLISH_HOST>`, served by the app over `https`. It needs a wildcard DNS record and a wildcard certificate pointing at the app. It lets published sites (folders with an `index.html`) open, and pages shared with a password or by invitation. Without it, a public file opens through a short-lived Storage link, any other only for a signed-in member of its workspace, and a published site does not open. Storage serves an HTML file as plain text, so without it a published page shows its source code instead of the page. |
+| `PUBLISH_HOST` | Optional | empty | A domain under which each published link gets its own host, `<slug>.<PUBLISH_HOST>`, served by the app over `https`. It needs a wildcard DNS record and a wildcard certificate pointing at the app. It lets published sites (folders with an `index.html`) open, and pages shared with a password or by invitation. Without it, a public file opens through a short-lived Storage link, any other only for a signed-in member of its workspace, and a published site does not open. Storage serves an HTML file as plain text, so without it a published page shows its source code instead of the page, and the chat shows a page a coworker publishes as a card rather than live. |
 | `PUBLISHED_ACCESS_SECRET` | With `PUBLISH_HOST` | empty | Signs the access a visitor gets to a page behind a password, an invitation or workspace membership. |
 
 ## Desktop and mobile apps
@@ -200,12 +220,14 @@ Coworkers can publish a file or a folder and share its link.
 | Variable | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `DESKTOP_MIN_SHELL_VERSION` | Optional | empty | The oldest [desktop app](/self-host/desktop) version (`x.y.z`) this install still serves. Older apps update before they load anything. Empty: every version works. |
-| `MOBILE_IOS_MIN_BUILD` | Optional | empty | The oldest build of the iPhone app that may still talk to this install. An older one is sent to the App Store to update. Empty: every build is let through. |
+| `MOBILE_IOS_MIN_BUILD` | Optional | empty | The oldest build of the iPhone app that may still talk to this install. An older one is sent to update where it was installed, the App Store or TestFlight. Empty: every build is let through. |
 | `MOBILE_ANDROID_MIN_BUILD` | Optional | empty | The same for the Android build of the app. |
 | `MOBILE_IOS_CUSTOM_BUILD` | Optional | empty | The first iPhone app build that knows **Custom endpoint** connections. Older builds, and every build while it is empty, do not list those connections. With the App Store app, set it to the first build that adds custom endpoints once it is out; an older build shows them under the wrong mark and cannot add one. |
 | `MOBILE_IOS_OPENCODE_BUILD` | Optional | empty | The first iPhone app build that knows OpenCode connections, `30` for the App Store app. Older builds, and every build while it is empty, do not list them. |
 | `MOBILE_IOS_GROK_BUILD` | Optional | empty | The same for Grok connections. |
 | `MOBILE_ANDROID_GROK_BUILD` | Optional | empty | The first Android app build that knows Grok connections. Older builds, and every build while it is empty, do not list them. |
+| `MOBILE_IOS_ANTIGRAVITY_BUILD` | Optional | empty | The same for Gemini connections signed in with a Google AI plan. |
+| `MOBILE_ANDROID_ANTIGRAVITY_BUILD` | Optional | empty | The first Android app build that knows Gemini connections signed in with a Google AI plan. Older builds, and every build while it is empty, do not list them. |
 | `MOBILE_IOS_FOREMAN_RUNS_BUILD` | Optional | empty | The first iPhone app build that marks a conversation with the Chief of Staff read as it shows it. Older builds, and every build while it is empty, are not sent the runs it finished in their notifications. |
 | `MOBILE_ANDROID_FOREMAN_RUNS_BUILD` | Optional | empty | The same for the Android build of the app. |
 | `MOBILE_IOS_FREE_COLOR_BUILD` | Optional | empty | The first iPhone app build that draws a coworker in the color it was given, any `#rrggbb`. Older builds, and every build while it is empty, get the closest of the 8 colors coworkers are born with. |
@@ -214,6 +236,10 @@ Coworkers can publish a file or a folder and share its link.
 | `MOBILE_ANDROID_QUOTE_BUILD` | Optional | empty | The same for the Android build of the app. |
 | `MOBILE_IOS_SERVICE_COMPUTER_BUILD` | Optional | empty | The first iPhone app build that reads an app the user left to the coworker's computer on an app card. Older builds, and every build while it is empty, show that app as skipped. |
 | `MOBILE_ANDROID_SERVICE_COMPUTER_BUILD` | Optional | empty | The same for the Android build of the app. |
+| `MOBILE_IOS_FORKED_FROM_BUILD` | Optional | empty | The first iPhone app build that opens a [forked thread](/concepts#edit-delete-and-copy-a-message) on **Forked from** and a way back. Older builds, and every build while it is empty, get that line as plain text. |
+| `MOBILE_ANDROID_FORKED_FROM_BUILD` | Optional | empty | The same for the Android build of the app. |
+| `MOBILE_IOS_CALL_END_BUILD` | Optional | empty | The first iPhone app build that opens a coworker [woken by a task another coworker failed or finished](/concepts#run) on a divider naming that coworker, the report a tap away. Older builds, and every build while it is empty, get the name, the outcome and the report as plain text. |
+| `MOBILE_ANDROID_CALL_END_BUILD` | Optional | empty | The same for the Android build of the app. |
 | `MOBILE_IOS_STICKER_BUILD` | Optional | empty | The first iPhone app build that draws a coworker's sticker. Older builds, and every build while it is empty, are not sent it and draw the character without one. |
 | `MOBILE_ANDROID_STICKER_BUILD` | Optional | empty | The same for the Android build of the app. |
 | `MOBILE_IOS_DEEP_EFFORT_BUILD` | Optional | empty | The first iPhone app build that knows the [reasoning efforts](/agents/configure#reasoning-effort) past High (Extra high, Max, Ultra). Older builds, and every build while it is empty, show a coworker set to one of them as High. |
@@ -254,10 +280,12 @@ An engine started by hand, on a [server](/self-host/servers), reads these. The i
 | `RERUN_PORT` | `3000` | The port the engine listens on. |
 | `RERUN_DESKTOP` | on | `off` turns off the desktop screen and the computer tools. |
 | `RERUN_REMOTE_COMPUTERS` | on | `off` refuses the [computers](/computers) people link from the desktop app. |
+| `RERUN_IDLE_COMPACTION_DELAY_SEC` | 3.5 or 53 minutes | How long a long conversation stays quiet before it is summarized while the model provider still holds it in its cache, so the next message does not pay to read it again in full. |
 | `RERUN_FOREMAN_CHECKINS` | on | `off` stops the [check-ins](/chief-of-staff#check-ins) of the Chief of Staff on this server, whatever its own setting says. |
 | `RERUN_CODEX_PATH` | `/usr/local/bin/codex` in the image | The Codex command-line tool that runs coworkers on a ChatGPT plan. |
+| `RERUN_AGY_PATH` | downloaded on the first Google sign-in | The Antigravity command-line tool that runs coworkers on a Google AI plan. Set it to use another binary instead of downloading one. |
 | `RERUN_LOG_LEVEL` | `info` | How much the engine logs. |
 
 ## Read only by Rerun Cloud features
 
-The code also reads variables for what the open source build never switches on: billing and plans (`STRIPE_*`), paid apps (`LINKUP_*`, `APP_ATTACHMENT_URL_SECRET`), paid data (`TREG_API_TOKEN`, `PAID_DATA_PRICE_MULTIPLIER`), the phone and WhatsApp (`BIRD_*`, `WHATSAPP_REDIRECT_TO`), the Rerun Experts program (`EXPERTS_*`, `RESEND_EXPERTS_FROM`, `APIFY_X_*`), marketing and lifecycle emails (`RESEND_MARKETING_FROM`, `RESEND_NEWSLETTER_FROM`, `LIFECYCLE_EMAILS_START_AT`), [organizations](/organizations), their addresses and their sending domains (`ORGANIZATION_*`, `RESEND_DOMAINS_API_KEY`), and the tools of the Rerun team. Leave them empty.
+The code also reads variables for what the open source build never switches on: billing and plans (`STRIPE_*`), paid apps (`LINKUP_*`, `APP_ATTACHMENT_URL_SECRET`), the margin on the Rerun credit (`RERUN_CREDIT_PRICE_MULTIPLIER`), paid data (`TREG_API_TOKEN`, `PAID_DATA_PRICE_MULTIPLIER`), the phone and WhatsApp (`BIRD_*`, `WHATSAPP_REDIRECT_TO`), the Rerun Experts program (`EXPERTS_*`, `APIFY_X_*`), marketing and lifecycle emails (`RESEND_MARKETING_FROM`, `RESEND_NEWSLETTER_FROM`, `LIFECYCLE_EMAILS_START_AT`), [organizations](/organizations), their addresses, their sending domains, the domain of their published pages and their Composio project (`ORGANIZATION_*`, `RESEND_DOMAINS_API_KEY`, `WHITE_LABEL_PUBLISH_HOST`, `COMPOSIO_WHITE_LABEL_API_KEY`), and the tools of the Rerun team. Leave them empty.

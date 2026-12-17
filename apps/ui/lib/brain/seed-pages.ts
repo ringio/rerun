@@ -1,16 +1,17 @@
-import type { BrainPageType, BrainSeedPage } from '@rerun/contracts'
+import { type BrainPageType, type BrainSeedPage, slugify } from '@rerun/contracts'
 
 import type { CatalogFindings, CatalogProduct } from '@/lib/company/explore/catalog-collector'
 import type { BusinessCard } from '@/lib/company/explore/synthesize'
 import { describeNeed } from '@/lib/foreman/needs'
 import { foremanUseCases, type ForemanProfile } from '@/lib/foreman/phase'
-import { slugify } from '@/lib/slugify'
 
 export type SeedPagesInput = {
     card: BusinessCard
     brief: string
     foreman?: ForemanProfile | null
     catalog?: CatalogFindings | null
+    // The tools they ticked at sign-up, by name: their own word, beside what the research found.
+    tools?: string[]
 }
 
 const SLUG_MAX = 64
@@ -242,7 +243,7 @@ export function seedPagesOutline(pages: BrainSeedPage[]): { topics: string[]; pr
 // The identity card the company brain starts from: one page per facet of the business card, the
 // matching part of the sourced brief appended where it says more, and one page per product and
 // competitor so agents can link to them.
-export function buildSeedPages({ card, brief, foreman, catalog }: SeedPagesInput): BrainSeedPage[] {
+export function buildSeedPages({ card, brief, foreman, catalog, tools = [] }: SeedPagesInput): BrainSeedPage[] {
     const sections = briefSections(brief)
     const companyName = clean(card.company.name)
     const taken = new Set<string>(CARD_SLUGS)
@@ -349,7 +350,7 @@ export function buildSeedPages({ card, brief, foreman, catalog }: SeedPagesInput
         slug: 'stack',
         title: 'Stack',
         type: 'stack',
-        sections: [section('Software in use', bullets(cleanList(card.stack))), toolsNotes.section],
+        sections: [section('Software in use', bullets(cleanList([...tools, ...(card.stack ?? [])]))), toolsNotes.section],
         sources: toolsNotes.sources,
     }
 

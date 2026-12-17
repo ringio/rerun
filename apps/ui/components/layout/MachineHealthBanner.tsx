@@ -5,6 +5,7 @@ import { formatNumber } from '@rerun/i18n/format'
 import { useLocale, useTranslations } from 'next-intl'
 
 import { MachineDiskAlertView, useMachineDiskAlert } from '@/components/layout/MachineDiskBanner'
+import { MachineSaturationRecap } from '@/components/layout/MachineSaturationRecap'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { isStoragePackOffered } from '@/ee/lib/billing/plans'
@@ -16,10 +17,11 @@ import { useMachineHealthStore } from '@/stores/machine-health.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 
 export function MachineHealthBanner() {
-    const { resources, saturated } = useMachineHealthStore()
+    const resources = useMachineHealthStore(s => s.resources)
+    const saturated = useMachineHealthStore(s => s.saturated)
     const disk = useMachineDiskAlert()
     const kind = pickMachineAlert(resources, saturated, disk)
-    if (!kind) return null
+    if (!kind) return <MachineSaturationRecap />
     if (kind === 'disk') return disk ? <MachineDiskAlertView alert={disk} cleanedMb={resources?.disk.cleanedMb} /> : null
     return <MachineLoadAlert kind={kind} resources={resources} />
 }
@@ -29,7 +31,7 @@ function MachineLoadAlert({ kind, resources }: { kind: Exclude<MachineAlertKind,
     const locale = useLocale()
     const { workspace, role } = useSession()
     const openBilling = useBillingStore(s => s.openBilling)
-    const agents = useBoardStore(s => s.agents)
+
     // A plan that sells no machine (a trial, the restricted lifetime plan, an organization, a
     // self-hosted server) has nothing to offer the admin, nor anything a member could ask them for.
     const sellsMachines = !!workspace && isStoragePackOffered(workspace)
@@ -39,7 +41,7 @@ function MachineLoadAlert({ kind, resources }: { kind: Exclude<MachineAlertKind,
     const warning = kind === 'cpu'
 
     const top = kind === 'memory' ? resources?.top?.[0] : undefined
-    const topName = top ? agents.find(agent => agent.id === top.agentId)?.name : undefined
+    const topName = useBoardStore(s => (top ? s.agents.find(agent => agent.id === top.agentId)?.name : undefined))
     const limitGb = resources ? formatNumber(resources.memory.limitMb / 1024, locale, { maximumFractionDigits: 1 }) : ''
 
     return (

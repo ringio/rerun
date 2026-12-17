@@ -54,9 +54,9 @@ function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail
 export function KpiRow({ totals, previous, format }: { totals: Totals; previous: Totals; format: UsageFormat }) {
     const t = useTranslations('usage.kpi')
     return (
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
             <Kpi label={t('runs')} value={format.count(totals.runs)} detail={<Delta now={totals.runs} before={previous.runs} />} />
-            <Kpi label={t('tokens')} value={t('inOut', { input: format.tokens(totals.input), output: format.tokens(totals.output) })} detail={t('tokensDetail')} />
+            <Kpi label={t('tokens')} value={t('inOut', { input: format.tokens(totals.input), output: format.tokens(totals.output) })} detail={totals.cached > 0 ? t('cachedDetail', { cached: format.tokens(totals.cached) }) : t('tokensDetail')} />
             <Kpi label={t('notPriced')} value={format.count(totals.unpriced)} detail={t('notPricedDetail')} />
             <Kpi label={t('notRecorded')} value={format.count(totals.unattributed)} detail={t('notRecordedDetail')} />
         </div>
@@ -109,7 +109,7 @@ export function CoverageNote({ totals }: { totals: Totals }) {
     )
 }
 
-// A run with no cost: still running, failed before its end, or on a model Rerun cannot price.
+// A run with no cost: still running, ended before it reached the model, or on a model Rerun cannot price.
 function RunCost({ row, className }: { row: UsageRow; className?: string }) {
     if (row.costMicros !== null || isUnpriced(row)) return <CostValue micros={row.costMicros} className={className} />
     return <span className={cn('text-muted-foreground', className)}>-</span>
@@ -127,7 +127,7 @@ function SortHead({ label, sortKey, sort, onSort, end }: { label: string; sortKe
 }
 
 const PAGE = 15
-const GRID = 'grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_4rem_4rem_5rem]'
+const GRID = 'grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_4rem_4rem_4rem_5rem]'
 
 export function RunsTable({ rows, now, labels, format }: { rows: UsageRow[]; now: number; labels: UsageLabels; format: UsageFormat }) {
     const t = useTranslations('usage.runs')
@@ -158,13 +158,14 @@ export function RunsTable({ rows, now, labels, format }: { rows: UsageRow[]; now
                 </InputGroup>
             }
         >
-            <div className="min-w-0 overflow-hidden rounded-xl ring-1 ring-border">
-                <div className={cn('hidden gap-3 border-b bg-muted/40 px-3 py-2 text-[11px] font-medium text-muted-foreground md:grid', GRID)}>
+            <div className="@container min-w-0 overflow-hidden rounded-xl ring-1 ring-border">
+                <div className={cn('hidden gap-3 border-b bg-muted/40 px-3 py-2 text-[11px] font-medium text-muted-foreground @2xl:grid', GRID)}>
                     <SortHead label={t('when')} sortKey="when" sort={sort} onSort={onSort} />
                     <span>{t('coworker')}</span>
                     <span>{t('startedBy')}</span>
                     <span>{t('model')}</span>
                     <SortHead label={t('input')} sortKey="input" sort={sort} onSort={onSort} end />
+                    <SortHead label={t('cached')} sortKey="cached" sort={sort} onSort={onSort} end />
                     <SortHead label={t('output')} sortKey="output" sort={sort} onSort={onSort} end />
                     <SortHead label={t('cost')} sortKey="cost" sort={sort} onSort={onSort} end />
                 </div>
@@ -180,7 +181,7 @@ export function RunsTable({ rows, now, labels, format }: { rows: UsageRow[]; now
                         const model = labels.model(row.modelKey, row.provider)
                         return (
                             <li key={row.id} className={cn('px-3 py-2 text-sm', row.running && 'bg-success/5')}>
-                                <div className={cn('hidden items-center gap-3 md:grid', GRID)}>
+                                <div className={cn('hidden items-center gap-3 @2xl:grid', GRID)}>
                                     <span className="text-xs text-muted-foreground tabular-nums">{when(row)}</span>
                                     <span className="flex min-w-0 items-center gap-2">
                                         {labels.coworkerFace(row.coworkerId, 22)}
@@ -192,20 +193,21 @@ export function RunsTable({ rows, now, labels, format }: { rows: UsageRow[]; now
                                         <span className="truncate">{model.label}</span>
                                     </span>
                                     <span className="text-end text-xs tabular-nums">{format.tokens(row.inputTokens)}</span>
+                                    <span className={cn('text-end text-xs tabular-nums', !row.cachedInputTokens && 'text-muted-foreground')}>{format.tokens(row.cachedInputTokens)}</span>
                                     <span className="text-end text-xs tabular-nums">{format.tokens(row.outputTokens)}</span>
                                     <RunCost row={row} className="justify-self-end text-xs" />
                                 </div>
-                                <div className="flex items-start gap-2.5 md:hidden">
+                                <div className="flex items-start gap-2.5 @2xl:hidden">
                                     {labels.coworkerFace(row.coworkerId, 28)}
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="truncate font-medium">{labels.coworkerName(row.coworkerId)}</span>
                                             <RunCost row={row} className="shrink-0 text-xs" />
                                         </div>
-                                        <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                                             {starterCell}
                                             <span className="shrink-0">·</span>
-                                            <span className="shrink-0 tabular-nums">{t('inOut', { input: format.tokens(row.inputTokens), output: format.tokens(row.outputTokens) })}</span>
+                                            <span className="tabular-nums">{format.tokenSplit(row)}</span>
                                         </div>
                                         <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                                             <span className="flex min-w-0 items-center gap-1.5">

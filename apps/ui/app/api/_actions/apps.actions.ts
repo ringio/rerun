@@ -22,27 +22,27 @@ import {
     setAgentWakeEvents,
     submitAppCheckpoint,
     type AddSlotOutcome,
-    type AgentAppAccount,
-    type AppsOverview,
-    type ConnectOutcome,
 } from '@/app/api/_services/apps.service'
-import { addSenderRoute, getSenderRouting, removeSenderRoute, setSenderRouteAgent, setUnlistedRoute, type SenderRoutingView, type UnlistedRoute } from '@/app/api/_services/sender-routes.service'
+import { addSenderRoute, getSenderRouting, getWhatsappChats, removeSenderRoute, setChatAccess, setSenderRouteAgent, setUnlistedRoute, type SenderRoutingView, type UnlistedRoute } from '@/app/api/_services/sender-routes.service'
+import { MAX_ALLOWED_CHATS, MAX_KEYWORD_LENGTH, MAX_KEYWORDS, MESSAGE_TYPES, type WhatsappChatAccess } from '@/lib/apps/whatsapp/chat-access'
+import type { WhatsappChat } from '@/lib/apps/whatsapp/inbox'
 import { appInfo } from '@/lib/apps/catalog'
 import { isLinkupSlug } from '@/lib/apps/registry'
 import { refreshTokenIn } from '@/lib/apps/slack/token-input'
 import { addCoworkerToSlack, connectSlackWorkspace, getSlackWorkspace, removeCoworkerFromSlack, type AddToSlackOutcome, type SlackWorkspaceView } from '@/app/api/_services/slack-apps.service'
 import type { LinkupLinkCode } from '@/lib/apps/linkup/client'
-import { APP_SLUGS, type AppSlug } from '@/lib/apps/types'
+import { APP_SLUGS, isOrganizationAppSlug, type AgentAppAccount, type AppSlug, type AppsOverview, type ConnectOutcome } from '@/lib/apps/types'
 import { failure, failureOf, type ActionFailure, type ErrorCode } from '@/lib/i18n/action-error'
 
 type Result<T> = { ok: true; value: T } | (ActionFailure & { reason?: AppActionError['reason'] })
 
 // A paid app moves money and logs into somebody's account: hiding the button is not enough, every
-// action checks the app's flag on the server, the way template purchases check theirs.
+// action checks the app's flag on the server.
 async function run<T>(slug: AppSlug, fallback: ErrorCode, body: () => Promise<T>): Promise<Result<T>> {
     try {
         const app = appSlug.parse(slug)
-        await refuseManagedSession()
+        // A client workspace uses the apps its organization gives it accounts of, and never buys one.
+        if (!isOrganizationAppSlug(app)) await refuseManagedSession()
         if (!(await paidAppFlag(app))) throw new AppActionError('not_entitled', 'appNotAvailableYet', { app: appInfo(app).name })
         return { ok: true, value: await body() }
     } catch (err) {
@@ -58,6 +58,14 @@ async function run<T>(slug: AppSlug, fallback: ErrorCode, body: () => Promise<T>
 async function runAsAdmin<T>(slug: AppSlug, fallback: ErrorCode, body: () => Promise<T>): Promise<Result<T>> {
     return run(slug, fallback, async () => {
         await requireAdminContext('adminOnlyPaidApps')
+        return body()
+    })
+}
+
+// A client workspace's accounts are given by its organization, from its console.
+async function runBuyingSlots<T>(slug: AppSlug, fallback: ErrorCode, body: () => Promise<T>): Promise<Result<T>> {
+    return runAsAdmin(slug, fallback, async () => {
+        await refuseManagedSession()
         return body()
     })
 }
@@ -82,17 +90,17 @@ export async function getAppsOverviewAction(slug: AppSlug): Promise<Result<AppsO
 // `requestId` is minted by the button, once per click: a retry of the same click is folded into one
 // charge, a new click is a new slot.
 export async function addAppSlotAction(slug: AppSlug, requestId: string): Promise<Result<AddSlotOutcome>> {
-    return runAsAdmin(slug, 'addSlotFailed', () => addAppSlot(slug, id.parse(requestId)))
+    return runBuyingSlots(slug, 'addSlotFailed', () => addAppSlot(slug, id.parse(requestId)))
 }
 
 export async function removeAppSlotAction(slug: AppSlug): Promise<Result<void>> {
-    return runAsAdmin(slug, 'removeSlotFailed', () => removeAppSlot(slug))
+    return runBuyingSlots(slug, 'removeSlotFailed', () => removeAppSlot(slug))
 }
 
 const checkoutSessionId = z.string().regex(/^cs_[A-Za-z0-9_]+$/)
 
 export async function settleSlotsCheckoutAction(slug: AppSlug, sessionId: string): Promise<Result<void>> {
-    return runAsAdmin(slug, 'addSlotFailed', () => settleSlotsCheckout(checkoutSessionId.parse(sessionId)))
+    return runBuyingSlots(slug, 'addSlotFailed', () => settleSlotsCheckout(checkoutSessionId.parse(sessionId)))
 }
 
 // The password goes to Linkup and nowhere else: it is neither stored nor logged here.
@@ -209,4 +217,21 @@ export async function removeSenderRouteAction(routeId: string): Promise<Result<S
 
 export async function setUnlistedRouteAction(connectionId: string, unlisted: UnlistedRoute): Promise<Result<SenderRoutingView>> {
     return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => setUnlistedRoute(id.parse(connectionId), unlistedRouteSchema.parse(unlisted)))
+}
+
+// What a coworker reads on a WhatsApp number and whether it may reply: a setting of the number too.
+const chatAccessSchema = z.object({
+    chats: z.array(z.string().trim().min(1).max(120)).max(MAX_ALLOWED_CHATS).nullable(),
+    hidden: z.array(z.string().trim().min(1).max(120)).max(MAX_ALLOWED_CHATS),
+    keywords: z.array(z.string().max(MAX_KEYWORD_LENGTH)).max(MAX_KEYWORDS * 2),
+    types: z.array(z.enum(MESSAGE_TYPES)),
+    readOnly: z.boolean(),
+})
+
+export async function getWhatsappChatsAction(connectionId: string): Promise<Result<WhatsappChat[]>> {
+    return runAsAdmin('whatsapp', 'loadWhatsappChatsFailed', () => getWhatsappChats(id.parse(connectionId)))
+}
+
+export async function setChatAccessAction(connectionId: string, agentId: string, access: WhatsappChatAccess): Promise<Result<SenderRoutingView>> {
+    return runAsAdmin('whatsapp', 'saveSenderRoutesFailed', () => setChatAccess(id.parse(connectionId), id.parse(agentId), chatAccessSchema.parse(access)))
 }

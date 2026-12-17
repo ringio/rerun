@@ -1,6 +1,4 @@
 {
-    "title": "שימוש",
-    "description": "טוקנים, מודלים והוצאות של כל עמית, בזמן אמת.",
     "live": "חי",
     "truncated": "מוצגות רק ההרצות האחרונות בתקופה הזו. אפשר לבחור תקופה קצרה יותר כדי לראות את כולן.",
     "lessThan": "<{amount}",
@@ -76,6 +74,7 @@
         "tokens": "קלט · פלט",
         "inOut": "{input} · {output}",
         "tokensDetail": "טוקנים שנקראו ונכתבו",
+        "cachedDetail": "{cached} במטמון",
         "notPriced": "לא מתומחר",
         "notPricedDetail": "מינוי או מודל מותאם",
         "notRecorded": "לא נרשם",
@@ -127,10 +126,12 @@
         "startedBy": "הופעל על ידי",
         "model": "מודל",
         "input": "קלט",
+        "cached": "במטמון",
         "output": "פלט",
         "cost": "עלות",
         "running": "פועלת",
         "inOut": "{input} קלט · {output} פלט",
+        "inCachedOut": "{input} קלט ({cached} במטמון) · {output} פלט",
         "none": "אין הרצה שתואמת למסננים האלה.",
         "more": "להציג עוד {count}"
     },

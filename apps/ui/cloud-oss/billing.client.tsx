@@ -13,11 +13,15 @@ export function PostPaymentDialog(_props: { open: boolean; onOpenChange: (open: 
     return null
 }
 
-export function TemplatePurchaseSuccessDialog(_props: { slug: string; sessionId: string | null; onOpenChange: (open: boolean) => void }) {
+export function UpgradePill() {
     return null
 }
 
-export function UpgradePill() {
+export function TrialMoreTimeBanner() {
+    return null
+}
+
+export function ResumePauseButton(_props: { variant?: 'default' | 'outline'; size?: 'sm'; onResumed?: () => void | Promise<void> }) {
     return null
 }
 

@@ -51,9 +51,11 @@ describe('reading a schedule file', () => {
             provider: null,
             model: null,
             effort: null,
+            smartRoute: null,
             checkIn: false,
             kind: 'instruction',
             script: null,
+            conversationId: null,
             body: 'Do the thing.',
             createdAt: '',
         })
@@ -149,6 +151,21 @@ describe('writeSchedule', () => {
         await updateScheduleAt(id, 'brief', { effort: null })
         expect(await readSchedule(id, 'brief')).toMatchObject({ effort: null })
         expect(await readFile(scheduleFile(id, 'brief'), 'utf8')).not.toContain('effort')
+    })
+
+    it('keeps the route of Smart routing until a pair is picked by hand, and writes none it was not given', async () => {
+        await writeSchedule(id, { name: 'Digest', body: 'Daily summary of new leads', cron: '0 8 * * *', connectionId: 'cnx1', model: 'claude-haiku-5-5', smartRoute: { name: 'Routine digests' } })
+        expect(await readSchedule(id, 'digest')).toMatchObject({ model: 'claude-haiku-5-5', smartRoute: { name: 'Routine digests' } })
+
+        await updateScheduleAt(id, 'digest', { enabled: false })
+        expect((await readSchedule(id, 'digest')).smartRoute).toEqual({ name: 'Routine digests' })
+
+        await updateScheduleAt(id, 'digest', { model: 'claude-opus-5-5', connectionId: 'cnx1' })
+        expect((await readSchedule(id, 'digest')).smartRoute).toBeNull()
+        expect(await readFile(scheduleFile(id, 'digest'), 'utf8')).not.toContain('smartRoute')
+
+        await updateScheduleAt(id, 'digest', { model: null, connectionId: null, smartRoute: { name: null } })
+        expect((await readSchedule(id, 'digest')).smartRoute).toEqual({ name: null })
     })
 
     it('reads a level it does not know as none', async () => {
@@ -336,6 +353,27 @@ describe('a script routine', () => {
         const next = await updateScheduleAt(id, 'sync', { kind: 'instruction', body: 'List the files.' })
         expect(next).toMatchObject({ kind: 'instruction', script: null, body: 'List the files.' })
         expect(await readFile(scheduleFile(id, 'sync'), 'utf8')).not.toContain('kind:')
+    })
+})
+
+describe('a routine that carries on its chat (RER-1186)', () => {
+    it('keeps its conversation across a write, an edit and a read', async () => {
+        await writeSchedule(id, { name: 'Retest', body: 'Run the test again.', runAt: '2026-12-15T10:10:00.000Z', conversationId: 'chat-1' })
+        expect(await readFile(scheduleFile(id, 'retest'), 'utf8')).toContain('conversation: chat-1')
+        await updateScheduleAt(id, 'retest', { body: 'Run both tests again.' })
+        await markFired(id, 'retest', '2026-12-15T10:10:01.000Z')
+        expect(await readSchedule(id, 'retest')).toMatchObject({ conversationId: 'chat-1', body: 'Run both tests again.' })
+    })
+
+    it('leaves the file of every other routine without the key', async () => {
+        await writeSchedule(id, { name: 'Brief', body: 'Write the brief.', cron: '0 8 * * *' })
+        expect(await readFile(scheduleFile(id, 'brief'), 'utf8')).not.toContain('conversation')
+        expect((await readSchedule(id, 'brief')).conversationId).toBeNull()
+    })
+
+    it('drops it on a script, which has no conversation', async () => {
+        await writeSchedule(id, { name: 'Sync', body: 'ls', cron: '0 9 * * *', kind: 'script', conversationId: 'chat-1' })
+        expect((await readSchedule(id, 'sync')).conversationId).toBeNull()
     })
 })
 

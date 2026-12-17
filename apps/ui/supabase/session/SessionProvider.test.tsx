@@ -13,8 +13,12 @@ const mocks = vi.hoisted(() => ({
     rows: {} as Record<string, unknown>,
     urlWorkspace: null as number | null,
     tabWorkspace: null as number | null,
+    subscriptions: {} as Record<string, { onDelete?: (row: { user_id: string; workspace_id: number }) => void; onResync?: () => void }>,
     signOut: vi.fn<(options?: { scope: string }) => Promise<void>>(async () => {}),
     resetCrisp: vi.fn(),
+    experimentArms: {} as Record<string, string>,
+    register: vi.fn(),
+    setPersonProperties: vi.fn(),
 }))
 
 // Every read waits until the test lets it through: what the provider shows before that came from
@@ -39,7 +43,7 @@ vi.mock('@/supabase/client', () => ({
 vi.mock('../supabase-helpers', () => ({
     selectSingle: (_client: unknown, table: string, _columns: unknown, filters: unknown) => heldRead(table, filters),
     selectMaybeSingle: (_client: unknown, table: string, _columns: unknown, filters: unknown) => heldRead(table, filters),
-    selectMany: (_client: unknown, table: string, _columns: unknown, filters: unknown) => heldRead(table, filters, true),
+    selectManyWithJoins: (_client: unknown, table: string, _columns: unknown, _joins: unknown, filters: unknown) => heldRead(table, filters, true),
 }))
 vi.mock('@/lib/workspace/tab-workspace', () => ({
     installWorkspaceHeader: () => {},
@@ -51,23 +55,31 @@ vi.mock('@/lib/workspace/tab-workspace', () => ({
     clearTabWorkspace: () => {
         mocks.tabWorkspace = null
     },
+    rememberHostWorkspace: () => {},
+    forgetHostWorkspace: () => {},
+    readLastHostWorkspace: () => null,
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }) }))
-vi.mock('@/supabase/useRealtimeSubscription', () => ({ useRealtimeSubscription: () => {} }))
+vi.mock('@/supabase/useRealtimeSubscription', () => ({
+    useRealtimeSubscription: (table: string, options: (typeof mocks.subscriptions)[string]) => {
+        mocks.subscriptions[table] = options
+    },
+}))
 vi.mock('@/hooks/usePresenceHeartbeat', () => ({ usePresenceHeartbeat: () => {} }))
+vi.mock('@/hooks/useSessionReplay', () => ({ useSessionReplay: () => {} }))
 vi.mock('@/stores/board.store', () => ({ useBoardStore: { getState: () => ({ reset: () => {} }) } }))
 vi.mock('@/stores/foreman.store', () => ({ useForemanStore: { getState: () => ({ reset: () => {} }) } }))
 vi.mock('@/lib/workspace/workspace-switch', () => ({ enterActiveWorkspace: () => {}, isWorkspaceSwitchInFlight: () => false }))
-vi.mock('posthog-js', () => ({ default: { register: () => {}, unregister: () => {}, reset: () => {}, setPersonProperties: () => {} } }))
-vi.mock('@rerun/analytics/client', () => ({ track: () => {}, readAttribution: () => ({}), getCookie: () => undefined, identifyPerson: () => {}, setSharedCookie: () => {}, deleteSharedCookie: () => {} }))
-vi.mock('@rerun/analytics/experiments', () => ({ experimentProperties: () => ({}), readExperimentCookie: () => ({}), STALE_EXPERIMENT_PROPERTIES: [], writeExperimentVariants: () => {} }))
+vi.mock('posthog-js', () => ({ default: { register: mocks.register, unregister: () => {}, reset: () => {}, resetGroups: () => {}, setPersonProperties: mocks.setPersonProperties } }))
+vi.mock('@rerun/analytics/client', () => ({ track: () => {}, readAttribution: () => ({ first: {}, last: {} }), getCookie: () => undefined, identifyPerson: () => {}, joinWorkspaceGroup: () => {}, setSharedCookie: () => {}, deleteSharedCookie: () => {} }))
+vi.mock('@rerun/analytics/experiments', () => ({ experimentProperties: (arms: Record<string, string>) => Object.fromEntries(Object.entries(arms).map(([key, value]) => [`ab_${key}`, value])), readExperimentCookie: () => mocks.experimentArms, STALE_EXPERIMENT_PROPERTIES: [], writeExperimentVariants: () => {} }))
 vi.mock('@rerun/cloud/billing', () => ({ isSubscriptionEntitled: () => false, TRIAL_CARD_PROPERTY: 'trial', trialArm: () => null }))
 vi.mock('@/lib/crisp', () => ({ resetCrisp: mocks.resetCrisp }))
 vi.mock('@rerun/cloud/phone', () => ({ PHONE_STATUS_COLUMNS: ['user_id'], phoneStatusOf: () => 'verified' }))
 
 const { SessionProvider, useSession } = await import('./SessionProvider')
 
-const USER = { id: 'u1', created_at: '2026-01-01T00:00:00Z', workspace_id: 7, email_notification_prefs: null, account_role: 'user', expert_profile_id: null, signed_up_at: '2026-01-01T00:00:00Z', locale: null }
+const USER = { id: 'u1', created_at: '2026-01-01T00:00:00Z', workspace_id: 7, email_notification_prefs: null, signed_up_at: '2026-01-01T00:00:00Z', locale: null }
 const WORKSPACE = { id: 7, name: 'Acme', onboarded_at: '2026-01-02T00:00:00Z' }
 const INITIAL = { user: USER, workspace: WORKSPACE, role: 'admin', boxScope: 'all' } as never
 
@@ -103,10 +115,13 @@ beforeEach(() => {
     mocks.onAuth = null
     mocks.reads = []
     mocks.pending = []
-    mocks.rows = { users: USER, workspaces: WORKSPACE, workspace_members: { role: 'member', box_scope: 'assigned', workspace_id: 7 } }
+    mocks.rows = { users: USER, workspaces: WORKSPACE, workspace_members: { role: 'member', box_scope: 'assigned', workspace_id: 7, workspace: WORKSPACE } }
     mocks.urlWorkspace = null
     mocks.tabWorkspace = null
     mocks.resetCrisp.mockClear()
+    mocks.experimentArms = {}
+    mocks.register.mockClear()
+    mocks.setPersonProperties.mockClear()
     root = createRoot(document.createElement('div'))
 })
 
@@ -132,14 +147,27 @@ describe('SessionProvider with the session the server read', () => {
         expect(seen.loading).toBe(false)
     })
 
-    it('still reads them again behind it, and keeps what the reads find', async () => {
+    it('trusts them: the user, the workspace and the role are not read again', async () => {
         await mount(INITIAL)
         await authEvent('INITIAL_SESSION', 'u1')
         await releaseReads()
-        expect(readTables()).toEqual(expect.arrayContaining(['users', 'workspaces', 'workspace_members']))
+        expect(readTables()).not.toContain('users')
+        expect(readTables()).not.toContain('workspaces')
+        // The list of the account's workspaces, with their rows, in one read.
+        expect(readTables().filter(table => table === 'workspace_members')).toHaveLength(1)
+        expect(seen.workspaces.map(workspace => workspace.id)).toEqual([7])
+        expect(seen.role).toBe('admin')
+        expect(seen.loading).toBe(false)
+    })
+
+    it('reads the role again when the membership channel catches up after a drop', async () => {
+        await mount(INITIAL)
+        await authEvent('INITIAL_SESSION', 'u1')
+        await releaseReads()
+        await act(async () => mocks.subscriptions.workspace_members.onResync?.())
+        await releaseReads()
         expect(seen.role).toBe('member')
         expect(seen.boxScope).toBe('assigned')
-        expect(seen.loading).toBe(false)
     })
 
     it('ignores it in a tab pinned to another workspace', async () => {
@@ -205,6 +233,28 @@ describe('SessionProvider signing out', () => {
     })
 })
 
+// Realtime sends the DELETE of every workspace's memberships to every tab (RER-796).
+describe('SessionProvider and a membership that goes', () => {
+    async function signedIn() {
+        await mount(INITIAL)
+        await authEvent('INITIAL_SESSION', 'u1')
+        await releaseReads()
+        mocks.reads = []
+    }
+
+    it('reads nothing when it is the membership of someone else', async () => {
+        await signedIn()
+        await act(async () => mocks.subscriptions.workspace_members.onDelete?.({ user_id: 'someone-else', workspace_id: 42 }))
+        expect(mocks.reads).toEqual([])
+    })
+
+    it('reads its workspaces again when it is its own', async () => {
+        await signedIn()
+        await act(async () => mocks.subscriptions.workspace_members.onDelete?.({ user_id: 'u1', workspace_id: 7 }))
+        expect(readTables()).toContain('workspace_members')
+    })
+})
+
 // The support chat stays loaded in the tab: whoever signs in next on this browser must not read the
 // conversation of the account that left.
 describe('SessionProvider and the support chat', () => {
@@ -229,5 +279,21 @@ describe('SessionProvider and the support chat', () => {
         await authEvent('TOKEN_REFRESHED', 'u1')
         await authEvent('SIGNED_IN', 'u1')
         expect(mocks.resetCrisp).not.toHaveBeenCalled()
+    })
+})
+
+describe('SessionProvider and the landing test', () => {
+    it('tags the events and the person with the arm the landing drew, so a trial started on the server is split by it', async () => {
+        mocks.experimentArms = { hero_scene1: 'board' }
+        await mount(INITIAL)
+        await authEvent('INITIAL_SESSION', 'u1')
+        expect(mocks.register).toHaveBeenCalledWith({ ab_hero_scene1: 'board' })
+        expect(mocks.setPersonProperties).toHaveBeenCalledWith(undefined, { ab_hero_scene1: 'board' })
+    })
+
+    it('sets nothing for a visitor the landing never enrolled', async () => {
+        await mount(INITIAL)
+        await authEvent('INITIAL_SESSION', 'u1')
+        expect(mocks.setPersonProperties).not.toHaveBeenCalled()
     })
 })

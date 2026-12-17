@@ -9,13 +9,13 @@
         "brand": "品牌",
         "domains": "域名",
         "api": "API",
-        "back": "返回应用",
         "reserve": "{amount} <hint>储备积分</hint>",
-        "account": "您的账号",
         "switch": "{name}，切换工作区",
         "alerts": "{count, plural, other {# 项需要您处理}}",
         "billing": "账单",
-        "offer": "白标"
+        "offer": "白标",
+        "templates": "模板",
+        "apps": "应用"
     },
     "suspended": {
         "title": "此组织已被暂停",
@@ -45,6 +45,7 @@
         "count": "{count} / {max}",
         "new": "新建工作区",
         "limitReached": "{max, plural, other {您的组织最多可有 # 个工作区}}",
+        "limitReachedTrial": "{max, plural, other {免费试用最多包含 # 个工作区}}。请在“账单”中立即付款，以开通其余工作区。",
         "search": "搜索工作区",
         "noMatch": "没有符合“{query}”的工作区",
         "showMore": "显示更多",
@@ -83,7 +84,12 @@
             "description": "现在添加一个：今天按比例收费，所有工作区都按新总数的价格计费。",
             "add": "添加一个工作区，每月多付 {amount}"
         },
-        "noCreditHint": "无：他们的同事使用自己的 Claude 或 ChatGPT 运行。"
+        "noCreditHint": "无：他们的同事使用自己的 Claude 或 ChatGPT 运行。",
+        "templates": "模板",
+        "templatesHint": "工作区设置完成后安装。每个模板都是一份副本。",
+        "region": "区域",
+        "regionFull": "此处暂无空闲机器",
+        "regionsFull": "所有区域暂无空闲机器"
     },
     "detail": {
         "open": "打开",
@@ -100,7 +106,8 @@
         "noCredit": "还没有积分",
         "unspent": "尚未消费",
         "daysLeft": "{days, plural, =0 {剩余不到一天} other {约剩 # 天}}",
-        "ownAi": "未分配积分：他们的同事使用自己的 AI 运行。"
+        "ownAi": "未分配积分：他们的同事使用自己的 AI 运行。",
+        "installTemplate": "安装模板"
     },
     "people": {
         "you": "您",
@@ -166,7 +173,36 @@
             "confirm": "重启"
         },
         "restarting": "机器正在重启",
-        "summary": "{state}，磁盘 {percent}%"
+        "summary": "{state}，磁盘 {percent}%",
+        "size": {
+            "title": "机器规格",
+            "description": "{name} 的运行配置：内存、处理器和磁盘。",
+            "rows": {
+                "organization": "您的组织支付",
+                "machine": "机器"
+            },
+            "cost": {
+                "more": "从今天起每月多付 {amount}",
+                "less": "从下一期账单起每月少付 {amount}"
+            },
+            "grows": "重启一次，用时不到一分钟",
+            "shrinks": "迁移到新机器，离线几分钟",
+            "keeps": "文件、同事和聊天都会保留。",
+            "move": "改为{size}",
+            "tooFull": "已占用 {used} GB，超出 {disk} GB。",
+            "resizing": "正在调整规格，几分钟后就绪",
+            "changeSize": "更改规格"
+        },
+        "perf": {
+            "title": "机器",
+            "now": "当前",
+            "day": "过去 24 小时",
+            "overloaded": "过去 24 小时内过载 {duration}{count, plural, =0 {} other { · # 个任务失败}}",
+            "calm": "过去 24 小时内无过载",
+            "notRunning": "机器运行后显示数据",
+            "ago": "24 小时前",
+            "nowTick": "现在"
+        }
     },
     "danger": {
         "archive": "归档",
@@ -322,6 +358,33 @@
             "dark": "深色",
             "handle": "移动浅色与深色主题之间的分隔线",
             "handleValue": "浅色 {light}%,深色 {dark}%"
+        },
+        "images": {
+            "title": "同事图片",
+            "hint": "您的客户会为每位同事从中选择一张。方形图片效果最佳：我们会自动裁剪并调整大小。",
+            "add": "添加图片",
+            "drop": "拖放图片即可添加",
+            "emptyTitle": "还没有图片",
+            "emptyHint": "将 PNG、JPEG 或 WebP 文件拖到此处，或点击选择。",
+            "name": "图片名称",
+            "namePlaceholder": "名称",
+            "remove": "移除 {name}",
+            "chiefOfStaff": "Chief of Staff",
+            "chiefOfStaffName": "Chief of Staff",
+            "chiefOfStaffHint": "显示在您为其配备的工作区中。",
+            "chiefOfStaffInitials": "没有图片时，显示其首字母。",
+            "upload": "上传",
+            "replace": "替换",
+            "useInitials": "使用首字母",
+            "problems": {
+                "type": "{name} 不是 PNG、JPEG 或 WebP 图片。",
+                "tooLarge": "{name} 超过 {max} MB。"
+            }
+        },
+        "themeLink": {
+            "title": "主题",
+            "description": "应用的每种颜色、字体和圆角，浅色与深色都能调。",
+            "open": "编辑主题"
         }
     },
     "domains": {
@@ -341,6 +404,8 @@
         },
         "checkedAt": "上次检查：{time}",
         "check": "立即检查",
+        "copyPrompt": "复制提示词",
+        "prompt": "请在管理 {domain} DNS 的地方添加以下 DNS 记录。每条记录都按原样创建，TTL 设为 Auto。在 Cloudflare 上，每条记录都设为 DNS only，不要设为 Proxied。不以该区域结尾的名称是相对于该区域的。\n\n{records}\n\n然后检查每个名称是否返回对应的值（dig +short TYPE NAME），全部返回后告诉我。",
         "remove": "移除",
         "removeConfirm": {
             "title": "移除 {hostname}？",
@@ -373,6 +438,22 @@
             "seen": "我们检测到它指向这里",
             "https": "可通过 HTTPS 打开"
         },
+        "pages": {
+            "title": "已发布的页面",
+            "add": "使用您的域名",
+            "address": "your-page.{hostname}",
+            "shared": "共享域名",
+            "own": "您的域名",
+            "removeDescription": "页面将回到共享域名，其在您域名下的链接将失效。",
+            "dialog": {
+                "title": "在您的域名下发布页面",
+                "description": "您的客户发布的每个页面，都会在此域名下获得自己的地址。",
+                "domain": "域名",
+                "invalid": "请输入以 pages. 开头的域名，例如 pages.acme.com",
+                "apex": "请使用子域名，例如 pages.{hostname}",
+                "submit": "添加域名"
+            }
+        },
         "email": {
             "title": "邮件",
             "add": "使用您的域名",
@@ -394,6 +475,30 @@
                 "domain": "域名",
                 "invalid": "请输入域名，例如 mail.acme.com",
                 "apex": "请使用子域名，例如 mail.{hostname}",
+                "submit": "添加域名"
+            }
+        },
+        "coworkerEmail": {
+            "title": "同事地址",
+            "add": "使用您的域名",
+            "shared": "共享域名",
+            "own": "您的域名",
+            "unavailable": "此处不支持自有域名。",
+            "moving": "正在迁移到 {domain}",
+            "steps": {
+                "verified": "您的同事的地址以 @{domain} 结尾"
+            },
+            "removeDescription": "您的同事将回到共享域名。",
+            "problems": {
+                "records": "记录尚未生效或不正确。请检查后重试。",
+                "removed": "此域名已不再设置。请移除后重新添加。"
+            },
+            "dialog": {
+                "title": "您域名上的同事地址",
+                "description": "您的同事通过它收发邮件。",
+                "domain": "域名",
+                "invalid": "请输入域名，例如 agents.acme.com",
+                "apex": "请使用子域名，例如 agents.{hostname}",
                 "submit": "添加域名"
             }
         }
@@ -512,6 +617,16 @@
             "team": "邀请您的团队"
         }
     },
+    "agentSetup": {
+        "title": "让你的智能体来设置",
+        "description": "Claude, ChatGPT, Cursor",
+        "copy": "复制提示词",
+        "copied": "已复制",
+        "copyFailed": "复制失败",
+        "show": "显示提示词",
+        "hide": "隐藏提示词",
+        "prompt": "通过组织 API 设置我的白标组织 {name}。\n\n先连接。如果你无法自行连接，请告诉我该用下面哪种方式：\n- 在 Claude、ChatGPT 或 Cursor 中：用 URL {mcpUrl} 添加自定义连接器，并在提示时登录。\n- 在 Claude Code 中：{command}\n- 在 Codex 中：{codex}\n- 其他地方：MCP 服务器 {mcpUrl} 或 REST API {restUrl}，带上请求头 Authorization: Bearer {key}。参考：{docs}\n\n然后向我要我代理机构的网站，阅读它，只问我网站上没有的信息，并设置：\n1. 品牌：名称、标志、颜色和主题、支持邮箱、条款、隐私、文档和账单链接。\n2. 应用、页面和邮件的域名。把需要添加的每条 DNS 记录都给我。\n3. 团队：邀请我点名的人。\n4. 第一个客户工作区，以及适合它的模板。\n\n最后告诉我你设置了什么。"
+    },
     "setup": {
         "title": "上线",
         "progress": "{done} / {total}",
@@ -531,7 +646,10 @@
     "preview": {
         "titles": {
             "app": "应用预览",
-            "auth": "登录页面预览"
+            "auth": "登录页面预览",
+            "components": "应用组件预览",
+            "dialog": "对话框预览",
+            "phone": "移动应用预览"
         },
         "admin": "管理员",
         "search": "搜索",
@@ -557,7 +675,60 @@
             "echo": "同步 CRM",
             "vega": "本周有四位新的潜在客户。"
         },
-        "signIn": "登录 {name}"
+        "signIn": "登录 {name}",
+        "components": {
+            "title": "周报",
+            "subtitle": "应用的每个部分，都采用您的主题。",
+            "buttons": "按钮",
+            "primary": "新建同事",
+            "secondary": "次要",
+            "outline": "描边",
+            "ghost": "幽灵",
+            "destructive": "删除",
+            "disabled": "已停用",
+            "fields": "输入框",
+            "fieldLabel": "公司名称",
+            "fieldHint": "客户看到的名称。",
+            "fieldValue": "Northwind",
+            "fieldError": "邮箱",
+            "fieldErrorText": "请输入有效的邮箱地址",
+            "choices": "选项",
+            "day": "日",
+            "week": "周",
+            "month": "月",
+            "toggle": "每日摘要",
+            "checkbox": "给我发一份副本",
+            "tabAll": "全部",
+            "tabMine": "我的",
+            "cards": "卡片",
+            "cardTitle": "月度结账",
+            "cardBody": "Ledger 已核对 214 笔交易。",
+            "credit": "已用积分",
+            "statuses": "状态",
+            "done": "已完成",
+            "working": "工作中",
+            "needsYou": "需要您",
+            "failed": "失败",
+            "badge": "新",
+            "brandText": "品牌文字",
+            "text": "文字",
+            "body": "Nova 已起草回复，正等您确认。",
+            "muted": "3 分钟前更新",
+            "code": "npm run report",
+            "alertInfo": "正在等待引擎",
+            "alertWarning": "目前较慢",
+            "alertError": "Gmail 已断开",
+            "alerts": "提示"
+        },
+        "dialog": {
+            "title": "邀请队友",
+            "description": "对方会收到加入工作区的邮件。",
+            "email": "邮箱",
+            "role": "角色",
+            "member": "成员",
+            "admin": "管理员",
+            "send": "发送邀请"
+        }
     },
     "start": {
         "title": "白标",
@@ -567,29 +738,27 @@
         "name": "组织名称",
         "namePlaceholder": "Nordlys Studio",
         "nameInvalid": "请使用 1 至 {max} 个字符，不含 '{' '}' < > # 或 |。",
-        "slug": "地址",
-        "slugHelper": "之后可连接您自己的域名。",
-        "slugStates": {
-            "available": "可用",
-            "taken": "已被占用",
-            "reserved": "此地址已被保留",
-            "invalid": "3 至 40 个小写字母、数字和单个短横线"
-        },
         "workspaces": "客户工作区",
         "workspacesValue": "{count, plural, other {# 个工作区}}",
         "fewer": "减少一个工作区",
         "more": "增加一个工作区",
         "moreThanMax": "需要超过 {max} 个？<call>联系我们的团队</call>。",
         "terms": "我代表我的企业接受<terms>服务条款</terms>和<partner>白标合作伙伴条款</partner>。",
-        "submit": "继续付款",
+        "submitTrial": "开始我的免费试用",
+        "cancelAnytime": "随时取消",
+        "noChargeToday": "今天不扣款",
+        "subscribe": "订阅",
+        "next": "继续",
+        "back": "返回",
+        "edit": "编辑",
+        "payment": "付款",
+        "email": "账单邮箱",
+        "chargeLine": "{date} 前免费，之后每月 <amount></amount>。",
+        "chargeNow": "今天 <amount></amount>，之后每月扣费。",
         "missing": {
             "name": "请为您的组织命名",
-            "slug": "请选择一个可用的地址",
-            "terms": "请接受条款"
-        },
-        "canceled": {
-            "title": "付款已取消",
-            "description": "未扣任何款项。您的选择仍然保留。"
+            "terms": "请接受条款",
+            "email": "请输入账单邮箱"
         },
         "signedInAs": "已登录为 {email}",
         "summary": {
@@ -600,7 +769,9 @@
             "saved": "每月节省 <amount></amount>",
             "line": "{count, plural, other {<n></n> 个工作区}} × <price></price>",
             "total": "每月合计",
+            "dueToday": "今日应付",
             "terms": "以美元按月计费，不含税。首月费用今天扣款，可随时取消。",
+            "trialTerms": "免费 {days} 天，含 {count, plural, other {# 个客户工作区}}，需绑定银行卡。之后自 {date} 起按月以美元计费，不含税。在此之前取消，不会收取任何费用。",
             "included": {
                 "brand": "您的标志、您的品牌色和您自己的域名",
                 "clients": "每个客户一个工作区和一台专属机器",
@@ -612,23 +783,40 @@
             "title": "您已经在运营 {name}",
             "description": "在其控制台中扩容：更多工作区、为客户购买积分、管理您的品牌和团队。",
             "open": "打开控制台"
+        },
+        "brand": {
+            "title": "打造你的品牌",
+            "logo": "Logo",
+            "logoUpload": "添加 Logo",
+            "custom": "其他颜色",
+            "surface": "界面"
+        },
+        "steps": {
+            "details": "代理商",
+            "brand": "品牌",
+            "trial": "免费试用"
         }
     },
     "startDone": {
         "title": "正在开通您的组织",
-        "pending": "您的付款已成功。您的组织将在几秒钟内开通。",
+        "pending": "一切就绪。您的组织将在几秒钟内开通。",
         "slow": {
             "title": "耗时比平时更长",
-            "description": "您的付款是安全的，您的组织会自动开通。开通后我们会发邮件通知您，您也可以<contact>联系我们</contact>。"
+            "description": "不会丢失任何内容，您的组织会自动开通。准备好后我们会通过邮件通知您，您也可以<contact>联系我们</contact>。"
         },
         "failed": {
             "title": "暂时无法检查您的组织",
-            "description": "您的付款是安全的。请稍后刷新此页面，或<contact>联系我们</contact>。"
+            "description": "不会丢失任何内容。请稍后刷新此页面，或<contact>联系我们</contact>。"
         },
         "canceled": {
             "title": "付款已取消",
             "description": "未扣任何款项。",
             "back": "返回表单"
+        },
+        "trialUsed": {
+            "title": "此银行卡已使用过免费试用",
+            "description": "未收取任何费用，也未开通组织。您可以使用同一张银行卡订阅，首月费用今天支付。",
+            "back": "订阅"
         }
     },
     "billing": {
@@ -637,6 +825,7 @@
         "payment": "付款",
         "status": {
             "active": "生效中",
+            "trialing": "免费试用",
             "past_due": "待付款",
             "canceling": "已取消",
             "ended": "已结束"
@@ -646,7 +835,15 @@
         "change": "更改",
         "monthly": "每月 {amount}",
         "perWorkspace": "每个工作区 {amount}，不含税",
+        "perWorkspaceAndApps": "每个工作区 {workspace}，Pro 应用 {apps}，不含税",
+        "perWorkspaceAndMachines": "每个工作区 {workspace}，更大的机器 {machines}，不含税",
+        "perWorkspaceAppsAndMachines": "每个工作区 {workspace}，Pro 应用 {apps}，更大的机器 {machines}，不含税",
         "renews": "将于 {date} 续订",
+        "trialEnds": "免费试用至 {date}",
+        "trialHint": "在此之前仅有一个客户工作区。您选择的工作区将在当天计费，除非您提前在“银行卡和账单”中取消。",
+        "cancelingTrialHint": "不会收取任何费用。您的客户工作区将在当天停止，30 天后删除。",
+        "payNowLead": "{count, plural, other {今天就开通您的 # 个客户工作区}}，无需等到试用结束。",
+        "payNow": "立即付款",
         "pastDue": "您上一次付款失败",
         "endsOn": "将于 {date} 结束",
         "deletedOn": "将于 {date} 删除",
@@ -670,6 +867,11 @@
         }
     },
     "seats": {
+        "trial": {
+            "title": "立即付款",
+            "description": "结束免费试用，并开通您付费的所有客户工作区。",
+            "due": "您的免费试用即将结束：今天将扣款 {amount}（含税），之后每月扣款。"
+        },
         "title": "客户工作区",
         "description": "所有工作区都按总数对应的价格计费。",
         "count": "您付费的工作区数量",
@@ -687,7 +889,17 @@
         "pay": "支付 {amount}",
         "confirm": "确认"
     },
+    "trialEnd": {
+        "title": "结束您的免费试用？",
+        "description": "这超出了免费试用的范围。您的试用将立即结束，今天将为您选择的所有客户工作区和本次更改扣款 {amount}（含税）。",
+        "confirm": "支付 {amount}"
+    },
     "billingNotice": {
+        "trialing": {
+            "title": "免费试用至 {date}",
+            "description": "{max, plural, other {# 个工作区}}中已使用 {taken} 个。立即付款，开通您选择的所有工作区。",
+            "action": "立即付款"
+        },
         "past_due": {
             "title": "您上一次付款失败",
             "description": "请更新银行卡或支付账单，以保持您的客户工作区正常运行。",
@@ -761,6 +973,10 @@
                 "label": "审计日志",
                 "description": "谁在工作区里做了什么"
             },
+            "chiefOfStaff": {
+                "label": "Chief of Staff",
+                "description": "组建并管理团队的助手"
+            },
             "createCoworkers": {
                 "label": "创建同事",
                 "description": "添加、安装和删除同事及 Boxes"
@@ -792,6 +1008,10 @@
             "webhooks": {
                 "label": "Webhook",
                 "description": "向其他工具发送事件"
+            },
+            "rerunTemplates": {
+                "label": "Rerun 模板",
+                "description": "模板库中 Rerun 的免费模板"
             }
         },
         "lockedByConfig": "同事配置隐藏时不可用",
@@ -825,31 +1045,380 @@
             "label": "密钥",
             "replace": "新密钥",
             "current": "密钥尾号 {hint}",
-            "helper": "经 OpenRouter 验证后加密保存，绝不会传给您的客户。",
             "save": "保存密钥",
             "remove": "删除密钥",
-            "removeConfirm": {
-                "title": "删除您的 OpenRouter 密钥？",
-                "description": "所有工作区将改回使用您的积分。没有积分的工作区会停止工作。"
+            "organization": {
+                "helper": "经 OpenRouter 验证后加密保存，绝不会传给您的客户。",
+                "refused": "OpenRouter 拒绝了您的密钥：您客户的同事已停止工作。请粘贴新的密钥。",
+                "outOfFunds": "您的 OpenRouter 密钥余额已用完：在您充值之前，您客户的同事将停止工作。",
+                "removeConfirm": {
+                    "title": "删除您的 OpenRouter 密钥？",
+                    "description": "没有自有密钥的工作区将改回使用您的积分。没有积分的工作区会停止工作。"
+                }
+            },
+            "workspace": {
+                "helper": "此工作区的费用由这个密钥支付，而不是您的密钥。加密保存，绝不会向客户显示。",
+                "refused": "OpenRouter 拒绝了此工作区的密钥：其同事已停止工作。请粘贴新的密钥。",
+                "outOfFunds": "此工作区的密钥余额已用完：在您充值之前，其同事将停止工作。",
+                "removeConfirm": {
+                    "title": "删除此工作区的密钥？",
+                    "description": "它将改回使用您的密钥；您没有密钥时，则使用您的积分。"
+                }
             }
         },
-        "keyError": {
-            "refused": "OpenRouter 拒绝了您的密钥：您客户的同事已停止工作。请粘贴新的密钥。",
-            "outOfFunds": "您的 OpenRouter 密钥余额已用完：在您充值之前，您客户的同事将停止工作。"
-        },
         "tiers": {
-            "title": "模型",
-            "hint": "客户所选各档位背后的 OpenRouter 模型。留空则沿用默认模型。",
             "fast": "快速",
             "balanced": "均衡",
-            "smart": "智能"
+            "smart": "智能",
+            "descriptions": {
+                "fast": "快速回答和简单任务",
+                "balanced": "适合大部分工作，价格合理",
+                "smart": "耗时长、难度高的任务"
+            }
         },
         "cap": {
             "title": "每月上限",
-            "label": "每个工作区，以美元计",
-            "helper": "工作区在一个自然月内用您的密钥花费达到此金额后，将停止工作至下个月。",
             "none": "无上限",
-            "invalid": "请输入大于 0 的金额"
+            "invalid": "请输入大于 0 的金额",
+            "defaultLabel": "每个工作区的默认值，以美元计",
+            "defaultHelper": "工作区在一个自然月内花费达到此金额后，将停止工作至下个月。每个工作区都可以单独设置。"
+        },
+        "catalog": {
+            "title": "模型目录",
+            "hint": "您的客户可从中选择的模型。前三个是内置档位：它们保留别名，因此使用这些档位的同事会继续运行。",
+            "lockedHint": "使用您的积分时，客户可从三个内置档位中选择。",
+            "needsKey": "自定义目录需要使用您的 OpenRouter 密钥",
+            "add": "添加模型",
+            "search": "搜索 {count, number} 个 OpenRouter 模型",
+            "searchEmpty": "没有匹配的 OpenRouter 模型",
+            "facts": "{context} · 每百万 token 输入 {input} · 输出 {output}",
+            "context": "{context} 上下文",
+            "level": "内置",
+            "noDescription": "无描述",
+            "edit": "编辑 {name}",
+            "remove": "移除 {name}",
+            "removeShort": "移除",
+            "done": "完成",
+            "alias": "别名 {id}",
+            "changeModel": "更换模型",
+            "useBuiltInModel": "使用内置模型",
+            "name": "名称",
+            "description": "简短描述",
+            "descriptionPlaceholder": "它擅长什么"
+        },
+        "workspace": {
+            "title": "模型",
+            "useDefaults": "使用您的默认设置",
+            "useDefaultsHint": "在<link>模型</link>页面中设置",
+            "discard": "放弃更改",
+            "allowedCount": "已允许 {count, number} / {total, number} 个",
+            "allow": "允许 {name}",
+            "default": "默认",
+            "makeDefault": "设为默认",
+            "cap": "每月上限，以美元计",
+            "capHelper": "达到上限后，其同事将停止工作至下个月。",
+            "capFollows": "您的默认上限。",
+            "capInvalid": "请输入大于 0 的金额",
+            "noCap": "无上限",
+            "spentLabel": "本月",
+            "spentOf": "{spent} / {cap}",
+            "key": {
+                "title": "自有 OpenRouter 密钥",
+                "onOwn": "此工作区使用自有密钥运行。",
+                "onOrganization": "没有自有密钥时，它使用您的密钥或您的积分运行。"
+            }
+        }
+    },
+    "theme": {
+        "title": "主题",
+        "back": "品牌",
+        "light": "浅色",
+        "dark": "深色",
+        "changed": "已更改",
+        "reset": "恢复默认",
+        "resetAll": "重置整个主题",
+        "resetAllConfirm": {
+            "title": "重置整个主题？",
+            "description": "所有颜色、字体和高级 CSS 都会恢复默认值。保存之前，客户那边不会有任何变化。",
+            "confirm": "重置"
+        },
+        "edit": "编辑 {name}",
+        "value": "值",
+        "valueHint": "十六进制颜色，或任意 CSS 颜色，例如 oklch(0.6 0.2 260)。",
+        "valueInvalid": "此字段不接受该值",
+        "tabs": {
+            "colors": "颜色",
+            "fonts": "字体",
+            "shape": "形状",
+            "css": "高级 CSS"
+        },
+        "groups": {
+            "backgrounds": "背景",
+            "text": "文字",
+            "borders": "边框",
+            "brand": "品牌",
+            "status": "状态",
+            "chat": "聊天",
+            "sidebar": "侧边栏",
+            "radius": "圆角",
+            "shadows": "阴影"
+        },
+        "variables": {
+            "background": "页面",
+            "card": "卡片",
+            "popover": "菜单",
+            "primary": "主按钮",
+            "secondary": "次要按钮",
+            "muted": "柔和表面",
+            "accent": "悬停",
+            "frame": "窗口边框",
+            "foreground": "文字",
+            "card-foreground": "卡片上的文字",
+            "popover-foreground": "菜单中的文字",
+            "primary-foreground": "主按钮上的文字",
+            "secondary-foreground": "次要按钮上的文字",
+            "muted-foreground": "次要文字",
+            "accent-foreground": "悬停时的文字",
+            "border": "边框",
+            "input": "输入框",
+            "ring": "焦点环",
+            "brand": "品牌",
+            "brand-text": "品牌文字",
+            "brand-tint": "品牌浅色",
+            "brand-ink": "品牌色上的文字",
+            "brand-chart": "图表",
+            "success": "已完成",
+            "warning": "警告",
+            "info": "等待中",
+            "attention": "需要人工处理",
+            "destructive": "错误",
+            "destructive-foreground": "错误色上的文字",
+            "bubble": "您的消息",
+            "bubble-ink": "您的消息中的文字",
+            "sidebar": "侧边栏",
+            "sidebar-foreground": "侧边栏文字",
+            "sidebar-primary": "侧边栏选中项",
+            "sidebar-primary-foreground": "选中项上的文字",
+            "sidebar-accent": "侧边栏悬停",
+            "sidebar-accent-foreground": "侧边栏悬停时的文字",
+            "sidebar-border": "侧边栏边框",
+            "radius": "圆角半径",
+            "relief-solid": "按钮立体感",
+            "relief-subtle": "输入框立体感"
+        },
+        "warnings": {
+            "title": "{count, plural, other {# 项需要检查}}",
+            "contrast": "{name} 在 {on} 上不易阅读（{ratio}:1，建议 {least}:1）",
+            "status": "{name} 与状态色 {status} 相近",
+            "hint": "仍可保存，这些只是建议。"
+        },
+        "fonts": {
+            "text": "文字",
+            "heading": "标题",
+            "code": "代码",
+            "googleHint": "保存时，Google 字体会复制到我们的服务器，您客户的浏览器不会访问 Google。",
+            "googlePlaceholder": "搜索字体",
+            "file": "上传字体",
+            "fileHint": "WOFF2，最大 2 MB。",
+            "fallback": "阿拉伯语和希伯来语保留自己的字体。",
+            "noResults": "没有匹配的字体"
+        },
+        "css": {
+            "title": "高级 CSS",
+            "hint": "按原样添加在主题之后。@import 和指向其他网站的链接会被移除。最多 {max, number} 个字符。",
+            "risk": "这里的规则可能会让客户的应用出错。控制台始终保持可读，您可以回来修复。"
+        },
+        "transfer": {
+            "menu": "导入或导出",
+            "importJson": "导入 JSON 主题",
+            "pasteShadcn": "粘贴 shadcn 主题",
+            "export": "导出为 JSON",
+            "pasteTitle": "粘贴 shadcn 主题",
+            "pasteDescription": "来自 ui.shadcn.com/themes 或 tweakcn 的 :root 和 .dark 代码块，原样粘贴即可。",
+            "pasteApply": "应用",
+            "pasteInvalid": "未找到 :root 或 .dark 代码块",
+            "importInvalid": "此文件不是导出的主题。"
+        },
+        "surfaces": {
+            "app": "应用",
+            "auth": "登录",
+            "components": "组件",
+            "dialog": "对话框",
+            "phone": "移动端"
+        },
+        "split": "分屏",
+        "groupHints": {
+            "backgrounds": "页面、卡片、菜单和按钮",
+            "text": "每种背景上的所有文字",
+            "borders": "线条、输入框和焦点环",
+            "brand": "您的颜色：提示、徽章、链接",
+            "status": "已完成、警告、等待、错误",
+            "chat": "客户消息的气泡",
+            "sidebar": "应用左侧的栏",
+            "radius": "每个圆角的弧度",
+            "shadows": "按钮和输入框的立体感"
+        },
+        "previewTitle": "预览",
+        "previewMode": "浅色或深色"
+    },
+    "templates": {
+        "title": "模板",
+        "new": "新建模板",
+        "empty": {
+            "title": "还没有模板",
+            "description": "把设置好的同事保存一次，然后安装到每个客户工作区。"
+        },
+        "board": "{name}，{count, plural, other {# 位同事}}",
+        "noDescription": "无描述",
+        "coworkers": "{count, plural, other {# 位同事}}",
+        "installs": "{count, plural, =0 {从未安装} other {已安装 # 次}}",
+        "menu": "{name} 的操作",
+        "recapture": "重新保存",
+        "saved": "{name} 已保存。在控制台中将其提供给您的客户。",
+        "recaptureGone": "其来源工作区已被删除",
+        "delete": "删除",
+        "deleteConfirm": {
+            "title": "删除 {name}？",
+            "description": "客户将无法再安装它。已安装的同事保持不变。",
+            "confirm": "删除模板"
+        },
+        "reach": {
+            "label": "谁可以安装",
+            "internal": {
+                "label": "内部",
+                "summary": "仅您的团队可以安装"
+            },
+            "all": {
+                "label": "所有工作区",
+                "summary": "出现在每个客户的模板库中"
+            },
+            "chosen": {
+                "label": "指定工作区",
+                "summary": "仅限您选择的工作区"
+            },
+            "chosenCount": "{count, plural, =0 {无工作区} other {# 个工作区}}",
+            "search": "搜索工作区",
+            "noMatch": "没有匹配的工作区",
+            "dialogTitle": "谁可以安装 {name}",
+            "dialogDescription": "安装会创建副本：此处的更改不会影响已安装的同事。"
+        },
+        "create": {
+            "title": "新建模板",
+            "description": "选择要复制其同事的工作区。",
+            "name": "名称",
+            "namePlaceholder": "牙科前台",
+            "summary": "描述",
+            "summaryPlaceholder": "这些同事为客户做什么",
+            "source": "来源",
+            "coworkers": "{count, plural, other {# 位同事}}",
+            "continue": "选择同事"
+        },
+        "install": {
+            "title": "安装到 {name}",
+            "description": "每个模板都会添加其同事的副本。",
+            "submit": "{count, plural, =0 {安装} other {安装 # 个模板}}",
+            "started": "正在安装到 {name}…",
+            "done": "已在 {name} 中安装 {count, plural, other {# 位同事}}"
+        }
+    },
+    "replays": {
+        "title": "会话回放",
+        "label": "录制屏幕"
+    },
+    "proApps": {
+        "title": "Pro 应用",
+        "perMonth": "每月 {amount}",
+        "save": "保存",
+        "discard": "放弃",
+        "fewer": "{app} 少一个账号",
+        "more": "{app} 多一个账号",
+        "fewerCoworker": "{app} 少一位同事",
+        "moreCoworker": "{app} 多一位同事",
+        "workspace": {
+            "connected": "已连接 {accounts} / {slots, plural, other {# 个账号}}",
+            "none": "尚未连接任何账号",
+            "coworkers": "Slack 中已有 {coworkers} / {slots, plural, other {# 位同事}}",
+            "noCoworker": "Slack 中还没有同事",
+            "price": "每个账号每月 {price}",
+            "pricePerCoworker": "每位同事每月 {price}",
+            "hint": "每月计入您的白标账单。您的客户最多可使用您提供的数量，使用您的品牌。",
+            "hintManual": "每月计入您的合同账单。您的客户最多可使用您提供的数量，使用您的品牌。"
+        }
+    },
+    "apps": {
+        "title": "应用",
+        "renews": "将于 {date} 续订",
+        "ends": "{date} 结束",
+        "progress": "{done} / {total}",
+        "guide": "打开指南",
+        "store": "商店",
+        "download": "下载",
+        "editBrand": "在品牌中编辑",
+        "sections": {
+            "setup": "设置",
+            "apps": "您的应用",
+            "usage": "使用情况"
+        },
+        "usage": {
+            "installs": "安装量",
+            "active": "7 天活跃",
+            "mobileOnly": "iPhone 和 Android"
+        },
+        "platforms": {
+            "ios": "iPhone",
+            "android": "Android",
+            "mac": "Mac",
+            "windows": "Windows",
+            "linux": "Linux"
+        },
+        "status": {
+            "preparing": "准备中",
+            "review": "审核中",
+            "live": "已上线"
+        },
+        "owner": {
+            "you": "轮到您",
+            "us": "Rerun",
+            "done": "已完成"
+        },
+        "steps": {
+            "duns": "D-U-N-S 编号",
+            "apple": "Apple Developer 账号",
+            "google": "Google Play 账号",
+            "azure": "Azure Artifact Signing",
+            "invite": "邀请 {email}",
+            "holder": "Apple 账号持有人的步骤",
+            "icon": "品牌中的方形标志，1024 px",
+            "build": "构建应用",
+            "test": "测试版本",
+            "submit": "商店审核"
+        },
+        "offer": {
+            "title": "{name}，装进客户的口袋",
+            "lead": "您的应用将上架 <appStore>App Store</appStore>、<googlePlay>Google Play</googlePlay>、<mac>Mac</mac> 和 <windows>Windows</windows>。",
+            "packs": {
+                "mobile": "移动端",
+                "desktop": "桌面端",
+                "pack": "移动端 + 桌面端"
+            },
+            "perYear": "/ 年",
+            "save": "立省 {amount}",
+            "setup": "设置费 <strike>{amount}</strike> 免费",
+            "buy": "购买",
+            "ask": "联系我们",
+            "asked": "请求已发送",
+            "store": {
+                "where": "App Store",
+                "get": "获取"
+            },
+            "choose": "选择您的应用",
+            "included": {
+                "ios": "App Store 上的 iPhone 应用",
+                "android": "Google Play 上的 Android 应用",
+                "mac": "Mac 应用",
+                "windows": "Windows 应用",
+                "linux": "Linux 应用"
+            }
         }
     }
 }

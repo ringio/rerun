@@ -1,5 +1,10 @@
 {
     "_context": {
+        "routeDivider.modelOn": "The model a chat runs on, then the name of the AI connection it runs through, as the user named it in AI providers (e.g. \"GPT-6 Astra on OpenAI\"). Keep {connection} as it is.",
+        "limitPause.resumesAt": "Part of a thin line across the chat after '<plan> usage limit reached ·': the AI subscription ran out and the coworker carries on by itself at {time} (e.g. 4:40 PM). Lowercase, no final period.",
+        "limitPause.resumesOn": "Same as limitPause.resumesAt when the reset is on another day: {date} is a short date (e.g. Dec 6).",
+        "limitPause.resuming": "Same line, once the reset time has passed and the coworker is about to carry on.",
+        "limitPause.switch": "Link on the same line: pick another AI model to carry on now instead of waiting.",
         "messageActions.link": "Short label of a toolbar button that copies a link to a chat message.",
         "computerLink.askedBy": "Title of a card in the chat when an AI coworker ({coworker}) needs the person's own computer and none is linked to Rerun yet.",
         "computerLink.linked": "After the person linked their computer from the chat card. <handle></handle> renders as #handle (e.g. #studio-pc); keep the tag. {coworker} is the AI coworker's name.",
@@ -27,13 +32,13 @@
         "budget.or": "Separator between two ways out, shown in uppercase.",
         "budget.ownConnection.body": "{plan} is the name of an AI subscription the user connected, e.g. 'Claude' or 'ChatGPT'. Follows another sentence.",
         "budget.paused.cta": "Verb, button.",
-        "budget.preTrial.body": "{credits} is an already formatted amount of credit, e.g. '$5 of credit'.",
+        "budget.preTrial.body": "{credits} is the number of credits that come with a new account.",
         "budget.runOn": "Button. {plan} is the name of an AI subscription, e.g. 'Claude'.",
-        "budget.subscribe.description": "{credits} is an already formatted amount of credit included in the plan.",
+        "budget.subscribe.description": "{credits} is the number of credits the plan includes each month.",
         "budget.title": "Header of the notice shown when the workspace's Rerun credits (prepaid AI usage) ran out.",
         "budget.trial.continueWithPro": "{price} is an already formatted monthly price, e.g. '$49'. 'Pro' is the plan's name.",
         "budget.trial.useMyPlan": "Followed by two buttons: Claude and ChatGPT.",
-        "budget.usedUp.trial": "{credits} is an already formatted amount of credit.",
+        "budget.usedUp.trial": "{credits} is the number of credits of the free trial.",
         "compaction.recovered": "{tokens} is an already formatted number of AI tokens freed.",
         "compaction.running": "The AI is summarizing the older part of the conversation to free room in its memory.",
         "composer.editor.hint": "Keyboard shortcut hint in the full-screen message editor. Keep 'Cmd + Enter' as is.",
@@ -52,7 +57,6 @@
         "mcpServer.customWithHost": "{host} is the domain of a custom MCP server.",
         "mentions.coworkers": "Header of the autocomplete list after typing @.",
         "mentions.skills": "Header of the autocomplete list after typing /.",
-        "message.branch.page": "Position among alternative answers, e.g. '2 of 3'.",
         "message.regenerate": "Tooltip: write this AI answer again.",
         "paidSources.count": "Pill under a reply that used paid data sources.",
         "pendingHitl.goTo": "Accessible label of a pill that scrolls to what the coworker is waiting for. {label} says what it waits for (e.g. 'Approval needed').",
@@ -145,6 +149,7 @@
         "copy": "Copy",
         "copyLink": "Copy link",
         "link": "Link",
+        "fork": "Fork",
         "delete": "Delete",
         "editHint": "The replies after this message are replaced.",
         "cancel": "Cancel",
@@ -213,6 +218,10 @@
     "tableCard": {
         "openDisabledReason": "Open this coworker from the board to browse its database."
     },
+    "tableLinks": {
+        "action": "{action, select, created {Created table} updated {Updated table} other {Read table}}",
+        "openTable": "Open the {table} table"
+    },
     "conversation": {
         "emptyTitle": "No messages yet",
         "emptyDescription": "Start a conversation to see messages here",
@@ -278,11 +287,6 @@
         "showLess": "Show less",
         "showMore": "Show more",
         "openFile": "Open {path}",
-        "branch": {
-            "previous": "Previous branch",
-            "next": "Next branch",
-            "page": "{current} of {total}"
-        },
         "goodResponse": "Good response",
         "badResponse": "Bad response",
         "regenerate": "Regenerate",
@@ -361,11 +365,35 @@
         "summarized": "{count, plural, one {# earlier message summarized} other {# earlier messages summarized}}",
         "recovered": "~{tokens} tokens recovered"
     },
+    "routeDivider": {
+        "label": "Smart routing",
+        "otherwise": "Anything else",
+        "modelOn": "{model} on {connection}",
+        "why": "Why",
+        "whyTitle": "Why {route}",
+        "boundary": {
+            "first-message": "Smart routing read the first message of this chat.",
+            "compaction": "Smart routing read the message again once this chat was summarized.",
+            "idle": "Smart routing read the message again after a pause longer than the cache keeps a chat."
+        },
+        "matched": "It matched the route:",
+        "matchedSure": "It matched the route, {percent}% sure:",
+        "unsure": "No route was a clear match, so this chat runs on {model}, the model it falls back to.",
+        "unavailable": "Smart routing did not answer in time, so this chat runs on {model}, the model it falls back to.",
+        "stays": "This chat stays on {model} until the next pause or summary, so its cache keeps working."
+    },
     "providerSwitch": {
         "limit": "{plan} limit reached · {model}",
         "limitUntil": "{plan} limit reached · {model} until {time}",
         "limitUntilDate": "{plan} limit reached · {model} until {date}, {time}",
-        "back": "{plan} reset. Back on {model}."
+        "back": "{plan} reset. Back on {model}.",
+        "failed": "{plan} unavailable · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "resumes at {time}",
+        "resumesOn": "resumes {date}, {time}",
+        "resuming": "resuming now",
+        "switch": "Switch model"
     },
     "scheduledRun": {
         "label": "Scheduled run",
@@ -477,6 +505,25 @@
         "promptTitle": "{name} prompt",
         "payloadTitle": "{name} payload"
     },
+    "triggerOrigin": {
+        "active": "Active",
+        "paused": "Paused",
+        "url": "URL",
+        "copyUrl": "Copy URL",
+        "calls": "Calls",
+        "callsValue": "{count, plural, one {# call} other {# calls}}, last {when}",
+        "callsNever": "Never called",
+        "when": "When",
+        "lastRun": "Last run",
+        "lastRunNever": "Never run",
+        "instruction": "Instruction",
+        "openInTriggers": "Open in Triggers",
+        "openInScheduled": "Open in Scheduled",
+        "webhookDeleted": "This webhook no longer exists",
+        "routineDeleted": "This routine no longer exists",
+        "webhookDeletedDescription": "It was deleted after this run.",
+        "routineDeletedDescription": "It was deleted after this run."
+    },
     "question": {
         "tooManyFiles": "You can attach up to {max} files. {rejected} were not added.",
         "uploadsFailed": "{count, plural, one {# attachment could not be uploaded. Retry or remove it before answering.} other {# attachments could not be uploaded. Retry or remove them before answering.}}"
@@ -577,7 +624,7 @@
         "continue": {
             "title": "Continue the run",
             "cta": "Continue",
-            "description": "Picks up where the coworker was cut off."
+            "description": "Picks up where the run was cut off."
         },
         "retry": {
             "title": "Try again",
@@ -607,14 +654,14 @@
             "cta": "Resume"
         },
         "preTrial": {
-            "body": "You've used up the {credits} that come with a new account. Subscribing is what opens the rest.",
+            "body": "You've used up the {credits, plural, one {# credit} other {# credits}} that come with a new account. Subscribing is what opens the rest.",
             "actionDescription": "Your coworkers keep working, cancel any time."
         },
         "subscribe": {
             "title": "Subscribe now",
             "cta": "Subscribe",
-            "descriptionTrial": "Ends your trial today. {credits} included every month.",
-            "description": "{credits} included every month."
+            "descriptionTrial": "Ends your trial today. {credits, plural, one {# credit} other {# credits}} included every month.",
+            "description": "{credits, plural, one {# credit} other {# credits}} included every month."
         },
         "topUp": {
             "title": "Top up your {brand} credits",
@@ -623,7 +670,7 @@
         },
         "usedUp": {
             "noCredit": "This workspace has no {brand} credits yet.",
-            "trial": "You've used up the {credits} of your free trial.",
+            "trial": "You've used up the {credits, plural, one {# credit} other {# credits}} of your free trial.",
             "period": "You've used up your {brand} credits for this period."
         },
         "ownConnection": {
@@ -739,8 +786,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, one {{names} is too large to attach.} =2 {{names} are too large to attach.} other {{names} and {more} more are too large to attach.}}",
-        "addFiles": "Add photos or files",
-        "takeScreenshot": "Take screenshot",
         "noMatchingFiles": "No files match the accepted types.",
         "tooManyFiles": "You can attach up to {max} files. {rejected} were not added.",
         "uploadFiles": "Upload files",
@@ -780,7 +825,17 @@
         "inFolder": "In {folder}",
         "titleWindow": "{coworker, select, none {Use {app} on <computer></computer>} other {{coworker} wants to use {app} on <computer></computer>}}",
         "onlyThisWindow": "Only this window",
-        "screenNote": "It uses your mouse and keyboard until it is done. Move the mouse to take them back."
+        "screenNote": "It uses your mouse and keyboard until it is done. Move the mouse to take them back.",
+        "screenGrant": {
+            "allowOnce": "Allow once",
+            "moreDurations": "Allow for longer",
+            "routinesOff": "Routines still won’t use it: this computer only works while someone is in a chat",
+            "menu": {
+                "hour": "For 1 hour",
+                "tonight": "Until tonight",
+                "always": "Always"
+            }
+        }
     },
     "computerLink": {
         "title": "Link your computer",
@@ -815,6 +870,11 @@
         "label": "Job ended on <computer>#{handle}</computer>",
         "viewReport": "View report",
         "reportTitle": "What #{computer} reported"
+    },
+    "callEnd": {
+        "failed": "Failed",
+        "answered": "Answered",
+        "viewReport": "View report"
     },
     "featureRequest": {
         "kinds": {
@@ -853,7 +913,7 @@
             "needsYes": "Asked for the screen of #{computer}",
             "outsideWindow": "Click outside {app} refused",
             "locked": "#{computer} is locked",
-            "asleep": "#{computer} is asleep",
+            "asleep": "The screen of #{computer} is off",
             "paused": "#{computer} is paused",
             "offline": "#{computer} is offline",
             "screenRecordingOff": "Screen Recording is off on #{computer}",
@@ -865,7 +925,7 @@
         "why": {
             "outsideWindow": "Only the chosen window: {title}",
             "locked": "Unlock it, then ask again",
-            "asleep": "Wake it, then ask again",
+            "asleep": "Someone at it moves the mouse, then ask again",
             "paused": "Someone paused it from the computer",
             "offline": "The {brand} app is not running on it",
             "screenRecordingOff": "Turn it on in your account, Desktop app tab",
@@ -874,5 +934,16 @@
         },
         "captureGone": "The capture is no longer kept",
         "captureAlt": "The window the coworker saw"
+    },
+    "audio": {
+        "play": "Play {name}",
+        "pause": "Pause {name}",
+        "seek": "Seek in {name}",
+        "download": "Download {name}"
+    },
+    "fork": {
+        "forkedNew": "Forked to a new thread",
+        "open": "Open",
+        "forkedFrom": "Forked from"
     }
 }

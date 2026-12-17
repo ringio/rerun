@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Provider } from './agent.js'
+import { agyCliModel } from './antigravity.js'
 
 // How long a model thinks before it answers, from the lightest level to the deepest. No level at all
 // (null) leaves the provider's own default, and the request exactly as it was before the setting
@@ -58,9 +59,23 @@ function codexEfforts(model: string): readonly ReasoningEffort[] {
     return model.includes('-luna') ? LOW_TO_MAX : LOW_TO_ULTRA
 }
 
+const MEDIUM_TO_HIGH: readonly ReasoningEffort[] = ['medium', 'high']
+
+// Read off `models.availableModels` of Antigravity's `session/new` on Google AI Pro (1.5.32): each model
+// is listed once per level it takes (`gemini-4-neon-xhigh`). Argon from the slugs of `agy models` on
+// Ultra; GPT-OSS lists none.
+function antigravityEfforts(model: string): readonly ReasoningEffort[] {
+    const cli = agyCliModel(model)
+    if (cli.startsWith('gemini-4-neon') || cli.startsWith('gemini-4-hydrogen')) return LOW_TO_XHIGH
+    if (cli.startsWith('gemini-4-argon')) return MEDIUM_TO_HIGH
+    if (cli.startsWith('gpt-oss')) return NONE
+    return LOW_TO_HIGH
+}
+
 // The levels a model takes on this connection, lightest first; empty when it takes none. The Rerun
-// tiers set their own on the hub, OpenCode and custom endpoints serve models nobody vouches for: none
-// of them gets one. The OpenAI API, Gemini, Grok and OpenRouter keep the three common levels.
+// tiers set their own on the hub and OpenCode serves models nobody vouches for: neither gets one.
+// The OpenAI API, Gemini, Grok, OpenRouter and custom endpoints keep the three common levels; a custom
+// endpoint's model (MiniMax thinks at `max` unless told otherwise) is sent one only once it is picked.
 export function reasoningEffortsOf(provider: Provider | null | undefined, model: string | null | undefined): readonly ReasoningEffort[] {
     if (!provider || !model) return NONE
     switch (provider) {
@@ -69,7 +84,10 @@ export function reasoningEffortsOf(provider: Provider | null | undefined, model:
             return claudeEfforts(model)
         case 'codex':
             return codexEfforts(model)
+        case 'antigravity':
+            return antigravityEfforts(model)
         case 'grok':
+        case 'custom':
             return LOW_TO_HIGH
         case 'openai':
             return /^gpt-[56]/.test(model) ? LOW_TO_HIGH : NONE

@@ -27,53 +27,51 @@ const DEFAULT_LIMIT: Record<CardLayout, number> = { table: CARD_DEFAULT_ROWS, li
 // so it reads more groups than it shows before picking.
 const GROUPS_READ = 200
 
-const scopeInput = z.enum(['agent', 'shared']).describe("'agent' for your own private database, 'shared' for the database every coworker of this space shares")
+const scopeInput = z.enum(['agent', 'shared']).describe("'agent': your private database; 'shared': the one every coworker shares")
 
 // How a saved view draws the rows, and which rows. A card only ever shows a saved view.
 export const tableDisplayInput = {
     layout: z
         .enum(CARD_LAYOUTS)
         .optional()
-        .describe("'table' (default) to compare values across columns; 'list' for rows read by a name (people, companies); 'gallery' for rows recognised by a picture (needs fields.image); 'board' for rows moving through statuses (needs groupBy)."),
-    columns: z.array(z.string()).optional().describe(`table layout only: the columns to show, in this order. Defaults to the first ${CARD_MAX_COLUMNS}.`),
+        .describe('table (default): to compare values; list: people, companies or messages read by a name; gallery: only when an image column is filled (fields.image); board: rows moving through statuses, a pipeline or tasks (groupBy).'),
+    columns: z.array(z.string()).optional().describe(`table: the columns shown, in order (default: the first ${CARD_MAX_COLUMNS}).`),
     widths: z
         .record(z.string(), z.number())
         .optional()
-        .describe(
-            `table layout only: column name to width in pixels, ${TABLE_VIEW_COLUMN_WIDTH.min} to ${TABLE_VIEW_COLUMN_WIDTH.max}, e.g. { id: 64, score: 80 }. Give short columns (ids, numbers, flags) a narrow width so the wide ones fit on screen; an unlisted column sizes itself.`
-        ),
+        .describe(`table: pixels per column (${TABLE_VIEW_COLUMN_WIDTH.min}-${TABLE_VIEW_COLUMN_WIDTH.max}), narrow for ids and numbers.`),
     sort: z
         .object({ column: z.string(), dir: z.enum(['asc', 'desc']).default('asc') })
         .optional()
-        .describe('Which rows come first, e.g. { column: "score", dir: "desc" }. Default: insertion order.'),
+        .describe('Which rows come first. Default: insertion order.'),
     where: z
         .array(z.object({ column: z.string(), equals: z.union([z.string(), z.number(), z.boolean(), z.null()]) }))
         .optional()
-        .describe('Only the rows matching every one of these equalities.'),
+        .describe('Only the rows matching all of these.'),
     fields: z
         .object({
-            title: z.string().optional().describe('Column each item is named by; required for every layout but table'),
-            subtitle: z.string().optional().describe('Column shown under the title'),
-            image: z.string().optional().describe('Column holding an image URL or a workspace path'),
-            badge: z.string().optional().describe('Column shown as a colored badge, e.g. a status'),
-            value: z.string().optional().describe('Column shown as the headline number'),
-            date: z.string().optional().describe('Column holding a date'),
+            title: z.string().optional(),
+            subtitle: z.string().optional(),
+            image: z.string().optional(),
+            badge: z.string().optional(),
+            value: z.string().optional(),
+            date: z.string().optional(),
         })
         .optional()
-        .describe('Which column plays which role in a list, gallery or board.'),
+        .describe('The column playing each role in a list, gallery or board: title (required there), image (a URL or a workspace path), badge (a status), value (the headline number).'),
     formats: z
         .record(z.string(), z.string())
         .optional()
-        .describe(`Column name to display format: ${CARD_FORMATS.join(', ')}, or currency:XXX with an ISO code. progress takes 0-1 or 0-100, rating 0-5.`),
+        .describe(`Column to format: ${CARD_FORMATS.join(', ')}, or currency:XXX (progress 0-1 or 0-100, rating 0-5).`),
     tones: z
         .record(z.string(), z.enum(CARD_TONES))
         .optional()
-        .describe("Badge value to color, e.g. { Won: 'green', Lost: 'red' }; unlisted values get a stable color. On a board, the key order is the column order."),
-    groupBy: z.string().optional().describe('board only: the column whose values become its columns, e.g. a stage'),
+        .describe('Badge value to color. On a board, the key order is the column order.'),
+    groupBy: z.string().optional().describe('board: the column whose values become its columns'),
     display: z
         .object({ shape: z.enum(CARD_GALLERY_SHAPES).optional(), arrangement: z.enum(CARD_GALLERY_ARRANGEMENTS).optional() })
         .optional()
-        .describe("gallery only: the picture shape ('square' by default), and 'carousel' for one sideways row instead of a 'grid'"),
+        .describe('gallery: picture shape and arrangement (square, grid by default)'),
 }
 
 export const tableTargetInput = {

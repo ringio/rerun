@@ -13,9 +13,9 @@ export interface TrialStartedProps {
   trialDays: number;
   /** "12 March", preformatted. */
   trialEndsLabel: string;
-  /** "$49", preformatted. */
+  /** "$29", preformatted. */
   monthlyPriceLabel: string;
-  /** "3 coworkers and 350 credits", what the trial holds. */
+  /** "4 coworkers and 350 credits", what the trial holds. */
   includedLabel: string;
   /** False on the cardless arm of the trial test: nothing rolls over on its own at the end. */
   hasCard?: boolean;
@@ -72,7 +72,7 @@ export default function TrialStarted({
       </Section>
 
       <Section style={cta}>
-        <Button href={workspaceUrl}>{t("trialStarted.button")}</Button>
+        <Button brand={brand} href={workspaceUrl}>{t("trialStarted.button")}</Button>
       </Section>
       <Text style={text.footnote}>
         {hasCard
@@ -87,8 +87,8 @@ TrialStarted.PreviewProps = {
   workspaceName: "Acme",
   trialDays: 5,
   trialEndsLabel: "12 March",
-  monthlyPriceLabel: "$49",
-  includedLabel: "3 coworkers and 350 credits",
+  monthlyPriceLabel: "$29",
+  includedLabel: "4 coworkers and 350 credits",
   workspaceUrl: "https://app.rerun.build",
   appUrl: "https://app.rerun.build",
   unsubscribeUrl: "https://app.rerun.build/unsubscribe",

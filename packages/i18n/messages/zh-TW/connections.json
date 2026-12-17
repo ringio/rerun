@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "使用您的 xAI 帳號登入"
+            },
+            "antigravity": {
+                "title": "Google AI Pro 或 Ultra",
+                "hint": "使用您的 Google 帳號登入"
             }
         },
         "summary": "{kind} · {count, plural, other {# 個模型}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "時段",
             "fiveHour": "5 小時",
+            "groupFiveHour": "{label} 5 小時",
             "weekly": "每週",
             "monthly": "每月",
             "modelWeekly": "{label} 每週",
@@ -76,7 +81,8 @@
             "opencodeRetired": "OpenCode 已不再提供",
             "codexOutdated": "此 Box 上的 Codex CLI 版本過舊",
             "notInChatgptPlan": "不在您的 ChatGPT 方案中",
-            "notInGrokPlan": "不在您的 Grok 方案中"
+            "notInGrokPlan": "不在您的 Grok 方案中",
+            "notInGooglePlan": "不在您的 Google AI 方案中"
         },
         "pricePerMillion": "輸入 {input} · 輸出 {output} /M",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "將請求傳送到您自己的相容 OpenRouter 路由器",
         "inputLabel": "OpenRouter 基礎網址"
     },
+    "openaiBaseUrl": {
+        "label": "區域端點",
+        "helper": "適用於啟用資料落地的專案，例如歐洲的 eu.api.openai.com",
+        "inputLabel": "OpenAI 基礎網址"
+    },
     "planLimits": {
         "title": "方案用量",
         "empty": "此方案下次執行後，用量就會顯示在這裡。",
         "updatedJustNow": "剛剛更新",
         "updatedAgo": "{age}前更新",
         "used": "已使用 {percent}",
-        "usedWithReset": "已使用 {percent}，{reset}"
+        "usedWithReset": "已使用 {percent}，{reset}",
+        "resetsToday": "{time}重設",
+        "resetsOn": "{day} {time}重設"
     },
     "meter": {
         "planLimit": "{name}限制已使用量",
         "monthlyCredits": "本月點數已使用量"
-    },
-    "providerPicker": {
-        "added": "已新增"
     },
     "status": {
         "paused": "已暫停",
@@ -176,7 +186,9 @@
         "codeExpired": "代碼已過期，請重新開始",
         "deleteFailed": "無法刪除連結",
         "defaultFailed": "無法變更預設模型",
-        "backupsFailed": "無法儲存備用模型"
+        "backupsFailed": "無法儲存備用模型",
+        "routesFailed": "無法儲存路由",
+        "smartRoutingForAllFailed": "無法將同事切換到智慧路由"
     },
     "addProvider": {
         "addKey": "新增金鑰"
@@ -217,11 +229,14 @@
         "lockDefault": "這是預設模型。請先選擇其他預設模型。",
         "lockLast": "同事至少需要這個來源中的一個模型。",
         "lockCustom": "自訂模型。請在下方移除。",
-        "available": "您的同事可以使用",
-        "count": "{on}/{total}",
         "availableEmpty": "將模型拖曳到這裡，讓同事可以使用。",
         "hidden": "已關閉",
-        "hiddenEmpty": "將模型拖曳到這裡，讓同事不使用它。"
+        "hiddenEmpty": "將模型拖曳到這裡，讓同事不使用它。",
+        "picker": {
+            "title": "在模型選擇器中",
+            "hint": "同事會依這個順序看到它們。"
+        },
+        "hiddenHint": "同事無法選用這些模型。"
     },
     "opencode": {
         "goTitle": "包含在 OpenCode Go 中",
@@ -257,16 +272,9 @@
         "adminOnly": "只有管理員可以變更 AI 供應商",
         "groups": {
             "default": "預設模型",
+            "routes": "路由",
             "backups": "備用",
-            "included": "已包含",
-            "plans": "您的訂閱",
-            "keys": "您的 API 金鑰",
-            "noPlan": "您的訂閱和 API 金鑰"
-        },
-        "pitch": {
-            "plans": "已經在使用 {tools}？您的同事可以使用您的方案執行。",
-            "keysWithCustom": "直接按 token 付費給供應商，或執行您自己的模型。",
-            "keys": "直接按 token 付費給供應商。"
+            "lastResort": "最後手段"
         },
         "default": {
             "via": "透過 {source}。沒有自己模型的同事會使用它執行。",
@@ -282,8 +290,99 @@
             "noOtherModel": "沒有其他可用的模型。請先新增方案或 API 金鑰。",
             "change": "變更"
         },
+        "routes": {
+            "auto": "智慧路由",
+            "otherwise": "其他情況",
+            "followsDefault": "預設模型（{model}）",
+            "add": "新增路由",
+            "full": "最多 {max} 條路由",
+            "notReady": "{source} 尚未就緒：此路由改用預設模型執行",
+            "remove": "刪除路由",
+            "done": "完成",
+            "removeExample": "移除「{example}」",
+            "pickTemplate": "哪一種任務？",
+            "custom": {
+                "name": "自訂路由",
+                "description": "描述您自己的任務類型"
+            },
+            "templates": {
+                "quick": {
+                    "name": "快速問題",
+                    "description": "提出簡短的事實問題、詢問定義或快速查詢",
+                    "example1": "東京現在幾點？",
+                    "example2": "EBITDA 是什麼意思？"
+                },
+                "rewrite": {
+                    "name": "改寫與翻譯",
+                    "description": "要求改寫、縮短、校對、翻譯或排版訊息中附上的文字",
+                    "example1": "把這封郵件寫短一點",
+                    "example2": "把這段翻成西班牙文"
+                },
+                "summaries": {
+                    "name": "摘要",
+                    "description": "要求摘要一封電子郵件、一份文件、一個網頁或一串討論",
+                    "example1": "摘要這串討論",
+                    "example2": "這份 PDF 在說什麼？"
+                },
+                "digests": {
+                    "name": "例行摘要",
+                    "description": "像例行工作那樣，要求定期摘要或狀態更新",
+                    "example1": "每日新潛在客戶摘要",
+                    "example2": "未結案工單的每週狀態"
+                },
+                "inbox": {
+                    "name": "收件匣整理",
+                    "description": "要求整理、標記或封存收到的電子郵件或訊息，但不寫信給任何人",
+                    "example1": "整理我的未讀郵件",
+                    "example2": "封存電子報"
+                },
+                "code": {
+                    "name": "程式碼",
+                    "description": "要求撰寫、審查或除錯程式碼或腳本",
+                    "example1": "修正這個儲存庫中失敗的測試",
+                    "example2": "寫一個重新命名這些檔案的腳本"
+                },
+                "planning": {
+                    "name": "規劃與策略",
+                    "description": "要求擬定計畫、策略，或權衡各種選項做出決定",
+                    "example1": "規劃我們新方案的推出",
+                    "example2": "我們該漲價嗎？"
+                },
+                "analysis": {
+                    "name": "深度分析",
+                    "description": "要求分多個步驟分析資料、數字或文件並得出結論",
+                    "example1": "上個月的銷售為什麼下滑？",
+                    "example2": "比較這三份合約"
+                },
+                "clients": {
+                    "name": "客戶訊息",
+                    "description": "要求撰寫客戶或潛在客戶會閱讀的內容",
+                    "example1": "回覆這位客戶的客訴",
+                    "example2": "為這位潛在客戶寫一份提案"
+                }
+            },
+            "whenPlaceholder": "提出簡短問題、查詢或要求摘要",
+            "thenRun": "執行模型",
+            "exampleAdd": "範例",
+            "examplesFull": "最多 {max} 個範例",
+            "name": "路由名稱",
+            "when": "當第一則訊息……",
+            "toggle": "自動路由",
+            "autoLead": "把每段對話交給合適的模型",
+            "forAll": "用於所有同事",
+            "forAllNoRoute": "請先新增一條路由",
+            "forAllTitle": "為所有同事開啟智慧路由？",
+            "forAllDescription": "每位同事保留自己的模型作為備用。",
+            "forAllConfirm": "全部使用",
+            "forAllDone": "{count, plural, other {# 位同事}}已使用智慧路由",
+            "forAllAlready": "所有同事都已使用智慧路由",
+            "forAllFailed": "{count, plural, other {# 位同事}}未能切換到智慧路由：{names}",
+            "groupLight": "較輕量 · {model}",
+            "groupStrong": "較強大 · {model}"
+        },
         "backups": {
             "add": "新增備用模型",
+            "addHint": "當某個方案用完時接手",
             "rank": "{rank, selectordinal, other {第 # 順位}} · 透過 {source}",
             "rankNotReady": "{rank, selectordinal, other {第 # 順位}} · {source} 尚未就緒，已略過",
             "moveUp": "將 {model} 上移",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "新增訂閱",
-        "addApiKey": "新增 API 金鑰"
+        "addApiKey": "新增 API 金鑰",
+        "sections": {
+            "models": {
+                "label": "路由",
+                "description": "執行哪個模型，由誰接手"
+            },
+            "plans": {
+                "label": "訂閱",
+                "description": "使用您已付費的方案"
+            },
+            "keys": {
+                "label": "API 金鑰",
+                "description": "直接向供應商按 token 付費"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "在 ChatGPT 中允許以代碼登入",
@@ -364,7 +477,6 @@
         "done": "完成",
         "helper": "會顯示在每位同事的模型選擇器中。"
     },
-    "letsGo": "開始吧",
     "custom": {
         "server": "伺服器",
         "other": "其他",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "以 token 為單位，適用於伺服器未自行提供大小的模型",
         "vision": "模型可以看圖片",
         "visionHelper": "螢幕截圖和電腦操作需要此功能",
+        "responsesApi": "使用 Responses API",
+        "responsesApiHelper": "適用於所有模型。需要它的模型會自動切換",
         "probe": {
             "unreachableCloud": "無法連線到 {host}。必須是會回應的公開網址。",
             "unreachableLocal": "無法連線到 {host}。請確認伺服器正在執行，且引擎可以連線到它。",
             "unauthorized": "伺服器拒絕了這把金鑰。請確認已完整複製。",
-            "forbiddenNoKey": "伺服器拒絕了沒有金鑰的請求（{status}）。在通道後面，Ollama 需要在通道上加上 --http-host-header localhost:11434，或貼上伺服器需要的金鑰。",
+            "unauthorizedHeaders": "伺服器拒絕了請求（{status}）。請確認金鑰和標頭已完整複製。",
+            "cloudflareAccess": "Cloudflare Access 拒絕了請求。請將它的服務權杖新增為標頭：CF-Access-Client-Id 和 CF-Access-Client-Secret。",
+            "forbiddenNoKey": "伺服器拒絕了沒有金鑰的請求（{status}）。在通道後面，Ollama 需要在通道上加上 --http-host-header localhost:11434。在 Cloudflare Access 後面，請把它的服務權杖新增為標頭。否則，請貼上伺服器需要的金鑰。",
             "notListed": "這個伺服器沒有列出模型。請輸入要執行的模型 ID。",
             "refused": "伺服器拒絕了 {model}：{detail}",
             "refusedPlain": "伺服器拒絕了 {model}。",
             "refusedUnnamedDetail": "伺服器拒絕了這個模型：{detail}",
             "refusedUnnamed": "伺服器拒絕了這個模型。"
+        },
+        "headers": {
+            "add": "新增標頭",
+            "addOne": "新增一個標頭",
+            "title": "標頭",
+            "helper": "隨每個請求送出，例如 Cloudflare Access 服務權杖",
+            "name": "標頭",
+            "value": "值",
+            "saved": "已儲存，輸入即可取代",
+            "saveFailed": "無法儲存這個標頭。",
+            "invalid": "請檢查標頭 {name}：它需要一個由一般字元組成的值，名稱只能由字母、數字和連字號組成，不能重複，且不能是 Authorization、Host 或 Content-Type。",
+            "removeTitle": "移除標頭 {name}？",
+            "removeDescription": "傳送到伺服器的請求將不再帶有它。需要它的伺服器會拒絕這些請求。",
+            "remove": "移除"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "這組代碼已過期。",
             "retry": "我們再試一次。",
             "grabCode": "先取得一組代碼。"
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "我會在這裡等您。",
+            "waiting": "貼上 Google 給您的內容。",
+            "checking": "檢查中",
+            "expired": "此連結已過期。",
+            "connected": "一切就緒！"
+        },
+        "signInStep": "登入 Google",
+        "opening": "Google 正在新分頁中開啟",
+        "open": "使用 Google 登入",
+        "openAgain": "再次開啟 Google",
+        "newLink": "取得新連結",
+        "pasteStep": "貼上代碼",
+        "checkingCode": "正在檢查代碼…",
+        "codeAccepted": "代碼已接受",
+        "codePlaceholder": "Google 提供的代碼",
+        "paste": "貼上",
+        "pasteHint": "使用 ⌘V 或 Ctrl+V 貼到欄位中。",
+        "freeTier": "使用 Antigravity 的免費額度。Google AI Pro 和 Ultra 需要個人 Google 帳號。"
+    },
+    "foundPlans": {
+        "onComputer": "已在這台電腦登入",
+        "connect": "連接",
+        "later": "暫不",
+        "pair": {
+            "title": "在 {brand} 中使用 {plan}？",
+            "titleMany": "在 {brand} 中使用你的 AI 方案？",
+            "linked": "你的 AI 方案已連結到 {brand}"
         }
     }
 }

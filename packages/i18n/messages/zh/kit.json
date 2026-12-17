@@ -8,7 +8,9 @@
             "decline": "暂不",
             "explain": "说明原因",
             "approve": "批准",
-            "approved": "已批准"
+            "approved": "已批准",
+            "waitingFor": "等待 {name}",
+            "onlyApprover": "只有 {name} 可以回复"
         },
         "alert": {
             "title": "通知",
@@ -94,6 +96,14 @@
             "empty": "暂无数据行。",
             "more": "还有 {count} 项",
             "rating": "{value} 分（满分 5 分）"
+        },
+        "routineOffer": {
+            "title": "{name} 完成了第一项任务",
+            "text": "想让它每天早上自动再做一次吗？一键转为例行任务。",
+            "accept": "好的，每天早上",
+            "notNow": "暂不",
+            "created": "已创建例行任务：每天早上 8 点",
+            "view": "查看"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "增长负责人",
             "accountExecutive": "客户主管",
             "operationsSpecialist": "运营专员"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "获取 {brand} 应用",
+            "title": "{brand}",
+            "line": "在应用中体验更佳",
+            "install": "获取"
         }
     }
 }

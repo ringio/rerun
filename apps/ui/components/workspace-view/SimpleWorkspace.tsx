@@ -1,28 +1,25 @@
 'use client'
 
 import { byRecency } from '@rerun/contracts'
-import { Stripes } from '@rerun/ui/primitives'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useCoworkerMenu } from '@/components/agent/CoworkerMenuItems'
 import type { ChatsFilter } from '@/components/agent/sheet/AgentChatsList'
-import { ShareAgentDialog } from '@/components/agent/share/ShareAgentDialog'
 import { AgentDesktopView } from '@/components/desktop/AgentDesktopView'
-import { DeleteAgentDialog } from '@/components/dialogs/DeleteAgentDialog'
 import { SidePanelResizeHandle } from '@/components/layout/SidePanelResizeHandle'
-import type { CoworkerTileActions } from '@/components/workspace-view/CoworkerTile'
 import { SimpleChatPane } from '@/components/workspace-view/SimpleChatPane'
 import { SimpleDetailsPane } from '@/components/workspace-view/SimpleDetailsPane'
 import { SimpleSidebar } from '@/components/workspace-view/SimpleSidebar'
-import { useDetailsBesideChat, useDetailsOpen } from '@/components/workspace-view/useDetailsOpen'
+import { useDetailsBesideChat, useDetailsColumn, useDetailsOpen } from '@/components/workspace-view/useDetailsOpen'
 import { useForemanInCenter } from '@/components/workspace-view/useForemanInCenter'
 import { useAgentSheetView, type AgentSheetRequest } from '@/hooks/useAgentSheetView'
-import { useBoxViewer } from '@/hooks/useBoxAccess'
 import { cn } from '@/lib/utils'
 import { FOREMAN_OPENED, SIMPLE_LIST_WIDTH, initialOpenOf } from '@/lib/workspace-view'
 import { useBoardStore } from '@/stores/board.store'
 import { useCoworkerPreviewsStore } from '@/stores/coworker-previews.store'
 import { useSimpleDetailsStore } from '@/stores/simple-details.store'
-import { selectForemanVisible, useForemanStore } from '@/stores/foreman.store'
+import { useForemanStore } from '@/stores/foreman.store'
+import { useForemanVisible } from '@/components/foreman/useForemanVisible'
 import { useSession } from '@/supabase/session/SessionProvider'
 
 const lastOpenedKey = (workspaceId: number) => `rerun:simple-view-coworker:${workspaceId}`
@@ -69,8 +66,7 @@ export function SimpleWorkspace() {
     const chats = chatsOf && chatsOf.agentId === selectedAgentId ? chatsOf.filter : null
     const [newThreadFor, setNewThreadFor] = useState<string | null>(null)
     const [openSessionRequest, setOpenSessionRequest] = useState<{ sessionId: string; title: string; runId: string | null } | null>(null)
-    const [deleteAgentId, setDeleteAgentId] = useState<string | null>(null)
-    const [shareOpen, setShareOpen] = useState(false)
+    const menu = useCoworkerMenu()
     const besideChat = useDetailsBesideChat()
     const detailsOpen = useDetailsOpen()
     const setDetailsWanted = useSimpleDetailsStore(s => s.setWanted)
@@ -81,13 +77,13 @@ export function SimpleWorkspace() {
     // card's column on it, the list of what waits on the person floats over the chat.
     const handleRequest = useCallback((request: AgentSheetRequest) => {
         const agentId = useBoardStore.getState().selectedAgentId
-        if (request.kind === 'screen') useSimpleDetailsStore.getState().setWanted(true)
+        if (request.kind === 'screen' || request.kind === 'card') useSimpleDetailsStore.getState().setWanted(true)
         else if (request.kind === 'chats' && agentId) setChatsOf({ agentId, filter: request.filter })
+        else if (request.kind === 'newThread' && agentId) setNewThreadFor(agentId)
     }, [])
     const { displayedTab, setViewTab } = useAgentSheetView(handleRequest)
 
-    const foremanVisible = useForemanStore(selectForemanVisible)
-    const viewer = useBoxViewer()
+    const foremanVisible = useForemanVisible()
     const foremanInCenter = useForemanInCenter()
 
     // Once per workspace: what was open last on this device (`initialOpenOf`). A coworker a link already
@@ -105,10 +101,7 @@ export function SimpleWorkspace() {
     }, [workspaceId, previewsLoaded, restoredFor, foremanVisible])
     const settled = !!workspaceId && restoredFor === workspaceId
 
-    // Mounted the first time it opens, then kept: opening it again only slides it in. Open with the
-    // page, it is simply there.
-    const [details, setDetails] = useState({ mounted: false, slideIn: false })
-    if (agent && detailsOpen && !details.mounted) setDetails({ mounted: true, slideIn: settled })
+    const details = useDetailsColumn(selectedAgentId, detailsOpen, !!agent && detailsOpen)
 
     // Written only once the workspace has been restored: before that, the Chief of Staff's column open
     // by default would replace what is about to be read.
@@ -128,31 +121,10 @@ export function SimpleWorkspace() {
         if (workspaceId && deleted) useBoardStore.getState().selectAgent(mostRecentCoworker())
     }, [workspaceId, selectedAgentId, agents])
 
-    const openCoworker = useCallback((agentId: string) => useBoardStore.getState().selectAgent(agentId), [])
-
-    const actionsFor = useCallback(
-        (agentId: string): CoworkerTileActions => ({
-            onNewConversation: () => {
-                openCoworker(agentId)
-                setNewThreadFor(agentId)
-            },
-            onAllConversations: () => {
-                openCoworker(agentId)
-                setChatsOf({ agentId, filter: 'all' })
-            },
-            onOpenCard: () => {
-                openCoworker(agentId)
-                useSimpleDetailsStore.getState().setWanted(true)
-            },
-            onDuplicate: () => {
-                const agent = useBoardStore.getState().agents.find(a => a.id === agentId)
-                if (agent) useBoardStore.getState().requestCreation({ kind: 'duplicate', agentId, agentName: agent.name, spaceId: agent.spaceId }, viewer)
-            },
-            onMoveToBox: spaceId => useBoardStore.getState().moveAgentToBox(agentId, spaceId, viewer),
-            onDelete: () => setDeleteAgentId(agentId),
-        }),
-        [openCoworker, viewer]
-    )
+    const openCoworker = useCallback((agentId: string, unseen?: { sessionId: string; title: string }) => {
+        useBoardStore.getState().selectAgent(agentId)
+        if (unseen) setOpenSessionRequest({ ...unseen, runId: null })
+    }, [])
 
     const consumeNewThread = useCallback(() => setNewThreadFor(null), [])
     const consumeOpenSession = useCallback(() => setOpenSessionRequest(null), [])
@@ -160,12 +132,11 @@ export function SimpleWorkspace() {
 
     return (
         <div className="relative flex h-full min-h-0 w-full overflow-hidden">
-            {workspace?.is_sandbox && <Stripes fade="edges" edgeWidth={104} color="rgb(245 158 11 / 0.16)" />}
             {/* Its widths are the list's track in BoardChatSplit, where the Chief of Staff takes the rest. */}
             {/* With the Chief of Staff in the middle the card is the list's width: its own edge is the line. */}
             <div ref={listRef} className={cn('relative h-full w-[var(--simple-list-w,18rem)] shrink-0 bg-sidebar', !foremanInCenter && 'border-e border-border')}>
-                <SimpleSidebar onOpenCoworker={openCoworker} actionsFor={actionsFor} />
-                <SidePanelResizeHandle panelRef={listRef} config={SIMPLE_LIST_WIDTH} widthVar="--simple-list-w" edge="right" look="line" varTarget={splitOf} />
+                <SimpleSidebar onOpenCoworker={openCoworker} actionsFor={menu.actionsFor} />
+                <SidePanelResizeHandle panelRef={listRef} config={SIMPLE_LIST_WIDTH} widthVar="--simple-list-w" edge="right" varTarget={splitOf} />
             </div>
             {/* Hidden rather than unmounted while the Chief of Staff has the middle: a reply streaming keeps going. */}
             <div className={foremanInCenter ? 'hidden' : 'contents'}>
@@ -179,11 +150,12 @@ export function SimpleWorkspace() {
                     settling={!settled}
                 />
             </div>
+            {/* Open with the page, before the workspace is restored, it is simply there. */}
             {agent && details.mounted && (
                 <SimpleDetailsPane
                     agent={agent}
                     open={detailsOpen}
-                    slideIn={details.slideIn}
+                    slideIn={settled && details.slides}
                     screen={displayedTab}
                     onScreenChange={setViewTab}
                     onClose={() => setDetailsWanted(false)}
@@ -192,21 +164,11 @@ export function SimpleWorkspace() {
                         setViewTab(null)
                         if (!besideChat) setDetailsWanted(false)
                     }}
-                    onShare={() => setShareOpen(true)}
-                    onDelete={() => setDeleteAgentId(agent.id)}
+                    onShare={() => menu.openShare(agent.id)}
+                    onDelete={() => menu.openDelete(agent.id)}
                 />
             )}
-            {agent && <ShareAgentDialog agentId={agent.id} agentName={agent.name} open={shareOpen} onOpenChange={setShareOpen} />}
-            {deleteAgentId && (
-                <DeleteAgentDialog
-                    agentId={deleteAgentId}
-                    agentName={agents.find(a => a.id === deleteAgentId)?.name}
-                    open
-                    onOpenChange={open => {
-                        if (!open) setDeleteAgentId(null)
-                    }}
-                />
-            )}
+            {menu.dialogs}
             <AgentDesktopView />
         </div>
     )

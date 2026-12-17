@@ -4,14 +4,14 @@ import { actorFromContext, callableEngineAgentIds } from '@/app/api/_auth/access
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
 import type { AgentChatTarget } from '@/app/api/_services/chat.service'
 import type { ChatParams } from '@/lib/chat/start-chat'
-import { supportsBrainSkillAudience, supportsForemanVault, supportsServiceTarget } from '@/lib/engine/client'
+import { supportsBrainSkillAudience, supportsForemanToolRules, supportsForemanVault, supportsServiceTarget } from '@/lib/engine/client'
 import { featuresForActor } from '@/lib/workspace/features.server'
-import { foremanEngineBrief } from './engine-brief'
+import { foremanEngineBrief, foremanTurnSurface } from './engine-brief'
 import { mintForemanHubToken } from './hub-token'
 import type { ForemanState } from './phase'
 import { drawsPlanCard } from './subscription-offer'
 
-type ForemanTurnChoice = Pick<ChatParams, 'connectionId' | 'model' | 'effort' | 'source'> & { greeting?: boolean; typed?: boolean }
+type ForemanTurnChoice = Pick<ChatParams, 'connectionId' | 'model' | 'effort' | 'source' | 'call'> & { greeting?: boolean; typed?: boolean }
 
 // What the engine is handed with every message to the Chief of Staff, whoever sends it: the
 // instructions and the tools of where the workspace stands now, with a token that carries this
@@ -22,7 +22,7 @@ export async function foremanTurnParams(ctx: WorkspaceContext, state: ForemanSta
     return {
         ...turn,
         ...(allowed.modelPicker ? { connectionId, model, effort } : {}),
-        foreman: { ...foremanEngineBrief(state, { greeting, typed, allowed, planCard: allowed.aiProviders && drawsPlanCard(state.client, turn.source), vault: await supportsForemanVault(target.conn), brainSkills: await supportsBrainSkillAudience(target.conn), serviceTarget: await supportsServiceTarget(target.conn) }), hubToken: mintForemanHubToken(ctx.workspace.id, ctx.userId) ?? undefined },
+        foreman: { ...foremanEngineBrief(state, { greeting, typed, allowed, planCard: allowed.aiProviders && drawsPlanCard(state.client, turn.source), surface: foremanTurnSurface(state, turn.source), vault: await supportsForemanVault(target.conn), brainSkills: await supportsBrainSkillAudience(target.conn), serviceTarget: await supportsServiceTarget(target.conn), toolRules: await supportsForemanToolRules(target.conn) }), hubToken: mintForemanHubToken(ctx.workspace.id, ctx.userId) ?? undefined },
         callableAgentIds: await callableEngineAgentIds(actor),
     }
 }

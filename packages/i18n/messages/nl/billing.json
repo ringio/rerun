@@ -25,8 +25,6 @@
             "creditsLeft": "{credits} over"
         },
         "referrals": {
-            "title": "Nodig een vriend uit",
-            "pitch": "Neemt een vriend een abonnement via jouw link, dan krijgen jullie allebei een maand gratis.",
             "linkLabel": "Je uitnodigingslink",
             "copy": "Kopiëren",
             "copied": "Gekopieerd",
@@ -34,11 +32,9 @@
             "freeMonths": "Gratis maanden",
             "monthsOf": "{earned} van {cap}",
             "progressLabel": "{earned} van {cap} gratis maanden verdiend",
-            "firstPayment": "Verrekend bij je eerste betaling",
             "friends": "Vrienden",
             "empty": "Vrienden die zich via jouw link aanmelden, zie je hier.",
             "more": "+{count} meer",
-            "loadFailed": "Kan je uitnodigingen niet laden.",
             "status": {
                 "subscribed": "+1 maand",
                 "trial": "Proefperiode",
@@ -87,15 +83,6 @@
             "addedTitle": "Credits toegevoegd",
             "addedBody": "{count, plural, one {# credit staat} other {# credits staan}} in je workspace. Ze verlopen nooit, en je coworkers gaan verder waar ze gestopt waren.",
             "title": "{brand}-credits kopen",
-            "eachPack": "Elk pakket voegt {count, plural, one {# credit} other {# credits}} toe voor {price}, eenmalig betaald. Ze verlopen nooit.",
-            "packs": "{count, plural, one {# pakket} other {# pakketten}}",
-            "packCredits": "{count, plural, one {# credit} other {# credits}}, verlopen nooit",
-            "lessAria": "Eén pakket minder",
-            "moreAria": "Eén pakket meer",
-            "dueBeforeTax": "Vandaag te betalen, excl. btw",
-            "buy": "Credits kopen",
-            "payOnStripe": "Betalen via Stripe",
-            "chargedOnce": "Eenmalig van deze kaart afgeschreven.",
             "checkoutFootnote": "Je betaalt op een beveiligde Stripe-pagina en komt daarna hier terug."
         }
     },
@@ -217,20 +204,6 @@
             "finalizing": "Abonnement afronden"
         }
     },
-    "templatePurchase": {
-        "title": "Bedankt voor je aankoop",
-        "waiting": "Je aankoop wordt afgerond, dit duurt maar even.",
-        "timeout": "Je betaling is gelukt. Het duurt langer dan normaal voordat hij verschijnt, ververs zo de pagina.",
-        "fallbackTitle": "je template",
-        "readyOne": "\"{title}\" is van jou. Klaar om de coworker te plaatsen?",
-        "readyMany": "\"{title}\" is van jou. Klaar om de {count} coworkers te plaatsen?",
-        "needsPlan": "\"{title}\" is van jou. Je hebt een actief {brand}-abonnement nodig om hem te installeren.",
-        "finalizing": "Aankoop afronden",
-        "close": "Sluiten",
-        "placeOne": "Coworker plaatsen",
-        "placeMany": "{count} coworkers plaatsen",
-        "subscribe": "Abonneren"
-    },
     "checkout": {
         "trialEndFallback": "het einde van je proefperiode",
         "badge": {
@@ -277,7 +250,7 @@
                 "title": "Start je gratis proefperiode",
                 "subtitle": "Kaart vereist, $0 vandaag. Op {date} wordt {price} afgeschreven, tenzij je eerder opzegt.",
                 "cta": "Gratis proefperiode starten",
-                "footnote": "$0 vandaag. Zeg je op vóór {date}, dan betaal je niets."
+                "footnote": "Vandaag $0. We mailen je de dag voor de eerste afschrijving op {date}, en je zegt met één klik op."
             },
             "trialCardless": {
                 "title": "Upgraden naar Pro",
@@ -544,7 +517,7 @@
             "sunkPaidDescription": "Het is hoe dan ook van jou tot {date}. De credits die je niet gebruikt, gaan mee verloren.",
             "reasonTitle": "Waarom vertrek je?",
             "reasonDescription": "In je eigen woorden. Zo weten we wat we eerst moeten verbeteren.",
-            "offerDescription": "Je abonnement en je coworkers blijven precies zoals ze zijn.",
+            "offerDescription": "Er wordt niets afgeschreven terwijl hij slaapt, en er gaat niets verloren.",
             "farewellTitle": "Je coworkers worden stil op {date}",
             "farewellDescription": "Planningen gaan niet meer af en je workspace wordt gepauzeerd.",
             "claimedTitle": "Bedankt dat je blijft",
@@ -552,12 +525,15 @@
             "remindedTitle": "We herinneren je op {date}",
             "remindedDescription": "Tot dan verandert er niets. Je coworkers blijven werken.",
             "cancelledTitle": "Opzegging bevestigd",
-            "cancelledDescription": "Je wordt niet meer gefactureerd. Je coworkers werken tot {date}."
+            "cancelledDescription": "Je wordt niet meer gefactureerd. Je coworkers werken tot {date}.",
+            "offerTrialDescription": "Je proefperiode en je coworkers blijven precies zoals ze zijn.",
+            "pausedTitle": "Je workspace neemt een pauze",
+            "pausedDescription": "Tijdens de pauze wordt er niets afgeschreven."
         },
         "offerTitle": {
-            "too_expensive": "We verlagen liever de prijs dan dat we je kwijtraken",
-            "unused": "Geef het nog een maand",
-            "too_complex": "Neem nog een maand om het in te richten",
+            "too_expensive": "Neem een pauze in plaats van te betalen",
+            "unused": "Pauzeer tot je het nodig hebt",
+            "too_complex": "Pauzeer hem en kom er later op terug",
             "low_quality": "Sorry dat het tegenviel",
             "missing_features": "Elke week iets nieuws",
             "switched_service": "Voordat je overstapt",
@@ -591,22 +567,20 @@
             "runsSoFar": "{count, plural, one {<figure>#</figure> run tot nu toe} other {<figure>#</figure> runs tot nu toe}}",
             "runsThisWeek": "{count, plural, one {<figure>#</figure> run deze week} other {<figure>#</figure> runs deze week}}"
         },
-        "offerCard": {
-            "billedOn": "op {date}"
-        },
         "offer": {
-            "trialHalf": {
-                "headline": "50% korting op je eerste maand",
-                "terms": "Daarna {full}/mnd vanaf {fullFrom}. We mailen je vóór {endsOn}, en tot dan kun je nog gratis opzeggen.",
-                "claim": "50% korting claimen",
-                "claimed": "Je eerste factuur is {price} op {endsOn}, daarna {full}/mnd."
+            "trialDays": {
+                "headline": "{count, plural, one {# extra dag proefperiode} other {# extra dagen proefperiode}}",
+                "terms": "Je proefperiode eindigt nu op {date} in plaats van {endsOn}. Tot dan wordt er niets afgeschreven en je kunt nog altijd met één klik opzeggen.",
+                "claim": "{count, plural, one {Neem # extra dag} other {Neem # extra dagen}}",
+                "claimedTitle": "{count, plural, one {# dag toegevoegd} other {# dagen toegevoegd}}",
+                "claimed": "Je proefperiode eindigt nu op {date}. We mailen je de dag ervoor."
             },
-            "nextMonth": {
-                "headline": "Volgende maand voor $1",
-                "terms": "Daarna {full}/mnd vanaf {fullFrom}.",
-                "termsWithAddons": "Je add-ons blijven {addons}/mnd. Daarna {full}/mnd vanaf {fullFrom}.",
-                "claim": "Volgende maand voor $1",
-                "claimed": "Je volgende factuur is {price}. Op {fullFrom} ga je terug naar {full}/mnd."
+            "pause": {
+                "headline": "Pauzeren in plaats van weggaan",
+                "terms": "Zolang hij gepauzeerd is, wordt er niets afgeschreven. Je workspace draait tot {startsOn}, slaapt dan met je coworkers en hun bestanden bewaard, en komt vanzelf terug als de pauze eindigt.",
+                "claim": "{count, plural, one {# maand pauzeren, terug op {date}} other {# maanden pauzeren, terug op {date}}}",
+                "claimedTitle": "Gepauzeerd tot {date}",
+                "claimed": "Je workspace draait tot {startsOn}, slaapt dan tot {date}, wanneer de facturatie weer begint. Daarvoor wordt er niets afgeschreven, en je kunt eerder hervatten vanaf je board."
             }
         },
         "sunk": {
@@ -646,6 +620,20 @@
             "noThanks": "Nee, bedankt",
             "cancelTrial": "Proefperiode opzeggen",
             "cancelSubscription": "Abonnement opzeggen"
+        },
+        "trialOfferTitle": {
+            "too_expensive": "Je AI kan van jezelf zijn",
+            "unused": "Neem een paar extra dagen om het te proberen",
+            "too_complex": "Neem een paar extra dagen om het in te stellen",
+            "low_quality": "Sorry dat het tegenviel",
+            "missing_features": "Elke week iets nieuws",
+            "switched_service": "Voordat je overstapt",
+            "other": "Voordat je gaat"
+        },
+        "ownAi": {
+            "title": "Geen AI-rekening bovenop het abonnement",
+            "description": "Koppel je Claude- of ChatGPT-abonnement, of een API-sleutel: je coworkers draaien erop, dus de AI kost je niets extra bovenop het abonnement.",
+            "button": "Mijn AI koppelen"
         }
     },
     "usage": {
@@ -985,6 +973,7 @@
                 "endsTitle": "Je abonnement eindigt op {date}.",
                 "trialEndsTitle": "Je proefperiode eindigt op {date}.",
                 "endsBody": "Daarna wordt de workspace gepauzeerd en {days} dagen bewaard.",
+                "pauseTitle": "Gepauzeerd van {start} tot {end}",
                 "resumePro": "Pro hervatten",
                 "resumeTrial": "Proefperiode hervatten",
                 "trialResumedTitle": "Proefperiode hervat",
@@ -1027,11 +1016,10 @@
             "machine": {
                 "title": "Machine",
                 "change": "Grootte wijzigen",
-                "startPro": "Pro nu starten",
-                "trialReason": "Machinegroottes horen bij Pro. Start Pro nu om er een te kiezen.",
                 "locked": {
                     "pastDue": "Betaal eerst de geweigerde factuur.",
-                    "canceling": "Hervat Pro om de machine te wijzigen."
+                    "canceling": "Hervat Pro om de machine te wijzigen.",
+                    "paused": "Hervat Pro om de machine te wijzigen."
                 },
                 "from": "{size} vanaf {date}",
                 "usage": {
@@ -1098,7 +1086,8 @@
             "yourRenewal": "je verlenging",
             "locked": {
                 "pastDue": "Betaal de geweigerde factuur voordat je je facturatie wijzigt.",
-                "canceling": "Hervat Pro voordat je je facturatie wijzigt."
+                "canceling": "Hervat Pro voordat je je facturatie wijzigt.",
+                "paused": "Hervat Pro voordat je je facturatie wijzigt."
             },
             "success": {
                 "proTitle": "Welkom bij Pro",
@@ -1118,16 +1107,7 @@
             "thisMonthResets": "Deze maand, reset op {date}",
             "monthOf": "{left} van {total}",
             "fromPacks": "Uit pakketten, verlopen nooit",
-            "packs": "Creditpakketten",
-            "packLine": "{count, plural, one {# credit} other {# credits}} voor {price}, eenmalig betaald",
-            "lessAria": "Eén pakket minder",
-            "moreAria": "Eén pakket meer",
-            "addsCredits": "+<n></n> {count, plural, one {credit} other {credits}}",
             "seeUsage": "Verbruik bekijken",
-            "pay": "<amount></amount> betalen",
-            "payOnStripe": "Betalen via Stripe",
-            "chargedOnce": "Eenmalig afgeschreven. De credits staan er meteen.",
-            "checkoutFootnote": "Je betaalt op een beveiligde Stripe-pagina en komt daarna hier terug.",
             "acceptTerms": "Accepteer eerst de voorwaarden",
             "trialLeft": "Proefcredits over, van {trial}. Pro voegt elke maand {monthly} toe.",
             "packsAfterTrial": "Creditpakketten komen beschikbaar zodra Pro start.",
@@ -1140,7 +1120,10 @@
                 "title": "{count, plural, one {# credit toegevoegd} other {# credits toegevoegd}}",
                 "body": "Je hebt nu {count, plural, one {# credit} other {# credits}}.",
                 "chargedTo": "Afgeschreven van {card}"
-            }
+            },
+            "popular": "Populairst",
+            "creditsWord": "{count, plural, one {credit} other {credits}}",
+            "payAmount": "{amount} betalen"
         },
         "usage": {
             "lastDays": "{count, plural, one {Afgelopen dag} other {Afgelopen # dagen}} · {credits} credits",
@@ -1172,7 +1155,8 @@
             "yourRenewal": "je verlenging",
             "locked": {
                 "pastDue": "Betaal de geweigerde factuur voordat je je plekken wijzigt.",
-                "canceling": "Hervat Pro voordat je je plekken wijzigt."
+                "canceling": "Hervat Pro voordat je je plekken wijzigt.",
+                "paused": "Hervat Pro voordat je je plekken wijzigt."
             },
             "success": {
                 "title": "Plekken bijgewerkt",
@@ -1220,10 +1204,6 @@
             "empty": "Nog geen factuur.",
             "emptyTrial": "Nog geen factuur. De eerste komt als Pro start."
         },
-        "referral": {
-            "monthsEarned": "Gratis maanden verdiend",
-            "takenOff": "Verrekend met je volgende Pro-factuur."
-        },
         "cancel": {
             "periodEnd": "het einde van je periode",
             "trial": {
@@ -1269,12 +1249,11 @@
             "more": "Eén opslagpakket meer",
             "max": "Maximaal {count} pakketten."
         },
-        "trialReason": "Machinegroottes horen bij Pro. Start Pro nu om er een te kiezen.",
         "lifetimeTrialReason": "Je app-proefperiode loopt nog. Kies een machinegrootte zodra die afloopt.",
-        "startPro": "Pro nu starten",
         "locked": {
             "pastDue": "Betaal eerst de geweigerde factuur.",
-            "canceling": "Hervat Pro om de machine te wijzigen."
+            "canceling": "Hervat Pro om de machine te wijzigen.",
+            "paused": "Hervat Pro om de machine te wijzigen."
         },
         "yourRenewal": "je verlenging",
         "tooFull": "Je machine bevat {used} GB, te veel voor {size} GB.",
@@ -1282,8 +1261,6 @@
         "nothingToday": "Vandaag niets te betalen.",
         "rows": {
             "storage": "Opslag",
-            "memory": "Geheugen",
-            "processor": "Processor",
             "change": "{from} → {to} {unit}",
             "dueToday": "Vandaag te betalen",
             "until": "Tot {date}",
@@ -1293,7 +1270,6 @@
             "perMonth": "{amount} per maand"
         },
         "notes": {
-            "restart": "Je machine herstart één keer, binnen een minuut, zodra er geen coworker draait. Bestanden, coworkers en chats blijven zoals ze zijn.",
             "diskLive": "De schijf groeit ter plekke. Er herstart niets.",
             "partLater": "Wat je teruggeeft, blijft tot {date}.",
             "move": "Op {date} verhuist je workspace naar een nieuwe machine van die grootte: een paar minuten offline, en alles gaat mee.",
@@ -1301,14 +1277,17 @@
             "resizing": "De grootte van je machine wordt aangepast. Over een paar minuten is hij klaar.",
             "diskUsed": "Schijf {used} van {total} GB gebruikt. Een grotere machine geeft meer ruimte voor bestanden en meer coworkers tegelijk.",
             "lifetimeCheckout": "Vanaf vandaag elke maand gefactureerd met je app-plekken.",
-            "lifetimeProrated": "Vandaag gefactureerd voor de rest van de maand, daarna elke maand met je app-plekken."
+            "lifetimeProrated": "Vandaag gefactureerd voor de rest van de maand, daarna elke maand met je app-plekken.",
+            "restartShort": "Je machine herstart één keer, in minder dan een minuut. Bestanden, coworkers en chats blijven."
         },
         "cta": {
             "upgrade": "Upgraden · <amount></amount> betalen",
             "upgradePlain": "Upgraden",
             "keep": "{size} houden",
             "switchOn": "Overstappen op {date}",
-            "subscribe": "Abonneren · {amount} per maand"
+            "subscribe": "Abonneren · {amount} per maand",
+            "startPro": "Pro starten · <amount></amount> betalen",
+            "startProPlain": "Pro starten"
         },
         "success": {
             "upTitle": "Machine {size} onderweg",
@@ -1316,8 +1295,67 @@
             "keptTitle": "Machine {size} behouden",
             "keptBody": "Er verandert niets aan je rekening.",
             "downTitle": "Machine {size} vanaf {date}",
-            "downBody": "Tot dan houd je de grotere machine."
+            "downBody": "Tot dan houd je de grotere machine.",
+            "proTitle": "Pro gestart, machine {size} onderweg"
         },
-        "lifetimeTitle": "Machine"
+        "lifetimeTitle": "Machine",
+        "trial": {
+            "body": "Kies een grotere machine om vandaag Pro te starten, samen gefactureerd."
+        },
+        "total": {
+            "then": "Daarna <amount></amount>",
+            "startsProBadge": "Pro start vandaag"
+        },
+        "payment": {
+            "needed": "Voeg eerst een betaalmethode toe.",
+            "add": "Betaalmethode toevoegen",
+            "change": "Wijzigen"
+        }
+    },
+    "actionLink": {
+        "pageTitle": "Je workspace",
+        "yourWorkspace": "je workspace",
+        "openApp": "{brand} openen",
+        "invalid": {
+            "title": "Deze link werkt niet meer",
+            "subtitle": "Hij is verlopen of was bedoeld voor een ander account. Open de app om verder te gaan waar je gebleven was."
+        },
+        "checkout": {
+            "title": "Houd je coworkers draaiend",
+            "subtitle": "Voeg een kaart toe voor {workspace} op de beveiligde pagina van Stripe. Je abonnement loopt door met alles zoals je het achterliet.",
+            "button": "Verder naar betaling",
+            "doneTitle": "Je abonnement is al actief",
+            "doneSubtitle": "Hier valt niets te doen: je coworkers blijven draaien."
+        },
+        "trial": {
+            "title": "Start je gratis proefperiode",
+            "subtitle": "Start nu de proefperiode van {workspace}, zonder kaart.",
+            "button": "Mijn gratis proefperiode starten",
+            "doneTitle": "Je proefperiode is al begonnen",
+            "doneSubtitle": "Open de app om je coworkers te zien."
+        },
+        "more_time": {
+            "title": "Neem 3 extra dagen proefperiode",
+            "subtitle": "Je bent vaak teruggekomen bij {workspace}: je proefperiode krijgt er 3 dagen bij, gratis. Je kaart wordt pas belast als hij eindigt.",
+            "button": "3 dagen aan mijn proefperiode toevoegen",
+            "doneTitle": "Je 3 extra dagen zijn toegevoegd",
+            "doneSubtitle": "Je proefperiode duurt 3 dagen langer. Open de app om verder te gaan met je coworkers.",
+            "subtitleLight": "Je proefperiode van {workspace} krijgt er 3 dagen bij, gratis. Je kaart wordt pas belast als hij eindigt."
+        }
+    },
+    "moreTime": {
+        "title": "Meer tijd nodig?",
+        "description": "{count, plural, one {Je proefperiode eindigt over minder dan een dag. Neem # extra dag, gratis.} other {Je proefperiode eindigt over minder dan een dag. Neem # extra dagen, gratis.}}",
+        "claim": "{count, plural, one {# dag toevoegen} other {# dagen toevoegen}}",
+        "notNow": "Niet nu",
+        "addedTitle": "{count, plural, one {# dag toegevoegd} other {# dagen toegevoegd}}",
+        "addedDescription": "Je proefperiode eindigt nu op {date}.",
+        "close": "Sluiten",
+        "failed": "De dagen konden niet worden toegevoegd"
+    },
+    "pause": {
+        "resumeNow": "Nu hervatten",
+        "resumed": "Je workspace komt terug",
+        "resumeFailed": "Je workspace kon niet worden hervat"
     }
 }

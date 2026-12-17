@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { agentViewSchema, boardAgentSchema, COWORKER_COLORS, coworkerLookSchema, prependQuote, QUOTE_FROM_USER, serializeServiceSetupResult, type AgentModels, type AgentView, type AiConnectionsView, type BoardAgent, type ConversationMessage } from '@rerun/contracts'
+import { agentViewSchema, boardAgentSchema, buildCallEndMessage, buildForkedFromMessage, COWORKER_COLORS, coworkerLookSchema, prependQuote, QUOTE_FROM_USER, serializeServiceSetupResult, type AgentModels, type AgentView, type AiConnectionsView, type BoardAgent, type ConversationMessage } from '@rerun/contracts'
 import { z } from 'zod'
 
-import { shippedBeforeGrok, shippedIosAgentModelsSchema, shippedIosAgentViewSchema, shippedIosConnectionsViewSchema } from '@/test/shipped-ios'
+import { shippedBeforeAntigravity, shippedBeforeGrok, shippedIosAgentModelsSchema, shippedIosAgentViewSchema, shippedIosConnectionsViewSchema } from '@/test/shipped-ios'
 import { agentModelsForClient, agentViewForClient, aiConnectionsForClient, boardAgentsForClient, clientKnowsProvider, clientReadsForemanRuns, messagesForClient } from './legacy-client'
 
 const request = (client?: string) => new Request('https://app.rerun.build/api/v1/agents/a1', { headers: client ? { 'x-rerun-client': client } : {} })
@@ -135,6 +135,7 @@ describe('responses for an older build', () => {
         vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
         vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '40')
         vi.stubEnv('MOBILE_IOS_GROK_BUILD', '40')
+        vi.stubEnv('MOBILE_IOS_ANTIGRAVITY_BUILD', '40')
         const current = request('ios/1.4.0 (40)')
         expect(aiConnectionsForClient(current, view)).toBe(view)
         expect(agentModelsForClient(current, models)).toBe(models)
@@ -169,8 +170,72 @@ describe('responses for a build from before Grok', () => {
         vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '40')
         vi.stubEnv('MOBILE_IOS_GROK_BUILD', '60')
         vi.stubEnv('MOBILE_ANDROID_GROK_BUILD', '25')
+        vi.stubEnv('MOBILE_IOS_ANTIGRAVITY_BUILD', '60')
+        vi.stubEnv('MOBILE_ANDROID_ANTIGRAVITY_BUILD', '25')
         expect(aiConnectionsForClient(request('ios/1.6.0 (60)'), grokView)).toBe(grokView)
         expect(aiConnectionsForClient(request('android/1.6.0 (25)'), grokView)).toBe(grokView)
+    })
+})
+
+// Gemini by the Google AI plan came after every build in people's hands, Android ones included.
+describe('responses for a build from before Antigravity', () => {
+    const agyView: AiConnectionsView = {
+        ...view,
+        connections: [...view.connections, { id: 'cnx-agy', name: 'Gemini', provider: 'antigravity', kind: 'plan', status: 'connected', credentialOnFile: true, summary: '', isDefault: false, models: [], baseUrl: '', extraModels: [], planWindows: [] }],
+        addable: [...view.addable, { provider: 'antigravity', kind: 'plan', title: 'Gemini', hint: '', suggestedName: 'Gemini', guide: null }],
+    }
+    const agyModels: AgentModels = { ...models, groups: [...models.groups, { connectionId: 'cnx-agy', label: 'Gemini', provider: 'antigravity', models: [{ id: 'agy/gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' }], defaultModel: 'agy/gemini-4-hydrogen' }] }
+    const onAgy: AgentView = agentViewSchema.parse({ ...agentView, detail: { ...agentView.detail, config: { name: 'Scout', provider: 'antigravity', connectionId: 'cnx-agy', model: 'agy/gemini-4-hydrogen' }, resolvedConnectionId: 'cnx-agy', resolvedProvider: 'antigravity', resolvedModel: 'agy/gemini-4-hydrogen' } })
+
+    it.each(['android/1.0.9 (45)', 'ios/1.0.9 (84)', 'ios/1.0.6'])('leaves Gemini out for %s, which then parses the answer', client => {
+        vi.stubEnv('MOBILE_IOS_GROK_BUILD', '60')
+        vi.stubEnv('MOBILE_ANDROID_GROK_BUILD', '25')
+        vi.stubEnv('MOBILE_IOS_ANTIGRAVITY_BUILD', '90')
+        vi.stubEnv('MOBILE_ANDROID_ANTIGRAVITY_BUILD', '50')
+        const req = request(client)
+        expect(shippedBeforeAntigravity.connectionsView.safeParse(agyView).success).toBe(false)
+        expect(shippedBeforeAntigravity.connectionsView.safeParse(aiConnectionsForClient(req, agyView)).success).toBe(true)
+        expect(shippedBeforeAntigravity.agentModels.safeParse(agentModelsForClient(req, agyModels)).success).toBe(true)
+        expect(shippedBeforeAntigravity.agentView.safeParse(onAgy).success).toBe(false)
+        expect(shippedBeforeAntigravity.agentView.safeParse(agentViewForClient(req, onAgy)).success).toBe(true)
+        expect(agentViewForClient(req, onAgy).detail).toMatchObject({ resolvedProvider: null, config: { provider: null, model: null } })
+    })
+
+    it('hands Gemini to the builds that know it, on either platform', () => {
+        vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '40')
+        vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '40')
+        vi.stubEnv('MOBILE_IOS_GROK_BUILD', '60')
+        vi.stubEnv('MOBILE_ANDROID_GROK_BUILD', '25')
+        vi.stubEnv('MOBILE_IOS_ANTIGRAVITY_BUILD', '90')
+        vi.stubEnv('MOBILE_ANDROID_ANTIGRAVITY_BUILD', '50')
+        expect(aiConnectionsForClient(request('ios/1.9.0 (90)'), agyView)).toBe(agyView)
+        expect(aiConnectionsForClient(request('android/1.9.0 (50)'), agyView)).toBe(agyView)
+    })
+})
+
+// Android 26, the Play Store build, offered Custom endpoint with no Base URL field: Connect sent no
+// address and the hub answered "Invalid request" every time (RER-1060).
+describe('Android builds without the Base URL field', () => {
+    const customView: AiConnectionsView = {
+        ...view,
+        connections: [...view.connections, { id: 'cnx-custom', name: 'Uncensored', provider: 'custom', kind: 'key', status: 'connected', credentialOnFile: true, summary: '', isDefault: false, models: [], baseUrl: 'https://llm.example.com/v1', extraModels: [], planWindows: [] }],
+        addable: [...view.addable, { provider: 'custom', kind: 'key', title: 'Custom endpoint', hint: '', suggestedName: 'Custom endpoint', guide: null }],
+    }
+
+    it.each(['android/1.0.4 (26)', 'android/1.0.4 (30)'])('no longer offers to add one to %s, and still lists the ones already there', client => {
+        const answer = aiConnectionsForClient(request(client), customView)
+        expect(answer.addable.map(entry => entry.provider)).toEqual(['claude', 'opencode'])
+        expect(answer.connections.map(connection => connection.id)).toEqual(['rerun', 'cnx-oc', 'cnx-custom'])
+    })
+
+    it('offers it from Android 31, whose form asks for the address', () => {
+        expect(aiConnectionsForClient(request('android/1.0.5 (31)'), customView)).toEqual(customView)
+    })
+
+    it('leaves the iPhone builds to their own first build', () => {
+        vi.stubEnv('MOBILE_IOS_OPENCODE_BUILD', '26')
+        vi.stubEnv('MOBILE_IOS_CUSTOM_BUILD', '26')
+        expect(aiConnectionsForClient(request('ios/1.0.4 (26)'), customView)).toEqual(customView)
     })
 })
 
@@ -215,6 +280,33 @@ describe('the first iOS build of OpenCode', () => {
         expect(agentModelsForClient(iphone, models)).toEqual(models)
         expect(agentViewForClient(iphone, agentView)).toEqual(agentView)
         expect(aiConnectionsForClient(request('ios/1.0.0 (29)'), workspace).connections.map(c => c.id)).toEqual(['rerun', 'cnx-codex'])
+    })
+})
+
+describe('the builds whose model chip crashes on plan usage', () => {
+    const windows = [
+        { name: 'Session', usedPercent: 42, reset: 'resets in 2h', kind: 'session' as const },
+        { name: 'Weekly', usedPercent: 81, reset: null, kind: 'weekly' as const },
+    ]
+    const withUsage: AgentModels = {
+        ...models,
+        groups: [
+            { connectionId: 'rerun', label: 'Rerun', provider: 'rerun', models: [{ id: 'rerun-max', label: 'Rerun' }], defaultModel: 'rerun-max', planWindows: [{ name: 'Credit', usedPercent: 10, reset: null }] },
+            { connectionId: 'cnx-claude', label: 'Claude', provider: 'claude', models: [{ id: 'opus', label: 'Opus' }], defaultModel: 'opus', planWindows: windows },
+        ],
+        resolved: { connectionId: 'cnx-claude', model: 'opus' },
+        boxDefault: { connectionId: 'cnx-claude', model: 'opus' },
+    }
+
+    it.each(['ios/1.0.5 (78)', 'ios/1.0.5 (79)', 'android/1.0.5 (42)', 'android/1.0.5 (43)'])('answers %s without any plan window, and the rest as it was', client => {
+        const answer = agentModelsForClient(request(client), withUsage)
+        expect(answer.groups.every(group => !('planWindows' in group))).toBe(true)
+        expect(answer.groups.map(({ connectionId, models }) => ({ connectionId, models }))).toEqual(withUsage.groups.map(({ connectionId, models }) => ({ connectionId, models })))
+        expect(answer).toMatchObject({ resolved: withUsage.resolved, boxDefault: withUsage.boxDefault })
+    })
+
+    it.each(['ios/1.0.5 (77)', 'ios/1.0.6 (80)', 'android/1.0.5 (41)', 'android/1.0.6 (44)', undefined])('hands %s its plan windows', client => {
+        expect(agentModelsForClient(request(client), withUsage).groups.map(group => group.planWindows)).toEqual([withUsage.groups[0].planWindows, windows])
     })
 })
 
@@ -309,9 +401,49 @@ describe('messagesForClient', () => {
         vi.stubEnv('MOBILE_ANDROID_QUOTE_BUILD', '19')
         vi.stubEnv('MOBILE_IOS_SERVICE_COMPUTER_BUILD', '52')
         vi.stubEnv('MOBILE_ANDROID_SERVICE_COMPUTER_BUILD', '19')
+        vi.stubEnv('MOBILE_IOS_FORKED_FROM_BUILD', '52')
+        vi.stubEnv('MOBILE_ANDROID_FORKED_FROM_BUILD', '19')
+        vi.stubEnv('MOBILE_IOS_CALL_END_BUILD', '52')
+        vi.stubEnv('MOBILE_ANDROID_CALL_END_BUILD', '19')
         expect(messagesForClient(request('ios/1.1.0 (52)'), messages)).toBe(messages)
         expect(messagesForClient(request('android/1.1.0 (19)'), messages)).toBe(messages)
         expect(messagesForClient(request('ios/1.0.9 (51)'), messages)[0].parts[0]).toMatchObject({ text: expect.stringMatching(/^> \*\*Nova\*\*/) })
+    })
+})
+
+describe('the line a forked thread opens on', () => {
+    const opening: ConversationMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: buildForkedFromMessage({ sessionId: 's-origin', title: 'Weekly agency follow-up' }) }] }
+
+    it('reads in words to a build from before forks', () => {
+        for (const client of [undefined, 'ios/1.0.9 (51)', 'android/1.0.9 (18)']) {
+            expect(messagesForClient(request(client), [opening])[0].parts).toEqual([{ type: 'text', text: 'Forked from **Weekly agency follow-up**' }])
+        }
+    })
+
+    it('stays a block from the build named for its platform', () => {
+        vi.stubEnv('MOBILE_IOS_FORKED_FROM_BUILD', '90')
+        vi.stubEnv('MOBILE_ANDROID_FORKED_FROM_BUILD', '50')
+        expect(messagesForClient(request('ios/1.3.0 (90)'), [opening])[0].parts).toEqual(opening.parts)
+        expect(messagesForClient(request('android/1.3.0 (50)'), [opening])[0].parts).toEqual(opening.parts)
+        expect(messagesForClient(request('ios/1.2.9 (89)'), [opening])[0].parts[0]).toMatchObject({ text: 'Forked from **Weekly agency follow-up**' })
+    })
+})
+
+describe('the end of a task sent to another coworker', () => {
+    const woken: ConversationMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: buildCallEndMessage({ coworker: 'Enrich and Sync', callSessionId: 's-call', state: 'failed', report: 'It ran out of credits.' }) }] }
+
+    it('reads in words to a build from before the divider', () => {
+        for (const client of [undefined, 'ios/1.0.9 (51)', 'android/1.0.9 (18)']) {
+            expect(messagesForClient(request(client), [woken])[0].parts).toEqual([{ type: 'text', text: '**Enrich and Sync**: failed\n\nIt ran out of credits.' }])
+        }
+    })
+
+    it('stays a block from the build named for its platform', () => {
+        vi.stubEnv('MOBILE_IOS_CALL_END_BUILD', '90')
+        vi.stubEnv('MOBILE_ANDROID_CALL_END_BUILD', '50')
+        expect(messagesForClient(request('ios/1.3.0 (90)'), [woken])[0].parts).toEqual(woken.parts)
+        expect(messagesForClient(request('android/1.3.0 (50)'), [woken])[0].parts).toEqual(woken.parts)
+        expect(messagesForClient(request('ios/1.2.9 (89)'), [woken])[0].parts[0]).toMatchObject({ text: expect.stringMatching(/^\*\*Enrich and Sync\*\*: failed/) })
     })
 })
 

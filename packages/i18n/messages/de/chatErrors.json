@@ -4,6 +4,9 @@
         "title": "Modell ausgelastet",
         "message": "Dieses Modell hat gerade keine Kapazität. Versuch es gleich noch einmal oder wähle ein anderes Modell."
     },
+    "providerRefusal": {
+        "message": "Der Modellanbieter hat diese Anfrage abgelehnt: „{reason}“ Ein erneutes Senden ergibt dieselbe Antwort, wechsle also zu einem anderen Modell, um weiterzumachen."
+    },
     "opencodePrivacy": {
         "title": "Durch deine OpenCode-Einstellungen blockiert",
         "region": "Dein OpenCode-Konto erlaubt nur Modelle, die in Europa und den USA gehostet werden. Wähle Global unter Privacy in der OpenCode-Konsole oder wähle ein anderes Modell.",
@@ -27,7 +30,8 @@
         "machine_memory": "Arbeitsspeicher der Maschine voll",
         "machine_disk": "Festplatte der Maschine voll",
         "machine_busy": "Maschine überlastet",
-        "machine_starting": "Maschine startet"
+        "machine_starting": "Maschine startet",
+        "tool_loop": "Coworker steckt in einer Schleife fest"
     },
     "messages": {
         "budget": "{brand}-Guthaben für diesen Zeitraum aufgebraucht. Lade Guthaben auf oder warte auf die monatliche Erneuerung.",
@@ -42,7 +46,8 @@
         "machine_memory": "Der Arbeitsspeicher deiner Maschine ist voll gelaufen, und ein Befehl wurde gestoppt. Schließe die Browser, die die Coworker nicht mehr brauchen, gib ihnen kleinere Schritte oder wechsle zu einer größeren Maschine.",
         "machine_disk": "Die Festplatte deiner Maschine ist voll, es kann nichts mehr gespeichert werden. Lösche Dateien, die die Coworker nicht mehr brauchen, oder füge Speicher hinzu.",
         "machine_busy": "Deine Maschine war zu ausgelastet, um rechtzeitig zu antworten: Zu viel läuft gleichzeitig. Versuche es gleich noch einmal oder wechsle zu einer größeren Maschine.",
-        "machine_starting": "Deine Maschine startet neu und ist noch nicht bereit. Versuche es gleich noch einmal."
+        "machine_starting": "Deine Maschine startet neu und ist noch nicht bereit. Versuche es gleich noch einmal.",
+        "tool_loop": "Der Coworker hat immer wieder denselben Aufruf gemacht und dieselbe Antwort erhalten, deshalb wurde die Ausführung gestoppt. Wechsle zu einem stärkeren Modell oder formuliere deine Anfrage um."
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "OpenCode-Go-Limit erreicht",
             "openaiCredits": "OpenAI-API-Guthaben aufgebraucht",
             "anthropicCredits": "Anthropic-API-Guthaben aufgebraucht",
-            "grokNoSubscription": "Kein Grok-Abo"
+            "grokNoSubscription": "Kein Grok-Abo",
+            "googleFreeTier": "{model} ist nicht in Googles kostenloser Stufe",
+            "antigravityVerify": "Google muss dieses Konto prüfen"
         },
         "messages": {
             "openaiCredits": "Dein OpenAI-API-Konto hat kein Guthaben mehr. Lade Guthaben auf platform.openai.com auf oder stell diesen Coworker auf ein anderes Modell um.",
@@ -86,7 +93,10 @@
             "model": "Dein {plan}-Tarif hat sein Limit für {model} erreicht. Die anderen {plan}-Modelle laufen weiter: Wechsle zu einem davon.",
             "sessionResets": "Dein {plan}-Tarif hat sein aktuelles Nutzungsfenster aufgebraucht. Es füllt sich um {resetsAt} wieder auf; stell diesen Coworker solange auf ein anderes Modell um.",
             "session": "Dein {plan}-Tarif hat sein aktuelles Nutzungsfenster aufgebraucht. Es füllt sich von selbst wieder auf; stell diesen Coworker solange auf ein anderes Modell um.",
-            "grokNoSubscription": "Dieses xAI-Konto hat kein Grok-Abo, das Grok Build enthält. Schließe ein Abo auf grok.com ab oder stelle diesen Coworker auf einen anderen Anbieter um."
+            "antigravityVerify": "Google sperrt dieses Konto, bis du es bestätigst. Melde dich auf einem Computer damit bei Antigravity an, folge den Schritten von Google und sende deine Nachricht dann erneut.",
+            "antigravityVerifyLink": "Google sperrt dieses Konto, bis du es bestätigst. Öffne {url}, folge den Schritten von Google und sende deine Nachricht dann erneut.",
+            "grokNoSubscription": "Dieses xAI-Konto hat kein Grok-Abo, das Grok Build enthält. Schließe ein Abo auf grok.com ab oder stelle diesen Coworker auf einen anderen Anbieter um.",
+            "googleFreeTier": "Googles kostenlose Stufe enthält {model} nicht. Aktiviere die Abrechnung für deinen AI Studio-Schlüssel oder wähle ein anderes Modell."
         }
     }
 }

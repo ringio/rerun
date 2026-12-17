@@ -1,8 +1,11 @@
+import { buddyHatFit, COWORKER_STATE_COLOR } from '@rerun/contracts'
 import { useId, type ReactNode, type Ref } from 'react'
 import { StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg'
 
+import { useFestive } from '@/components/festive/festive'
+import { SantaHat } from '@/components/festive/SantaHat'
 import { layerTransform, type Matrix } from '@/components/orb/orb-motion'
 import { MaskedView } from '@/components/ui/MaskedView'
 import { useTheme } from '@/theme/theme'
@@ -36,8 +39,6 @@ const SMALL_EYES: Partial<Record<BuddyEyes, BuddyEyes>> = { glasses: 'round', sh
 const STICKER_MIN_SIZE = 18
 const MARGIN = 2
 
-const STATE_COLOR: Record<'working' | 'error' | 'waiting', string> = { working: '#f59e0b', error: '#ef4444', waiting: '#06b6d4' }
-
 // What tints a chrome block: the coworker's colour barely, a state hard enough to read.
 const CHROME_IDLE_SHARE = 0.2
 const CHROME_STATE_SHARE = 0.42
@@ -64,14 +65,18 @@ type AgentBuddyProps = {
     // The drawing itself, for whoever turns it into a picture (the widgets' faces): the one of a buddy
     // held still, a moving one being several.
     svgRef?: Ref<Svg>
+    // A look being tried on, in place of the one its coworker wears.
+    look?: BuddyLook
 }
 
-export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, facing = 'left', style, svgRef }: AgentBuddyProps) {
+export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, facing = 'left', style, svgRef, look: tried }: AgentBuddyProps) {
     const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
     const theme = useTheme()
     const reducedMotion = useReducedMotion()
     const small = size < SMALL_BELOW
-    const worn = useBuddyLookOf(agentId)
+    const dressed = useFestive()
+    const given = useBuddyLookOf(agentId)
+    const worn = tried ?? given
     const look = small ? smallLook(agentId, worn) : worn
     const material = buddyMaterial(look)
     const classic = material === 'classic'
@@ -85,7 +90,7 @@ export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, faci
 
     const resting = mood === 'idle' || mood === 'asleep'
     const identity = buddyColor(agentId, look)
-    const body = mood === 'idle' ? (classic ? theme.buddyBody : identity) : mood === 'asleep' ? theme.buddyAsleep : STATE_COLOR[mood]
+    const body = mood === 'idle' ? (classic ? theme.buddyBody : identity) : mood === 'asleep' ? theme.buddyAsleep : COWORKER_STATE_COLOR[mood]
     const chromeTint: ChromeTint = mood === 'idle' ? { color: identity, share: CHROME_IDLE_SHARE } : { color: body, share: CHROME_STATE_SHARE }
     const box: Box = {
         uid,
@@ -111,6 +116,8 @@ export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, faci
     const face = (part: FacePart) => <BuddyFace uid={uid} eyes={eyes} mouth={mouth} mood={mood} depth={faceDepth} light={resting ? shade(identity, 0.35) : '#ffffff'} lit={!small} tint={resting ? identity : box.color} part={part} />
     const faceDrawn = multiplied(wall, faceFrame)
     const faceOnWall = <G transform={svgTransform(faceDrawn)}>{face(blinks ? 'still' : 'all')}</G>
+    // The hat would cover the sticker printed on the top.
+    const hat = dressed && !look.sticker ? <SantaHat uid={uid} fit={buddyHatFit({ top: boxTop(geometry), ...geometry })} lit={!small} /> : null
     const lids = motion && blinks && (
         <BuddyLids {...frame} drawn={faceDrawn} eyeLine={buddyEyeLine({ mouth, mood, depth: faceDepth })} blinkOffset={motion.blinkOffset}>
             {face('blinking')}
@@ -120,7 +127,7 @@ export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, faci
     return (
         <View pointerEvents="none" style={[{ width: size, height: size, transform: facing === 'right' ? [{ scaleX: -1 }] : undefined, opacity: mood === 'asleep' ? 0.8 : 1 }, style]}>
             {motion?.kind ? (
-                <MovingBox {...box} {...frame} motion={motion} wall={wall} working={mood === 'working'} lids={lids}>
+                <MovingBox {...box} {...frame} motion={motion} wall={wall} working={mood === 'working'} lids={lids} hat={hat}>
                     {faceOnWall}
                 </MovingBox>
             ) : (
@@ -138,6 +145,7 @@ export function AgentBuddy({ agentId, mood = 'idle', size, animated = true, faci
                         </G>
                         <TopFace {...box} />
                         <TopEdge geometry={geometry} material={material} />
+                        {hat}
                     </Svg>
                     {lids}
                 </>
@@ -273,12 +281,12 @@ function TopEdge({ geometry, material }: { geometry: BoxGeometry; material: Budd
     return null
 }
 
-type MovingBoxProps = Box & LayerFrame & { motion: BuddyMotion; wall: Matrix; working: boolean; lids: ReactNode; children: ReactNode }
+type MovingBoxProps = Box & LayerFrame & { motion: BuddyMotion; wall: Matrix; working: boolean; lids: ReactNode; hat: ReactNode; children: ReactNode }
 
 // The block of a buddy that bobs or shudders, in layers: the walls grow from the floor behind a
 // window cut to their outline, the face (`children`) and its `lids` stretch with their wall, the top
 // rides on them and, at work, a band of light crosses it.
-function MovingBox({ viewBox, unit, centre, motion, wall, working, lids, children, ...box }: MovingBoxProps) {
+function MovingBox({ viewBox, unit, centre, motion, wall, working, lids, hat, children, ...box }: MovingBoxProps) {
     const { uid, geometry } = box
     const { base, depth, halfW, halfH } = geometry
     const topCenter = boxTop(geometry)
@@ -345,6 +353,7 @@ function MovingBox({ viewBox, unit, centre, motion, wall, working, lids, childre
                 <Layer viewBox={viewBox}>
                     <TopEdge geometry={geometry} material={box.material} />
                 </Layer>
+                {hat && <Layer viewBox={viewBox}>{hat}</Layer>}
             </Animated.View>
         </>
     )

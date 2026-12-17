@@ -70,6 +70,8 @@ export function webhookEventsOfNotification(payload: NotificationPayload, agent:
         steps: typeof metadata?.stepCount === 'number' ? metadata.stepCount : null,
         model: metadataString(metadata, 'model'),
         url,
+        // A run paused on its spent subscription: the conversation carries on in a new run at this hour.
+        ...(metadata?.status === 'paused' && { resumes_at: metadataString(metadata, 'resumesAt') }),
     }
     const events: WebhookEmit[] = [{ type, agentId: agent.id, dedupKey: `run:${runKey}:${type}`, data: { run } }]
 
@@ -81,6 +83,18 @@ export function webhookEventsOfNotification(payload: NotificationPayload, agent:
         events.push({ type: 'schedule.fired', agentId: agent.id, dedupKey: `sched:${runKey}`, data: { schedule: { name: payload.title ?? null, slug: metadataString(metadata, 'scheduleSlug'), conversation_id: null, url: null } } })
     }
     return events
+}
+
+// A routine that runs in the chat it was created from opens no conversation (RER-1186): the start of
+// its run is the sign it fired, one event per run since the same chat hears from it again.
+export function scheduleFiredInConversation(event: EngineWebhookEvent, agentId: string, origin: string): WebhookEmit {
+    const metadata = event.metadata ?? null
+    return {
+        type: 'schedule.fired',
+        agentId,
+        dedupKey: `sched:run:${event.runId ?? `${agentId}:${event.sessionId}`}`,
+        data: { schedule: { name: metadataString(metadata, 'scheduleName'), slug: metadataString(metadata, 'scheduleSlug'), conversation_id: event.sessionId ?? null, url: link(origin, { id: agentId }, event.sessionId) } },
+    }
 }
 
 // The events a box sends for the webhooks alone. `agentId` is the coworker's row id, read by the caller.

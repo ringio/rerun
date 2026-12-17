@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearTabWorkspace, installWorkspaceHeader, pinTabWorkspace, readTabWorkspace, readUrlWorkspace, withTabWorkspace } from './tab-workspace'
+import { clearTabWorkspace, forgetHostWorkspace, installWorkspaceHeader, pinTabWorkspace, readLastHostWorkspace, readTabWorkspace, readUrlWorkspace, rememberHostWorkspace, withTabWorkspace } from './tab-workspace'
 
 function memoryStorage() {
     const items = new Map<string, string>()
@@ -35,6 +35,20 @@ describe('tab workspace pin', () => {
         expect(readTabWorkspace()).toBe(42)
         clearTabWorkspace()
         expect(readTabWorkspace()).toBeNull()
+    })
+
+    it('remembers the workspace the tab was in when the page loaded, whatever is pinned after', async () => {
+        sessionStorage.setItem('rerun:tab-workspace', '9')
+        vi.resetModules()
+        const reloaded = await import('./tab-workspace')
+        reloaded.pinTabWorkspace(3)
+        expect(reloaded.tabWorkspaceAtLoad()).toBe(9)
+
+        clearTabWorkspace()
+        vi.resetModules()
+        const newTab = await import('./tab-workspace')
+        newTab.pinTabWorkspace(3)
+        expect(newTab.tabWorkspaceAtLoad()).toBeNull()
     })
 
     it('reads the workspace a page load names in its URL, and nothing otherwise', () => {
@@ -83,5 +97,30 @@ describe('installWorkspaceHeader', () => {
         pinTabWorkspace(7)
         await window.fetch('/api/chat')
         expect(nativeFetch).toHaveBeenCalledOnce()
+    })
+})
+
+describe('the workspace last opened on an organization’s address', () => {
+    function cookieJar() {
+        const jar = new Map<string, string>()
+        return {
+            get cookie() {
+                return [...jar].map(([name, value]) => `${name}=${value}`).join('; ')
+            },
+            set cookie(line: string) {
+                const [pair, ...attributes] = line.split('; ')
+                const [name, value] = pair.split('=')
+                if (attributes.includes('max-age=0')) jar.delete(name)
+                else jar.set(name, value)
+            },
+        }
+    }
+
+    it('is forgotten on signing out', () => {
+        vi.stubGlobal('document', cookieJar())
+        rememberHostWorkspace(7)
+        expect(readLastHostWorkspace()).toBe(7)
+        forgetHostWorkspace()
+        expect(readLastHostWorkspace()).toBeNull()
     })
 })

@@ -1,7 +1,7 @@
 // MCP OAuth (authorization-code + PKCE + Dynamic Client Registration), driven by the UI
 // because rerun.build has a domain + TLS the engine (raw IP) does not. The resulting token
 // is handed to the engine token store (apps/engine mcp-auth.ts) — never persisted in
-// Supabase. Mirrors the hand-rolled PKCE style of lib/engine/claude-oauth.ts.
+// Supabase. Its PKCE comes from lib/oauth/pkce.ts, like every other sign-in of the hub.
 //
 // Server-only (uses node:crypto). Import from route handlers.
 //
@@ -14,6 +14,8 @@
 // - Refused: a server or an endpoint on a private address or a name that does not resolve, a
 //   `resource_metadata` of another origin than the server, a client Rerun registered itself
 //   (PRE_REGISTERED_CLIENTS) used for another MCP origin than its own.
+// - A server that registers no client at all: the person's own OAuth app, kept on its Vault entry
+//   (RER-1282), comes before every other client, Rerun's own included.
 // Accepted risk: a malicious server the customer added themselves can open a third party's consent page.
 // A new server that fails: add its real discovery documents to `mcp-oauth-corpus/` and apply this
 // policy, never decide it again for that server.
@@ -24,15 +26,11 @@ import { assertPublicUrl, fetchPublic, hostReach } from '@/lib/net/public-fetch'
 import { openContext, sealContext } from '@/lib/oauth/context-cookie'
 import type { HostReturn } from '@/lib/oauth/host-sign-in'
 import { requestOrigin } from '@/lib/request-host'
-import { RERUN_BRAND } from '@rerun/contracts'
-import { createHash, randomBytes } from 'node:crypto'
+import { RERUN_BRAND, signTokenRequest, type TokenAuthMethod, type VaultOAuth } from '@rerun/contracts'
 import { isIP } from 'node:net'
+import { discardBody } from '@/lib/net/discard-body'
 
 const trimSlash = (s: string) => s.replace(/\/+$/, '')
-
-export function base64url(buf: Buffer): string {
-    return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
 
 export const OAUTH_COOKIE_PREFIX = 'mcp_oauth_'
 export const OAUTH_COOKIE_PATH = '/api/mcp/oauth'
@@ -51,6 +49,11 @@ export type OAuthContext = {
     tokenEndpoint: string
     clientId: string
     clientSecret?: string
+    // Absent: the secret goes in the form body.
+    tokenAuthMethod?: TokenAuthMethod
+    // The person's own OAuth app of the Vault entry: its secret never rides in this cookie, the
+    // callback reads it from the entry for the exchange alone.
+    ownClient?: true
     redirectUri: string
     // The workspace of the tab that started the sign-in. The callback's popup names none, and the
     // Chief of Staff has no row to name its own.
@@ -83,7 +86,7 @@ export type DiscoveredMetadata = {
 export type SignInEndpoints = Pick<DiscoveredMetadata, 'authorizationEndpoint' | 'tokenEndpoint' | 'scopesSupported'> & { authorizeParams?: Record<string, string> }
 
 // `signIn` replaces the discovered endpoints for a client the authorization server does not serve.
-export type ClientInfo = { clientId: string; clientSecret?: string; signIn?: SignInEndpoints }
+export type ClientInfo = { clientId: string; clientSecret?: string; tokenAuthMethod?: TokenAuthMethod; signIn?: SignInEndpoints }
 
 const appOrigin = (req: Request): string => requestOrigin(req.headers)
 
@@ -162,7 +165,7 @@ async function initializeWithoutToken(mcpUrl: string): Promise<Response> {
             params: { protocolVersion: DEFAULT_PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'Rerun', version: '1.0.0' } },
         }),
     })
-    await res.body?.cancel()
+    discardBody(res)
     return res
 }
 
@@ -323,21 +326,25 @@ export async function registerClient(registrationEndpoint: string, redirectUri: 
     let res = await register(scope)
     if (!res.ok && scope) res = await register()
     if (!res.ok) throw await registrationRefusal(res, registrationEndpoint, clientName)
-    const data = (await res.json()) as { client_id?: string; client_secret?: string }
+    const data = (await res.json()) as { client_id?: string; client_secret?: unknown }
     if (!data.client_id) throw new Error('client registration returned no client_id')
-    return { clientId: data.client_id, clientSecret: data.client_secret }
+    // A server that registers a public client may answer `"client_secret": null`.
+    return { clientId: data.client_id, clientSecret: typeof data.client_secret === 'string' ? data.client_secret : undefined }
 }
 
-type PreRegisteredClient = { mcpOrigin: string; clientIdEnv: string; clientSecretEnv: string; engineRefreshes?: boolean; signIn?: SignInEndpoints }
+// A public client has no clientSecretEnv: PKCE proves it at sign-in, and a refresh sends its id alone.
+type PreRegisteredClient = { mcpOrigin: string; clientIdEnv: string; clientSecretEnv?: string; engineRefreshes?: boolean; signIn?: SignInEndpoints }
 
 // For authorization servers offering neither DCR nor Client ID Metadata Documents, an OAuth app
 // registered by Rerun itself. Keyed on the MCP origin rather than the authorization server, so
 // another MCP server naming github.com as its issuer cannot borrow our app. Its secret never
-// reaches the browser or the context cookie, and reaches the engine token store only when the
-// provider's tokens expire and its token endpoint refuses a refresh without it.
+// reaches the browser or the context cookie, and reaches the engine token store only with a token
+// that carries a refresh token, from a provider whose token endpoint refuses a refresh without it.
 const PRE_REGISTERED_CLIENTS: PreRegisteredClient[] = [
-    // GitHub OAuth App tokens never expire, so the engine never needs the secret to refresh.
-    { mcpOrigin: 'https://api.githubcopilot.com', clientIdEnv: 'RERUN_GITHUB_MCP_CLIENT_ID', clientSecretEnv: 'RERUN_GITHUB_MCP_CLIENT_SECRET' },
+    // A GitHub App, or an OAuth App with token expiration on, hands out 8-hour tokens, and GitHub refuses a
+    // refresh without the secret (RER-1167). An OAuth App without expiration hands out no refresh token,
+    // so the secret stays on the hub.
+    { mcpOrigin: 'https://api.githubcopilot.com', clientIdEnv: 'RERUN_GITHUB_MCP_CLIENT_ID', clientSecretEnv: 'RERUN_GITHUB_MCP_CLIENT_SECRET', engineRefreshes: true },
     // Asana access tokens last one hour and its token endpoint only takes authenticated clients.
     { mcpOrigin: 'https://mcp.asana.com', clientIdEnv: 'RERUN_ASANA_MCP_CLIENT_ID', clientSecretEnv: 'RERUN_ASANA_MCP_CLIENT_SECRET', engineRefreshes: true },
     // WordPress.com refuses to register a client from a datacenter address, the hub's included. Its OAuth 2.1
@@ -396,18 +403,22 @@ const PRE_REGISTERED_CLIENTS: PreRegisteredClient[] = [
             ],
         },
     },
+    // Nifty registers no client on its own and registered a public one for Rerun's address only.
+    { mcpOrigin: 'https://mcp.niftypm.com', clientIdEnv: 'RERUN_NIFTY_MCP_CLIENT_ID' },
 ]
 
 // Their registration endpoint answers every caller with one shared client and keeps its own
 // redirect URIs, echoing ours back without registering it: HeyGen hands out "HeyGen MCP Default".
 const CLIENT_METADATA_DOCUMENT_FIRST = ['https://mcp.heygen.com']
 
-function preRegisteredClient(mcpUrl: string): { clientId: string; clientSecret: string; engineRefreshes: boolean; signIn?: SignInEndpoints } | null {
+function preRegisteredClient(mcpUrl: string): { clientId: string; clientSecret?: string; engineRefreshes: boolean; signIn?: SignInEndpoints } | null {
     const origin = new URL(mcpUrl).origin
     const entry = PRE_REGISTERED_CLIENTS.find(client => client.mcpOrigin === origin)
     const clientId = entry && process.env[entry.clientIdEnv]
-    const clientSecret = entry && process.env[entry.clientSecretEnv]
-    return clientId && clientSecret ? { clientId, clientSecret, engineRefreshes: entry.engineRefreshes === true, signIn: entry.signIn } : null
+    if (!entry || !clientId) return null
+    const clientSecret = entry.clientSecretEnv ? process.env[entry.clientSecretEnv] : undefined
+    if (entry.clientSecretEnv && !clientSecret) return null
+    return { clientId, clientSecret, engineRefreshes: entry.engineRefreshes === true, signIn: entry.signIn }
 }
 
 // Its client id is public, in every authorize URL: a registration of another server must not hand it back.
@@ -420,7 +431,19 @@ export function isPreRegistered(mcpUrl: string): boolean {
     return preRegisteredClient(mcpUrl) !== null
 }
 
-export async function resolveClient(metadata: DiscoveredMetadata, mcpUrl: string, req: Request, clientName?: string): Promise<ClientInfo | null> {
+// The OAuth app a person registered at the provider for a Vault entry, without its secret.
+export function ownClientOf(oauth: VaultOAuth | undefined): ClientInfo | undefined {
+    const client = oauth?.client
+    return client ? { clientId: client.clientId, tokenAuthMethod: client.tokenAuthMethod } : undefined
+}
+
+// `ownClient`: the OAuth app the person registered at the provider for this entry, used as it is,
+// unless it names an app Rerun keeps for another server.
+export async function resolveClient(metadata: DiscoveredMetadata, mcpUrl: string, req: Request, clientName?: string, ownClient?: ClientInfo): Promise<ClientInfo | null> {
+    if (ownClient) {
+        if (isRerunClientId(ownClient.clientId)) throw new Error('this Client ID is an app Rerun keeps for another server')
+        return ownClient
+    }
     const preRegistered = preRegisteredClient(mcpUrl)
     if (preRegistered) return { clientId: preRegistered.clientId, signIn: preRegistered.signIn }
 
@@ -444,13 +467,13 @@ export async function resolveClient(metadata: DiscoveredMetadata, mcpUrl: string
 
 // Enough to name the client without a full context: the mobile claim only holds the MCP URL and
 // the client id of the parked bundle.
-type ClientRef = { mcpUrl: string; clientId?: string; clientSecret?: string }
+type ClientRef = { mcpUrl: string; clientId?: string; clientSecret?: string; refreshToken?: string }
 
 function clientSecret(ref: ClientRef, forEngine: boolean): string | undefined {
     if (ref.clientSecret) return ref.clientSecret
     const preRegistered = preRegisteredClient(ref.mcpUrl)
     if (!preRegistered || preRegistered.clientId !== ref.clientId) return undefined
-    return forEngine && !preRegistered.engineRefreshes ? undefined : preRegistered.clientSecret
+    return forEngine && (!preRegistered.engineRefreshes || !ref.refreshToken) ? undefined : preRegistered.clientSecret
 }
 
 function clientSecretFor(ref: ClientRef): string | undefined {
@@ -460,13 +483,6 @@ function clientSecretFor(ref: ClientRef): string | undefined {
 // The secret the engine token store keeps to refresh on its own.
 export function engineClientSecret(ref: ClientRef): string | undefined {
     return clientSecret(ref, true)
-}
-
-export function createPkce(): { verifier: string; challenge: string; state: string } {
-    const verifier = base64url(randomBytes(32))
-    const challenge = base64url(createHash('sha256').update(verifier).digest())
-    const state = base64url(randomBytes(24))
-    return { verifier, challenge, state }
 }
 
 export function buildAuthorizeUrl(metadata: DiscoveredMetadata & Pick<SignInEndpoints, 'authorizeParams'>, ctx: OAuthContext, challenge: string, state: string): string {
@@ -492,17 +508,12 @@ export async function exchangeCode(ctx: OAuthContext, code: string): Promise<Exc
         grant_type: 'authorization_code',
         code,
         redirect_uri: ctx.redirectUri,
-        client_id: ctx.clientId,
         code_verifier: ctx.verifier,
         resource: oauthResource(ctx),
     })
-    const clientSecret = clientSecretFor(ctx)
-    if (clientSecret) body.set('client_secret', clientSecret)
-    const res = await fetchPublic(ctx.tokenEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-        body: body.toString(),
-    })
+    const headers: Record<string, string> = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }
+    signTokenRequest(body, headers, { clientId: ctx.clientId, clientSecret: clientSecretFor(ctx), tokenAuthMethod: ctx.tokenAuthMethod })
+    const res = await fetchPublic(ctx.tokenEndpoint, { method: 'POST', headers, body: body.toString() })
     if (!res.ok) {
         const detail = await res.text().catch(() => '')
         throw new Error(`token exchange failed (${res.status})${detail ? `: ${detail.slice(0, 200)}` : ''}`)

@@ -7,15 +7,14 @@ import { addHardwareReturnListener, addPasteImagesListener } from '@/chat/compos
 import { useGlassStyle } from '@/components/ui/GlassButton'
 import { GlassSurface } from '@/components/ui/GlassSurface'
 import * as Haptics from '@/lib/haptics'
-import type { Coworker } from '@/mocks/data'
-import type { Model } from '@/mocks/models'
 import { noteRender } from '@/perf/renders'
 import { useTheme } from '@/theme/theme'
 import { fonts, radius, spacing } from '@/theme/tokens'
+import type { Model } from '@/types/model'
 
 import { AttachmentStrip } from './AttachmentStrip'
 import { imageAttachment, type ComposerAttachment } from './attachments'
-import { AttachMenu, CONTROL, ModelChip, RoundButton, TargetPicker } from './ComposerControls'
+import { AttachMenu, CONTROL, ModelChip, RoundButton } from './ComposerControls'
 import { MentionSuggestions } from './MentionSuggestions'
 import { insertAtCaret, insertMention, insertTrigger, MENTION_TRIGGERS, mentionItems, mentionQueryAt, pickable, type MentionAgent, type MentionComputer, type MentionItem, type MentionPeople, type MentionTrigger } from './mentions'
 import { useAttachmentPicker } from './useAttachmentPicker'
@@ -34,6 +33,8 @@ type ComposerProps = {
     onSend: () => void
     onStop: () => void
     running: boolean
+    // The files of the message are on their way: send shows it, and takes no second tap.
+    sending?: boolean
     placeholder: string
     // Left out until the conversation can carry them: no model chip, no attachments, no voice messages.
     model?: Model
@@ -42,7 +43,6 @@ type ComposerProps = {
     modelOf?: { agentId: string; name: string }
     canAttach?: boolean
     voice?: VoiceSender
-    target?: { coworker: Coworker; choices: Coworker[]; onPick: (id: string) => void }
     // What `@`, `/` and `#` offer, as on the web: with none, a bare symbol says so. `null` while a list
     // is not read yet, or could not be: the symbol then says what it does, not that nothing is there.
     skills?: SkillSummary[] | null
@@ -53,23 +53,20 @@ type ComposerProps = {
     // The symbols this composer serves: the Chief of Staff has no skill, so no `/`.
     triggers?: readonly MentionTrigger[]
     autoFocus?: boolean
-    // False while its page waits beside the one on screen. iOS draws no glass on a view set up off
-    // screen, and never draws it later: the glass is laid again each time the composer comes on screen.
-    onScreen?: boolean
     // The web's `/btw`: from the + menu or typed at the start of the field, the composer asks on the side.
     side?: { mode: boolean; enter: () => void }
+    // The machine is away: the draft stays, nothing goes out until it is back.
+    sendDisabled?: boolean
     ref?: Ref<ComposerHandle>
 }
 
 const SIDE_QUESTION_PREFIX = new RegExp(`^/${SIDE_QUESTION_COMMAND}\\s`)
 
 // A pill at rest, a card once in use (focused, holding text or attachments, or listening).
-export function Composer({ value, onChangeText, attachments = [], onAttachmentsChange = () => {}, onSend, onStop, running, placeholder, model, onOpenModel, modelOf, canAttach = true, voice, target, skills = [], mentionAgents = [], mentionComputers = [], mentionPeople = null, triggers = MENTION_TRIGGERS, autoFocus, onScreen = true, side, ref }: ComposerProps) {
+export function Composer({ value, onChangeText, attachments = [], onAttachmentsChange = () => {}, onSend, onStop, running, sending = false, placeholder, model, onOpenModel, modelOf, canAttach = true, voice, skills = [], mentionAgents = [], mentionComputers = [], mentionPeople = null, triggers = MENTION_TRIGGERS, autoFocus, side, sendDisabled = false, ref }: ComposerProps) {
     noteRender('Composer')
     const theme = useTheme()
     const glass = useGlassStyle()
-    const [arrivals, setArrivals] = useState({ onScreen, count: 0 })
-    if (arrivals.onScreen !== onScreen) setArrivals({ onScreen, count: arrivals.count + (onScreen ? 1 : 0) })
     const [focused, setFocused] = useState(Boolean(autoFocus))
     const input = useRef<TextInputInstance>(null)
     useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), [])
@@ -80,10 +77,11 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     const { add, pickPhotos, takePhoto, pickFiles } = useAttachmentPicker(attachments, onAttachmentsChange)
     const recorder = useVoiceMessage(voice)
     const recording = recorder.status !== 'idle'
-    const canRecord = Boolean(voice)
+    // A recording started before the machine left keeps its sender: only a new one waits.
+    const canRecord = Boolean(voice) && !sendDisabled
     const expanded = focused || value.length > 0 || attachments.length > 0 || recording
     const hasText = value.trim().length > 0
-    const canSend = hasText || attachments.length > 0
+    const canSend = (hasText || attachments.length > 0) && !sendDisabled
     const inputText = { paddingHorizontal: expanded ? spacing.xs : canAttach ? 0 : spacing.sm, paddingVertical: (CONTROL - LINE_HEIGHT) / 2, fontFamily: fonts.regular, fontSize: 16, lineHeight: LINE_HEIGHT } as const
 
     const mention = focused && !recording ? mentionQueryAt(value, Math.min(caret, value.length), triggers) : null
@@ -139,7 +137,7 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     const onHardwareReturn = useEffectEvent(() => {
         const first = mention ? suggestions.find(pickable) : undefined
         if (first) pickMention(first)
-        else if (canSend) onSend()
+        else if (canSend && !sending) onSend()
     })
     useEffect(() => {
         if (!focused) return
@@ -155,17 +153,24 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
         onStop()
     }
 
-    // As on the web: with nothing to send the mic is the main action, or stop while a turn runs; once
-    // there is something to send, send takes over and the mic steps back (or out, for text).
+    // As on the web: with nothing to send the mic is the main action, or stop while a turn runs (a question
+    // on the side can still be spoken beside it); once there is something to send, send takes over and the
+    // mic steps back (or out, for text).
+    const sendButton = <RoundButton symbol="arrow-up" label={t('send')} tone="primary" busy={sending} onPress={() => onSend()} />
     const actions = running ? (
         canSend ? (
             <>
                 <RoundButton symbol="stop-fill" label={t('stop')} onPress={stop} />
-                <RoundButton symbol="arrow-up" label={t('send')} tone="primary" onPress={() => onSend()} />
+                {sendButton}
             </>
         ) : (
-            <RoundButton symbol="stop-fill" label={t('stop')} tone="primary" onPress={stop} />
+            <>
+                {side?.mode && canRecord && <RoundButton symbol="mic" label={t('recordVoice')} onPress={startRecording} />}
+                <RoundButton symbol="stop-fill" label={t('stop')} tone="primary" onPress={stop} />
+            </>
         )
+    ) : sending ? (
+        sendButton
     ) : !canSend ? (
         canRecord ? (
             <RoundButton symbol="mic" label={t('recordVoice')} tone="primary" onPress={startRecording} />
@@ -175,7 +180,7 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
     ) : (
         <>
             {!hasText && canRecord && <RoundButton symbol="mic" label={t('recordVoice')} onPress={startRecording} />}
-            <RoundButton symbol="arrow-up" label={t('send')} tone="primary" onPress={() => onSend()} />
+            {sendButton}
         </>
     )
 
@@ -184,12 +189,7 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
             {mention && suggestionsShown && <MentionSuggestions trigger={mention.trigger} items={suggestions} listRead={listRead} people={mention.trigger === '@' ? mentionPeople : null} onPick={pickMention} />}
             {/* The glass sits behind the composer rather than around it: laid again, it leaves the field and its focus alone. */}
             <View style={{ borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous', paddingHorizontal: expanded ? spacing.md : spacing.sm, paddingTop: expanded ? spacing.md : spacing.sm, paddingBottom: spacing.sm, gap: spacing.sm }}>
-                <GlassSurface key={`${theme.scheme}:${arrivals.count}`} testID="composer-glass" pointerEvents="none" colorScheme={theme.scheme} glassEffectStyle={glass} style={[StyleSheet.absoluteFill, { borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous' }]} />
-                {expanded && target && (
-                    <View style={{ paddingHorizontal: spacing.xs }}>
-                        <TargetPicker target={target.coworker} choices={target.choices} onPick={target.onPick} />
-                    </View>
-                )}
+                <GlassSurface key={theme.scheme} testID="composer-glass" pointerEvents="none" colorScheme={theme.scheme} glassEffectStyle={glass} style={[StyleSheet.absoluteFill, { borderRadius: expanded ? radius.xl : radius.pill, borderCurve: 'continuous' }]} />
                 {expanded && attachments.length > 0 && <AttachmentStrip attachments={attachments} onRemove={uri => onAttachmentsChange(attachments.filter(attachment => attachment.uri !== uri))} />}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
                     {!expanded && canAttach && <AttachMenu onPhotos={pickPhotos} onCamera={takePhoto} onFiles={pickFiles} skills={skills ?? []} onSkill={pickSkill} commands={{ triggers, onPick: pickCommand }} onSide={onSide} />}
@@ -201,7 +201,8 @@ export function Composer({ value, onChangeText, attachments = [], onAttachmentsC
                                     {placeholder}
                                 </Text>
                             )}
-                            <TextInput ref={input} value={value} onChangeText={changeText} onSelectionChange={event => setCaret(event.nativeEvent.selection.end)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} autoFocus={autoFocus} multiline accessibilityLabel={placeholder} testID="composer-input" style={[inputText, { minHeight: expanded ? 44 : CONTROL, maxHeight: 132, color: theme.foreground }]} />
+                            {/* Emptied from code after a send, iOS still measures the text it held: a fixed height while empty brings it back to one line. */}
+                            <TextInput ref={input} value={value} onChangeText={changeText} onSelectionChange={event => setCaret(event.nativeEvent.selection.end)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} autoFocus={autoFocus} multiline accessibilityLabel={placeholder} testID="composer-input" style={[inputText, { minHeight: expanded ? 44 : CONTROL, maxHeight: 132, color: theme.foreground }, value.length === 0 && { height: expanded ? 44 : CONTROL }]} />
                         </View>
                     ) : (
                         <VoiceRecorderBar status={recorder.status} error={recorder.error} getLiveState={recorder.getLiveState} />

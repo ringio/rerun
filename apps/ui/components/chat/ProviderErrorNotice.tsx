@@ -4,8 +4,9 @@ import { NoticeActions, type NoticeAction } from '@/components/chat/NoticeAction
 import { Icon } from '@/components/ui/icon'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { BorderBeam } from '@rerun/ui'
-import { AlertTriangleIcon, ArchiveIcon, GaugeIcon, InboxIcon, MessagePlusIcon, MessageSquareIcon, PlugIcon, RotateCwIcon, ScrollTextIcon, ServerIcon, SquareIcon, UnplugIcon } from '@/lib/icons'
+import { AlertTriangleIcon, ArchiveIcon, GaugeIcon, InboxIcon, MessagePlusIcon, MessageSquareIcon, PlugIcon, RefreshCcwIcon, RotateCwIcon, ScrollTextIcon, ServerIcon, SquareIcon, UnplugIcon } from '@/lib/icons'
 import { chatErrorTitle, describeSubscriptionLimit, friendlyError, isAnthropicKeyNotScoped, type ChatErrorCopy, type ChatErrorKind } from '@/lib/chat-error'
+import { SUBSCRIPTION_PLAN_PROVIDERS } from '@rerun/contracts'
 import { useTranslations } from 'next-intl'
 import type { ComponentType } from 'react'
 
@@ -16,8 +17,10 @@ const AnthropicGlyph = ({ className }: { className?: string }) => <ProviderIcon 
 const OpenAIGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="openai" className={className} />
 const OpencodeGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="opencode" className={className} />
 const GrokGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="grok" className={className} />
+const GoogleGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="google" className={className} />
+const AntigravityGlyph = ({ className }: { className?: string }) => <ProviderIcon provider="antigravity" className={className} />
 
-const PLAN_GLYPHS = { claude: ClaudeGlyph, anthropic: AnthropicGlyph, opencode: OpencodeGlyph, grok: GrokGlyph, chatgpt: OpenAIGlyph, openai: OpenAIGlyph } as const
+const PLAN_GLYPHS = { claude: ClaudeGlyph, anthropic: AnthropicGlyph, opencode: OpencodeGlyph, grok: GrokGlyph, google: GoogleGlyph, antigravity: AntigravityGlyph, chatgpt: OpenAIGlyph, openai: OpenAIGlyph } as const
 
 const ICONS: Record<NoticeKind, ComponentType<{ className?: string }>> = {
     usage_limit: GaugeIcon,
@@ -34,6 +37,7 @@ const ICONS: Record<NoticeKind, ComponentType<{ className?: string }>> = {
     machine_disk: ServerIcon,
     machine_busy: ServerIcon,
     machine_starting: ServerIcon,
+    tool_loop: RefreshCcwIcon,
     generic: AlertTriangleIcon,
 }
 
@@ -47,6 +51,12 @@ function header(kind: NoticeKind, message: string, fallbackTitle: string, tError
     const plan = describeSubscriptionLimit(message).plan
     if (!plan) return { title, icon: ICONS.usage_limit }
     return { title, icon: PLAN_GLYPHS[plan] }
+}
+
+// The brand mark of the plan a usage limit names, the gauge when it names none.
+export function SubscriptionLimitGlyph({ message, className }: { message: string; className?: string }) {
+    const plan = describeSubscriptionLimit(message).plan
+    return plan ? <ProviderIcon provider={SUBSCRIPTION_PLAN_PROVIDERS[plan]} className={className} /> : <GaugeIcon className={className} />
 }
 
 // The dead end this replaces: a raw provider stack, or "A run is already in flight on this
@@ -102,7 +112,7 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, switchDisabl
     // thinking replay is the engine's, and a fresh run does not carry it. A busy machine or a full
     // memory clears up as the load drops, a machine that restarts is back in a moment; a full disk
     // stays full until someone frees it.
-    if ((kind === 'overloaded' || kind === 'generic' || kind === 'thinking_replay' || kind === 'machine_busy' || kind === 'machine_starting' || kind === 'machine_memory') && onRetry) {
+    if ((kind === 'overloaded' || kind === 'generic' || kind === 'thinking_replay' || kind === 'machine_busy' || kind === 'machine_starting' || kind === 'machine_memory' || kind === 'tool_loop') && onRetry) {
         actions.push({
             key: 'retry',
             leading: <Icon icon={RotateCwIcon} size="sm" />,
@@ -113,7 +123,7 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, switchDisabl
         })
     }
     const switchModel = onSwitchModel ?? onOpenConnections
-    if ((kind === 'usage_limit' || kind === 'provider_error' || kind === 'context_window' || kind === 'overloaded' || kind === 'generic') && switchModel) {
+    if ((kind === 'usage_limit' || kind === 'provider_error' || kind === 'context_window' || kind === 'overloaded' || kind === 'tool_loop' || kind === 'generic') && switchModel) {
         actions.push({
             key: 'switch',
             leading: <Icon icon={GaugeIcon} size="sm" />,
@@ -142,7 +152,7 @@ export function ProviderErrorNotice({ kind, message, onSwitchModel, switchDisabl
                 <Icon size="sm" tone="red" icon={icon} className="bg-destructive/10 text-foreground" />
                 <span className="font-medium">{title}</span>
             </div>
-            <p className="text-sm">{kind === 'run_in_flight' ? t('runInFlight') : friendlyError(message, tErrors)}</p>
+            <p className="text-sm break-words">{kind === 'run_in_flight' ? t('runInFlight') : friendlyError(message, tErrors)}</p>
             <NoticeActions actions={actions} />
         </div>
     )

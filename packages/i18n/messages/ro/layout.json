@@ -1,9 +1,6 @@
 {
     "loading": "Se încarcă...",
-    "theme": "Temă",
-    "language": "Limbă",
     "signIn": "Conectați-vă",
-    "purchaseCancelled": "Achiziție anulată",
     "help": {
         "label": "Ajutor",
         "contactSupport": "Contactați asistența"
@@ -16,7 +13,9 @@
         "shortcuts": "Scurtături",
         "installApp": "Instalați aplicația",
         "desktopApp": "Descărcați aplicația desktop",
-        "hireExpert": "Angajați un expert"
+        "hireExpert": "Angajați un expert",
+        "mobileApp": "Descărcați aplicația mobilă",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "Reporniți mașina",
@@ -47,30 +46,15 @@
         "resize": "Redimensionați panoul"
     },
     "paused": {
-        "title": "Spațiu de lucru suspendat.",
         "paymentFailed": "Plată eșuată, spațiu de lucru suspendat.",
-        "saved": "Coworkerii și datele lor sunt salvate.",
         "savedUntil": "Coworkerii și datele lor sunt salvate până la {date}.",
         "updatePayment": "Actualizați plata",
-        "subscribe": "Abonați-vă pentru restaurare"
-    },
-    "sandboxArchived": {
-        "title": "Sandbox arhivat după 30 de zile de nefolosire.",
-        "requested": "Reactivare solicitată.",
-        "declined": "Reactivare refuzată.",
-        "declinedHint": "Contactați-ne dacă credeți că este o greșeală.",
-        "savedUntil": "Coworkerii și datele lor sunt salvate până la {date}.",
-        "expired": "Datele salvate au expirat, o reactivare pornește de la un sandbox gol.",
-        "requestedReason": "Analizăm solicitarea dumneavoastră",
-        "request": "Solicitați reactivarea"
+        "pausedUntil": "Pus pe pauză până pe {date}. Coworkerii dumneavoastră și fișierele lor sunt păstrate, iar până atunci nu se percepe nimic."
     },
     "restoring": {
-        "title": "Se restaurează spațiul de lucru…",
-        "waitingApproved": "Reactivare aprobată, sunteți primul la rând.",
         "waitingPaid": "Plată primită, sunteți primul la rând.",
         "waitingHint": "Revine singur în câteva minute.",
         "failed": "Restaurarea necesită o verificare din partea noastră.",
-        "failedApproved": "Am fost alertați și readucem sandboxul manual.",
         "failedPaid": "Plată primită. Am fost alertați și readucem spațiul de lucru manual.",
         "steps": {
             "machine": "Mașină alocată",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "Spațiu de lucru",
+        "rename": "Redenumește spațiul de lucru",
         "summary": {
-            "sandbox": "Sandbox de expert",
             "seats": "{count, plural, one {# loc} few {# locuri} other {# de locuri}}",
             "unlimitedSeats": "locuri nelimitate",
             "limits": "{agents} coworkeri · {seats}",
@@ -95,11 +79,11 @@
             "settings": "Doar un administrator poate modifica setările spațiului de lucru",
             "servers": "Doar un administrator poate gestiona serverele",
             "billing": "Doar un administrator poate gestiona facturarea",
-            "auditLog": "Doar un administrator poate citi jurnalul de audit",
-            "webhooks": "Doar un administrator poate gestiona webhook-urile"
+            "auditLog": "Doar un administrator poate citi jurnalul de audit"
         },
         "needsPlan": "Disponibil după începerea probei gratuite",
         "apiKeys": "Chei API și MCP",
+        "webhooks": "Webhook-uri",
         "settings": "Setări",
         "members": "Membri",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "O aplicație din Vault este deconectată",
         "computers": "Calculatoare",
-        "usage": "Consum",
-        "auditLog": "Jurnal de audit",
         "servers": "Servere",
-        "billing": "Facturare",
         "inviteFriends": "Invitați prieteni",
         "freeMonth": "O lună gratuită",
         "newWorkspace": "Spațiu de lucru nou",
-        "templates": "Șabloane",
-        "myTemplates": "Șabloanele mele",
-        "newTemplate": "Șablon nou",
-        "expert": "Expert",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "Se pregătește sandboxul…",
-        "publicProfile": "Profil public",
         "admin": "Administrare",
         "adminPanel": "Panou de administrare",
-        "notifications": "Notificări",
         "account": "Cont",
-        "signOut": "Deconectați-vă",
-        "webhooks": "Webhook-uri"
+        "signOut": "Deconectați-vă"
     },
     "update": {
         "reload": "Reîncărcați",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "Centru de control",
         "description": "{named, select, yes {Mergeți la un agent, o setare sau o conversație, ori întrebați-l pe {name}.} other {Mergeți la un agent, o setare sau o conversație, ori întrebați-l pe Chief of Staff.}}",
+        "descriptionWithoutAssistant": "Mergeți la un coworker, o setare sau o conversație.",
         "back": "Înapoi",
         "askRerun": "{named, select, yes {Întrebați-l pe {name}} other {Întrebați-l pe Chief of Staff}}",
         "quotedQuery": "„{query}”",
@@ -214,13 +187,13 @@
             "billing": "Facturare",
             "ai_providers": "Furnizori AI",
             "api_keys": "Chei API și MCP",
+            "webhooks": "Webhook-uri",
             "company_brain": "Brain al companiei",
             "shared_files": "Fișiere partajate",
             "account": "Cont",
             "notifications": "Notificări",
             "shortcuts": "Scurtături de tastatură",
-            "whats_new": "Noutăți",
-            "webhooks": "Webhook-uri"
+            "whats_new": "Noutăți"
         },
         "sources": {
             "all": "Toate",
@@ -264,6 +237,7 @@
         },
         "addStorage": "Adăugați {gb} GB · {price}/lună",
         "dismiss": "Ascundeți avertismentul despre disc",
+        "seeWhat": "Vedeți ce îl umple",
         "cleaned": "Mașina a golit deja singură {size} GB de cache."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "Mașină mai mare",
         "noUpgrade": "Cereți unui administrator al spațiului de lucru o mașină mai mare."
+    },
+    "machineRecap": {
+        "summary": "<strong>Mașină saturată timp de {duration}</strong><extra> în ultimele 24 de ore{count, plural, =0 {} one { · # sarcină eșuată} few { · # sarcini eșuate} other { · # de sarcini eșuate}}</extra>",
+        "action": "Treceți la {size}",
+        "dismiss": "Închideți"
+    },
+    "mobileApp": {
+        "title": "Descărcați aplicația mobilă",
+        "description": "Coworkerii dvs., pe telefon",
+        "scan": "Scanați cu camera telefonului",
+        "qrLabel": "Cod QR pentru descărcarea aplicației mobile",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "Descărcați aplicația mobilă",
+        "cornerTitle": "Descarcă aplicația",
+        "scanShort": "Scanați cu telefonul",
+        "action": "Descărcați aplicația",
+        "dismiss": "Nu acum"
+    },
+    "discordCard": {
+        "title": "Alătură-te nouă pe Discord",
+        "description": "Comunitatea {brand}",
+        "join": "Alătură-te",
+        "dismiss": "Nu acum"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "Videoclipuri scurte ca să obții mai mult de la coworkerii tăi.",
+        "openOnSite": "Deschide Academy",
+        "play": "Redă {title}",
+        "meta": "{topic} · {duration}",
+        "next": "Urmează",
+        "readGuide": "Citește ghidul",
+        "empty": "Încă nu există videoclipuri.",
+        "loadFailed": "Academy nu a putut fi încărcată."
+    },
+    "settings": {
+        "title": "Setări",
+        "description": "Spațiul dumneavoastră de lucru și contul, într-un singur loc.",
+        "scopes": {
+            "workspace": "Spațiu de lucru",
+            "account": "Contul meu"
+        },
+        "entries": {
+            "general": {
+                "label": "General",
+                "description": "Nume, logo, limbă și fus orar."
+            },
+            "members": {
+                "label": "Membri",
+                "description": "Cine este în spațiul de lucru și ce rol are."
+            },
+            "billing": {
+                "label": "Facturare",
+                "description": "Plan, credit și facturi."
+            },
+            "usage": {
+                "label": "Consum",
+                "description": "Ce au cheltuit coworkerii, zi de zi."
+            },
+            "storage": {
+                "label": "Stocare",
+                "description": "Ce ocupă discul mașinii."
+            },
+            "developers": {
+                "label": "API și MCP",
+                "description": "Chei API, MCP și webhook-uri."
+            },
+            "apiKeys": {
+                "label": "Chei API",
+                "title": "Chei API și MCP",
+                "description": "Chei și server MCP pentru instrumentele dvs."
+            },
+            "webhooks": {
+                "label": "Webhook-uri",
+                "title": "Webhook-uri",
+                "description": "Evenimente trimise către propriile endpoint-uri."
+            },
+            "auditLog": {
+                "label": "Jurnal de audit",
+                "description": "Cine ce a schimbat și când."
+            },
+            "profile": {
+                "label": "Profil",
+                "description": "Fotografia, numele și modul dumneavoastră de conectare."
+            },
+            "security": {
+                "label": "Securitate",
+                "description": "Verificare în doi pași, chei de acces și sesiuni."
+            },
+            "emails": {
+                "label": "E-mailuri",
+                "description": "Alegeți ce e-mailuri de cont primiți."
+            },
+            "notifications": {
+                "label": "Notificări",
+                "description": "Ce vă ajunge și unde."
+            },
+            "coworkerNotifications": {
+                "label": "Coworkeri",
+                "title": "Notificări coworkeri",
+                "description": "Ce merită să vă întrerupă. Se salvează automat."
+            },
+            "alerts": {
+                "label": "Alerte",
+                "title": "Alerte de rulare",
+                "description": "Aflați când rulările eșuează sau aprobările se adună."
+            },
+            "preferences": {
+                "label": "Preferințe",
+                "description": "Limbă, temă și dimensiunea textului."
+            }
+        },
+        "signOut": "Deconectați-vă",
+        "dangerZone": "Zonă periculoasă",
+        "sections": {
+            "signIn": "Conectare",
+            "display": "Afișare",
+            "desktop": "Aplicația desktop"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "Copie de siguranță nocturnă în curs",
+            "description": "Coworkerii dorm cât timp datele lor sunt salvate."
+        },
+        "updating": {
+            "title": "Se actualizează mașina",
+            "description": "Coworkerii primesc ultima versiune a motorului."
+        },
+        "restarting": {
+            "title": "Se repornește mașina",
+            "description": "Coworkerii se trezesc în scurt timp."
+        },
+        "archived": {
+            "title": "Mașina este arhivată",
+            "description": "Coworkerii și datele lor sunt în siguranță. Reactivați mașina pentru a-i trezi."
+        },
+        "restoring": {
+            "title": "Se reactivează mașina",
+            "description": "Datele revin, apoi coworkerii se trezesc."
+        },
+        "back": {
+            "title": "Mașina a revenit",
+            "description": "Coworkerii sunt din nou treji."
+        },
+        "eta": "Revine în aproximativ {minutes, plural, one {# minut} few {# minute} other {# de minute}}",
+        "etaSoon": "Revine în scurt timp",
+        "etaUnknown": "Revine în câteva minute",
+        "reactivate": "Reactivați",
+        "tile": {
+            "backup": "Doarme în timpul copierii",
+            "updating": "Doarme în timpul actualizării",
+            "restarting": "Se trezește după repornire",
+            "archived": "Arhivat odată cu mașina",
+            "restoring": "Se trezește"
+        },
+        "modelWaiting": "Se așteaptă mașina",
+        "composer": "Puteți trimite mesajul după ce mașina revine."
     }
 }

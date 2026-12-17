@@ -1,12 +1,15 @@
 import 'server-only'
+import { createHash } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { normalizeHex } from '@rerun/contracts'
+import { COWORKER_IMAGE_LIMIT, normalizeHex, parseCoworkerImageLibrary, type OrganizationCoworkerImage } from '@rerun/contracts'
+import { z } from 'zod'
 
 import type { Database } from '@/app/api/database.types'
 import { BRAND_ICON_ACCEPT, BRAND_ICON_MIN, brandProblems } from '@/ee/components/organization/input'
 import type { BrandFields } from '@/ee/components/organization/types'
 import { forgetOrganizationBrands } from '@/ee/services/organization-brand.service'
 import { readOrganization, type OrganizationContext, type OrganizationRow } from '@/ee/services/organization-context.service'
+import { isHostedOrganizationImage, type OrganizationImageFolder } from '@/ee/services/organization-coworker-images.service'
 import { AppError } from '@/lib/i18n/action-error'
 import { randomUuid } from '@/lib/random-uuid'
 import { LOGO_MAX_BYTES } from '@/lib/workspace/logo-input'
@@ -16,7 +19,7 @@ type OrganizationUpdate = Database['public']['Tables']['organizations']['Update'
 const ICON_BUCKET = 'organization-icons'
 const IMMUTABLE_CACHE_CONTROL = '31536000'
 
-export type OrganizationBrandSettings = { fields: BrandFields; iconUrl: string | null }
+export type OrganizationBrandSettings = { fields: BrandFields; iconUrl: string | null; coworkerImages: OrganizationCoworkerImage[]; chiefOfStaffImageUrl: string | null }
 
 export function brandSettingsOf(organization: OrganizationRow): OrganizationBrandSettings {
     return {
@@ -30,6 +33,8 @@ export function brandSettingsOf(organization: OrganizationRow): OrganizationBran
             billingUrl: organization.billing_url ?? '',
         },
         iconUrl: organization.icon_url,
+        coworkerImages: parseCoworkerImageLibrary(organization.coworker_images),
+        chiefOfStaffImageUrl: organization.chief_of_staff_image_url,
     }
 }
 
@@ -44,14 +49,40 @@ function fieldsOf(formData: FormData): BrandFields {
     return { name: text('name'), color: text('color'), supportEmail: text('supportEmail'), docsUrl: text('docsUrl'), termsUrl: text('termsUrl'), privacyUrl: text('privacyUrl'), billingUrl: text('billingUrl') }
 }
 
-// The fields of the page, and `icon` when another one was picked.
+// The library as the page left it: `coworkerImages` lists `{ id, name }` in order, an id of the saved
+// library, or a new one with the `url` uploadOrganizationCoworkerImageAction hosted it at.
+// `chiefOfStaffImage` is such a url, or `initials` to go back to them.
+const libraryDraftSchema = z.array(z.object({ id: z.string().min(1).max(64), name: z.string().trim().max(40), url: z.string().max(500).optional() })).max(COWORKER_IMAGE_LIMIT)
+
+function coworkerImagesOf({ supabase, organization }: OrganizationContext, formData: FormData): Pick<OrganizationUpdate, 'coworker_images' | 'chief_of_staff_image_url'> {
+    const hosted = (folder: OrganizationImageFolder, url: string) => {
+        if (!isHostedOrganizationImage(supabase, organization.id, folder, url)) throw new AppError('invalidRequest')
+        return url
+    }
+    const changes: Pick<OrganizationUpdate, 'coworker_images' | 'chief_of_staff_image_url'> = {}
+    const library = formData.get('coworkerImages')
+    if (typeof library === 'string') {
+        const saved = new Map(parseCoworkerImageLibrary(organization.coworker_images).map(image => [image.id, image]))
+        changes.coworker_images = libraryDraftSchema.parse(JSON.parse(library)).flatMap(({ id, name, url }): OrganizationCoworkerImage[] => {
+            const kept = saved.get(id)
+            if (kept) return [{ ...kept, name }]
+            return url ? [{ id: randomUuid(), name, url: hosted('library', url) }] : []
+        })
+    }
+    const chiefOfStaff = formData.get('chiefOfStaffImage')
+    if (chiefOfStaff === 'initials') changes.chief_of_staff_image_url = null
+    else if (typeof chiefOfStaff === 'string' && chiefOfStaff) changes.chief_of_staff_image_url = hosted('chief-of-staff', chiefOfStaff)
+    return changes
+}
+
+// The fields of the page, `icon` when another one was picked, and the coworker images.
 export async function updateOrganizationBrand(ctx: OrganizationContext, formData: FormData): Promise<void> {
     const icon = formData.get('icon')
-    await saveOrganizationBrand(ctx, fieldsOf(formData), icon instanceof File ? icon : null)
+    await saveOrganizationBrand(ctx, fieldsOf(formData), icon instanceof File ? icon : null, coworkerImagesOf(ctx, formData))
 }
 
 // Every field, an empty one cleared: what the console's page and the API both write.
-export async function saveOrganizationBrand({ supabase, organization }: OrganizationContext, fields: BrandFields, icon: File | null = null): Promise<void> {
+export async function saveOrganizationBrand({ supabase, organization }: OrganizationContext, fields: BrandFields, icon: File | null = null, images: Pick<OrganizationUpdate, 'coworker_images' | 'chief_of_staff_image_url'> = {}): Promise<void> {
     if (Object.keys(brandProblems(fields)).length > 0) throw new AppError('brandInvalid')
 
     const iconUrl = icon ? await hostIcon(supabase, organization.id, icon) : null
@@ -66,21 +97,25 @@ export async function saveOrganizationBrand({ supabase, organization }: Organiza
             privacy_url: fields.privacyUrl || null,
             billing_url: fields.billingUrl || null,
             ...(iconUrl ? { icon_url: iconUrl } : {}),
+            ...images,
         })
         .eq('id', organization.id)
     if (error) throw new Error(error.message)
     forgetOrganizationBrands()
 }
 
-// A PNG at the size of an installed app: what a mail client and a phone's home screen both draw.
-async function hostIcon(supabase: SupabaseClient<Database>, organizationId: string, file: File): Promise<string> {
+// A PNG at the size of an installed app: what a mail client and a phone's home screen both draw. Named
+// after its content: the same icon saved twice is one file, and its address never changes.
+// `folder`: the organization's id, or `start/<userId>` for the icon an agency picks before its organization
+// exists, which the organization keeps where it is once opened.
+export async function hostIcon(supabase: SupabaseClient<Database>, folder: string, file: File): Promise<string> {
     if (!BRAND_ICON_ACCEPT.split(',').includes(file.type)) throw new AppError('chooseImage')
     if (file.size > LOGO_MAX_BYTES) throw new AppError('imageTooLarge', { max: LOGO_MAX_BYTES / (1024 * 1024) })
     const bytes = await drawIcon(new Uint8Array(await file.arrayBuffer()))
 
     await supabase.storage.createBucket(ICON_BUCKET, { public: true }).catch(() => {})
-    const path = `${organizationId}/${randomUuid()}.png`
-    const { error } = await supabase.storage.from(ICON_BUCKET).upload(path, bytes, { contentType: 'image/png', cacheControl: IMMUTABLE_CACHE_CONTROL })
+    const path = `${folder}/${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}.png`
+    const { error } = await supabase.storage.from(ICON_BUCKET).upload(path, bytes, { contentType: 'image/png', cacheControl: IMMUTABLE_CACHE_CONTROL, upsert: true })
     if (error) throw new Error(error.message)
     return supabase.storage.from(ICON_BUCKET).getPublicUrl(path).data.publicUrl
 }

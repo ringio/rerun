@@ -1,19 +1,25 @@
 import 'server-only'
-import { actorFromContext, assertAgentAccess } from '@/app/api/_auth/access'
-import { agentKindPolicy } from '@rerun/contracts'
+import { actorFromContext, agentRowIdOf, assertAgentAccess, COWORKER_NOT_FOUND } from '@/app/api/_auth/access'
+import { AuthorizationError } from '@/app/api/_auth/errors'
+import { agentKindOfEngineId, agentKindPolicy } from '@rerun/contracts'
 import { FOREMAN_NAME_MAX, sanitizeForemanName } from '@/lib/foreman/name'
 import { saveForemanName } from '@/lib/foreman/profile'
-import { AppError } from '@/lib/i18n/action-error'
+import { ApiError } from '@/lib/api-error'
+import { AppError, refusal } from '@/lib/i18n/action-error'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
 import { deleteAgent, renameAgent, setAgentLook } from '@/app/api/_services/agent.service'
+import { adoptEngineSession } from '@/app/api/_services/conversation.service'
 import { resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { patchNotificationPrefs, readNotificationPrefs } from '@/app/api/_services/notification-prefs.service'
-import { listFiles, listSchedules, listSkillSummaries, listTriggers, updateSchedule, updateTrigger } from '@/lib/engine/client'
+import { agentDataBase, EngineRequestError, engineRefusal, getAgent, getSchedule, listFiles, listSchedules, listSkillSummaries, listTriggers, readDbTableRows, runScheduleNow, SPACE_DATA_BASE, updateSchedule, updateTrigger } from '@/lib/engine/client'
+import { isSetupPending } from '@/lib/engine/setup-pending'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
 import { translatorFor } from '@/lib/i18n/server-translator'
 import { coworkerRuleOf } from '@/lib/notifications/prefs'
 import { humanCron, routineFrequency } from '@/lib/schedules/cron'
-import type { CoworkerFile, CoworkerFiles, CoworkerNotifications, CoworkerNotifyMode, RoutineKind, RoutinesView, SkillSummariesView, UpdateCoworkerInput } from '@rerun/contracts'
+import { createServiceRoleClient } from '@/supabase/serviceRole'
+import { selectMaybeSingle } from '@/supabase/supabase-helpers'
+import type { CoworkerFile, CoworkerFiles, CoworkerTable, CoworkerNotifications, CoworkerNotifyMode, RoutineKind, RoutineRun, RoutinesView, SkillSummariesView, UpdateCoworkerInput } from '@rerun/contracts'
 
 // Renaming and deleting reach a coworker the engine may not answer for (switched off, not set up),
 // so they only check the caller's Box, without asking the engine.
@@ -70,16 +76,43 @@ export async function setCoworkerRoutineEnabled(ctx: WorkspaceContext, agentId: 
     else await updateTrigger(conn, engineAgentId, slug, { enabled })
 }
 
+const missingRoutine = (err: unknown): never => {
+    if (err instanceof EngineRequestError && err.status === 404) throw new ApiError(404, refusal('routineNotFound'))
+    throw err
+}
+
+// Runs a scheduled task at once, paused or not, the way the web's "Run now" does: using a coworker is
+// enough. Its run is a conversation of the hub, opened like any other.
+export async function runCoworkerRoutine(ctx: WorkspaceContext, agentId: string, slug: string): Promise<RoutineRun> {
+    const actor = actorFromContext(ctx)
+    const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actor)
+    const [schedule, detail] = await Promise.all([getSchedule(conn, engineAgentId, slug).catch(missingRoutine), getAgent(conn, engineAgentId).catch(() => null)])
+    if (!schedule.enabled && detail && isSetupPending(detail)) throw new ApiError(409, refusal('routineSetupPending'))
+    const { runId, sessionId } = await runScheduleNow(conn, engineAgentId, slug)
+    // A script answers an empty session: it writes in no conversation.
+    if (!sessionId) return { runId, sessionId: null }
+    const rowId = await agentRowIdOf(agentId, ctx.workspace.id)
+    if (agentKindPolicy(agentKindOfEngineId(engineAgentId)).conversations === 'shared') return { runId, sessionId: await adoptEngineSession(rowId, sessionId, schedule.name, actor) }
+    return { runId, sessionId: await ownThreadOf(rowId, sessionId, ctx.userId) }
+}
+
+// The engine's webhook already gave the run's thread to the member who reads the routines, and a
+// check-in opens its own only once it speaks: the caller opens the thread only when it is theirs.
+async function ownThreadOf(agentRowId: string, engineSessionId: string, userId: string): Promise<string | null> {
+    const { data } = await selectMaybeSingle(createServiceRoleClient(), 'sessions', ['id', 'owner_user_id'] as const, { agent_id: agentRowId, engine_session_id: engineSessionId })
+    return data?.owner_user_id === userId ? data.id : null
+}
+
 export async function readCoworkerNotifications(ctx: WorkspaceContext, agentId: string): Promise<CoworkerNotifications> {
     await assertAgentAccess(agentId, 'use', actorFromContext(ctx))
-    return { mode: coworkerRuleOf(await readNotificationPrefs(ctx.userId), agentId).mode }
+    return { mode: coworkerRuleOf(await readNotificationPrefs(ctx.userId, ctx.workspace.id), agentId).mode }
 }
 
 // Only the mode moves: whether the caller follows the coworker's scheduled tasks is kept as it was.
 export async function setCoworkerNotifications(ctx: WorkspaceContext, agentId: string, mode: CoworkerNotifyMode): Promise<void> {
     await assertAgentAccess(agentId, 'use', actorFromContext(ctx))
-    const rule = coworkerRuleOf(await readNotificationPrefs(ctx.userId), agentId)
-    await patchNotificationPrefs(ctx.userId, { coworkers: { [agentId]: { ...rule, mode } } })
+    const rule = coworkerRuleOf(await readNotificationPrefs(ctx.userId, ctx.workspace.id), agentId)
+    await patchNotificationPrefs(ctx.userId, ctx.workspace.id, { coworkers: { [agentId]: { ...rule, mode } } })
 }
 
 // The engine lists one folder at a time, so the walk is bounded: a coworker that cloned a repository
@@ -128,4 +161,22 @@ export async function listCoworkerFiles(ctx: WorkspaceContext, agentId: string):
     files.sort((a, b) => (b.modifiedAt ?? '').localeCompare(a.modifiedAt ?? ''))
     if (files.length > FILE_WALK.maxFiles) truncated = true
     return { files: files.slice(0, FILE_WALK.maxFiles), truncated }
+}
+
+const TABLE_ROWS_READ = 50
+
+// The first rows of one of its tables, or of the Box database, for the sheet the app opens from a chat.
+export async function readCoworkerTable(ctx: WorkspaceContext, agentId: string, table: string, scope: CoworkerTable['scope']): Promise<CoworkerTable> {
+    const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actorFromContext(ctx))
+    const base = scope === 'shared' ? SPACE_DATA_BASE : agentDataBase(engineAgentId)
+    try {
+        const { columns, rows, total } = await readDbTableRows(conn, base, table, { limit: TABLE_ROWS_READ, offset: 0 })
+        // Each row also carries the `__rowid` the web browser edits by, which the app has no use for.
+        return { table, scope, columns, rows: rows.map(row => Object.fromEntries(columns.map(column => [column, row[column]]))), total }
+    } catch (err) {
+        // The engine refuses a table it does not have with a 400; its 404 means it does not know the coworker.
+        if (err instanceof EngineRequestError && err.status === 400 && engineRefusal(err)?.startsWith('Table not found')) throw new ApiError(404, refusal('tableNotFound'))
+        if (err instanceof EngineRequestError && err.status === 404) throw new AuthorizationError(COWORKER_NOT_FOUND)
+        throw err
+    }
 }

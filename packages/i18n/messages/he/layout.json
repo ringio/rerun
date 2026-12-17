@@ -1,9 +1,6 @@
 {
     "loading": "טוען...",
-    "theme": "ערכת נושא",
-    "language": "שפה",
     "signIn": "התחברות",
-    "purchaseCancelled": "הרכישה בוטלה",
     "help": {
         "label": "עזרה",
         "contactSupport": "לפנות לתמיכה"
@@ -16,7 +13,9 @@
         "shortcuts": "קיצורי מקלדת",
         "installApp": "להתקין את האפליקציה",
         "desktopApp": "להוריד את אפליקציית המחשב",
-        "hireExpert": "לשכור מומחה"
+        "hireExpert": "לשכור מומחה",
+        "mobileApp": "להוריד את האפליקציה לנייד",
+        "academy": "האקדמיה של {brand}"
     },
     "power": {
         "menuItem": "להפעיל מחדש את המכונה",
@@ -47,30 +46,15 @@
         "resize": "לשנות את גודל החלונית"
     },
     "paused": {
-        "title": "סביבת העבודה הושהתה.",
         "paymentFailed": "התשלום נכשל, סביבת העבודה הושהתה.",
-        "saved": "העמיתים שלך והנתונים שלהם שמורים.",
         "savedUntil": "העמיתים שלך והנתונים שלהם שמורים עד {date}.",
         "updatePayment": "לעדכן את אמצעי התשלום",
-        "subscribe": "להירשם למינוי כדי לשחזר"
-    },
-    "sandboxArchived": {
-        "title": "ה-Sandbox הועבר לארכיון אחרי 30 ימים ללא שימוש.",
-        "requested": "התבקשה הפעלה מחדש.",
-        "declined": "ההפעלה מחדש נדחתה.",
-        "declinedHint": "אפשר לפנות אלינו אם נראה לך שזו טעות.",
-        "savedUntil": "העמיתים שלך והנתונים שלהם שמורים עד {date}.",
-        "expired": "תוקף הנתונים השמורים פג, הפעלה מחדש תתחיל מ-Sandbox ריק.",
-        "requestedReason": "אנחנו בודקים את הבקשה שלך",
-        "request": "לבקש הפעלה מחדש"
+        "pausedUntil": "מושהה עד {date}. העמיתים שלך והקבצים שלהם נשמרים, ושום סכום לא יחויב עד אז."
     },
     "restoring": {
-        "title": "משחזר את סביבת העבודה שלך…",
-        "waitingApproved": "ההפעלה מחדש אושרה, אתה ראשון בתור.",
         "waitingPaid": "התשלום התקבל, אתה ראשון בתור.",
         "waitingHint": "היא תחזור לבד תוך כמה דקות.",
         "failed": "השחזור שלך דורש בדיקה מצדנו.",
-        "failedApproved": "קיבלנו התראה ואנחנו מחזירים את ה-Sandbox שלך ידנית.",
         "failedPaid": "התשלום התקבל. קיבלנו התראה ואנחנו מחזירים את סביבת העבודה שלך ידנית.",
         "steps": {
             "machine": "הוקצתה מכונה",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "סביבת עבודה",
+        "rename": "שינוי שם סביבת העבודה",
         "summary": {
-            "sandbox": "Sandbox של מומחה",
             "seats": "{count, plural, one {מושב אחד} two {שני מושבים} other {# מושבים}}",
             "unlimitedSeats": "מושבים ללא הגבלה",
             "limits": "{agents} עמיתים · {seats}",
@@ -95,11 +79,11 @@
             "settings": "רק מנהל יכול לשנות את הגדרות סביבת העבודה",
             "servers": "רק מנהל יכול לנהל שרתים",
             "billing": "רק מנהל יכול לנהל את החיוב",
-            "auditLog": "רק מנהל יכול לקרוא את יומן הביקורת",
-            "webhooks": "רק מנהל יכול לנהל וובהוקים"
+            "auditLog": "רק מנהל יכול לקרוא את יומן הביקורת"
         },
         "needsPlan": "זמין כשתקופת הניסיון החינמית שלך מתחילה",
         "apiKeys": "מפתחות API ו-MCP",
+        "webhooks": "וובהוקים",
         "settings": "הגדרות",
         "members": "חברים",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "אפליקציה ב-Vault מנותקת",
         "computers": "מחשבים",
-        "usage": "שימוש",
-        "auditLog": "יומן ביקורת",
         "servers": "שרתים",
-        "billing": "חיוב",
         "inviteFriends": "להזמין חברים",
         "freeMonth": "חודש חינם",
         "newWorkspace": "סביבת עבודה חדשה",
-        "templates": "תבניות",
-        "myTemplates": "התבניות שלי",
-        "newTemplate": "תבנית חדשה",
-        "expert": "מומחה",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "מכין את ה-Sandbox…",
-        "publicProfile": "פרופיל ציבורי",
         "admin": "ניהול",
         "adminPanel": "לוח ניהול",
-        "notifications": "התראות",
         "account": "חשבון",
-        "signOut": "להתנתק",
-        "webhooks": "וובהוקים"
+        "signOut": "להתנתק"
     },
     "update": {
         "reload": "לרענן",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "מרכז הבקרה",
         "description": "{named, select, yes {לעבור לסוכן, להגדרה או לשיחה, או לשאול את {name}.} other {לעבור לסוכן, להגדרה או לשיחה, או לשאול את ה-Chief of Staff שלך.}}",
+        "descriptionWithoutAssistant": "מעבר לעמית, להגדרה או לשיחה.",
         "back": "חזרה",
         "askRerun": "{named, select, yes {לשאול את {name}} other {לשאול את ה-Chief of Staff שלך}}",
         "quotedQuery": "“{query}”",
@@ -214,13 +187,13 @@
             "billing": "חיוב",
             "ai_providers": "ספקי AI",
             "api_keys": "מפתחות API ו-MCP",
+            "webhooks": "וובהוקים",
             "company_brain": "Company Brain",
             "shared_files": "קבצים משותפים",
             "account": "חשבון",
             "notifications": "התראות",
             "shortcuts": "קיצורי מקלדת",
-            "whats_new": "מה חדש",
-            "webhooks": "וובהוקים"
+            "whats_new": "מה חדש"
         },
         "sources": {
             "all": "הכול",
@@ -264,6 +237,7 @@
         },
         "addStorage": "הוספת {gb} GB · {price} לחודש",
         "dismiss": "סגירת התראת הדיסק",
+        "seeWhat": "לראות מה ממלא אותו",
         "cleaned": "המכונה כבר רוקנה בעצמה {size} GB של מטמון."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "מכונה גדולה יותר",
         "noUpgrade": "בקשו ממנהל של סביבת העבודה מכונה גדולה יותר."
+    },
+    "machineRecap": {
+        "summary": "<strong>המכונה עמוסה מדי במשך {duration}</strong><extra> ב-24 השעות האחרונות{count, plural, =0 {} one { · משימה אחת נכשלה} two { · שתי משימות נכשלו} other { · # משימות נכשלו}}</extra>",
+        "action": "לעבור למכונה {size}",
+        "dismiss": "לסגור"
+    },
+    "mobileApp": {
+        "title": "להוריד את האפליקציה לנייד",
+        "description": "העמיתים שלך, בטלפון שלך",
+        "scan": "לסרוק במצלמה של הטלפון",
+        "qrLabel": "קוד QR להורדת האפליקציה לנייד",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "להוריד את האפליקציה לנייד",
+        "cornerTitle": "הורדת האפליקציה",
+        "scanShort": "לסרוק בטלפון",
+        "action": "להוריד את האפליקציה",
+        "dismiss": "לא עכשיו"
+    },
+    "discordCard": {
+        "title": "הצטרפו אלינו ב-Discord",
+        "description": "קהילת {brand}",
+        "join": "הצטרפות",
+        "dismiss": "לא עכשיו"
+    },
+    "academy": {
+        "title": "האקדמיה של {brand}",
+        "description": "סרטונים קצרים כדי להפיק יותר מהעמיתים שלך.",
+        "openOnSite": "פתיחת האקדמיה",
+        "play": "הפעלת {title}",
+        "meta": "{topic} · {duration}",
+        "next": "הבא בתור",
+        "readGuide": "קריאת המדריך",
+        "empty": "עדיין אין סרטונים.",
+        "loadFailed": "לא ניתן לטעון את האקדמיה."
+    },
+    "settings": {
+        "title": "הגדרות",
+        "description": "סביבת העבודה והחשבון שלך, במקום אחד.",
+        "scopes": {
+            "workspace": "סביבת העבודה",
+            "account": "החשבון שלי"
+        },
+        "entries": {
+            "general": {
+                "label": "כללי",
+                "description": "שם, לוגו, שפה ואזור זמן."
+            },
+            "members": {
+                "label": "חברים",
+                "description": "מי נמצא בסביבת העבודה, ומה התפקיד שלו."
+            },
+            "billing": {
+                "label": "חיוב",
+                "description": "תוכנית, קרדיט וחשבוניות."
+            },
+            "usage": {
+                "label": "שימוש",
+                "description": "כמה העמיתים הוציאו, יום אחרי יום."
+            },
+            "storage": {
+                "label": "אחסון",
+                "description": "מה תופס את הדיסק של המכונה."
+            },
+            "developers": {
+                "label": "API ו-MCP",
+                "description": "מפתחות API, MCP ו-Webhooks."
+            },
+            "apiKeys": {
+                "label": "מפתחות API",
+                "title": "מפתחות API ו-MCP",
+                "description": "מפתחות ושרת MCP לכלים שלך."
+            },
+            "webhooks": {
+                "label": "וובהוקים",
+                "title": "וובהוקים",
+                "description": "אירועים שנשלחים לנקודות הקצה שלך."
+            },
+            "auditLog": {
+                "label": "יומן ביקורת",
+                "description": "מי שינה מה, ומתי."
+            },
+            "profile": {
+                "label": "פרופיל",
+                "description": "התמונה והשם שלך ואיך אתה מתחבר."
+            },
+            "security": {
+                "label": "אבטחה",
+                "description": "אימות דו-שלבי, מפתחות גישה והתחברויות פעילות."
+            },
+            "emails": {
+                "label": "אימיילים",
+                "description": "לבחור אילו אימיילים של החשבון לקבל."
+            },
+            "notifications": {
+                "label": "התראות",
+                "description": "מה מגיע אליך, ולאן."
+            },
+            "coworkerNotifications": {
+                "label": "עמיתים",
+                "title": "התראות עמיתים",
+                "description": "על מה שווה להפריע לך. נשמר תוך כדי."
+            },
+            "alerts": {
+                "label": "התרעות",
+                "title": "התרעות הרצה",
+                "description": "לדעת מתי הרצות נכשלות או אישורים מצטברים."
+            },
+            "preferences": {
+                "label": "העדפות",
+                "description": "שפה, ערכת נושא וגודל טקסט."
+            }
+        },
+        "signOut": "להתנתק",
+        "dangerZone": "אזור מסוכן",
+        "sections": {
+            "signIn": "התחברות",
+            "display": "תצוגה",
+            "desktop": "אפליקציית מחשב"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "גיבוי לילי בעיצומו",
+            "description": "העמיתים שלכם ישנים בזמן שהנתונים שלהם נשמרים."
+        },
+        "updating": {
+            "title": "מעדכן את המכונה שלכם",
+            "description": "העמיתים שלכם מקבלים את המנוע העדכני ביותר."
+        },
+        "restarting": {
+            "title": "מפעיל מחדש את המכונה שלכם",
+            "description": "העמיתים שלכם יתעוררו בעוד רגע."
+        },
+        "archived": {
+            "title": "המכונה שלכם בארכיון",
+            "description": "העמיתים שלכם והנתונים שלהם שמורים בבטחה. הפעילו אותה מחדש כדי להעיר אותם."
+        },
+        "restoring": {
+            "title": "מפעיל מחדש את המכונה שלכם",
+            "description": "הנתונים שלכם חוזרים, ואז העמיתים שלכם מתעוררים."
+        },
+        "back": {
+            "title": "המכונה שלכם חזרה",
+            "description": "העמיתים שלכם ערים שוב."
+        },
+        "eta": "תחזור בעוד כ{minutes, plural, one {דקה אחת} two {שתי דקות} other {# דקות}}",
+        "etaSoon": "תחזור בעוד רגע",
+        "etaUnknown": "תחזור בתוך דקות",
+        "reactivate": "הפעלה מחדש",
+        "tile": {
+            "backup": "ישן בזמן הגיבוי",
+            "updating": "ישן בזמן העדכון",
+            "restarting": "מתעורר אחרי ההפעלה מחדש",
+            "archived": "בארכיון יחד עם המכונה",
+            "restoring": "מתעורר"
+        },
+        "modelWaiting": "ממתין למכונה",
+        "composer": "אפשר לשלוח את ההודעה כשהמכונה תחזור."
     }
 }

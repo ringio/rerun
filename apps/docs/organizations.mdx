@@ -13,30 +13,41 @@ An organization sits above workspaces. It is for an agency that runs Rerun for i
 
 Start from the price of the [white label page](https://rerun.build/white-label), or from **White label** in the menu of your workspace (click the workspace pill in the top left corner).
 
+An account that looks like an agency gets an email about the white label a week after signing up: its line of work at sign-up is an agency, a freelance, a consultancy or a SaaS, and it started two workspaces or more, or answered that it works for clients. If it cancels its plan, it gets one more three days later. Each goes once, and none goes to a workspace an organization already runs.
+
+The form has three steps, numbered at the top of the page: **Agency**, **Brand** and **Free trial** (**Payment** for a card that already had its trial).
+
 <Steps>
   <Step title="Sign in">
-    Your Rerun account becomes the owner of the organization. Without one, you sign up first and come back to the form.
+    Your Rerun account becomes the owner of the organization. Without one, the sign-up page shows the price per client workspace and the free trial, and a new account goes straight to the form, without the onboarding of a workspace. Closing the form before your organization is open takes a new account back to the white label page.
   </Step>
-  <Step title="Name it and pick its address">
-    The **Organization name** is what your clients call the product. The **Address** is where they sign in, `<address>.rerun.work`: 3 to 40 lowercase letters, digits and single dashes, checked while you type. An address already taken, or one that borrows the name of a well-known brand (a bank, a payment service, a large platform), is refused. You can connect your own domain later.
+  <Step title="Name it">
+    The **Organization name** is what your clients call the product. Its address, where they sign in, comes from it: `nordlys-studio.teamhq.cloud` for Nordlys Studio, shown next to the price while you type. If another organization already has it, yours gets `-2`, `-3` and so on. A name that gives no address (too short, in another alphabet, a word reserved for Rerun itself such as Support or Test, or borrowing a well-known brand such as a bank or a payment service) gets `org-` and a few random characters. You can connect your own domain later, in [Domains](#domains).
   </Step>
   <Step title="Choose how many client workspaces">
     From 5 to 60: slide along the price tiers, or add and remove one workspace at a time. The price per workspace and the total per month follow your count, see [Billing](#billing). For more than 60, talk to our team.
   </Step>
-  <Step title="Accept the terms and pay">
-    Tick the [Terms of Service](https://rerun.build/terms) and the [White Label Partner Terms](https://rerun.build/white-label-terms), then **Continue to payment**. You pay the first month on Stripe, by card, with your business details and VAT number. There is no free trial.
+  <Step title="Make it yours">
+    Click **Continue**. On **Make it yours**, add your logo (a square PNG, JPEG or WebP image of 512 pixels or more, up to 8 MB) and pick a color, or none. The preview next to it shows the app your clients will use, with your name, logo and color: switch between **Sign-in**, **App** and **Mobile**, in light or dark. Both are optional, and both are waiting in [Brand](#brand) once your organization is open, where you can change them at any time.
+  </Step>
+  <Step title="Add your card and start your free trial">
+    Click **Continue** again. On **Payment**, add a card and your billing address, and your VAT number if you buy as a business. An account created with a phone number also enters a **Billing email**, where the invoices go. Tick the [Terms of Service](https://rerun.build/terms) and the [White Label Partner Terms](https://rerun.build/white-label-terms), then **Start my free trial**: nothing is charged today, and the line under the button says when the first month is billed. **Edit** takes you back to the name and the count, and the arrow at the top back one step: tick the terms again when you return. See [Free trial](#free-trial).
   </Step>
 </Steps>
 
-Back from Stripe, your organization opens in a few seconds and you land in its console. If you leave the payment page, nothing is charged and the form keeps what you chose. An account that already owns an organization is sent to its console instead.
+Your organization then opens in a few seconds and you land in its console. If you leave before starting the trial, nothing is charged. An account that already owns an organization is sent to its console instead. A card that already had a free trial subscribes with **Subscribe** instead, and pays the first month that day.
 
 ## The console
 
-Your team runs everything from the console. Click the workspace pill in the top left corner, then **Organization**. Only the people of your team see that entry.
+Your team runs everything from the console. Whenever your team opens your organization's address (signing in, a new tab, a sign-in link), it lands in the console, even after working in a client's workspace. A reload inside that workspace stays there. From a workspace, click the workspace pill in the top left corner, then **Organization**. Only the people of your team see that entry.
 
-The console has seven sections: **Workspaces**, **Credit**, **Brand**, **Domains**, **Team**, **API** and, for owners, **Billing**. The credit you can still give shows at the top, with **+** to create a workspace. Your picture opens a menu with **Back to the app**. In the page of a workspace, the name at the top changes it for another.
+The console has ten sections: **Workspaces**, **Templates**, **Access**, **Models**, **Credit**, **Brand**, **Domains**, **Team**, **API** and, for owners, **Billing**. The credit you can still give shows at the top, with **+** to create a workspace. To work in a workspace, open its page and click **Open**. In the page of a workspace, the name at the top changes it for another.
 
 Until you have a client, the console lists what is left to do: set your brand, connect your domain, create your first workspace and invite your team.
+
+Above that list, **Let your agent set it up** hands the whole setup to an AI agent: Claude, ChatGPT, Cursor, Claude Code or Codex. **Copy prompt** creates a key named `Agent setup`, with read and write access, that expires in 7 days, and copies a prompt that carries it with the address of the [organization MCP server](/api/organization/mcp). Paste it to your agent: it connects, asks for your agency's website, reads it, and asks you only what the site does not say. Then it sets your brand (name, icon, color, links, support email), adds your domains and gives you every DNS record to publish, invites your team and creates a first client workspace with the templates that fit it. **Show prompt** shows the prompt first, its key hidden. Only an owner can copy it; the key shows in **API**, where you can revoke it.
+
+When we ship something for organizations, a **What's new** card waits in the bottom left corner of the console until you open or close it. It only shows to your team, never to your clients, and not on a phone. It speaks each person's language, set in **Preferences**, and English until an announcement is translated.
 
 ## Your team
 
@@ -49,7 +60,7 @@ Your team has two roles.
 
 In **Team**, enter an email address, pick a role and click **Invite**. The invitation is valid for 7 days. An organization keeps at least one owner: the last one cannot step down, be removed, or delete their account until another owner is named.
 
-Your team opens any workspace of your clients without its members seeing them. They do not appear in its list of members, nor on its board, and what they do there is signed by your brand.
+Your team opens any workspace of your clients without its members seeing them. They do not appear in its list of members, nor anywhere else in its app, and what they do there is signed by your brand.
 
 ## Workspaces
 
@@ -73,7 +84,9 @@ A workspace you never gave credit reads **Own AI · no credit given**: its peopl
 
 ### Create a workspace
 
-Click **New workspace**. Give the name of the **Client**, the email of **Their admin**, the **Credit to start with** (optional: **None**, 250, 500 or 1,000, out of your reserve) and, if you like, a logo. **None** is picked unless you choose an amount: their coworkers then run on their own Claude or ChatGPT, and the workspace shows them no credit at all. The invitation shows as your client receives it. Click **Create and invite**: their admin gets it by email, valid for 7 days, and you get the link to pass on another way. Only the person invited can use it.
+Click **New workspace**. Give the name of the **Client**, the email of **Their admin**, the **Region** its machine runs in, the **Credit to start with** (optional: **None**, 250, 500 or 1,000, out of your reserve) and, if you like, a logo. **None** is picked unless you choose an amount: their coworkers then run on their own Claude or ChatGPT, and the workspace shows them no credit at all. The invitation shows as your client receives it. Click **Create and invite**: their admin gets it by email, valid for 7 days, and you get the link to pass on another way. Only the person invited can use it.
+
+**Region** lists every country Rerun Cloud runs machines in, with the time there. The one closest to you is picked; a region with no machine free right now is greyed out. The machine of the workspace is only ever taken in its region, and the page of the workspace shows it next to the size of its **Machine**.
 
 If the credit cannot be added, the workspace is created without it and the page says so.
 
@@ -97,9 +110,72 @@ The **...** menu holds the rest:
 - **Archive** stops its coworkers and keeps its data. Its members lose access until you restore it.
 - **Delete** erases its coworkers, files and conversations for good, archives included. You type the name of the workspace to confirm. Credit you gave it that it has not spent goes back to your reserve.
 
+### Machine size
+
+Each workspace runs on a machine of its own. The **Machine** section of its page shows its size, how full its disk, memory and processors are right now, and a bar for each of the last 24 hours that fills with the minutes the machine was at its limit, with the tasks that failed meanwhile.
+
+**Change size**, for owners, opens the three sizes:
+
+| Size | Processors | Memory | Disk | Price |
+| --- | --- | --- | --- | --- |
+| Small | 2 vCPU | 8 GB | 20 GB | Included |
+| Medium | 4 vCPU | 16 GB | 60 GB | $20 a month |
+| Large | 8 vCPU | 32 GB | 150 GB | $70 a month |
+
+Pick one, read what changes, then click **Move to** the size. Files, coworkers and conversations stay.
+
+- **A larger size** is charged today for the rest of the month, prorated (from Medium to Large, only the difference), and added to your white label bill every month. The machine restarts once, in under a minute.
+- **A smaller size** moves the workspace to a fresh machine, a few minutes offline. It costs less from your next invoice, with no refund for this month. A size whose disk would be more than 75% full with what the machine holds today is off: free some space first.
+
+The section says **Being resized** until the machine runs at its new size. An archived or deleted workspace stops counting from your next invoice. If your organization is billed by our team, the size is added to the invoice of your contract instead. The same change is in the API: [Resize workspace](/api/organization/reference/workspaces/resize-workspace).
+
 ### Members of a workspace
 
 You invite and remove the members of a workspace under **People**, on its page in the console. Its own admins can invite people and change their role from inside the workspace. Removing someone is yours: in the workspace, **Remove** is off and says to ask you.
+
+### Pro apps
+
+**Pro apps**, on the page of a workspace, gives your client slots of [WhatsApp Pro, LinkedIn Pro](/agents/apps#paid-apps) and [Slack Pro](/agents/slack): its coworkers answer from a WhatsApp number, prospect from a LinkedIn profile, or join your client's Slack under their own name. It is for owners.
+
+Set how many slots of each app the workspace may use with **−** and **+**, then click **Save**. A WhatsApp Pro or LinkedIn Pro slot holds one connected account and costs $9 a month; a Slack Pro slot holds one coworker in your client's Slack and costs $3 a month. A slot is paid whether your client uses it or not, and is added to your white label bill, one line per app: a raise is charged today for the rest of the month, prorated, a cut starts from your next invoice. You cannot give fewer slots than the workspace already uses: your client disconnects an account, or takes a coworker out of Slack, first. An archived or deleted workspace stops counting from your next invoice. If your organization is billed by our team, the slots are added to the invoice of your contract instead.
+
+Your client sees an app once you give it at least one slot: under **Apps** in the workspace menu, under your brand and without a price, where it connects its accounts or adds its coworkers to its Slack, and in the apps of its coworkers like any other. A coworker's Slack app carries your brand too. Once every slot you gave is in use, the app tells it to ask you, by your name, for another one.
+
+### Session replays
+
+To fix the bugs your clients report, Rerun records their sessions with [PostHog](https://posthog.com), in the European Union, as it does for its own customers: the pages they open, the errors they hit and a replay of their screen, with what they type masked. Some clients do not want their screen recorded: turn off **Record screen** under **Session replays** on the page of their workspace. From the next page they load, their screen is no longer recorded, while the pages they open and the errors they hit still are, unless they refused analytics cookies.
+
+## Templates
+
+A template copies coworkers you set up once, to install them in your clients' workspaces. It is yours alone: Rerun never reviews it, it has no price, and nobody outside your organization finds it, not in Rerun's library, not on rerun.build, not by its address.
+
+### Make a template
+
+In **Templates**, click **New template**. Give it a **Name** and, if you like, a **Description**, pick the workspace it is **Captured from**, then click **Choose coworkers**. Tick the coworkers of a Box, check what each one brings (its soul, skills, files, schedules and tools; secrets never travel), and capture them. A new template is **Internal**.
+
+From inside one of your workspaces, your team can also right-click a coworker, on the board or in the list of the classic view, and click **Save as template**: the same capture, from that coworker. Your clients never see that entry.
+
+**Capture again**, in the **...** menu of a template, replaces what it holds with its coworkers as they are now, from the workspace it came from. **Delete** removes the template. Either way, the coworkers already installed from it do not change: an installation is a copy.
+
+### Who can install it
+
+The button under each template says who can install it. Click it to change:
+
+| Choice | Who finds it |
+|---|---|
+| **Internal** | Your team only |
+| **All workspaces** | Every workspace of your organization, in its library |
+| **Chosen workspaces** | Only the workspaces you tick |
+
+Your team installs any of your templates in any of your workspaces, whatever this says.
+
+### Install a template
+
+- In the page of a workspace, click **Install template**, tick the templates and click **Install**. Their coworkers land in the first Box of the workspace, made if there is none.
+- In **New workspace**, tick **Templates**: they are installed once the workspace is set up.
+- Your clients install the templates you offer them from their own library, next to Rerun's free templates unless you turn off **Rerun templates** on [Access](#access).
+
+The [API](/api/organization/overview#templates) does all of this too.
 
 ## Credit
 
@@ -138,13 +214,72 @@ In **Brand**, an owner sets what your clients see. The app shows above the field
 | **Color** | A hex color. It is adjusted so it stays readable in light and dark. Without one, the app is black and white |
 | **Support email** | Where your clients write for help |
 | **Help center**, **Terms**, **Privacy policy** | Full addresses, starting with `https://` |
-| **Payment page** | Optional. Where your clients pay you, such as your Stripe customer portal, starting with `https://`. The admins of a client's workspace find it under **Billing** in the workspace menu, and as **Pay** on the banner of a workspace you paused. Without it, they only see **Contact** |
+| **Payment page** | Optional. Where your clients pay you, such as your Stripe customer portal, starting with `https://`. The admins of a client's workspace find it under **Billing** in the workspace settings, and as **Pay** on the banner of a workspace you paused. Without it, they only see **Contact** |
 
 Until you upload an icon, the app draws the first letter of your name on a tile, in the browser tab and on a home screen too.
 
 The screen of your clients' coworkers, where their browser opens, wears your brand too: your icon and your name above the line of its wallpaper, your color in the glow behind them and on the tiles of its dock. Without a color, or with pure black or white, the tiles are gray and there is no glow; on a light color, what is drawn on the tiles turns dark so it stays readable. A change you save shows there the next time a coworker of the workspace starts working or its screen opens, even on a screen already open.
 
 A color that already means something in the app (an error, a coworker waiting for an answer, a coworker at work) only shows on the chat bubble, so a status is never mistaken for your brand.
+
+### Theme
+
+To go further than one color, click **Edit the theme** in **Brand**. The theme dresses everything your clients see in their workspace, in the browser and in the desktop app: it is the same for every workspace of your organization. On the left are its settings, on the right the app itself (its main screen, its components, a dialog and the sign-in page), which follows what you change before you save. Pick light, dark or both side by side above it.
+
+| Tab | What it sets |
+|---|---|
+| **Colors** | Every color of the app, in light and dark: backgrounds, text, borders, your brand, the statuses, the chat bubble and the sidebar. A value is a hex color or any CSS color, such as `oklch(0.6 0.2 260)` |
+| **Fonts** | The font of the text, of the headings and of the code: a Google font, or a WOFF2 file of your own, 2 MB at most |
+| **Shape** | How round the corners are, and the relief of buttons and fields |
+| **Advanced CSS** | Rules of your own, added after the theme as you write them, 50,000 characters at most |
+
+The editor points out a text that reads poorly on its background, and a color that looks like a status. These are advice: you can still save.
+
+- A Google font is copied to Rerun when you save: your clients' browsers never call Google. Arabic and Hebrew text keep the app's own fonts.
+- `@import` and any link to another site are removed from the advanced CSS before it is served. What is left is yours to keep working: a rule there can hide part of the app from your clients.
+- The console never wears the full theme nor the advanced CSS, only your color: if a theme breaks the app, you can always come back and fix it.
+- The menu next to **Save** imports or exports the theme as JSON, takes a theme from [ui.shadcn.com](https://ui.shadcn.com/themes) or tweakcn pasted as it is (its `:root` and `.dark` blocks), and resets the whole theme.
+
+The brand color of the theme also colors the buttons of the emails your clients receive, the color of the installed app, and the screen of their coworkers. Without a theme, the app keeps your single color.
+
+### Coworker images
+
+In a workspace you run, a coworker wears a picture instead of Rerun's character, and the [Chief of Staff](/chief-of-staff), where you gave one, instead of its orb. Under **Coworker images**, an owner sets the pictures your clients choose from:
+
+- **The library.** Every organization starts with 20 images, color gradients with no figure, that you keep, rename or remove. **Add images** takes PNG, JPEG or WebP files of 8 MB at most, dropped or chosen, 60 images in all. Each one is cut to its centred square and resized, so a square picture loses nothing. A name, up to 40 characters, helps your clients pick.
+- **Chief of Staff.** **Upload** sets its picture in every workspace you gave one. **Use initials** takes it away.
+
+What you change shows once you **Save**, with the rest of the page. An image you remove is no longer offered, and the coworkers that wear it keep it.
+
+A coworker or a Chief of Staff without a picture shows its initials on your color. Around the picture, a ring says what the coworker is doing: your color while it works, the waiting color when it needs an answer, red after an error, and the picture greyed out while it sleeps. The ring stays still for a person who asked their system to reduce motion.
+
+## Apps
+
+In **Apps**, your organization gets apps of its own under your brand: on the App Store and Google Play, and for Mac, Windows and Linux. They carry the name, the icon and the color you set in **Brand**, and nothing else is asked: your icon becomes the app's icon, so upload a square one of 1024 px or more.
+
+### Buy the apps
+
+Until you have them, **Apps** shows the offer, to owners only. You pay once a year, in US dollars and before tax:
+
+| Apps | Price |
+|---|---|
+| **Mobile**: iPhone and Android | $4,800 a year |
+| **Desktop**: Mac, Windows and Linux | $1,200 a year |
+| **Mobile + Desktop** | $5,400 a year |
+
+The setup, $1,000, is offered. Pick the apps, click **Buy**, and pay on Stripe's page; the subscription renews every year. Cancelled from **Card and invoices** in **Billing**, the apps stay until the end of the year paid, and **Apps** shows the day they end. An organization billed by our team clicks **Ask us** instead, and we turn the apps on.
+
+### Setup
+
+Once bought, **Apps** shows the steps that get your apps published, for the apps you have: **Your turn** for what you do (your D-U-N-S number, your Apple Developer and Google Play accounts, inviting us into them, signing the Windows app), **Rerun** for what we do (building, testing and sending the apps to the stores), and the ones done. Each of your steps links to the page of the guide that explains it, also sent by email to your owners.
+
+### Your apps
+
+Each app shows where it stands, **Preparing**, **In review** or **Live**, with its version and, once published, a link to its store listing or its installer. **Edit in Brand** changes the name, the icon and the color the apps carry.
+
+**Usage** counts the people of your client workspaces who opened the mobile app, ever and over the last 7 days, on iPhone and Android. Your team is not counted, nor the desktop app.
+
+Admins of your organization see **Apps** too once the apps are bought, without the offer.
 
 ## Domains
 
@@ -155,10 +290,10 @@ A color that already means something in the app (an error, a coworker waiting fo
     Click **Add a domain**, then enter a subdomain of a domain you own, like `app.acme.com`. A bare domain like `acme.com` is refused.
   </Step>
   <Step title="Publish the records">
-    The console shows two DNS records: one that points the domain to Rerun, and a TXT record that proves it is yours. Add both where your domain is managed. They can take an hour to show.
+    The console shows two DNS records: one that points the domain to Rerun, and a TXT record that proves it is yours. Add both where your domain is managed. They can take an hour to show. **Copy prompt** copies them all, values in full, ready to paste to an AI assistant that manages your DNS.
   </Step>
   <Step title="Check">
-    Click **Check now**. Once both records are read, the domain becomes the address your clients sign in at, and the one Rerun gave you moves under **Also answers**. The domain answers in HTTPS about a minute later, with a certificate Rerun gets and renews for you.
+    Click the refresh button, **Check now**. Once both records are read, the domain becomes the address your clients sign in at, and the one Rerun gave you moves under **Also answers**. The domain answers in HTTPS about a minute later, with a certificate Rerun gets and renews for you.
   </Step>
 </Steps>
 
@@ -170,21 +305,65 @@ If an active domain stops pointing to Rerun, it is still answered for 24 hours. 
 
 ### Emails
 
-The emails your clients receive (sign-in codes, invitations, alerts) carry your name as the sender, and their replies go to your support email. Under **Emails**, the page shows the address they leave from. Until you add a domain of your own, it is an address Rerun shares between organizations, on `rerun.work`.
+The emails your clients receive (sign-in codes, invitations, alerts) carry your name as the sender, and their replies go to your support email. Under **Emails**, the page shows the address they leave from. Until you add a domain of your own, it is an address shared between organizations, on `teamhq.cloud`, a domain that never names Rerun.
 
 <Steps>
   <Step title="Add the domain">
     Click **Use your domain**, then enter a subdomain of a domain you own, like `mail.acme.com`. A bare domain like `acme.com` is refused. An organization has one sending domain.
   </Step>
   <Step title="Publish the records">
-    The console shows the DNS records that let the domain send: a TXT record that signs your emails, and an MX and a TXT record for the bounces. Add them where your domain is managed. An MX record also has a priority: use the one shown next to its type.
+    The console shows the DNS records that let the domain send: a TXT record that signs your emails, and an MX and a TXT record for the bounces. Add them where your domain is managed. An MX record also has a priority: use the one shown next to its type. **Copy prompt** copies them all, values in full, ready to paste to an AI assistant that manages your DNS.
   </Step>
   <Step title="Check">
-    Click **Check now**. Once the records are read, your emails leave from `hey@` your domain. The console checks the domain again every hour.
+    Click the refresh button, **Check now**. Once the records are read, your emails leave from `hey@` your domain. The console checks the domain again every hour.
   </Step>
 </Steps>
 
 If the records of a sending domain stop being right, your emails go back to the shared address until you fix them. **Remove** is in the **...** menu of the domain, and sends your emails from the shared address again.
+
+### Coworker addresses
+
+Every coworker of your clients has an [email address](/agents/email) of its own. Under **Coworker addresses**, the page shows the domain they are on: until you add one of your own, `teamhq.cloud`, shared between organizations, like `nora.k7f2@teamhq.cloud`.
+
+<Steps>
+  <Step title="Add the domain">
+    Click **Use your domain**, then enter a subdomain that receives no mail yet, like `agents.acme.com`. A bare domain like `acme.com` is refused: its mail would stop reaching your own inboxes. It is a second domain, apart from the one your emails leave from.
+  </Step>
+  <Step title="Publish the records">
+    The console shows the DNS records to add: the ones that let the domain send, and an MX record that brings the mail sent to your coworkers. Use the priority shown next to each MX record. **Copy prompt** copies them all, values in full, ready to paste to an AI assistant that manages your DNS.
+  </Step>
+  <Step title="Check">
+    Click the refresh button, **Check now**. Once the records are read, every coworker of every workspace of yours is on your domain, like `nora.k7f2@agents.acme.com`. The part before the `@` stays the same, and mail to the shared address still reaches the coworker. The console checks the domain again every hour.
+  </Step>
+</Steps>
+
+**Remove**, in the **...** menu of the domain, puts your coworkers back on the shared domain.
+
+### Published pages
+
+The pages and files your clients' coworkers publish each get an address of their own. Under **Published pages**, the page shows where they open: until you add a domain of your own, `your-page.sharedpage.space`, a domain shared between organizations that never names Rerun and is never the one your clients sign in at.
+
+<Steps>
+  <Step title="Add the domain">
+    Click **Use your domain**, then enter a subdomain that starts with `pages.`, like `pages.acme-sites.com`. Every page then opens one level under it, like `q1-report-k3m9xqw7pt.pages.acme-sites.com`. An organization has one pages domain.
+  </Step>
+  <Step title="Publish the records">
+    The console shows three DNS records: a wildcard CNAME, `*.pages.acme-sites.com`, that points every page to Rerun; a CNAME on `_acme-challenge.pages.acme-sites.com` that lets Rerun get the certificate of the domain; and a TXT record that proves the domain is yours. **Copy prompt** copies them all, values in full, ready to paste to an AI assistant that manages your DNS.
+  </Step>
+  <Step title="Check">
+    Click the refresh button, **Check now**. Once the three records are read, every page of your workspaces opens under your domain, the links already shared included: their old address sends visitors on. A few minutes after the check, the domain gets one certificate for all its pages, which Rerun renews for you.
+  </Step>
+</Steps>
+
+The pages domain is never on the same domain as your app: with your app at `app.acme.com`, `pages.acme.com` is refused, since a page published there could set cookies on `acme.com`, which your app reads. Use another domain you own, like `acme-sites.com`.
+
+**Remove** is in the **...** menu of the domain, and sends the pages back to the shared domain. Their links under your domain stop working.
+
+A single page can also open on a domain of its own, like `portal.acme.com`, set from the **Brain** of its workspace: see [A domain of your own](/agents/data#a-domain-of-your-own). It then opens there instead of under the pages domain.
+
+### Addresses on rerun.work
+
+Organizations used to get their address on `rerun.work`. It now sends every visitor, and every link of an older email, to the same page on `teamhq.cloud`. People sign in again once there.
 
 ## What your clients see
 
@@ -192,19 +371,33 @@ Your clients sign in at your address with a code sent to their email, and only o
 
 Your clients sign in from the mobile app the same way: on its first screen they tap **Use your own server**, enter your address, tap **Connect**, then sign in with the code sent to their email.
 
-Inside, the app, its emails and its coworkers carry your name, your icon and your color. The [Chief of Staff](/chief-of-staff) and the coworkers name your brand, and send your clients to your support email.
+Inside, the app, its emails and its coworkers carry your name, your icon and your color. The [Chief of Staff](/chief-of-staff), in the workspaces you give one, and the coworkers name your brand, and send your clients to your support email. So do the messages a coworker posts in your client's Slack, the skills an app adds to a coworker, and Rerun's templates once installed in a workspace you run.
 
-What belongs to Rerun's own customers does not show in a workspace you run: plans and billing, the referral program, paid templates and paid apps, Rerun's support chat and changelog, the thumbs under an answer, and requests to the Rerun team.
+The desktop app and the mobile app say your name too once your client is signed in: in their menus, their tray, their settings, the Live Activity of the iPhone and their messages. In the mobile app, **Contact support** writes to the support email you set in **Brand**, and **Privacy Policy** and **Terms** open the pages you set there; each is gone when you set none. What the computer or the phone itself shows stays the name and the icon of the installed app, Rerun: the Dock, the home screen, the list of permissions in the system settings, and the screens before sign-in.
+
+Once your own iPhone or Android app is live (see [Apps](#apps)), your clients are offered it instead of Rerun's: in their workspace menu, their settings and the corner of the app, with a QR code that opens `/app` at your address and sends their phone on to your store listing.
+
+Your clients' coworkers wear the pictures of your [library](#coworker-images) or their initials, and their Chief of Staff the picture you set under [Coworker images](#coworker-images) or its initials, never Rerun's characters, in the app, in its push notifications and in its emails. Whoever may change a coworker gives it a picture once it exists, since **New coworker** asks only for its name and its Box there: they click it on its card, then pick one of your library, its initials, or **Upload** to give it a picture of its own, cut to a square the same way. The mobile app still shows Rerun's characters for now.
+
+A workspace you run always opens in the [Classic view](/concepts#classic-view): the Chief of Staff and the coworkers in a list, the chat in the middle and the coworker's card beside it. The isometric board, Rerun's own, never shows there and the **View** row is gone from the workspace pill, for your clients and for your team alike. A new coworker goes into the Box picked in its window, a template into the only Box there is or the one picked from a list, and the first Box is made on its own when there is none yet.
+
+The apps your clients connect sign in through screens that never name Rerun. Google, Microsoft, LinkedIn and the other apps that connect through [Composio](https://composio.dev) show a page of Composio with no name nor logo, then the app's own consent screen, which may name Composio. Facebook Pages, Typeform, GitHub, Asana and Dropbox connect the same way, instead of through Rerun's own app as in Rerun's own workspaces. WordPress.com, Xero and Nifty only sign in through an app registered by Rerun, so they are not offered in a workspace you run.
+
+The cookie banner names your brand, links to the privacy policy you set in **Brand**, and has no link when you set none. Your clients' sessions are recorded like any other: see [Session replays](#session-replays).
+
+What belongs to Rerun's own customers does not show in a workspace you run: plans and billing, the referral program, the paid apps you have not given it (see [Pro apps](#pro-apps)), Rerun's support chat and changelog, the thumbs under an answer, and requests to the Rerun team.
 
 ## Access
 
 **Access** sets what your clients can do in their workspaces. A feature you turn off disappears from their app, their menus and their command palette, and the server refuses it to them, from the web, the mobile app and their API keys. You and your team keep everything when you open one of their workspaces.
 
-Three shortcuts at the top fill the switches at once: **Full access**, **Standard** (no billing, AI providers, API keys or webhooks) and **Use only** (your clients talk to their coworkers and nothing else). Then turn each feature on or off:
+Three shortcuts at the top fill the switches at once: **Full access**, **Standard** (no billing, AI providers, API keys or webhooks) and **Use only** (your clients talk to their coworkers and nothing else). The shortcuts leave **Chief of Staff** as it is. Then turn each feature on or off:
 
 - **Workspace**: Billing, AI providers, Model choice, Invite people, Brain, Vault, Usage, Audit log.
-- **Building**: Create coworkers, Computer (the screen, files and terminal of a coworker), Apps, Routines.
+- **Building**: Chief of Staff, Create coworkers, Rerun templates (Rerun's free templates in their library, next to [yours](#templates)), Computer (the screen, files and terminal of a coworker), Apps, Routines.
 - **Sharing and developers**: Share links, Published pages, API keys, Webhooks.
+
+**Chief of Staff** is the one feature that starts off: turn it on to give a workspace the [Chief of Staff](/chief-of-staff), the assistant that creates and runs its coworkers, under your name. Your own team sees it only in the workspaces where it is on, and its routines and check-ins run there only.
 
 What you turn off is off for the coworkers of the workspace too, not only for the people who talk to them: with **Published pages** off a coworker cannot publish a file, and with **Apps** off it cannot find or install an app, even in a routine your team set up. Otherwise a client would only have to ask a coworker to do it for them.
 
@@ -216,16 +409,40 @@ What you set on **Access** is the default of every workspace. To give one worksp
 
 ## Models
 
-**Models** sets who pays for the AI models of your clients' coworkers. It is for owners.
+**Models** sets who pays for the AI models of your clients' coworkers, and which models they pick from. It is for owners.
+
+### Paid by
 
 - **Your credit**, the default: the models spend the [credit](#credit) you hand out to each workspace.
 - **Your OpenRouter key**: Rerun calls the models with your own [OpenRouter](https://openrouter.ai) key, for every workspace you run. Your credit then only pays for paid data, and a workspace runs even if you never gave it credit.
 
-Paste your key under **OpenRouter key** and click **Save key**: Rerun checks it with OpenRouter, keeps it encrypted, and only ever shows its last 4 characters. It never reaches your clients' machines. **Remove key** asks you to confirm, then puts every workspace back on your credit: one you gave no credit stops.
+Paste your key under **OpenRouter key** and click **Save key**: Rerun checks it with OpenRouter, keeps it encrypted, and only ever shows its last 4 characters. It never reaches your clients' machines. **Remove key** asks you to confirm, then puts every workspace without a key of its own back on your credit: one you gave no credit stops. If OpenRouter refuses your key (revoked, out of funds), the coworkers stop and **Models** says why until a call goes through again.
 
-Under **Models**, name the OpenRouter model behind each level your clients pick, **Fast**, **Balanced** and **Smart**, for example `anthropic/claude-sonnet-4.5`. A level left empty keeps Rerun's model. Rerun checks each name against OpenRouter's list when you save, and refuses one it does not find. Your clients see the levels, never the key. To keep them on one level only, turn off **Model choice** on [Access](#access).
+### Catalog
 
-**Monthly cap**, in dollars, stops a workspace for the rest of the calendar month once it has spent that much of your key; its people read that they are out of credit. Rerun adds up the month about once a minute, so a busy workspace can go a little past the cap before it stops. If OpenRouter refuses your key (revoked, out of funds), the coworkers stop and **Models** says why until a call goes through again.
+The **Catalog** is the list of models your clients pick from. It starts with the three Rerun levels, **Fast**, **Balanced** and **Smart**: they keep their name in Rerun, so the coworkers already set on one keep running. Click the pencil of a level to rename it, change its short description, or run it on another OpenRouter model; **Use the built-in model** puts it back on Rerun's. They cannot be removed.
+
+On your OpenRouter key, **Add a model** searches OpenRouter's whole list, by name, vendor or id, with the context window and the price of each model. Pick one to add it, then give it the name and the short description your clients read. Add as many as you like; the bin removes one. Rerun checks every new model against OpenRouter's list when you save, and refuses one it does not find. A coworker set on a model you removed runs on **Balanced** until someone picks another one.
+
+On your credit, your clients pick from the three Rerun levels, on Rerun's models: your own models need your key.
+
+Your clients see the names you gave, never the key. To keep each coworker on the model it has, turn off **Model choice** on [Access](#access).
+
+### Monthly cap
+
+**Monthly cap**, under your key, is how much a workspace may spend on a key, in dollars, in a calendar month. Once it has, its coworkers stop for the rest of the month and its people read that they are out of credit. Rerun adds up the month about once a minute, so a busy workspace can go a little past the cap before it stops. Each workspace can have its own.
+
+### The models of one workspace
+
+Open a workspace: its **Models** section follows your **Models** page while **Use your defaults** is on. Turn it off to give that workspace models of its own:
+
+- tick the models of your catalog it may pick, all of them by default. A model it is not allowed leaves its pickers, and Rerun refuses it if a coworker asks for it anyway. If none of its models is left in your catalog (you removed them, or a key went and the workspace is back on the three levels), it picks from the whole catalog again;
+- **Make default** names the model its new coworkers start on. Rerun sets it on the workspace's machine as you save: if the machine does not answer, nothing is saved and you try again. A workspace with no machine yet starts on it once it has one;
+- **Monthly cap** replaces your default cap for that workspace. **This month** beside it shows what the workspace spent on a key since the month began.
+
+**Its own OpenRouter key** stands apart from **Use your defaults**: a workspace with a key of its own runs on it, even while it follows your defaults, and spends neither your key nor your credit. Rerun keeps it like yours: checked with OpenRouter, encrypted, the last 4 characters shown, never on your client's machine. Without one, the workspace runs on your key, or on your credit. If OpenRouter refuses it, the workspace's page says so.
+
+A workspace's settings follow your **Access** and **Models** pages each on their own: a workspace can have models of its own and still follow your default access, or the other way around.
 
 ## Billing
 
@@ -235,11 +452,25 @@ Under **Models**, name the OpenRouter model behind each level your clients pick,
 
 You pay every month, in US dollars and before tax, for the number of client workspaces you choose. Every workspace costs the price your total reaches: $20 a workspace at 5, $1 less for each one more up to $15 at 10, then 10 cents less for each one more, down to $10 from 60. For example, 10 workspaces cost $150 a month and 20 cost $280. Archived workspaces do not count.
 
-Model credit is not included: see [Credit](#credit).
+Model credit is not included: see [Credit](#credit). The [Pro apps](#pro-apps) slots you give your clients are added to the same bill: $9 a month for each WhatsApp Pro or LinkedIn Pro account, $3 for each coworker in Slack Pro. Their larger [machines](#machine-size) are added too: $20 a month for Medium and $70 for Large.
+
+### Free trial
+
+A new organization starts with a free trial of 5 days, card required. During the trial:
+
+- your organization holds **1 client workspace**, whatever number you chose. **New workspace** is greyed out once it is created. Everything else in the console works as usual.
+- one [Pro apps](#pro-apps) account is free, over all your workspaces. A second account, or a Medium or Large [machine](#machine-size), ends the trial: the console says the amount charged today and asks you to confirm first.
+- every page of the console shows when the trial ends.
+
+At the end of the trial, your card is charged for the workspaces you chose, then every month. You get an email when the trial starts and the day before it ends. To open every workspace at once, click **Pay now** in **Billing** (or in the notice at the top of the console): the trial ends and the first month is charged today. You can change the number of workspaces in the same dialog.
+
+To stop, cancel from **Card and invoices** before the trial ends: nothing is charged, and the organization stops on the last day of the trial. If the card is refused at the end of the trial, the organization is suspended at once. In both cases, an organization that never paid is deleted 30 days after its trial ended (see [When the subscription ends](#when-the-subscription-ends)).
+
+One free trial per card: a card that already opened a trial is not charged and no organization opens, and you can subscribe with the first month paid instead. An organization that subscribes again after it ended never gets a new trial.
 
 ### Change the number of workspaces
 
-Click **Change**, pick a number and confirm.
+Click **Change**, pick a number and confirm. During the [free trial](#free-trial), this ends the trial and charges the first month today.
 
 - **Raising** it is charged today for the rest of the month, prorated, then at the new price every month. If your bank asks to confirm the payment, it opens over the page; until you confirm, nothing changes.
 - **Lowering** it takes the places away today, and the new price starts from your next invoice. Nothing is refunded for the current month. You cannot go under 5, nor under the number of workspaces you run: archive some first.
@@ -252,11 +483,11 @@ Above 60, write to [help@rerun.build](mailto:help@rerun.build).
 
 ### When a payment fails
 
-Stripe tries again over the next days and your owners get an email with the invoice to pay. The console says so on every page. If it stays unpaid, the organization is suspended.
+Stripe tries again over the next days and your owners get an email with the invoice to pay. The first payment after the [free trial](#free-trial) is the exception: refused, it suspends the organization at once, and paying the invoice brings it back. The console says so on every page. If it stays unpaid, the organization is suspended.
 
 ### When the subscription ends
 
-When a cancellation reaches its date, or an invoice stays unpaid, the organization is suspended: its workspaces stop and their machines are archived. Everything is kept for 90 days. Your owners get an email 14 days before the end, then the organization, its workspaces, their machines and their archives are deleted for good, with any credit left in them. Nothing is deleted sooner than 14 days after that email, and **Billing** shows the day.
+When a cancellation reaches its date, or an invoice stays unpaid, the organization is suspended: its workspaces stop and their machines are archived. Everything is kept for 90 days, or 30 days for an organization whose free trial ended without a payment. Your owners get an email 14 days before the end, then the organization, its workspaces, their machines and their archives are deleted for good, with any credit left in them. Nothing is deleted sooner than 14 days after that email, and **Billing** shows the day.
 
 Until then, **Subscribe again** in **Billing** brings it all back, for at least as many workspaces as you have not archived. Paying an unpaid invoice does the same.
 
@@ -265,6 +496,10 @@ An organization billed by the Rerun team reads **Billed by our team** and is nev
 ## API
 
 Most of what your team does in the console, your own code can do too: create the workspace of a new client with its people, its Boxes and its coworkers in one call, give it credit, set what its people may do, follow what it spends, and hear what happens in it through webhooks. The API answers in REST and as an MCP server for AI agents. See [Organization API](/api/organization/overview) and [Provision a client in one call](/api/organization/provision).
+
+The API also sets your [brand](#brand), icon included (a link to a public image, or the file itself), and your [domains](#domains): it adds them and answers the DNS records to publish, checks and removes them, for the app, the published pages, the emails and the coworkers' addresses.
+
+The API also manages your [coworker images](#coworker-images): it lists, adds, renames and removes the images of the library and sets the picture of the Chief of Staff, and a coworker created or updated through it can wear an image of the library (`imageId`).
 
 **API** shows the addresses of the REST API and of the MCP server, a ready-to-run first request, and the keys of your organization. An owner clicks **Create key**, gives it a **Name**, picks its **Access**, **Read only** or **Read and write**, and when it **Expires**: **Never**, in 30, 90 or 365 days. A key starts with `rko_` and is shown once. It acts with the rights of the owner who created it, and stops working when they leave your team. Up to 20 keys at a time, revoked and expired ones aside.
 

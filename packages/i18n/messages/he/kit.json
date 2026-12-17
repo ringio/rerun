@@ -8,7 +8,9 @@
             "decline": "לא עכשיו",
             "explain": "להסביר",
             "approve": "לאשר",
-            "approved": "אושר"
+            "approved": "אושר",
+            "waitingFor": "ממתין ל-{name}",
+            "onlyApprover": "רק {name} יכול/ה להשיב"
         },
         "alert": {
             "title": "התראה",
@@ -94,6 +96,14 @@
             "empty": "עדיין אין שורות.",
             "more": "+ {count} נוספים",
             "rating": "{value} מתוך 5"
+        },
+        "routineOffer": {
+            "title": "{name} סיים/ה את המשימה הראשונה",
+            "text": "רוצים שזה יקרה שוב בכל בוקר, בלי לבקש? הפכו את זה לשגרה בלחיצה אחת.",
+            "accept": "כן, כל בוקר",
+            "notNow": "לא עכשיו",
+            "created": "השגרה נוצרה: כל בוקר ב-8",
+            "view": "להציג"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "ראש תחום צמיחה",
             "accountExecutive": "מנהל לקוחות",
             "operationsSpecialist": "מומחה תפעול"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "הורידו את אפליקציית {brand}",
+            "title": "{brand}",
+            "line": "טוב יותר באפליקציה",
+            "install": "הורדה"
         }
     }
 }

@@ -14,7 +14,6 @@
             "accessEnds": "ينتهي الوصول",
             "amount": "المبلغ",
             "archivedOn": "تاريخ الأرشفة",
-            "archivedSince": "مؤرشف منذ",
             "coworker": "الزميل",
             "coworkers": "الزملاء",
             "coworkersSaved": "الزملاء المحفوظون",
@@ -30,40 +29,59 @@
             "trialEnded": "انتهت التجربة",
             "trialEnds": "تنتهي التجربة",
             "workspace": "مساحة العمل",
-            "workspacePaused": "مساحة العمل متوقفة"
+            "workspacePaused": "مساحة العمل متوقفة",
+            "backOn": "يعود في",
+            "runsLast90Days": "عمليات التشغيل، آخر 90 يومًا"
         }
     },
     "subjects": {
         "signInCode": "رمزك في {brand}: {code}",
         "publishedAccessCode": "رمزك لفتح {pageTitle}: {code}",
         "lifetimeCode": "رمز Rerun مدى الحياة الخاص بك: {code}",
+        "partnerOffer": "تم دفع عرضك من {partner} على {brand}",
         "workspaceInvite": "أنت مدعو إلى {workspaceName} على {brand}",
         "appNotice": "{appName}: مطلوب إجراء",
         "budgetExhausted": "نفد رصيد {brand} في {workspace}",
-        "onboardingResume": "إعداد {brand} الخاص بك لم يكتمل",
+        "onboardingResume": "أكمل إعداد {brand}، اشتقنا إليك",
         "agentRecommendations": "{count, plural, zero {لا زملاء من {brand} يناسبون {company}} one {زميل واحد من {brand} يناسب {company}} two {زميلان من {brand} يناسبان {company}} few {# زملاء من {brand} يناسبون {company}} many {# زميلًا من {brand} يناسبون {company}} other {# زميل من {brand} يناسبون {company}}}",
         "agentIdle": "{agentName} جاهز، لكنه لم يعمل بعد",
-        "teamInvite": "أحضر فريقك إلى {workspaceName}",
-        "automateAgent": "شغّلت {agentName} يدويًا {manualRuns, plural, zero {# مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}، جدول التشغيل التالي",
+        "teamInvite": "ادعُ زملاءك إلى {workspaceName} مجانًا ({brand})",
+        "automateAgent": "دع زميلك يعمل بالطيار الآلي، من دونك",
         "trialStarted": "تجربة {brand} لمدة {trialDays} أيام مفعّلة",
         "trialEnding": "{daysLeft, plural, =1 {تنتهي تجربة {brand} غدًا} zero {تنتهي تجربة {brand} اليوم} one {تنتهي تجربة {brand} غدًا} two {تنتهي تجربة {brand} خلال يومين} few {تنتهي تجربة {brand} خلال # أيام} many {تنتهي تجربة {brand} خلال # يومًا} other {تنتهي تجربة {brand} خلال # يوم}}",
-        "trialFinalNoticeCard": "تبدأ خطة {brand} الخاصة بك خلال ساعتين",
         "trialFinalNoticeNoCard": "تنتهي تجربة {brand} خلال ساعتين، أضف بطاقة ليواصل زملاؤك العمل",
         "trialEndedPaymentFailed": "فشلت دفعتك الأولى في {brand}، وستتوقف مساحة العمل خلال 24 ساعة",
         "trialEndedNoCard": "انتهت تجربة {brand}، وستتوقف مساحة العمل خلال ساعتين",
         "paymentFailed": "رُفضت الدفعة: ستتوقف مساحة العمل خلال {days, plural, =1 {يوم واحد} =2 {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
         "subscriptionEnding": "{daysLeft, plural, =1 {ينتهي اشتراكك في {brand} غدًا} zero {ينتهي اشتراكك في {brand} اليوم} one {ينتهي اشتراكك في {brand} غدًا} two {ينتهي اشتراكك في {brand} خلال يومين} few {ينتهي اشتراكك في {brand} خلال # أيام} many {ينتهي اشتراكك في {brand} خلال # يومًا} other {ينتهي اشتراكك في {brand} خلال # يوم}}",
-        "archiveExpiring": "{kind, select, sandbox {تُحذف بيئتك التجريبية المؤرشفة في {brand} في {date}} other {تُحذف مساحة العمل المتوقفة في {brand} في {date}}}",
-        "sandboxIdle": "تُؤرشف بيئتك التجريبية في {brand} في {date} ما لم تفتحها",
+        "archiveExpiring": "تُحذف مساحة العمل المتوقفة في {brand} في {date}",
         "renewalReminder": "{daysLeft, plural, =1 {تتجدد خطة {brand} غدًا} zero {تتجدد خطة {brand} اليوم} one {تتجدد خطة {brand} غدًا} two {تتجدد خطة {brand} خلال يومين} few {تتجدد خطة {brand} خلال # أيام} many {تتجدد خطة {brand} خلال # يومًا} other {تتجدد خطة {brand} خلال # يوم}}",
-        "creatorPitch": "بِع الزملاء الذين تبنيهم على Rerun",
         "organizationCreditOut": "نفدت أرصدة {workspaceName}",
         "organizationBillingWelcome": "{organization} جاهزة على {brand}",
         "organizationBillingPaymentFailed": "تم رفض الدفع لمنظمة {organization}",
         "organizationBillingSuspended": "تم تعليق {organization}",
         "organizationBillingDeletion": "سيتم حذف {organization} ومساحات عملها في {date}",
-        "machineDisk": "{level, select, nearlyFull {قرص {workspace} ممتلئ تقريبًا} other {قرص {workspace} ممتلئ بنسبة {percent}}}",
-        "runAlert": "تنبيه: {sentence}"
+        "organizationBillingAppsPack": "تطبيقات {organization} في الطريق إليك",
+        "machineDisk": "قرص {workspace} ممتلئ بنسبة {percent}",
+        "runAlert": "تنبيه: {sentence}",
+        "workspacePaused": "مساحة العمل الخاصة بك في {brand} متوقفة، وكل شيء محفوظ حتى {keptUntil}",
+        "connectAi": "اربط ذكاءك الاصطناعي بـ{brand} (Claude, ChatGPT...)",
+        "connectTool": "اربط {tool} بـ{brand} ليعمل زملاؤك داخله",
+        "moreTime": "تحتاج وقتًا أكثر؟ خذ {count} أيام إضافية",
+        "cardAbandonedReminder": "لم تكمل؟ لدينا هدية لك",
+        "cardAbandonedCardless": "تجربة {brand} المجانية لمدة {days} أيام، بدون بطاقة",
+        "pauseResuming": "{daysLeft, plural, =1 {تعود مساحة عمل {brand} الخاصة بك غدًا} other {تعود مساحة عمل {brand} الخاصة بك في {date}}}",
+        "switchToYearly": "وفّر {percent}% على {brand} مع الخطة السنوية",
+        "referralInvite": "أهدِ صديقًا شهرًا من {brand} واحصل أنت أيضًا على شهر",
+        "usageReview": "{months} أشهر مع {brand}: ماذا فعل زملاؤك",
+        "usageDrop": "ماذا فعل زملاؤك في {brand} هذا الشهر",
+        "agencyWhiteLabelIntro": "تعرّف على {brand} White Label: بع وكلاء الذكاء الاصطناعي لعملائك",
+        "agencyWhiteLabelCancelled": "قبل أن تغادر: هل يناسبك {brand} White Label؟",
+        "trustpilotInvite": "رأيك في {brand} سيساعدنا كثيرًا",
+        "connectToolAny": "اربط LinkedIn وWhatsApp بـ{brand} ليعمل زملاؤك داخلهما",
+        "moreTimeLight": "تحتاج وقتًا أكثر؟ خذ {count} أيام تجربة إضافية",
+        "organizationBillingTrialStarted": "بدأت تجربتك المجانية لمنظمة {organization}",
+        "organizationBillingTrialEnding": "تنتهي تجربتك المجانية لمنظمة {organization} غدًا"
     },
     "reasons": {
         "mine": "أنت من بدأ هذا التشغيل.",
@@ -98,6 +116,13 @@
         "button": "استخدم رمزي",
         "footnote": "يعمل الرمز مرة واحدة، على مساحة عمل واحدة. احتفظ بهذه الرسالة: إنها إثبات الشراء. لديك أسئلة؟ رد على هذه الرسالة."
     },
+    "partnerOffer": {
+        "preview": "تم دفع عرضك من {partner}، فعّله على مساحة عملك",
+        "heading": "تم دفع عرضك",
+        "body": "شكرًا على شرائك. أول {months, plural, zero {# شهر} one {شهر} two {شهرين} few {# أشهر} many {# شهرًا} other {# شهر}} من {brand} مغطاة. سجّل الدخول أو أنشئ حسابك لبدء خطتك.",
+        "button": "فعّل عرضي",
+        "footnote": "يعمل العرض مرة واحدة، على مساحة عمل واحدة. بعد ذلك تتجدد خطتك كل شهر بسعرها المعتاد حتى تلغيها. لديك أسئلة؟ رد على هذه الرسالة."
+    },
     "workspaceInvite": {
         "preview": "أنت مدعو إلى {workspaceName} على {brand}",
         "heading": "أنت مدعو",
@@ -110,15 +135,12 @@
     "teamInvite": {
         "preview": "أحضر فريقك إلى {workspaceName}",
         "heading": "أحضر فريقك إلى {workspaceName}",
-        "firstRun": "أتمّ <strong>{agentName}</strong> أول تشغيل ناجح له، وما زلت الشخص الوحيد في مساحة العمل هذه.",
-        "access": "إذا كان على شخص آخر قراءة نتائجه، أو الموافقة على ما سيفعله، أو إبقاء سير عمله قائمًا في غيابك، فهو يحتاج إلى وصول خاص به.",
         "button": "ادعُ فريقك",
         "footnote": "أنت من يقرر من ينضم. لا تتم مشاركة أي شيء حتى ترسل دعوة.",
-        "fallbackAgent": "زميلك"
-    },
-    "runFailed": {
-        "heading": "توقف {agentName} بسبب خطأ",
-        "button": "اعرف ما الذي تعطل"
+        "fallbackAgent": "زميلك",
+        "alone": "ما زلت الشخص الوحيد في مساحة العمل هذه، و<strong>{agentName}</strong> يعمل لأجلك وحدك.",
+        "free": "الأعضاء المدعوون مجانًا: يتحدثون مع الزملاء أنفسهم، ويكلفونهم بالمهام، ويوافقون على ما هم على وشك فعله.",
+        "dayOnUs": "دعوة زميل في الفريق تضيف يومًا مجانيًا إلى تجربتك."
     },
     "budgetExhausted": {
         "heading": "نفد رصيد {brand} لديك",
@@ -185,72 +207,49 @@
         "footnote": "لا يعمل أي شيء حتى تختار أحدها وتراجع إعداده."
     },
     "automateAgent": {
-        "preview": "بدأت {agentName} يدويًا {manualRuns, plural, zero {# مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}",
-        "heading": "دع {agentName} يبدأ من تلقاء نفسه",
-        "body": "بدأت <strong>{agentName}</strong> بنفسك <strong>{manualRuns, plural, zero {# مرة} one {مرة واحدة} two {مرتين} few {# مرات} many {# مرة} other {# مرة}}</strong> خلال {period}، واكتملت كلها.",
-        "workflowWorks": "سير العمل ناجح. على جدول، ينجز المهمة نفسها دون أن تفتح التطبيق لتشغيله.",
-        "button": "جدول التشغيل التالي",
+        "preview": "يمكن لـ{agentName} أن يعمل من تلقاء نفسه كل يوم",
+        "heading": "دع {agentName} يعمل من دونك",
+        "body": "حتى الآن يعمل <strong>{agentName}</strong> فقط عندما تطلب منه. أعطه مهمة تعمل من تلقاء نفسها كل يوم، حتى وأنت بعيد.",
+        "button": "أعطه مهمة يومية",
         "footnote": "تراجع الجدول قبل حفظه، ويمكنك إيقافه مؤقتًا في أي وقت.",
-        "periods": {
-            "lastWeek": "الأسبوع الماضي",
-            "lastTwoWeeks": "الأسبوعين الماضيين"
-        }
+        "examples": "إيجاز كل صباح، وتقرير أسبوعي، ومتابعة للعملاء المحتملين الذين توقفوا عن الرد: تضبطه مرة واحدة."
     },
     "onboardingResume": {
         "preview": "إعداد {brand} الخاص بك لم يكتمل",
         "headingNamed": "{firstName}، إعدادك لم يكتمل",
         "heading": "إعدادك لم يكتمل",
-        "leftEarly": "تم إنشاء مساحة العمل، لكنك غادرت قبل نهاية الإعداد. يستغرق الأمر دقيقة تقريبًا: موقعك، والأدوات التي تعمل بها بالفعل.",
-        "whyItMatters": "هاتان الإجابتان تحددان الزملاء الذين يعرضهم عليك {brand}. بدونهما تحصل على القائمة العامة.",
+        "leftEarly": "تم إنشاء مساحة العمل، لكنك غادرت قبل نهاية الإعداد. جميع إجاباتك محفوظة: تابع من حيث توقفت.",
+        "whyItMatters": "بعد الانتهاء، يبني معك Chief of Staff أول زملائك، للأعمال التي تريد التخلص منها.",
         "button": "أكمل الإعداد",
-        "footnote": "تظهر الأسئلة مجددًا تلقائيًا عند وصولك إلى مساحة العمل."
+        "stoppedAt": "توقفت عند <strong>{step}</strong>. جميع إجاباتك محفوظة: تابع من هناك مباشرة.",
+        "steps": {
+            "industry": "إخبارنا بما تعمله",
+            "team": "دعوة فريقك",
+            "view": "اختيار طريقة عرض مساحة العمل",
+            "engine": "تشغيل مساحة العمل"
+        },
+        "video": "جديد على {brand}؟ <video>شاهد كيف تبني أول زميل لك في 5 دقائق</video>."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {تُحذف بيئتك التجريبية المؤرشفة في {brand} في {date}} other {تُحذف مساحة العمل المتوقفة في {brand} في {date}}}",
-        "heading": "{kind, select, sandbox {تُحذف بيئتك التجريبية المؤرشفة في {date}} other {تُحذف مساحة العمل المتوقفة في {date}}}",
-        "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong> مؤرشفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.} other {<strong>{workspaceName}</strong> متوقفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.}}",
-        "statusUnnamed": "{kind, select, sandbox {مساحة العمل الخاصة بك مؤرشفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.} other {مساحة العمل الخاصة بك متوقفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.}}",
-        "deletion": "{kind, select, sandbox {في <strong>{date}</strong>، تُحذف النسخة المحفوظة نهائيًا ولا يمكن استعادتها. افتح بيئتك التجريبية واطلب إعادة تفعيلها قبل ذلك لتستعيدها كما تركتها تمامًا.} other {في <strong>{date}</strong>، تُحذف النسخة المحفوظة نهائيًا ولا يمكن استعادتها. اشترك قبل ذلك وستعود مساحة العمل كما تركتها تمامًا.}}",
-        "button": "{kind, select, sandbox {افتح بيئتي التجريبية} other {استعد مساحة عملي}}",
-        "footnote": "{kind, select, sandbox {هذه آخر رسالة بشأن هذه البيئة التجريبية.} other {هذه آخر رسالة بشأن مساحة العمل هذه.}}"
-    },
-    "creatorInvite": {
-        "previewOutreach": "مبني من أعمالك العامة. احصل على ملفك الشخصي وبيئتك التجريبية.",
-        "previewApplication": "تم قبولك. احصل على بيئتك التجريبية وابدأ بناء القوالب.",
-        "headingOutreach": "تهانينا يا {firstName}",
-        "headingApplication": "تم قبولك يا {firstName}",
-        "introOutreach": "أُضيف ملفك الشخصي للتو إلى دليلنا للمحترفين الذين يصممون الزملاء بالذكاء الاصطناعي وينشرونهم. ملأنا قائمتك مسبقًا من أعمالك العامة.",
-        "introApplication": "راجعنا طلبك للانضمام إلى برنامج Rerun Creator ويسعدنا انضمامك إلينا.",
-        "cardAlt": "بطاقة Rerun Expert الخاصة بـ {firstName}",
-        "sandbox": "ينشئ الرابط أدناه حساب المبدع الخاص بك ويمنحك بيئة تجريبية: مساحة عمل بلا حدود تبني فيها الزملاء، وتحفظهم كقوالب، وتنشرهم في السوق. يحتفظ المبدعون بالإيرادات من كل قالب مدفوع ينشرونه.",
-        "button": "احصل على Box الخاص بي",
-        "conditions": "سيُطلب منك قبول شروط البرنامج قبل فتح البيئة التجريبية. يستغرق ذلك دقيقة. تبقى قائمتك العامة ملكك لتعدّلها من التطبيق متى شئت.",
-        "fallbackLink": "إذا لم يعمل الزر، فالصق هذا في متصفحك: <link>{url}</link>",
-        "signoff": "فريق Rerun",
-        "unsubscribe": "احذف ملفي الشخصي"
-    },
-    "creatorPitch": {
-        "preview": "بِع الزملاء الذين تبنيهم على Rerun",
-        "headingNamed": "{firstName}، بِع ما بنيته",
-        "heading": "بِع ما بنيته",
-        "bodyWithAgent": "بنيت <strong>{agentName}</strong> في Rerun. إذا كان يحل مشكلة يواجهها آخرون أيضًا، فيمكنك تحويله إلى قالب يثبّتونه بنقرة واحدة.",
-        "bodyWithoutAgent": "بنيت زملاء يعملون في Rerun. إذا كان أحدهم يحل مشكلة يواجهها آخرون أيضًا، فيمكنك تحويله إلى قالب يثبّتونه بنقرة واحدة.",
-        "creator": "بصفتك مبدعًا في Rerun، تحدد السعر، ونتولى نحن الدفع والمدفوعات، ويحصل المشترون على إعداد يعمل بالفعل.",
-        "button": "كن مبدعًا",
-        "footnoteWithAgent": "ابدأ بـ {agentName}، أو ابنِ شيئًا للسوق من الصفر.",
-        "footnoteWithoutAgent": "ابدأ من زميل لديك بالفعل، أو ابنِ شيئًا للسوق من الصفر."
+        "preview": "تُحذف مساحة العمل المتوقفة في {brand} في {date}",
+        "heading": "تُحذف مساحة العمل المتوقفة في {date}",
+        "statusNamed": "<strong>{workspaceName}</strong> متوقفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.",
+        "statusUnnamed": "مساحة العمل الخاصة بك متوقفة منذ <strong>{pausedOn}</strong>. لا يزال زملاؤها وكل ما يعرفونه محفوظين، وهذا آخر أسبوع سيبقون فيه كذلك.",
+        "deletion": "في <strong>{date}</strong>، تُحذف النسخة المحفوظة نهائيًا ولا يمكن استعادتها. اشترك قبل ذلك وستعود مساحة العمل كما تركتها تمامًا.",
+        "button": "استعد مساحة عملي",
+        "footnote": "هذه آخر رسالة بشأن مساحة العمل هذه."
     },
     "paymentFailed": {
         "heading": "رُفضت دفعتك",
         "renewal": {
-            "bodyWithAmount": "لم ينجح تجديد {workspace} بقيمة {amount}. يتوقف زملاؤك في {pausedAt}. لن يُحذف شيء.",
-            "body": "لم ينجح تجديد {workspace}. يتوقف زملاؤك في {pausedAt}. لن يُحذف شيء."
+            "bodyWithAmount": "لم يتم تجديد {workspace}، بمبلغ {amount}. سيتوقف زملاؤك في {pausedAt}. لن يُحذف شيء. ادفع ببطاقة أخرى ويواصلون العمل.",
+            "body": "لم يتم تجديد {workspace}. سيتوقف زملاؤك في {pausedAt}. لن يُحذف شيء. ادفع ببطاقة أخرى ويواصلون العمل."
         },
         "first": {
-            "bodyWithAmount": "لم تنجح الدفعة الأولى لمساحة {workspace} بقيمة {amount}. يتوقف زملاؤك في {pausedAt}. لن يُحذف شيء.",
-            "body": "لم تنجح الدفعة الأولى لمساحة {workspace}. يتوقف زملاؤك في {pausedAt}. لن يُحذف شيء."
+            "bodyWithAmount": "لم تتم الدفعة الأولى لـ {workspace}، بمبلغ {amount}. سيتوقف زملاؤك في {pausedAt}. لن يُحذف شيء. ادفع ببطاقة أخرى ويواصلون العمل.",
+            "body": "لم تتم الدفعة الأولى لـ {workspace}. سيتوقف زملاؤك في {pausedAt}. لن يُحذف شيء. ادفع ببطاقة أخرى ويواصلون العمل."
         },
-        "button": "ادفع الفاتورة"
+        "button": "ادفع ببطاقة أخرى"
     },
     "renewalReminder": {
         "preview": "تتجدد خطة {brand} في {date}",
@@ -258,13 +257,6 @@
         "body": "طلبت منا تذكيرك قبل تجديد خطة <strong>{workspace}</strong>. تتجدد في <strong>{date}</strong>، وتُخصم البطاقة المسجلة حينها. حتى ذلك التاريخ يواصل زملاؤك العمل كما هم.",
         "button": "راجع خطتي",
         "footnote": "تريد الإلغاء؟ ألغِ قبل {date} من Billing في قائمة مساحة العمل، ولن تُخصم بطاقتك مجددًا."
-    },
-    "sandboxIdle": {
-        "preview": "تُؤرشف بيئتك التجريبية في {brand} في {date} ما لم تفتحها",
-        "heading": "تُؤرشف بيئتك التجريبية في {date}",
-        "unused": "لم تُفتح بيئتك التجريبية في {brand} منذ <strong>{lastActive}</strong>. تُبقي البيئة التجريبية جهازًا يعمل لأجلك، لذا تُؤرشف البيئة غير المستخدمة لمدة 30 يومًا لتحرير الجهاز.",
-        "openBefore": "افتح بيئتك التجريبية قبل <strong>{date}</strong> ولن يتغير شيء. بعد ذلك التاريخ يُحفظ زملاؤها وبياناتهم، لكن استعادتها تتطلب أن تطلب منا إعادة تفعيلها.",
-        "button": "افتح بيئتي التجريبية"
     },
     "subscriptionEnding": {
         "preview": "ينتهي اشتراكك في {brand} في {date}",
@@ -279,27 +271,30 @@
         "heading": "{reason, select, payment_failed {فشلت دفعتك الأولى} other {انتهت تجربتك}}",
         "ended": "{reason, select, payment_failed {انتهت تجربة <strong>{workspace}</strong> في <strong>{date}</strong>، ولم ينجح الخصم الأول من بطاقتك. ربما يطلب منك البنك تأكيد العملية فقط.} other {انتهت تجربة <strong>{workspace}</strong> في <strong>{date}</strong>، وتوقف زملاؤك.}}",
         "paused": "{reason, select, payment_failed {<strong>تتوقف مساحة العمل في {pausedAt}</strong>. لا يُحذف أي شيء: زملاؤك وكل ما يعرفونه محفوظون حتى <strong>{keptUntil}</strong>. ادفع الفاتورة قبل التوقف لتواصل العمل، أو اشترك في أي وقت قبل ذلك وسيعود كل شيء كما تركته تمامًا.} other {<strong>تتوقف مساحة العمل في {pausedAt}</strong>. لا يُحذف أي شيء: زملاؤك وكل ما يعرفونه محفوظون حتى <strong>{keptUntil}</strong>. اشترك في أي وقت قبل ذلك وسيعود كل شيء كما تركته تمامًا.}}",
-        "button": "{reason, select, payment_failed {ادفع الفاتورة} other {ابدأ خطتي}}",
+        "button": "{reason, select, payment_failed {ادفع الفاتورة} other {فعّل اشتراكي}}",
         "footnote": "ليس الوقت المناسب؟ يمكنك تركها، ولن يُخصم أي شيء آخر. تبقى مساحة العمل محفوظة حتى {keptUntil}."
     },
     "trialEnding": {
         "preview": "تنتهي تجربة {brand} في {date}",
         "heading": "تنتهي تجربتك خلال {daysLeft, plural, =1 {يوم} zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
-        "endsOn": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{date}</strong>. من ذلك الحين تُحتسب خطتك على البطاقة المسجلة كل شهر. بدون بطاقة مسجلة، يتوقف زملاؤك عن العمل وتتوقف مساحة العمل بعد ساعتين من انتهاء التجربة.",
+        "endsOn": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{date}</strong>. لكي يواصل زملاؤك العمل، فعّل اشتراكك من هنا: يستغرق دقيقة واحدة على صفحة Stripe الآمنة. بدونه، تتوقف مساحة العمل مؤقتًا بعد ساعتين من انتهاء التجربة.",
         "nothingDeleted": "لا يُحذف أي شيء: زملاؤك وكل ما يعرفونه محفوظون حتى {keptUntil}، والاشتراك يعيد كل شيء كما تركته تمامًا.",
-        "button": "ابدأ خطتي",
-        "footnote": "لا تنوي المتابعة؟ ألغِ قبل {date} من Billing في قائمة مساحة العمل، ولن يُخصم أي شيء."
+        "button": "فعّل اشتراكي",
+        "card": {
+            "heading": "تبدأ خطتك غدًا",
+            "chargeWithAmount": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{when}</strong>. تبدأ خطتك حينها: يُخصم <strong>{amount}</strong> من البطاقة المحفوظة، ثم كل شهر.",
+            "charge": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{when}</strong>. تبدأ خطتك حينها ويُخصم المبلغ من البطاقة المحفوظة، ثم كل شهر.",
+            "promise": "كما وعدناك، هذا تذكيرك قبل يوم. لا تحتاج إلى فعل أي شيء كي يواصل زملاؤك العمل.",
+            "button": "إدارة اشتراكي",
+            "footnote": "لا تنوي المتابعة؟ ألغِ قبل {when} من الفوترة في قائمة مساحة العمل، ولن يُخصم أي مبلغ."
+        }
     },
     "trialFinalNotice": {
-        "previewCard": "تبدأ خطة {brand} الخاصة بك في {date}",
         "previewNoCard": "أضف بطاقة قبل {date} ليواصل زملاؤك في {brand} العمل",
         "heading": "تنتهي تجربتك خلال ساعتين",
-        "bodyCard": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{date}</strong>. تبدأ خطتك حينها، وتُخصم البطاقة المسجلة لشهرك الأول. يواصل زملاؤك العمل، ولا شيء عليك فعله.",
         "noCard": "تنتهي تجربة <strong>{workspace}</strong> في <strong>{date}</strong>، ولا توجد بطاقة مسجلة.",
         "noCardPause": "بدون خطة، يتوقف زملاؤك في نهاية التجربة و<strong>تتوقف مساحة العمل في {pausedAt}</strong>. لا يُحذف أي شيء: زملاؤك وكل ما يعرفونه محفوظون حتى {keptUntil}، والاشتراك يعيد كل شيء كما تركته تمامًا.",
-        "buttonCard": "راجع خطتي",
-        "buttonNoCard": "ابدأ خطتي",
-        "footnoteCard": "لا تنوي المتابعة؟ ألغِ قبل {date} من Billing في قائمة مساحة العمل، ولن تُخصم بطاقتك."
+        "buttonNoCard": "ابدأ خطتي"
     },
     "trialStarted": {
         "preview": "تجربة {brand} لمدة {trialDays} أيام مفعّلة",
@@ -308,7 +303,7 @@
         "included": "{coworkers, plural, zero {# زميل} one {زميل واحد} two {زميلان} few {# زملاء} many {# زميلًا} other {# زميل}} و{credits, plural, zero {# رصيد} one {رصيد واحد} two {رصيدان} few {# أرصدة} many {# رصيدًا} other {# رصيد}}",
         "perMonth": "{price}/شهريًا",
         "button": "افتح مساحة العمل",
-        "footnoteCard": "تبدأ خطتك تلقائيًا في {date}: يُخصم {price} من البطاقة التي أضفتها، ثم كل شهر. لا تنوي المتابعة؟ ألغِ قبل {date} من Billing في قائمة مساحة العمل، ولن يُخصم أي شيء.",
+        "footnoteCard": "تبدأ خطتك تلقائيًا في {date}: يُخصم {price} من البطاقة التي أضفتها، ثم كل شهر. نراسلك قبل يوم من أول خصم، ويمكنك الإلغاء بنقرة واحدة من الفوترة في قائمة مساحة العمل.",
         "footnoteNoCard": "لا حاجة إلى بطاقة للتجربة. للمتابعة بعد {date}، أضف بطاقة من Billing في قائمة مساحة العمل، وتبدأ خطتك بسعر {price}/شهريًا. بدونها يتوقف زملاؤك ولا يُخصم أي شيء."
     },
     "organizationCreditOut": {
@@ -340,24 +335,185 @@
             "heading": "سيتم حذف {organization} في {date}",
             "body": "انتهى اشتراكك وتمت أرشفة مساحات عمل عملائك. في {date}، تُحذف المنظمة ومساحات عملها وأرشيفاتها نهائيًا. اشترك مجددًا قبل ذلك للاحتفاظ بها.",
             "button": "اشترك مجددًا"
+        },
+        "appsPack": {
+            "heading": "تطبيقاتك في الطريق، {organization}",
+            "body": "أصبح لدى {organization} تطبيقاته الخاصة بعلامته التجارية. يعرض الدليل الحسابات المطلوب فتحها ومن تدعوه. نبني التطبيقات ونختبرها وننشرها عند إنهاء دورك. تابع حالة كل خطوة في تبويب التطبيقات بلوحة التحكم.",
+            "button": "افتح الدليل"
+        },
+        "trialStarted": {
+            "heading": "بدأت تجربتك المجانية، {organization}",
+            "body": "{organization} مفتوحة مجانًا لمدة {days} أيام مع مساحة عمل واحدة للعملاء. في {date} يُخصم من بطاقتك {amount} شهريًا عن {count, plural, zero {لا مساحات عمل للعملاء} one {مساحة عمل واحدة للعملاء} two {مساحتي عمل للعملاء} few {# مساحات عمل للعملاء} many {# مساحة عمل للعملاء} other {# مساحة عمل للعملاء}}، دون احتساب الضرائب، ثم كل شهر حتى تلغي. للتوقف قبل ذلك، ألغِ من الفوترة في وحدة التحكم: لن يُخصم أي مبلغ.",
+            "button": "افتح وحدة التحكم"
+        },
+        "trialEnding": {
+            "heading": "تنتهي تجربتك المجانية غدًا",
+            "body": "في {date} يُخصم من بطاقتك {amount} عن {count, plural, zero {لا مساحات عمل للعملاء} one {مساحة عمل واحدة للعملاء} two {مساحتي عمل للعملاء} few {# مساحات عمل للعملاء} many {# مساحة عمل للعملاء} other {# مساحة عمل للعملاء}} في {organization}، دون احتساب الضرائب، ثم كل شهر حتى تلغي. للتوقف، ألغِ من الفوترة في وحدة التحكم قبل ذلك.",
+            "button": "إدارة الفوترة"
         }
     },
     "machineDisk": {
-        "filling": {
-            "heading": "قرص جهازك ممتلئ بنسبة {percent}",
-            "canAdd": "تم استخدام {used} من {total} غيغابايت. أضِف {gb} غيغابايت مقابل {price} شهريًا قبل أن يمتلئ: يكبر القرص فورًا ولا يُعاد تشغيل أي شيء.",
-            "cannotAdd": "تم استخدام {used} من {total} غيغابايت. احذف الملفات التي لم يعد زملاؤك بحاجة إليها قبل أن يمتلئ."
-        },
-        "nearlyFull": {
-            "heading": "قرص جهازك ممتلئ تقريبًا",
-            "canAdd": "تم استخدام {used} من {total} غيغابايت. عندما يمتلئ، لن يتمكن زملاؤك من حفظ عملهم. أضِف {gb} غيغابايت مقابل {price} شهريًا: يكبر القرص فورًا ولا يُعاد تشغيل أي شيء.",
-            "cannotAdd": "تم استخدام {used} من {total} غيغابايت. عندما يمتلئ، لن يتمكن زملاؤك من حفظ عملهم. احذف الملفات التي لم يعودوا بحاجة إليها."
-        },
-        "addStorage": "إضافة مساحة تخزين"
+        "heading": "قرص جهازك ممتلئ بنسبة {percent}",
+        "usage": "{used} من {total} GB قيد الاستخدام. عندما يمتلئ، لن يتمكن زملاؤك من حفظ عملهم بعد الآن.",
+        "free": "لتحرير مساحة، اطلب من أحد زملائك حذف الملفات القديمة التي لم يعد يحتاج إليها.",
+        "grow": "أو امنحه مساحة أكبر، وتبقى ملفاتك محفوظة:",
+        "storageOption": "{gb} GB تخزين إضافي مقابل {price} شهريًا",
+        "machineOption": "{size, select, medium {جهاز متوسط} large {جهاز كبير} other {جهاز أكبر}} مقابل {price} إضافية شهريًا",
+        "openBilling": "عرض الخيارات"
     },
     "runAlert": {
         "body": "ضبطت هذا التنبيه في الإشعارات ← التنبيهات. يمكنك تغييره أو إيقافه من هناك.",
         "openRuns": "عرض عمليات التشغيل",
         "openRequests": "عرض ما ينتظر"
+    },
+    "workspacePaused": {
+        "preview": "مساحة العمل الخاصة بك متوقفة، وكل شيء محفوظ حتى {keptUntil}",
+        "heading": "مساحة العمل الخاصة بك متوقفة",
+        "body": "لم تتم عملية الدفع لـ <strong>{workspace}</strong>، لذلك توقف زملاؤها. لن يُحذف شيء: هم وكل ما يعرفونه محفوظون حتى <strong>{keptUntil}</strong>. أضف بطاقة أخرى ليعود كل شيء بنقرة واحدة، تمامًا كما تركته.",
+        "button": "استخدم بطاقة أخرى",
+        "footnote": "الوقت غير مناسب؟ لن يُخصم أي مبلغ آخر أثناء التوقف."
+    },
+    "connectAi": {
+        "preview": "يعمل زملاؤك بذكائك الاصطناعي الخاص، دون رصيد ينفد",
+        "heading": "اربط اشتراكك في الذكاء الاصطناعي (Claude, ChatGPT...)",
+        "body": "من دون ذكاء اصطناعي خاص بك، يعمل <strong>{agentName}</strong> وبقية زملائك برصيد {brand} الخاص بك، ويتوقفون عندما ينفد.",
+        "how": "اربط اشتراكك في Claude أو ChatGPT أو Grok، أو مفتاح API: يستغرق ذلك دقيقتين ولا يُحتسب أي رسوم.",
+        "button": "اربط ذكائي الاصطناعي",
+        "dayOnUs": "ربط ذكائك الاصطناعي يضيف يومًا مجانيًا إلى تجربتك."
+    },
+    "founderNote": {
+        "subject": "سؤال سريع",
+        "greetingNamed": "مرحبًا {firstName}،",
+        "greeting": "مرحبًا،",
+        "intro": "معك Théo، المؤسس المشارك في {brand}. شكرًا لأنك بدأت تجربتك.",
+        "question": "سؤال واحد فقط: ماذا تريد أن يفعله {brand} من أجلك؟",
+        "templates": "إن لم تكن لديك فكرة بعد، اضغط على \"Templates\" في التطبيق (العمود الأيسر، أو زر Template في لوحتك). ستجد زملاء جاهزين يمكنك تثبيتهم كما هم.",
+        "video": "ولمعرفة كيف تبني أول زميل لك في 5 دقائق: {url}",
+        "reply": "ما عليك سوى الرد على هذا البريد، أقرأ كل شيء.",
+        "signature": "Théo",
+        "unsubscribe": "إلغاء الاشتراك في هذه الرسائل: {url}"
+    },
+    "connectTool": {
+        "preview": "يعمل زميلك في أدواتك الخاصة، حتى عندما يكون حاسوبك مطفأ",
+        "headingNamed": "اربط {tool} بمساحة عملك",
+        "heading": "اربط أداة عمل بـ{agentName}",
+        "bodyNamed": "بعد ربط {tool}، يعمل <strong>{agentName}</strong> فيه نيابةً عنك: يرتب ويرد ويتابع، حتى عندما يكون حاسوبك مطفأ.",
+        "body": "اربط LinkedIn أو WhatsApp ويستطيع <strong>{agentName}</strong> البحث عن عملاء لك أو الرد على رسائلك، حتى عندما يكون حاسوبك مطفأ.",
+        "button": "اربط أداة",
+        "video": "<video>شاهد كيف تبني زميلًا للتواصل مع العملاء المحتملين</video>.",
+        "dayOnUs": "ربط أداة يضيف يومًا آخر إلى تجربتك المجانية."
+    },
+    "moreTime": {
+        "preview": "{count} أيام إضافية من التجربة، بنقرة واحدة",
+        "heading": "تحتاج وقتًا أكثر؟",
+        "body": "عدت إلينا مرارًا في الأيام الأخيرة، ولا يزال لدى <strong>{agentName}</strong> الكثير ليعرضه عليك. أضف {count, plural, zero {# يوم} one {يومًا} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} إلى تجربتك دون أي رسوم.",
+        "button": "{count, plural, zero {أضف # يوم إلى تجربتي} one {أضف يومًا إلى تجربتي} two {أضف يومين إلى تجربتي} few {أضف # أيام إلى تجربتي} many {أضف # يومًا إلى تجربتي} other {أضف # يوم إلى تجربتي}}",
+        "footnote": "لا يُخصم من بطاقتك إلا عند انتهاء التجربة. ويمكنك الإلغاء بنقرة واحدة قبل ذلك."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "زملاؤك على بعد خطوة واحدة",
+            "heading": "تجربة {brand} لمدة {days} أيام في انتظارك",
+            "body": "إجاباتك محفوظة ومساحة عملك جاهزة: ابدأ تجربتك لمدة {days} أيام ويبني معك Chief of Staff أول زملائك.",
+            "button": "ابدأ تجربتي المجانية",
+            "footnote": "نراسلك قبل أول خصم بيوم، وتلغي بنقرة واحدة من الفوترة."
+        },
+        "cardless": {
+            "preview": "{days} أيام للتجربة، بدون بطاقة",
+            "heading": "جرّب {brand} لمدة {days} أيام، بدون بطاقة",
+            "body": "ابدأ تجربتك لمدة {days} أيام الآن، بدون بطاقة: يبني معك Chief of Staff أول زملائك، ولا يُخصم أي مبلغ.",
+            "button": "ابدأ تجربتي بدون بطاقة",
+            "footnote": "يعمل الرابط لمدة 7 أيام، ولمساحة عملك فقط. عند انتهاء التجربة، أضف بطاقة ليواصل زملاؤك العمل."
+        }
+    },
+    "pauseResuming": {
+        "preview": "تعود مساحة عمل {brand} الخاصة بك في {date}",
+        "heading": "تعود مساحة العمل الخاصة بك بعد {daysLeft, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}",
+        "body": "ينتهي إيقاف <strong>{workspace}</strong> مؤقتًا في <strong>{date}</strong>. يعود زملاؤك في ذلك اليوم بذاكرتهم وملفاتهم، وتُحاسب خطتك من جديد منذ ذلك الحين.",
+        "button": "مراجعة خطتي",
+        "footnote": "لست مستعدًا للعودة؟ ألغِ قبل {date} من الفوترة في قائمة مساحة العمل، ولن تُخصم من بطاقتك أي مبالغ أخرى."
+    },
+    "switchToYearly": {
+        "preview": "الخطة نفسها بسعر أقل بنسبة {percent}%، وتُحاسب مرة واحدة في السنة",
+        "heading": "وفّر {percent}% مع الخطة السنوية",
+        "headingNamed": "{firstName}، وفّر {percent}% مع الخطة السنوية",
+        "body": "استخدمت {brand} في <strong>{days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}</strong> من آخر 30 يومًا. عند المحاسبة مرة واحدة في السنة، تكلّف الخطة نفسها <strong>أقل بنسبة {percent}%</strong> من الدفع شهريًا.",
+        "button": "التحويل إلى السنوي",
+        "footnote": "تبدأ السنة في يوم التحويل، ويُضاف الجزء غير المستخدم من هذا الشهر إلى رصيدك."
+    },
+    "referral": {
+        "rule": "يحصل صديقك على شهر مجاني، وتحصل أنت على شهر مجاني عن كل صديق يشترك، حتى {cap}."
+    },
+    "referralInvite": {
+        "preview": "رابطك لإهداء صديق شهرًا مجانيًا",
+        "heading": "أهدِ صديقًا شهرًا من {brand}",
+        "headingNamed": "{firstName}، أهدِ صديقًا شهرًا من {brand}",
+        "body": "هل تعرف شخصًا قد يحتاج إلى زملاء أيضًا؟ أرسل له رابطك.",
+        "button": "عرض الإحالات الخاصة بك",
+        "footnote": "لا يستطيع استخدام رابطك إلا حساب جديد. تُخصم الأشهر من فواتيرك القادمة."
+    },
+    "usageReview": {
+        "preview": "بعد {months} أشهر، ماذا فعل زملاؤك",
+        "heading": "{months} أشهر مع {brand}",
+        "headingNamed": "{firstName}، {months} أشهر مع {brand}",
+        "body": "إليك ما فعله زملاؤك من أجلك.",
+        "coworkers": "{count, plural, zero {# زميل} one {زميل واحد} two {زميلان} few {# زملاء} many {# زميلًا} other {# زميل}}",
+        "runs": "{count, plural, zero {# تشغيل ناجح} one {تشغيل ناجح واحد} two {تشغيلان ناجحان} few {# عمليات تشغيل ناجحة} many {# تشغيلًا ناجحًا} other {# تشغيل ناجح}}",
+        "highlight": {
+            "storage": "قرص جهازك ممتلئ بنسبة {percent}%. تكلفة {gb} جيجابايت إضافية {price} {period, select, year {في السنة} other {في الشهر}}، وكل ملف يبقى في مكانه.",
+            "linkedin": "امنح زميلًا حساب LinkedIn للبحث عن عملاء محتملين، مع الرسائل والدعوات والبحث عن الملفات الشخصية، مقابل {price} {period, select, year {في السنة} other {في الشهر}}.",
+            "whatsapp": "امنح زميلًا رقم WhatsApp للرد منه، مع النصوص والملفات والرسائل الصوتية، مقابل {price} {period, select, year {في السنة} other {في الشهر}}."
+        },
+        "button": {
+            "storage": "إضافة مساحة تخزين",
+            "linkedin": "إضافة LinkedIn Pro",
+            "whatsapp": "إضافة WhatsApp Pro",
+            "open": "فتح {brand}"
+        },
+        "referralIntro": "هل تعرف شخصًا قد يحتاج إلى زملاء؟"
+    },
+    "usageDrop": {
+        "preview": "ماذا فعل زملاؤك هذا الشهر، وزميل آخر لتجربته",
+        "heading": "زميل آخر لتجربته",
+        "headingNamed": "{firstName}، زميل آخر لتجربته",
+        "headingRuns": "{count, plural, zero {# تشغيل من أجلك هذا الشهر} one {تشغيل واحد من أجلك هذا الشهر} two {تشغيلان من أجلك هذا الشهر} few {# عمليات تشغيل من أجلك هذا الشهر} many {# تشغيلًا من أجلك هذا الشهر} other {# تشغيل من أجلك هذا الشهر}}",
+        "runs": "خلال آخر 30 يومًا، أنهى زملاؤك <strong>{count, plural, zero {# تشغيل} one {تشغيلًا واحدًا} two {تشغيلين} few {# عمليات تشغيل} many {# تشغيلًا} other {# تشغيل}}</strong> بينما كنت منشغلًا بباقي الأمور.",
+        "idea": "فكرة للزميل التالي: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "أعدّه في التطبيق",
+            "open": "فتح {brand}"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "العلامة البيضاء: مساحة عمل لكل عميل، تحت علامتك التجارية",
+            "heading": "زملاؤك، لعملائك، تحت علامتك التجارية",
+            "headingNamed": "{firstName}، زملاؤك لعملائك، تحت علامتك التجارية",
+            "body": "مع العلامة البيضاء، يحصل كل عميل من عملائك على مساحة عمل خاصة به مع زملائه، باسمك وشعارك. تبدأ من 5 مساحات عمل للعملاء، مع فترة تجريبية مجانية.",
+            "video": "<video>شاهد: وكلاء ذكاء اصطناعي بعلامة بيضاء تحت علامتك التجارية</video>"
+        },
+        "cancelled": {
+            "preview": "إذا كنت تبني زملاء للعملاء",
+            "heading": "قبل أن تغادر: {brand} تحت علامتك التجارية",
+            "headingNamed": "{firstName}، قبل أن تغادر: {brand} تحت علامتك التجارية",
+            "body": "إذا كنت تبيع الذكاء الاصطناعي لعملائك، فإن العلامة البيضاء تمنح كل عميل مساحة عمل خاصة به، باسمك وشعارك. تبدأ من 5 مساحات عمل للعملاء، مع فترة تجريبية مجانية.",
+            "video": "<video>شاهد: وكلاء ذكاء اصطناعي بعلامة بيضاء تحت علامتك التجارية</video>"
+        },
+        "button": "عرض {brand} White Label",
+        "footnote": "هل تفضّل التحدث أولًا؟ <call>احجز مكالمة</call>، وهي اختيارية."
+    },
+    "trustpilotInvite": {
+        "preview": "دقيقتان على Trustpilot، مهما كان رأيك",
+        "heading": "كيف يسير {brand} معك؟",
+        "headingNamed": "{firstName}، كيف يسير {brand} معك؟",
+        "body": "مهما كان رأيك، فإن تقييمًا على Trustpilot يخبر الفرق التالية بما تتوقعه، ويخبرنا بما يجب إصلاحه. يستغرق دقيقتين.",
+        "button": "اكتب تقييمًا",
+        "footnote": "يستغرق دقيقتين، ونقرأ كل تقييم."
+    },
+    "moreTimeLight": {
+        "preview": "{count} أيام تجربة مجانية إضافية لك",
+        "heading": "{count} أيام تجربة مجانية إضافية لك",
+        "body": "نشعر أنك لم تستكشف بعد كامل إمكانات {brand}. لهذا نمنحك {count} أيام إضافية مجانًا لتواصل تجربة {brand}.",
+        "button": "{count, plural, zero {أضف # يوم إضافي إلى تجربتي} one {أضف يومًا إضافيًا إلى تجربتي} two {أضف يومين إضافيين إلى تجربتي} few {أضف # أيام إضافية إلى تجربتي} many {أضف # يومًا إضافيًا إلى تجربتي} other {أضف # يوم إضافي إلى تجربتي}}"
     }
 }

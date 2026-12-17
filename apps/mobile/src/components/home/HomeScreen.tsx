@@ -1,4 +1,4 @@
-import { FOREMAN_AGENT_ID, sectionsByBox, withPinned } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, withPinned } from '@rerun/contracts'
 import { router, useFocusEffect, useGlobalSearchParams, usePathname, type Href } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
@@ -9,19 +9,20 @@ import { useTranslations } from 'use-intl'
 import { useAuth } from '@/auth/AuthProvider'
 import { BuddyClock } from '@/components/buddy/motion'
 import { readCoworkerPage } from '@/chat/endpoints'
+import { HomeBoxes, useFoldedBoxes } from '@/components/boxes/HomeBoxes'
 import { preloadGenerals } from '@/chat/preload'
-import { foremanOnBoard, lineOf, minutesSince, moodStatus, recentCoworkers, suggestedGroup, type HomeCoworker } from '@/components/home/board'
+import { foremanOnBoard, homeBoxSections, lineOf, minutesSince, moodStatus, recentCoworkers, suggestedGroup, type HomeCoworker } from '@/components/home/board'
 import { SkeletonFade, useBootFill } from '@/components/home/BootFill'
-import { generalHref } from '@/components/chat/conversation-pages'
-import { LAST_CONVERSATION } from '@/components/chat/ForemanChat'
+import { generalHref, LAST_CONVERSATION } from '@/components/chat/conversation-pages'
 import { CoworkerRow, HOME_GUTTER } from '@/components/home/CoworkerRow'
 import { ForemanRow } from '@/components/home/ForemanRow'
 import { HomeBottomBar, bottomBarInset } from '@/components/home/HomeBottomBar'
 import { HomeHeader } from '@/components/home/HomeHeader'
 import { HomeSkeleton } from '@/components/home/HomeSkeleton'
 import { MachineBanner } from '@/components/home/MachineBanner'
+import { useMachineAway } from '@/data/machine-transition'
+import { RewindBanner } from '@/components/home/RewindBanner'
 import { PinnedAvatar, PinnedGrid, usePinnedCell } from '@/components/home/PinnedGrid'
-import { SectionHeader } from '@/components/home/SectionHeader'
 import { SortableGrid } from '@/components/home/SortableGrid'
 import { useForemanLast } from '@/components/home/useForemanLast'
 import { useGroupMode } from '@/components/home/useGroupMode'
@@ -40,7 +41,7 @@ import { layoutTransition as layout } from '@/theme/motion'
 import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
 import { WidgetSync } from '@/widgets/WidgetSync'
-import { useForemanName } from '@/data/useForemanName'
+import { useChiefOfStaff, useForemanName } from '@/data/useForemanName'
 
 // The Home has drawn and settled before anything is read in the background.
 const PRELOAD_AFTER_MS = 1500
@@ -55,8 +56,8 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
     const { session, me } = useAuth()
     const board = useBoard()
     const inbox = useInbox()
-    const [group] = useGroupMode(board.state === 'ready' ? suggestedGroup(board.coworkers, board.boxes) : undefined)
-    const [collapsed, setCollapsed] = useState<string[]>([])
+    const [group] = useGroupMode(board.state === 'ready' ? suggestedGroup(board.boxes) : undefined)
+    const [folded, toggleFolded] = useFoldedBoxes()
     const fill = useBootFill(board.state === 'ready')
     const t = useTranslations('mobileHome')
 
@@ -84,12 +85,13 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
 
     const foreman = useForemanLast()
     const foremanName = useForemanName()
+    const chiefOfStaff = useChiefOfStaff()
     const pins = usePinnedAgents()
     const cell = usePinnedCell()
     const [reordering, setReordering] = useState(false)
     const foremanPinned = pins.pinned.includes(FOREMAN_AGENT_ID)
-    const { pinned, others } = withPinned(board.state === 'ready' ? board.coworkers : [], pins.pinned, board.state === 'ready' ? foremanOnBoard(foreman.running, foremanName) : undefined)
-    const sections = board.state === 'ready' && group === 'box' ? sectionsByBox(others, board.boxes, t('untitledBox')) : []
+    const { pinned, others } = withPinned(board.state === 'ready' ? board.coworkers : [], pins.pinned, board.state === 'ready' && chiefOfStaff ? foremanOnBoard(foreman.running, foremanName) : undefined)
+    const sections = board.state === 'ready' && group === 'box' ? homeBoxSections(board.coworkers, others, board.boxes, t('untitledBox')) : []
     const recent = board.state === 'ready' && group === 'recent' ? recentCoworkers(others) : []
 
     // Once the Home has the hub's rows, the Generals of the coworkers talked to last are read in the
@@ -116,11 +118,12 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
         loadTranscriptPage(caller.workspaceId, sessionId, query => readCoworkerPage(caller, sessionId, query)).catch(() => {})
     }
 
+    const machineAway = useMachineAway()
     const togglePin = (coworker: HomeCoworker) => (pins.pinned.includes(coworker.id) ? pins.unpin(coworker.id) : pins.pin(coworker.id))
 
-    const coworkerRow = (coworker: HomeCoworker) => <CoworkerRow coworker={{ id: coworker.id, kind: 'coworker', name: coworker.name, status: moodStatus(coworker) }} line={lineOf(coworker, t)} minutesAgo={minutesSince(coworker.latest?.updatedAt)} unread={coworker.pending > 0} selected={openAgentId === coworker.id} onPress={() => open(coworker)} onPressIn={() => warmUp(coworker)} pin={{ pinned: pins.pinned.includes(coworker.id), onToggle: () => togglePin(coworker) }} />
+    // The machine is away: every coworker sleeps, and its line says why.
+    const coworkerRow = (coworker: HomeCoworker) => <CoworkerRow coworker={{ id: coworker.id, kind: 'coworker', name: coworker.name, status: machineAway ? 'offline' : moodStatus(coworker) }} line={machineAway ? { text: t(`machineState.tile.${machineAway}`), tone: 'muted' } : lineOf(coworker, t)} minutesAgo={minutesSince(coworker.latest?.updatedAt)} unread={coworker.pending > 0} selected={openAgentId === coworker.id} onPress={() => open(coworker)} onPressIn={() => warmUp(coworker)} pin={{ pinned: pins.pinned.includes(coworker.id), onToggle: () => togglePin(coworker) }} />
 
-    const toggle = (key: string) => setCollapsed(current => (current.includes(key) ? current.filter(entry => entry !== key) : [...current, key]))
     const headerHeight = insets.top + spacing.sm + GLASS_BUTTON_SIZE
 
     return (
@@ -129,6 +132,7 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
                 {board.state === 'ready' && <WidgetSync coworkers={board.coworkers} />}
                 <ScrollView scrollEnabled={!reordering} contentContainerStyle={{ paddingTop: headerHeight + spacing.xl, paddingBottom: insets.bottom + 120, paddingLeft: pane.left, paddingRight: pane.right }} contentInsetAdjustmentBehavior="never">
                     {board.state === 'ready' && <MachineBanner />}
+                    {board.state === 'ready' && <RewindBanner />}
                     {board.state === 'loading' && <HomeSkeleton />}
 
                     {board.state === 'error' && (
@@ -165,7 +169,7 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
                             </Animated.View>
                         )}
 
-                        {board.state === 'ready' && !foremanPinned && (
+                        {board.state === 'ready' && chiefOfStaff && !foremanPinned && (
                             <Animated.View key="foreman" layout={layout} entering={fill.playing ? fill.rowEntering(0) : FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
                                 <ForemanRow last={foreman} selected={openAgentId === FOREMAN_AGENT_ID} onPress={openForeman} pin={{ pinned: false, onToggle: () => pins.pin(FOREMAN_AGENT_ID) }} />
                             </Animated.View>
@@ -183,17 +187,7 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
                             </Animated.View>
                         ))}
 
-                        {sections.map((section, index) => (
-                            <Animated.View key={`box:${section.key}`} layout={layout} entering={fill.playing ? fill.rowEntering(index + 1) : undefined}>
-                                <SectionHeader label={section.label} count={section.members.length} collapsed={collapsed.includes(section.key)} onToggle={() => toggle(section.key)} />
-                                {!collapsed.includes(section.key) &&
-                                    section.members.map(coworker => (
-                                        <Animated.View key={coworker.id} layout={layout} entering={fill.playing ? undefined : FadeIn.duration(180)} exiting={FadeOut.duration(120)}>
-                                            {coworkerRow(coworker)}
-                                        </Animated.View>
-                                    ))}
-                            </Animated.View>
-                        ))}
+                        {sections.length > 0 && <HomeBoxes sections={sections} fill={fill} collapsed={folded} onToggle={toggleFolded} row={coworkerRow} onOpen={boxId => router.push({ pathname: '/box/[id]', params: { id: boxId } })} />}
 
                         {fill.playing && <SkeletonFade reveal={fill.reveal} staggered={fill.staggered} />}
                     </View>
@@ -202,7 +196,7 @@ export function HomeScreen({ sidebar = false }: { sidebar?: boolean }) {
                 <EdgeFade edge="top" height={headerHeight + spacing.xl} />
                 <EdgeFade edge="bottom" height={insets.bottom + 90} />
                 <Animated.View entering={fill.chromeEntering} pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + spacing.sm, left: topBar.left, right: topBar.right }}>
-                    <HomeHeader inboxCount={inbox.state === 'ready' ? inboxCount(inbox.items) : 0} onInbox={() => router.push('/inbox')} onNewCoworker={() => router.push('/new-coworker')} />
+                    <HomeHeader inboxCount={inbox.state === 'ready' ? inboxCount(inbox.items) : 0} onInbox={() => router.push('/inbox')} onNewCoworker={() => router.push('/new-coworker')} onNewBox={() => router.push('/new-box')} />
                 </Animated.View>
                 <Animated.View entering={fill.chromeEntering} pointerEvents="box-none" style={{ position: 'absolute', left: pane.left, right: pane.right, bottom: bottomBarInset(insets.bottom) }}>
                     <HomeBottomBar onSearch={() => router.push('/search')} />

@@ -25,6 +25,7 @@ const engine = vi.hoisted(() => ({
     cancelRun: vi.fn<typeof import('@/lib/engine/client').cancelRun>(),
     listSkillProposals: vi.fn<typeof import('@/lib/engine/client').listSkillProposals>(),
     decideSkillProposal: vi.fn<typeof import('@/lib/engine/client').decideSkillProposal>(),
+    createSchedule: vi.fn<typeof import('@/lib/engine/client').createSchedule>(),
     revertBrainPage: vi.fn<typeof import('@/lib/engine/client').revertBrainPage>(),
     chat: vi.fn<typeof import('@/lib/engine/client').chat>(),
     deleteSessionMessage: vi.fn<typeof import('@/lib/engine/client').deleteSessionMessage>(),
@@ -42,16 +43,9 @@ vi.mock('@rerun/cloud/feature-requests', () => ({
         return cloud.featureRequests
     },
 }))
-vi.mock('@/app/api/_auth/ownership', async importOriginal => ({
-    ...(await importOriginal<typeof import('@/app/api/_auth/ownership')>()),
-    requireWorkspaceContext: async () => state.ctx,
-    requireAdminContext: async () => state.ctx,
-}))
+vi.mock('@/app/api/_auth/ownership', async importOriginal => (await import('@/test/mobile-contract')).ownershipMock(state, importOriginal, { admin: true }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => state.db?.client }))
-vi.mock('@/supabase/server', () => ({
-    createClient: async () => ({ ...state.db?.client, auth: { getUser: async () => ({ data: { user: state.ctx?.authUser } }) } }),
-    getRequestAccessToken: async () => 'token',
-}))
+vi.mock('@/supabase/server', async () => (await import('@/test/mobile-contract')).serverClientMock(state))
 vi.mock('@/supabase/session/getServerSession', async importOriginal => ({
     ...(await importOriginal<typeof import('@/supabase/session/getServerSession')>()),
     getAuthUser: async () => state.ctx?.authUser,
@@ -59,7 +53,8 @@ vi.mock('@/supabase/session/getServerSession', async importOriginal => ({
         supabase: state.db!.client,
         user: contractSessionUser('user-ada', 7),
         workspaceRefused: false,
-        membership: { role: 'admin', box_scope: 'all', organization_staff: false },
+        membership: { role: 'admin', box_scope: 'all', organization_staff: false, notification_prefs: null },
+        workspace: null,
     }),
 }))
 
@@ -81,7 +76,7 @@ const agentInBox = { workspace_id: 7, space_id: 'space-sales', engine_agent_id: 
 const spaces: Row<'spaces'>[] = [{ id: 'space-sales', workspace_id: 7, name: 'Sales', visibility: 'workspace', created_at: '2026-11-02T09:00:00.000Z' }]
 
 const agents: (Row<'agents'> & { space: Row<'spaces'> })[] = [
-    { id: AGENT, name: 'Scout', handle: 'scout', kind: 'coworker', ...agentInBox, disabled_at: null, disabled_reason: null, space: { visibility: 'workspace' } },
+    { id: AGENT, name: 'Scout', handle: 'scout', kind: 'coworker', ...agentInBox, disabled_at: null, disabled_reason: null, routine_offer: { sessionId: BAKERIES, request: 'Find 10 bakeries in Lyon', offeredAt: '2026-11-19T08:41:00.000Z' }, space: { visibility: 'workspace' } },
     { id: CHIEF, name: 'Chief of Staff', handle: null, kind: 'foreman', workspace_id: 7, space_id: null, engine_agent_id: 'foreman', disabled_at: null, disabled_reason: null, space: null as never },
     { id: 'agent-other-workspace', name: 'Intruder', handle: 'intruder', kind: 'coworker', workspace_id: 9, space_id: 'space-other', engine_agent_id: 'intruder', disabled_at: null, disabled_reason: null, space: { visibility: 'workspace' } },
 ]
@@ -257,6 +252,8 @@ describe('a conversation in the mobile app', () => {
             if (table === 'message_feedback' && writeMethodOf(calls) === 'upsert') return { data: { id: FEEDBACK } }
             // An update that hands back its rows: none to copy for the shipped builds here.
             if (table === 'sessions' && writeMethodOf(calls) === 'update' && calls.some(call => call.method === 'select')) return { data: [] }
+            // The answer to the routine offer takes it by an update that hands back the row it took.
+            if (table === 'agents' && writeMethodOf(calls) === 'update') return { data: [{ id: AGENT }] }
             return rows(table, calls)
         }
         const db = fakeSupabase(resolve)
@@ -269,6 +266,7 @@ describe('a conversation in the mobile app', () => {
         engine.cancelRun.mockResolvedValue()
         engine.listSkillProposals.mockResolvedValue([proposal])
         engine.decideSkillProposal.mockResolvedValue({ ...proposal, status: 'accepted' })
+        engine.createSchedule.mockResolvedValue({ slug: 'find-10-bakeries-in-lyon' } as never)
         engine.revertBrainPage.mockResolvedValue(revertedPage)
         engine.supportsMessageEdit.mockResolvedValue(true)
         engine.deleteSessionMessage.mockResolvedValue(['msg-u1'])
@@ -384,13 +382,19 @@ describe('a conversation in the mobile app', () => {
     describe('the run', () => {
         it('names the run still going in the conversation', async () => {
             const { GET } = await import('@/app/api/v1/conversations/[id]/active-run/route')
-            expect(await expectContract(mobileApi.getActiveRun, await callRoute(GET, mobileApi.getActiveRun, { params: { id: BAKERIES } }))).toEqual({ runId: 'run-2' })
+            expect(await expectContract(mobileApi.getActiveRun, await callRoute(GET, mobileApi.getActiveRun, { params: { id: BAKERIES } }))).toEqual({ runId: 'run-2', lastError: null })
         })
 
         it('answers null when nothing runs', async () => {
             engine.listRuns.mockResolvedValue([run({ id: 'run-1', status: 'done' })])
             const { GET } = await import('@/app/api/v1/conversations/[id]/active-run/route')
-            expect(await expectContract(mobileApi.getActiveRun, await callRoute(GET, mobileApi.getActiveRun, { params: { id: BAKERIES } }))).toEqual({ runId: null })
+            expect(await expectContract(mobileApi.getActiveRun, await callRoute(GET, mobileApi.getActiveRun, { params: { id: BAKERIES } }))).toEqual({ runId: null, lastError: null })
+        })
+
+        it('gives the error the newest run stopped on, for the app to show it on opening', async () => {
+            engine.listRuns.mockResolvedValue([run({ id: 'run-1', status: 'done' }), run({ id: 'run-2', status: 'error', error: ' Hit 5-hour usage limit ', startedAt: '2026-11-19T08:38:00.000Z' })])
+            const { GET } = await import('@/app/api/v1/conversations/[id]/active-run/route')
+            expect(await expectContract(mobileApi.getActiveRun, await callRoute(GET, mobileApi.getActiveRun, { params: { id: BAKERIES } }))).toEqual({ runId: null, lastError: 'Hit 5-hour usage limit' })
         })
 
         it('stops every run of the conversation and leaves it idle', async () => {
@@ -413,7 +417,7 @@ describe('a conversation in the mobile app', () => {
             expect(await expectContract(mobileApi.replyToConversation, await callRoute(POST, mobileApi.replyToConversation, { params: { id: FOR_GRACE }, body: { action: 'deny', toolCallId: 'call-older' } }), 409)).toMatchObject({ code: 'requestAlreadyAnswered' })
         })
 
-        it('clears the heads-up the person read, and only that one', async () => {
+        it('clears the heads-up or the error the person read, and only that conversation', async () => {
             const { POST } = await import('@/app/api/v1/conversations/[id]/acknowledge/route')
             await expectContract(mobileApi.acknowledgeConversation, await callRoute(POST, mobileApi.acknowledgeConversation, { params: { id: DIGEST } }))
             expect(state.db?.writes('sessions')).toEqual([
@@ -422,7 +426,7 @@ describe('a conversation in the mobile app', () => {
                     payload: { status: 'idle' },
                     filters: [
                         { table: 'sessions', method: 'eq', args: ['id', DIGEST] },
-                        { table: 'sessions', method: 'eq', args: ['status', 'awaiting_ack'] },
+                        { table: 'sessions', method: 'in', args: ['status', ['awaiting_ack', 'error']] },
                     ],
                 },
             ])
@@ -540,7 +544,7 @@ describe('a conversation in the mobile app', () => {
 
         it('restores it', async () => {
             await expectContract(mobileApi.restoreConversation, await restore(PRICING))
-            expect(state.db!.writes('sessions')[0]).toMatchObject({ method: 'update', payload: { archived_at: null } })
+            expect(state.db!.writes('sessions')[0]).toMatchObject({ method: 'update', payload: { archived_at: null, general_reset_at: null } })
             expect(engine.setSessionArchived).toHaveBeenCalledWith(expect.anything(), 'scout', 'eng-pricing', false)
         })
 
@@ -670,6 +674,21 @@ describe('a conversation in the mobile app', () => {
                     ],
                 },
             ])
+        })
+    })
+
+    describe('the offer to make the first mission a routine', () => {
+        it('reads the offer waiting in the conversation the mission ran in', async () => {
+            const { GET } = await import('@/app/api/v1/conversations/[id]/routine-offer/route')
+            expect(await expectContract(mobileApi.getRoutineOffer, await callRoute(GET, mobileApi.getRoutineOffer, { params: { id: BAKERIES } }))).toEqual({ offer: { coworkerName: 'Scout' } })
+            expect(await expectContract(mobileApi.getRoutineOffer, await callRoute(GET, mobileApi.getRoutineOffer, { params: { id: PRICING } }))).toEqual({ offer: null })
+        })
+
+        it('makes the routine every morning in the time zone of the phone', async () => {
+            const { POST } = await import('@/app/api/v1/conversations/[id]/routine-offer/route')
+            const decided = await expectContract(mobileApi.decideRoutineOffer, await callRoute(POST, mobileApi.decideRoutineOffer, { params: { id: BAKERIES }, body: { decision: 'create', timezone: 'Europe/Paris' } }))
+            expect(decided).toEqual({ slug: 'find-10-bakeries-in-lyon' })
+            expect(engine.createSchedule).toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'key' }), 'scout', expect.objectContaining({ body: 'Find 10 bakeries in Lyon', cron: '0 8 * * *', timezone: 'Europe/Paris' }))
         })
     })
 

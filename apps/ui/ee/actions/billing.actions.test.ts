@@ -3,7 +3,7 @@ import { createTranslator } from 'use-intl'
 import frenchErrors from '@rerun/i18n/messages/fr/errors.json'
 
 import { requireAdminContext, requireWorkspaceId } from '@/app/api/_auth/ownership'
-import * as billing from '@/ee/services/billing.service'
+import * as billing from '@/ee/services/billing'
 import { markPaymentMethodAdded } from '@/app/api/_services/getting-started.service'
 import { stripe } from '@/ee/lib/billing/stripe'
 import {
@@ -15,17 +15,18 @@ import {
     getSubscriptionStateAction,
     listInvoicesAction,
     previewPlanChangeAction,
-    readCheckoutOutcomeAction,
     removeTaxIdAction,
     saveBusinessDetailsAction,
     updatePlanCheckoutAction,
 } from './billing.actions'
 
 vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({ ...(await importOriginal<typeof import('@/ee/lib/billing/stripe')>()), stripe: (await import('@/ee/test/stripe-fake')).fakeStripe() }))
+vi.mock('@rerun/cloud/billing', async importOriginal => ({ ...(await importOriginal<object>()), ...(await import('@/test/cloud-fakes')).CLOUD_ENTITLEMENTS }))
 vi.mock('@/app/api/_auth/ownership', () => ({ requireAdminContext: vi.fn(), requireWorkspaceId: vi.fn() }))
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: async () => ({ workspace: { id: 42, organization_id: null } }) }))
 vi.mock('@/app/api/_services/getting-started.service', () => ({ markPaymentMethodAdded: vi.fn() }))
-vi.mock('@/ee/services/billing.service', () => ({
+vi.mock('@/lib/ads/server-conversions', () => ({ reportRequestConversion: vi.fn() }))
+vi.mock('@/ee/services/billing', () => ({
     PLAN_CARD_SETUP_KIND: 'plan_card_setup',
     acceptPlanTerms: vi.fn(),
     changePlan: vi.fn(),
@@ -87,7 +88,7 @@ describe('confirmCardSetupAction', () => {
     }
 
     it('refuses a session that is not a card setup', async () => {
-        retrieved({ status: 'complete', metadata: { kind: 'template_purchase', workspace_id: '42' } })
+        retrieved({ status: 'complete', metadata: { kind: 'credit_purchase', workspace_id: '42' } })
         await expect(confirmCardSetupAction('cs_1')).resolves.toEqual({ ok: false, error: 'Not a card setup session.', code: 'notCardSetupSession' })
         expect(billing.completeCardSetupSession).not.toHaveBeenCalled()
     })
@@ -121,9 +122,11 @@ describe('confirmCardSetupAction', () => {
     })
 })
 
+const CHECKOUT_CONVERSION = { event: 'InitiateCheckout' as const, eventId: 'chk_cs_1', value: 29, currency: 'USD' as const, contentIds: ['price_base'] }
+
 describe('the thin billing actions', () => {
     const cases: [string, () => Promise<unknown>, () => void, unknown][] = [
-        ['createPlanCheckoutAction', () => createPlanCheckoutAction(SELECTION), () => vi.mocked(billing.createPlanCheckoutSession).mockResolvedValue({ clientSecret: 'sec', sessionId: 'cs_1', trial: false }), { ok: true, clientSecret: 'sec', sessionId: 'cs_1', trial: false }],
+        ['createPlanCheckoutAction', () => createPlanCheckoutAction(SELECTION), () => vi.mocked(billing.createPlanCheckoutSession).mockResolvedValue({ clientSecret: 'sec', sessionId: 'cs_1', trial: false, adConversion: CHECKOUT_CONVERSION }), { ok: true, clientSecret: 'sec', sessionId: 'cs_1', trial: false, adConversion: CHECKOUT_CONVERSION }],
         ['updatePlanCheckoutAction', () => updatePlanCheckoutAction('cs_1', SELECTION), () => vi.mocked(billing.updatePlanCheckoutSession).mockResolvedValue(undefined), { ok: true }],
         ['acceptPlanTermsAction', () => acceptPlanTermsAction('cs_1'), () => vi.mocked(billing.acceptPlanTerms).mockResolvedValue(undefined), { ok: true }],
         ['createPlanCardSetupAction', () => createPlanCardSetupAction(), () => vi.mocked(billing.createPlanCardSetupSession).mockResolvedValue({ clientSecret: 'sec', sessionId: 'cs_1' }), { ok: true, clientSecret: 'sec', sessionId: 'cs_1' }],

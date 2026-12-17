@@ -1,19 +1,25 @@
+import { callVoiceFor } from '@rerun/contracts'
 import type { Locale } from '@rerun/i18n'
 import * as Application from 'expo-application'
 import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
+import { Fragment } from 'react'
 import { Linking, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocale, useTranslations } from 'use-intl'
 
 import { appBuild } from '@/api/client'
 import { useAuth } from '@/auth/AuthProvider'
-import { askToDeleteAccount, askToLeaveServer, contactSupport, initialsOf } from '@/components/home/account-actions'
+import { useCallPrefs } from '@/call/call-prefs'
+import { useLegalUrl } from '@/data/useBrand'
+import { useMentionComputers } from '@/data/useMentionComputers'
+import { useHolidaySeason, useHolidayThemeChoice } from '@/components/festive/holiday-theme'
+import { askToDeleteAccount, askToLeaveServer, initialsOf, supportAction } from '@/components/home/account-actions'
 import { useGroupMode, type GroupMode } from '@/components/home/useGroupMode'
 import { workspaceLabel } from '@/components/home/workspace-logos'
 import { AppText } from '@/components/ui/AppText'
-import { GlassButton, GLASS_BUTTON_SIZE } from '@/components/ui/GlassButton'
-import { Card, Section, SectionTitle, Separator, SettingsRow } from '@/components/ui/GroupedList'
+import { SheetHeader } from '@/components/ui/SheetHeader'
+import { Card, Section, SectionTitle, Separator, SettingsRow, SwitchRow } from '@/components/ui/GroupedList'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { environment, onCustomServer, webHost } from '@/config/environment'
 import { track } from '@/lib/analytics'
@@ -40,7 +46,7 @@ const LINK_TARGETS: { value: LinkTarget; label: 'linksBrowser' | 'linksRerun' }[
 ]
 
 // Each language in its own words, whatever the current one: Hermes has no Intl.DisplayNames.
-const LANGUAGE_NAMES: Record<Locale, string> = { en: 'English', fr: 'Français', es: 'Español', pt: 'Português', de: 'Deutsch', tr: 'Türkçe', ar: 'العربية', zh: '简体中文', 'zh-TW': '繁體中文 (台灣)', he: 'עברית', ko: '한국어', ro: 'Română', uk: 'Українська', nl: 'Nederlands' }
+const LANGUAGE_NAMES: Record<Locale, string> = { en: 'English', fr: 'Français', es: 'Español', pt: 'Português', de: 'Deutsch', tr: 'Türkçe', ar: 'العربية', zh: '简体中文', 'zh-TW': '繁體中文 (台灣)', he: 'עברית', ko: '한국어', ro: 'Română', uk: 'Українська', nl: 'Nederlands', vi: 'Tiếng Việt', ja: '日本語', it: 'Italiano', ru: 'Русский' }
 
 const AVATAR_SIZE = 44
 
@@ -53,11 +59,25 @@ export function PreferencesSheet() {
     const [appearance, chooseAppearance] = useAppearancePreference()
     const [group, chooseGroup] = useGroupMode()
     const [linkTarget, chooseLinkTarget] = useLinkTarget()
-    const push = usePushPermission().status
+    const holidaySeason = useHolidaySeason()
+    const [holidayTheme, chooseHolidayTheme] = useHolidayThemeChoice()
+    const push = usePushPermission()
+    const computers = useMentionComputers()
     const t = useTranslations('mobileSettings.preferences')
+    const tVoice = useTranslations('mobileSettings.voice')
     const locale = useLocale()
+    const callVoice = callVoiceFor(locale, useCallPrefs().voices[locale])
 
     const user = me?.user
+    // An organization's own pages under its brand, and none of Rerun's.
+    const privacyUrl = useLegalUrl('privacy')
+    const termsUrl = useLegalUrl('terms')
+    const contactSupport = supportAction(me)
+    const supportRows = [
+        ...(contactSupport ? [{ label: t('contactSupport'), external: false, onPress: contactSupport }] : []),
+        ...(privacyUrl ? [{ label: t('privacy'), external: true, onPress: () => void WebBrowser.openBrowserAsync(privacyUrl) }] : []),
+        ...(termsUrl ? [{ label: t('terms'), external: true, onPress: () => void WebBrowser.openBrowserAsync(termsUrl) }] : []),
+    ]
     const email = user?.email && !isPhoneAlias(user.email) ? user.email : null
     const version = `${Application.nativeApplicationVersion ?? '0.0.0'} (${appBuild})`
 
@@ -69,13 +89,7 @@ export function PreferencesSheet() {
     // A form sheet lays out its scroll view itself: wrapped in a view, it is laid out at no height.
     return (
         <ScrollView style={{ backgroundColor: theme.background }} contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: insets.bottom + spacing.xl, gap: spacing.xl }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <GlassButton symbol="x" label={t('close')} onPress={() => router.back()} />
-                <AppText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flex: 1, textAlign: 'center' }}>
-                    {t('title')}
-                </AppText>
-                <View style={{ width: GLASS_BUTTON_SIZE }} />
-            </View>
+            <SheetHeader title={t('title')} onClose={() => router.back()} />
 
             <Card>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
@@ -106,6 +120,12 @@ export function PreferencesSheet() {
                 <SegmentedControl options={APPEARANCES.map(option => ({ value: option.value, label: t(option.label) }))} value={appearance} onChange={chooseAppearance} />
             </View>
 
+            {holidaySeason && (
+                <Section>
+                    <SwitchRow testID="row-holiday-theme" label={t('holidayTheme')} value={holidayTheme} onValueChange={chooseHolidayTheme} />
+                </Section>
+            )}
+
             <View style={{ gap: spacing.sm }}>
                 <SectionTitle>{t('openLinksIn')}</SectionTitle>
                 <SegmentedControl options={LINK_TARGETS.map(option => ({ value: option.value, label: t(option.label) }))} value={linkTarget} onChange={chooseLinkTarget} />
@@ -118,23 +138,32 @@ export function PreferencesSheet() {
 
             <Section>
                 <SettingsRow testID="row-language" label={t('language')} value={LANGUAGE_NAMES[locale]} accessory="external" onPress={() => Linking.openSettings()} />
+                <Separator />
+                <SettingsRow testID="row-voice" label={t('voice')} value={callVoice?.name ?? tVoice('phone')} accessory="chevron" onPress={() => router.push('/settings/voice')} />
             </Section>
 
             <Section>
-                <SettingsRow testID="row-notifications" label={t('notifications')} value={push !== null && push !== 'granted' ? t('pushOff') : undefined} accessory="chevron" onPress={() => router.push('/settings/notifications')} />
-            </Section>
-
-            <Section title={t('support')}>
-                {!onCustomServer && (
+                <SettingsRow testID="row-notifications" label={t('notifications')} value={push.status !== null && (push.status !== 'granted' || push.on === false) ? t('pushOff') : undefined} accessory="chevron" onPress={() => router.push('/settings/notifications')} />
+                <Separator />
+                <SettingsRow testID="row-storage" label={t('storage')} accessory="chevron" onPress={() => router.push('/settings/storage')} />
+                {computers && computers.length > 0 && (
                     <>
-                        <SettingsRow label={t('contactSupport')} onPress={() => contactSupport(user)} />
                         <Separator />
+                        <SettingsRow testID="row-computers" label={t('computers')} accessory="chevron" onPress={() => router.push('/settings/computers')} />
                     </>
                 )}
-                <SettingsRow label={t('privacy')} accessory="external" onPress={() => WebBrowser.openBrowserAsync('https://rerun.build/privacy')} />
-                <Separator />
-                <SettingsRow label={t('terms')} accessory="external" onPress={() => WebBrowser.openBrowserAsync('https://rerun.build/terms')} />
             </Section>
+
+            {supportRows.length > 0 && (
+                <Section title={t('support')}>
+                    {supportRows.map((row, index) => (
+                        <Fragment key={row.label}>
+                            {index > 0 && <Separator />}
+                            <SettingsRow label={row.label} accessory={row.external ? 'external' : undefined} onPress={row.onPress} />
+                        </Fragment>
+                    ))}
+                </Section>
+            )}
 
             <Section title={t('about')}>
                 <SettingsRow label={t('version')} value={version} />

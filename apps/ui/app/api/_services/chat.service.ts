@@ -6,15 +6,17 @@ import { seedSessionTitle } from '@/lib/chat/session-title'
 import { parseTriggerTarget } from '@/lib/triggers/trigger-path'
 import { decideSkillProposal, EngineRequestError, getRunSteps, listRuns, runHeldMessage } from '@/lib/engine/client'
 import { ApiError } from '@/lib/api-error'
-import { refusal } from '@/lib/i18n/action-error'
+import { AppError, refusal } from '@/lib/i18n/action-error'
 import type { EngineConnection, EngineModelPick, EngineRun, EngineSkillProposal, SessionSource } from '@/lib/engine/types'
-import { FOREMAN_AGENT_ID, agentKindPolicy, type AgentKind, type SessionKind, type Usage } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, agentKindPolicy, bestEffort, type AgentKind, type SessionKind, type Usage, reportBestEffortFailure } from '@rerun/contracts'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectManyWithJoins, selectMaybeSingle, selectMaybeSingleWithJoins } from '@/supabase/supabase-helpers'
 import { isPlanLimited } from './capacity.service'
+import { SWITCHED_OFF_BY_HAND } from '@/lib/board/types'
 import { participantIdOf, recordSessionParticipant, recordSessionRead, type MessageSender } from './notification-audience.service'
 import { recordSentMessage } from './session-preview.service'
 import { findWorkspaceEngine, NoEngineError, type WorkspaceEngine } from './workspace-engine.service'
+import { workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
 import { MEMBER_MENTIONED_EVENT } from '@/lib/notifications/mention'
 import { emitCoworkerEvent } from '@/lib/webhooks/hub-events'
 import { conversationUrl } from '@/lib/webhooks/payload'
@@ -48,6 +50,7 @@ async function resolveTarget(agentId: string, accessFor: (kind: AgentKind) => Ac
     const resolvedActor = actor ?? (await requireLightSessionActor())
     const [row, engine] = await Promise.all([agentRowIdOf(agentId, resolvedActor.workspaceId).then(fetchAgentRow), findWorkspaceEngine(resolvedActor.workspaceId)])
     if (!row) throw new AuthorizationError(COWORKER_NOT_FOUND)
+    if (row.kind === 'foreman' && !(await workspaceHasChiefOfStaff(row.workspace_id))) throw new AuthorizationError(COWORKER_NOT_FOUND)
     enforce(await agentAccessFor(resolvedActor, row), accessFor(row.kind), COWORKER_NOT_FOUND)
     return buildTarget(row, engine)
 }
@@ -65,11 +68,12 @@ async function fetchAgentRow(agentId: string) {
     return data
 }
 
-// An agent is switched off either because the plan has no slot for it or because the template
-// subscription it came from ended, and only one of those the user can fix from here.
-function disabledMessage(reason: string | null): string {
-    if (isPlanLimited(reason)) return 'This coworker is inactive: your plan has no free coworker slot. Activate it from the coworker panel.'
-    return 'This coworker is disabled: the template subscription it came from has ended.'
+// An agent is switched off because the plan has no slot for it, because someone switched it off, or
+// because the template subscription it came from ended, and only the last one the user cannot undo.
+function disabledError(reason: string | null): AppError {
+    if (reason === SWITCHED_OFF_BY_HAND) return new AppError('coworkerSwitchedOffByHand')
+    if (isPlanLimited(reason)) return new AppError('coworkerInactiveNoSlot')
+    return new AppError('templateSubscriptionEnded')
 }
 
 function buildTarget(row: NonNullable<Awaited<ReturnType<typeof fetchAgentRow>>>, engine: WorkspaceEngine | null): AgentChatTarget {
@@ -78,7 +82,7 @@ function buildTarget(row: NonNullable<Awaited<ReturnType<typeof fetchAgentRow>>>
     // that was asleep when that ran would otherwise still answer.
     // Only a coworker of the board takes a plan slot or comes from a template: a mark an older hub left
     // on the Chief of Staff's row never switches it off.
-    if (row.disabled_at && agentKindPolicy(row.kind).onBoard) throw new Error(disabledMessage(row.disabled_reason))
+    if (row.disabled_at && agentKindPolicy(row.kind).onBoard) throw disabledError(row.disabled_reason)
     if (!row.engine_agent_id) throw new Error('Coworker not configured or not found')
 
     if (!engine) throw new NoEngineError()
@@ -93,6 +97,7 @@ function buildTarget(row: NonNullable<Awaited<ReturnType<typeof fetchAgentRow>>>
 export async function resolveAgentTargetForTrigger(segment: string): Promise<AgentChatTarget | null> {
     const target = parseTriggerTarget(segment)
     if (target.kind === 'foreman') {
+        if (!(await workspaceHasChiefOfStaff(target.workspaceId))) return null
         const engine = await findWorkspaceEngine(target.workspaceId)
         return engine ? { engineAgentId: FOREMAN_AGENT_ID, conn: engine.conn } : null
     }
@@ -105,9 +110,13 @@ export async function resolveAgentTargetForTrigger(segment: string): Promise<Age
 
 // Resolve an existing Supabase session row to its engine session id.
 // `archived`: the conversation refuses every turn until it is restored.
-export async function getExistingSession(sessionId: string, actor?: Actor): Promise<{ sessionId: string; agentId: string; engineSessionId: string | null; archived: boolean }> {
+// `formerGeneral`: archived by Reset General, so a client that has not heard of the reset yet still
+// names it for General.
+export async function getExistingSession(sessionId: string, actor?: Actor): Promise<{ sessionId: string; agentId: string; engineSessionId: string | null; archived: boolean; formerGeneral: boolean }> {
     const session = await assertSessionInWorkspace(sessionId, actor)
-    return { sessionId: session.id, agentId: session.agent_id, engineSessionId: session.engine_session_id || null, archived: !!session.archived_at }
+    const archived = !!session.archived_at
+    const formerGeneral = archived && !!(await selectMaybeSingle(createServiceRoleClient(), 'sessions', ['general_reset_at'] as const, { id: session.id })).data?.general_reset_at
+    return { sessionId: session.id, agentId: session.agent_id, engineSessionId: session.engine_session_id || null, archived, formerGeneral }
 }
 
 export const GENERAL_SESSION_TITLE = 'General'
@@ -129,7 +138,7 @@ export class GeneralAlreadyOpenError extends Error {
 export const FIRST_MESSAGE_MAX_CHARS = 300
 
 // A conversation of a coworker whose conversations are each member's own is opened by its own route,
-// which names the member who holds it: a row written here would be shared with every member. A row
+// or names the member who holds it: a row written without one would be shared with every member. A row
 // that is not there is left to the foreign key.
 async function opensSharedConversations(agentId: string): Promise<boolean> {
     const { data } = await selectMaybeSingle(createServiceRoleClient(), 'agents', ['kind'] as const, { id: agentId })
@@ -138,14 +147,15 @@ async function opensSharedConversations(agentId: string): Promise<boolean> {
 
 // Persist a Supabase session row pointing at the engine-created session. A `general` row is the
 // coworker's main conversation: fixed title, one per coworker, and no opening message to show.
-export async function createSessionRow(agentId: string, engineSessionId: string, title: string, originAgentId?: string | null, source?: SessionSource, kind: SessionKind = 'thread', firstMessage?: string | null): Promise<string> {
+export async function createSessionRow(agentId: string, engineSessionId: string, title: string, originAgentId?: string | null, source?: SessionSource, kind: SessionKind = 'thread', firstMessage?: string | null, ownerUserId?: string | null): Promise<string> {
     const supabase = createServiceRoleClient()
-    if (!(await opensSharedConversations(agentId))) throw new AuthorizationError(COWORKER_NOT_FOUND)
+    if (!ownerUserId && !(await opensSharedConversations(agentId))) throw new AuthorizationError(COWORKER_NOT_FOUND)
 
     const { data: session, error } = await supabase
         .from('sessions')
         .insert<Database['public']['Tables']['sessions']['Insert']>({
             agent_id: agentId,
+            owner_user_id: ownerUserId ?? null,
             engine_session_id: engineSessionId,
             title: kind === 'general' ? GENERAL_SESSION_TITLE : seedSessionTitle(title),
             origin_agent_id: originAgentId ?? null,
@@ -238,16 +248,20 @@ export async function claimWaitingSession(sessionId: string, waitingAs: SessionS
 // What a message sent to a running coworker leaves behind: the conversation working, its author a
 // participant who has read it, and, for anything but an install's guide, the line under the coworker.
 // The preview is not awaited: it would land after the reply it asked for.
+// The status is awaited: it has to land before the run can end and set it back. The participant and
+// the read are not: the reply's stream does not wait on them, and a failed one does not fail the send.
 export async function recordMessageSent(sessionId: string, sender: MessageSender, preview: string | null) {
+    bestEffort(Promise.all([recordSessionParticipant(sessionId, participantIdOf(sender)), recordSessionRead(sessionId, sender.userId)]), 'participant or read not recorded', { sessionId })
     await updateSessionStatus(sessionId, 'working')
-    await Promise.all([recordSessionParticipant(sessionId, participantIdOf(sender)), recordSessionRead(sessionId, sender.userId)])
     if (preview !== null) void recordSentMessage(sessionId, preview, sender.userId)
 }
 
-// Acknowledging an alert only clears that alert: a run started since then owns the status now.
+// A heads-up read, or the error a run stopped on once seen in its conversation (RER-1328): only those are
+// cleared, a run started since then owns the status now.
 export async function clearSessionAlert(sessionId: string) {
     const supabase = createServiceRoleClient()
-    await supabase.from('sessions').update<Database['public']['Tables']['sessions']['Update']>({ status: 'idle' }).eq('id', sessionId).eq('status', 'awaiting_ack')
+    const { error } = await supabase.from('sessions').update<Database['public']['Tables']['sessions']['Update']>({ status: 'idle' }).eq('id', sessionId).in('status', ['awaiting_ack', 'error'])
+    if (error) throw error
 }
 
 // A message the screening held, run anyway by a member who may use the coworker. The status is the
@@ -286,7 +300,7 @@ export async function clearSkillProposalAttention(sessionId: string, agentId: st
 export async function decideCoworkerSkillProposal(target: SessionEngineContext, sessionId: string, proposalId: string, decision: 'accept' | 'dismiss', actor?: Actor, model?: EngineModelPick): Promise<EngineSkillProposal> {
     await resolveAgentTarget(target.agentId, 'manage', actor)
     const proposal = await decideSkillProposal(target.conn, target.engineAgentId, proposalId, decision, model)
-    await clearSkillProposalAttention(sessionId, target.agentId, target.engineSessionId).catch(() => {})
+    await clearSkillProposalAttention(sessionId, target.agentId, target.engineSessionId).catch(err => reportBestEffortFailure(err, 'skill proposal attention not cleared', { sessionId }))
     const type = decision === 'accept' ? 'skill_proposal.accepted' : 'skill_proposal.dismissed'
     void emitCoworkerEvent(target.agentId, {
         type,
@@ -362,29 +376,41 @@ export async function readUsageSeed(conn: EngineConnection, engineAgentId: strin
 }
 
 export async function findSessionActiveRun(sessionId: string): Promise<string | null> {
+    return (await findSessionRunState(sessionId)).runId
+}
+
+// The run in flight, or else the error the newest run stopped on: what the app replays on opening a
+// conversation that failed while nobody had it open.
+export async function findSessionRunState(sessionId: string): Promise<{ runId: string | null; lastError: string | null }> {
     try {
         const ctx = await getSessionEngineContext(sessionId)
-        if (!ctx || !ctx.engineSessionId) return null
-        const { running } = await listSessionRuns(ctx.conn, ctx.engineAgentId, ctx.engineSessionId)
-        return running?.id ?? null
+        if (!ctx || !ctx.engineSessionId) return { runId: null, lastError: null }
+        const { running, latest } = await listSessionRuns(ctx.conn, ctx.engineAgentId, ctx.engineSessionId)
+        return { runId: running?.id ?? null, lastError: running ? null : lastRunError(latest) }
     } catch {
-        return null
+        return { runId: null, lastError: null }
     }
 }
 
 // Which of these sessions the engine confirms has no run in flight: one listing of the running runs
 // per agent rather than one per session. A session never mirrored to the engine, or on a workspace
 // that has no machine anymore, counts as idle; one whose agent could not be asked is left out, so it
-// stays as it was. Sessions of another workspace, or of a Box the caller cannot see, are ignored.
+// stays as it was. Sessions of another workspace, of a Box the caller cannot see, or a thread of the
+// Chief of Staff that is not the caller's own, are ignored.
 export async function findIdleSessions(sessionIds: string[], actor?: Actor): Promise<string[]> {
     const callerActor = actor ? Promise.resolve(actor) : requireLightSessionActor()
     const [resolvedActor, { data: rows }, engine] = await Promise.all([
         callerActor,
-        selectManyWithJoins(createServiceRoleClient(), 'sessions', ['id', 'engine_session_id'] as const, { agent: { table: 'agents', foreignKey: 'agents!sessions_agent_id_fkey', columns: ['workspace_id', 'space_id', 'engine_agent_id'] } } as const, { id: sessionIds }),
+        selectManyWithJoins(createServiceRoleClient(), 'sessions', ['id', 'engine_session_id', 'owner_user_id'] as const, { agent: { table: 'agents', foreignKey: 'agents!sessions_agent_id_fkey', columns: ['workspace_id', 'space_id', 'engine_agent_id', 'kind'] } } as const, { id: sessionIds }),
         callerActor.then(a => findWorkspaceEngine(a.workspaceId)),
     ])
     const visible = await visibleSpaceIds(resolvedActor)
-    const owned = (rows ?? []).filter(row => row.agent?.workspace_id === resolvedActor.workspaceId && row.agent.space_id !== null && (visible === 'all' || visible.has(row.agent.space_id)))
+    const callerId = resolvedActor.kind === 'user' ? resolvedActor.userId : null
+    const owned = (rows ?? []).filter(row => {
+        if (row.agent?.workspace_id !== resolvedActor.workspaceId) return false
+        if (row.agent.kind === 'foreman') return callerId !== null && row.owner_user_id === callerId
+        return row.agent.space_id !== null && (visible === 'all' || visible.has(row.agent.space_id))
+    })
     if (!engine) return owned.map(row => row.id)
 
     const idle: string[] = []

@@ -1,16 +1,18 @@
 import 'server-only'
+import { RERUN_BUDGET_ERROR_CODE } from '@rerun/contracts'
 import { selectWorkspaceMembers } from '@/app/api/_auth/workspace-members'
 import type { Database } from '@/app/api/database.types'
 import { brandAppUrl } from '@/lib/brand/urls'
 import { workspaceBrand } from '@/lib/brand/workspace'
 import { alertBanner, BANNER_WARM_BACKGROUND_MS } from '@/lib/email/board-banner'
 import { emailDateLabel } from '@/lib/email/date-labels'
-import { BUDGET_EXHAUSTED_EVENT, BUDGET_NOTICE_WINDOW_MS, RERUN_BUDGET_ERROR_CODE, decideBudgetNotice } from '@/lib/notifications/budget-notice'
+import { BUDGET_EXHAUSTED_EVENT, BUDGET_NOTICE_WINDOW_MS, decideBudgetNotice } from '@/lib/notifications/budget-notice'
 import type { NotificationReason } from '@/lib/notifications/routing'
 import { causeAlertBoard } from '@/lib/og/alert-crew'
 import { WORKSPACE_PARAM } from '@/lib/workspace/workspace-header'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectCount, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { toJson } from '@rerun/db/json'
 import { adminsToAlert, sendAlert } from '@/app/api/_services/admin-alert.service'
 import { alertOrganizationOutOfCredit } from '@/ee/services/organization-credit-alert.service'
 import { creditResetsAt, getWorkspaceBudget, type WorkspaceBudget } from '@/ee/services/rerunBudget.service'
@@ -71,16 +73,16 @@ export async function notifyBudgetExhausted(workspaceId: number): Promise<void> 
         )
         if (recentError) throw new Error(recentError.message)
 
-        const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['id', 'name', 'plan', 'is_sandbox', 'subscription_status', 'organization_id'] as const, { id: workspaceId })
+        const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['id', 'name', 'plan', 'subscription_status', 'organization_id'] as const, { id: workspaceId })
         if (!workspace) return
         const { organization_id } = workspace
         const managedBudget = organization_id ? await getWorkspaceBudget(workspaceId) : null
         const creditNotGiven = !!managedBudget && !(await everHadCredit(supabase, workspaceId, managedBudget))
         if (organization_id && !creditNotGiven) await alertOrganizationOutOfCredit(supabase, { ...workspace, organization_id }).catch(err => console.error('[notification] organization credit alert failed', err))
 
-        const { insert, email } = decideBudgetNotice({ recentNoticeExists: (recent?.length ?? 0) > 0, isSandbox: workspace.is_sandbox })
+        const { insert, email } = decideBudgetNotice({ recentNoticeExists: (recent?.length ?? 0) > 0 })
         if (!insert) return
-        // Told with the notice, once each time the credit runs out, never for a sandbox.
+        // Told with the notice, once each time the credit runs out.
         void emitWebhookEvent(workspaceId, { type: 'credit.exhausted', dedupKey: `credit:out:${new Date().toISOString().slice(0, 10)}`, data: { credit: { remaining_micros: 0, managed: !!workspace.organization_id } } })
 
         const { data: members } = await selectWorkspaceMembers(supabase, ['user_id'] as const, { workspace_id: workspaceId })
@@ -98,7 +100,7 @@ export async function notifyBudgetExhausted(workspaceId: number): Promise<void> 
             event: BUDGET_EXHAUSTED_EVENT,
             kind: 'error',
             message: notice.message,
-            metadata: { errorCode: RERUN_BUDGET_ERROR_CODE, notice: notice.copy } as unknown as NotificationInsert['metadata'],
+            metadata: toJson({ errorCode: RERUN_BUDGET_ERROR_CODE, notice: notice.copy }),
             recipients,
             notified_at: new Date().toISOString(),
         })

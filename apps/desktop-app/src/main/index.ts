@@ -2,16 +2,17 @@ import { app, BrowserWindow, globalShortcut, session as electronSession } from '
 import { join, resolve } from 'node:path'
 import { completeFromLink } from './browser-sign-in'
 import { deepLinkInArgv, parseDeepLink } from './deep-links'
-import { CHANNEL_IDENTITIES } from '../shared/channels'
-import { APP_ID, CHANNEL, PRODUCT_NAME, SCHEME, shellUserAgent } from './identity'
+import { APP_ID, CHANNEL, EXECUTABLE_NAME, PRODUCT_NAME, SCHEME, shellUserAgent } from './identity'
 import { registerIpcHandlers } from './ipc-handlers'
+import { startNotchIsland } from './notch-island'
+import { startBatteryMotion } from './battery-motion'
 import { IPC_EVENTS } from '../shared/ipc-channels'
 import { registerLocalScheme } from './local-pages'
 import { closeFindBar, openFindBar } from './find-bar'
 import { hostsBrowser } from './in-app-browser'
 import { createMainWindow, getMainWindow, loadAppPath, openLink, openNewWindow, reloadApp, showIncompatiblePage, showMainWindow, showServerPicker } from './main-window'
 import { installMenu } from './menu'
-import { onLocaleChange } from './messages'
+import { onMessagesChange } from './messages'
 import { partitionFor, serverOrigin } from './server'
 import { checkServer } from './server-check'
 import { checkForUpdates, startUpdater } from './updater'
@@ -24,7 +25,7 @@ app.setName(PRODUCT_NAME)
 // Windows shows a notification only for the app its shortcut names, by this id.
 if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
 // Linux docks match the badge and the global shortcut portal by the app's desktop entry.
-if (process.platform === 'linux') app.setDesktopName(`${CHANNEL_IDENTITIES[CHANNEL].executableName}.desktop`)
+if (process.platform === 'linux') app.setDesktopName(`${EXECUTABLE_NAME}.desktop`)
 const userDataOverride = !app.isPackaged || CHANNEL !== 'stable' ? process.env.RERUN_DESKTOP_USER_DATA : undefined
 app.setPath('userData', userDataOverride ?? join(app.getPath('appData'), PRODUCT_NAME))
 
@@ -141,12 +142,14 @@ async function verifyServer(origin: string): Promise<void> {
 function start(): void {
     app.userAgentFallback = shellUserAgent(app.userAgentFallback)
     registerIpcHandlers()
+    startNotchIsland()
+    startBatteryMotion()
     // Before the menu and the tray: both print the shortcuts.
     const settings = desktopSettings()
     restoreQuickAskShortcuts({ text: settings.quickAskShortcut ?? null, voice: settings.quickAskVoiceShortcut ?? null })
     menu()
-    onLocaleChange(menu)
-    onLocaleChange(refreshTray)
+    onMessagesChange(menu)
+    onMessagesChange(refreshTray)
     onQuickAskShortcutChange(menu)
     const origin = serverOrigin()
     createMainWindow(origin, { hidden: startedAtLogin() })

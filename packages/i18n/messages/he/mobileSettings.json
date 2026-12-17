@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "העדפות",
-        "close": "סגירה",
         "yourAccount": "החשבון שלך",
         "workspace": "סביבת העבודה",
         "aiProviders": "ספקי AI",
@@ -9,15 +8,18 @@
         "appearanceSystem": "מערכת",
         "appearanceLight": "בהיר",
         "appearanceDark": "כהה",
+        "holidayTheme": "ערכת חגים",
         "coworkers": "עמיתים",
         "groupRecent": "אחרונים",
         "groupByBox": "לפי Box",
         "openLinksIn": "לפתוח קישורים ב",
         "linksBrowser": "דפדפן",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "שפה",
         "notifications": "התראות",
         "pushOff": "התראות כבויות",
+        "storage": "אחסון",
+        "computers": "מחשבים",
         "support": "תמיכה",
         "contactSupport": "לפנות לתמיכה",
         "privacy": "מדיניות פרטיות",
@@ -27,7 +29,8 @@
         "environment": "סביבה",
         "signOut": "להתנתק",
         "deleteAccount": "למחוק את החשבון",
-        "server": "שרת"
+        "server": "שרת",
+        "voice": "קול השיחה"
     },
     "notifications": {
         "title": "התראות",
@@ -39,7 +42,9 @@
             "off": "כבוי",
             "turnOn": "להפעיל",
             "openSettings": "{platform, select, android {לפתוח את הגדרות Android} other {לפתוח את הגדרות iOS}}",
-            "footnote": "{platform, select, android {שום דבר מלמטה לא יגיע לטלפון הזה עד שהתראות הפוש יופעלו.} other {שום דבר מלמטה לא יגיע ל-iPhone הזה עד שהתראות הפוש יופעלו.}}"
+            "footnote": "{platform, select, android {שום דבר מלמטה לא יגיע לטלפון הזה עד שהתראות הפוש יופעלו.} other {שום דבר מלמטה לא יגיע ל-iPhone הזה עד שהתראות הפוש יופעלו.}}",
+            "workspaceOn": "{platform, select, android {הטלפון הזה מקבל התראות מ{workspace}. לכל סביבת עבודה שלך יש מתג משלה.} other {ה-iPhone הזה מקבל התראות מ{workspace}. לכל סביבת עבודה שלך יש מתג משלה.}}",
+            "workspaceOff": "{platform, select, android {שום דבר מ{workspace} לא יגיע לטלפון הזה עד שהתראות הפוש יופעלו כאן.} other {שום דבר מ{workspace} לא יגיע ל-iPhone הזה עד שהתראות הפוש יופעלו כאן.}}"
         },
         "channels": {
             "messages": {
@@ -136,8 +141,121 @@
             "deny": "נדחה. {agent} לא יעשה את זה.",
             "reply": "נשלח. {agent} מטפל בזה.",
             "failed": "לא נשלח: {reason}",
-            "signedOut": "צריך לפתוח את Rerun כדי להתחבר שוב.",
+            "signedOut": "צריך לפתוח את {brand} כדי להתחבר שוב.",
             "fallbackAgent": "העמית שלך"
         }
+    },
+    "storage": {
+        "title": "אחסון",
+        "of": "מתוך {total}",
+        "free": "{percent} · {free} פנויים",
+        "measured": "נמדד {ago}",
+        "measuring": "מודדים את הדיסק…",
+        "tabs": {
+            "overview": "סקירה",
+            "files": "הקבצים הגדולים ביותר"
+        },
+        "freeNow": "לפנות {size} עכשיו",
+        "overview": "מה ממלא את הדיסק",
+        "kinds": {
+            "coworker": "עמיתים",
+            "shared": "קבצים משותפים",
+            "brain": "Brain",
+            "uploads": "העלאות בצ'אטים",
+            "caches": "מטמון",
+            "logs": "יומנים",
+            "system": "מערכת"
+        },
+        "hints": {
+            "coworker": "הקבצים, מסדי הנתונים, הזיכרון והמיומנויות שלהם",
+            "shared": "התיקייה ומסד הנתונים המשותפים",
+            "brain": "עמודי החברה ומיומנויות משותפות",
+            "uploads": "קבצים שנשלחו בצ'אטים",
+            "caches": "הורדות של התקנות, יורדות שוב כשצריך",
+            "logs": "מה שהמנוע והפקודות כתבו",
+            "system": "נדרש להפעלת המכונה"
+        },
+        "parts": {
+            "files": "קבצים",
+            "database": "מסד נתונים",
+            "memory": "זיכרון",
+            "skills": "מיומנויות",
+            "browser": "דפדפן"
+        },
+        "otherCoworkers": "עמיתים אחרים",
+        "grew": "+{size} השבוע",
+        "empty": "אין כאן שום דבר גדול",
+        "clear": "לנקות",
+        "delete": "למחוק",
+        "cancel": "ביטול",
+        "confirm": {
+            "deleteTitle": "למחוק את {name}?",
+            "deleteBody": "פעולה זו תפנה {size}. אי אפשר לבטל אותה.",
+            "deleteFolderBody": "התיקייה וכל מה שבתוכה יימחקו, ויתפנו {size}. אי אפשר לבטל את זה.",
+            "clearTitle": "לנקות את {name}?",
+            "clearBody": "פעולה זו תפנה {size}. העמיתים יורידו שוב את מה שהם צריכים בהתקנה הבאה.",
+            "clearLogsBody": "פעולה זו תפנה {size}. היומנים של השעות האחרונות נשארים."
+        },
+        "freeAdminOnly": "רק מנהל של סביבת העבודה יכול לפנות מקום.",
+        "freeFailed": "לא ניתן היה לפנות את המקום הזה. יש לנסות שוב בעוד רגע.",
+        "error": {
+            "noEngine": {
+                "title": "אין עדיין מכונה",
+                "description": "האחסון יופיע ברגע שהמכונה של סביבת העבודה תריץ את העמית הראשון שלה."
+            },
+            "unreachable": {
+                "title": "האחסון לא זמין כרגע",
+                "description": "המכונה של סביבת העבודה לא ענתה. יש לנסות שוב בעוד רגע."
+            },
+            "outdated": {
+                "title": "האחסון דורש מכונה חדשה יותר",
+                "description": "המכונה של סביבת העבודה מריצה גרסה ישנה יותר. האחסון יופיע אחרי שהיא תעודכן."
+            }
+        }
+    },
+    "computers": {
+        "title": "מחשבים",
+        "loadFailed": "לא ניתן לטעון את המחשבים",
+        "empty": "אין מחשב מקושר",
+        "perCoworker": "לכל עמית",
+        "everyoneElse": "כל שאר העמיתים לפי {mode}",
+        "add": "להוסיף עמית",
+        "modeOf": "מצב האישור של {name}",
+        "durationOf": "עד מתי {name} שומר על המצב שלו",
+        "remove": "חזרה למצב המחשב",
+        "modes": {
+            "ask": {
+                "label": "לשאול בכל פעם",
+                "description": "כל פקודה ממתינה לאישור"
+            },
+            "remember": {
+                "label": "לשאול ואז לזכור",
+                "description": "לאפשר תמיד תוכנה ברגע שאתה סומך עליה"
+            },
+            "full": {
+                "label": "גישה מלאה",
+                "description": "רץ בלי לשאול, חוץ מתיקיות רגישות"
+            }
+        },
+        "durations": {
+            "none": "בלי תאריך סיום",
+            "hour": "לשעה",
+            "tonight": "עד הערב",
+            "week": "ל-7 ימים"
+        },
+        "noEnd": "בלי תאריך סיום",
+        "endsIn": "{unit, select, minute {מסתיים בעוד {count} דק׳} hour {מסתיים בעוד {count} ש׳} other {מסתיים בעוד {count} י׳}}",
+        "ended": "הסתיים",
+        "exclusions": "תמיד שואל",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "להפסיק לשאול על {label}",
+        "managersOnly": "רק מנהל או מי שקישר אותו יכולים לשנות את זה",
+        "needsEngine": "יהיה זמין כשהמכונה של סביבת העבודה תענה"
+    },
+    "voice": {
+        "title": "קול השיחה",
+        "phone": "קול הטלפון",
+        "preview": "היי, כאן {name}. איך אפשר לעזור?",
+        "previewPhone": "היי, זה הקול של הטלפון שלך. איך אפשר לעזור?"
     }
 }

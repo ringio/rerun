@@ -15,6 +15,15 @@ export function readTabWorkspace(): number | null {
     }
 }
 
+// Read before anything pins it: the session pins the workspace it opens as soon as it mounts, so a new tab
+// would already look like one that was reloaded inside that workspace.
+const TAB_WORKSPACE_AT_LOAD = typeof window === 'undefined' ? null : readTabWorkspace()
+
+// The workspace the tab was already in when the page loaded: set on a reload, empty in a new tab.
+export function tabWorkspaceAtLoad(): number | null {
+    return TAB_WORKSPACE_AT_LOAD
+}
+
 // A page load that names its workspace (`/?workspace=`): the landing of a flow that just moved
 // `users.workspace_id` server-side, which the tab's own pin would otherwise override.
 export function readUrlWorkspace(): number | null {
@@ -45,6 +54,12 @@ const LAST_WORKSPACE_MAX_AGE = 365 * 24 * 60 * 60
 export function rememberHostWorkspace(workspaceId: number) {
     const secure = window.location.protocol === 'https:' ? '; secure' : ''
     document.cookie = `${LAST_WORKSPACE_COOKIE}=${workspaceId}; path=/; max-age=${LAST_WORKSPACE_MAX_AGE}; samesite=lax${secure}`
+}
+
+// On signing out: the next sign-in at the address starts from where it sends the person, not from here.
+export function forgetHostWorkspace() {
+    const secure = window.location.protocol === 'https:' ? '; secure' : ''
+    document.cookie = `${LAST_WORKSPACE_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`
 }
 
 export function readLastHostWorkspace(): number | null {

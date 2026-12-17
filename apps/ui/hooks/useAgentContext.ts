@@ -2,7 +2,8 @@
 
 import { isRecord, isToolPart, toolNameOf } from '@rerun/contracts'
 import { useCallback, useSyncExternalStore } from 'react'
-import { getAgentContextAction, type AgentContext, type ModelSelectorContext } from '@/app/api/_actions/agent.actions'
+import type { AgentContext, ModelSelectorContext } from '@/app/api/_actions/agent.actions'
+import { readBootPartFor } from '@/lib/boot/read-boot-part'
 
 // The model picker and the setup gate both read the agent from its Box, and both mount with every
 // conversation tab, every composer swap and every panel. One store per agent keeps that to a
@@ -31,7 +32,7 @@ async function load(agentId: string, attempt = 0) {
     inflight.add(agentId)
     let context: AgentContext
     try {
-        context = await getAgentContextAction(agentId)
+        context = await readBootPartFor('agentContext', agentId)
         snapshots.set(agentId, { context, loaded: true })
     } finally {
         inflight.delete(agentId)
@@ -69,13 +70,19 @@ export function invalidateLoadedAgentContexts() {
     for (const agentId of snapshots.keys()) void load(agentId)
 }
 
+// The machine came back: every picker still showing an agent whose model it could not read asks again,
+// instead of waiting on its spinner for the next mount.
+export function reloadUnreadAgentContexts() {
+    for (const [agentId, set] of listeners) if (set.size && !snapshots.get(agentId)?.context?.model.loaded) void load(agentId)
+}
+
 // A turn of the Chief of Staff that changed what a coworker runs on: every picker showing it reads it
 // again, or the app keeps the model it loaded with until a reload (RER-284).
 export function reReadAgentsChangedBy(parts: readonly { type: string }[]) {
     for (const part of parts) {
         if (!isToolPart(part) || part.state !== 'output-available') continue
         const tool = toolNameOf(part)
-        if (tool === 'set_default_model') invalidateLoadedAgentContexts()
+        if (tool === 'set_default_model' || tool === 'enable_smart_routing_for_all') invalidateLoadedAgentContexts()
         else if (tool === 'update_agent' && isRecord(part.input) && typeof part.input.agentId === 'string' && snapshots.has(part.input.agentId)) invalidateAgentContext(part.input.agentId)
     }
 }

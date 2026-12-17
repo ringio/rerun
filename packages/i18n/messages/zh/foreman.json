@@ -17,19 +17,9 @@
     },
     "history": {
         "title": "对话",
-        "close": "关闭",
-        "empty": "还没有对话串。",
         "moreForGeneral": "常规的更多操作",
-        "clear": "清空对话",
-        "clearEmpty": "暂无可清空的内容",
-        "clearBusy": "请等待回复完成",
-        "clearOutdated": "请更新此工作区的机器以清空常规。",
-        "cleared": "常规已清空",
-        "clearConfirm": {
-            "title": "清空常规？",
-            "description": "常规中的所有消息将被永久删除，您和 {named, select, yes {{name}} other {Chief of Staff}} 都将看不到。您的对话串会保留。",
-            "confirm": "清空"
-        }
+        "resetEmpty": "暂无可重置内容",
+        "resetBusy": "请等待回复完成"
     },
     "resize": "调整聊天大小",
     "dock": {
@@ -80,48 +70,45 @@
     "gettingStarted": {
         "title": "入门指南",
         "hide": "隐藏",
+        "skip": "跳过",
+        "skipLabel": "跳过：{step}",
         "pillLabel": "入门指南：已完成 {done} / {total}",
         "steps": {
             "phone": {
                 "title": "验证您的手机号码",
-                "description": "保护您的账号，并通过 WhatsApp 或短信接收同事的消息。"
-            },
-            "first_agent": {
-                "title": "创建您的第一个同事",
-                "description": "在您离开时也能工作的队友。"
+                "description": "我们会通过 WhatsApp 发送一些小技巧，帮您充分利用试用，并附上移动应用的链接。",
+                "descriptionUnblock": "当您的同事缺少启动所需的东西时，比如您的 AI 或要连接的工具，会通过 WhatsApp 联系您。"
             },
             "ai_provider": {
                 "title": "接入您的 AI 订阅",
-                "description": "Claude、ChatGPT、SuperGrok 或您自己的 API 密钥。"
+                "description": "Claude、ChatGPT、SuperGrok、Google AI 或您自己的 API 密钥。"
             },
             "invite": {
                 "title": "邀请一位团队成员",
                 "description": "与您的合作伙伴共享您的同事。"
             },
-            "schedule": {
-                "title": "安排一项定期任务",
-                "description": "让您的一位同事自动运行。"
+            "work_tool": {
+                "title": "为您的同事连接一个工作工具",
+                "description": "LinkedIn、WhatsApp、Gmail……让同事在您工作的地方工作。",
+                "titleNamed": "将 {tool} 连接到您的同事"
             },
-            "payment_method": {
-                "title": "添加付款方式",
-                "description": "试用结束后让您的同事继续运行。今天不会扣费。"
+            "mobile_app": {
+                "title": "安装移动应用",
+                "description": "您的同事就在口袋里，他们的请求会出现在通知中。"
             }
         },
-        "reward": {
-            "grantedTitle": "试用期已延长 {days} 天",
-            "grantedDescription": "您的工作区已准备就绪。尽情享受额外的时间吧。",
-            "claimingTitle": "正在为您的试用期延长 {days} 天",
-            "claimingDescription": "请稍候。",
-            "doneTitle": "您的工作区已准备就绪",
-            "doneDescription": "您的同事现在可以自主运行了。",
-            "lockedTitle": "再获得 {days} 天免费试用",
-            "lockedDescription": "完成上方的 {total} 个步骤。还剩 {remaining} 个。"
-        },
         "prompts": {
-            "first_agent": "帮我创建我的第一个同事",
-            "ai_provider": "帮我连接我的 Claude、ChatGPT 或 SuperGrok 订阅，或一个 API 密钥",
+            "ai_provider": "帮我连接我的 Claude、ChatGPT、SuperGrok 或 Google AI 订阅，或一个 API 密钥",
             "invite": "帮我邀请一位团队成员加入我的工作区",
-            "schedule": "为我的一位同事安排一项定期任务"
+            "work_tool": "帮我给同事连接一个工作工具，比如 LinkedIn、WhatsApp 或 Gmail"
+        },
+        "day": {
+            "available": "额外赠送 {days, plural, other {#}} 天",
+            "granted": "已增加 {days, plural, other {#}} 天"
+        },
+        "done": {
+            "title": "您的工作区已准备就绪",
+            "description": "您的同事现在可以自主运行了。"
         }
     },
     "agentTabs": {
@@ -139,7 +126,6 @@
         "tools": "能力",
         "monitoring": "监控",
         "logs": "日志",
-        "setup": "安装",
         "settings": "设置"
     },
     "teamPulse": {

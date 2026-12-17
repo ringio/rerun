@@ -115,7 +115,7 @@ export function oomKills(events: string | null): number {
     return Number(events?.match(/^oom_kill (\d+)/m)?.[1] ?? 0)
 }
 
-const environVar = (environ: string | null, name: string): string | null => environ?.split('\0').find(entry => entry.startsWith(`${name}=`))?.slice(name.length + 1) ?? null
+export const environVar = (environ: string | null, name: string): string | null => environ?.split('\0').find(entry => entry.startsWith(`${name}=`))?.slice(name.length + 1) ?? null
 
 // A process belongs to the coworker whose id the engine put in its environment (agentProcessEnv, the
 // browsers): its resident memory is counted for it. Shared pages count twice: an order, not a bill.
@@ -236,7 +236,7 @@ export function startResourceMonitor(source: ProcSource = procSource, keeper: Di
             }
             latest = next
         } catch (err) {
-            logger.warn({ err: String(err) }, 'resource sample failed')
+            logger.warn({ err }, 'resource sample failed')
         }
     }
     sampleNow = sample
@@ -248,7 +248,7 @@ export function startResourceMonitor(source: ProcSource = procSource, keeper: Di
 
 // The subscription CLIs run their commands in a shell of their own: a command the kernel kills there
 // only prints "Killed". The engine says why once the turn ends.
-const CLI_SHELL_PROVIDERS = new Set(['claude', 'codex', 'opencode', 'grok'])
+const CLI_SHELL_PROVIDERS = new Set(['claude', 'codex', 'opencode', 'grok', 'antigravity'])
 
 export function memoryNoteForTurn(provider: string, oomKillsAtStart: number | null, cgroup: WorkCgroup | null = activeWorkCgroup(), source: ProcSource = procSource): string | null {
     if (oomKillsAtStart === null || !CLI_SHELL_PROVIDERS.has(provider)) return null

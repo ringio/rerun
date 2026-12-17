@@ -1,60 +1,25 @@
-import { FOREMAN_AGENT_ID, HITL_CANCELLED, pendingServices, pendingServiceTarget, serializeServiceSetupResult, type AuthMethodSummary, type ResolvedService, type ServiceSetupOutcome } from '@rerun/contracts'
-import { Image } from 'expo-image'
+import { FOREMAN_AGENT_ID, HITL_CANCELLED, pendingServices, pendingServiceTarget, serializeServiceSetupResult, type ResolvedService, type ServiceSetupOutcome } from '@rerun/contracts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { useTranslations } from 'use-intl'
 
-import { installService, resolveServices } from '@/api/services'
-import { useAuth } from '@/auth/AuthProvider'
+import { resolveServices } from '@/api/services'
+import { useCaller } from '@/auth/useCaller'
 import { OrDivider } from '@/components/auth/OrDivider'
 import { AppText } from '@/components/ui/AppText'
 import { Button } from '@/components/ui/Button'
-import { GlassCheck } from '@/components/ui/GlassCheck'
-import { TextField } from '@/components/ui/TextField'
-import { FromVault } from '@/components/vault/FromVault'
+import { GlassStatus } from '@/components/ui/GlassStatus'
+import { methodOf, missingInputs, ServiceHeader, ServiceSetupFields } from '@/components/services/ServiceSetupFields'
 import { useVaultAccounts } from '@/data/useVaultAccounts'
-import { runConnect } from '@/lib/oauth-connect'
+import { addService } from '@/lib/add-service'
 import { openInPhoneBrowser } from '@/lib/url'
-import { useTheme } from '@/theme/theme'
-import { radius, spacing } from '@/theme/tokens'
+import { spacing } from '@/theme/tokens'
 
 import { HitlAction, HitlCard } from './HitlCard'
 import { HitlSteps } from './HitlSteps'
 import type { HitlWidgetProps } from './registry'
 
 type Entry = { slug: string; name: string; outcome: ServiceSetupOutcome; site?: string }
-
-// A paid app picks its account in a web-only picker; everything else connects from the phone.
-const APP_ONLY_ON_WEB = 'app'
-
-function methodOf(service: ResolvedService): AuthMethodSummary | undefined {
-    return service.authMethods.find(method => method.id === service.installedMethodId) ?? service.authMethods.find(method => method.recommended) ?? service.authMethods[0]
-}
-
-function ServiceHeader({ service }: { service: ResolvedService }) {
-    const theme = useTheme()
-    return (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 40, height: 40, borderRadius: radius.md, overflow: 'hidden', backgroundColor: theme.muted, alignItems: 'center', justifyContent: 'center' }}>
-                {service.icon?.startsWith('http') ? (
-                    <Image source={{ uri: service.icon }} contentFit="contain" style={{ width: 28, height: 28 }} />
-                ) : (
-                    <AppText variant="headline" tone="muted">
-                        {service.name.charAt(0)}
-                    </AppText>
-                )}
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-                <AppText variant="body" medium numberOfLines={1}>
-                    {service.name}
-                </AppText>
-                <AppText variant="footnote" tone="muted" numberOfLines={3}>
-                    {service.reason || service.summary}
-                </AppText>
-            </View>
-        </View>
-    )
-}
 
 // The apps a coworker suggests connecting, one at a time. A sign-in opens in the in-app browser and
 // comes back to the app; a key is typed here and goes onto the Box. An app the coworker can also use
@@ -67,8 +32,7 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
     const agentId = target ?? chatAgentId
     const sites = useMemo(() => new Map(target ? [] : pendingServices(pending.input).flatMap(item => (item.computer ? [[item.slug, item.computer.site] as const] : []))), [pending.input, target])
     const t = useTranslations('mobileHitl')
-    const { session, me } = useAuth()
-    const caller = session && me ? { accessToken: session.access_token, workspaceId: me.workspace.id } : null
+    const caller = useCaller()
     const [services, setServices] = useState<ResolvedService[] | null>(null)
     const [failed, setFailed] = useState(false)
     const [index, setIndex] = useState(0)
@@ -78,8 +42,8 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
     const [error, setError] = useState<string | null>(null)
     const sent = useRef(false)
     const vault = useVaultAccounts(agentId)
-    const accessToken = session?.access_token
-    const workspaceId = me?.workspace.id
+    const accessToken = caller?.accessToken
+    const workspaceId = caller?.workspaceId
 
     useEffect(() => {
         if (!accessToken || !workspaceId) return
@@ -148,13 +112,10 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
         setBusy(true)
         setError(null)
         try {
-            const result = await installService(caller, agentId, service.slug, typed, method.id)
-            if (result.status === 'installed') return settle('connected')
-            if (result.status === 'needs_config') return setError(result.message)
-            if (result.pendingAuth === APP_ONLY_ON_WEB) return setError(t('service.webOnly'))
-            const outcome = await runConnect(caller, agentId, service.slug)
-            if (outcome.status === 'connected') settle('connected')
-            else if (outcome.status === 'error') setError(outcome.message)
+            const outcome = await addService(caller, agentId, service.slug, typed, method.id)
+            if (outcome.status === 'added') settle('connected')
+            else if (outcome.status === 'web_only') setError(t('service.webOnly'))
+            else if (outcome.status === 'needs_config' || outcome.status === 'error') setError(outcome.message)
         } catch (err) {
             setError(err instanceof Error ? err.message : t('service.connectFailed'))
         } finally {
@@ -162,7 +123,7 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
         }
     }
 
-    const missing = (method?.inputs ?? []).some(input => input.required && !typed[input.key]?.trim())
+    const missing = missingInputs(method, typed)
     const decided = entries[index]
     const fromVault = vault.accountsFor(service.slug).length > 0
     const lending = vault.lending !== null
@@ -186,7 +147,7 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
                             <ServiceHeader service={step} />
                             {outcome === 'computer' ? (
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                                    <GlassCheck size={18} />
+                                    <GlassStatus />
                                     <AppText variant="callout" tone="muted" style={{ flexShrink: 1 }}>
                                         {t('service.onComputer', { site: entries[at]?.site ?? '' })}
                                     </AppText>
@@ -196,12 +157,7 @@ export function ServiceWidget({ pending, agentId: chatAgentId, onAnswer, webUrl 
                                     {outcome === 'connected' ? t('service.connected', { name: step.name }) : outcome === 'not-found' ? t('service.notFound') : t('service.skipped')}
                                 </AppText>
                             ) : (
-                                <>
-                                    <FromVault slug={step.slug} vault={vault} disabled={busy} onLent={() => settle('connected', at)} />
-                                    {(methodOf(step)?.inputs ?? []).map(input => (
-                                        <TextField key={input.key} id={input.key} verbatim label={input.label} help={input.help} placeholder={input.placeholder} secret={!input.multiline && (input.secret || input.type === 'password')} multiline={input.multiline} value={stepValues[input.key] ?? ''} onChangeText={text => setValues(current => ({ ...current, [step.slug]: { ...current[step.slug], [input.key]: text } }))} />
-                                    ))}
-                                </>
+                                <ServiceSetupFields service={step} values={stepValues} vault={vault} disabled={busy} onLent={() => settle('connected', at)} onChange={(key, text) => setValues(current => ({ ...current, [step.slug]: { ...current[step.slug], [key]: text } }))} />
                             )}
                             {at === index && error && (
                                 <AppText variant="footnote" tone="destructive">

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AGENCY_HOME, CLIENT, memberRow, NORDLYS, organizationContext, organizationTables, organizationWorld, RIVAL_WORKSPACE, workspaceRow, type OrganizationWorld } from '@/ee/test/organization-world'
-import type { OrganizationApi, OrganizationOperationName } from '@rerun/contracts'
-import type { z } from 'zod'
+import { FULL_ACCESS, type OrganizationApi, type OrganizationOperationName } from '@rerun/contracts'
+import { ZodError, type z } from 'zod'
 import type { OrganizationApiCall } from './handlers'
+import type { WorkspaceRegion } from '@rerun/cloud/engines'
+import { withServiceRole } from '@/test/service-role'
 
-const mocks = vi.hoisted(() => ({ client: null as unknown, startSetup: vi.fn(async () => {}), recordAudit: vi.fn(async () => {}), auditCalls: [] as unknown[] }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => mocks.client }))
+const mocks = vi.hoisted(() => ({ fetchLogo: vi.fn(), icons: [] as (File | null)[], applyMachineSize: vi.fn<(workspaceId: number) => Promise<void>>(async () => {}), startSetup: vi.fn(async () => {}), recordAudit: vi.fn(async () => {}), auditCalls: [] as unknown[], regions: vi.fn(async () => [] as WorkspaceRegion[]) }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => ({ getSessionIdentity: vi.fn(), getSessionWorkspace: vi.fn() }))
 vi.mock('@rerun/cloud/organizations', () => ({ ORGANIZATIONS_ENABLED: true }))
 vi.mock('@rerun/cloud/organizations.server', () => ({
@@ -17,6 +19,7 @@ vi.mock('@rerun/cloud/organizations.server', () => ({
     readOrganizationMachine: async () => null,
     readOrganizationMachines: async () => new Map(),
 }))
+vi.mock('@rerun/cloud/engines', async importOriginal => ({ ...(await importOriginal<object>()), readMachine: async () => null, readMachineSaturation: async () => null, applyMachineSize: mocks.applyMachineSize, listWorkspaceRegions: mocks.regions, readWorkspaceRegion: async () => null }))
 vi.mock('@rerun/cloud/account', () => ({ destroyWorkspaceMachine: vi.fn(async () => {}), subscriptionStillCharges: async () => false }))
 vi.mock('@rerun/cloud/illustrations', () => ({ ILLUSTRATION_ENTRIES: [] }))
 vi.mock('@rerun/cloud/email', () => ({ EMAIL_DELIVERY: true, sendWorkspaceInviteEmail: vi.fn(async () => ({ ok: true, id: null })), BANNER_WARM_BACKGROUND_MS: 0, emailBoardBanner: vi.fn(async () => 'https://app.test/og') }))
@@ -24,6 +27,12 @@ vi.mock('@rerun/cloud/billing', async importOriginal => ({ ...(await importOrigi
 vi.mock('next/server', () => ({ after: (task: () => unknown) => void task() }))
 vi.mock('@/app/api/_services/remote-computers.service', () => ({ revokeMemberComputers: vi.fn(async () => {}) }))
 vi.mock('@/lib/workspace/read-logo', () => ({ readWorkspaceLogo: async () => ({ ok: true }) }))
+vi.mock('@/lib/workspace/fetch-logo', async importOriginal => ({ ...(await importOriginal<object>()), fetchLogoBytes: mocks.fetchLogo }))
+vi.mock('@/ee/services/organization-settings.service', async importOriginal => {
+    const original = await importOriginal<typeof import('@/ee/services/organization-settings.service')>()
+    // Storage is not part of the fake world: the icon is caught on its way in, the fields still written.
+    return { ...original, saveOrganizationBrand: vi.fn((ctx: never, fields: never, icon: File | null) => (mocks.icons.push(icon), original.saveOrganizationBrand(ctx, fields))) }
+})
 vi.mock('@/lib/apps/lifecycle', () => ({ syncWorkspaceAppsSafely: vi.fn(async () => {}) }))
 vi.mock('@/ee/lib/billing/stop-billing', () => ({ stopBilling: async () => null }))
 vi.mock('@/trigger/sync-agent-activation', () => ({ requestAgentActivationSync: vi.fn(async () => {}) }))
@@ -43,7 +52,7 @@ let world: OrganizationWorld
 
 function open(overrides: Parameters<typeof organizationWorld>[0] = {}) {
     world = organizationWorld(overrides)
-    mocks.client = world.client
+    withServiceRole(world)
 }
 
 const call = (): OrganizationApiCall => ({ ctx: organizationContext(world), key: { id: 'key-1', access: 'write' } })
@@ -54,7 +63,23 @@ const run = <N extends OrganizationOperationName>(name: N, parts: { params?: Rec
 beforeEach(() => {
     vi.clearAllMocks()
     mocks.auditCalls.length = 0
+    mocks.regions.mockResolvedValue([])
     open()
+})
+
+const CANADA: WorkspaceRegion = { id: 'ca', country: 'CA', city: 'Montréal', timeZone: 'America/Toronto', continent: 'northAmerica', available: true }
+
+describe('listRegions', () => {
+    it('lists every region with whether a machine is free there, and none on a self-hosted install', async () => {
+        await expect(run('listRegions')).resolves.toEqual({ regions: [] })
+        mocks.regions.mockResolvedValue([CANADA, { ...CANADA, id: 'us', country: 'US', available: false }])
+        await expect(run('listRegions')).resolves.toEqual({
+            regions: [
+                { id: 'ca', country: 'CA', city: 'Montréal', timeZone: 'America/Toronto', available: true },
+                { id: 'us', country: 'US', city: 'Montréal', timeZone: 'America/Toronto', available: false },
+            ],
+        })
+    })
 })
 
 describe('createWorkspace', () => {
@@ -64,7 +89,7 @@ describe('createWorkspace', () => {
         const created = await run('createWorkspace', { body })
         expect(created).toMatchObject({ replayed: false, creditMoved: true, workspace: { name: 'Globex', externalId: 'crm-42', status: 'active', machine: 'none', locale: 'en' } })
         expect(created.members).toEqual([{ email: 'hank@globex.test', inviteUrl: expect.stringContaining('/invite/') }])
-        expect(mocks.startSetup).toHaveBeenCalledExactlyOnceWith(expect.anything(), created.workspace.id, { boxes: [{ name: 'Sales' }], coworkers: [{ name: 'Ada', box: 'Sales' }] })
+        expect(mocks.startSetup).toHaveBeenCalledExactlyOnceWith(expect.anything(), created.workspace.id, { boxes: [{ name: 'Sales' }], coworkers: [{ name: 'Ada', box: 'Sales' }], templates: [] })
     })
 
     it('answers the same workspace again for the same external id, without inviting or setting up twice', async () => {
@@ -76,9 +101,29 @@ describe('createWorkspace', () => {
         expect(world.rows('workspaces').filter(row => row.external_id === 'crm-42')).toHaveLength(1)
     })
 
+    it('makes it in the region asked, and answers that region', async () => {
+        mocks.regions.mockResolvedValue([CANADA])
+        const created = await run('createWorkspace', { body: { name: 'Globex', region: 'ca' } })
+        expect(created.workspace).toMatchObject({ region: 'ca' })
+        await expect(run('getWorkspace', { params: { workspaceId: created.workspace.id } })).resolves.toMatchObject({ region: 'ca' })
+    })
+
+    it('refuses a region with no machine free, and one that does not exist, before making anything', async () => {
+        mocks.regions.mockResolvedValue([{ ...CANADA, available: false }])
+        await expect(run('createWorkspace', { body: { name: 'Globex', region: 'ca' } })).rejects.toMatchObject({ code: 'regionUnavailable' })
+        await expect(run('createWorkspace', { body: { name: 'Globex', region: 'mars' } })).rejects.toMatchObject({ code: 'regionUnknown' })
+        expect(world.rows('workspaces').filter(row => row.name === 'Globex')).toHaveLength(0)
+    })
+
     it('starts nothing in the background for a workspace without Boxes nor coworkers', async () => {
         await run('createWorkspace', { body: { name: 'Globex' } })
         expect(mocks.startSetup).not.toHaveBeenCalled()
+    })
+
+    // A refusal after the creation would leave a workspace made, and its retry `replayed` without them.
+    it('refuses models outside the catalogue before making anything', async () => {
+        await expect(run('createWorkspace', { body: { name: 'Globex', models: { allowed: ['gone'], defaultModel: null, monthlyCapUsd: null } } })).rejects.toMatchObject({ code: 'workspaceModelsNoneAllowed' })
+        expect(world.rows('workspaces').filter(row => row.name === 'Globex')).toHaveLength(0)
     })
 
     it('says when the starting credit could not move', async () => {
@@ -118,8 +163,81 @@ describe('updateOrganizationBrand', () => {
     it('changes only the fields sent, clears the ones sent as null, and answers the organization as it is now', async () => {
         world.rows('organizations')[0].docs_url = 'https://docs.nordlys.test'
         const view = await run('updateOrganizationBrand', { body: { color: '#112233', supportEmail: null } })
-        expect(view.brand).toEqual({ name: 'Nordlys', color: '#112233', iconUrl: 'https://cdn.test/nordlys.webp', supportEmail: null, docsUrl: 'https://docs.nordlys.test', termsUrl: null, privacyUrl: null, billingUrl: null })
+        expect(view.brand).toEqual({ name: 'Nordlys', color: '#112233', iconUrl: 'https://cdn.test/nordlys.webp', supportEmail: null, docsUrl: 'https://docs.nordlys.test', termsUrl: null, privacyUrl: null, billingUrl: null, theme: null })
         expect(world.rows('organizations').find(row => row.id === NORDLYS)).toMatchObject({ color: '#112233', support_email: null, docs_url: 'https://docs.nordlys.test', name: 'Nordlys' })
+    })
+})
+
+describe('updateOrganizationBrand icon', () => {
+    // A 1×1 PNG: the size is checked when the icon is hosted, past what this test reaches.
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+
+    beforeEach(() => {
+        mocks.icons.length = 0
+    })
+
+    it('takes a file in base64, alone, and keeps every other field', async () => {
+        await run('updateOrganizationBrand', { body: { icon: { contentType: 'image/png', data: PNG } } })
+        expect(mocks.icons[0]).toMatchObject({ type: 'image/png', size: Buffer.from(PNG, 'base64').byteLength })
+        expect(world.rows('organizations').find(row => row.id === NORDLYS)).toMatchObject({ name: 'Nordlys' })
+    })
+
+    it('downloads a link and names the format it found', async () => {
+        mocks.fetchLogo.mockResolvedValue({ ok: true, bytes: new Uint8Array(Buffer.from(PNG, 'base64')) })
+        await run('updateOrganizationBrand', { body: { icon: { url: 'https://nordlys.test/logo.png' }, color: '#112233' } })
+        expect(mocks.fetchLogo).toHaveBeenCalledWith('https://nordlys.test/logo.png')
+        expect(mocks.icons[0]).toMatchObject({ type: 'image/png' })
+        expect(world.rows('organizations').find(row => row.id === NORDLYS)).toMatchObject({ color: '#112233' })
+    })
+
+    it('says why a link gave no image', async () => {
+        mocks.fetchLogo.mockResolvedValue({ ok: false, error: 'No logo found', code: 'noLogoFound' })
+        await expect(run('updateOrganizationBrand', { body: { icon: { url: 'https://nordlys.test/missing.png' } } })).rejects.toMatchObject({ code: 'noLogoFound' })
+        expect(mocks.icons).toEqual([])
+    })
+
+    it('says an image it cannot read is unreadable, rather than failing', async () => {
+        mocks.fetchLogo.mockResolvedValue({ ok: true, bytes: new Uint8Array(Buffer.from('not an image')) })
+        await expect(run('updateOrganizationBrand', { body: { icon: { url: 'https://nordlys.test/favicon.ico' } } })).rejects.toMatchObject({ code: 'imageUnreadable' })
+        expect(mocks.icons).toEqual([])
+    })
+
+    it('refuses a link that is not https', async () => {
+        await expect(run('updateOrganizationBrand', { body: { icon: { url: 'http://nordlys.test/logo.png' } } })).rejects.toBeInstanceOf(ZodError)
+    })
+})
+
+describe('domains', () => {
+    beforeEach(() => {
+        vi.stubEnv('ORGANIZATION_ROOT_DOMAIN', 'rerun.work')
+        open({ organization_domains: [], organization_email_domains: [], published_files: [] })
+        return () => vi.unstubAllEnvs()
+    })
+
+    it('answers every domain with the records to publish after adding one', async () => {
+        const answer = await run('addDomain', { body: { hostname: 'app.nordlys.test' } })
+        expect(answer.defaultHostname).toBe('nordlys.rerun.work')
+        expect(answer.domains).toEqual([expect.objectContaining({ hostname: 'app.nordlys.test', status: 'pending', records: [expect.objectContaining({ type: 'CNAME' }), expect.objectContaining({ type: 'TXT' })] })])
+        expect((await run('getDomains')).domains).toHaveLength(1)
+    })
+
+    it('adds the domain of the pages apart from the ones of the app', async () => {
+        const answer = await run('addDomain', { body: { hostname: 'pages.nordlys.test', kind: 'pages' } })
+        expect(answer.domains).toEqual([])
+        expect(answer.pages).toMatchObject({ hostname: 'pages.nordlys.test' })
+    })
+
+    it('removes a domain, and answers one it does not know as missing', async () => {
+        await run('addDomain', { body: { hostname: 'app.nordlys.test' } })
+        // The fake database numbers its rows; Postgres gives a uuid, which the path checks.
+        const domainId = '00000000-0000-4000-8000-0000000d0001'
+        world.rows('organization_domains')[0].id = domainId
+        expect((await run('removeDomain', { params: { domainId } })).domains).toEqual([])
+        await expect(run('removeDomain', { params: { domainId } })).rejects.toMatchObject({ code: 'domainNotFound' })
+    })
+
+    it('says an email domain cannot be set where emails have no domains of their own', async () => {
+        await expect(run('setEmailDomain', { params: { purpose: 'sending' }, body: { domain: 'mail.nordlys.test' } })).rejects.toMatchObject({ code: 'emailDomainsUnavailable' })
     })
 })
 
@@ -143,6 +261,42 @@ describe('updateWorkspaceMember', () => {
     it('refuses an admin limited to some Boxes without writing the role', async () => {
         await expect(run('updateWorkspaceMember', { params: { workspaceId: String(CLIENT), userId: CLIENT_MEMBER }, body: { role: 'admin', boxScope: 'assigned' } })).rejects.toMatchObject({ code: 'adminsReachEveryBox' })
         expect(memberOf()).toMatchObject({ role: 'member', box_scope: 'all' })
+    })
+})
+
+describe('resizeWorkspace', () => {
+    it('writes the size, resizes the machine and answers the workspace at its new size', async () => {
+        await expect(run('resizeWorkspace', { params: { workspaceId: String(CLIENT) }, body: { size: 'large' } })).resolves.toMatchObject({ id: CLIENT, machineSize: 'large' })
+        expect(mocks.applyMachineSize).toHaveBeenCalledExactlyOnceWith(CLIENT)
+    })
+
+    it('is for the keys of an owner', async () => {
+        const admin: OrganizationApiCall = { ctx: organizationContext(world, { role: 'admin' }), key: { id: 'key-1', access: 'write' } }
+        await expect(runOrganizationOperation(admin, 'resizeWorkspace', { params: { workspaceId: String(CLIENT) }, query: {}, body: { size: 'large' } })).rejects.toMatchObject({ code: 'forbidden' })
+        expect(mocks.applyMachineSize).not.toHaveBeenCalled()
+    })
+
+    it('refuses a size it does not sell', async () => {
+        await expect(run('resizeWorkspace', { params: { workspaceId: String(CLIENT) }, body: { size: 'huge' } })).rejects.toBeInstanceOf(Error)
+        expect(mocks.applyMachineSize).not.toHaveBeenCalled()
+    })
+})
+
+describe('the access of the clients', () => {
+    // A client of the API written before the Chief of Staff never names it: its call keeps what is set.
+    const withoutChief = Object.fromEntries(Object.entries(FULL_ACCESS).filter(([feature]) => feature !== 'chiefOfStaff'))
+
+    it("keeps the defaults' Chief of Staff when a call leaves it out, and changes it when one names it", async () => {
+        await run('updateAccessDefaults', { body: { settings: { features: { ...FULL_ACCESS, chiefOfStaff: true } } } })
+        await expect(run('updateAccessDefaults', { body: { settings: { features: { ...withoutChief, vault: false } } } })).resolves.toMatchObject({ settings: { features: { chiefOfStaff: true, vault: false } } })
+        await expect(run('updateAccessDefaults', { body: { settings: { features: { ...FULL_ACCESS, chiefOfStaff: false } } } })).resolves.toMatchObject({ settings: { features: { chiefOfStaff: false } } })
+    })
+
+    it("keeps a workspace's Chief of Staff when a call leaves it out", async () => {
+        open({ workspaces: [workspaceRow(CLIENT, { name: 'Acme', organization_settings: { features: { ...FULL_ACCESS, chiefOfStaff: true } } })] })
+        const params = { workspaceId: String(CLIENT) }
+        await expect(run('updateWorkspaceAccess', { params, body: { settings: { features: { ...withoutChief, vault: false } } } })).resolves.toMatchObject({ followsDefaults: false, settings: { features: { chiefOfStaff: true, vault: false } } })
+        await expect(run('updateWorkspaceAccess', { params, body: { settings: { features: { ...FULL_ACCESS, chiefOfStaff: false } } } })).resolves.toMatchObject({ settings: { features: { chiefOfStaff: false } } })
     })
 })
 

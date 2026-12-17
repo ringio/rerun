@@ -1,9 +1,12 @@
+import { reportBestEffortFailure } from '@rerun/contracts'
 import type { Actor } from '@/app/api/_auth/access'
 import { resolveAgentTarget } from '@/app/api/_services/chat.service'
+import { brandText } from '@/lib/brand/text'
+import { workspaceBrand } from '@/lib/brand/workspace'
 import { createSkill, deleteMcpToken, deleteSkill, listSkills, patchMcpServers, updateAgentKeys, updateSkill } from '@/lib/engine/client'
 import type { EngineConnection, EngineMcpServer } from '@/lib/engine/types'
 import type { InputDef, McpServerTemplate, ServiceManifest, ServiceSkill } from './manifest'
-import { deleteConnectedAccount } from '@/lib/composio/client'
+import { deleteConnectedAccountOf } from '@/lib/composio/project'
 import { type ServiceInstanceTarget, defaultInstanceEnvVar, heldAccounts, instanceEnvVar, instanceServerName, ordinalInstanceLabel } from './instances'
 import { FILE_INPUT_PLACEHOLDER, appTarget, composioTarget, fileInputKeys, getMethod, managedTarget, oauthServer, skillQuotesAccount, variablePattern } from './manifest'
 import { type RegistryEntry, readRegistry, registryFootprint, upsertRegistryEntry } from './registry'
@@ -232,9 +235,11 @@ export async function compileService(
     }
 
     // 3. Behavioural instructions → skills (shared across methods; collect slugs for clean uninstall).
+    //    Written by Rerun, so said under the workspace's brand. The name stays: it is what a re-install finds.
     const skillSlugs: string[] = []
+    const brand = compiled.skills.length > 0 && conn.workspaceId !== undefined ? await workspaceBrand(conn.workspaceId) : null
     for (const skill of compiled.skills) {
-        const slug = await upsertSkill(conn, engineAgentId, skill)
+        const slug = await upsertSkill(conn, engineAgentId, brand ? { ...skill, description: brandText(skill.description, brand), body: brandText(skill.body, brand) } : skill)
         if (slug) skillSlugs.push(slug)
     }
 
@@ -289,20 +294,20 @@ export async function decompileService(conn: EngineConnection, engineAgentId: st
     // 3. Delete the skills this service created (ignore if already gone).
     for (const slug of skills) {
         if (opts?.keepSkills?.has(slug)) continue
-        await deleteSkill(conn, engineAgentId, slug).catch(() => {})
+        await deleteSkill(conn, engineAgentId, slug).catch(err => reportBestEffortFailure(err, 'skill not deleted', { skill: slug }))
     }
 
     // 4. Clear the OAuth token from the engine token store, for an OAuth or managed service.
     const tokenServer = entry.oauth?.serverName ?? entry.managed?.serverName
     if (tokenServer) {
-        await deleteMcpToken(conn, engineAgentId, tokenServer).catch(() => {})
+        await deleteMcpToken(conn, engineAgentId, tokenServer).catch(err => reportBestEffortFailure(err, 'mcp token not deleted', { server: tokenServer }))
     }
 
     // 5. A Composio service has no engine token: revoking means deleting the connected
     //    account at Composio. Best-effort — the engine teardown above must not be undone by
     //    a Composio outage; a residual account is removable from the Composio dashboard.
     if (entry.composio?.connectedAccountId) {
-        await deleteConnectedAccount(entry.composio.connectedAccountId).catch(err => {
+        await deleteConnectedAccountOf(conn.workspaceId, entry.composio.connectedAccountId).catch(err => {
             console.warn(`[composio] could not delete connected account ${entry.composio?.connectedAccountId}:`, err instanceof Error ? err.message : err)
         })
     }

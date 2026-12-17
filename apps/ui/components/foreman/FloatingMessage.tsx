@@ -1,7 +1,7 @@
 'use client'
 
 import type { UIMessage } from 'ai'
-import type { ReactElement, ReactNode } from 'react'
+import { memo, type ReactElement, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { usePrefersReducedMotion } from '@rerun/ui/motion'
 
@@ -11,7 +11,6 @@ import type { RawUrlFor } from '@/lib/files/raw-url'
 
 type FloatingMessageProps = {
     message: UIMessage
-    index: number
     isActive?: boolean
     settled?: MessageViewProps['settled']
     rawUrlFor?: RawUrlFor
@@ -26,27 +25,29 @@ type FloatingMessageProps = {
     hitlCall?: MessageViewProps['hitlCall']
     showQuickReplies?: boolean
     onSendMessage?: MessageViewProps['onSendMessage']
+    onOpenThread?: MessageViewProps['onOpenThread']
     onDraftReply?: MessageViewProps['onDraftReply']
     onOpenTable?: MessageViewProps['onOpenTable']
+    turnTables?: MessageViewProps['turnTables']
     /** Takes the message inside its entrance: the row it wraps it in never replays the animation. */
     wrap?: (message: UIMessage, view: ReactElement) => ReactNode
 }
 
-export function FloatingMessage({ message, index, isActive, settled, rawUrlFor, readFile, sharedFiles, renderToolPart, mentions, onStopTask, onRegenerate, onRateMessage, feedbackRating, hitlCall, showQuickReplies, onSendMessage, onDraftReply, onOpenTable, wrap }: FloatingMessageProps) {
+export const FloatingMessage = memo(function FloatingMessage({ message, isActive, settled, rawUrlFor, readFile, sharedFiles, renderToolPart, mentions, onStopTask, onRegenerate, onRateMessage, feedbackRating, hitlCall, showQuickReplies, onSendMessage, onOpenThread, onDraftReply, onOpenTable, turnTables, wrap }: FloatingMessageProps) {
     const reducedMotion = usePrefersReducedMotion()
-    const view = <MessageView message={message} isActive={isActive} settled={settled} rawUrlFor={rawUrlFor} readFile={readFile} sharedFiles={sharedFiles} renderToolPart={renderToolPart} mentions={mentions} onStopTask={onStopTask} onRegenerate={onRegenerate} onRateMessage={onRateMessage} feedbackRating={feedbackRating} hitlCall={hitlCall} showQuickReplies={showQuickReplies} onSendMessage={onSendMessage} onDraftReply={onDraftReply} onOpenTable={onOpenTable} />
+    const view = <MessageView message={message} isActive={isActive} settled={settled} rawUrlFor={rawUrlFor} readFile={readFile} sharedFiles={sharedFiles} renderToolPart={renderToolPart} mentions={mentions} onStopTask={onStopTask} onRegenerate={onRegenerate} onRateMessage={onRateMessage} feedbackRating={feedbackRating} hitlCall={hitlCall} showQuickReplies={showQuickReplies} onSendMessage={onSendMessage} onOpenThread={onOpenThread} onDraftReply={onDraftReply} onOpenTable={onOpenTable} turnTables={turnTables} />
 
     return (
         <motion.div
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, filter: 'blur(8px)' }}
-            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)' }}
-            transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1], delay: reducedMotion ? 0 : index * 0.05 }}
+            // The blur leaves no filter behind: one per message would weigh on every scroll of a long conversation.
+            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+            transition={{ duration: reducedMotion ? 0 : 0.38, ease: [0.22, 1, 0.36, 1] }}
         >
-            {/* Le même rendu que le chat d'un agent : texte, reasoning, appels d'outil groupés,
-                cartes de table. Sans `agentId`, puisque le Foreman n'en est pas un : il ouvrirait
-                les panneaux d'un coworker du board qui n'existe pas. Ses tableaux s'ouvrent sur sa
-                propre carte (`onOpenTable`). */}
+            {/* Same rendering as an agent's chat: text, reasoning, grouped tool calls, table cards.
+                No `agentId`, since the Foreman is not one: it would open the panels of a board
+                coworker that does not exist. Its tables open on its own card (`onOpenTable`). */}
             {wrap ? wrap(message, view) : view}
         </motion.div>
     )
-}
+})

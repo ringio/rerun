@@ -1,11 +1,11 @@
 import { readFile, readdir, mkdir, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import matter from 'gray-matter'
-import { asReasoningEffort, everyWeeksOf, isValidWeeksFrom, providerSchema, scheduleScriptSchema, type MessageAuthor, type Provider, type ReasoningEffort, type ScheduleKind, type ScheduleScript } from '@rerun/contracts'
+import { engineSlug, asAutomationRoute, asReasoningEffort, keptAutomationRoute, everyWeeksOf, isValidWeeksFrom, providerSchema, scheduleScriptSchema, type AutomationRoute, type MessageAuthor, type Provider, type ReasoningEffort, type ScheduleKind, type ScheduleScript } from '@rerun/contracts'
 import { firstWeekOf } from './cron.js'
 import { scheduleFile, schedulesDir } from '../config/paths.js'
 import { writeFileAtomic } from '../lib/atomic-write.js'
-import { nowIso, slugify } from '../lib/ids.js'
+import { nowIso } from '../lib/ids.js'
 import { withKeyedLock } from '../lib/lock.js'
 import { authorMetadata, sendNotification } from '../runtime/notify.js'
 
@@ -27,12 +27,16 @@ export type Schedule = {
     model: string | null
     // How long the model thinks on this routine's runs; null follows the agent.
     effort: ReasoningEffort | null
+    // The route Smart routing gave it when it was saved; null when it is not on Smart routing.
+    smartRoute: AutomationRoute | null
     // A routine the Chief of Staff set itself to come back to something: it fires as a check-in,
     // which reads and speaks only when there is something to say.
     checkIn: boolean
     // A script runs `body` as a shell command, with no model: see `script-run.ts`.
     kind: ScheduleKind
     script: ScheduleScript | null
+    // The chat it was created from, to carry on there (RER-1186); null runs in a thread of its own.
+    conversationId: string | null
     body: string
     createdAt: string
 }
@@ -51,9 +55,11 @@ export type ScheduleInput = {
     provider?: Provider | null
     model?: string | null
     effort?: ReasoningEffort | null
+    smartRoute?: AutomationRoute | null
     checkIn?: boolean
     kind?: ScheduleKind
     script?: ScheduleScript | null
+    conversationId?: string | null
 }
 
 const PROVIDERS: Provider[] = providerSchema.options
@@ -88,7 +94,7 @@ function toScript(data: Record<string, unknown>): ScheduleScript {
 function normalized(schedule: Schedule): Schedule {
     const timed = withWeeks(schedule)
     if (timed.kind !== 'script') return { ...timed, script: null }
-    return { ...timed, script: timed.script ?? scheduleScriptSchema.parse({}), connectionId: null, provider: null, model: null, effort: null, checkIn: false }
+    return { ...timed, script: timed.script ?? scheduleScriptSchema.parse({}), connectionId: null, provider: null, model: null, effort: null, smartRoute: null, checkIn: false, conversationId: null }
 }
 
 // A cadence belongs to a cron: a one-off, or an interval of one week, keeps neither field.
@@ -127,9 +133,11 @@ function toSchedule(slug: string, raw: string): Schedule {
         provider: toProvider(data.provider),
         model: str(data.model),
         effort: asReasoningEffort(data.effort),
+        smartRoute: asAutomationRoute(data.smartRoute),
         checkIn: data.checkIn === true,
         kind,
         script: kind === 'script' ? toScript(data) : null,
+        conversationId: str(data.conversation),
         body: parsed.content.trim(),
         createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
     })
@@ -151,7 +159,9 @@ function serialize(schedule: Schedule): string {
         model: schedule.model,
         // Written only when set, so every other routine keeps the file it had.
         ...(schedule.effort ? { effort: schedule.effort } : {}),
+        ...(schedule.smartRoute ? { smartRoute: schedule.smartRoute } : {}),
         ...(schedule.checkIn ? { checkIn: true } : {}),
+        ...(schedule.conversationId ? { conversation: schedule.conversationId } : {}),
         ...(schedule.kind === 'script' && schedule.script
             ? { kind: 'script', runsOn: schedule.script.runsOn, folder: schedule.script.folder, timeoutSec: schedule.script.timeoutSec, notify: schedule.script.notify }
             : {}),
@@ -200,7 +210,7 @@ async function readScheduleForUpdate(agentId: string, slug: string): Promise<Sch
 }
 
 export async function writeSchedule(agentId: string, input: ScheduleInput, author?: MessageAuthor): Promise<Schedule> {
-    const slug = slugify(input.name)
+    const slug = engineSlug(input.name)
     const { schedule, created } = await withScheduleLock(agentId, slug, async () => {
         const existing = scheduleExists(agentId, slug) ? await readScheduleForUpdate(agentId, slug) : null
         const draft: Schedule = normalized({
@@ -222,9 +232,11 @@ export async function writeSchedule(agentId: string, input: ScheduleInput, autho
             provider: input.provider !== undefined ? input.provider : (existing?.provider ?? null),
             model: input.model !== undefined ? input.model : (existing?.model ?? null),
             effort: input.effort !== undefined ? input.effort : (existing?.effort ?? null),
+            smartRoute: keptAutomationRoute(input, existing),
             checkIn: input.checkIn ?? existing?.checkIn ?? false,
             kind: input.kind ?? existing?.kind ?? 'instruction',
             script: input.script !== undefined ? input.script : (existing?.script ?? null),
+            conversationId: input.conversationId !== undefined ? input.conversationId : (existing?.conversationId ?? null),
             body: input.body,
             createdAt: existing?.createdAt || nowIso(),
         })
@@ -240,7 +252,7 @@ export async function writeSchedule(agentId: string, input: ScheduleInput, autho
     return schedule
 }
 
-export type SchedulePatch = Partial<Pick<Schedule, 'name' | 'description' | 'body' | 'cron' | 'runAt' | 'timezone' | 'everyWeeks' | 'weeksFrom' | 'enabled' | 'connectionId' | 'provider' | 'model' | 'effort' | 'kind' | 'script'>>
+export type SchedulePatch = Partial<Pick<Schedule, 'name' | 'description' | 'body' | 'cron' | 'runAt' | 'timezone' | 'everyWeeks' | 'weeksFrom' | 'enabled' | 'connectionId' | 'provider' | 'model' | 'effort' | 'smartRoute' | 'kind' | 'script'>>
 
 // Edits the file at its own slug. `name` is only the label: the slug, and with it the file, the run
 // history and the hub's references, stay what they were when the schedule was created.
@@ -248,7 +260,7 @@ export async function updateScheduleAt(agentId: string, slug: string, patch: Sch
     return withScheduleLock(agentId, slug, async () => {
         const current = await readScheduleForUpdate(agentId, slug)
         const defined = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as SchedulePatch
-        const next = anchored(normalized({ ...current, ...defined }), current, patch.weeksFrom)
+        const next = anchored(normalized({ ...current, ...defined, smartRoute: keptAutomationRoute(patch, current) }), current, patch.weeksFrom)
         await writeFileAtomic(scheduleFile(agentId, slug), serialize(next))
         return next
     })

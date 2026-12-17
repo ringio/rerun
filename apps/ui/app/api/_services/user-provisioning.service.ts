@@ -1,4 +1,4 @@
-import type { Database, Json } from '@/app/api/database.types'
+import type { Database } from '@/app/api/database.types'
 import { grantRerunTopup } from '@rerun/cloud/billing.server'
 import { insertDefaultWorkspace, NO_RERUN_EMAIL } from '@/app/api/_services/default-workspace.service'
 import { SIGNUP_BUDGET_MICROS } from '@rerun/cloud/billing'
@@ -6,8 +6,10 @@ import { attachReferral } from '@/ee/services/referral-attach.service'
 import { DEFAULT_NOTIFICATION_PREFS, mergeNotificationPrefs } from '@/lib/notifications/prefs'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { toJson } from '@rerun/db/json'
 import { DEFAULT_LOCALE, type Locale } from '@rerun/i18n'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
+import type { AttributionTouches } from '@rerun/analytics'
 import { ensureForemanAgentRow } from '@/lib/foreman/agent-row'
 
 // Just-in-time provisioning: the first time an authenticated user is seen, seed
@@ -15,11 +17,9 @@ import { ensureForemanAgentRow } from '@/lib/foreman/agent-row'
 // every write goes through the service role, so the browser holds no write on public.users at all
 // (an INSERT it could make would let it plant its row on any workspace before this ran). The `id`
 // comes from the verified auth user, which is what auth.uid() would have tied it to.
-// Answers whether the account is now provisioned and its signup stamped, null when something
-// failed and the next request has to try again.
-//
-// `phoneStep` says whether an account born on this request owes a verified phone number before it
-// enters the app: the web asks for one, an invitee and the mobile app do not.
+// Answers whether the account is now provisioned and its signup stamped, and whether it was born on
+// this very call (`created`, true once in an account's life); null when something failed and the next
+// request has to try again.
 //
 // `locale` is the language of the request (the visitor's cookie, else the browser): a workspace born
 // on it has its coworkers write in that language when they work on their own.
@@ -29,11 +29,14 @@ import { ensureForemanAgentRow } from '@/lib/foreman/agent-row'
 //
 // `referralCode` is the code of the referral link the visitor came through, if any: only an account
 // born on this request becomes that member's friend.
+//
+// `attribution` is how the visitor reached Rerun, kept on the workspace born here for its Stripe
+// subscription to carry.
 export async function provisionUser(
     supabase: SupabaseClient<Database>,
     user: User,
-    { phoneStep, locale = DEFAULT_LOCALE, ownWorkspace = 'full', referralCode }: { phoneStep: boolean; locale?: Locale; ownWorkspace?: 'full' | 'bare'; referralCode?: string | null },
-): Promise<{ signedUp: boolean } | null> {
+    { locale = DEFAULT_LOCALE, ownWorkspace = 'full', referralCode, attribution }: { locale?: Locale; ownWorkspace?: 'full' | 'bare'; referralCode?: string | null; attribution?: AttributionTouches | null } = {},
+): Promise<{ signedUp: boolean; created: boolean } | null> {
     const existingUser = await selectMaybeSingle(supabase, 'users', ['id', 'workspace_id', 'signed_up_at'] as const, { id: user.id })
 
     // Only a query that came back clean can be read as "this user has no row yet". A failed read
@@ -46,12 +49,12 @@ export async function provisionUser(
     }
 
     if (existingUser.data) {
-        return { signedUp: await stampSignup(user, existingUser.data.signed_up_at, existingUser.data.workspace_id, phoneStep) }
+        return { signedUp: await stampSignup(user, existingUser.data.signed_up_at, existingUser.data.workspace_id), created: false }
     }
 
     const serviceSupabase = createServiceRoleClient()
 
-    const { data: workspace, error: workspaceError } = await insertDefaultWorkspace(serviceSupabase, { locale })
+    const { data: workspace, error: workspaceError } = await insertDefaultWorkspace(serviceSupabase, { locale, attribution })
 
     // Without a workspace the users row cannot satisfy its NOT NULL workspace_id, so bail out
     // and let the next request retry the whole provisioning rather than leave a half-seeded user.
@@ -63,7 +66,7 @@ export async function provisionUser(
     const { error: userError } = await serviceSupabase.from('users').insert<Database['public']['Tables']['users']['Insert']>({
         id: user.id,
         workspace_id: workspace.id,
-        email_notification_prefs: (ownWorkspace === 'bare' ? mergeNotificationPrefs(DEFAULT_NOTIFICATION_PREFS, NO_RERUN_EMAIL) : DEFAULT_NOTIFICATION_PREFS) as unknown as Json,
+        email_notification_prefs: toJson(ownWorkspace === 'bare' ? mergeNotificationPrefs(DEFAULT_NOTIFICATION_PREFS, NO_RERUN_EMAIL) : DEFAULT_NOTIFICATION_PREFS),
         signed_up_at: new Date().toISOString(),
     })
 
@@ -85,20 +88,10 @@ export async function provisionUser(
     // Never blocks the workspace: a row missing here is written the first time it is needed.
     await ensureForemanAgentRow(serviceSupabase, workspace.id).catch(err => console.error('[workspace] failed to write the Chief of Staff', err))
 
-    // An account is born signed up: its allowance and its phone step come with it.
+    // An account is born signed up: its allowance comes with it.
     if (ownWorkspace === 'full') await grantRerunTopup(workspace.id, SIGNUP_BUDGET_MICROS)
-    if (phoneStep) await requirePhone(user.id)
     if (referralCode) await attachReferral(user.id, workspace.id, referralCode)
-    return { signedUp: true }
-}
-
-// Only ever called at the birth of an account, so an older one never gets a row and is never asked.
-// A row that is already there is left as it is.
-async function requirePhone(userId: string) {
-    const { error } = await createServiceRoleClient()
-        .from('user_phones')
-        .upsert<Database['public']['Tables']['user_phones']['Insert']>({ user_id: userId }, { onConflict: 'user_id', ignoreDuplicates: true })
-    if (error) console.error('Error requiring the phone step', error)
+    return { signedUp: true, created: true }
 }
 
 // A row left without its stamp, by an account that was an anonymous visitor once and signed up in
@@ -106,11 +99,8 @@ async function requirePhone(userId: string) {
 // in an account's life, and a missed one is picked up on the next request. Written with the service role so the column, which decides
 // who gets a lifecycle email and when, stays out of reach of the browser. Answers whether the column
 // is set once it is done.
-async function stampSignup(user: User, signedUpAt: string | null, workspaceId: number, phoneStep: boolean): Promise<boolean> {
+async function stampSignup(user: User, signedUpAt: string | null, workspaceId: number): Promise<boolean> {
     if (signedUpAt) return true
-    // Before the stamp, not after: the browser reads the phone row the moment the stamp reaches it
-    // through realtime, and a row written later would be missed. Harmless to repeat.
-    if (phoneStep) await requirePhone(user.id)
     // Conditional on the column still being empty, and read back: the requests that follow a signup
     // arrive together, each with the row it read before any of them wrote, and only the one whose
     // write landed grants the allowance.

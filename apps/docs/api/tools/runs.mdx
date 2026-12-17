@@ -20,10 +20,12 @@ Talks to a coworker and waits for its answer.
 </ParamField>
 
 <ParamField body="waitSeconds" type="number">
-  How long to wait for the answer, in seconds. Default `120`, between `1` and `600`.
+  How long to wait for the answer, in seconds. Default `120`, between `1` and `150`.
 </ParamField>
 
 If the coworker is still working when the wait runs out, the call returns `status: "running"` with a `runId`, a `note`, and the run carries on in the background. Poll `get_run` for the result.
+
+The wait stops at 150 seconds so the answer arrives before your client gives up: Claude (claude.ai and Desktop) drops a tool call after 240 seconds. A call your client cut short does not take the message back: the run still goes on, and `list_runs` finds it.
 
 The conversation shows up in the coworker chat in the app, like one you started there. A switched-off coworker refuses the message with the reason.
 
@@ -42,6 +44,9 @@ The answer names the conversation twice: `sessionId` is the engine's id, the one
   "inputTokens": 18422,
   "outputTokens": 913,
   "totalTokens": 19335,
+  "cachedInputTokens": 15360,
+  "cacheWriteTokens": 2048,
+  "reasoningTokens": 240,
   "costUsd": 0.0741,
   "startedAt": "2026-08-15T09:12:04.000Z",
   "finishedAt": "2026-08-15T09:12:41.000Z",
@@ -50,6 +55,8 @@ The answer names the conversation twice: `sessionId` is the engine's id, the one
   "output": "Done. I added 14 rows to the leads table and flagged 3 duplicates."
 }
 ```
+
+`inputTokens` counts the whole input of the run. `cachedInputTokens` is the part of it the provider read from its prompt cache, and `cacheWriteTokens` the part it wrote into it: providers usually bill them at other rates than the rest of the input. `reasoningTokens` is the part of `outputTokens` the model spent thinking. Each one is `null` when the provider did not report it. These are the numbers of [Usage](/usage), its **Cached** column and its CSV (`cached_input_tokens`, `cache_write_tokens`), so `list_runs` and `get_run` give them without opening the app.
 
 ### Writing to the Chief of Staff
 
@@ -60,6 +67,25 @@ There, `sessionId` and `conversationId` are the same id: pass it back as `sessio
 <Note>
   A coworker can pause mid-run to ask you something or request an approval. When that happens the run finishes with the question waiting in the app, and `output` carries the coworker last message. See [Human in the loop](/agents/human-in-the-loop).
 </Note>
+
+### A card waiting in the app
+
+When the run stops on a card, the answer adds `waitingOn` and a `note`. `waitingOn` names the card: its `kind`, its `toolCallId`, what the coworker asks (`ask`), and who answers it (`answeredBy`).
+
+- `answeredBy: "answer_card"`: a question, an approval or a spend. Once the person decided, answer it with [`answer_card`](/api/tools/conversations#answer_card), passing the answer's `conversationId` as `sessionId` and `waitingOn.toolCallId`. For the Chief of Staff, send their answer with `send_message` in the same conversation instead.
+- `answeredBy: "user"`: an app to connect, a credential to type, a server to sign in to, a browser to take over. Only the person completes it, in the Rerun app. `url` opens the conversation there (`null` for the Chief of Staff, whose conversation is opened from the app). The coworker's message may mention "the card below": your client never shows it, so send the person to `url`.
+
+```json waitingOn
+{
+  "kind": "service",
+  "toolCallId": "…",
+  "ask": "Connect Figma with the card below so I can read your file.",
+  "earlier": null,
+  "answeredBy": "user",
+  "why": "Connecting an app signs the user in to it: tell them which app and to connect it from the card.",
+  "url": "https://app.rerun.build/?agent=…&session=…"
+}
+```
 
 ## list_runs
 
@@ -82,6 +108,20 @@ The `trigger` field tells you where the run came from:
 | `trigger:<slug>` | The webhook trigger with that slug, from its URL or from `test_trigger` |
 
 It is `null` for a run that has only just started and has not recorded where it came from yet.
+
+The `starter` field tells you who started the run, as `{ "kind": "…", "id": "…" }`:
+
+| `kind` | Who started the run | `id` |
+| --- | --- | --- |
+| `person` | A member, from the app | The member's id |
+| `coworker` | Another coworker, or the Chief of Staff, calling this one | The caller's id, as `list_agents` gives it (`foreman` for the Chief of Staff); `null` once that coworker is deleted, or when it sits in a Box your key does not reach |
+| `schedule` | A routine | The routine's slug |
+| `webhook` | A webhook trigger | The trigger's slug |
+| `checkin` | The Chief of Staff waking up on its own | The check-in's slug |
+| `job` | The end of a job on a linked computer | The computer |
+| `api` | A message with no person behind it: `send_message`, an MCP client, the hand-off of a setup | `null` |
+
+`starter` is `null` for a run from before Rerun recorded who started each run.
 
 ## get_run
 
@@ -113,9 +153,41 @@ One execution: its status, output, error, token usage and cost.
 }
 ```
 
+A run another coworker called also names the caller and the conversation it called from: `originAgentId` is the caller's id, as in `starter`, and `originSessionId` is its conversation, the same id as the `sessionId` of the caller's runs in `list_runs` and `get_run`. Both are `null` on a run nobody called, and when the caller is deleted or out of your key's reach.
+
+```json Response for a run another coworker called
+{
+  "runId": "…",
+  "status": "done",
+  "sessionId": "…",
+  "trigger": "chat",
+  "starter": { "kind": "coworker", "id": "6f1c…" },
+  "originAgentId": "6f1c…",
+  "originSessionId": "…",
+  "output": "…"
+}
+```
+
+The caller's own tool call says which run it started: read it with `includeToolCalls` on the caller's run, under `call_agent`. Its `result` starts with `Called run: runId …, sessionId …, agentId …`, the run to read with `get_run` and the coworker that runs it.
+
 Run statuses are `running`, `done`, `error` and `cancelled`. `costUsd` is the model cost of that run, and is `null` while it is still running.
 
-The run of a [script](/api/tools/schedules) has no model: its `provider`, `model`, tokens and `costUsd` are `null`, its `sessionId` is empty, `exitCode` is the code its command ended with (`124` when it was stopped at its limit, `null` when it never ran or was stopped) and `output` the last 64,000 characters it printed. On any other run `exitCode` is `null`.
+A run that is still `running` also returns `toolCallsSoFar`, the number of tools it has called so far, `lastToolCallAt`, when the last of them finished (`null` before the first), and a `note`. On a Claude or ChatGPT subscription the whole turn is one step: `steps`, the tokens and `output` stay empty until it ends, and these two fields are how you tell a run that is working from one that is stuck.
+
+```json Response while a run is working
+{
+  "runId": "…",
+  "status": "running",
+  "steps": 0,
+  "inputTokens": null,
+  "output": null,
+  "toolCallsSoFar": 12,
+  "lastToolCallAt": "2026-12-12T12:51:40.112Z",
+  "note": "Still running. …"
+}
+```
+
+The run of a [script](/api/tools/schedules) has no model: its `provider`, `model`, tokens (the cache and reasoning ones too) and `costUsd` are `null`, its `sessionId` is empty, `exitCode` is the code its command ended with (`124` when it was stopped at its limit, `null` when it never ran or was stopped) and `output` the last 64,000 characters it printed. On any other run `exitCode` is `null`.
 
 ## cancel_run
 

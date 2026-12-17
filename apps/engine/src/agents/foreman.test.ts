@@ -25,6 +25,7 @@ const { getAgent } = await import('./registry.js')
 const { createAgent } = await import('./factory.js')
 const { listAgentIndex } = await import('../db/repos/agents.js')
 const { buildTools } = await import('../tools/registry.js')
+const { foremanBrainTools } = await import('../tools/builtin/brain.js')
 const { buildSystemPrompt, systemPromptText } = await import('./systemPrompt.js')
 const { createServer } = await import('../http/server.js')
 const { logger } = await import('../lib/logger.js')
@@ -61,7 +62,7 @@ type Written = { type: string; data: unknown; transient?: boolean }
 async function foremanToolSet(writes: Written[] = []) {
     const agent = await foremanWithBrief()
     const writer = { write: (part: Written) => writes.push(part), merge: () => {}, onError: undefined }
-    return buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', writer: writer as never })
+    return buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', turnOrder: 'message-first', writer: writer as never })
 }
 
 function run(tool: unknown, input: unknown) {
@@ -109,7 +110,7 @@ describe('foreman', () => {
 
     it('works the brain as a coworker does when a coworker called it: no deleting, no deciding', async () => {
         const agent = await foremanWithBrief()
-        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', called: true })
+        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', turnOrder: 'message-first', called: true })
         const names = Object.keys(tools)
         await close()
         expect(names).toContain('brain_propose')
@@ -118,7 +119,7 @@ describe('foreman', () => {
 
     it('reaches no other coworker\'s files when a coworker called it', async () => {
         const agent = await getAgent(FOREMAN_AGENT_ID)
-        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', called: true })
+        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', turnOrder: 'message-first', called: true })
         const names = Object.keys(tools)
         await close()
         expect(names.filter(name => name.startsWith('agent_files_'))).toEqual([])
@@ -200,7 +201,7 @@ describe('foreman', () => {
 
     it('never asks for a computer from a delegate nobody reads', async () => {
         const agent = await foremanWithBrief()
-        const { tools, close } = await buildTools({ agent: { ...agent, config: { ...agent.config, ephemeral: true } }, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max' })
+        const { tools, close } = await buildTools({ agent: { ...agent, config: { ...agent.config, ephemeral: true } }, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', turnOrder: 'message-first' })
         const names = Object.keys(tools)
         await close()
         expect(names).not.toContain('request_computer_link')
@@ -209,7 +210,7 @@ describe('foreman', () => {
     // The CLI bridge only exposes a tool whose input schema is zod: a JSON Schema passed through as
     // is would leave Claude and Codex with none of the foreman's tools.
     it('hands the CLI bridge zod schemas it can expose', async () => {
-        const { tools, close } = await foremanToolSet()
+        const { tools, close } = await buildTools({ agent: await foremanWithBrief(), sessionId: 's1', logger, provider: 'claude', model: 'claude-opus-5-5', turnOrder: 'call-first' })
         await close()
         for (const name of ['create_agent', 'list_agents', 'focus_agent']) expect('~standard' in (tools[name].inputSchema as object)).toBe(true)
     })
@@ -235,7 +236,7 @@ describe('foreman', () => {
 
     it('has no account tool when the hub sent no brief', async () => {
         const agent = await getAgent(FOREMAN_AGENT_ID)
-        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max' })
+        const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: 'rerun', model: 'rerun-max', turnOrder: 'message-first' })
         await close()
         const names = Object.keys(tools)
         for (const name of ['create_agent', 'list_agents', 'focus_agent']) expect(names).not.toContain(name)
@@ -268,7 +269,7 @@ describe('foreman', () => {
         expect(prompt).toContain('<shared_database>')
         expect(prompt).toContain('<operating_notes>')
         expect(prompt).toContain('<company_brain>')
-        expect(prompt).toContain('brain_write the complete new version')
+        expect(foremanBrainTools().brain_write!.description).toContain('brain_write the complete new version')
         expect(prompt).not.toContain('You cannot write the brain.')
         expect(prompt).toContain('<skills>')
         expect(prompt).toContain('skill_propose')
@@ -282,7 +283,6 @@ describe('foreman', () => {
         const prompt = systemPromptText(await buildSystemPrompt(await getAgent(FOREMAN_AGENT_ID), { source: 'chat', calledBy: { id: 'agent-a', name: 'Alice', waiting: true, chain: ['agent-a'], reply: false } }))
         expect(prompt).toContain('<environment>')
         expect(prompt).not.toContain('agent_files_')
-        expect(prompt).toContain('brain_propose')
         expect(prompt).not.toContain('brain_delete')
         expect(prompt).not.toContain('brain_decide')
     })

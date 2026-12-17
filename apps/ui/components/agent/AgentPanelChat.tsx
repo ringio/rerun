@@ -6,17 +6,20 @@ import { useOpenChatsSync } from '@/hooks/useOpenChatsSync'
 import { useAgentSetup } from '@/hooks/useAgentSetup'
 import { useAgentThreads } from '@/hooks/useAgentThreads'
 import { invalidateAgentSkillSummaries } from '@/hooks/useAgentSkillSummaries'
-import { isGeneralTab, NEW_THREAD_TITLE, useSessionTabs } from '@/hooks/useSessionTabs'
+import { isGeneralTab, NEW_THREAD_TITLE, tabChatKey, useSessionTabs, type SessionTab } from '@/hooks/useSessionTabs'
+import { useCountedUnseenSessionIds } from '@/hooks/useUnseenGroups'
 import { installSessionTitle } from '@/lib/chat/install-marker'
 import { useBoardStore } from '@/stores/board.store'
 import { useRealtimeSubscription } from '@/supabase/useRealtimeSubscription'
+import { bestEffort } from '@rerun/contracts'
 import { AnimatePresence } from 'motion/react'
 import { useTranslations } from 'next-intl'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AgentSheetChat } from '@/components/agent/AgentSheetChat'
 import { AgentChatsList, type ChatsFilter } from '@/components/agent/sheet/AgentChatsList'
 import { FloatingSurface } from '@/components/agent/sheet/floating'
 import { OpenChatsTabs } from '@/components/agent/sheet/OpenChatsTabs'
+import { useResetGeneral } from '@/components/agent/sheet/ResetGeneralDialog'
 import { ResumeChatPill } from '@/components/agent/sheet/ResumeChatPill'
 import { useSessionRename } from '@/components/agent/sheet/SessionRename'
 import { CloseRunningTabDialog } from '@/components/dialogs/CloseRunningTabDialog'
@@ -26,12 +29,12 @@ import { ArrowRightIcon, MessageCircle, WrenchIcon } from '@/lib/icons'
 import { isTypingTarget } from '@/lib/typing-target'
 import { cn } from '@/lib/utils'
 
-// Combien de conversations restent montées derrière celle qu'on lit. Un onglet gardé vivant garde
-// tout son transcript dans le DOM, donc le coût d'un re-render du panneau grandit avec le nombre de
-// conversations ouvertes depuis le chargement de la page.
+// How many conversations stay mounted behind the one being read. A tab kept alive keeps its whole
+// transcript in the DOM, so the cost of a panel re-render grows with the number of conversations opened
+// since the page loaded.
 const KEEP_ALIVE_TABS = 3
 
-// L'onglet d'une conversation qui tourne possède son stream : il ne se démonte pas, même vieux.
+// The tab of a running conversation owns its stream: it does not unmount, even when old.
 function trimMountedTabs(uids: string[], busy: Set<string>): string[] {
     const kept = [...uids]
     for (let i = 0; kept.length > KEEP_ALIVE_TABS && i < kept.length - 1; ) {
@@ -40,6 +43,8 @@ function trimMountedTabs(uids: string[], busy: Set<string>): string[] {
     }
     return kept
 }
+
+const isWorking = (tab: SessionTab | undefined): boolean => !!tab?.id && useBoardStore.getState().sessions.some(session => session.id === tab.id && session.status === 'working')
 
 type AgentPanelChatProps = {
     agentId: string
@@ -68,24 +73,41 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
     const t = useTranslations('agent.agentPanelChat')
     const tView = useTranslations('workspaceView.chat')
     const sessionTabs = useSessionTabs(agentId)
-    const { tabs, activeIndex, createNew, selectTab, closeTab, openTab, updateTabByUid, updateTabTitle, setGeneralSessionId } = sessionTabs
+    const unseenIds = useCountedUnseenSessionIds(agentId)
+    const { tabs, activeIndex, createNew, selectTab, closeTab, closeOtherTabs, moveTab, openTab, updateTabByUid, updateTabTitle, setGeneralSessionId, startGeneralOver } = sessionTabs
     const { resume, dismiss: dismissResume, stay } = useOpenChatsSync({ agentId, storageKey: agentId, tabs: sessionTabs, onScreen: selected })
     const { feed: threadFeed, refresh: refreshThreads, patch: patchThread } = useAgentThreads(agentId)
 
-    // General's row exists once someone has spoken in it; until then its tab opens on nothing, and
-    // the first message sent there creates it. A General opened after this read, by another tab or
-    // a teammate, arrives through the sessions channel below.
+    // General's row exists once someone has spoken in it; until then its tab opens on nothing. One opened
+    // or reset after this read arrives through the sessions channel below, and is read again when that
+    // channel comes back: a change made meanwhile sent no event this tab heard.
+    const generalIdRef = useRef<string | null>(null)
+    const readGeneral = useCallback(
+        (alive: () => boolean = () => true) =>
+            fetchGeneralSession(agentId).then(general => {
+                const shown = generalIdRef.current
+                if (!alive() || (general?.id ?? null) === shown) return
+                if (shown) startGeneralOver()
+                if (general) setGeneralSessionId(general.id)
+            }),
+        [agentId, setGeneralSessionId, startGeneralOver]
+    )
     const [generalLookedUp, setGeneralLookedUp] = useState(false)
     useEffect(() => {
         let alive = true
-        fetchGeneralSession(agentId)
-            .then(general => alive && general && setGeneralSessionId(general.id))
+        readGeneral(() => alive)
             .catch(() => {})
             .finally(() => alive && setGeneralLookedUp(true))
         return () => {
             alive = false
         }
-    }, [agentId, setGeneralSessionId])
+    }, [readGeneral])
+    const generalId = isGeneralTab(tabs[0]) ? tabs[0].id : null
+    useEffect(() => {
+        generalIdRef.current = generalId
+    }, [generalId])
+    const generalWorking = useBoardStore(s => !!generalId && s.sessions.some(session => session.id === generalId && session.status === 'working'))
+    const generalReset = useResetGeneral({ sessionId: generalId, shared: true, onDone: startGeneralOver })
     const [pendingCloseIndex, setPendingCloseIndex] = useState<number | null>(null)
     // Read once per agent rather than per conversation tab: every tab shows the same gate, and it
     // is the engine that decides when the install is over.
@@ -124,8 +146,8 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
         if (installDue && isGeneralTab(tabs[activeIndex])) createNew()
     }, [installDue, tabs, activeIndex, createNew])
 
-    // Session de kickoff créée côté serveur juste après la création de l'agent : on ouvre son
-    // onglet et on garde le run id sous la main pour que le chat se rattache au stream en cours.
+    // Kickoff session created server-side right after the agent is created: its tab is opened and the
+    // run id kept at hand so the chat attaches to the stream in progress.
     const pendingOpenSession = useBoardStore(s => s.pendingOpenSession)
     const clearPendingOpenSession = useBoardStore(s => s.clearPendingOpenSession)
     const [kickoffRun, setKickoffRun] = useState<{ sessionId: string; runId: string | null } | null>(null)
@@ -153,10 +175,19 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
         clearPendingOpenSession()
     }, [pendingOpenSession, agentId, openTab, clearPendingOpenSession, arriveAt])
 
-    // Keep-alive: on garde montés les derniers onglets visités pour ne pas perdre le stream/état en
-    // cours en changeant d'onglet. Un onglet n'est monté qu'une fois affiché (montage paresseux),
-    // et rangé du plus ancien au plus récent, le plafond évacuant les plus vieux. Un onglet démonté
-    // relit son transcript sur l'engine au retour.
+    const pendingGeneralFor = useBoardStore(s => s.pendingGeneralFor)
+    const clearPendingGeneral = useBoardStore(s => s.clearPendingGeneral)
+    useEffect(() => {
+        if (pendingGeneralFor !== agentId) return
+        stay()
+        selectTab(0)
+        clearPendingGeneral()
+    }, [pendingGeneralFor, agentId, stay, selectTab, clearPendingGeneral])
+
+    // Keep-alive: the last visited tabs stay mounted so the stream/state in progress is not lost when
+    // switching tabs. A tab is mounted only once displayed (lazy mounting), and ordered from oldest to
+    // newest, the cap evicting the oldest. An unmounted tab reads its transcript again from the engine
+    // on return.
     const [mountedUids, setMountedUids] = useState<string[]>(() => (activeUid ? [activeUid] : []))
 
     useEffect(() => {
@@ -166,7 +197,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
         setMountedUids(prev => (prev[prev.length - 1] === activeUid ? prev : trimMountedTabs([...prev.filter(uid => uid !== activeUid), activeUid], busy)))
     }, [activeUid, tabs])
 
-    // Oublier les onglets fermés pour libérer la mémoire.
+    // Forget closed tabs to free memory.
     useEffect(() => {
         const live = new Set(tabs.map(t => t.uid))
         setMountedUids(prev => {
@@ -178,13 +209,12 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
     const requestCloseTab = useCallback(
         (index: number) => {
             if (isGeneralTab(tabs[index])) return
-            const sessionId = tabs[index]?.id
-            const working = !!sessionId && useBoardStore.getState().sessions.some(s => s.id === sessionId && s.status === 'working')
-            if (working) setPendingCloseIndex(index)
+            if (isWorking(tabs[index])) setPendingCloseIndex(index)
             else closeTab(index)
         },
         [tabs, closeTab]
     )
+    const closeOtherThreads = useCallback((index: number) => closeOtherTabs(index, isWorking), [closeOtherTabs])
 
     // The tab takes the new title at once: the sessions channel brings it too, to every other client.
     const renameSession = useCallback(
@@ -213,8 +243,8 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
         onNewThreadConsumed?.()
     }, [newThreadRequest, createNew, onNewThreadConsumed, stay])
 
-    // Cmd/Ctrl+K : nouvelle conversation. Cmd/Ctrl+Backspace : fermer l'onglet actif, hors d'un champ
-    // où le raccourci efface le mot précédent.
+    // Cmd/Ctrl+K: new conversation. Cmd/Ctrl+Backspace: close the active tab, except in a field where
+    // the shortcut deletes the previous word.
     useEffect(() => {
         if (!selected) return
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -244,17 +274,22 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
             refreshThreads()
         },
         onUpdate: updated => {
+            // General reset by another member, or on another device: it left as an archived thread.
+            if (updated.id === generalId && updated.kind !== 'general') startGeneralOver()
             if (updated.title) {
                 updateTabTitle(updated.id, updated.title)
             }
             patchThread(updated)
             refreshThreads()
         },
-        onResync: refreshThreads,
+        onResync: () => {
+            refreshThreads()
+            bestEffort(readGeneral(), 'general not read again', { agentId })
+        },
     })
 
     const docked = presentation === 'docked'
-    const openChatsTabs = <OpenChatsTabs tabs={tabs} activeIndex={activeIndex} onSelect={selectTab} onClose={requestCloseTab} onCreate={createNew} rename={tabRename} />
+    const openChatsTabs = <OpenChatsTabs tabs={tabs} activeIndex={activeIndex} onSelect={selectTab} onClose={requestCloseTab} onCloseOthers={closeOtherThreads} onCreate={createNew} onMove={moveTab} rename={tabRename} unseenIds={unseenIds} onResetGeneral={generalWorking ? undefined : generalReset.request} />
     // Closing sets `chats` to null while the popover is still fading out: its list stays on the last filter until it has left.
     const [lastChats, setLastChats] = useState(chats)
     if (chats && chats !== lastChats) setLastChats(chats)
@@ -303,7 +338,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                             align="end"
                             onFocusOutside={event => event.preventDefault()}
                             onEscapeKeyDown={event => isTypingTarget(event.target) && event.preventDefault()}
-                            className="max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(340px,calc(100vw-1.5rem))] gap-0 overflow-hidden p-0"
+                            className="max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(620px,calc(100vw-1.5rem))] gap-0 overflow-hidden p-0"
                         >
                             {chatsList}
                         </PopoverContent>
@@ -340,10 +375,11 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                 if (!mountedUids.includes(tab.uid)) return null
                 const active = index === activeIndex
                 return (
-                    <div key={tab.uid} className={active ? 'flex flex-1 flex-col overflow-hidden' : 'hidden'}>
+                    <div key={tabChatKey(tab)} className={active ? 'flex flex-1 flex-col overflow-hidden' : 'hidden'}>
                         <AgentSheetChat
                             uid={tab.uid}
                             active={active}
+                            onScreen={active && selected}
                             agentId={agentId}
                             sessionId={tab.id}
                             sessionPending={isGeneralTab(tab) && !tab.id && !generalLookedUp}
@@ -359,6 +395,7 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
                             kind={tab.kind}
                             title={tab.title}
                             threadFeed={isGeneralTab(tab) ? threadFeed : undefined}
+                            generalReset={isGeneralTab(tab) && tab.id ? generalReset : undefined}
                             onOpenThread={openTab}
                             aboveComposer={active && <ResumeChatPill resume={resume} onContinue={openTab} onDismiss={dismissResume} />}
                         />
@@ -367,11 +404,12 @@ export function AgentPanelChat({ agentId, agentName, selected, openSessionReques
             })}
             <AnimatePresence>
                 {!docked && chats && (
-                    <FloatingSurface key="chats" className="top-16 start-3 w-[min(340px,calc(100%-1.5rem))]">
+                    <FloatingSurface key="chats" className="top-16 start-3 w-[min(620px,calc(100%-1.5rem))]">
                         {chatsList}
                     </FloatingSurface>
                 )}
             </AnimatePresence>
+            {generalReset.dialog}
             <CloseRunningTabDialog
                 open={pendingCloseIndex !== null}
                 onOpenChange={open => {

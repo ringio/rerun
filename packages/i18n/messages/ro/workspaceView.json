@@ -7,6 +7,7 @@
     "list": {
         "label": "Coworkeri",
         "search": "Căutați",
+        "templates": "Șabloane",
         "empty": "Niciun coworker încă",
         "newBox": "Box nou",
         "emptyBox": "Niciun coworker",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "Mai multe pentru {name}",
         "newConversation": "Conversație nouă",
-        "allConversations": "Toate conversațiile",
         "card": "Fișa coworkerului",
         "pin": "Fixați sus",
-        "unpin": "Anulați fixarea"
+        "unpin": "Anulați fixarea",
+        "clearError": "Șterge eroarea"
     },
     "chat": {
         "allConversations": "Toate conversațiile",
@@ -34,6 +35,12 @@
         "asleep": "Inactiv",
         "asleepAbout": "Inactiv · {about}",
         "you": "Dvs.: {message}"
+    },
+    "state": {
+        "waiting": "E rândul dvs.",
+        "waitingOn": "E rândul dvs. · {detail}",
+        "done": "Gata",
+        "doneWith": "Gata · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "Check-in acum",
         "started": "Check-in în curs. Vă scrie doar dacă are ceva de spus.",
         "empty": "Niciun check-in încă",
+        "clear": "Șterge",
+        "clearTitle": "Ștergi check-inurile recente?",
+        "clearDescription": "Dispar din această listă, iar următoarele check-inuri nu mai știu ce ți-au spus deja acestea. Conversațiile lor din General rămân.",
+        "nothingToClear": "Nimic de șters",
+        "clearUnsupported": "Actualizează mașina pentru a șterge check-inurile",
+        "cleared": "Check-inuri șterse",
         "reasons": {
             "pulse": "Verificare zilnică, nimic de spus",
             "promise": "A revenit cum a promis, nimic nou",
@@ -70,5 +83,30 @@
         "failed": "Check-inul nu s-a terminat",
         "running": "Check-in în curs",
         "stopped": "Check-in oprit"
+    },
+    "glance": {
+        "kind": {
+            "question": "Întrebare",
+            "approval": "Aprobare",
+            "connector": "Aplicație de conectat",
+            "headsUp": "Notificare",
+            "error": "Eroare",
+            "mention": "Mențiune",
+            "done": "Finalizat",
+            "waiting": "Te așteaptă"
+        },
+        "action": {
+            "approve": "Aprobați",
+            "decline": "Refuză",
+            "markRead": "Marcați ca citit"
+        },
+        "openChat": "Deschide chatul",
+        "working": "Lucrează · {detail}",
+        "last": "Ultima · {detail}",
+        "asleep": "Inactiv",
+        "paused": "Suspendat",
+        "nothing": "Nimic nu te așteaptă",
+        "replyTo": "Răspunde lui {name}…",
+        "send": "Trimiteți"
     }
 }

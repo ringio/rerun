@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { cache } from 'react'
-import { FULL_ACCESS, effectiveWorkspaceFeatures, readWorkspaceSettings, type WorkspaceFeature, type WorkspaceFeatures } from '@rerun/contracts'
+import { FULL_ACCESS, effectiveWorkspaceFeatures, organizationStaffFeatures, ownWorkspaceSettings, readWorkspaceSettings, type WorkspaceFeature, type WorkspaceFeatures } from '@rerun/contracts'
 
 import { AccessDeniedError, type Actor } from '@/app/api/_auth/access'
 import { requireWorkspaceContext, type WorkspaceContext } from '@/app/api/_auth/ownership'
@@ -22,24 +22,31 @@ export const workspaceFeaturesOf = cache(async (workspaceId: number): Promise<Wo
     const supabase = createServiceRoleClient()
     const { data: workspace } = await selectMaybeSingle(supabase, 'workspaces', ['organization_id', 'organization_settings'] as const, { id: workspaceId })
     if (!workspace?.organization_id) return FULL_ACCESS
-    if (workspace.organization_settings) return effectiveWorkspaceFeatures(readWorkspaceSettings(workspace.organization_settings).features)
+    const own = ownWorkspaceSettings(workspace.organization_settings)
+    if (own) return effectiveWorkspaceFeatures(own.features)
     const { data: organization } = await selectMaybeSingle(supabase, 'organizations', ['workspace_defaults'] as const, { id: workspace.organization_id })
     return effectiveWorkspaceFeatures(readWorkspaceSettings(organization?.workspace_defaults).features)
 })
 
-// The organization's own team sets up what its client does not see: nothing is held back from it.
-export function isOrganizationStaff(actor: Pick<Actor, 'kind'> & { organizationStaff?: boolean }): boolean {
+// The organization's own team sets up what its client does not see: nothing is held back from it but a
+// Chief of Staff the workspace was not given, which would only be refused there.
+export async function staffFeaturesOf(workspaceId: number): Promise<WorkspaceFeatures> {
+    return organizationStaffFeatures(await workspaceFeaturesOf(workspaceId))
+}
+
+function isOrganizationStaff(actor: Pick<Actor, 'kind'> & { organizationStaff?: boolean }): boolean {
     return actor.kind === 'user' && !!actor.organizationStaff
 }
 
 export async function featuresForActor(actor: Actor): Promise<WorkspaceFeatures> {
-    return isOrganizationStaff(actor) ? FULL_ACCESS : workspaceFeaturesOf(actor.workspaceId)
+    return isOrganizationStaff(actor) ? staffFeaturesOf(actor.workspaceId) : workspaceFeaturesOf(actor.workspaceId)
 }
 
 // What a turn takes of its sender's workspace: a closed model choice runs each coworker on its own
 // model, and a hidden make-up has the coworker keep it to itself.
-export async function turnRulesFor(actor: Actor): Promise<{ modelChoice: boolean; privateSetup: boolean }> {
-    const features = await featuresForActor(actor)
+// A caller that already holds the workspace row skips the read when no organization runs it.
+export async function turnRulesFor(actor: Actor, workspace?: { organization_id: string | null }): Promise<{ modelChoice: boolean; privateSetup: boolean }> {
+    const features = workspace && !workspace.organization_id ? FULL_ACCESS : await featuresForActor(actor)
     return { modelChoice: features.modelPicker, privateSetup: features.coworkerConfig === 'hidden' }
 }
 
@@ -79,7 +86,8 @@ export function requireCoworkerConfigContext(level: 'view' | 'edit'): Promise<Wo
 
 export async function assertContextNeeds(ctx: Pick<WorkspaceContext, 'workspace' | 'organizationStaff'>, needs: FeatureNeed[]): Promise<void> {
     if (ctx.organizationStaff || !needs.length) return
-    const features = await workspaceFeaturesOf(ctx.workspace.id)
+    // A workspace no organization runs has everything, and the session already read that.
+    const features = ctx.workspace.organization_id ? await workspaceFeaturesOf(ctx.workspace.id) : FULL_ACCESS
     if (!needs.every(need => meetsNeed(features, need))) throw new FeatureUnavailableError()
 }
 

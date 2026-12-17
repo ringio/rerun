@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "xAI hesabınızla giriş yapın"
+            },
+            "antigravity": {
+                "title": "Google AI Pro veya Ultra",
+                "hint": "Google hesabınızla giriş yapın"
             }
         },
         "summary": "{kind} · {count, plural, one {# model} other {# model}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "Oturum",
             "fiveHour": "5 saatlik",
+            "groupFiveHour": "{label} 5 saatlik",
             "weekly": "Haftalık",
             "monthly": "Aylık",
             "modelWeekly": "{label} haftalık",
@@ -76,7 +81,8 @@
             "opencodeRetired": "OpenCode artık sunmuyor",
             "codexOutdated": "Bu Box'taki Codex CLI eski",
             "notInChatgptPlan": "ChatGPT planınızda yok",
-            "notInGrokPlan": "Grok planınıza dahil değil"
+            "notInGrokPlan": "Grok planınıza dahil değil",
+            "notInGooglePlan": "Google AI planınıza dahil değil"
         },
         "pricePerMillion": "{input} giriş · {output} çıkış /M",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "İstekleri kendi OpenRouter uyumlu yönlendiricinize gönderin",
         "inputLabel": "OpenRouter temel URL'si"
     },
+    "openaiBaseUrl": {
+        "label": "Bölgesel uç nokta",
+        "helper": "Veri yerleşimi olan bir proje için, örneğin Avrupa'da eu.api.openai.com",
+        "inputLabel": "OpenAI temel URL'si"
+    },
     "planLimits": {
         "title": "Plan kullanımı",
         "empty": "Kullanım, bu plandaki bir sonraki çalıştırmadan sonra burada görünür.",
         "updatedJustNow": "Az önce güncellendi",
         "updatedAgo": "{age} önce güncellendi",
         "used": "{percent} kullanıldı",
-        "usedWithReset": "{percent} kullanıldı, {reset}"
+        "usedWithReset": "{percent} kullanıldı, {reset}",
+        "resetsToday": "{time} itibarıyla sıfırlanır",
+        "resetsOn": "{day} {time} itibarıyla sıfırlanır"
     },
     "meter": {
         "planLimit": "{name} limiti kullanımı",
         "monthlyCredits": "Kullanılan aylık krediler"
-    },
-    "providerPicker": {
-        "added": "Eklendi"
     },
     "status": {
         "paused": "Duraklatıldı",
@@ -176,7 +186,9 @@
         "codeExpired": "Kodun süresi doldu, yeniden başlayın",
         "deleteFailed": "Bağlantı silinemedi",
         "defaultFailed": "Varsayılan model değiştirilemedi",
-        "backupsFailed": "Yedek modeller kaydedilemedi"
+        "backupsFailed": "Yedek modeller kaydedilemedi",
+        "routesFailed": "Rotalar kaydedilemedi",
+        "smartRoutingForAllFailed": "Coworker’lar akıllı yönlendirmeye geçirilemedi"
     },
     "addProvider": {
         "addKey": "Anahtar ekle"
@@ -217,11 +229,14 @@
         "lockDefault": "Bu varsayılan model. Önce başka bir varsayılan seçin.",
         "lockLast": "Coworker'ların bu kaynaktan en az bir modele ihtiyacı var.",
         "lockCustom": "Özel model. Aşağıdan kaldırın.",
-        "available": "Coworker'larınız kullanabilir",
-        "count": "{on}/{total}",
         "availableEmpty": "Coworker'lar kullansın diye bir modeli buraya sürükleyin.",
         "hidden": "Kapalı",
-        "hiddenEmpty": "Coworker'lar kullanmasın diye bir modeli buraya sürükleyin."
+        "hiddenEmpty": "Coworker'lar kullanmasın diye bir modeli buraya sürükleyin.",
+        "picker": {
+            "title": "Model seçicide",
+            "hint": "Coworker'lar bunları bu sırayla görür."
+        },
+        "hiddenHint": "Coworker'lar bunları seçemez."
     },
     "opencode": {
         "goTitle": "OpenCode Go'ya dahil",
@@ -257,16 +272,9 @@
         "adminOnly": "Sağlayıcıları yalnızca bir yönetici değiştirebilir",
         "groups": {
             "default": "Varsayılan model",
+            "routes": "Rotalar",
             "backups": "Yedekler",
-            "included": "Dahil",
-            "plans": "Abonelikleriniz",
-            "keys": "API anahtarlarınız",
-            "noPlan": "Abonelikleriniz ve API anahtarlarınız"
-        },
-        "pitch": {
-            "plans": "Zaten {tools} kullanıyor musunuz? coworker'larınız planınızla çalışabilir.",
-            "keysWithCustom": "Sağlayıcınıza token başına doğrudan ödeyin ya da kendi modelinizi çalıştırın.",
-            "keys": "Sağlayıcınıza token başına doğrudan ödeyin."
+            "lastResort": "Son çare"
         },
         "default": {
             "via": "{source} üzerinden. Kendi modeli olmayan coworker'lar bununla çalışır.",
@@ -282,8 +290,99 @@
             "noOtherModel": "Hazır başka model yok. Önce bir plan veya API anahtarı ekleyin.",
             "change": "Değiştir"
         },
+        "routes": {
+            "auto": "Akıllı yönlendirme",
+            "otherwise": "Diğer her şey",
+            "followsDefault": "Varsayılan model ({model})",
+            "add": "Rota ekle",
+            "full": "En fazla {max} rota",
+            "notReady": "{source} hazır değil: bu rota varsayılan modelle çalışır",
+            "remove": "Rotayı sil",
+            "done": "Bitti",
+            "removeExample": "“{example}” örneğini kaldır",
+            "pickTemplate": "Ne tür bir görev?",
+            "custom": {
+                "name": "Özel rota",
+                "description": "Kendi görev türünüzü tanımlayın"
+            },
+            "templates": {
+                "quick": {
+                    "name": "Hızlı sorular",
+                    "description": "kısa bir bilgi sorusu, bir tanım veya hızlı bir arama istiyorsa",
+                    "example1": "Tokyo'da saat kaç?",
+                    "example2": "EBITDA ne demek?"
+                },
+                "rewrite": {
+                    "name": "Yeniden yazma ve çeviri",
+                    "description": "içerdiği bir metni yeniden yazmayı, kısaltmayı, düzeltmeyi, çevirmeyi veya biçimlendirmeyi istiyorsa",
+                    "example1": "Bu e-postayı kısalt",
+                    "example2": "Bunu İspanyolcaya çevir"
+                },
+                "summaries": {
+                    "name": "Özetler",
+                    "description": "bir e-postayı, belgeyi, web sayfasını veya yazışmayı özetlemeyi istiyorsa",
+                    "example1": "Bu yazışmayı özetle",
+                    "example2": "Bu PDF ne diyor?"
+                },
+                "digests": {
+                    "name": "Düzenli özetler",
+                    "description": "zamanlanmış bir görevin yaptığı gibi düzenli bir özet veya durum güncellemesi istiyorsa",
+                    "example1": "Yeni potansiyel müşterilerin günlük özeti",
+                    "example2": "Açık taleplerin haftalık durumu"
+                },
+                "inbox": {
+                    "name": "Gelen kutusu düzeni",
+                    "description": "gelen e-postaları veya mesajları kimseye yazmadan sıralamayı, etiketlemeyi veya arşivlemeyi istiyorsa",
+                    "example1": "Okunmamış e-postalarımı sırala",
+                    "example2": "Bültenleri arşivle"
+                },
+                "code": {
+                    "name": "Kod",
+                    "description": "kod veya betik yazmayı, incelemeyi ya da hatalarını ayıklamayı istiyorsa",
+                    "example1": "Bu depodaki başarısız testi düzelt",
+                    "example2": "Bu dosyaları yeniden adlandıran bir betik yaz"
+                },
+                "planning": {
+                    "name": "Planlama ve strateji",
+                    "description": "seçenekleri tartan bir plan, strateji veya karar istiyorsa",
+                    "example1": "Yeni teklifimizin lansmanını planla",
+                    "example2": "Fiyatlarımızı artırmalı mıyız?"
+                },
+                "analysis": {
+                    "name": "Derin analiz",
+                    "description": "verileri, sayıları veya belgeleri birkaç adımda analiz edip sonuç çıkarmayı istiyorsa",
+                    "example1": "Satışlar geçen ay neden düştü?",
+                    "example2": "Bu üç sözleşmeyi karşılaştır"
+                },
+                "clients": {
+                    "name": "Müşteri mesajları",
+                    "description": "bir müşterinin veya potansiyel müşterinin okuyacağı bir metin yazmayı istiyorsa",
+                    "example1": "Bu müşterinin şikayetine yanıt ver",
+                    "example2": "Bu potansiyel müşteri için bir teklif yaz"
+                }
+            },
+            "whenPlaceholder": "kısa bir soru, bir arama veya bir özet istiyorsa",
+            "thenRun": "Çalışacağı model",
+            "exampleAdd": "Örnek",
+            "examplesFull": "En fazla {max} örnek",
+            "name": "Rota adı",
+            "when": "İlk mesaj…",
+            "toggle": "Otomatik yönlendirme",
+            "autoLead": "Her sohbeti doğru modele gönderir",
+            "forAll": "Tüm coworker’lar için kullan",
+            "forAllNoRoute": "Önce bir rota ekleyin",
+            "forAllTitle": "Tüm coworker’lar için akıllı yönlendirme?",
+            "forAllDescription": "Her biri kendi modelini yedek olarak tutar.",
+            "forAllConfirm": "Hepsi için kullan",
+            "forAllDone": "{count, plural, one {# coworker} other {# coworker}} artık akıllı yönlendirmede",
+            "forAllAlready": "Tüm coworker’lar zaten akıllı yönlendirmede",
+            "forAllFailed": "{count, plural, one {# coworker} other {# coworker}} akıllı yönlendirmeye geçemedi: {names}",
+            "groupLight": "Daha hafif · {model}",
+            "groupStrong": "Daha güçlü · {model}"
+        },
         "backups": {
             "add": "Yedek ekle",
+            "addHint": "Bir plan tükendiğinde devreye girer",
             "rank": "{rank, selectordinal, other {#.}} · {source} üzerinden",
             "rankNotReady": "{rank, selectordinal, other {#.}} · {source} hazır değil, atlandı",
             "moveUp": "Yukarı taşı: {model}",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "Abonelik ekle",
-        "addApiKey": "API anahtarı ekle"
+        "addApiKey": "API anahtarı ekle",
+        "sections": {
+            "models": {
+                "label": "Yönlendirme",
+                "description": "Hangi model çalışır, ne devralır"
+            },
+            "plans": {
+                "label": "Abonelikler",
+                "description": "Zaten ödediğiniz bir planla çalışın"
+            },
+            "keys": {
+                "label": "API anahtarları",
+                "description": "Sağlayıcınıza doğrudan, token başına ödeyin"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "ChatGPT'de kodla girişe izin verin",
@@ -364,7 +477,6 @@
         "done": "Bitti",
         "helper": "Her coworker'ın model seçicisinde gösterilir."
     },
-    "letsGo": "Başlayalım",
     "custom": {
         "server": "Sunucu",
         "other": "Diğer",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "Token cinsinden, boyutunu sunucunun kendisi belirlemediği modeller için",
         "vision": "Modeller görselleri görür",
         "visionHelper": "Ekran görüntüleri ve bilgisayar için gerekli",
+        "responsesApi": "Responses API'yi kullan",
+        "responsesApiHelper": "Tüm modeller için. İhtiyaç duyanlar kendiliğinden geçer",
         "probe": {
             "unreachableCloud": "{host} adresine ulaşılamadı. Yanıt veren herkese açık bir adres olmalı.",
             "unreachableLocal": "{host} adresine ulaşılamadı. Sunucunun çalıştığını ve motordan erişilebilir olduğunu kontrol edin.",
             "unauthorized": "Sunucu bu anahtarı reddetti. Tamamen kopyalandığını kontrol edin.",
-            "forbiddenNoKey": "Sunucu anahtarsız isteği reddetti ({status}). Bir tünelin arkasında Ollama, tünelde --http-host-header localhost:11434 ister; ya da sunucunun beklediği anahtarı yapıştırın.",
+            "unauthorizedHeaders": "Sunucu isteği reddetti ({status}). Anahtarın ve başlıkların tamamen kopyalandığını kontrol edin.",
+            "cloudflareAccess": "Cloudflare Access isteği reddetti. Hizmet belirtecini başlık olarak ekleyin: CF-Access-Client-Id ve CF-Access-Client-Secret.",
+            "forbiddenNoKey": "Sunucu anahtarsız isteği reddetti ({status}). Bir tünelin arkasında Ollama, tünelde --http-host-header localhost:11434 ister. Cloudflare Access'in arkasında, hizmet belirtecini başlık olarak ekleyin. Aksi halde sunucunun beklediği anahtarı yapıştırın.",
             "notListed": "Bu sunucu modellerini listelemiyor. Çalıştırılacak modelin kimliğini yazın.",
             "refused": "Sunucu {model} modelini reddetti: {detail}",
             "refusedPlain": "Sunucu {model} modelini reddetti.",
             "refusedUnnamedDetail": "Sunucu bu modeli reddetti: {detail}",
             "refusedUnnamed": "Sunucu bu modeli reddetti."
+        },
+        "headers": {
+            "add": "Başlık ekle",
+            "addOne": "Başlık ekle",
+            "title": "Başlıklar",
+            "helper": "Her istekle gönderilir, örneğin bir Cloudflare Access hizmet belirteci",
+            "name": "Başlık",
+            "value": "Değer",
+            "saved": "Kaydedildi, değiştirmek için yazın",
+            "saveFailed": "Başlık kaydedilemedi.",
+            "invalid": "Şu başlığı kontrol edin: {name}. Düz karakterlerden oluşan bir değeri olmalı; adı harf, rakam ve tireden oluşmalı, yalnızca bir kez kullanılmalı ve Authorization, Host ya da Content-Type olmamalı.",
+            "removeTitle": "{name} başlığı kaldırılsın mı?",
+            "removeDescription": "Sunucuya giden istekler artık bunu taşımaz. Buna ihtiyaç duyan bir sunucu istekleri reddeder.",
+            "remove": "Kaldır"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "Bu kodun süresi doldu.",
             "retry": "Tekrar deneyelim.",
             "grabCode": "Önce bir kod alın."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "Burada bekliyorum.",
+            "waiting": "Google'ın size verdiğini yapıştırın.",
+            "checking": "Kontrol ediliyor",
+            "expired": "Bu bağlantının süresi doldu.",
+            "connected": "Her şey hazır!"
+        },
+        "signInStep": "Google'da giriş yapın",
+        "opening": "Google yeni bir sekmede açılıyor",
+        "open": "Google ile giriş yap",
+        "openAgain": "Google'ı yeniden aç",
+        "newLink": "Yeni bağlantı al",
+        "pasteStep": "Kodu yapıştırın",
+        "checkingCode": "Kod kontrol ediliyor…",
+        "codeAccepted": "Kod kabul edildi",
+        "codePlaceholder": "Google'dan gelen kod",
+        "paste": "Yapıştır",
+        "pasteHint": "⌘V veya Ctrl+V ile alana yapıştırın.",
+        "freeTier": "Antigravity'nin ücretsiz kotasında. Google AI Pro ve Ultra, kişisel bir Google hesabıyla gelir."
+    },
+    "foundPlans": {
+        "onComputer": "Bu bilgisayarda oturum açılmış",
+        "connect": "Bağlan",
+        "later": "Şimdi değil",
+        "pair": {
+            "title": "{brand} içinde {plan} kullanılsın mı?",
+            "titleMany": "{brand} içinde yapay zeka aboneliklerin kullanılsın mı?",
+            "linked": "Yapay zeka aboneliğin {brand} ile bağlı"
         }
     }
 }

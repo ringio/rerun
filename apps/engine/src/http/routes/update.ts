@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { activeRunCount } from '../../runtime/run-control.js'
+import { holdingCommands, listLeftCommands } from '../../runtime/resources/background-commands.js'
 import { desktopViewerCount } from '../../desktop/session.js'
 import { takeoversInUse } from '../../desktop/takeover.js'
 import { buildCommit } from '../../runtime/build-info.js'
@@ -38,21 +39,23 @@ updateRoutes.post('/', async c => {
     const { force = false, artifact } = parsed.data
 
     const activeRuns = activeRunCount()
+    // Read now rather than from the last sample: a command left running a second ago holds too.
+    const backgroundCommands = holdingCommands(listLeftCommands()).length
     // A restart would cut the screen of whoever is signing in for an agent right now. A browser only
     // kept open for a run's next turn does not hold the update back.
-    if (!force && (activeRuns > 0 || desktopViewerCount() > 0 || takeoversInUse().length > 0)) return c.json({ started: false, reason: 'busy', activeRuns })
+    if (!force && (activeRuns > 0 || backgroundCommands > 0 || desktopViewerCount() > 0 || takeoversInUse().length > 0)) return c.json({ started: false, reason: 'busy', activeRuns, backgroundCommands })
     if (updating) return c.json({ started: false, reason: 'already-updating' })
     updating = true
 
     const logFd = openSync(resolve(dataDir(), 'update.log'), 'a')
-    const child = spawn(process.execPath, [process.argv[1]!, 'update', ...(artifact ? artifactArgs(artifact) : [])], {
+    const child = spawn(process.execPath, [process.argv[1]!, 'update', ...(force ? ['--force'] : []), ...(artifact ? artifactArgs(artifact) : [])], {
         detached: true,
         stdio: ['ignore', logFd, logFd],
         env: { ...process.env, CI: 'true' },
     })
     child.on('error', err => {
         updating = false
-        logger.error({ err: String(err) }, 'failed to spawn engine self-update')
+        logger.error({ err }, 'failed to spawn engine self-update')
     })
     // An updater that gave up (checksum, disk, build) must not leave the box answering `already-updating` until its next restart.
     child.on('exit', code => {

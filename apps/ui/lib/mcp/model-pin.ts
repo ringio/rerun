@@ -8,21 +8,26 @@ export type ModelPin = { connectionId: string | null; provider: Provider | null;
 
 const FOLLOW: ModelPin = { connectionId: null, provider: null, model: null }
 
+// On the Rerun connection of an organization's workspace, only the models the organization lets it
+// pick: the hub refuses every call of the others.
 export function connectionModels(connection: BoxConnection): string[] {
-    return [...connection.models, ...connection.extraModels]
+    const models = [...connection.models, ...connection.extraModels]
+    if (!connection.organizationCatalog) return models
+    const offered = new Set(connection.organizationCatalog.map(entry => entry.id))
+    return models.filter(id => offered.has(id))
 }
 
 // The id as the connection spells it: a box written by an older build still lists a renamed model
 // under its former id, and that spelling is the one its runs resolve.
-function servedModel(connection: BoxConnection, model: string): string | undefined {
-    return connectionModels(connection).find(id => id === model || canonicalModelId(id) === canonicalModelId(model))
+export function servedModel(connection: BoxConnection, model: string): string | undefined {
+    return connectionModels(connection).find(id => id === model || canonicalModelId(id, connection.provider) === canonicalModelId(model, connection.provider))
 }
 
 function describeConnection(connection: BoxConnection): string {
     return `${connection.id} ("${connection.name}", ${connection.provider}${connection.connected ? '' : ', not signed in'})`
 }
 
-function describeConnections(connections: BoxConnection[]): string {
+export function describeConnections(connections: BoxConnection[]): string {
     return connections.length > 0 ? connections.map(describeConnection).join(', ') : 'none'
 }
 

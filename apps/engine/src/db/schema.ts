@@ -18,6 +18,12 @@ export const sessions = sqliteTable('sessions', {
     originSessionId: text('origin_session_id'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
+    // The route Smart routing holds for this conversation (`RouteChoice` + `routedAt`), until the next
+    // boundary. Null when it never routed.
+    routeJson: text('route_json'),
+    // The last message the curator read (`curator-batch.ts`).
+    curatedThroughId: text('curated_through_id'),
+    curatedThroughAt: text('curated_through_at'),
 })
 
 export const messages = sqliteTable('messages', {
@@ -51,6 +57,7 @@ export const runs = sqliteTable('runs', {
     cachedInputTokens: integer('cached_input_tokens'),
     reasoningTokens: integer('reasoning_tokens'),
     totalTokens: integer('total_tokens'),
+    cacheWriteTokens: integer('cache_write_tokens'),
     // Who started the run (see `RunStarterKind`); null on the runs from before system.db v9.
     starterKind: text('starter_kind'),
     starterId: text('starter_id'),
@@ -60,6 +67,8 @@ export const runs = sqliteTable('runs', {
     // A run of a script routine: see `schedules/script-run.ts`.
     exitCode: integer('exit_code'),
     scriptOutput: text('script_output'),
+    // The route it ran on (`RouteChoice`), when its coworker was on Smart routing.
+    routeJson: text('route_json'),
 })
 
 export const runSteps = sqliteTable('run_steps', {
@@ -77,6 +86,11 @@ export const runSteps = sqliteTable('run_steps', {
     reasoningTokens: integer('reasoning_tokens'),
     totalTokens: integer('total_tokens'),
     cacheWriteTokens: integer('cache_write_tokens'),
+    // The part of `cacheWriteTokens` written for five minutes and for an hour, when the provider says.
+    cacheWrite5mTokens: integer('cache_write_5m_tokens'),
+    cacheWrite1hTokens: integer('cache_write_1h_tokens'),
+    // See `prefixBreakOf` (runtime/run/cache-telemetry.ts).
+    prefixBreak: text('prefix_break'),
     costMicros: integer('cost_micros'),
     toolCallCount: integer('tool_call_count').notNull().default(0),
     textLength: integer('text_length').notNull().default(0),

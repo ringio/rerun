@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "Inicia sesión con tu cuenta de xAI"
+            },
+            "antigravity": {
+                "title": "Google AI Pro o Ultra",
+                "hint": "Inicia sesión con tu cuenta de Google"
             }
         },
         "summary": "{kind} · {count, plural, one {# modelo} other {# modelos}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "Sesión",
             "fiveHour": "5 horas",
+            "groupFiveHour": "{label} 5 horas",
             "weekly": "Semanal",
             "monthly": "Mensual",
             "modelWeekly": "{label} semanal",
@@ -76,7 +81,8 @@
             "opencodeRetired": "OpenCode ya no lo ofrece",
             "codexOutdated": "Codex CLI desactualizado en esta box",
             "notInChatgptPlan": "No está en tu plan de ChatGPT",
-            "notInGrokPlan": "No incluido en tu plan de Grok"
+            "notInGrokPlan": "No incluido en tu plan de Grok",
+            "notInGooglePlan": "No está en tu plan de Google AI"
         },
         "pricePerMillion": "{input} entrada · {output} salida /M",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "Envía las solicitudes a tu propio router compatible con OpenRouter",
         "inputLabel": "URL base de OpenRouter"
     },
+    "openaiBaseUrl": {
+        "label": "Endpoint regional",
+        "helper": "Para un proyecto con residencia de datos, como eu.api.openai.com para Europa",
+        "inputLabel": "URL base de OpenAI"
+    },
     "planLimits": {
         "title": "Uso del plan",
         "empty": "El uso aparece aquí después de la próxima ejecución con este plan.",
         "updatedJustNow": "Actualizado ahora mismo",
         "updatedAgo": "Actualizado hace {age}",
         "used": "{percent} usado",
-        "usedWithReset": "{percent} usado, {reset}"
+        "usedWithReset": "{percent} usado, {reset}",
+        "resetsToday": "se reinicia a las {time}",
+        "resetsOn": "se reinicia el {day} a las {time}"
     },
     "meter": {
         "planLimit": "Límite {name} usado",
         "monthlyCredits": "Créditos mensuales usados"
-    },
-    "providerPicker": {
-        "added": "Añadido"
     },
     "status": {
         "paused": "En pausa",
@@ -176,7 +186,9 @@
         "codeExpired": "El código caducó, empieza de nuevo",
         "deleteFailed": "No se pudo eliminar la conexión",
         "defaultFailed": "No se pudo cambiar el modelo predeterminado",
-        "backupsFailed": "No se pudieron guardar los modelos de respaldo"
+        "backupsFailed": "No se pudieron guardar los modelos de respaldo",
+        "routesFailed": "No se pudieron guardar las rutas",
+        "smartRoutingForAllFailed": "No se pudo pasar los coworkers al enrutamiento inteligente"
     },
     "addProvider": {
         "addKey": "Añadir clave"
@@ -217,11 +229,14 @@
         "lockDefault": "Es el modelo predeterminado. Elige otro predeterminado primero.",
         "lockLast": "Los coworkers necesitan al menos un modelo de esta fuente.",
         "lockCustom": "Modelo personalizado. Quítalo más abajo.",
-        "available": "Tus coworkers pueden usar",
-        "count": "{on} de {total}",
         "availableEmpty": "Arrastra un modelo aquí para que los coworkers puedan usarlo.",
         "hidden": "Desactivados",
-        "hiddenEmpty": "Arrastra un modelo aquí para que los coworkers no lo usen."
+        "hiddenEmpty": "Arrastra un modelo aquí para que los coworkers no lo usen.",
+        "picker": {
+            "title": "En el selector de modelos",
+            "hint": "Los coworkers los ven en este orden."
+        },
+        "hiddenHint": "Los coworkers no pueden elegirlos."
     },
     "opencode": {
         "goTitle": "Incluido en OpenCode Go",
@@ -257,16 +272,9 @@
         "adminOnly": "Solo un admin puede cambiar los proveedores de IA",
         "groups": {
             "default": "Modelo predeterminado",
+            "routes": "Rutas",
             "backups": "Respaldos",
-            "included": "Incluido",
-            "plans": "Tus suscripciones",
-            "keys": "Tus claves API",
-            "noPlan": "Tus suscripciones y claves API"
-        },
-        "pitch": {
-            "plans": "¿Ya usas {tools}? Tus coworkers pueden funcionar con tu plan.",
-            "keysWithCustom": "Paga directamente a tu proveedor, por token, o usa tu propio modelo.",
-            "keys": "Paga directamente a tu proveedor, por token."
+            "lastResort": "Último recurso"
         },
         "default": {
             "via": "Mediante {source}. Los coworkers sin modelo propio lo usan.",
@@ -282,8 +290,99 @@
             "noOtherModel": "Ningún otro modelo está listo. Añade primero un plan o una clave API.",
             "change": "Cambiar"
         },
+        "routes": {
+            "auto": "Enrutamiento inteligente",
+            "otherwise": "Todo lo demás",
+            "followsDefault": "Modelo predeterminado ({model})",
+            "add": "Añadir ruta",
+            "full": "Hasta {max} rutas",
+            "notReady": "{source} no está listo: esta ruta usa el modelo predeterminado",
+            "remove": "Eliminar ruta",
+            "done": "Listo",
+            "removeExample": "Quitar «{example}»",
+            "pickTemplate": "¿Qué tipo de tarea?",
+            "custom": {
+                "name": "Ruta personalizada",
+                "description": "Describe tu propio tipo de tarea"
+            },
+            "templates": {
+                "quick": {
+                    "name": "Preguntas rápidas",
+                    "description": "hace una pregunta breve sobre un hecho, pide una definición o una búsqueda rápida",
+                    "example1": "¿Qué hora es en Tokio?",
+                    "example2": "¿Qué significa EBITDA?"
+                },
+                "rewrite": {
+                    "name": "Reescribir y traducir",
+                    "description": "pide reescribir, acortar, corregir, traducir o dar formato a un texto que incluye",
+                    "example1": "Acorta este correo",
+                    "example2": "Traduce esto al inglés"
+                },
+                "summaries": {
+                    "name": "Resúmenes",
+                    "description": "pide resumir un correo, un documento, una página web o un hilo",
+                    "example1": "Resume este hilo",
+                    "example2": "¿Qué dice este PDF?"
+                },
+                "digests": {
+                    "name": "Resúmenes de rutina",
+                    "description": "pide un resumen periódico o un informe de estado, como hace una rutina",
+                    "example1": "Resumen diario de los nuevos leads",
+                    "example2": "Estado semanal de los tickets abiertos"
+                },
+                "inbox": {
+                    "name": "Orden de la bandeja de entrada",
+                    "description": "pide ordenar, etiquetar o archivar correos o mensajes recibidos, sin escribir a nadie",
+                    "example1": "Ordena mis correos no leídos",
+                    "example2": "Archiva los boletines"
+                },
+                "code": {
+                    "name": "Código",
+                    "description": "pide escribir, revisar o depurar código o un script",
+                    "example1": "Arregla el test que falla en este repositorio",
+                    "example2": "Escribe un script que renombre estos archivos"
+                },
+                "planning": {
+                    "name": "Planificación y estrategia",
+                    "description": "pide un plan, una estrategia o una decisión que sopese opciones",
+                    "example1": "Planifica el lanzamiento de nuestra nueva oferta",
+                    "example2": "¿Deberíamos subir nuestros precios?"
+                },
+                "analysis": {
+                    "name": "Análisis a fondo",
+                    "description": "pide analizar datos, cifras o documentos en varios pasos y sacar conclusiones",
+                    "example1": "¿Por qué bajaron las ventas el mes pasado?",
+                    "example2": "Compara estos tres contratos"
+                },
+                "clients": {
+                    "name": "Mensajes a clientes",
+                    "description": "pide escribir algo que leerá un cliente o un prospecto",
+                    "example1": "Responde a la queja de este cliente",
+                    "example2": "Escribe una propuesta para este prospecto"
+                }
+            },
+            "whenPlaceholder": "hace una pregunta breve, pide una búsqueda o un resumen",
+            "thenRun": "Ejecutar con",
+            "exampleAdd": "Ejemplo",
+            "examplesFull": "Hasta {max} ejemplos",
+            "name": "Nombre de la ruta",
+            "when": "Cuando el primer mensaje…",
+            "toggle": "Enrutamiento automático",
+            "autoLead": "Envía cada conversación al modelo adecuado",
+            "forAll": "Usar para todos los coworkers",
+            "forAllNoRoute": "Añade primero una ruta",
+            "forAllTitle": "¿Enrutamiento inteligente para todos los coworkers?",
+            "forAllDescription": "Cada uno conserva su modelo como respaldo.",
+            "forAllConfirm": "Usar para todos",
+            "forAllDone": "{count, plural, one {# coworker ya usa} other {# coworkers ya usan}} el enrutamiento inteligente",
+            "forAllAlready": "Todos los coworkers ya usan el enrutamiento inteligente",
+            "forAllFailed": "{count, plural, one {# coworker no pasó} other {# coworkers no pasaron}} al enrutamiento inteligente: {names}",
+            "groupLight": "Más ligero · {model}",
+            "groupStrong": "Más potente · {model}"
+        },
         "backups": {
             "add": "Añadir respaldo",
+            "addHint": "Toma el relevo cuando un plan se agota",
             "rank": "{rank, selectordinal, other {#.º}} · mediante {source}",
             "rankNotReady": "{rank, selectordinal, other {#.º}} · {source} no está listo, se omite",
             "moveUp": "Subir {model}",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "Añadir suscripción",
-        "addApiKey": "Añadir clave API"
+        "addApiKey": "Añadir clave API",
+        "sections": {
+            "models": {
+                "label": "Enrutamiento",
+                "description": "Qué modelo se ejecuta y quién toma el relevo"
+            },
+            "plans": {
+                "label": "Suscripciones",
+                "description": "Usa un plan que ya pagas"
+            },
+            "keys": {
+                "label": "Claves API",
+                "description": "Paga directamente a tu proveedor, por token"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "Permite el inicio de sesión con código en ChatGPT",
@@ -364,7 +477,6 @@
         "done": "Listo",
         "helper": "Se muestra en el selector de modelo de cada coworker."
     },
-    "letsGo": "Vamos",
     "custom": {
         "server": "Servidor",
         "other": "Otro",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "En tokens, para los modelos cuyo tamaño no indica el servidor",
         "vision": "Los modelos ven imágenes",
         "visionHelper": "Lo necesitan las capturas de pantalla y el ordenador",
+        "responsesApi": "Usar la API Responses",
+        "responsesApiHelper": "Para todos los modelos. Los que lo necesitan cambian solos",
         "probe": {
             "unreachableCloud": "No se pudo acceder a {host}. Tiene que ser una dirección pública que responda.",
             "unreachableLocal": "No se pudo acceder a {host}. Comprueba que el servidor está en marcha y que el engine puede acceder a él.",
             "unauthorized": "El servidor rechazó esta clave. Comprueba que se copió entera.",
-            "forbiddenNoKey": "El servidor rechazó la solicitud sin clave ({status}). Detrás de un túnel, Ollama necesita --http-host-header localhost:11434 en el túnel, o pega la clave que espera el servidor.",
+            "unauthorizedHeaders": "El servidor rechazó la solicitud ({status}). Comprueba que la clave y los encabezados se copiaron enteros.",
+            "cloudflareAccess": "Cloudflare Access rechazó la solicitud. Añade su token de servicio como encabezados: CF-Access-Client-Id y CF-Access-Client-Secret.",
+            "forbiddenNoKey": "El servidor rechazó la solicitud sin clave ({status}). Detrás de un túnel, Ollama necesita --http-host-header localhost:11434 en el túnel. Detrás de Cloudflare Access, añade su token de servicio como encabezados. Si no, pega la clave que espera el servidor.",
             "notListed": "Este servidor no lista sus modelos. Escribe el id del que quieres usar.",
             "refused": "El servidor rechazó {model}: {detail}",
             "refusedPlain": "El servidor rechazó {model}.",
             "refusedUnnamedDetail": "El servidor rechazó este modelo: {detail}",
             "refusedUnnamed": "El servidor rechazó este modelo."
+        },
+        "headers": {
+            "add": "Añadir encabezados",
+            "addOne": "Añadir un encabezado",
+            "title": "Encabezados",
+            "helper": "Se envían con cada solicitud, como un token de servicio de Cloudflare Access",
+            "name": "Encabezado",
+            "value": "Valor",
+            "saved": "Guardado, escribe para reemplazarlo",
+            "saveFailed": "No se pudo guardar el encabezado.",
+            "invalid": "Revisa el encabezado {name}: necesita un valor de caracteres simples, y un nombre de letras, dígitos y guiones, usado una sola vez y distinto de Authorization, Host o Content-Type.",
+            "removeTitle": "¿Quitar el encabezado {name}?",
+            "removeDescription": "Las solicitudes al servidor dejarán de enviarlo. Un servidor que lo necesite las rechazará.",
+            "remove": "Quitar"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "Ese código caducó.",
             "retry": "Probemos otra vez.",
             "grabCode": "Primero obtén un código."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "Te espero aquí.",
+            "waiting": "Pega lo que te dio Google.",
+            "checking": "Comprobando",
+            "expired": "Ese enlace caducó.",
+            "connected": "¡Todo listo!"
+        },
+        "signInStep": "Inicia sesión en Google",
+        "opening": "Google se abre en una pestaña nueva",
+        "open": "Iniciar sesión con Google",
+        "openAgain": "Abrir Google de nuevo",
+        "newLink": "Obtener un enlace nuevo",
+        "pasteStep": "Pega el código",
+        "checkingCode": "Comprobando el código…",
+        "codeAccepted": "Código aceptado",
+        "codePlaceholder": "Código de Google",
+        "paste": "Pegar",
+        "pasteHint": "Pégalo en el campo con ⌘V o Ctrl+V.",
+        "freeTier": "Con la cuota gratuita de Antigravity. Google AI Pro y Ultra se usan con una cuenta de Google personal."
+    },
+    "foundPlans": {
+        "onComputer": "Con sesión iniciada en este ordenador",
+        "connect": "Conectar",
+        "later": "Ahora no",
+        "pair": {
+            "title": "¿Usar {plan} en {brand}?",
+            "titleMany": "¿Usar tus planes de IA en {brand}?",
+            "linked": "Tu plan de IA conectado a {brand}"
         }
     }
 }

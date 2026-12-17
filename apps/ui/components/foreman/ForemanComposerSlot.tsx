@@ -1,7 +1,7 @@
 'use client'
 
 import { AnimatePresence, motion } from 'motion/react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 
 import { mentionMenuBox, useMentionAutocomplete, type MentionMenuBox } from '@/components/chat/MentionAutocomplete'
 import { useMentionComputers } from '@/components/computers/useMentionComputers'
@@ -17,14 +17,13 @@ import { useTranslations } from 'next-intl'
 import { useForemanStore } from '@/stores/foreman.store'
 
 /**
- * Le pied de la colonne. Une question du Foreman attend dans la conversation, comme l'`ask_user`
- * d'un agent dans son panneau : le composer s'efface tant qu'elle est là et revient quand elle est
- * répondue. Il n'y a alors rien d'autre à faire que d'y répondre, et chaque widget porte sa propre
- * sortie pour que ça reste vrai.
+ * The column's foot. A Foreman question waits in the conversation, like an agent's `ask_user` in
+ * its panel: the composer disappears while it is there and returns once it is answered. There is
+ * then nothing else to do but answer it, and each widget carries its own exit so that stays true.
  */
 
-// Le repli de hauteur de l'agent sheet, au chiffre près : les deux pieds de panneau doivent se lire
-// pareil. `popLayout` est ce qui empêche le composer sortant et la carte entrante de se pousser.
+// The agent sheet's height fold, to the exact figure: the two panel feet must read the same.
+// `popLayout` is what keeps the outgoing composer and the incoming card from pushing each other.
 
 const SLOT_MOTION = {
     initial: { height: 0, opacity: 0 },
@@ -34,7 +33,7 @@ const SLOT_MOTION = {
 }
 
 type ForemanComposerSlotProps = Omit<ForemanComposerProps, keyof ForemanComposerMentionProps> & {
-    /** Une question attend dans la conversation : le pied ne porte plus rien. */
+    /** A question waits in the conversation: the foot carries nothing anymore. */
     aside: boolean
     /** The conversation a side question reads. */
     sessionId: string
@@ -51,14 +50,15 @@ type ForemanComposerSlotProps = Omit<ForemanComposerProps, keyof ForemanComposer
 
 const NO_SKILLS: ReturnType<typeof useAgentSkillSummaries> = []
 
-export function ForemanComposerSlot({ aside, sessionId, framed = false, above, onComposerKeyDown, fieldRef, ref, ...composer }: ForemanComposerSlotProps) {
+function ComposerSlot({ aside, sessionId, framed = false, above, onComposerKeyDown, fieldRef, ref, ...composer }: ForemanComposerSlotProps) {
     const bare = aside
 
     const { composerRef } = composer
     const mentionAgents = useForemanMentionAgents()
     // Its skills, as a coworker's `/` offers them: on an engine that keeps none of its own, the list is empty.
     const hasCard = useForemanStore(state => state.hasCard)
-    const skills = useAgentSkillSummaries(FOREMAN_AGENT_ID)
+    // Read once the card is known: an engine that keeps none of its own has nothing to list.
+    const skills = useAgentSkillSummaries(hasCard ? FOREMAN_AGENT_ID : null)
     const mentionSkills = hasCard ? skills : NO_SKILLS
     // Picking a mention writes `el.value` directly, which fires no React change event.
     const syncComposer = useCallback((text: string) => composerRef.current?.sync(text), [composerRef])
@@ -93,12 +93,12 @@ export function ForemanComposerSlot({ aside, sessionId, framed = false, above, o
     }, [mentionMenuOpen, inputRef])
 
     return (
-        // Docké ou flottant, le panneau est une carte à part entière : à partir de `md` le composer
-        // y garde sous lui la même marge que sur les côtés.
-        // Sous `md` le pied touche le bas de l'écran : il s'assoit sur la barre d'accueil. La
-        // bannière cookies, quand elle est là, publie déjà un inset qui inclut la zone sûre, et le
-        // panneau le porte, les deux ne s'additionnent donc pas.
-        // Vide, il reste monté : c'est lui que la sheet mobile mesure, et il lui garde la zone sûre.
+        // Docked or floating, the panel is a full card: from `md` the composer keeps the same
+        // margin below it as on the sides.
+        // Under `md` the foot touches the bottom of the screen: it sits on the home bar. The cookie
+        // banner, when there, already publishes an inset that includes the safe area, and the panel
+        // carries it, so the two do not add up.
+        // Empty, it stays mounted: the mobile sheet measures it, and it keeps the safe area for it.
         <div
             ref={ref}
             className={cn(
@@ -123,3 +123,7 @@ export function ForemanComposerSlot({ aside, sessionId, framed = false, above, o
         </div>
     )
 }
+
+// The column renders again with every word the Chief of Staff streams: the composer, its mentions and
+// its menus only when one of their own props moves.
+export const ForemanComposerSlot = memo(ComposerSlot)

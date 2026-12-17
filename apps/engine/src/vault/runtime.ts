@@ -19,9 +19,17 @@ export function attachedVaultItems(agent: VaultHolder): LoadedVaultItem[] {
 
 // The variables of every attached item, for the coworker's shell. They win over the coworker's own
 // `.env`: the Vault is where the workspace keeps the value it means today. Two attached items never
-// set the same one, the attachment refuses it. A server of the coworker's own never reads them.
+// set the same one, the attachment refuses it. A server of the coworker's own never reads them, and
+// the secret of an OAuth app a person registered for an item is the hub's alone, never the shell's.
 export function vaultEnvFor(agent: VaultHolder): Record<string, string> {
-    return Object.assign({}, ...attachedVaultItems(agent).map(item => item.env)) as Record<string, string>
+    return Object.assign({}, ...attachedVaultItems(agent).map(shellEnvOf)) as Record<string, string>
+}
+
+function shellEnvOf(item: LoadedVaultItem): Record<string, string> {
+    const secretVar = item.config.oauth?.client?.secretVar
+    if (!secretVar) return item.env
+    const { [secretVar]: _secret, ...env } = item.env
+    return env
 }
 
 // The servers a run dials: those of the attached items, then the coworker's own. One of its own
@@ -70,7 +78,7 @@ export async function recordMissingScopes(vaultOwnerId: string, serverName: stri
         })
         return held && asked
     } catch (err) {
-        logger.warn({ server: serverName, err: String(err) }, 'vault item could not record the scopes a call asked for')
+        logger.warn({ server: serverName, err }, 'vault item could not record the scopes a call asked for')
         return false
     }
 }

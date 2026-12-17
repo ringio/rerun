@@ -3,16 +3,20 @@
         "attach": "לצרף",
         "camera": "מצלמה",
         "coworkers": "עמיתים",
+        "people": "אנשי צוות",
+        "coworkersAndPeople": "עמיתים ואנשי צוות",
+        "cantSee": "ללא גישה: {box}",
         "discardRecording": "למחוק את ההקלטה",
         "files": "קבצים",
         "modelLabel": "מודל, {model}",
+        "modelUsageLabel": "מודל, {model}, {usage}",
+        "windowUsed": "{name}: נוצלו {percent}%",
         "photos": "תמונות",
         "recordVoice": "להקליט הודעה קולית",
         "removeAttachment": "להסיר את {name}",
         "retryRecording": "לנסות לשלוח שוב את ההקלטה",
         "send": "לשלוח",
         "sendRecording": "לשלוח את ההקלטה",
-        "sendTo": "לשלוח אל {name}",
         "skills": "מיומנויות",
         "stop": "לעצור",
         "tooLargeBody": "{files}: עד {megabytes} MB.",
@@ -46,9 +50,6 @@
                 "description": "שאלה מהירה, העמית שלך ממשיך לעבוד"
             }
         },
-        "people": "אנשי צוות",
-        "coworkersAndPeople": "עמיתים ואנשי צוות",
-        "cantSee": "ללא גישה: {box}",
         "defaultFor": "ברירת מחדל עבור {name}"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "ניקוי השגיאה",
         "connectChatGpt": "לחבר את ChatGPT",
         "connectClaude": "לחבר את Claude",
-        "creditsBody": "ניצלת את קרדיטי Rerun שלך לתקופה הזו. כבר משלם על Claude או ChatGPT? אפשר להריץ את העמיתים שלך על המינוי הזה, בלי עלות נוספת כאן.",
-        "creditsTitle": "קרדיטים של Rerun",
+        "creditsBody": "ניצלת את קרדיטי {brand} שלך לתקופה הזו. כבר משלם על Claude או ChatGPT? אפשר להריץ את העמיתים שלך על המינוי הזה, בלי עלות נוספת כאן.",
+        "creditsTitle": "קרדיטים של {brand}",
         "fallbackTitle": "משהו השתבש",
         "reconnect": "להתחבר מחדש",
         "switchModel": "להחליף מודל",
@@ -174,31 +176,28 @@
         "archiveConversation": "לארכב",
         "archiveFailed": "לא ניתן לארכב",
         "back": "חזרה",
-        "closeConversation": "לסגור את השיחה",
-        "conversationCount": "{count, plural, one {שיחה אחת} two {# שיחות} other {# שיחות}}",
-        "conversations": "שיחות",
         "coworkerDetails": "פרטי העמית",
         "deleteConversation": "למחוק",
         "deleteFailed": "לא ניתן למחוק",
         "deleteMessage": "ההודעות שלו יימחקו לתמיד. כדי לשמור אותן, אפשר להעביר אותו לארכיון במקום.",
         "deleteTitle": "למחוק את השרשור הזה?",
-        "earlier": "קודם",
         "general": "כללי",
+        "generalActions": "פעולות עבור כללי",
         "identityLabel": "{name}, {title}",
-        "newChat": "צ'אט חדש",
-        "newConversation": "שיחה חדשה",
         "newThread": "שרשור חדש",
         "rename": "שינוי שם",
         "renameConversation": "לשנות את שם השיחה",
         "renameFailed": "לא ניתן לשנות את השם",
+        "resetConfirm": "איפוס",
+        "resetFailed": "האיפוס נכשל",
+        "resetGeneral": "איפוס כללי",
+        "resetMessage": "מנקה את השיחה עבור כולם.",
+        "resetMessageOwn": "מנקה את השיחה שלך.",
+        "resetTitle": "לאפס את כללי?",
         "save": "לשמור",
-        "sections": {
-            "needs-you": "מחכה לך",
-            "new": "לא נקראו",
-            "running": "פועל"
-        },
-        "threadCount": "{count, plural, one {שרשור אחד} two {# שרשורים} other {# שרשורים}}",
-        "threads": "שרשורים"
+        "threadActions": "פעולות לשרשור",
+        "threads": "שרשורים",
+        "threadsWaiting": "שרשורים, {count} מחכים לך"
     },
     "markdown": {
         "code": "קוד",
@@ -208,16 +207,13 @@
         "image": "תמונה"
     },
     "messages": {
-        "askRerun": "{named, select, yes {לשאול את {name}} other {לשאול את ה-Chief of Staff שלך}}",
         "badResponse": "תשובה גרועה",
         "compacting": "מכווץ",
         "copy": "להעתיק",
         "goodResponse": "תשובה טובה",
-        "needsYourAnswer": "מחכה לתשובה שלך",
         "open": "לפתוח את {name}",
         "photo": "תמונה",
         "regenerate": "ליצור מחדש",
-        "replyBelow": "אפשר לענות למטה.",
         "runningTool": "מריץ את {tool}",
         "scrollToLatest": "לגלול להודעה האחרונה",
         "sentBy": "נשלח על ידי {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "התקבל וובהוק",
         "jobEnded": "העבודה הסתיימה ב-#{computer}",
         "viewReport": "להציג דוח",
-        "reportOf": "מה ש-#{computer} דיווח"
+        "reportOf": "מה ש-#{computer} דיווח",
+        "callFailed": "נכשל",
+        "callAnswered": "השיב",
+        "smartRouting": "ניתוב חכם",
+        "routeOtherwise": "כל דבר אחר",
+        "routeModelOn": "{model} דרך {connection}",
+        "routeWhy": "למה",
+        "routeWhyTitle": "למה {route}",
+        "routeBoundary": {
+            "first-message": "הניתוב החכם קרא את ההודעה הראשונה בשיחה הזו.",
+            "compaction": "הניתוב החכם קרא שוב את ההודעה אחרי שהשיחה הזו סוכמה.",
+            "idle": "הניתוב החכם קרא שוב את ההודעה אחרי הפסקה ארוכה מהזמן שהמטמון שומר שיחה."
+        },
+        "routeMatched": "ההודעה התאימה לנתיב:",
+        "routeMatchedSure": "ההודעה התאימה לנתיב, בוודאות של {percent}%:",
+        "routeUnsure": "אף נתיב לא התאים בבירור, ולכן השיחה הזו רצה על {model}, מודל הגיבוי.",
+        "routeUnavailable": "הניתוב החכם לא הגיב בזמן, ולכן השיחה הזו רצה על {model}, מודל הגיבוי.",
+        "routeStays": "השיחה הזו נשארת על {model} עד ההפסקה או הסיכום הבאים, כדי שהמטמון שלה ימשיך לעבוד."
     },
     "paidSources": {
         "count": "{count, plural, one {מקור אחד} two {# מקורות} other {# מקורות}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "לענות ל-{name}",
         "attachFailed": "לא ניתן היה לצרף את הקבצים",
+        "attachConnectionLost": "החיבור נותק בזמן שליחת הקבצים. נסו שוב עם חיבור יציב יותר.",
         "defaultModel": "ברירת מחדל · {model}",
+        "smartRouting": "ניתוב חכם",
         "loadFailed": "לא הצלחנו לטעון את השיחה הזו.",
         "loading": "טוען את השיחה",
         "openBrowser": "לפתוח דפדפן",
         "retry": "לנסות שוב",
         "stopTaskFailed": "לא ניתן היה לעצור את המשימה הזו",
+        "stopRunFailed": "לא הצלחנו לעצור את ההרצה הזו",
         "takeControl": "להשתלט"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "לפתוח בדפדפן",
         "copyLink": "להעתיק קישור",
         "backToChat": "חזרה לשיחה",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "להשיב לקטע הזה…",
@@ -365,10 +381,12 @@
         "showSource": "למעבר להודעה המצוטטת"
     },
     "messageActions": {
+        "reply": "להשיב",
         "edit": "לערוך",
         "regenerate": "ליצור מחדש",
         "copy": "להעתיק",
         "copyLink": "להעתיק קישור",
+        "fork": "פיצול",
         "delete": "למחוק",
         "cancel": "ביטול",
         "editing": "עריכת הודעה",
@@ -381,5 +399,56 @@
         "engineOutdated": "יש לעדכן את המכונה של סביבת העבודה הזו כדי לערוך הודעות.",
         "notReady": "ההודעה הזו עדיין נשמרת. יש לנסות שוב בעוד רגע.",
         "failed": "לא ניתן היה לשנות את ההודעה. יש לנסות שוב."
+    },
+    "fork": {
+        "forkedNew": "פוצל לשרשור חדש",
+        "open": "לפתוח",
+        "dismiss": "אישור",
+        "forkedFrom": "פוצל מתוך",
+        "failed": "לא ניתן היה לפצל את ההודעה."
+    },
+    "limitPause": {
+        "resumesAt": "ממשיך ב-{time}",
+        "resumesOn": "ממשיך ב-{date}, {time}",
+        "resuming": "ממשיך עכשיו"
+    },
+    "threadsSheet": {
+        "close": "לסגור",
+        "emptyDescription": "שרשור נפתח כשאתה מתחיל אחד, או כששגרה או עמית אחר נותנים לעמית הזה עבודה.",
+        "emptyTitle": "אין עדיין שרשורים",
+        "places": {
+            "needsYou": "מחכה לך",
+            "chats": "צ'אטים",
+            "fromCoworkers": "מעמיתים"
+        },
+        "placesLabel": "מקומות השרשורים",
+        "emptyNeeds": "שום דבר לא מחכה לך",
+        "emptyPlace": "עדיין אין כאן שרשורים",
+        "showOlder": "להציג שרשורים ישנים יותר",
+        "title": "שרשורים"
+    },
+    "call": {
+        "call": "שיחה",
+        "noMachine": "שיחות דורשות את המכונה של סביבת העבודה",
+        "calling": "מתקשר…",
+        "listening": "מקשיב",
+        "thinking": "חושב…",
+        "speaking": "מדבר",
+        "muted": "מושתק",
+        "mute": "השתק",
+        "unmute": "בטל השתקה",
+        "end": "סיים שיחה",
+        "showCaptions": "הצג כתוביות",
+        "hideCaptions": "הסתר כתוביות",
+        "interrupt": "קטע",
+        "microphoneBlocked": "אפשר גישה למיקרופון ולזיהוי דיבור בהגדרות",
+        "recognitionFailed": "זיהוי הדיבור נעצר",
+        "stillAnswering": "עדיין עונה. אמור שוב.",
+        "sendFailed": "השליחה נכשלה. אמור שוב.",
+        "ack1": "אהה.",
+        "ack2": "בטח, אני בודק.",
+        "ack3": "הממ, שנייה.",
+        "ack4": "אוקיי, אני בודק.",
+        "hangingWords": "ו, אבל, אז, או, כי, ש, של, עם, את, אה, אמ, כאילו"
     }
 }

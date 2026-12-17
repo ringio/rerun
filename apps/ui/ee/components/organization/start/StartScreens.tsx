@@ -1,36 +1,125 @@
 'use client'
 
+import { SIGNUP_INTENT_COOKIE } from '@rerun/analytics'
+import { getCookie, identifyPerson, track } from '@rerun/analytics/client'
+import { reportAdConversion } from '@rerun/contracts/browser'
 import { Logo } from '@rerun/ui/logo'
+import { useCheckout } from '@stripe/react-stripe-js/checkout'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { checkOrganizationSlugAction, readOrganizationCheckoutAction, startOrganizationAction } from '@/ee/actions/organization-billing.actions'
-import { CONSOLE_HOME } from '@/ee/lib/organizations/console-routes'
+import { acceptOrganizationTermsAction, readOrganizationCheckoutAction, startOrganizationAction } from '@/ee/actions/organization-billing.actions'
+import { StripeCheckoutProvider, StripePaymentFields, StripePaymentFieldsSkeleton } from '@/ee/components/dialogs/billing/StripeCheckout'
+import { CONSOLE_HOME, START_DONE_PATH, startWithoutTrialPath } from '@/ee/lib/organizations/console-routes'
+import { personProperties } from '@/lib/analytics'
 import { ClockIcon, InfoIcon, XIcon } from '@/lib/icons'
 
-import { StartView, type StartValues } from './StartView'
+import type { ConsoleResult } from '../types'
+import { DEFAULT_BRAND_COLOR } from './BrandLook'
+import type { StripeCharge } from './StartPayment'
+import { StartView, type StartLook, type StartValues } from './StartView'
 
-type StartScreenProps = { initial: StartValues; canceled: boolean; rootDomain: string | null; email: string | null; closeHref: string }
+type StartScreenProps = { initial: StartValues; rootDomain: string | null; email: string | null; closeHref: string }
 
 export function StartScreen(props: StartScreenProps) {
+    const { email } = props
+    // The page has no session provider: it names the person itself, which merges the visitor of the
+    // landing into the account, under the email the payment is told by too. The intent cookie is
+    // only read, the console still needs it to report the account born.
+    useEffect(() => {
+        if (email) identifyPerson(email, personProperties(email))
+        track('white_label_start_viewed', { account: getCookie(SIGNUP_INTENT_COOKIE) ? 'created' : 'signed_in' })
+    }, [email])
+    const [session, setSession] = useState<PaymentSession | null>(null)
+    const [loaded, setLoaded] = useState<LoadedPayment | null>(null)
     return (
         <StartView
             {...props}
-            onCheckSlug={async slug => {
-                const result = await checkOrganizationSlugAction(slug)
-                return result.ok ? result.availability : null
+            charge={loaded?.charge ?? null}
+            payment={
+                session ? (
+                    <StripeCheckoutProvider key={session.sessionId} clientSecret={session.clientSecret}>
+                        <StripePaymentFields />
+                        <CheckoutHandle onLoaded={setLoaded} />
+                    </StripeCheckoutProvider>
+                ) : (
+                    <StripePaymentFieldsSkeleton />
+                )
+            }
+            onContinue={async (values, look) => {
+                const key = sessionKey(values, look)
+                if (session?.key === key) return { ok: true }
+                const result = await startOrganizationAction(startForm(values, look))
+                if (!result.ok) return result
+                reportAdConversion(result.adConversion)
+                track('white_label_start_submitted', { workspaces: values.workspaces, trial: values.trial, logo: !!look.icon, color: colorChoice(look.color) })
+                setLoaded(null)
+                setSession({ key, clientSecret: result.clientSecret, sessionId: result.sessionId })
+                return { ok: true }
             }}
-            onStart={async values => {
-                const result = await startOrganizationAction(values)
-                if (result.ok) window.location.assign(result.url)
+            onAcceptTerms={async () => (session ? acceptOrganizationTermsAction(session.sessionId) : { ok: false })}
+            onStart={async (_values, { email: payerEmail }) => {
+                if (!session || !loaded) return { ok: false }
+                const result = await loaded.confirm(payerEmail)
+                if (!result.ok) return result
+                window.location.assign(`${START_DONE_PATH}?${new URLSearchParams({ session_id: session.sessionId })}`)
                 return result
             }}
         />
     )
+}
+
+// The first swatch is picked from the start: only another one, or none, says the agency chose.
+const colorChoice = (color: string | null): 'default' | 'picked' | 'none' => (color === null ? 'none' : color === DEFAULT_BRAND_COLOR ? 'default' : 'picked')
+
+// What the session was opened with: the same details reuse it, others open a new one.
+type PaymentSession = { key: string; clientSecret: string; sessionId: string }
+
+const sessionKey = ({ name, workspaces, trial }: StartValues, { color, icon }: StartLook) => JSON.stringify([name, workspaces, trial, color, icon && [icon.name, icon.size, icon.lastModified]])
+
+function startForm({ name, workspaces, trial }: StartValues, { color, icon }: StartLook): FormData {
+    const form = new FormData()
+    form.set('name', name)
+    form.set('workspaces', String(workspaces))
+    form.set('trial', String(trial))
+    if (color) form.set('color', color)
+    if (icon) form.set('icon', icon)
+    return form
+}
+
+// `email`: only for a session opened without one, Stripe refuses to confirm it otherwise.
+type LoadedPayment = { confirm: (email: string | null) => Promise<ConsoleResult>; charge: StripeCharge }
+
+// The button is in the page's header, outside the Stripe provider: this hands it the provider's confirm,
+// and Stripe's own amounts, which take the tax in once the address is typed. `useCheckout` builds a new
+// object on every render: the effect follows the amounts alone, and confirm reads the latest session.
+function CheckoutHandle({ onLoaded }: { onLoaded: (payment: LoadedPayment | null) => void }) {
+    const checkout = useCheckout()
+    const loaded = checkout.type === 'success' ? checkout.checkout : null
+    const latest = useRef(loaded)
+    useEffect(() => {
+        latest.current = loaded
+    })
+    const todayCents = loaded?.total.total.minorUnitsAmount ?? null
+    const nextCents = loaded?.recurring?.dueNext.total.minorUnitsAmount ?? null
+    const trialEnd = loaded?.recurring?.trial?.trialEnd ?? null
+    useEffect(() => {
+        if (todayCents === null) return onLoaded(null)
+        onLoaded({
+            charge: { todayCents, nextCents, trialEnd: trialEnd ? new Date(trialEnd * 1000) : null },
+            confirm: async email => {
+                const session = latest.current
+                if (!session) return { ok: false }
+                const result = await session.confirm({ redirect: 'if_required', ...(email ? { email } : {}) })
+                return result.type === 'error' ? { ok: false, error: result.error.message } : { ok: true }
+            },
+        })
+    }, [todayCents, nextCents, trialEnd, onLoaded])
+    return null
 }
 
 // A page of the sign-up that is not the form: one message and what to do next, centered.
@@ -69,19 +158,20 @@ export function OwnedView({ name, closeHref }: { name: string; closeHref: string
     )
 }
 
-export type StartDoneState = 'pending' | 'slow' | 'canceled' | 'failed'
+export type StartDoneState = 'pending' | 'slow' | 'canceled' | 'trialUsed' | 'failed'
 
 // Back from Stripe. `pending` while the organization is being opened, `slow` past the time it
-// normally takes, `canceled` for a payment left, `failed` for a check that keeps failing.
+// normally takes, `canceled` for a payment left, `trialUsed` for a card that already had its trial,
+// `failed` for a check that keeps failing.
 export function StartDoneView({ state, retryHref, closeHref }: { state: StartDoneState; retryHref: string; closeHref: string }) {
     const t = useTranslations('organization.startDone')
-    if (state === 'canceled')
+    if (state === 'canceled' || state === 'trialUsed')
         return (
             <StartFrame closeHref={closeHref}>
-                <h1 className="text-3xl font-medium tracking-tight text-balance">{t('canceled.title')}</h1>
-                <p className="text-sm text-muted-foreground">{t('canceled.description')}</p>
+                <h1 className="text-3xl font-medium tracking-tight text-balance">{t(`${state}.title`)}</h1>
+                <p className="text-sm text-muted-foreground text-pretty">{t(`${state}.description`)}</p>
                 <Button asChild>
-                    <Link href={retryHref}>{t('canceled.back')}</Link>
+                    <Link href={retryHref}>{t(`${state}.back`)}</Link>
                 </Button>
             </StartFrame>
         )
@@ -129,8 +219,9 @@ const MAX_FAILURES = 5
 // Asks the server every two seconds, then every ten once it is slow; the server opens the organization
 // itself as soon as Stripe says the payment went through, without waiting for the webhook. A check that
 // keeps failing stops asking: the page says to reload.
-export function StartDoneScreen({ sessionId, initial, retryHref, closeHref }: { sessionId: string; initial: 'pending' | 'canceled'; retryHref: string; closeHref: string }) {
+export function StartDoneScreen({ sessionId, initial, retryHref: initialRetryHref, closeHref }: { sessionId: string; initial: 'pending' | 'canceled' | 'trialUsed'; retryHref: string; closeHref: string }) {
     const [state, setState] = useState<StartDoneState>(initial)
+    const [retryHref, setRetryHref] = useState(initialRetryHref)
     useEffect(() => {
         if (initial !== 'pending') return
         const startedAt = Date.now()
@@ -142,6 +233,10 @@ export function StartDoneScreen({ sessionId, initial, retryHref, closeHref }: { 
             if (stopped) return
             if (result?.ok && result.state === 'ready') return window.location.assign(CONSOLE_HOME)
             if (result?.ok && result.state === 'canceled') return setState('canceled')
+            if (result?.ok && result.state === 'trialUsed') {
+                setRetryHref(startWithoutTrialPath(result.workspaces))
+                return setState('trialUsed')
+            }
             failures = result?.ok ? 0 : failures + 1
             if (failures >= MAX_FAILURES) return setState('failed')
             const slow = Date.now() - startedAt > SLOW_AFTER_MS

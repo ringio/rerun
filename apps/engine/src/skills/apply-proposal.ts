@@ -1,20 +1,21 @@
+import { generateText, NoObjectGeneratedError } from 'ai'
 import { z } from 'zod'
-import { connectorSkillReadOnlyError, RERUN_CONNECTION_ID } from '@rerun/contracts'
+import { connectorSkillReadOnlyError, errorMessage, RERUN_CONNECTION_ID, RUN_ERROR_CODES } from '@rerun/contracts'
 import { modelFor, type ModelOverride } from '../agents/providers.js'
 import { isUsable, resolveRunModel, type RunModel } from '../agents/availability.js'
 import { pickBackup } from '../agents/backups.js'
+import { providerRuntime } from '../agents/provider-registry.js'
 import { armPlanLimitLatch, isPlanLimitLatched } from '../connections/plan-limits.js'
 import { isBudgetLatched } from '../runtime/budget-latch.js'
-import { classifyProviderError, RUN_ERROR_CODES } from '../runtime/provider-errors.js'
+import { classifyProviderError } from '../runtime/provider-errors.js'
 import { ensureCliAuth } from '../connections/cli-auth.js'
-import { syncCodexAuth } from '../connections/codex-auth.js'
 import { generateStructured } from '../agents/structured.js'
 import { connectorSkillOwners } from '../services/registry.js'
-import { readSkill, skillExists, writeSkillFolder, type SkillSummary } from './loader.js'
+import { agentSkillShelf, readSkill, skillExists, skillSlugFor, writeSkillFolder, type SkillSummary } from './loader.js'
 import { listUsableSkillSummaries } from './brain.js'
 import { transitionSkillProposal } from '../db/repos/skill-proposals.js'
-import { slugify } from '../lib/ids.js'
 import { SKILL_BODY_MAX_WORDS, SKILL_DESCRIPTION_MAX_CHARS, SKILL_STYLE } from './style.js'
+import { raceAbort } from '../lib/abort.js'
 import { logger } from '../lib/logger.js'
 import type { LoadedAgent } from '../agents/types.js'
 import type { SkillProposalRow } from '../db/schema.js'
@@ -49,16 +50,21 @@ async function draft(agent: LoadedAgent, row: SkillProposalRow, abortSignal: Abo
     const editing = row.mode === 'edit' && row.slug ? await readSkill(agent.id, row.slug) : null
     const others = editing ? [] : await listUsableSkillSummaries(agent.id).catch(() => [])
 
-    const output = await generateStructured({
-        model: modelFor(agent, undefined, undefined, undefined, { sessionId: `${agent.id}:skill-proposal` }),
-        schema: draftSchema,
-        prompt: applyProposalPrompt({ title: row.title, instructions, current: editing, others }),
-        abortSignal,
+    const model = modelFor(agent, undefined, undefined, undefined, { sessionId: `${agent.id}:skill-proposal` })
+    const prompt = applyProposalPrompt({ title: row.title, instructions, current: editing, others })
+    const output = await generateStructured({ model, schema: draftSchema, prompt, abortSignal }).catch(async err => {
+        // A custom endpoint that ignores response_format answers the skill in plain Markdown: that
+        // answer is the body, and the name and description come from the proposal or the skill edited.
+        if (!NoObjectGeneratedError.isInstance(err)) throw err
+        const bodyPrompt = `${prompt}\n\nAnswer with the body only, in Markdown: no name, no description line, no frontmatter, no code fence.`
+        const body = (await raceAbort(generateText({ model, prompt: bodyPrompt, abortSignal }), abortSignal)).text.trim()
+        if (!body) throw err
+        return { name: editing?.name ?? row.title, description: editing?.description ?? row.summary, body }
     })
 
     // An edit keeps the folder it was read from: writeSkill would re-slugify from the name and
     // fork a second skill the moment the two ever drifted apart.
-    const slug = editing ? editing.slug : slugify(output.name || row.title)
+    const slug = editing ? editing.slug : await skillSlugFor(agentSkillShelf(agent.id), output.name || row.title, row.slug)
     return { ...output, name: editing ? editing.name : output.name, slug }
 }
 
@@ -73,14 +79,14 @@ async function agentForProposal(agent: LoadedAgent, row: SkillProposalRow): Prom
     return { ...agent, resolved }
 }
 
-const isOut = (run: RunModel): boolean => Boolean(run.connection && run.connection.id !== RERUN_CONNECTION_ID && isPlanLimitLatched(run.connection.id))
+const isOut = (run: RunModel): boolean => Boolean(run.connection && run.connection.id !== RERUN_CONNECTION_ID && isPlanLimitLatched(run.connection.id, Date.now(), run.model))
 
 // The Rerun credit is spent only when someone asked for it: by picking it in the conversation, or as
 // the last resort of the backups. A coworker merely following a Rerun workspace default did not.
 function takesOver(run: RunModel, spentId: string, rerunAsked: boolean): boolean {
     const id = run.connection?.id
     if (!id || id === spentId || !isUsable(run.connection, run.model)) return false
-    return id === RERUN_CONNECTION_ID ? rerunAsked && !isBudgetLatched() : !isPlanLimitLatched(id)
+    return id === RERUN_CONNECTION_ID ? rerunAsked && !isBudgetLatched() : !isPlanLimitLatched(id, Date.now(), run.model)
 }
 
 // A subscription out of its window fails the job within seconds, the same way it fails a chat run:
@@ -91,7 +97,7 @@ async function freeWriter(agent: LoadedAgent, writer: LoadedAgent, picked: Loade
     const spentId = writer.resolved.connection!.id
     if (picked && takesOver(picked.resolved, spentId, true)) return picked
     if (takesOver(agent.resolved, spentId, false)) return agent
-    const backup = await pickBackup(new Set([spentId]))
+    const backup = await pickBackup(new Set([spentId]), agent.config.backups)
     return backup ? { ...agent, resolved: backup } : writer
 }
 
@@ -109,7 +115,8 @@ async function draftOn(writer: LoadedAgent, row: SkillProposalRow, abortSignal: 
         return await draft(writer, row, abortSignal)
     } finally {
         release()
-        if (provider === 'codex') await syncCodexAuth(connection).catch(() => {})
+        const { syncAuthAfterExit } = providerRuntime(provider)
+        if (syncAuthAfterExit) await syncAuthAfterExit(connection).catch(() => {})
     }
 }
 
@@ -121,7 +128,7 @@ async function draftOrMoveOn(agent: LoadedAgent, writer: LoadedAgent, picked: Lo
     } catch (err) {
         const { provider, connection } = writer.resolved
         if (!connection || connection.id === RERUN_CONNECTION_ID || abortSignal.aborted || classifyProviderError(provider, err) !== RUN_ERROR_CODES.usageLimit) throw err
-        armPlanLimitLatch(connection.id)
+        armPlanLimitLatch(connection.id, Date.now(), writer.resolved.model)
         const next = await freeWriter(agent, writer, picked)
         if (next === writer) throw err
         logger.warn({ agent: agent.id, proposal: row.id, from: `${connection.id}:${writer.resolved.model}`, to: `${next.resolved.connection?.id}:${next.resolved.model}` }, 'subscription limit reached, writing the skill on another model')
@@ -144,7 +151,7 @@ export async function applySkillProposal(agent: LoadedAgent, row: SkillProposalR
         await writeSkillFolder(agent.id, { slug, name, description, body, files: [] })
         await transitionSkillProposal(agent.id, row.id, ['accepted'], 'applied', { appliedSlug: slug, error: null })
     } catch (err) {
-        const error = err instanceof Error ? err.message : String(err)
+        const error = errorMessage(err)
         logger.warn({ err: error, agent: agent.id, proposal: row.id }, 'skill proposal apply failed')
         await transitionSkillProposal(agent.id, row.id, ['accepted'], 'failed', { error })
     }

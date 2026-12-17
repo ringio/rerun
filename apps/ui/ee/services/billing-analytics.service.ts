@@ -1,13 +1,18 @@
 import { BASE_PLAN_SLUG, perMonthCents } from '@/ee/lib/billing/plans'
 import { CANCEL_COMEBACK_METADATA_KEY, CANCEL_REASON_CHECK_METADATA_KEY } from '@/ee/lib/billing/cancel-flow'
 import { isTemplateSubscription, stripeTimestampIso } from '@/ee/lib/billing/marketplace'
+import { readOrganizationCheckoutMetadata, seatsOfSubscription, type OrganizationCheckoutMetadata } from '@/ee/lib/billing/white-label'
 import { intervalOfItems, legacyBaseDiscountCents, machineOfItems, quantitiesFromItems, subscriptionOfInvoice } from '@/ee/lib/billing/stripe'
 import { resolveWorkspaceMemberEmail, resolveWorkspaceOwner, type WorkspaceOwner } from '@/app/api/_services/workspace-owner.service'
 import { captureServer, deterministicUuid } from '@rerun/analytics/server'
 import type { BillingPeriod, SubscriptionLifecycleProps } from '@rerun/analytics'
 import { foremanClientSchema, type ForemanClient } from '@rerun/contracts'
 import type Stripe from 'stripe'
-import { findWorkspaceId } from './billing.service'
+import { accountEmail } from '@/lib/auth/account-email'
+import { createServiceRoleClient } from '@/supabase/serviceRole'
+import { selectCount, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { PLAN_LIMIT_REASON } from '@/lib/board/types'
+import { findWorkspaceId } from './billing'
 
 // PostHog reporters for the Stripe subscription lifecycle. Everything here is best effort: a
 // capture failure must never 500 the webhook into a Stripe retry loop, so every reporter swallows
@@ -48,6 +53,19 @@ function lifecycleProps(subscription: Stripe.Subscription, workspaceId: number, 
 // unpaid count: a recovered payment is not a new start, and a trial cannot begin from them.
 const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'unpaid'])
 
+// What the trial ran as it turns into the plan. Read before wakePlanLimitedAgents switches the
+// capped coworkers back on, which applySubscriptionToWorkspace does right after this report.
+async function trialCoworkerCounts(workspaceId: number): Promise<{ active_coworkers?: number; switched_off_coworkers?: number }> {
+    const supabase = createServiceRoleClient()
+    const [active, switchedOff] = await Promise.all([
+        selectCount(supabase, 'agents', { workspace_id: workspaceId, kind: 'coworker', disabled_at: { isNull: true } }),
+        selectCount(supabase, 'agents', { workspace_id: workspaceId, kind: 'coworker', disabled_reason: PLAN_LIMIT_REASON }),
+    ])
+    const error = active.error ?? switchedOff.error
+    if (error) console.error('[billing analytics] could not count the coworkers of the trial', error)
+    return { active_coworkers: active.data ?? undefined, switched_off_coworkers: switchedOff.data ?? undefined }
+}
+
 // Routes the status transition observed by applySubscriptionToWorkspace to its lifecycle event.
 // `previousStatus` is the workspace row as it stood before this sync, so a Stripe retry that gets
 // past the idempotency claim finds the transition already consumed.
@@ -59,7 +77,9 @@ export async function reportSubscriptionTransition(subscription: Stripe.Subscrip
                 ? ('trial_started' as const)
                 : !wasLive && subscription.status === 'active'
                   ? ('subscription_started' as const)
-                  : null
+                  : previousStatus === 'trialing' && subscription.status === 'active'
+                    ? ('trial_ended' as const)
+                    : null
         if (!event) return
 
         const owner = await resolveWorkspaceOwner(workspaceId)
@@ -68,6 +88,7 @@ export async function reportSubscriptionTransition(subscription: Stripe.Subscrip
         const props = lifecycleProps(subscription, workspaceId, owner)
         const uuid = deterministicUuid(`${event}:${subscription.id}`)
         if (event === 'trial_started') await captureServer(owner.email, event, { ...props, trial_type: subscription.trial_settings?.end_behavior?.missing_payment_method === 'cancel' ? 'no_card_5d' : 'card_required_5d', origin: trialOrigin(subscription.metadata?.origin) }, { uuid })
+        else if (event === 'trial_ended') await captureServer(owner.email, event, { ...props, ...(await trialCoworkerCounts(workspaceId)) }, { uuid })
         else await captureServer(owner.email, event, props, { uuid })
     } catch (err) {
         console.error('[billing analytics] subscription transition capture failed', err)
@@ -195,5 +216,56 @@ export async function reportPlanInvoicePaid(invoice: Stripe.Invoice): Promise<vo
         )
     } catch (err) {
         console.error('[billing analytics] invoice capture failed', err)
+    }
+}
+
+export type WhiteLabelTrialEvent = 'white_label_trial_started' | 'white_label_trial_converted' | 'white_label_trial_canceled' | 'white_label_trial_failed'
+
+// Told under the email of its first owner, once per subscription and event.
+export async function reportWhiteLabelTrial(event: WhiteLabelTrialEvent, organizationId: string, subscription: Stripe.Subscription): Promise<void> {
+    try {
+        const supabase = createServiceRoleClient()
+        const { data: owners, error } = await selectMany(supabase, 'organization_members', ['user_id'] as const, { organization_id: organizationId, role: 'owner' }, { column: 'created_at' }, 1)
+        if (error) throw new Error(error.message)
+        const ownerId = owners?.[0]?.user_id
+        if (!ownerId) return
+        const email = await accountEmail(createServiceRoleClient(), ownerId)
+        if (!email) return
+        await captureServer(email, event, { organization_id: organizationId, subscription_id: subscription.id, workspaces: seatsOfSubscription(subscription) }, { uuid: deterministicUuid(`${event}:${subscription.id}`) })
+    } catch (err) {
+        console.error('[billing analytics] white label trial capture failed', event, err)
+    }
+}
+
+// A Checkout left for another one that was paid is no abandon: the organization it would open exists,
+// or the one it renews runs again. A renewal is read first: its account already owns the ended one.
+async function paidSinceExpiry(meta: OrganizationCheckoutMetadata): Promise<boolean> {
+    const supabase = createServiceRoleClient()
+    if (meta.organizationId) {
+        const { data, error } = await selectMaybeSingle(supabase, 'organizations', ['ended_at'] as const, { id: meta.organizationId })
+        if (error) throw new Error(error.message)
+        return !!data && !data.ended_at
+    }
+    const { data, error } = await selectMany(supabase, 'organization_members', ['organization_id'] as const, { user_id: meta.userId, role: 'owner' }, undefined, 1)
+    if (error) throw new Error(error.message)
+    return (data?.length ?? 0) > 0
+}
+
+// A Checkout of the white label that Stripe let expire unpaid, under the email of the account that
+// opened it.
+export async function reportWhiteLabelCheckoutAbandoned(session: Stripe.Checkout.Session): Promise<void> {
+    try {
+        const meta = readOrganizationCheckoutMetadata(session.metadata)
+        if (!meta || (await paidSinceExpiry(meta))) return
+        const email = await accountEmail(createServiceRoleClient(), meta.userId)
+        if (!email) return
+        await captureServer(
+            email,
+            'white_label_checkout_abandoned',
+            { checkout_session_id: session.id, workspaces: meta.workspaces, ...(meta.organizationId ? { organization_id: meta.organizationId } : {}) },
+            { uuid: deterministicUuid(`white_label_checkout_abandoned:${session.id}`) },
+        )
+    } catch (err) {
+        console.error('[billing analytics] white label checkout abandon capture failed', err)
     }
 }

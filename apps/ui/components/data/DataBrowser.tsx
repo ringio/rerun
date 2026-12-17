@@ -9,6 +9,8 @@ import { DataBrowserTable, rowKey, type DbRow } from '@/components/data/DataBrow
 import { DataBrowserToolbar } from '@/components/data/DataBrowserToolbar'
 import { DataViewBar } from '@/components/data/DataViewBar'
 import { LeadSourcesSheet } from '@/components/data/sources/LeadSourcesSheet'
+import { RowAttachmentsList } from '@/components/data/attachments/RowAttachmentsList'
+import { useRowAttachments } from '@/components/data/attachments/useRowAttachments'
 import { showsSourcesColumn } from '@/components/data/sources/table-sources'
 import { useTableSources } from '@/components/data/sources/useTableSources'
 import { ViewBoard } from '@/components/data/views/ViewBoard'
@@ -20,7 +22,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton, SkeletonTable } from '@/components/ui/skeleton'
 import { friendlyColumns, gridColumns } from '@/lib/data/friendly-columns'
 import type { DataFocus, DataSource, SqlValue } from '@/lib/data/source'
-import { humanizeTableName } from '@/lib/data/table-name'
+import { humanizeTableName } from '@rerun/contracts'
 import { quickViewInput } from '@/lib/data/view-form'
 import { ALL_ROWS, coerceCellInput, findView, readLastView, writeLastView } from '@/lib/data/views'
 import type { EngineDbRows, EngineDbTable } from '@/lib/engine/types'
@@ -234,7 +236,7 @@ export function DataBrowser({ source, initial, onInitialConsumed, onExpand, tabl
                 accessorKey: col,
                 header: col,
             })),
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the names: a new array of the same columns keeps the same column definitions
         [shownColumns.join('\u0000')],
     )
 
@@ -257,6 +259,7 @@ export function DataBrowser({ source, initial, onInitialConsumed, onExpand, tabl
     const [sourcesColumn, setSourcesColumn] = useState({ table: selected, shown: false })
     if (!sourcesPending && (sourcesColumn.table !== selected || sourcesColumn.shown !== sourcesShown)) setSourcesColumn({ table: selected, shown: sourcesShown })
     const showSources = sourcesShown || (sourcesPending && sourcesColumn.table === selected && sourcesColumn.shown)
+    const openRowFiles = useRowAttachments(source.rowFiles, selected, openRow ? rowKey(openRow) : null)
     const sheetColumns = useMemo(() => gridColumns(friendly, viewOrder), [friendly, viewOrder])
 
     const table = useReactTable({
@@ -556,6 +559,7 @@ export function DataBrowser({ source, initial, onInitialConsumed, onExpand, tabl
                         sourcesOf={sourcesOf}
                         showSources={showSources}
                         onOpenSources={setOpenRow}
+                        onOpenRow={source.rowFiles ? setOpenRow : undefined}
                         widths={columnWidths}
                         onResize={resizeColumn}
                         onResizeEnd={saveColumnWidth}
@@ -594,7 +598,9 @@ export function DataBrowser({ source, initial, onInitialConsumed, onExpand, tabl
                 columns={sheetColumns}
                 sources={openRowOffPage ? sourcesOfOpenRow(openRow) : sourcesOf(openRow)}
                 tones={activeView?.tones}
-            />
+            >
+                {openRowFiles && <RowAttachmentsList {...openRowFiles} />}
+            </LeadSourcesSheet>
             <PurgeTableDialog open={purgeDialogOpen} onOpenChange={setPurgeDialogOpen} onConfirm={confirmPurgeTable} table={selected ?? ''} />
             <DeleteTableDialog open={tableDialogOpen} onOpenChange={setTableDialogOpen} onConfirm={confirmDropTable} table={selected ?? ''} />
         </div>

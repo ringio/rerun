@@ -1,10 +1,9 @@
 'use client'
 
 import { TextShimmer } from '@rerun/ui'
-import { Badge, IconBadge, Stripes } from '@rerun/ui/primitives'
+import { Badge, GlassStatus, IconBadge, Stripes } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 
-import { AlertTriangleIcon, CheckIcon, XIcon } from '@/lib/icons'
 import { CONNECTION_STEPS, PROBLEM_STEP, type ConnectionProblem, type ConnectionStep } from '@/lib/services/connection-test'
 import { cn } from '@/lib/utils'
 
@@ -35,20 +34,21 @@ function toneOf(state: ConnectionTestState): Tone {
     return state.problem === 'outage' ? 'warning' : 'danger'
 }
 
-// The field a failure points at: the key, or the address of a custom server nobody answers at.
+// The field a failure points at: the key, or the address of a custom server nobody answers at. A
+// server that blocks Rerun is wrong in neither.
 export function faultyFieldOf(state: ConnectionTestState | null): 'secret' | 'url' | null {
     if (state?.phase !== 'done' || !state.problem) return null
     if (state.problem === 'unreachable') return 'url'
-    return state.problem === 'outage' ? null : 'secret'
+    return state.problem === 'outage' || state.problem === 'blocked' ? null : 'secret'
 }
 
 type StepState = 'passed' | 'failed' | 'warning' | 'running'
 
 function StepBadge({ state, className }: { state: StepState; className?: string }) {
     if (state === 'running') return <IconBadge tone="neutral" animated className={className} />
-    if (state === 'passed') return <IconBadge tone="green" icon={CheckIcon} className={className} />
-    if (state === 'failed') return <IconBadge tone="red" icon={XIcon} className={className} />
-    return <IconBadge tone="yellow" icon={AlertTriangleIcon} className={className} />
+    if (state === 'passed') return <GlassStatus tone="success" size="md" className={className} />
+    if (state === 'failed') return <GlassStatus tone="destructive" size="md" className={className} />
+    return <GlassStatus tone="warning" size="md" className={className} />
 }
 
 // Key, then server, then tools: the rows come in as the test reaches them and stop at the one that

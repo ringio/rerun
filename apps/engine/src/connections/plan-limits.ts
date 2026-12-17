@@ -1,4 +1,4 @@
-import { opencodeUsageSchema, type PlanLimitWindow, type PlanLimits } from '@rerun/contracts'
+import { DAY_MS, AGY_MODEL_PREFIX, AGY_THIRD_PARTY_WINDOW_LABEL, agyModelId, antigravityQuotaGroup, antigravityWindowMeters, modelLabel, opencodeUsageSchema, type PlanLimitWindow, type PlanLimits } from '@rerun/contracts'
 
 // Kept in memory on purpose: a reading is only as good as its age, and the next run or the next
 // read refills it. Nothing here is worth a file a restored data-dir would have to carry.
@@ -71,11 +71,17 @@ export type CodexRateLimits = { rateLimits?: { primary?: CodexWindow; secondary?
 
 const DAY_MINUTES = 24 * 60
 
-// Codex does not say which window is which, and a plan with a single weekly cap reports it as
-// `primary`. The duration is the only reliable tell; the slot is the fallback when it is missing.
+// Codex does not say which window is which, and a plan with a single cap reports it as `primary`:
+// a weekly one, or the 30-day one of ChatGPT Go. The duration is the only reliable tell; the slot
+// is the fallback when it is missing.
+function codexWindowKind(minutes: number): PlanLimitWindow['kind'] {
+    if (minutes <= DAY_MINUTES) return 'session'
+    return minutes <= 8 * DAY_MINUTES ? 'weekly' : 'monthly'
+}
+
 function codexWindow(window: CodexWindow | undefined, fallback: PlanLimitWindow['kind']): PlanLimitWindow[] {
     if (typeof window?.usedPercent !== 'number') return []
-    const kind = typeof window.windowDurationMins === 'number' ? (window.windowDurationMins <= DAY_MINUTES ? 'session' : 'weekly') : fallback
+    const kind = typeof window.windowDurationMins === 'number' ? codexWindowKind(window.windowDurationMins) : fallback
     const resetsAt = typeof window.resetsAt === 'number' ? new Date(window.resetsAt * 1000).toISOString() : null
     return [{ kind, label: null, usedPercent: window.usedPercent, resetsAt }]
 }
@@ -109,8 +115,6 @@ type GrokPeriod = { type?: unknown; start?: unknown; end?: unknown } | null | un
 type GrokBilling = { config?: { creditUsagePercent?: unknown; currentPeriod?: GrokPeriod } | null } | null
 
 const GROK_PERIOD_KINDS: Record<string, PlanLimitWindow['kind']> = { USAGE_PERIOD_TYPE_WEEKLY: 'weekly', USAGE_PERIOD_TYPE_MONTHLY: 'monthly' }
-const DAY_MS = 86_400_000
-
 // A period of a type the proxy did not name yet is read off its length, and only when it looks
 // like a week or a month.
 function grokPeriodKind(period: NonNullable<GrokPeriod>): PlanLimitWindow['kind'] | null {
@@ -136,9 +140,43 @@ export function planLimitWindowsFromGrok(body: unknown): PlanLimitWindow[] {
     return [{ kind, label: null, usedPercent: share ?? 0, resetsAt }]
 }
 
+type AgyBucket = { id?: unknown; window?: unknown; remaining_fraction?: unknown; reset_time?: unknown; disabled?: unknown }
+
+// The per-model buckets an Ultra plan has on top of its groups (`gemini-argon-weekly`), named after their model.
+const AGY_MODEL_BUCKETS: Record<string, string> = { argon: modelLabel(agyModelId('gemini-4-argon')), carbon: modelLabel(agyModelId('gemini-4-carbon')) }
+
+function agyWindowOf(bucket: AgyBucket): PlanLimitWindow | null {
+    const id = typeof bucket.id === 'string' ? bucket.id : ''
+    const kind = bucket.window === '5h' ? 'session' : bucket.window === 'weekly' ? 'weekly' : null
+    if (!kind || typeof bucket.remaining_fraction !== 'number' || !Number.isFinite(bucket.remaining_fraction) || bucket.disabled === true) return null
+    const usedPercent = Math.round(Math.min(Math.max(1 - bucket.remaining_fraction, 0), 1) * 1000) / 10
+    // Nothing of an untouched window is spent yet, and it names no reset (or 1970).
+    const reset = typeof bucket.reset_time === 'string' ? Date.parse(bucket.reset_time) : Number.NaN
+    const resetsAt = Number.isFinite(reset) && reset > 0 ? new Date(reset).toISOString() : null
+    const ownModel = /^gemini-(argon|carbon)-/.exec(id)?.[1]
+    if (ownModel) return { kind: 'model', label: AGY_MODEL_BUCKETS[ownModel] ?? ownModel, usedPercent, resetsAt }
+    if (id.startsWith('3p-')) return { kind, label: AGY_THIRD_PARTY_WINDOW_LABEL, usedPercent, resetsAt }
+    if (id.startsWith('gemini-')) return { kind, label: null, usedPercent, resetsAt }
+    return null
+}
+
+// `agy usage --json`: the plan's groups of models (Gemini, Claude and GPT), each with its 5-hour and
+// weekly buckets of what is left. Any other shape reads as no reading at all.
+export function planLimitWindowsFromAgy(body: unknown): PlanLimitWindow[] {
+    const groups = (body as { command?: { data?: { groups?: unknown } } } | null)?.command?.data?.groups
+    if (!Array.isArray(groups)) return []
+    return groups.flatMap(group => (Array.isArray((group as { buckets?: unknown })?.buckets) ? ((group as { buckets: AgyBucket[] }).buckets.map(agyWindowOf).filter(Boolean) as PlanLimitWindow[]) : []))
+}
+
+// On a Google AI plan the Claude and GPT models run out apart from Gemini: `model` says which ones a
+// refusal, a hold or a backup is about. Absent, any window of the connection counts.
+const meters = (window: PlanLimitWindow, model: string | undefined): boolean => !model || !isAgyModel(model) || antigravityWindowMeters(window, model, modelLabel(model))
+
+const isAgyModel = (model: string) => model.startsWith(AGY_MODEL_PREFIX)
+
 // The window a refused call ran into, when the last reading says one is spent.
-export function spentPlanWindow(connectionId: string): PlanLimitWindow | null {
-    return readings.get(connectionId)?.windows.find(window => window.usedPercent >= 100) ?? null
+export function spentPlanWindow(connectionId: string, model?: string): PlanLimitWindow | null {
+    return readings.get(connectionId)?.windows.find(window => window.usedPercent >= 100 && meters(window, model)) ?? null
 }
 
 // A spent subscription fails every run within seconds until its window resets, so the scheduler
@@ -149,19 +187,51 @@ export function spentPlanWindow(connectionId: string): PlanLimitWindow | null {
 // PLAN_LIMIT_PROBE_MS, and the next due run is the probe.
 const PLAN_LIMIT_PROBE_MS = 30 * 60_000
 
+// Keyed by connection, and on a Google AI plan by what ran out: the group of models (Gemini keeps
+// running when Claude's window is spent), or one model with a window of its own (Gemini 4 Argon on Ultra).
 const limitLatches = new Map<string, number>()
 
-export function armPlanLimitLatch(connectionId: string, now = Date.now()): void {
-    limitLatches.set(connectionId, now)
+const groupKey = (connectionId: string, model: string): string => `${connectionId}#${antigravityQuotaGroup(model)}`
+const ownKey = (connectionId: string, model: string): string => `${connectionId}#model:${model}`
+
+// The keys that hold `model`: on a Google AI plan its group and its own window, elsewhere the connection.
+const keysOf = (connectionId: string, model: string | undefined): string[] => (model && isAgyModel(model) ? [groupKey(connectionId, model), ownKey(connectionId, model)] : [connectionId])
+
+const latchKeysOf = (connectionId: string): string[] => [...limitLatches.keys()].filter(key => key === connectionId || key.startsWith(`${connectionId}#`))
+
+// A model refused on its own window is held alone: the rest of its group still has room. A reading
+// not in yet holds the whole group, the safe side, until the probe.
+export function armPlanLimitLatch(connectionId: string, now = Date.now(), model?: string): void {
+    if (!model || !isAgyModel(model)) return void limitLatches.set(connectionId, now)
+    limitLatches.set(spentPlanWindow(connectionId, model)?.kind === 'model' ? ownKey(connectionId, model) : groupKey(connectionId, model), now)
 }
 
-export function clearPlanLimitLatch(connectionId: string): void {
-    limitLatches.delete(connectionId)
+// A run that went through frees what it ran on, and nothing else of the plan.
+export function clearPlanLimitLatch(connectionId: string, model?: string): void {
+    for (const key of model ? keysOf(connectionId, model) : latchKeysOf(connectionId)) limitLatches.delete(key)
 }
 
-export function isPlanLimitLatched(connectionId: string, now = Date.now()): boolean {
-    const armedAt = limitLatches.get(connectionId)
-    if (armedAt === undefined) return false
-    const resetsAt = Date.parse(spentPlanWindow(connectionId)?.resetsAt ?? '')
-    return now < (resetsAt > armedAt ? resetsAt : armedAt + PLAN_LIMIT_PROBE_MS)
+function latchEndsAt(key: string, connectionId: string, model: string | undefined): number | null {
+    const armedAt = limitLatches.get(key)
+    if (armedAt === undefined) return null
+    const resetsAt = Date.parse(spentPlanWindow(connectionId, model)?.resetsAt ?? '')
+    return resetsAt > armedAt ? resetsAt : armedAt + PLAN_LIMIT_PROBE_MS
+}
+
+// With a model, when that model can run again; without one, when the first held part of the plan does.
+export function planLimitLatchEndsAt(connectionId: string, model?: string): number | null {
+    const ends = (model ? keysOf(connectionId, model) : latchKeysOf(connectionId)).map(key => latchEndsAt(key, connectionId, model)).filter((end): end is number => end !== null)
+    if (!ends.length) return null
+    return model ? Math.max(...ends) : Math.min(...ends)
+}
+
+export function isPlanLimitLatched(connectionId: string, now = Date.now(), model?: string): boolean {
+    if (model) {
+        const endsAt = planLimitLatchEndsAt(connectionId, model)
+        return endsAt !== null && now < endsAt
+    }
+    return latchKeysOf(connectionId).some(key => {
+        const endsAt = latchEndsAt(key, connectionId, undefined)
+        return endsAt !== null && now < endsAt
+    })
 }

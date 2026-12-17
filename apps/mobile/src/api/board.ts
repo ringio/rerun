@@ -1,8 +1,6 @@
 import { mobileApi, type AgentConversationsOverview, type BoardAgent, type Box, type CreateCoworkerInput, type CreatedCoworker } from '@rerun/contracts'
 
-import { hub } from '@/api/client'
-
-type Caller = { accessToken: string; workspaceId: number }
+import { hub, type Caller } from '@/api/client'
 
 export async function fetchBoardAgents(caller: Caller): Promise<BoardAgent[]> {
     return hub(mobileApi.listAgents, caller)
@@ -26,4 +24,8 @@ export async function fetchBoard(caller: Caller): Promise<BoardRead> {
 
 export async function createCoworker(caller: Caller, input: CreateCoworkerInput): Promise<CreatedCoworker> {
     return hub(mobileApi.createAgent, { ...caller, body: input })
+}
+
+export async function createBox(caller: Caller, name: string): Promise<Box> {
+    return hub(mobileApi.createBox, { ...caller, body: { name } })
 }

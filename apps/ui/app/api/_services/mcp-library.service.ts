@@ -3,13 +3,11 @@ import 'server-only'
 import { assertSpaceAccess, type Actor } from '@/app/api/_auth/access'
 import { asString, requireString } from '@/lib/mcp/args'
 import { MAX_LIBRARY_RESULTS } from '@/lib/mcp/library-tools'
-import { templateAccessByWorkspace } from '@/lib/templates/entitlement'
 import { installTemplate } from '@/lib/templates/install'
 import { assertTemplateInstallable } from '@/lib/templates/install-guard'
-import { LIBRARY_COLUMNS, toLibraryTemplates, type LibraryRow, type LibraryTemplate } from '@/lib/templates/library'
-import { isManagedWorkspace } from '@/lib/workspace/managed'
+import { toLibraryTemplates, type LibraryTemplate } from '@/lib/templates/library'
+import { libraryRowsInScope, libraryScopeOf } from '@/lib/templates/library-scope'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
 import { dispatchVaultTool } from './mcp-vault.service'
 
 function templateView(template: LibraryTemplate) {
@@ -21,27 +19,21 @@ function templateView(template: LibraryTemplate) {
         coworkers: template.archiveAgentNames,
         apps: template.connectors.map(connector => connector.slug),
         setupMinutes: template.setupMinutes,
-        pricing: template.pricing,
-        owned: template.owned,
     }
 }
 
 const userOf = (actor: Actor) => (actor.kind === 'user' ? actor.userId : null)
+const staffOf = (actor: Actor) => actor.kind === 'user' && !!actor.organizationStaff
 
 // As the library shows it to this workspace: what can be installed (a template with coworkers to
-// copy), and for a workspace an organization manages, only what it already holds.
+// copy), among what its organization lets it see when one manages it.
 async function searchLibrary(actor: Actor, args: Record<string, unknown>) {
     const supabase = createServiceRoleClient()
     const category = asString(args.category)
     const query = asString(args.query)?.toLowerCase()
-    const [{ data }, access, { data: workspace }] = await Promise.all([
-        selectMany(supabase, 'templates', LIBRARY_COLUMNS, { status: 'published', show_in_library: true }, { column: 'published_at', ascending: false }),
-        templateAccessByWorkspace(supabase, actor.workspaceId),
-        selectMaybeSingle(supabase, 'workspaces', ['organization_id'] as const, { id: actor.workspaceId }),
-    ])
-    const managed = isManagedWorkspace(workspace)
-    const matching = toLibraryTemplates((data ?? []) as LibraryRow[], userOf(actor), access)
-        .filter(template => template.archiveAgentNames.length > 0 && (!managed || template.owned))
+    const scope = await libraryScopeOf(supabase, { workspaceId: actor.workspaceId, organizationStaff: staffOf(actor), userId: userOf(actor) })
+    const matching = toLibraryTemplates(await libraryRowsInScope(supabase, scope))
+        .filter(template => template.archiveAgentNames.length > 0)
         .filter(template => !category || template.category === category)
         .filter(template => !query || `${template.title} ${template.tagline} ${template.tags.join(' ')}`.toLowerCase().includes(query))
         .sort((a, b) => Number(b.featured) - Number(a.featured))
@@ -55,7 +47,7 @@ async function install(actor: Actor, args: Record<string, unknown>) {
     const spaceId = requireString(args.spaceId, 'spaceId')
     await assertSpaceAccess(spaceId, 'manage', actor)
     const supabase = createServiceRoleClient()
-    await assertTemplateInstallable(supabase, slug, { workspaceId: actor.workspaceId, userId: userOf(actor), isPlatformAdmin: false })
+    await assertTemplateInstallable(supabase, slug, { workspaceId: actor.workspaceId, userId: userOf(actor), isPlatformAdmin: false, organizationStaff: staffOf(actor) })
     const outcome = await installTemplate(supabase, slug, { workspaceId: actor.workspaceId, spaceId, actor })
     return {
         installed: outcome.imported,

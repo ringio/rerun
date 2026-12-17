@@ -15,14 +15,15 @@ import { useErrorText } from '@/hooks/useErrorText'
 import { accountLabel } from '@/lib/auth/placeholder-email'
 import type { ActionFailure } from '@/lib/i18n/action-error'
 import { sectorById, type SectorId } from '@/lib/onboarding/sectors'
+import { SECTOR_TOOLS, type WorkToolSlug } from '@/lib/onboarding/work-tools'
 import type { StarterRole } from '@/lib/onboarding/starter-roles.server'
 import { ONBOARDING_STEPS, type OnboardingStep } from '@/lib/onboarding/step'
 import { rememberWorkspaceView, type WorkspaceView } from '@/lib/workspace-view'
-import { track } from '@rerun/analytics/client'
+import { onboardingProfile, type OnboardingProfile } from '@rerun/analytics'
+import { joinWorkspaceGroup, track } from '@rerun/analytics/client'
 import { isSubscriptionEntitled } from '@rerun/cloud/billing'
 import { OnboardingTrialStep } from '@rerun/cloud/billing.client'
-import type { TemplateCategory } from '@rerun/contracts'
-import { PhoneStep } from '@/components/onboarding/welcome/PhoneStep'
+import { sleep, type TemplateCategory } from '@rerun/contracts'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
@@ -34,6 +35,8 @@ export type WelcomeAnswers = {
     industry: TemplateCategory | null
     view: WorkspaceView
     invites: SentInvite[]
+    tools: WorkToolSlug[]
+    forClients: boolean | null
 }
 
 type QuestionStep = 'industry' | 'team' | 'view'
@@ -45,21 +48,31 @@ const ENGINE_PATIENCE_MS = 90_000
 const ENGINE_POLL_MS = 2_000
 
 // The three questions, one at a time in the onboarding page: each answer is saved as it is given and
-// moves to the next. A number still owed after a Google sign-up is asked first. Then the trial, paid
-// for in the page with the billing dialog's checkout, and the machine, whose milestones the Chief of
-// Staff's orb reads out before it hands them over to the app. `afterQuestions` is the step the server
+// moves to the next. Then the trial, paid for in the page with the billing dialog's checkout, and the
+// machine, whose milestones the Chief of Staff's orb reads out before it hands them over to the app. `afterQuestions` is the step the server
 // resolved for the end of the questions: the trial, or the machine where the workspace is already
 // entitled or nothing is sold. With no machine left in the pool, the waitlist wall opens over the
 // trial.
-export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles, firstName, next, phonePending, waitlisted, canSwitchWorkspace }: { initialStep: OnboardingStep; afterQuestions: OnboardingStep; initial: WelcomeAnswers; starterRoles: Record<string, StarterRole>; firstName: string | null; next: string; phonePending: boolean; waitlisted: boolean; canSwitchWorkspace: boolean }) {
+export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles, firstName, next, waitlisted, canSwitchWorkspace }: { initialStep: OnboardingStep; afterQuestions: OnboardingStep; initial: WelcomeAnswers; starterRoles: Record<string, StarterRole>; firstName: string | null; next: string; waitlisted: boolean; canSwitchWorkspace: boolean }) {
     const errorText = useErrorText()
     const router = useRouter()
-    const { phoneStep, session, workspace } = useSession()
-    const askPhone = phonePending && phoneStep !== 'clear'
+    const { session, workspace } = useSession()
     const entitled = isSubscriptionEntitled(workspace?.subscription_status)
     const [step, setStep] = useState<OnboardingStep>(initialStep)
     const [direction, setDirection] = useState(1)
     const [sector, setSector] = useState<SectorAnswer>({ sector: initial.sector, label: initial.sectorLabel })
+    const [tools, setTools] = useState<WorkToolSlug[]>(initial.tools)
+    const [forClients, setForClients] = useState<boolean | null>(initial.forClients)
+    // Until they touch the logos, the tools follow the line of work they pick: a guess, not an answer.
+    const [toolsPicked, setToolsPicked] = useState(initial.tools.length > 0)
+    const pickSector = (next: SectorAnswer) => {
+        setSector(next)
+        if (!toolsPicked) setTools(next.sector ? SECTOR_TOOLS[next.sector] : [])
+    }
+    const pickTools = (next: WorkToolSlug[]) => {
+        setToolsPicked(true)
+        setTools(next)
+    }
     // The industry an answer was filed under, with the words it was decided for.
     const [filed, setFiled] = useState<{ label: string; industry: TemplateCategory | null }>({ label: initial.sectorLabel, industry: initial.industry })
     const [view, setView] = useState<WorkspaceView>(initial.view)
@@ -80,28 +93,33 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
         setStep(target)
     }
 
-    const saved = (result: { ok: true } | ActionFailure, completed: QuestionStep, target: OnboardingStep, skipped = false, chosenView?: WorkspaceView) => {
+    // `profile` is the answer as it is set on the person and on the workspace group.
+    const saved = (result: { ok: true } | ActionFailure, completed: QuestionStep, target: OnboardingStep, { skipped = false, view: chosenView, answer, industry, invites: invited, profile }: { skipped?: boolean; view?: WorkspaceView; answer?: string; industry?: TemplateCategory; invites?: number; profile?: OnboardingProfile } = {}) => {
         setSaving(false)
         if (!result.ok) {
             setError(errorText(result))
             return
         }
-        track('onboarding_step_completed', { step: completed, skipped, ...(chosenView ? { view: chosenView } : {}) })
+        track('onboarding_step_completed', { step: completed, skipped, ...(chosenView ? { view: chosenView } : {}), ...(answer ? { answer } : {}), ...(industry ? { industry } : {}), ...(invited !== undefined ? { invites: invited } : {}) }, profile ? { set: profile } : undefined)
+        if (profile && workspace) joinWorkspaceGroup(workspace.id, profile)
         go(target)
     }
 
     const submitSector = async () => {
         setSaving(true)
         setError(null)
-        const result = await saveWelcomeSectorAction(sector.sector ? { sector: sector.sector } : { label: sector.label })
-        if (result.ok) setFiled({ label: sector.sector ? '' : sector.label, industry: result.industry })
-        saved(result, 'industry', 'team')
+        const result = await saveWelcomeSectorAction(sector.sector ? { sector: sector.sector } : { label: sector.label }, tools, forClients)
+        if (!result.ok) return saved(result, 'industry', 'team')
+        track('onboarding_tools_answered', { count: tools.length, changed: toolsPicked })
+        setFiled({ label: sector.sector ? '' : sector.label, industry: result.industry })
+        const answer = sector.sector ?? sector.label.trim()
+        saved(result, 'industry', 'team', { answer, industry: result.industry, profile: onboardingProfile({ sector: answer, industry: result.industry }) })
     }
 
     const finishTeam = async () => {
         setSaving(true)
         setError(null)
-        saved(await finishWelcomeTeamAction(), 'team', 'view', invites.length === 0)
+        saved(await finishWelcomeTeamAction(), 'team', 'view', { skipped: invites.length === 0, invites: invites.length, profile: onboardingProfile({ invites: invites.length }) })
     }
 
     // Kept on this device as the view the app opens in once the onboarding is done.
@@ -109,7 +127,7 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
         setSaving(true)
         setError(null)
         rememberWorkspaceView(view)
-        saved(await saveWelcomeViewAction(view), 'view', afterQuestions, false, view)
+        saved(await saveWelcomeViewAction(view), 'view', afterQuestions, { view })
     }
 
     // The webhook writes the trial onto the workspace, which the session follows in realtime: the
@@ -140,7 +158,7 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
         const deadline = Date.now() + ENGINE_PATIENCE_MS
         while (live() && !(await welcomeEngineAnswersAction().catch(() => false))) {
             if (Date.now() > deadline) return setEngine({ done: ['trial', 'machine'], ready: false, failed: true })
-            await new Promise(resolve => setTimeout(resolve, ENGINE_POLL_MS))
+            await sleep(ENGINE_POLL_MS)
         }
         if (!live()) return
         const finished = await finishWelcomeAction().catch(() => null)
@@ -176,10 +194,9 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
     }
 
     const back = () => go(QUESTIONS[Math.max(0, QUESTIONS.indexOf(step as QuestionStep) - 1)])
-    const content = askPhone ? (
-        <PhoneStep />
-    ) : step === 'industry' ? (
-        <SectorStep answer={sector} onChange={setSector} onSubmit={() => void submitSector()} saving={saving} error={error} />
+    const content =
+        step === 'industry' ? (
+        <SectorStep answer={sector} onChange={pickSector} tools={tools} onToolsChange={pickTools} forClients={forClients} onForClientsChange={setForClients} onSubmit={() => void submitSector()} saving={saving} error={error} />
     ) : step === 'team' ? (
         <TeamStep invites={invites} onInvited={sent => setInvites(current => [...current, sent])} onDone={() => void finishTeam()} onBack={back} saving={saving} error={error} />
     ) : step === 'view' ? (
@@ -194,13 +211,13 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
     const picked = sectorById(sector.sector)
     const email = accountLabel(session?.user?.email)
     const panel =
-        !askPhone && step === 'industry' ? (
+        step === 'industry' ? (
             <LazyTeamPanel industry={picked?.category ?? (sector.label === filed.label ? filed.industry : null)} sector={sector.sector} label={picked ? t(`${picked.id}.label`) : sector.label} roles={starterRoles} />
-        ) : !askPhone && step === 'team' ? (
+        ) : step === 'team' ? (
             <LazyMembersPanel name={firstName ?? email ?? ''} email={email} invites={invites.map(invite => invite.email)} />
-        ) : !askPhone && step === 'view' ? (
+        ) : step === 'view' ? (
             <LazyViewPanel view={view} onView={setView} person={firstName ?? email ?? ''} />
-        ) : !askPhone && step === 'trial' ? (
+        ) : step === 'trial' ? (
             <LazyProofPanel />
         ) : (
             <LazyShowcase />
@@ -219,7 +236,7 @@ export function WelcomeFlow({ initialStep, afterQuestions, initial, starterRoles
 
     return (
         <>
-            <OnboardingPage stepKey={askPhone ? 'phone' : step} direction={direction} corner={corner}hideLogo={step === 'engine' && !askPhone} progress={askPhone || question === -1 ? undefined : { index: question, count: QUESTIONS.length }} panel={panel}>
+            <OnboardingPage stepKey={step} direction={direction} corner={corner} hideLogo={step === 'engine'} progress={question === -1 ? undefined : { index: question, count: QUESTIONS.length }} panel={panel}>
                 {content}
             </OnboardingPage>
             <EngineWaitlistDialog open={waitlistUp} corner={switcher} />

@@ -1,6 +1,7 @@
 import { z } from 'zod'
-import { MCP_SERVER_NAME_RE, mcpServerNameSchema, mcpServerSchema, strictMcpServerSchema } from './agent.js'
+import { mcpServerNameSchema, mcpServerSchema, strictMcpServerSchema } from './agent.js'
 import { isMcpPlaceholder } from './mcp-placeholder.js'
+import { tokenAuthMethodSchema } from './mcp-oauth-client.js'
 import { SERVICE_INSTANCE_ID_RE } from './service.js'
 
 // The workspace's Vault: an account signed in once (or a key typed once) on the box, then attached
@@ -8,7 +9,6 @@ import { SERVICE_INSTANCE_ID_RE } from './service.js'
 // leaves the box: nothing below carries a value, only the names of what is stored.
 
 export const vaultItemKindSchema = z.enum(['service', 'mcp', 'secret'])
-export type VaultItemKind = z.infer<typeof vaultItemKindSchema>
 
 export const vaultItemStatusSchema = z.enum(['active', 'needs_config', 'needs_auth'])
 export type VaultItemStatus = z.infer<typeof vaultItemStatusSchema>
@@ -33,11 +33,19 @@ export type VaultSkill = z.infer<typeof vaultSkillSchema>
 // records. Only names and labels: the token itself is under `tokens/`, or at Composio.
 // A server that grants little at first answers a call needing more with 403 insufficient_scope (MCP
 // step-up authorization): `extraScopes` are asked again at every sign-in, `missingScopes` wait for one.
+// `client`: the OAuth app the person registered at the provider, for a server that registers none on
+// its own. Its secret stays in the item's `.env`, under `secretVar`; a public client has none.
+export const vaultOAuthClientConfigSchema = z.object({
+    clientId: z.string().min(1),
+    tokenAuthMethod: tokenAuthMethodSchema.default('client_secret_post'),
+    secretVar: z.string().optional(),
+})
 export const vaultOAuthSchema = z.object({
     serverName: z.string(),
     url: z.string(),
     extraScopes: z.array(z.string()).optional(),
     missingScopes: z.array(z.string()).optional(),
+    client: vaultOAuthClientConfigSchema.optional(),
 })
 export type VaultOAuth = z.infer<typeof vaultOAuthSchema>
 export const vaultManagedSchema = z.object({ provider: z.string(), serverName: z.string(), accountEmail: z.string().optional() })
@@ -56,7 +64,8 @@ export const VAULT_ACCOUNT_LABEL_MAX = 60
 export const VAULT_ENTRY_NAME_MAX = 120
 
 // Why a connection test failed. `outage`: the provider is down or slow, which says nothing about the key.
-export const connectionProblemSchema = z.enum(['masked', 'rejected', 'forbidden', 'unreachable', 'outage', 'failed'])
+// `blocked`: the server's bot protection turns Rerun's machines away, whatever the key.
+export const connectionProblemSchema = z.enum(['masked', 'rejected', 'forbidden', 'unreachable', 'outage', 'failed', 'blocked'])
 export type ConnectionProblem = z.infer<typeof connectionProblemSchema>
 
 // What the box last learned about an item's connection. The box itself records when it was signed in
@@ -143,6 +152,34 @@ export const vaultItemSummarySchema = vaultItemConfigSchema.extend({
 })
 export type VaultItemSummary = z.infer<typeof vaultItemSummarySchema>
 
+// A coworker as the Vault shows it: the hub's id, the box's id the engine knows it by, and its Box.
+export type VaultCoworker = { id: string; engineAgentId: string; name: string; spaceId: string }
+
+export type VaultEntryView = VaultItemSummary & {
+    // The attached coworkers the caller can see; the others are only counted.
+    coworkers: VaultCoworker[]
+    hiddenCoworkers: number
+    canChange: boolean
+}
+
+export type VaultListing = {
+    entries: VaultEntryView[]
+    // Every coworker the caller can see, and which of them it may attach things to.
+    coworkers: Array<VaultCoworker & { canManage: boolean }>
+    canAdd: boolean
+    isAdmin: boolean
+    // The box keeps the name given to an account; an older one would drop it.
+    canRename: boolean
+}
+
+// The Vault as one coworker's Apps tab shows it: the custom servers and secrets attached to it (its
+// catalog apps already come through its registry), and the entries it could be attached to.
+export type CoworkerVault = {
+    attached: VaultItemSummary[]
+    available: VaultItemSummary[]
+    canAttach: boolean
+}
+
 const strictServers = z
     .array(strictMcpServerSchema)
     .refine(servers => new Set(servers.map(server => server.name)).size === servers.length, 'two servers of one item cannot share a name')
@@ -199,7 +236,6 @@ export type InstanceVaultItemInput = z.input<typeof instanceVaultItemSchema>
 
 // The coworkers that lose an item if it goes: the attached ones, or every one when it is shared.
 export const vaultItemUsageSchema = z.object({ agentIds: z.array(z.string()) })
-export type VaultItemUsage = z.infer<typeof vaultItemUsageSchema>
 
 export const vaultDeleteResultSchema = z.object({ deleted: z.string(), detached: z.array(z.string()) })
 export type VaultDeleteResult = z.infer<typeof vaultDeleteResultSchema>
@@ -230,7 +266,6 @@ export function redactVaultValue(value: string): string {
 }
 
 export const isVaultItemId = (value: string): boolean => VAULT_ITEM_ID_RE.test(value)
-export const isMcpServerName = (value: string): boolean => MCP_SERVER_NAME_RE.test(value)
 
 // An account of an app the user can hand a coworker from the Vault instead of signing in to the app again.
 const vaultAccountSchema = z.object({ id: z.string(), slug: z.string(), label: z.string() })
@@ -245,3 +280,12 @@ export const coworkerVaultAccountsSchema = z.object({ canAttach: z.boolean(), ac
 export type CoworkerVaultAccounts = z.infer<typeof coworkerVaultAccountsSchema>
 
 export const attachVaultAccountInputSchema = z.object({ itemId: z.string().regex(VAULT_ITEM_ID_RE) })
+
+// `GET /vault/:id/oauth-client`, the one read that carries a stored value back: the hub needs the
+// secret of the person's own OAuth app to sign in and exchange the code.
+export const vaultOAuthClientSchema = z.object({
+    clientId: z.string(),
+    tokenAuthMethod: tokenAuthMethodSchema,
+    clientSecret: z.string().optional(),
+})
+export type VaultOAuthClient = z.infer<typeof vaultOAuthClientSchema>

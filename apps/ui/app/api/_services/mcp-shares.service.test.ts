@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import type { Actor } from '@/app/api/_auth/access'
 
 const mocks = vi.hoisted(() => ({
@@ -8,16 +9,13 @@ const mocks = vi.hoisted(() => ({
     planAgentShare: vi.fn(),
     listWorkspaceShares: vi.fn(),
     revokeAgentShare: vi.fn(),
-    dispatchTemplateTool: vi.fn(),
 }))
 
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: vi.fn(), getSessionWorkspace: vi.fn() }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/agents/share-create', () => ({ createAgentShare: mocks.createAgentShare, planAgentShare: mocks.planAgentShare }))
 vi.mock('@/lib/agents/share-read', () => ({ listWorkspaceShares: mocks.listWorkspaceShares, revokeAgentShare: mocks.revokeAgentShare }))
-vi.mock('./mcp-templates.service', () => ({ dispatchTemplateTool: mocks.dispatchTemplateTool }))
 
-const { createServiceRoleClient } = await import('@/supabase/serviceRole')
 const { dispatchShareTool } = await import('./mcp-shares.service')
 
 const WORKSPACE_ID = 7
@@ -43,7 +41,7 @@ function database({ visibility = 'workspace', grant = null }: Box = {}) {
         if (table === 'workspace_members') return { data: [{ user_id: FOUNDER_ID, role: 'admin' }] }
         return undefined
     })
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     return db
 }
 

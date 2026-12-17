@@ -14,7 +14,6 @@
             "accessEnds": "Accesul se încheie",
             "amount": "Sumă",
             "archivedOn": "Arhivat pe",
-            "archivedSince": "Arhivat din",
             "coworker": "Coworker",
             "coworkers": "Coworkeri",
             "coworkersSaved": "Coworkeri salvați",
@@ -30,40 +29,59 @@
             "trialEnded": "Perioada de probă s-a încheiat",
             "trialEnds": "Perioada de probă se încheie",
             "workspace": "Spațiu de lucru",
-            "workspacePaused": "Spațiu de lucru pus pe pauză"
+            "workspacePaused": "Spațiu de lucru pus pe pauză",
+            "backOn": "Revine pe",
+            "runsLast90Days": "Rulări, ultimele 90 de zile"
         }
     },
     "subjects": {
         "signInCode": "Codul dumneavoastră {brand}: {code}",
         "publishedAccessCode": "Codul pentru a deschide {pageTitle}: {code}",
         "lifetimeCode": "Codul dumneavoastră Rerun cu acces pe viață: {code}",
+        "partnerOffer": "Oferta {partner} pe {brand} este plătită",
         "workspaceInvite": "Sunteți invitat în {workspaceName} pe {brand}",
         "appNotice": "{appName}: acțiune necesară",
         "budgetExhausted": "{workspace} a rămas fără credite {brand}",
-        "onboardingResume": "Configurarea {brand} nu este finalizată",
+        "onboardingResume": "Finalizați configurarea {brand}, ne este deja dor de dumneavoastră",
         "agentRecommendations": "{count, plural, one {# coworker {brand} potrivit pentru {company}} few {# coworkeri {brand} potriviți pentru {company}} other {# de coworkeri {brand} potriviți pentru {company}}}",
         "agentIdle": "{agentName} este pregătit, dar nu a rulat încă",
-        "teamInvite": "Aduceți-vă echipa în {workspaceName}",
-        "automateAgent": "Ați rulat manual {agentName} de {manualRuns, plural, one {# dată} few {# ori} other {# de ori}}, programați următoarea rulare",
+        "teamInvite": "Invitați-vă colegii în {workspaceName}, gratuit ({brand})",
+        "automateAgent": "Lăsați coworkerul dumneavoastră să lucreze pe pilot automat, fără dumneavoastră",
         "trialStarted": "Perioada de probă {brand} de {trialDays, plural, one {# zi} few {# zile} other {# de zile}} este activă",
         "trialEnding": "{daysLeft, plural, =1 {Perioada de probă {brand} se încheie mâine} one {Perioada de probă {brand} se încheie în # zi} few {Perioada de probă {brand} se încheie în # zile} other {Perioada de probă {brand} se încheie în # de zile}}",
-        "trialFinalNoticeCard": "Planul {brand} începe în 2 ore",
         "trialFinalNoticeNoCard": "Perioada de probă {brand} se încheie în 2 ore, adăugați un card pentru ca coworkerii să continue să ruleze",
         "trialEndedPaymentFailed": "Prima plată {brand} a eșuat, spațiul de lucru va fi pus pe pauză în 24 de ore",
         "trialEndedNoCard": "Perioada de probă {brand} s-a încheiat, spațiul de lucru va fi pus pe pauză în 2 ore",
         "paymentFailed": "Plată refuzată: spațiul de lucru va fi pus pe pauză {days, plural, =1 {într-o zi} one {într-o zi} few {în # zile} other {în # de zile}}",
         "subscriptionEnding": "{daysLeft, plural, =1 {Abonamentul {brand} se încheie mâine} one {Abonamentul {brand} se încheie în # zi} few {Abonamentul {brand} se încheie în # zile} other {Abonamentul {brand} se încheie în # de zile}}",
-        "archiveExpiring": "{kind, select, sandbox {Sandboxul {brand} arhivat va fi șters pe {date}} other {Spațiul de lucru {brand} pus pe pauză va fi șters pe {date}}}",
-        "sandboxIdle": "Sandboxul {brand} va fi arhivat pe {date} dacă nu îl deschideți",
+        "archiveExpiring": "Spațiul de lucru {brand} pus pe pauză va fi șters pe {date}",
         "renewalReminder": "{daysLeft, plural, =1 {Planul {brand} se reînnoiește mâine} one {Planul {brand} se reînnoiește în # zi} few {Planul {brand} se reînnoiește în # zile} other {Planul {brand} se reînnoiește în # de zile}}",
-        "creatorPitch": "Vindeți coworkerii pe care îi creați pe Rerun",
         "organizationCreditOut": "{workspaceName} a rămas fără credite",
         "organizationBillingWelcome": "{organization} este gata pe {brand}",
         "organizationBillingPaymentFailed": "Plată refuzată pentru {organization}",
         "organizationBillingSuspended": "{organization} este suspendată",
         "organizationBillingDeletion": "{organization} și spațiile sale de lucru vor fi șterse pe {date}",
-        "machineDisk": "{level, select, nearlyFull {Discul spațiului de lucru {workspace} este aproape plin} other {Discul spațiului de lucru {workspace} este plin în proporție de {percent}}}",
-        "runAlert": "Alertă: {sentence}"
+        "organizationBillingAppsPack": "Aplicațiile {organization} sunt pe drum",
+        "machineDisk": "Discul pentru {workspace} este plin în proporție de {percent}",
+        "runAlert": "Alertă: {sentence}",
+        "workspacePaused": "Spațiul dumneavoastră de lucru {brand} este pus pe pauză, totul este păstrat până pe {keptUntil}",
+        "connectAi": "Conectați-vă AI-ul la {brand} (Claude, ChatGPT...)",
+        "connectTool": "Conectați {tool} la {brand} ca să lucreze coworkerii dumneavoastră în el",
+        "moreTime": "Aveți nevoie de mai mult timp? Luați încă {count} zile",
+        "cardAbandonedReminder": "Nu ați terminat? Avem un cadou pentru dumneavoastră",
+        "cardAbandonedCardless": "Proba gratuită de {days} zile {brand}, fără card",
+        "pauseResuming": "{daysLeft, plural, =1 {Spațiul dumneavoastră de lucru {brand} revine mâine} other {Spațiul dumneavoastră de lucru {brand} revine pe {date}}}",
+        "switchToYearly": "Economisiți {percent}% la {brand} cu planul anual",
+        "referralInvite": "Oferiți unui prieten o lună de {brand} și primiți și dumneavoastră una",
+        "usageReview": "{months} luni de {brand}: ce au făcut coworkerii dumneavoastră",
+        "usageDrop": "Ce au făcut luna aceasta coworkerii dumneavoastră din {brand}",
+        "agencyWhiteLabelIntro": "Descoperiți {brand} White Label: vindeți agenți AI clienților dumneavoastră",
+        "agencyWhiteLabelCancelled": "Înainte să plecați: ar putea {brand} White Label să vi se potrivească?",
+        "trustpilotInvite": "Părerea dumneavoastră despre {brand} ne-ar ajuta enorm",
+        "connectToolAny": "Conectați LinkedIn și WhatsApp la {brand} ca să lucreze coworkerii dumneavoastră în ele",
+        "moreTimeLight": "Aveți nevoie de mai mult timp? Luați încă {count} zile de probă",
+        "organizationBillingTrialStarted": "Perioada de probă gratuită pentru {organization} a început",
+        "organizationBillingTrialEnding": "Perioada de probă gratuită pentru {organization} se încheie mâine"
     },
     "reasons": {
         "mine": "Ați pornit această rulare.",
@@ -98,6 +116,13 @@
         "button": "Folosiți codul",
         "footnote": "Codul funcționează o singură dată, pentru un singur spațiu de lucru. Păstrați acest e-mail: este dovada achiziției. Întrebări? Răspundeți la acest e-mail."
     },
+    "partnerOffer": {
+        "preview": "Oferta {partner} este plătită, activați-o pe spațiul dumneavoastră de lucru",
+        "heading": "Oferta dumneavoastră este plătită",
+        "body": "Vă mulțumim pentru achiziție. {months, plural, one {Prima lună de {brand} este acoperită} few {Primele # luni de {brand} sunt acoperite} other {Primele # de luni de {brand} sunt acoperite}}. Conectați-vă sau creați-vă contul pentru a începe planul.",
+        "button": "Activați oferta",
+        "footnote": "Oferta funcționează o singură dată, pe un singur spațiu de lucru. După aceea, planul se reînnoiește lunar la prețul obișnuit, până îl anulați. Întrebări? Răspundeți la acest e-mail."
+    },
     "workspaceInvite": {
         "preview": "Sunteți invitat în {workspaceName} pe {brand}",
         "heading": "Sunteți invitat",
@@ -110,15 +135,12 @@
     "teamInvite": {
         "preview": "Aduceți-vă echipa în {workspaceName}",
         "heading": "Aduceți-vă echipa în {workspaceName}",
-        "firstRun": "<strong>{agentName}</strong> a finalizat prima rulare reușită, iar dumneavoastră sunteți încă singura persoană din acest spațiu de lucru.",
-        "access": "Dacă altcineva trebuie să îi citească rezultatele, să aprobe ce urmează să facă sau să îi mențină fluxul de lucru activ cât lipsiți, are nevoie de propriul acces.",
         "button": "Invitați echipa",
         "footnote": "Dumneavoastră decideți cine se alătură. Nimic nu este partajat până nu trimiteți o invitație.",
-        "fallbackAgent": "Coworkerul dumneavoastră"
-    },
-    "runFailed": {
-        "heading": "{agentName} s-a oprit din cauza unei erori",
-        "button": "Vedeți ce nu a mers"
+        "fallbackAgent": "Coworkerul dumneavoastră",
+        "alone": "Sunteți în continuare singura persoană din acest spațiu de lucru, iar <strong>{agentName}</strong> lucrează doar pentru dumneavoastră.",
+        "free": "Membrii invitați sunt gratuiți: vorbesc cu aceiași coworkeri, le dau sarcini și aprobă ce urmează să facă.",
+        "dayOnUs": "Invitarea unui coleg adaugă o zi gratuită la perioada de probă."
     },
     "budgetExhausted": {
         "heading": "Ați rămas fără credite {brand}",
@@ -185,72 +207,49 @@
         "footnote": "Nimic nu rulează până nu alegeți unul și îi verificați configurarea."
     },
     "automateAgent": {
-        "preview": "Ați pornit manual {agentName} de {manualRuns, plural, one {# dată} few {# ori} other {# de ori}}",
-        "heading": "Lăsați {agentName} să pornească singur",
-        "body": "Ați pornit personal <strong>{agentName}</strong> de <strong>{manualRuns, plural, one {# dată} few {# ori} other {# de ori}}</strong> în {period} și de fiecare dată rularea s-a încheiat.",
-        "workflowWorks": "Fluxul de lucru funcționează. Programat, face aceeași muncă fără să mai deschideți aplicația pentru a-l lansa.",
-        "button": "Programați următoarea rulare",
+        "preview": "{agentName} poate lucra singur, în fiecare zi",
+        "heading": "Lăsați {agentName} să lucreze fără dumneavoastră",
+        "body": "Deocamdată <strong>{agentName}</strong> lucrează doar când îi cereți. Dați-i o sarcină care rulează singură, în fiecare zi, chiar și când nu sunteți acolo.",
+        "button": "Dați-i o sarcină zilnică",
         "footnote": "Verificați programarea înainte să fie salvată și o puteți pune pe pauză oricând.",
-        "periods": {
-            "lastWeek": "ultima săptămână",
-            "lastTwoWeeks": "ultimele două săptămâni"
-        }
+        "examples": "Un briefing în fiecare dimineață, un raport săptămânal, o urmărire a lead-urilor care au tăcut: configurați o singură dată."
     },
     "onboardingResume": {
         "preview": "Configurarea {brand} nu este finalizată",
         "headingNamed": "{firstName}, configurarea nu este finalizată",
         "heading": "Configurarea nu este finalizată",
-        "leftEarly": "Spațiul de lucru este creat, dar ați plecat înainte de finalul configurării. Durează aproximativ un minut: site-ul dumneavoastră și instrumentele cu care lucrați deja.",
-        "whyItMatters": "Aceste două răspunsuri decid ce coworkeri vă propune {brand}. Fără ele primiți lista generică.",
+        "leftEarly": "Spațiul dumneavoastră de lucru este creat, dar ați plecat înainte de finalul configurării. Toate răspunsurile date sunt păstrate: reluați exact de unde ați rămas.",
+        "whyItMatters": "Odată terminat, Chief of Staff creează împreună cu dumneavoastră primii coworkeri, pentru munca de care vreți să scăpați.",
         "button": "Finalizați configurarea",
-        "footnote": "Întrebările se redeschid singure când intrați în spațiul de lucru."
+        "stoppedAt": "Ați rămas la <strong>{step}</strong>. Toate răspunsurile date sunt păstrate: reluați chiar de acolo.",
+        "steps": {
+            "industry": "descrierea activității dumneavoastră",
+            "team": "invitarea echipei",
+            "view": "alegerea modului în care vedeți spațiul de lucru",
+            "engine": "pornirea spațiului de lucru"
+        },
+        "video": "Sunteți nou pe {brand}? <video>Vedeți cum creați primul coworker în 5 minute</video>."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {Sandboxul {brand} arhivat va fi șters pe {date}} other {Spațiul de lucru {brand} pus pe pauză va fi șters pe {date}}}",
-        "heading": "{kind, select, sandbox {Sandboxul arhivat va fi șters pe {date}} other {Spațiul de lucru pus pe pauză va fi șters pe {date}}}",
-        "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong> este arhivat din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.} other {<strong>{workspaceName}</strong> este pus pe pauză din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.}}",
-        "statusUnnamed": "{kind, select, sandbox {Spațiul de lucru este arhivat din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.} other {Spațiul de lucru este pus pe pauză din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.}}",
-        "deletion": "{kind, select, sandbox {Pe <strong>{date}</strong>, copia salvată va fi ștearsă definitiv și nu va mai putea fi recuperată. Deschideți sandboxul și solicitați reactivarea înainte de această dată pentru a-l recupera exact cum l-ați lăsat.} other {Pe <strong>{date}</strong>, copia salvată va fi ștearsă definitiv și nu va mai putea fi recuperată. Abonați-vă înainte de această dată, iar spațiul de lucru revine exact cum l-ați lăsat.}}",
-        "button": "{kind, select, sandbox {Deschideți sandboxul} other {Recuperați spațiul de lucru}}",
-        "footnote": "{kind, select, sandbox {Acesta este ultimul e-mail despre acest sandbox.} other {Acesta este ultimul e-mail despre acest spațiu de lucru.}}"
-    },
-    "creatorInvite": {
-        "previewOutreach": "Creat pe baza activității dumneavoastră publice. Revendicați-vă profilul și sandboxul.",
-        "previewApplication": "Ați fost acceptat. Revendicați-vă sandboxul și începeți să creați șabloane.",
-        "headingOutreach": "Felicitări, {firstName}",
-        "headingApplication": "Ați fost acceptat, {firstName}",
-        "introOutreach": "Profilul dumneavoastră tocmai a fost adăugat în directorul nostru de profesioniști care concep și implementează coworkeri AI. Am completat în prealabil profilul pe baza activității dumneavoastră publice.",
-        "introApplication": "Am analizat aplicația dumneavoastră la programul Rerun Creator și ne-ar face plăcere să vă avem alături.",
-        "cardAlt": "Cardul Rerun Expert: {firstName}",
-        "sandbox": "Linkul de mai jos vă creează contul de creator și vă oferă un sandbox: un spațiu de lucru nelimitat în care creați coworkeri, îi salvați ca șabloane și îi publicați în marketplace. Creatorii păstrează veniturile din fiecare șablon plătit pe care îl publică.",
-        "button": "Revendicați-vă Box-ul",
-        "conditions": "Vi se va cere să acceptați condițiile programului înainte ca sandboxul să se deschidă. Durează un minut. Profilul public rămâne al dumneavoastră și îl puteți edita din aplicație oricând doriți.",
-        "fallbackLink": "Dacă butonul nu funcționează, lipiți acest link în browser: <link>{url}</link>",
-        "signoff": "Echipa Rerun",
-        "unsubscribe": "Eliminați-mi profilul"
-    },
-    "creatorPitch": {
-        "preview": "Vindeți coworkerii pe care îi creați pe Rerun",
-        "headingNamed": "{firstName}, vindeți ce ați creat",
-        "heading": "Vindeți ce ați creat",
-        "bodyWithAgent": "Ați creat <strong>{agentName}</strong> în Rerun. Dacă rezolvă o problemă pe care o au și alții, îl puteți împacheta ca șablon pe care aceștia îl instalează cu un clic.",
-        "bodyWithoutAgent": "Ați creat coworkeri funcționali în Rerun. Dacă unul dintre ei rezolvă o problemă pe care o au și alții, îl puteți împacheta ca șablon pe care aceștia îl instalează cu un clic.",
-        "creator": "Ca Rerun Creator stabiliți prețul, noi ne ocupăm de plată și de transferuri, iar cumpărătorii primesc o configurare care deja funcționează.",
-        "button": "Deveniți Creator",
-        "footnoteWithAgent": "Începeți cu {agentName} sau creați de la zero ceva pentru marketplace.",
-        "footnoteWithoutAgent": "Porniți de la un coworker pe care îl aveți deja sau creați de la zero ceva pentru marketplace."
+        "preview": "Spațiul de lucru {brand} pus pe pauză va fi șters pe {date}",
+        "heading": "Spațiul de lucru pus pe pauză va fi șters pe {date}",
+        "statusNamed": "<strong>{workspaceName}</strong> este pus pe pauză din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.",
+        "statusUnnamed": "Spațiul de lucru este pus pe pauză din <strong>{pausedOn}</strong>. Coworkerii săi și tot ce știu sunt încă salvați, iar aceasta este ultima săptămână în care vor mai fi.",
+        "deletion": "Pe <strong>{date}</strong>, copia salvată va fi ștearsă definitiv și nu va mai putea fi recuperată. Abonați-vă înainte de această dată, iar spațiul de lucru revine exact cum l-ați lăsat.",
+        "button": "Recuperați spațiul de lucru",
+        "footnote": "Acesta este ultimul e-mail despre acest spațiu de lucru."
     },
     "paymentFailed": {
         "heading": "Plata dumneavoastră a fost refuzată",
         "renewal": {
-            "bodyWithAmount": "Reînnoirea pentru {workspace}, în valoare de {amount}, nu a reușit. Coworkerii se opresc pe {pausedAt}. Nu se șterge nimic.",
-            "body": "Reînnoirea pentru {workspace} nu a reușit. Coworkerii se opresc pe {pausedAt}. Nu se șterge nimic."
+            "bodyWithAmount": "Reînnoirea pentru {workspace}, {amount}, nu a reușit. Coworkerii dumneavoastră se opresc pe {pausedAt}. Nu se șterge nimic. Plătiți cu alt card și continuă să lucreze.",
+            "body": "Reînnoirea pentru {workspace} nu a reușit. Coworkerii dumneavoastră se opresc pe {pausedAt}. Nu se șterge nimic. Plătiți cu alt card și continuă să lucreze."
         },
         "first": {
-            "bodyWithAmount": "Prima plată pentru {workspace}, în valoare de {amount}, nu a reușit. Coworkerii se opresc pe {pausedAt}. Nu se șterge nimic.",
-            "body": "Prima plată pentru {workspace} nu a reușit. Coworkerii se opresc pe {pausedAt}. Nu se șterge nimic."
+            "bodyWithAmount": "Prima plată pentru {workspace}, {amount}, nu a reușit. Coworkerii dumneavoastră se opresc pe {pausedAt}. Nu se șterge nimic. Plătiți cu alt card și continuă să lucreze.",
+            "body": "Prima plată pentru {workspace} nu a reușit. Coworkerii dumneavoastră se opresc pe {pausedAt}. Nu se șterge nimic. Plătiți cu alt card și continuă să lucreze."
         },
-        "button": "Plătiți factura"
+        "button": "Plătiți cu alt card"
     },
     "renewalReminder": {
         "preview": "Planul {brand} se reînnoiește pe {date}",
@@ -258,13 +257,6 @@
         "body": "Ne-ați cerut să vă reamintim înainte de reînnoirea planului pentru <strong>{workspace}</strong>. Acesta se reînnoiește pe <strong>{date}</strong>, iar cardul înregistrat va fi debitat atunci. Până la acea dată, coworkerii continuă să ruleze ca până acum.",
         "button": "Verificați planul",
         "footnote": "Doriți să anulați? Faceți-o înainte de {date} din Facturare, în meniul spațiului de lucru, iar cardul nu va mai fi debitat."
-    },
-    "sandboxIdle": {
-        "preview": "Sandboxul {brand} va fi arhivat pe {date} dacă nu îl deschideți",
-        "heading": "Sandboxul va fi arhivat pe {date}",
-        "unused": "Sandboxul {brand} nu a mai fost deschis din <strong>{lastActive}</strong>. Un sandbox ține o mașină pornită pentru dumneavoastră, așa că unul nefolosit timp de 30 de zile este arhivat pentru a o elibera.",
-        "openBefore": "Deschideți sandboxul înainte de <strong>{date}</strong> și nu se schimbă nimic. După această dată, coworkerii și datele lor sunt salvate, dar pentru a-l recupera va trebui să ne cereți reactivarea lui.",
-        "button": "Deschideți sandboxul"
     },
     "subscriptionEnding": {
         "preview": "Abonamentul {brand} se încheie pe {date}",
@@ -279,27 +271,30 @@
         "heading": "{reason, select, payment_failed {Prima plată a eșuat} other {Perioada de probă s-a încheiat}}",
         "ended": "{reason, select, payment_failed {Perioada de probă pentru <strong>{workspace}</strong> s-a încheiat pe <strong>{date}</strong>, iar prima debitare a cardului nu a reușit. Este posibil ca banca să vă ceară doar să o confirmați.} other {Perioada de probă pentru <strong>{workspace}</strong> s-a încheiat pe <strong>{date}</strong>, iar coworkerii s-au oprit.}}",
         "paused": "{reason, select, payment_failed {Spațiul de lucru va fi <strong>pus pe pauză pe {pausedAt}</strong>. Nu se șterge nimic: coworkerii și tot ce știu sunt salvate până pe <strong>{keptUntil}</strong>. Plătiți factura înainte de pauză pentru ca totul să continue să ruleze sau abonați-vă oricând până atunci și totul revine exact cum l-ați lăsat.} other {Spațiul de lucru va fi <strong>pus pe pauză pe {pausedAt}</strong>. Nu se șterge nimic: coworkerii și tot ce știu sunt salvate până pe <strong>{keptUntil}</strong>. Abonați-vă oricând până atunci și totul revine exact cum l-ați lăsat.}}",
-        "button": "{reason, select, payment_failed {Plătiți factura} other {Activați planul}}",
+        "button": "{reason, select, payment_failed {Plătiți factura} other {Activați abonamentul}}",
         "footnote": "Nu este momentul potrivit? Puteți lăsa totul așa, nu se mai debitează nimic. Spațiul de lucru rămâne salvat până pe {keptUntil}."
     },
     "trialEnding": {
         "preview": "Perioada de probă {brand} se încheie pe {date}",
         "heading": "Perioada de probă se încheie {daysLeft, plural, =1 {într-o zi} one {în # zi} few {în # zile} other {în # de zile}}",
-        "endsOn": "Perioada de probă pentru <strong>{workspace}</strong> se încheie pe <strong>{date}</strong>. Din acel moment, planul se facturează lunar pe cardul înregistrat. Fără un card înregistrat, coworkerii se opresc, iar spațiul de lucru este pus pe pauză la 2 ore după încheierea perioadei de probă.",
+        "endsOn": "Perioada de probă pentru <strong>{workspace}</strong> se încheie pe <strong>{date}</strong>. Pentru ca coworkerii dumneavoastră să continue să ruleze, activați abonamentul aici: durează un minut, pe pagina securizată Stripe. Fără el, spațiul de lucru este pus în pauză la 2 ore după încheierea probei.",
         "nothingDeleted": "Nu se șterge nimic: coworkerii și tot ce știu sunt salvate până pe {keptUntil}, iar un abonament readuce totul exact cum l-ați lăsat.",
-        "button": "Activați planul",
-        "footnote": "Nu intenționați să continuați? Anulați înainte de {date} din Facturare, în meniul spațiului de lucru, și nu se debitează nimic."
+        "button": "Activați abonamentul",
+        "card": {
+            "heading": "Planul dumneavoastră începe mâine",
+            "chargeWithAmount": "Proba pentru <strong>{workspace}</strong> se încheie pe <strong>{when}</strong>. Atunci începe planul: se debitează <strong>{amount}</strong> de pe cardul salvat, apoi în fiecare lună.",
+            "charge": "Proba pentru <strong>{workspace}</strong> se încheie pe <strong>{when}</strong>. Atunci începe planul și cardul salvat este debitat, apoi în fiecare lună.",
+            "promise": "Așa cum am promis, iată memento-ul dumneavoastră cu o zi înainte. Nu aveți nimic de făcut pentru ca coworkerii să continue să ruleze.",
+            "button": "Gestionați abonamentul",
+            "footnote": "Nu doriți să continuați? Anulați înainte de {when} din Facturare, în meniul spațiului de lucru, și nu se debitează nimic."
+        }
     },
     "trialFinalNotice": {
-        "previewCard": "Planul {brand} începe la {date}",
         "previewNoCard": "Adăugați un card înainte de {date} pentru ca coworkerii {brand} să continue să ruleze",
         "heading": "Perioada de probă se încheie în 2 ore",
-        "bodyCard": "Perioada de probă pentru <strong>{workspace}</strong> se încheie la <strong>{date}</strong>. Atunci începe planul, iar cardul înregistrat este debitat pentru prima lună. Coworkerii continuă să ruleze, nu trebuie să faceți nimic.",
         "noCard": "Perioada de probă pentru <strong>{workspace}</strong> se încheie la <strong>{date}</strong> și nu aveți niciun card înregistrat.",
         "noCardPause": "Fără un plan, coworkerii se opresc la sfârșitul perioadei de probă, iar spațiul de lucru este <strong>pus pe pauză la {pausedAt}</strong>. Nu se șterge nimic: coworkerii și tot ce știu sunt salvate până pe {keptUntil}, iar un abonament readuce totul exact cum l-ați lăsat.",
-        "buttonCard": "Verificați planul",
-        "buttonNoCard": "Activați planul",
-        "footnoteCard": "Nu intenționați să continuați? Anulați înainte de {date} din Facturare, în meniul spațiului de lucru, iar cardul nu va fi debitat."
+        "buttonNoCard": "Activați planul"
     },
     "trialStarted": {
         "preview": "Perioada de probă {brand} de {trialDays, plural, one {# zi} few {# zile} other {# de zile}} este activă",
@@ -308,7 +303,7 @@
         "included": "{coworkers, plural, one {# coworker} few {# coworkeri} other {# de coworkeri}} și {credits, plural, one {# credit} few {# credite} other {# de credite}}",
         "perMonth": "{price}/lună",
         "button": "Deschideți spațiul de lucru",
-        "footnoteCard": "Planul începe automat pe {date}: {price} se debitează de pe cardul adăugat, apoi lunar. Nu intenționați să continuați? Anulați înainte de {date} din Facturare, în meniul spațiului de lucru, și nu se debitează nimic.",
+        "footnoteCard": "Planul începe automat pe {date}: se debitează {price} de pe cardul adăugat, apoi în fiecare lună. Vă trimitem un e-mail cu o zi înainte de prima debitare, iar anulați dintr-un clic din Facturare, în meniul spațiului de lucru.",
         "footnoteNoCard": "Nu este nevoie de card pentru perioada de probă. Pentru a continua după {date}, adăugați unul din Facturare, în meniul spațiului de lucru, iar planul începe la {price}/lună. Fără card, coworkerii se opresc și nu se debitează nimic."
     },
     "organizationCreditOut": {
@@ -340,24 +335,185 @@
             "heading": "{organization} va fi ștearsă pe {date}",
             "body": "Abonamentul s-a încheiat, iar spațiile de lucru ale clienților sunt arhivate. Pe {date}, organizația, spațiile sale de lucru și arhivele lor vor fi șterse definitiv. Abonați-vă din nou înainte de această dată pentru a le păstra.",
             "button": "Abonați-vă din nou"
+        },
+        "appsPack": {
+            "heading": "Aplicațiile dumneavoastră sunt pe drum, {organization}",
+            "body": "{organization} are acum aplicații proprii, sub brandul său. Ghidul enumeră conturile de deschis și persoanele de invitat. Noi construim, testăm și publicăm aplicațiile după ce partea dumneavoastră este gata. Urmăriți stadiul fiecărui pas în fila Aplicații din consolă.",
+            "button": "Deschideți ghidul"
+        },
+        "trialStarted": {
+            "heading": "Perioada de probă gratuită a început, {organization}",
+            "body": "{organization} este deschisă timp de {days, plural, one {# zi} few {# zile} other {# de zile}}, cu un spațiu de lucru pentru clienți, gratuit. Pe {date}, cardul dumneavoastră este debitat cu {amount} pe lună pentru {count, plural, one {# spațiu de lucru pentru clienți} few {# spații de lucru pentru clienți} other {# de spații de lucru pentru clienți}}, taxe excluse, apoi în fiecare lună până anulați. Pentru a vă opri înainte, anulați din Facturare în consolă: nu se percepe nimic.",
+            "button": "Deschideți consola"
+        },
+        "trialEnding": {
+            "heading": "Perioada de probă gratuită se încheie mâine",
+            "body": "Pe {date}, cardul dumneavoastră este debitat cu {amount} pentru {count, plural, one {# spațiu de lucru pentru clienți} few {# spații de lucru pentru clienți} other {# de spații de lucru pentru clienți}} ale {organization}, taxe excluse, apoi în fiecare lună până anulați. Pentru a vă opri, anulați din Facturare în consolă înainte de această dată.",
+            "button": "Gestionați facturarea"
         }
     },
     "machineDisk": {
-        "filling": {
-            "heading": "Discul mașinii este plin în proporție de {percent}",
-            "canAdd": "Se folosesc {used} din {total} GB. Adăugați {gb} GB pentru {price} pe lună înainte să se umple: discul crește imediat, nimic nu repornește.",
-            "cannotAdd": "Se folosesc {used} din {total} GB. Ștergeți fișierele de care coworkerii nu mai au nevoie înainte să se umple."
-        },
-        "nearlyFull": {
-            "heading": "Discul mașinii este aproape plin",
-            "canAdd": "Se folosesc {used} din {total} GB. Odată plin, coworkerii nu își mai pot salva munca. Adăugați {gb} GB pentru {price} pe lună: discul crește imediat, nimic nu repornește.",
-            "cannotAdd": "Se folosesc {used} din {total} GB. Odată plin, coworkerii nu își mai pot salva munca. Ștergeți fișierele de care nu mai au nevoie."
-        },
-        "addStorage": "Adăugați spațiu de stocare"
+        "heading": "Discul mașinii dumneavoastră este plin în proporție de {percent}",
+        "usage": "{used} din {total} GB sunt folosiți. Când se umple, coworkerii dumneavoastră nu își mai pot salva munca.",
+        "free": "Pentru a face loc, cereți unuia dintre coworkeri să șteargă fișierele vechi de care nu mai are nevoie.",
+        "grow": "Sau dați-i mai mult spațiu, fișierele dumneavoastră se păstrează:",
+        "storageOption": "Încă {gb} GB de stocare pentru {price} pe lună",
+        "machineOption": "{size, select, medium {O mașină medie} large {O mașină mare} other {O mașină mai mare}} pentru încă {price} pe lună",
+        "openBilling": "Vedeți opțiunile"
     },
     "runAlert": {
         "body": "Ați creat această alertă în Notificări, Alerte. Modificați-o sau dezactivați-o acolo.",
         "openRuns": "Vedeți rulările",
         "openRequests": "Vedeți ce așteaptă"
+    },
+    "workspacePaused": {
+        "preview": "Spațiul dumneavoastră de lucru este pus pe pauză, totul este păstrat până pe {keptUntil}",
+        "heading": "Spațiul dumneavoastră de lucru este pus pe pauză",
+        "body": "Plata pentru <strong>{workspace}</strong> nu a reușit, așa că coworkerii săi sunt pe pauză. Nu se șterge nimic: ei și tot ce știu sunt păstrați până pe <strong>{keptUntil}</strong>. Adăugați alt card și totul revine dintr-un clic, exact cum l-ați lăsat.",
+        "button": "Folosiți alt card",
+        "footnote": "Nu e momentul potrivit? Nu se mai percepe nimic cât timp este pus pe pauză."
+    },
+    "connectAi": {
+        "preview": "Coworkerii dumneavoastră rulează pe propriul AI, fără credite care se epuizează",
+        "heading": "Conectați-vă abonamentul AI (Claude, ChatGPT...)",
+        "body": "Fără un AI propriu conectat, <strong>{agentName}</strong> și ceilalți coworkeri ai dumneavoastră folosesc creditele {brand} și se opresc când acestea se epuizează.",
+        "how": "Conectați abonamentul Claude, ChatGPT sau Grok, ori o cheie API: durează 2 minute și nu se percepe nimic.",
+        "button": "Conectez AI-ul meu",
+        "dayOnUs": "Conectarea AI-ului adaugă o zi gratuită la perioada de probă."
+    },
+    "founderNote": {
+        "subject": "O întrebare rapidă",
+        "greetingNamed": "Salut, {firstName},",
+        "greeting": "Salut,",
+        "intro": "Sunt Théo, cofondator {brand}. Mulțumesc că ți-ai început perioada de probă.",
+        "question": "O singură întrebare: ce ai vrea să facă {brand} pentru tine?",
+        "templates": "Dacă nu ai încă o idee, apasă pe \"Templates\" în aplicație (coloana din stânga sau butonul Template de pe panoul tău). Vei găsi coworkeri gata făcuți, pe care îi poți instala așa cum sunt.",
+        "video": "Iar ca să vezi cum creezi primul coworker în 5 minute: {url}",
+        "reply": "Răspunde pur și simplu la acest e-mail, citesc tot.",
+        "signature": "Théo",
+        "unsubscribe": "Dezabonează-te de la aceste e-mailuri: {url}"
+    },
+    "connectTool": {
+        "preview": "Coworkerul dumneavoastră lucrează în instrumentele dumneavoastră, chiar și cu computerul oprit",
+        "headingNamed": "Conectați {tool} la spațiul dumneavoastră de lucru",
+        "heading": "Conectați un instrument de lucru la {agentName}",
+        "bodyNamed": "Odată conectat {tool}, <strong>{agentName}</strong> lucrează în el pentru dumneavoastră: sortează, răspunde și urmărește, chiar și cu computerul oprit.",
+        "body": "Conectați LinkedIn sau WhatsApp, iar <strong>{agentName}</strong> poate prospecta pentru dumneavoastră sau răspunde la mesaje, chiar și cu computerul oprit.",
+        "button": "Conectați un instrument",
+        "video": "<video>Vedeți cum creați un coworker pentru prospectare</video>.",
+        "dayOnUs": "Conectarea unui instrument adaugă încă 1 zi la proba gratuită."
+    },
+    "moreTime": {
+        "preview": "Încă {count} zile de probă, dintr-un clic",
+        "heading": "Aveți nevoie de mai mult timp?",
+        "body": "Ați revenit des în ultimele zile, iar <strong>{agentName}</strong> mai are multe de arătat. Luați {count, plural, one {# zi} few {# zile} other {# de zile}} în plus de probă, fără costuri.",
+        "button": "{count, plural, one {Adăugați # zi la proba mea} few {Adăugați # zile la proba mea} other {Adăugați # de zile la proba mea}}",
+        "footnote": "Cardul este debitat doar la sfârșitul probei. Până atunci puteți anula oricând, dintr-un clic."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "Coworkerii dumneavoastră sunt la un pas",
+            "heading": "Proba de {days} zile {brand} vă așteaptă",
+            "body": "Răspunsurile dumneavoastră sunt salvate, iar spațiul de lucru este pregătit: începeți proba de {days} zile și Chief of Staff creează împreună cu dumneavoastră primii coworkeri.",
+            "button": "Începeți proba gratuită",
+            "footnote": "Vă trimitem un e-mail cu o zi înainte de prima debitare, iar anularea se face dintr-un clic din Facturare."
+        },
+        "cardless": {
+            "preview": "{days} zile de probă, fără card",
+            "heading": "Încercați {brand} timp de {days} zile, fără card",
+            "body": "Începeți acum proba de {days} zile, fără card: Chief of Staff creează împreună cu dumneavoastră primii coworkeri, și nu se debitează nimic.",
+            "button": "Începeți proba fără card",
+            "footnote": "Linkul este valabil 7 zile, doar pentru spațiul dumneavoastră de lucru. La sfârșitul probei, adăugați un card pentru ca coworkerii dumneavoastră să lucreze în continuare."
+        }
+    },
+    "pauseResuming": {
+        "preview": "Spațiul dumneavoastră de lucru {brand} revine pe {date}",
+        "heading": "Spațiul dumneavoastră de lucru revine peste {daysLeft, plural, =1 {o zi} one {# zi} few {# zile} other {# de zile}}",
+        "body": "Pauza pentru <strong>{workspace}</strong> se încheie pe <strong>{date}</strong>. Coworkerii dumneavoastră revin în acea zi cu memoria și fișierele lor, iar planul este facturat din nou de atunci.",
+        "button": "Revedeți planul meu",
+        "footnote": "Nu sunteți gata să reveniți? Anulați înainte de {date} din Facturare, în meniul spațiului dumneavoastră de lucru, și cardul nu va mai fi taxat."
+    },
+    "switchToYearly": {
+        "preview": "Același plan, cu {percent}% mai ieftin, facturat o dată pe an",
+        "heading": "Economisiți {percent}% cu planul anual",
+        "headingNamed": "{firstName}, economisiți {percent}% cu planul anual",
+        "body": "Ați folosit {brand} în <strong>{days, plural, one {# zi} few {# zile} other {# de zile}}</strong> din ultimele 30. Facturat o dată pe an, același plan costă cu <strong>{percent}% mai puțin</strong> decât lună de lună.",
+        "button": "Treceți la anual",
+        "footnote": "Anul începe în ziua în care treceți, iar partea nefolosită din luna aceasta este creditată."
+    },
+    "referral": {
+        "rule": "Prietenul dumneavoastră primește o lună gratuită, iar dumneavoastră primiți o lună gratuită pentru fiecare prieten care se abonează, până la {cap}."
+    },
+    "referralInvite": {
+        "preview": "Linkul dumneavoastră pentru a oferi unui prieten o lună gratuită",
+        "heading": "Oferiți unui prieten o lună de {brand}",
+        "headingNamed": "{firstName}, oferiți unui prieten o lună de {brand}",
+        "body": "Cunoașteți pe cineva care ar putea folosi și el coworkeri? Trimiteți-i linkul dumneavoastră.",
+        "button": "Vedeți recomandările dumneavoastră",
+        "footnote": "Doar un cont nou poate folosi linkul dumneavoastră. Lunile se scad din următoarele facturi."
+    },
+    "usageReview": {
+        "preview": "După {months} luni, ce au făcut coworkerii dumneavoastră",
+        "heading": "{months} luni de {brand}",
+        "headingNamed": "{firstName}, {months} luni cu {brand}",
+        "body": "Iată ce au făcut coworkerii dumneavoastră pentru dumneavoastră.",
+        "coworkers": "{count, plural, one {# coworker} few {# coworkeri} other {# de coworkeri}}",
+        "runs": "{count, plural, one {# rulare reușită} few {# rulări reușite} other {# de rulări reușite}}",
+        "highlight": {
+            "storage": "Discul mașinii dumneavoastră este plin în proporție de {percent}%. Încă {gb} GB costă {price} pe {period, select, year {an} other {lună}}, iar fiecare fișier rămâne unde este.",
+            "linkedin": "Dați unui coworker un cont LinkedIn de pe care să prospecteze, cu mesaje, invitații și căutare de profiluri, pentru {price} pe {period, select, year {an} other {lună}}.",
+            "whatsapp": "Dați unui coworker un număr WhatsApp de pe care să răspundă, cu text, fișiere și mesaje vocale, pentru {price} pe {period, select, year {an} other {lună}}."
+        },
+        "button": {
+            "storage": "Adăugați spațiu de stocare",
+            "linkedin": "Adăugați LinkedIn Pro",
+            "whatsapp": "Adăugați WhatsApp Pro",
+            "open": "Deschideți {brand}"
+        },
+        "referralIntro": "Cunoașteți pe cineva care ar putea folosi coworkeri?"
+    },
+    "usageDrop": {
+        "preview": "Ce au făcut coworkerii dumneavoastră luna aceasta și încă unul de încercat",
+        "heading": "Încă un coworker de încercat",
+        "headingNamed": "{firstName}, încă un coworker de încercat",
+        "headingRuns": "{count, plural, one {# rulare pentru dumneavoastră luna aceasta} few {# rulări pentru dumneavoastră luna aceasta} other {# de rulări pentru dumneavoastră luna aceasta}}",
+        "runs": "În ultimele 30 de zile, coworkerii dumneavoastră au terminat <strong>{count, plural, one {# rulare} few {# rulări} other {# de rulări}}</strong>, cât timp v-ați ocupat de restul.",
+        "idea": "O idee pentru următorul: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "Configurați în aplicație",
+            "open": "Deschideți {brand}"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "White label: un spațiu de lucru pentru fiecare client, sub brandul dumneavoastră",
+            "heading": "Coworkerii dumneavoastră, pentru clienții dumneavoastră, sub brandul dumneavoastră",
+            "headingNamed": "{firstName}, coworkerii dumneavoastră pentru clienții dumneavoastră, sub brandul dumneavoastră",
+            "body": "Cu white label, fiecare dintre clienții dumneavoastră primește un spațiu de lucru propriu, cu coworkerii lui, sub numele și logoul dumneavoastră. Începe de la 5 spații de lucru pentru clienți, cu probă gratuită.",
+            "video": "<video>Priviți: agenți AI white label sub propriul brand</video>"
+        },
+        "cancelled": {
+            "preview": "Dacă ați creat coworkeri pentru clienți",
+            "heading": "Înainte să plecați: {brand} sub propriul brand",
+            "headingNamed": "{firstName}, înainte să plecați: {brand} sub propriul brand",
+            "body": "Dacă vindeați AI clienților, white label oferă fiecăruia un spațiu de lucru propriu, sub numele și logoul dumneavoastră. Începe de la 5 spații de lucru pentru clienți, cu probă gratuită.",
+            "video": "<video>Priviți: agenți AI white label sub propriul brand</video>"
+        },
+        "button": "Vedeți {brand} White Label",
+        "footnote": "Preferați să discutăm mai întâi? <call>Programați un apel</call>, este opțional."
+    },
+    "trustpilotInvite": {
+        "preview": "Două minute pe Trustpilot, indiferent ce părere aveți",
+        "heading": "Cum vă merge cu {brand}?",
+        "headingNamed": "{firstName}, cum vă merge cu {brand}?",
+        "body": "Indiferent ce părere aveți, o recenzie pe Trustpilot le spune următoarelor echipe la ce să se aștepte, iar nouă ne spune ce să reparăm. Durează două minute.",
+        "button": "Scrieți o recenzie",
+        "footnote": "Durează două minute și citim fiecare recenzie."
+    },
+    "moreTimeLight": {
+        "preview": "Încă {count} zile de probă gratuită pentru dumneavoastră",
+        "heading": "Încă {count} zile de probă gratuită pentru dumneavoastră",
+        "body": "Credem că nu ați explorat încă tot potențialul {brand}. De aceea vă oferim încă {count} zile gratuit, ca să mai puteți încerca {brand}.",
+        "button": "{count, plural, one {Adăugați încă # zi la proba mea} few {Adăugați încă # zile la proba mea} other {Adăugați încă # de zile la proba mea}}"
     }
 }

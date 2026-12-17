@@ -3,24 +3,29 @@
 import { formatCredits, MICROS_PER_CREDIT, type Brand } from '@rerun/contracts'
 import { QuestionForm, ToolCallRow } from '@rerun/ui/chat'
 import { Orb } from '@rerun/ui/foreman'
+import { CoworkerPortraitsProvider, type PortraitIdentity } from '@rerun/ui/inbox'
 import { AgentBuddy } from '@rerun/ui/iso-grid'
 import { Badge, ScrollFade } from '@rerun/ui/primitives'
 import { useLocale, useTranslations } from 'next-intl'
+import { useMemo, type ReactNode } from 'react'
 
 import { PromptInput, PromptInputButton, PromptInputFooter, PromptInputSubmit, PromptInputTextarea } from '@/components/ai-elements/prompt-input'
 import { MessageView } from '@/components/chat/MessageView'
 import { Progress } from '@/components/ui/progress'
-import { CoworkerTile, type CoworkerTileActions } from '@/components/workspace-view/CoworkerTile'
+import type { CoworkerMenuActions } from '@/components/agent/CoworkerMenuItems'
+import { CoworkerTile } from '@/components/workspace-view/CoworkerTile'
 import type { IsoAgent } from '@/lib/board/types'
 import { ChevronDownIcon, InboxIcon, PaperclipIcon, SearchIcon } from '@/lib/icons'
 import type { CoworkerPreview } from '@/stores/coworker-previews.store'
+
+import { cn } from '@/lib/utils'
 
 import { SquareLogo } from '../SquareLogo'
 
 const noop = () => {}
 const MINUTE_MS = 60_000
 const CREDIT_LEFT = 1240
-const ACTIONS: CoworkerTileActions = { onNewConversation: noop, onAllConversations: noop, onOpenCard: noop }
+const ACTIONS: CoworkerMenuActions = { onNewConversation: noop, onOpenCard: noop }
 
 const agentOf = (id: string, name: string, status: IsoAgent['status'] = 'idle'): IsoAgent => ({ id, name, handle: null, description: null, templateId: null, status, position: { col: 0, row: 0 }, workspaceId: 1, spaceId: 'preview', disabledAt: null, disabledReason: null })
 const previewOf = (minutes: number, text: string): CoworkerPreview => ({ sessionId: text, title: text, status: 'idle', updatedAt: new Date(Date.now() - minutes * MINUTE_MS).toISOString(), lastMessage: { text, from: 'agent', authorId: null } })
@@ -33,8 +38,29 @@ const TEAM = [
     { id: 'lab-vega', name: 'Vega', line: 'vega', minutes: 120, status: 'idle', unseen: true },
 ] as const
 
-// The app's own pieces, in a conversation that shows every place the brand's color is worn.
-export function AppPreview({ brand }: { brand: Brand }) {
+// The app's own pieces, in a conversation that shows every place the brand's color is worn. Its
+// coworkers wear the library's first images, as a client's do: no buddy, no orb.
+export function AppPreview({ brand, coworkerImageUrls }: { brand: Brand; coworkerImageUrls: string[] }) {
+    return (
+        <PreviewPortraits brand={brand} coworkerImageUrls={coworkerImageUrls}>
+            <AppScreen brand={brand} />
+        </PreviewPortraits>
+    )
+}
+
+export function PreviewPortraits({ brand, coworkerImageUrls, children }: { brand: Brand; coworkerImageUrls: string[]; children: ReactNode }) {
+    const t = useTranslations('organization.preview')
+    const imagesKey = coworkerImageUrls.join(' ')
+    const coworkers = useMemo(() => new Map<string, PortraitIdentity>(TEAM.map(({ id, name }, index) => [id, { name, imageUrl: imagesKey.split(' ').filter(Boolean)[index] ?? null }])), [imagesKey])
+    const chiefOfStaff = useMemo(() => ({ name: t('chief'), imageUrl: brand.chiefOfStaffImageUrl }), [t, brand.chiefOfStaffImageUrl])
+    return (
+        <CoworkerPortraitsProvider coworkers={coworkers} chiefOfStaff={chiefOfStaff}>
+            {children}
+        </CoworkerPortraitsProvider>
+    )
+}
+
+function AppScreen({ brand }: { brand: Brand }) {
     const t = useTranslations('organization.preview')
     return (
         <main className="flex h-dvh overflow-hidden bg-background text-foreground">
@@ -47,30 +73,7 @@ export function AppPreview({ brand }: { brand: Brand }) {
                         {t('admin')}
                     </Badge>
                 </header>
-                <ScrollFade className="min-h-0 flex-1">
-                    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
-                        <MessageView message={{ id: 'ask', role: 'user', parts: [{ type: 'text', text: t('ask') }] }} agentId="lab-nova" />
-                        <ToolCallRow label={t('tool')} status="running" summary={t('toolSummary')} />
-                        <MessageView message={{ id: 'answer', role: 'assistant', parts: [{ type: 'text', text: t('answer') }] }} agentId="lab-nova" />
-                        <QuestionForm inline questions={[{ question: t('question'), options: [{ label: t('optionSmall') }, { label: t('optionHiring') }], multiple: false }]} onSubmit={noop} />
-                    </div>
-                </ScrollFade>
-                <div className="shrink-0 p-3">
-                    <div className="mx-auto max-w-2xl">
-                        <PromptInput onSubmit={noop}>
-                            <PromptInputTextarea placeholder={t('composer')} />
-                            <PromptInputFooter>
-                                <p className="px-1 text-xs text-muted-foreground">{t('tier')}</p>
-                                <div className="flex items-center gap-1">
-                                    <PromptInputButton tooltip={t('attach')} aria-label={t('attach')}>
-                                        <PaperclipIcon className="size-4" />
-                                    </PromptInputButton>
-                                    <PromptInputSubmit status="ready" />
-                                </div>
-                            </PromptInputFooter>
-                        </PromptInput>
-                    </div>
-                </div>
+                <PreviewConversation />
             </section>
         </main>
     )
@@ -101,16 +104,7 @@ function Sidebar({ brand }: { brand: Brand }) {
                     </Badge>
                 </p>
             </div>
-            <ul className="min-h-0 flex-1 space-y-0.5 overflow-hidden px-2">
-                <li>
-                    <CoworkerTile agent={agentOf('preview-chief', t('chief'))} preview={previewOf(2, t('lines.chief'))} viewerId="me" selected={false} unseen={false} onOpen={noop} actions={ACTIONS} avatar={size => <Orb size={size * 0.75} facing="right" />} />
-                </li>
-                {TEAM.map(({ id, name, line, minutes, status, unseen }, index) => (
-                    <li key={id}>
-                        <CoworkerTile agent={agentOf(id, name, status)} preview={previewOf(minutes, t(`lines.${line}`))} viewerId="me" selected={index === 0} unseen={unseen} onOpen={noop} actions={ACTIONS} />
-                    </li>
-                ))}
-            </ul>
+            <TeamList className="min-h-0 flex-1 overflow-hidden px-2" />
             <div className="space-y-1.5 border-t border-border p-4 text-xs">
                 <p className="flex justify-between">
                     <span className="text-muted-foreground">{t('credits')}</span>
@@ -119,5 +113,55 @@ function Sidebar({ brand }: { brand: Brand }) {
                 <Progress value={58} size="md" />
             </div>
         </aside>
+    )
+}
+
+// The conversation of a coworker, from the question asked to the composer, at any width.
+export function PreviewConversation({ className }: { className?: string }) {
+    const t = useTranslations('organization.preview')
+    return (
+        <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
+            <ScrollFade className="min-h-0 flex-1">
+                <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4">
+                    <MessageView message={{ id: 'ask', role: 'user', parts: [{ type: 'text', text: t('ask') }] }} />
+                    <ToolCallRow label={t('tool')} status="running" summary={t('toolSummary')} />
+                    <MessageView message={{ id: 'answer', role: 'assistant', parts: [{ type: 'text', text: t('answer') }] }} />
+                    <QuestionForm inline questions={[{ question: t('question'), options: [{ label: t('optionSmall') }, { label: t('optionHiring') }], multiple: false }]} onSubmit={noop} />
+                </div>
+            </ScrollFade>
+            <div className="shrink-0 p-3">
+                <div className="mx-auto max-w-2xl">
+                    <PromptInput onSubmit={noop}>
+                        <PromptInputTextarea placeholder={t('composer')} />
+                        <PromptInputFooter>
+                            <p className="px-1 text-xs text-muted-foreground">{t('tier')}</p>
+                            <div className="flex items-center gap-1">
+                                <PromptInputButton tooltip={t('attach')} aria-label={t('attach')}>
+                                    <PaperclipIcon className="size-4" />
+                                </PromptInputButton>
+                                <PromptInputSubmit status="ready" />
+                            </div>
+                        </PromptInputFooter>
+                    </PromptInput>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+// The Chief of Staff, then every coworker with the last line it wrote.
+function TeamList({ className }: { className?: string }) {
+    const t = useTranslations('organization.preview')
+    return (
+        <ul className={cn('space-y-0.5', className)}>
+            <li>
+                <CoworkerTile agent={agentOf('preview-chief', t('chief'))} preview={previewOf(2, t('lines.chief'))} viewerId="me" selected={false} unseen={false} onOpen={noop} actions={ACTIONS} avatar={size => <Orb size={size * 0.75} facing="right" />} />
+            </li>
+            {TEAM.map(({ id, name, line, minutes, status, unseen }, index) => (
+                <li key={id}>
+                    <CoworkerTile agent={agentOf(id, name, status)} preview={previewOf(minutes, t(`lines.${line}`))} viewerId="me" selected={index === 0} unseen={unseen} onOpen={noop} actions={ACTIONS} />
+                </li>
+            ))}
+        </ul>
     )
 }

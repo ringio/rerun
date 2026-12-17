@@ -1,13 +1,12 @@
 import type Stripe from 'stripe'
 import { isBasePriceId, isPlanPriceId } from './stripe'
 
-// Two kinds of subscription now live on the same Stripe customer: the workspace's Rerun plan, and
-// any number of template subscriptions bought from the marketplace. They arrive through the same
-// `customer.subscription.*` events, and `applySubscriptionToWorkspace` resolves its workspace by
-// falling back to `stripe_customer_id` — so without this discriminator a template subscription
-// would overwrite the workspace's own billing snapshot.
+// A template subscription bought from the retired marketplace can still sit on the customer of a
+// workspace's plan. It arrives through the same `customer.subscription.*` events, and
+// `applySubscriptionToWorkspace` resolves its workspace by falling back to `stripe_customer_id` — so
+// without this discriminator it would overwrite the workspace's own billing snapshot.
 
-export const TEMPLATE_PURCHASE_KIND = 'template_purchase'
+const TEMPLATE_PURCHASE_KIND = 'template_purchase'
 
 // Three layers, in order of trust. The metadata is written by our own checkout, so it is
 // authoritative for anything created from now on; `metadata.plan` positively identifies a plan
@@ -21,12 +20,8 @@ export function isTemplateSubscription(subscription: Stripe.Subscription): boole
     return items.length > 0 && !items.some(item => isPlanPriceId(item.price?.id))
 }
 
-export function isTemplateCheckoutSession(session: Stripe.Checkout.Session): boolean {
-    return session.metadata?.kind === TEMPLATE_PURCHASE_KIND
-}
-
 // current_period_end moved from the subscription to its items in recent API versions. Shared with
-// billing.service.ts rather than written twice: the fallback is the kind of detail that rots when
+// ee/services/billing rather than written twice: the fallback is the kind of detail that rots when
 // it is duplicated. With add-ons, item[0] is not guaranteed to be the base item (a freshly added
 // add-on can sit first), so prefer the base item and fall back to the latest item end.
 export function subscriptionPeriodEndIso(subscription: Stripe.Subscription): string | null {
@@ -42,4 +37,11 @@ export function subscriptionPeriodEndIso(subscription: Stripe.Subscription): str
 
 export function stripeTimestampIso(seconds: number | null | undefined): string | null {
     return seconds ? new Date(seconds * 1000).toISOString() : null
+}
+
+// The day a cancellation asked for ends the subscription: a date set on it, or the end of the period
+// it was cancelled at.
+export function subscriptionCancelAtIso(subscription: Stripe.Subscription): string | null {
+    const cancelAt = subscription.cancel_at ?? (subscription.cancel_at_period_end ? Date.parse(subscriptionPeriodEndIso(subscription) ?? '') / 1000 : null)
+    return cancelAt && Number.isFinite(cancelAt) ? new Date(cancelAt * 1000).toISOString() : null
 }

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { tool, type ToolSet } from 'ai'
-import { desktopAppSchema, type DesktopApp } from '@rerun/contracts'
+import { desktopAppSchema, errorMessage, VAULT_ENV_KEY_RE, type DesktopApp } from '@rerun/contracts'
 import { z } from 'zod'
 import type { LoadedConnection } from '../../connections/types.js'
-import type { AgentConfig } from '../../agents/types.js'
+import { opensToolImages, type AgentConfig } from '../../agents/types.js'
 import type { Provider } from '@rerun/contracts'
 import { openDesktopApp } from '../../desktop/apps.js'
 import { ControlRefusal, captureScreen, click, controlScreen, drag, movePointer, pressKeys, scroll, typeText, type ScreenControl, type Screenshot } from '../../desktop/control.js'
@@ -18,7 +18,7 @@ import type { RunContext } from '../../runtime/context.js'
 import { newId } from '../../lib/ids.js'
 import { createScreenBudget, noScreenshotLeft } from '../../runtime/screen-budget.js'
 import { createScreenshotStore } from '../../runtime/screenshots.js'
-import { publicHttpUrl } from '../url.js'
+import { EngineAddressError, isEngineAddress, publicHttpUrl } from '../url.js'
 import { agentVariables } from '../../agents/process-env.js'
 
 const ACTIONS = ['screenshot', 'left_click', 'right_click', 'double_click', 'mouse_move', 'left_click_drag', 'scroll', 'type', 'key', 'wait'] as const
@@ -37,7 +37,7 @@ const VIEW_IMAGE_NOTE = 'Open screenshotPath with view_image to see your screen 
 const coordinate = z.array(z.number()).length(2)
 
 const text = z.string().optional()
-const secret = z.string().min(1).optional()
+const secret = z.string().optional().describe('For type, instead of text: the name of a variable whose value is typed unseen. Leave it empty to type text.')
 const duration = z.number().min(0).max(10).optional()
 
 const computerInput = z.object({
@@ -45,7 +45,7 @@ const computerInput = z.object({
     coordinate: coordinate.optional().describe('[x, y] in pixels of the latest screenshot, from its top-left corner.'),
     start_coordinate: coordinate.optional().describe('[x, y] where a left_click_drag starts.'),
     text: text.describe('The text to type, or for key the keys to press: "Return", "Escape", "ctrl+a", "shift+Tab". Several presses are separated by a space.'),
-    secret: secret.describe('For type, instead of text: a variable whose value is typed unseen.'),
+    secret,
     scroll_direction: z.enum(['up', 'down', 'left', 'right']).optional(),
     scroll_amount: z.number().int().min(1).max(30).optional(),
     duration: duration.describe('Seconds to wait, for the wait action.'),
@@ -72,7 +72,7 @@ export function offersComputer(config: AgentConfig): boolean {
 // Decided on the model the run uses, not on the agent's setting: driving a screen means reading its
 // screenshots, and an OpenCode model without vision never gets them.
 export function runOffersComputer(config: AgentConfig, provider: Provider, model: string, connection?: LoadedConnection | null): boolean {
-    return offersComputer(config) && modelSeesImages(provider, model, connection)
+    return offersComputer(config) && modelSeesImages(provider, model, connection) && opensToolImages(provider, config, false)
 }
 
 // One screen per agent and runs of one agent can overlap (a chat, a schedule, a call from another
@@ -138,16 +138,24 @@ function need<T>(value: T | undefined, field: string, action: Action): T {
 }
 
 // A model taught to write `${KEY}` elsewhere may pass the variable that way here too.
+const variableName = (name: string): string => name.replace(/^\$\{(.+)\}$/, '$1')
+const TEXT_AND_SECRET = 'type takes text or secret, not both: send only text to type visible text, or only secret with an empty text to type a variable.'
+
 function secretValue(agent: RunContext['agent'], name: string): string {
-    const key = name.replace(/^\$\{(.+)\}$/, '$1')
+    const key = variableName(name)
     const value = agentVariables(agent)[key]
     if (!value) throw new ControlRefusal(`${key} has no value. Ask the user for it with request_secret, then type it.`)
     return value
 }
 
+// Some models fill every field of the call, so a secret next to a text is filler unless it names a variable.
 function textToType(agent: RunContext['agent'], input: ScreenAction): string {
-    if (input.secret === undefined) return need(input.text, 'text', input.action)
-    if (input.text !== undefined) throw new ControlRefusal('type takes text or secret, not both.')
+    if (!input.secret) return need(input.text, 'text', input.action)
+    if (input.text) {
+        if (Object.hasOwn(agentVariables(agent), variableName(input.secret))) throw new ControlRefusal(TEXT_AND_SECRET)
+        return input.text
+    }
+    if (!VAULT_ENV_KEY_RE.test(variableName(input.secret))) throw new ControlRefusal('secret takes the name of a variable. Put the text to type in text.')
     return secretValue(agent, input.secret)
 }
 
@@ -180,7 +188,7 @@ async function perform(agent: RunContext['agent'], control: ScreenControl, input
 const settleAfter = (action: Action): number => (action === 'screenshot' || action === 'wait' ? 0 : SETTLE_MS)
 
 function stoppedPartway(err: unknown, action: Action, step: number, steps: number): Error {
-    const reason = err instanceof Error ? err.message : String(err)
+    const reason = errorMessage(err)
     const message = `${reason} Stopped at ${action}, step ${step} of ${steps}: the steps before it went through, do not redo them. Take a screenshot to see where that left you.`
     return err instanceof ControlRefusal ? new ControlRefusal(message) : new Error(message)
 }
@@ -290,7 +298,7 @@ export function computerTools(ctx: RunContext): { tools: ToolSet; release: () =>
             } catch (err) {
                 if (signal?.aborted) throw err
                 if (err instanceof ControlRefusal) return refused(err.message)
-                return { status: 'failed' as const, reason: err instanceof Error ? err.message : String(err) }
+                return { status: 'failed' as const, reason: errorMessage(err) }
             }
         })
     }
@@ -298,6 +306,7 @@ export function computerTools(ctx: RunContext): { tools: ToolSet; release: () =>
     const openApp = async (app: DesktopApp, url: string | undefined): Promise<void> => {
         if (app === 'terminal' && !ctx.agent.config.tools.shell) throw new ControlRefusal('The terminal is off for this agent: its shell tool is disabled.')
         if (app === 'files' && !ctx.agent.config.tools.filesystem) throw new ControlRefusal('The file manager is off for this agent: its filesystem tool is disabled.')
+        if (app === 'browser' && url && isEngineAddress(url)) throw new ControlRefusal(new EngineAddressError(url).message)
         if (app === 'browser') holdUntilRelease(await holdBrowser(id, url))
         if (released) throw new ControlRefusal(RUN_OVER)
         await openDesktopApp(id, app)

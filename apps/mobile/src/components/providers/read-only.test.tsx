@@ -1,13 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react-native'
 
 import { AI_PROVIDERS_ADMIN_ONLY } from '@/auth/access'
-import { AI_CONNECTIONS_FULL, AI_CONNECTIONS_RERUN_ONLY } from '@/mocks/aiConnections'
 import { isSwitchDisabled } from '@/test/switch'
 
+import { AI_CONNECTIONS_FULL, AI_CONNECTIONS_RERUN_ONLY } from './__fixtures__/ai-connections'
 import { ConnectionDetail } from './ConnectionDetail'
 import { ProvidersList } from './ProvidersList'
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn(), push: jest.fn(), replace: jest.fn(), canGoBack: () => true } }))
+jest.mock('@/data/useBrand', () => ({ useBrandName: () => 'Rerun', useUnderBrand: () => false }))
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default)
 jest.mock('react-native-svg', () => ({ __esModule: true, default: () => null, Path: () => null }))
 

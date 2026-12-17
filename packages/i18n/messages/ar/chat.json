@@ -14,6 +14,7 @@
         "copy": "نسخ",
         "copyLink": "نسخ الرابط",
         "link": "رابط",
+        "fork": "تفريع",
         "delete": "حذف",
         "editHint": "تُستبدل الردود التي تلي هذه الرسالة.",
         "cancel": "إلغاء",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "افتح هذا الزميل من اللوحة لتصفح قاعدة بياناته."
     },
+    "tableLinks": {
+        "action": "{action, select, created {تم إنشاء الجدول} updated {تم تحديث الجدول} other {تمت قراءة الجدول}}",
+        "openTable": "افتح الجدول {table}"
+    },
     "conversation": {
         "emptyTitle": "لا توجد رسائل بعد",
         "emptyDescription": "ابدأ محادثة لتظهر الرسائل هنا",
@@ -147,11 +152,6 @@
         "showLess": "عرض أقل",
         "showMore": "عرض المزيد",
         "openFile": "فتح {path}",
-        "branch": {
-            "previous": "الفرع السابق",
-            "next": "الفرع التالي",
-            "page": "{current} من {total}"
-        },
         "goodResponse": "رد جيد",
         "badResponse": "رد سيئ",
         "regenerate": "إعادة الإنشاء",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, zero {لم تُلخَّص أي رسالة سابقة} one {تم تلخيص رسالة سابقة واحدة} two {تم تلخيص رسالتين سابقتين} few {تم تلخيص # رسائل سابقة} many {تم تلخيص # رسالة سابقة} other {تم تلخيص # رسالة سابقة}}",
         "recovered": "تم تحرير ~{tokens} رمز"
     },
+    "routeDivider": {
+        "label": "التوجيه الذكي",
+        "otherwise": "أي شيء آخر",
+        "modelOn": "{model} عبر {connection}",
+        "why": "لماذا",
+        "whyTitle": "لماذا {route}",
+        "boundary": {
+            "first-message": "قرأ التوجيه الذكي الرسالة الأولى في هذه المحادثة.",
+            "compaction": "أعاد التوجيه الذكي قراءة الرسالة بعد تلخيص هذه المحادثة.",
+            "idle": "أعاد التوجيه الذكي قراءة الرسالة بعد توقف أطول من مدة احتفاظ الذاكرة المؤقتة بالمحادثة."
+        },
+        "matched": "طابقت الرسالة المسار:",
+        "matchedSure": "طابقت الرسالة المسار، بثقة {percent}%:",
+        "unsure": "لم يطابق أي مسار بوضوح، لذا تعمل هذه المحادثة على {model}، النموذج الاحتياطي.",
+        "unavailable": "لم يستجب التوجيه الذكي في الوقت المحدد، لذا تعمل هذه المحادثة على {model}، النموذج الاحتياطي.",
+        "stays": "تبقى هذه المحادثة على {model} حتى التوقف أو التلخيص التالي، لتبقى ذاكرتها المؤقتة فعّالة."
+    },
     "providerSwitch": {
         "limit": "تم بلوغ حد {plan} · {model}",
         "limitUntil": "تم بلوغ حد {plan} · {model} حتى {time}",
         "limitUntilDate": "تم بلوغ حد {plan} · {model} حتى {date}، {time}",
-        "back": "تمت إعادة ضبط {plan}. العودة إلى {model}."
+        "back": "تمت إعادة ضبط {plan}. العودة إلى {model}.",
+        "failed": "{plan} غير متاح · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "يستأنف في {time}",
+        "resumesOn": "يستأنف في {date}، {time}",
+        "resuming": "يستأنف الآن",
+        "switch": "تبديل النموذج"
     },
     "scheduledRun": {
         "label": "تشغيل مجدول",
@@ -346,6 +370,25 @@
         "promptTitle": "تعليمات {name}",
         "payloadTitle": "بيانات {name}"
     },
+    "triggerOrigin": {
+        "active": "نشط",
+        "paused": "متوقف مؤقتًا",
+        "url": "URL",
+        "copyUrl": "نسخ URL",
+        "calls": "الاستدعاءات",
+        "callsValue": "{count, plural, zero {لا استدعاءات} one {استدعاء واحد} two {استدعاءان} few {# استدعاءات} many {# استدعاءً} other {# استدعاء}}، آخرها {when}",
+        "callsNever": "لم يُستدعَ أبدًا",
+        "when": "متى",
+        "lastRun": "آخر تشغيل",
+        "lastRunNever": "لم يُشغَّل أبدًا",
+        "instruction": "التعليمات",
+        "openInTriggers": "فتح في المشغّلات",
+        "openInScheduled": "فتح في المجدولة",
+        "webhookDeleted": "لم يعد هذا الـ Webhook موجودًا",
+        "routineDeleted": "لم تعد هذه المهمة الدورية موجودة",
+        "webhookDeletedDescription": "حُذف بعد هذا التشغيل.",
+        "routineDeletedDescription": "حُذفت بعد هذا التشغيل."
+    },
     "question": {
         "tooManyFiles": "يمكنك إرفاق {max} ملفات كحد أقصى. لم تتم إضافة {rejected}.",
         "uploadsFailed": "{count, plural, zero {تم رفع كل المرفقات.} one {تعذّر رفع مرفق واحد. أعد المحاولة أو أزله قبل الإجابة.} two {تعذّر رفع مرفقين. أعد المحاولة أو أزلهما قبل الإجابة.} few {تعذّر رفع # مرفقات. أعد المحاولة أو أزلها قبل الإجابة.} many {تعذّر رفع # مرفقًا. أعد المحاولة أو أزلها قبل الإجابة.} other {تعذّر رفع # مرفق. أعد المحاولة أو أزلها قبل الإجابة.}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "متابعة التشغيل",
             "cta": "متابعة",
-            "description": "يستأنف من حيث توقف الزميل."
+            "description": "يستأنف التشغيل من حيث توقف."
         },
         "retry": {
             "title": "حاول مجددًا",
@@ -476,14 +519,14 @@
             "cta": "استئناف"
         },
         "preTrial": {
-            "body": "لقد استهلكت {credits} المقدَّم مع الحساب الجديد. الاشتراك هو ما يفتح الباقي.",
+            "body": "لقد استهلكت {credits, plural, zero {لا أرصدة} one {رصيد واحد} two {رصيدان} few {# أرصدة} many {# رصيدًا} other {# رصيد}} المقدَّم مع الحساب الجديد. الاشتراك هو ما يفتح الباقي.",
             "actionDescription": "يواصل زملاؤك العمل، ويمكنك الإلغاء في أي وقت."
         },
         "subscribe": {
             "title": "اشترك الآن",
             "cta": "اشتراك",
-            "descriptionTrial": "ينهي فترتك التجريبية اليوم. {credits} مشمول كل شهر.",
-            "description": "{credits} مشمول كل شهر."
+            "descriptionTrial": "ينهي فترتك التجريبية اليوم. {credits, plural, zero {لا أرصدة} one {رصيد واحد} two {رصيدان} few {# أرصدة} many {# رصيدًا} other {# رصيد}} مشمول كل شهر.",
+            "description": "{credits, plural, zero {لا أرصدة} one {رصيد واحد} two {رصيدان} few {# أرصدة} many {# رصيدًا} other {# رصيد}} مشمول كل شهر."
         },
         "topUp": {
             "title": "اشحن رصيد {brand}",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "لا تملك مساحة العمل هذه رصيد {brand} بعد.",
-            "trial": "لقد استهلكت {credits} الخاص بفترتك التجريبية المجانية.",
+            "trial": "لقد استهلكت {credits, plural, zero {لا أرصدة} one {رصيد واحد} two {رصيدان} few {# أرصدة} many {# رصيدًا} other {# رصيد}} الخاص بفترتك التجريبية المجانية.",
             "period": "لقد استهلكت رصيد {brand} لهذه الفترة."
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, =2 {{names} كبيران جدًا للإرفاق.} zero {الملفات كبيرة جدًا للإرفاق.} one {{names} كبير جدًا للإرفاق.} two {{names} كبيران جدًا للإرفاق.} few {{names} و{more} ملفات أخرى كبيرة جدًا للإرفاق.} many {{names} و{more} ملفًا آخر كبيرة جدًا للإرفاق.} other {{names} و{more} ملف آخر كبيرة جدًا للإرفاق.}}",
-        "addFiles": "إضافة صور أو ملفات",
-        "takeScreenshot": "التقاط لقطة شاشة",
         "noMatchingFiles": "لا توجد ملفات تطابق الأنواع المقبولة.",
         "tooManyFiles": "يمكنك إرفاق {max} ملفات كحد أقصى. لم تتم إضافة {rejected}.",
         "uploadFiles": "رفع ملفات",
@@ -649,7 +690,17 @@
         "inFolder": "في {folder}",
         "titleWindow": "{coworker, select, none {استخدام {app} على <computer></computer>} other {يريد {coworker} استخدام {app} على <computer></computer>}}",
         "onlyThisWindow": "هذه النافذة فقط",
-        "screenNote": "يستخدم الفأرة ولوحة المفاتيح إلى أن ينتهي. حرّك الفأرة لاستعادتهما."
+        "screenNote": "يستخدم الفأرة ولوحة المفاتيح إلى أن ينتهي. حرّك الفأرة لاستعادتهما.",
+        "screenGrant": {
+            "allowOnce": "السماح مرة واحدة",
+            "moreDurations": "السماح لمدة أطول",
+            "routinesOff": "لن تستخدمه الروتينات رغم ذلك: يعمل هذا الكمبيوتر فقط أثناء وجود أحد في محادثة",
+            "menu": {
+                "hour": "لمدة ساعة واحدة",
+                "tonight": "حتى هذه الليلة",
+                "always": "دائمًا"
+            }
+        }
     },
     "computerLink": {
         "title": "اربط جهازك",
@@ -684,6 +735,11 @@
         "label": "انتهت المهمة على <computer>#{handle}</computer>",
         "viewReport": "عرض التقرير",
         "reportTitle": "ما أبلغ عنه #{computer}"
+    },
+    "callEnd": {
+        "failed": "فشل",
+        "answered": "ردّ",
+        "viewReport": "عرض التقرير"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "طلب شاشة #{computer}",
             "outsideWindow": "تم رفض النقر خارج {app}",
             "locked": "#{computer} مقفل",
-            "asleep": "#{computer} في وضع السكون",
+            "asleep": "شاشة #{computer} مطفأة",
             "paused": "#{computer} متوقف مؤقتًا",
             "offline": "#{computer} غير متصل",
             "screenRecordingOff": "تسجيل الشاشة متوقف على #{computer}",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "النافذة المختارة فقط: {title}",
             "locked": "افتح القفل ثم اطلب مجددًا",
-            "asleep": "أيقظه ثم اطلب مجددًا",
+            "asleep": "ليحرّك شخص أمامه الفأرة، ثم اطلب مجددًا",
             "paused": "أوقفه أحدهم مؤقتًا من الكمبيوتر نفسه",
             "offline": "تطبيق {brand} لا يعمل عليه",
             "screenRecordingOff": "فعّلها من حسابك، في تبويب تطبيق سطح المكتب",
@@ -743,5 +799,16 @@
         },
         "captureGone": "لم تعد اللقطة محفوظة",
         "captureAlt": "النافذة التي رآها الزميل"
+    },
+    "audio": {
+        "play": "تشغيل {name}",
+        "pause": "إيقاف {name} مؤقتًا",
+        "seek": "التنقل في {name}",
+        "download": "تنزيل {name}"
+    },
+    "fork": {
+        "forkedNew": "تم التفريع إلى سلسلة جديدة",
+        "open": "فتح",
+        "forkedFrom": "متفرّع من"
     }
 }

@@ -15,9 +15,11 @@ import type { NotificationRecipients } from '@/lib/notifications/routing'
 import { alertCovers, failuresCrossed, normalizeRunAlerts, overdueRequests, RUN_ALERT_EVENT, type RunAlert, type RunAlertFiring, type RunAlertKind, type WaitingRequest } from '@/lib/notifications/run-alerts'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { inBatches, selectAll, selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { toJson } from '@rerun/db/json'
 
 import { sendRunAlertEmail } from './email.service'
 import { sendWithinCap } from './email-cap.service'
+import { readMembersNotificationPrefs } from '@/app/api/_services/notification-prefs.service'
 
 type Client = SupabaseClient<Database>
 type NotificationInsert = Database['public']['Tables']['notifications']['Insert']
@@ -88,7 +90,7 @@ export async function alertOnRunEnd(workspaceId: number, end: RunEndAlertInput):
         for (const member of reaching) {
             for (const alert of alertsOf(member, ['failures', 'routine'])) {
                 if (!alertCovers(alert, end.agent.id)) continue
-                const check = alert.kind === 'failures' ? checkFailures(supabase, workspaceId, member.user_id, alert, reached.get(member.user_id) ?? new Set(), now) : routine ? checkRoutine(supabase, workspaceId, member.user_id, alert, end, routine) : null
+                const check = alert.kind === 'failures' ? checkFailures(supabase, workspaceId, alert, reached.get(member.user_id) ?? new Set(), now) : routine ? checkRoutine(supabase, workspaceId, member.user_id, alert, end, routine) : null
                 const firing = await check?.catch((err: unknown) => {
                     console.error('[run-alert] failed to check an alert', alert.id, err)
                     return null
@@ -103,7 +105,7 @@ export async function alertOnRunEnd(workspaceId: number, end: RunEndAlertInput):
 
 type Firing = { count: number; agentIds: string[]; routine?: string; requestIds?: string[]; conversation: RunAlertFiring['conversation'] }
 
-async function checkFailures(supabase: Client, workspaceId: number, userId: string, alert: RunAlert, reached: Set<string>, now: number): Promise<Omit<Firing, 'conversation'> | null> {
+async function checkFailures(supabase: Client, workspaceId: number, alert: RunAlert, reached: Set<string>, now: number): Promise<Omit<Firing, 'conversation'> | null> {
     const covered = [...reached].filter(agentId => alertCovers(alert, agentId))
     if (!covered.length) return null
     const since = new Date(now - alert.windowHours * HOUR_MS).toISOString()
@@ -266,17 +268,16 @@ async function fire(supabase: Client, workspaceId: number, userId: string, alert
     const metadata = { alertId: alert.id, alertKind: alert.kind, conversation: firing.conversation, ...(firing.requestIds && { requestIds: firing.requestIds }), notice }
     const { data: stored, error } = await supabase
         .from('notifications')
-        .insert<NotificationInsert>({ workspace_id: workspaceId, space_id: null, agent_id: singleAgentId, engine_agent_id: null, event: RUN_ALERT_EVENT, kind, message, metadata: metadata as unknown as Json, recipients, notified_at: notifiedAt })
+        .insert<NotificationInsert>({ workspace_id: workspaceId, space_id: null, agent_id: singleAgentId, engine_agent_id: null, event: RUN_ALERT_EVENT, kind, message, metadata: toJson(metadata), recipients, notified_at: notifiedAt })
         .select('id')
         .single()
     if (error || !stored) throw new Error(error?.message ?? 'run alert not stored')
 
-    const [{ data: user }, { data: session }, brand] = await Promise.all([
-        selectMaybeSingle(supabase, 'users', ['email_notification_prefs'] as const, { id: userId }),
+    const [members, { data: session }, brand] = await Promise.all([
+        readMembersNotificationPrefs(supabase, workspaceId, [userId]),
         firing.conversation ? selectMaybeSingle(supabase, 'sessions', ['id'] as const, { agent_id: firing.conversation.agentId, engine_session_id: firing.conversation.engineSessionId }) : Promise.resolve({ data: null }),
         workspaceBrand(workspaceId),
     ])
-    const prefs = user?.email_notification_prefs ?? null
     await pushNotification(supabase, {
         workspaceId,
         agentId: singleAgentId,
@@ -285,7 +286,7 @@ async function fire(supabase: Client, workspaceId: number, userId: string, alert
         sourceKey: `${STREAK_PREFIX}${alert.id}`,
         notification: { event: 'agent.notification', kind, agentId: '', message, metadata: { notice }, timestamp: notifiedAt },
         recipients,
-        members: [{ id: userId, prefs }],
+        members,
         notificationIds: { [userId]: stored.id },
     })
     if (alert.email) await emailAlert(supabase, { workspaceId, userId, alert, notice, notificationId: stored.id, kind, brand })
@@ -293,10 +294,10 @@ async function fire(supabase: Client, workspaceId: number, userId: string, alert
 
 type AlertEmail = { workspaceId: number; userId: string; alert: RunAlert; notice: NoticeCopy; notificationId: string; kind: 'error' | 'approval'; brand: Awaited<ReturnType<typeof workspaceBrand>> }
 
-// A sandbox workspace keeps its bell but never emails anyone; the daily cap of every email holds.
+// The daily cap of every email holds.
 async function emailAlert(supabase: Client, { workspaceId, userId, alert, notice, notificationId, kind, brand }: AlertEmail): Promise<void> {
-    const [{ data: workspace }, recipient] = await Promise.all([selectMaybeSingle(supabase, 'workspaces', ['is_sandbox'] as const, { id: workspaceId }), loadEmailRecipient(supabase, userId)])
-    if (!workspace || workspace.is_sandbox || !recipient) return
+    const [{ data: workspace }, recipient] = await Promise.all([selectMaybeSingle(supabase, 'workspaces', ['id'] as const, { id: workspaceId }), loadEmailRecipient(supabase, userId)])
+    if (!workspace || !recipient) return
     const locale = await recipientLocale(supabase, userId, workspaceId)
     const sentence = noticeText({ message: '', metadata: { notice } }, await translatorFor(locale, 'notifications.notices', brand.name))
     await sendWithinCap(supabase, { notificationId, workspaceId, kind, key: `${STREAK_PREFIX}${alert.id}`, userId, now: new Date() }, async () => {

@@ -3,8 +3,9 @@ import { MCP_CALL_TOOL, MCP_SEARCH_TOOL, mcpServerToolCounts, type McpCatalogEnt
 import { serverCarriesCredential, tokenSlotFor } from './mcp-auth.js'
 import { connectorServerStates, type ConnectorServerState } from '../services/registry.js'
 import type { Provider } from '@rerun/contracts'
-import type { LoadedAgent } from '../agents/types.js'
-import { agentMcpServers, vaultServerSignedOut, vaultServerStates } from '../vault/runtime.js'
+import type { LoadedAgent, McpServer } from '../agents/types.js'
+import { listComputerViews } from '../remote/registry.js'
+import { agentMcpServers, vaultServerSignedOut, vaultServerStates, type AgentMcpServer } from '../vault/runtime.js'
 
 // Names the app behind a server, and which of its accounts when the agent holds several or the
 // account has a label, so the model can pick the right server for "the support inbox".
@@ -35,6 +36,30 @@ export async function agentConnectorStates(agent: Pick<LoadedAgent, 'id' | 'conf
     return new Map([...(await connectorServerStates(agent.id)), ...vaultServerStates(agent)])
 }
 
+// How a server gets signed in again. A server of the Vault only from the Vault, the server of a
+// catalog app (`state`) from its setup card; most others only through the browser, which the Connect
+// card of request_mcp_sign_in runs, and an agent without that tool sends the user to the panel that
+// has the same button.
+export function mcpSignInStep(agent: Pick<LoadedAgent, 'config'>, server: AgentMcpServer, state?: ConnectorServerState): string {
+    if (server.vaultItemId) return "ask the user to sign in to it from the workspace's Vault (workspace menu, Vault)"
+    if (state) return catalogConnectStep(agent, state.slug)
+    const { enabled, allowToolInstall } = agent.config.selfImprovement
+    return enabled && allowToolInstall ? 'call request_mcp_sign_in with its name and end your turn' : 'ask the user to connect it from the Apps panel of this coworker'
+}
+
+// A catalog app is connected from its setup card, the one suggest_service sends, or from the Apps panel.
+export function catalogConnectStep(agent: Pick<LoadedAgent, 'config'>, slug?: string): string {
+    if (!agent.config.tools.suggestService) return 'ask the user to connect it from the Apps panel of this coworker'
+    return `call suggest_service with ${slug ? `slug "${slug}"` : 'its app slug'} and end your turn`
+}
+
+// The sign-in card of request_mcp_sign_in only knows the coworker's own servers: for the server of a
+// catalog app its Connect could never be clicked (RER-1206).
+export async function catalogAppSignInNote(agent: Pick<LoadedAgent, 'id' | 'config' | 'hubAgentId'>, name: string): Promise<string | null> {
+    const state = (await agentConnectorStates(agent)).get(name)
+    return state ? `"${name}" is the server of the catalog app "${state.slug}": the sign-in card cannot connect it, so ${catalogConnectStep(agent, state.slug)}.` : null
+}
+
 // `heldBack` is the catalog of a run that does not send its MCP tools to the model: it is told how
 // many each server holds, and how to find and run them.
 export async function buildMcpIndex(agent: LoadedAgent, provider?: Provider, heldBack?: McpCatalogEntry[]): Promise<string> {
@@ -42,16 +67,18 @@ export async function buildMcpIndex(agent: LoadedAgent, provider?: Provider, hel
     if (servers.length === 0) return ''
     const states = await agentConnectorStates(agent)
     const toolCounts = heldBack ? mcpServerToolCounts(heldBack) : null
-    // Most servers only sign in through the browser, which the Connect card of request_mcp_sign_in
-    // runs; an agent without that tool sends the user to the panel that has the same button.
-    const { enabled, allowToolInstall } = agent.config.selfImprovement
-    const ownSignInStep = enabled && allowToolInstall ? 'call request_mcp_sign_in with its name and end your turn' : 'ask the user to connect it from the Apps panel of this coworker'
+    const computers = servers.some(server => server.runsOn) ? await listComputerViews() : []
+    const commandWhere = (server: McpServer) => {
+        if (!server.runsOn) return 'local command'
+        const computer = computers.find(candidate => candidate.id === server.runsOn)
+        return computer ? `command on the linked computer #${computer.handle}${computer.online ? '' : ', offline for now'}` : 'command on a computer no longer linked to this workspace'
+    }
     const lines = await Promise.all(
         servers.map(async server => {
             const transport = resolveTransport(server)
             const state = states.get(server.name)
-            const signInStep = server.vaultItemId ? "ask the user to sign in to it from the workspace's Vault (workspace menu, Vault)" : ownSignInStep
-            let auth = transport === 'stdio' ? 'local command' : serverCarriesCredential(server) ? 'authenticated with a key in its url' : `not signed in — if its tools answer that sign-in is required, ${signInStep}`
+            const signInStep = mcpSignInStep(agent, server, state)
+            let auth = transport === 'stdio' ? commandWhere(server) : serverCarriesCredential(server) ? 'authenticated with a key in its url' : `not signed in — if its tools answer that sign-in is required, ${signInStep}`
             if (state) auth = connectorAuth(state, states)
             else if (server.vaultItemId && vaultServerSignedOut(server.name, agent)) auth = `not signed in yet — ${signInStep}; every call to its tools fails until then`
             else if (Object.keys(server.headers).length > 0) auth = 'authenticated via request headers'
@@ -63,15 +90,12 @@ export async function buildMcpIndex(agent: LoadedAgent, provider?: Provider, hel
         const status = states.get(server.name)?.status
         return status !== undefined && status !== 'active'
     })
-    const connectStep = agent.config.tools.suggestService
-        ? 'when the next step needs it, call suggest_service with its app slug and end your turn'
-        : 'when the next step needs it, ask the user to connect it from the Apps panel of this coworker'
     const pendingNote = pending
-        ? ` A server marked "not connected yet" or "not set up yet" belongs to an app the user has not connected: its tools are listed but every call fails, so do not call them and never tell the user that app is connected; ${connectStep}.`
+        ? ` A server marked "not connected yet" or "not set up yet" belongs to an app the user has not connected: its tools are listed but every call fails, so do not call them and never tell the user that app is connected; when the next step needs it, ${catalogConnectStep(agent)}.`
         : ''
     const toolName = `\`${mcpToolNameFor(provider, '<name>', '<tool>')}\``
     const reaching = heldBack
-        ? `Their tools are named ${toolName} and are not in your tool list: call ${MCP_SEARCH_TOOL} with a few words of what you need and the server's name to get their names and input schemas, then run one with ${MCP_CALL_TOOL}. A schema you already got in this conversation still holds: search again only for a tool whose schema is no longer in it.`
+        ? `Their tools are named ${toolName} and are not in your tool list: call ${MCP_SEARCH_TOOL} with a few words of what you need and the server's name to find their names, then with the exact names of the ones you will run to get their input schemas, then run one with ${MCP_CALL_TOOL}. A schema you already got in this conversation still holds: search again only for a tool whose schema is no longer in it.`
         : `Their tools are loaded as ${toolName}.`
     return `These MCP servers are already configured. ${reaching} For a server marked connected or authenticated, do NOT claim you lack credentials or session info; just call the tools.${pendingNote} Check live status with mcp_status.\n\n${lines.join('\n')}`
 }

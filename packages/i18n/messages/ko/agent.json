@@ -20,27 +20,34 @@
         "customizeMe": "저를 꾸며 주세요!",
         "customizeName": "{name} 꾸미기",
         "lookTitle": "{name} 외형",
-        "lookDescription": "색상, 재질, 얼굴"
+        "lookDescription": "색상, 재질, 얼굴",
+        "presets": {
+            "readOnly": "읽기 전용",
+            "chatOnly": "채팅 전용"
+        }
     },
     "agentChatsList": {
         "title": "스레드",
         "newThread": "새 스레드",
         "close": "닫기",
-        "filters": {
-            "all": "전체",
+        "places": {
+            "needsYou": "확인 필요",
             "chats": "대화",
-            "automations": "자동화",
-            "needs": "확인 필요"
+            "fromCoworkers": "동료로부터",
+            "automations": "자동화"
         },
+        "search": "스레드 검색",
+        "noMatch": "일치하는 스레드가 없어요.",
         "markAllRead": {
             "title": "모두 읽음으로 표시할까요?",
             "description": "{count, plural, other {스레드 #개가 이 목록에서 사라져요.}} 답변을 기다리는 요청도 답하지 않은 채로 정리돼요.",
             "confirm": "모두 읽음으로 표시"
         },
         "emptyNeeds": "기다리는 일이 없어요.",
+        "emptyChats": "아직 대화가 없어요.",
         "emptyThreads": "아직 스레드가 없어요.",
-        "emptyAutomations": "아직 자동 실행이 없어요.",
         "running": "실행 중",
+        "notOpened": "아직 열지 않음",
         "startedBy": "시작한 사람: {name}",
         "moreFor": "{title} 더 보기",
         "loadOlderFailed": "이전 스레드를 불러올 수 없어요. 다시 시도하세요",
@@ -95,13 +102,13 @@
             "monitoring": "모니터링",
             "logs": "로그",
             "settings": "일반",
-            "tools": "기능",
-            "setup": "설치"
+            "tools": "기능"
         }
     },
     "openChatsTabs": {
         "closeTab": "{title} 닫기",
         "closeTabMenu": "탭 닫기",
+        "closeOtherTabs": "다른 탭 닫기",
         "newThread": "새 스레드",
         "general": "일반"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "아직 MCP 서버가 없어요",
         "emptyDescription": "MCP 서버는 기본 앱 외에 동료에게 도구를 더해 줘요. 하나 추가해서 할 수 있는 일을 늘리세요.",
         "appBadge": "앱",
-        "count": "{count, plural, other {MCP 서버 #개}}"
+        "count": "{count, plural, other {MCP 서버 #개}}",
+        "summaryOnComputer": "{command} · {computer}에서"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "검색 실패",
@@ -222,7 +230,8 @@
         "transportGuessed": "주소로 추정함",
         "incomplete": "각 서버에 이름과 명령 또는 주소를 입력하세요",
         "duplicateName": "이름이 \"{name}\"인 서버가 두 개 있어요",
-        "addServers": "서버 {count}개 추가"
+        "addServers": "서버 {count}개 추가",
+        "runsOnHelper": "해당 컴퓨터에서 {brand} 앱이 실행 중일 때, 설정에서 이 프로그램을 허용한 경우 시작됩니다."
     },
     "mcpVariableToken": {
         "editVariable": "{name} 변수 편집",
@@ -238,6 +247,23 @@
         "save": "저장",
         "removeConfirm": "{name} 변수를 삭제할까요?",
         "removeDescription": "엔진에서 값이 삭제돼요. 이 변수를 쓰는 서버는 다시 설정할 때까지 작동하지 않아요.",
+        "removeAction": "삭제"
+    },
+    "agentVariables": {
+        "title": "변수",
+        "hint": "이 동료가 자신의 머신에 보관하는 키예요. 값은 절대 표시되지 않아요.",
+        "usedBy": "{names}에서 사용 중",
+        "unused": "사용하는 앱 없음",
+        "ownedByApp": "{app}에서 설정했습니다. Apps 탭에서 변경하세요.",
+        "empty": "아직 저장된 항목이 없어요. 동료가 채팅에서 요청한 키가 여기에 표시돼요.",
+        "replaceLabel": "{name} 바꾸기",
+        "placeholder": "새 값을 붙여 넣으세요",
+        "replaceHelper": "머신의 값을 덮어써요. 값은 절대 표시되지 않아요.",
+        "save": "저장",
+        "cancel": "취소",
+        "removeLabel": "{name} 삭제",
+        "removeConfirm": "{name}을(를) 삭제할까요?",
+        "removeDescription": "머신에서 값이 지워져요. 이 값을 쓰는 항목은 다시 설정할 때까지 작동하지 않아요.",
         "removeAction": "삭제"
     },
     "agentPanelTools": {
@@ -268,6 +294,11 @@
                 "blurb": "작업 공간의 파일로 작업",
                 "help": "동료가 자기 작업 공간에서 파일을 열고, 만들고, 편집할 수 있어요."
             },
+            "shared": {
+                "label": "공유 파일",
+                "blurb": "모든 동료가 공유하는 파일로 작업",
+                "help": "동료가 워크스페이스의 모든 동료가 공유하는 폴더에서 파일을 열고, 만들고, 편집할 수 있어요."
+            },
             "shell": {
                 "label": "명령 실행",
                 "blurb": "머신에서 명령 실행",
@@ -277,6 +308,11 @@
                 "label": "웹 탐색",
                 "blurb": "웹 페이지 검색 및 읽기",
                 "help": "동료가 인터넷을 검색하고 웹 페이지를 읽어 정보를 찾을 수 있어요."
+            },
+            "browser": {
+                "label": "브라우저 사용",
+                "blurb": "실제 브라우저로 사이트 열기",
+                "help": "동료가 실제 Chromium 브라우저에서 페이지를 열 수 있어요. JavaScript나 로그인이 필요한 사이트도 열고, 스크린샷을 찍고, 로그인이나 captcha가 필요할 때 브라우저를 넘겨줄 수 있어요."
             },
             "memory": {
                 "label": "기억하기",
@@ -328,6 +364,11 @@
                 "blurb": "루틴과 실행 확인",
                 "help": "동료가 워크스페이스의 다른 동료를 확인할 수 있어요: 상태, 예약 작업, 트리거, 최근 실행, 그리고 실패 원인을 파악할 때 각 실행이 호출한 도구까지요. 아무것도 바꿀 수 없어요. 실행에는 다른 동료가 연결한 앱의 데이터가 담길 수 있어요."
             },
+            "createAgent": {
+                "label": "다른 동료 만들기",
+                "blurb": "Box에 동료 추가",
+                "help": "동료가 워크스페이스의 어떤 Box에든 이름, 역할, 지침을 정해 새 동료를 만들 수 있어요. 새 동료는 이 동료의 기능을 받지만 이 기능은 제외돼요. 직접 요청하지 않았다면 먼저 승인을 요청해요. 기본값은 꺼짐이에요."
+            },
             "aiProviders": {
                 "label": "AI 제공자 보기",
                 "blurb": "사용 중인 모델, 크레딧, 할당량",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "묻지 않고 지출",
             "description": "비용 승인을 건너뛰어서, 내가 없는 동안에도 예약 실행과 위임된 작업이 유료 데이터를 쓸 수 있어요."
+        },
+        "keepConsentBanners": {
+            "label": "쿠키 배너 유지",
+            "description": "동의 배너를 페이지에 그대로 두고 아무것도 수락하지 않아, 처음 방문한 사람처럼 사이트를 볼 수 있어요."
+        },
+        "freshSession": {
+            "label": "매번 쿠키 없이 방문 시작",
+            "description": "브라우저에 저장된 쿠키와 로그인 없이 모든 페이지를 열어요. 저장된 쿠키와 로그인은 그대로 유지돼요."
+        },
+        "allowedSites": {
+            "title": "허용된 사이트",
+            "subdomains": "하위 도메인도 포함돼요. Enter를 눌러 추가하세요.",
+            "inputLabel": "허용할 사이트",
+            "placeholderEnter": "사이트 추가 (예: yorby.ai)",
+            "remove": "{site} 제거",
+            "modeAny": "모든 사이트",
+            "modeOnly": "이 사이트만",
+            "invalid": "yorby.ai 같은 사이트를 입력하세요."
+        },
+        "presets": {
+            "label": "프리셋",
+            "full": {
+                "label": "전체 권한",
+                "description": "모든 기능이 켜져 있어요. 읽고, 쓰고, 실행하고, 대신 처리해요."
+            },
+            "readOnly": {
+                "label": "읽기 전용",
+                "description": "파일, 웹, 앱을 읽기만 해요. 쓰기, 전송, 실행은 하지 않아요.",
+                "needsUpdate": "워크스페이스의 머신이 다음 업데이트 후 이 기능을 제공해요.",
+                "notForKind": "Chief of Staff는 도구를 유지합니다. 워크스페이스를 대신 운영하기 때문입니다."
+            },
+            "chatOnly": {
+                "label": "채팅 전용",
+                "description": "기억과 스킬로 대화에서 답해요. 파일, 웹, 명령은 쓰지 않아요."
+            },
+            "custom": {
+                "label": "직접 설정",
+                "description": "아래에서 기능을 하나씩 설정해요."
+            },
+            "readsOnly": "읽기만 해요"
+        },
+        "approver": {
+            "label": "승인자",
+            "inChat": "채팅 중인 사람",
+            "owner": "소유자"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "사용",
         "prompt": "트리거 프롬프트",
         "promptDialogTitle": "트리거 프롬프트 편집",
-        "promptHelper": "URL이 호출될 때 동료가 실행하는 내용이에요(매번 새 세션). 호출자의 페이로드가 아래에 첨부돼요.",
+        "promptHelper": "URL이 호출될 때 동료가 실행하는 내용이에요. 호출자의 페이로드가 아래에 첨부돼요.",
         "promptPlaceholder": "커밋이 방금 올라왔어요. 페이로드의 diff를 검토하고 Slack에 요약을 올려 줘요.",
         "delete": "트리거 삭제",
         "deleteConfirm": "{name} 트리거를 삭제할까요?",
         "deleteConfirmUnnamed": "이 트리거를 삭제할까요?",
         "deleteDescription": "웹훅 URL이 즉시 응답을 멈춰요. 아직 호출하는 곳은 실패하기 시작해요.",
         "saveChanges": "변경 사항 저장",
-        "create": "트리거 만들기"
+        "create": "트리거 만들기",
+        "verification": "발신자 확인",
+        "verificationNone": "URL만",
+        "verificationHmac": "서명 (HMAC-SHA256)",
+        "verificationBodyToken": "본문의 토큰",
+        "verificationNoneHelper": "URL을 가진 사람은 누구나 실행을 시작할 수 있어요.",
+        "verificationHmacHelper": "발신자가 공유 비밀 값으로 원본 본문에 서명해요. 서명이 틀렸거나 없는 호출은 거부돼요.",
+        "verificationBodyTokenHelper": "발신자가 본문에 공유 토큰을 넣어요. 토큰을 확인한 뒤 동료가 데이터를 보기 전에 제거해요.",
+        "secret": "Vault의 비밀 값",
+        "secretPlaceholder": "변수 선택",
+        "secretHelper": "이 동료에 연결된 변수만 표시돼요.",
+        "secretNone": "먼저 Vault의 비밀 값을 이 동료에 연결하세요.",
+        "secretDetached": "연결이 해제된 변수: {name}. 모든 호출이 거부돼요.",
+        "signatureHeader": "서명 헤더",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "서명 접두사",
+        "signaturePrefixHelper": "서명 앞에 오는 텍스트예요. 예: sha256=. hex와 base64 서명 모두 사용할 수 있어요.",
+        "tokenField": "토큰 필드",
+        "tokenFieldHelper": "토큰이 담긴 JSON 또는 폼 본문의 필드예요.",
+        "deliveryHeader": "전송 ID 헤더",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "두 번 전송된 건은 실행을 한 번만 시작해요.",
+        "headerInvalid": "영문자, 숫자, 하이픈, 밑줄만 사용할 수 있어요.",
+        "conversationKey": "대화 키",
+        "conversationKeyHelper": "같은 키로 들어온 호출은 한 대화를 이어가요.",
+        "conversationKeyInvalid": "페이로드의 '{field}'를 하나 이상 읽어야 해요.",
+        "conversationKeyNeedsUpdate": "이 동료의 엔진이 너무 오래되어 대화 키를 저장할 수 없어요. 업데이트한 뒤 다시 저장하세요.",
+        "verificationNeedsUpdate": "이 동료의 엔진이 너무 오래되어 호출을 확인할 수 없어요. 업데이트한 뒤 다시 저장하세요.",
+        "verificationUnreadableTitle": "모든 호출이 거부돼요",
+        "verificationUnreadable": "이 트리거의 확인 설정을 읽을 수 없어서 어떤 호출도 실행을 시작하지 않아요. 아래에서 모드를 선택하고 저장하면 교체돼요."
     },
     "triggerUrlField": {
         "label": "웹훅 URL",
@@ -424,6 +539,7 @@
         "noSecret": "이 트리거에는 아직 비밀 값이 없어서 URL도 없어요.",
         "getUrl": "URL 받기",
         "helper": "이 URL을 가진 누구나 실행을 시작할 수 있어요. 비밀로 다루세요. 복사하거나, 대화에서 미리보기하거나, 브라우저에서 열어도 아무것도 시작되지 않아요.",
+        "verifiedHelper": "아래 확인을 통과한 호출만 실행을 시작해요. 복사하거나, 대화에서 미리보기하거나, 브라우저에서 열어도 아무것도 시작되지 않아요.",
         "copy": "웹훅 URL 복사",
         "rotateConfirm": "웹훅 비밀 값을 교체할까요?",
         "rotateDescription": "현재 URL은 즉시 작동을 멈춰요. 이 트리거를 호출하는 모든 곳에 새 URL을 붙여넣어야 해요.",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "대신 모델 없이 명령 실행",
             "instructionInstead": "대신 지시문 작성",
-            "runsOn": "실행 위치",
-            "workspaceMachine": "워크스페이스 머신",
-            "linkedComputer": "{name} (연결된 컴퓨터)",
-            "unlinkedComputer": "더 이상 연결되지 않은 컴퓨터",
             "onlineOnly": "이 컴퓨터가 온라인일 때만 실행돼요.",
             "command": "명령",
             "folder": "폴더",
@@ -525,7 +637,14 @@
         "loading": "불러오는 중",
         "empty": "사용할 수 있는 모델이 없어요",
         "workspaceDefault": "워크스페이스 기본값",
-        "coworkerDefault": "동료 기본값",
+        "smartRouting": "스마트 라우팅",
+        "smartRoutingLead": "대화마다 알맞은 모델로 보내요",
+        "smartRoutingFallback": "{connection}의 {model}(으)로 대체",
+        "smartRoutingFallbackModel": "{model}(으)로 대체",
+        "smartRoutingNoRoute": "먼저 AI 제공업체에서 라우트를 추가하세요",
+        "pinned": "고정됨",
+        "pin": "{model} 고정",
+        "unpin": "{model} 고정 해제",
         "refused": "{model} · {reason}. 아래에서 다른 모델을 고르세요.",
         "refusedLocked": "{model} · {reason}. 이 Box의 관리자나 매니저만 다른 모델을 고를 수 있어요.",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "xAI 계정으로 로그인",
                 "nudge": "SuperGrok을 쓰고 있나요?"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro 또는 Ultra",
+                "hint": "Google 계정으로 로그인",
+                "nudge": "Google AI Pro를 쓰고 있나요?"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "GPT 모델",
             "google": "Gemini 모델",
             "openrouter": "모든 모델",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro 또는 Ultra"
         },
         "pitchHeading": "이미 결제 중인 요금제로 실행",
         "connect": "연결",
@@ -584,12 +709,27 @@
         "connected": "연결됨",
         "manage": "연결 관리"
     },
+    "coworkerRoutes": {
+        "title": "라우트",
+        "workspaceRoutes": "워크스페이스 라우트",
+        "ownRoutes": "자체 라우트",
+        "followsReason": "이 동료의 라우트를 바꾸려면 직접 설정하세요",
+        "customize": "직접 설정",
+        "reset": "워크스페이스 라우트 사용",
+        "editWorkspace": "워크스페이스 라우트 편집",
+        "full": "라우트는 최대 {max}개"
+    },
     "runModelField": {
         "label": "모델",
         "placeholder": "모델 선택",
         "coworkerDefault": "동료 기본값",
         "coworkerDefaultWithModel": "동료 기본값 · {model}",
-        "current": "현재"
+        "current": "현재",
+        "smartRouting": "스마트 라우팅",
+        "smartRoutingHint": "저장할 때 라우트를 골라요",
+        "smartRoutingRoute": "스마트 라우팅 → {route}({model})",
+        "smartRoutingOther": "스마트 라우팅 → 그 밖의 경우({model})",
+        "smartRoutingNoRoute": "먼저 AI 제공업체에서 라우트를 추가하세요"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "로그",
             "description": "활동 및 실행 로그"
         },
-        "setup": {
-            "label": "설치",
-            "description": "누군가 처음 설치할 때 이 동료가 하는 일"
-        },
         "settings": {
             "label": "설정",
             "description": "이 동료 구성"
@@ -852,15 +988,17 @@
             "subscribeToResume": "구독하면 {name}님이 멈춘 곳에서 그대로 이어가요.",
             "updatePaymentToResume": "결제 정보를 업데이트하면 {name}님이 멈춘 곳에서 그대로 이어가요.",
             "updatePayment": "결제 정보 업데이트",
-            "subscribe": "구독하고 복원"
-        },
-        "sandboxArchived": {
-            "title": "{name}님이 샌드박스와 함께 보관됐어요",
-            "requestReactivation": "보드에서 재활성화를 요청하면 {name}님이 멈춘 곳에서 그대로 이어가요."
+            "subscribe": "구독하고 복원",
+            "backOn": "{name}은(는) {date}에 워크스페이스와 함께 돌아와요."
         },
         "restoring": {
             "title": "{name}님이 돌아오는 중이에요",
             "description": "워크스페이스를 복원하는 중이에요. 1~2분 안에 {name}님도 함께 깨어나요."
+        },
+        "switchedOff": {
+            "title": "{name}이(가) 꺼져 있습니다",
+            "nothingLost": "실행되지 않으며 비용도 들지 않습니다. SOUL, 기억, 스킬, 루틴, 파일은 모두 보관됩니다.",
+            "switchOn": "켜기"
         },
         "slot": {
             "activateFailed": "이 동료를 활성화할 수 없어요",
@@ -938,19 +1076,22 @@
         "notSetUp": "이 동료는 아직 설정되지 않았어요",
         "setUp": "설정하기"
     },
-    "agentPanelSetup": {
-        "unreachable": "이 동료의 엔진에 연결할 수 없어요.",
-        "saveFailed": "저장하지 못했어요",
-        "intro": "이 동료의 복사본은 인증 정보도, 연결된 것도 없이 다른 사람 계정에 도착해요. 이 지침은 그 사람이 처음 열 때 동료가 스스로 실행하는 내용이에요.",
-        "saved": "저장됨",
-        "saving": "저장 중...",
-        "save": "저장"
-    },
     "agentPanelSettings": {
         "unreachable": "이 동료의 엔진에 연결할 수 없어요.",
         "saveFailed": "저장하지 못했어요",
         "name": "이름",
         "inactive": "이 동료는 비활성 상태라 구성을 불러오거나 바꿀 수 없어요.",
+        "active": {
+            "onLabel": "켜짐",
+            "offLabel": "꺼짐",
+            "onHelper": "응답하고, 루틴을 실행하며, 트리거에 반응합니다.",
+            "offHelper": "실행되지 않으며 비용도 들지 않습니다. 모든 것이 보관됩니다.",
+            "noFreeSlot": "플랜에 남은 동료 자리가 없습니다: 다른 동료를 끄거나 업그레이드하세요.",
+            "switchedOn": "{name}이(가) 켜졌습니다",
+            "switchedOff": "{name}이(가) 꺼졌습니다",
+            "switchOnFailed": "이 동료를 켤 수 없습니다",
+            "switchOffFailed": "이 동료를 끌 수 없습니다"
+        },
         "soul": {
             "label": "소울(시스템 프롬프트)",
             "dialogTitle": "시스템 프롬프트 편집",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "이니셜",
+        "upload": "업로드",
+        "replaceUpload": "바꾸기",
+        "uploaded": "내 이미지"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "그 밖의 경우",
+        "routeWhy": "스마트 라우팅, 확신도 {confidence}%, 기준: {boundary}",
+        "routeBoundary": {
+            "first-message": "첫 메시지",
+            "compaction": "요약 후 첫 메시지",
+            "idle": "공백 후 첫 메시지"
+        },
+        "routeUnsure": "스마트 라우팅이 뚜렷한 일치를 찾지 못함: 대체 모델 사용",
+        "routeUnavailable": "스마트 라우팅 응답 없음: 대체 모델 사용",
         "empty": {
             "title": "아직 실행이 없어요",
             "description": "동료의 모든 실행이 여기에 기록돼요. 무엇을 왜 했는지 단계별로 확인할 수 있어요."
         },
         "tokens": "토큰 {total}개",
-        "tokensShort": "{total} 토큰",
+        "cacheWrite": "캐시에 기록 {total}",
         "stepCount": "{count, plural, other {#단계}}",
         "step": "{number}단계",
         "noSteps": "이 실행에 기록된 단계가 없어요.",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "사용자는 간결한 답변을 선호해요.",
             "kindPlaceholder": "종류 (예: 선호)",
             "tagsPlaceholder": "태그, 쉼표로,구분",
-            "save": "기억 저장"
+            "save": "기억 저장",
+            "tooLong": "{count, number} / {max, number}자. 이 텍스트를 여러 기억으로 나눠 주세요."
         },
         "empty": {
             "noMatches": "일치하는 항목 없음",
@@ -1176,7 +1333,6 @@
         "add": "내 보드에 추가"
     },
     "schedule": {
-        "once": "1회 · {date}",
         "onceOn": "1회, {date}",
         "everyMinutes": "{count}분마다",
         "everyDay": "매일 {time}",
@@ -1220,5 +1376,73 @@
         "helper": "Chief of Staff가 나를 어떻게 부르고 어떻게 함께 일할지 정해요. 나만 볼 수 있고, 모든 대화에서 이 지침을 따라요. 최대 {max, number}자.",
         "dialogTitle": "Chief of Staff에게 주는 내 지침",
         "placeholder": "이름으로 부르지 마세요. 답은 짧게 해 주세요."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "워크스페이스 체인",
+        "ownChain": "자체 체인",
+        "editWorkspace": "워크스페이스 체인 편집",
+        "path": {
+            "title": "{model} 소진 시",
+            "main": "메인 모델",
+            "via": "연결: {source}",
+            "notReady": "{source} 준비 안 됨, 건너뜀",
+            "noBackup": "백업 없음: 한도가 초기화될 때까지 실행이 대기해요",
+            "credit": "{brand} 크레딧",
+            "creditNote": "최후의 수단, 워크스페이스 단위 설정",
+            "customize": "맞춤 설정",
+            "reset": "워크스페이스 체인 사용",
+            "add": "백업 추가",
+            "full": "백업은 최대 {max}개",
+            "noneLeft": "준비된 다른 모델이 없어요. 먼저 요금제나 API 키를 추가하세요.",
+            "moveUp": "{model} 위로 이동",
+            "moveDown": "{model} 아래로 이동",
+            "remove": "{model} 제거"
+        }
+    },
+    "resetGeneral": {
+        "menu": "일반 재설정…",
+        "title": "일반을 재설정할까요?",
+        "description": "모두에게서 대화를 지웁니다.",
+        "descriptionOwn": "내 대화를 지웁니다.",
+        "goes": {
+            "title": "삭제됨",
+            "messages": "{count, plural, other {메시지 #개}}",
+            "messagesUnknown": "메시지",
+            "context": "컨텍스트, {percent}%",
+            "contextUnknown": "컨텍스트"
+        },
+        "stays": {
+            "title": "유지됨",
+            "memory": "메모리",
+            "skills": "스킬",
+            "files": "파일",
+            "routines": "루틴",
+            "threads": "다른 대화"
+        },
+        "confirm": "재설정",
+        "cancel": "취소",
+        "done": "일반 재설정됨",
+        "formerTitle": "일반, {date}"
+    },
+    "coworkerEmail": {
+        "title": "이메일",
+        "open": "{address} 이메일, 보낼 수 있는 사람 설정",
+        "addressLabel": "{name}의 주소",
+        "copy": "주소 복사",
+        "allowedLabel": "추가 허용",
+        "allowedHelper": "워크스페이스 멤버는 항상 보낼 수 있어요.",
+        "addSender": "발신자 추가",
+        "addPlaceholder": "name@company.com 또는 @company.com",
+        "add": "추가",
+        "remove": "{sender} 제거",
+        "senderError": {
+            "invalid": "주소나 @company.com 같은 도메인을 입력하세요",
+            "duplicate": "이미 목록에 있어요"
+        },
+        "unknownLabel": "그 외 모든 사람",
+        "unknown": {
+            "ask": "먼저 물어보기",
+            "ignore": "무시"
+        }
     }
 }

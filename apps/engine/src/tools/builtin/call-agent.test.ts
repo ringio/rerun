@@ -28,6 +28,13 @@ vi.doMock('../../runtime/headless-run.js', () => ({
     },
 }))
 
+const brand: { whiteLabel: boolean; chiefOfStaff?: boolean } = { whiteLabel: false }
+vi.doMock('../../brand/brand.js', async () => {
+    const original = await vi.importActual<typeof import('../../brand/brand.js')>('../../brand/brand.js')
+    const { engineHasChiefOfStaff } = await import('@rerun/contracts')
+    return { ...original, boxHasChiefOfStaff: () => engineHasChiefOfStaff(brand) }
+})
+
 vi.doMock('../../agents/registry.js', () => ({
     getAgent: async (id: string) => ({ id, config: id === 'foreman' ? { name: 'foreman', kind: 'foreman', enabled: true, tools: { callAgent: true }, selfImprovement: { enabled: false } } : { name: 'Bob', enabled: true, tools: { callAgent: true }, selfImprovement: { enabled: true } } }),
 }))
@@ -56,6 +63,11 @@ describe('resolveTargetAgent', () => {
         const all = await agents()
         const result = resolveTargetAgent('bob', all)
         expect('agent' in result && result.agent.id).toBe('agent-c')
+    })
+
+    it('resolves a name or an id written as a mention', async () => {
+        const all = await agents()
+        for (const ref of ['@Bob', '  bob  ', '@agent-c']) expect(resolveTargetAgent(ref, all)).toMatchObject({ agent: { id: 'agent-c' } })
     })
 
     it('rejects an unknown agent name', async () => {
@@ -89,6 +101,20 @@ describe('callTargetsOf', () => {
         expect(resolveTargetAgent('Chief of Staff', targets)).toEqual({ agent: expect.objectContaining({ id: 'foreman' }) })
         expect(resolveTargetAgent('foreman', targets)).toEqual({ agent: expect.objectContaining({ id: 'foreman' }) })
         expect(callTargetsOf(withForeman(await agents()), 'foreman').map(a => a.id)).not.toContain('foreman')
+    })
+
+    it("offers no Chief of Staff on an organization's machine it gave none, even when the hub names it", async () => {
+        brand.whiteLabel = true
+        try {
+            expect(callTargetsOf(withForeman(await agents()), 'agent-a', ['foreman', 'agent-c']).map(a => a.id)).toEqual(['agent-c'])
+            brand.chiefOfStaff = false
+            expect(callTargetsOf(withForeman(await agents()), 'agent-a', ['foreman', 'agent-c']).map(a => a.id)).toEqual(['agent-c'])
+            brand.chiefOfStaff = true
+            expect(callTargetsOf(withForeman(await agents()), 'agent-a', ['foreman', 'agent-c']).map(a => a.id)).toEqual(['agent-c', 'foreman'])
+        } finally {
+            brand.whiteLabel = false
+            delete brand.chiefOfStaff
+        }
     })
 
     it('keeps the Chief of Staff for someone kept out of every Box only when the hub names it', async () => {

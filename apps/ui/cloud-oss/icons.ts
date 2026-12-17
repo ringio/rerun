@@ -95,6 +95,7 @@ import {
     CopyIcon as LucideCopyIcon,
     CopyPlusIcon as LucideCopyPlusIcon,
     CornerDownLeftIcon as LucideCornerDownLeftIcon,
+    CornerDownRightIcon as LucideCornerDownRightIcon,
     Cpu as LucideCpu,
     CpuIcon as LucideCpuIcon,
     CreditCard as LucideCreditCard,
@@ -206,10 +207,12 @@ import {
     MegaphoneIcon as LucideMegaphoneIcon,
     Menu as LucideMenu,
     MessageCircle as LucideMessageCircle,
+    MessageCirclePlusIcon as LucideMessageCirclePlusIcon,
     MessageCircleQuestionIcon as LucideMessageCircleQuestionIcon,
     MessageSquare as LucideMessageSquare,
     MessageSquareIcon as LucideMessageSquareIcon,
     MessageSquarePlus as LucideMessageSquarePlus,
+    GitFork as LucideGitFork,
     MessageSquareReply as LucideMessageSquareReply,
     MessageSquareText as LucideMessageSquareText,
     MessagesSquare as LucideMessagesSquare,
@@ -244,6 +247,7 @@ import {
     PictureInPicture2Icon as LucidePictureInPicture2Icon,
     PieChartIcon as LucidePieChartIcon,
     PiggyBank as LucidePiggyBank,
+    PinIcon as LucidePinIcon,
     PlaneTakeoff as LucidePlaneTakeoff,
     Play as LucidePlay,
     Plus as LucidePlus,
@@ -365,10 +369,10 @@ export const AlignRightIcon: LucideIcon = LucideAlignRightIcon
 export const ArchiveIcon: LucideIcon = LucideArchiveIcon
 export const ArrowDownIcon: LucideIcon = LucideArrowDownIcon
 export const ArrowDownToLine: LucideIcon = LucideArrowDownToLine
-export const ArrowLeft: LucideIcon = mirroredInRtl(LucideArrowLeft)
-export const ArrowLeftIcon: LucideIcon = mirroredInRtl(LucideArrowLeftIcon)
-export const ArrowRight: LucideIcon = mirroredInRtl(LucideArrowRight)
-export const ArrowRightIcon: LucideIcon = mirroredInRtl(LucideArrowRightIcon)
+export const ArrowLeft: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideArrowLeft)
+export const ArrowLeftIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideArrowLeftIcon)
+export const ArrowRight: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideArrowRight)
+export const ArrowRightIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideArrowRightIcon)
 export const ArrowUpIcon: LucideIcon = LucideArrowUpIcon
 export const AtSign: LucideIcon = LucideAtSign
 export const AudioWaveformIcon: LucideIcon = LucideAudioWaveformIcon
@@ -411,10 +415,10 @@ export const CheckIcon: LucideIcon = LucideCheckIcon
 export const ChefHat: LucideIcon = LucideChefHat
 export const ChevronDown: LucideIcon = LucideChevronDown
 export const ChevronDownIcon: LucideIcon = LucideChevronDownIcon
-export const ChevronLeft: LucideIcon = mirroredInRtl(LucideChevronLeft)
-export const ChevronLeftIcon: LucideIcon = mirroredInRtl(LucideChevronLeftIcon)
-export const ChevronRight: LucideIcon = mirroredInRtl(LucideChevronRight)
-export const ChevronRightIcon: LucideIcon = mirroredInRtl(LucideChevronRightIcon)
+export const ChevronLeft: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronLeft)
+export const ChevronLeftIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronLeftIcon)
+export const ChevronRight: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronRight)
+export const ChevronRightIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronRightIcon)
 export const ChevronUp: LucideIcon = LucideChevronUp
 export const ChevronUpIcon: LucideIcon = LucideChevronUpIcon
 export const ChevronsUpDownIcon: LucideIcon = LucideChevronsUpDownIcon
@@ -511,8 +515,8 @@ export const Layers: LucideIcon = LucideLayers
 export const LayersIcon: LucideIcon = LucideLayersIcon
 export const CardsIcon: LucideIcon = LucideGalleryVerticalEnd
 export const ListOrdered: LucideIcon = LucideListOrdered
-export const QuickReplyIcon: LucideIcon = mirroredInRtl(LucideMessageSquareReply)
-export const ReplyIcon: LucideIcon = mirroredInRtl(LucideReply)
+export const QuickReplyIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideMessageSquareReply)
+export const ReplyIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideReply)
 export const MessageAuthorIcon: LucideIcon = LucideMessageSquareText
 export const LayoutDashboard: LucideIcon = LucideLayoutDashboard
 export const LayoutDashboardIcon: LucideIcon = LucideLayoutDashboardIcon
@@ -538,8 +542,8 @@ export const SparkleIcon: LucideIcon = LucideStar
 export const CrownIcon: LucideIcon = LucideCrownIcon
 export const UserIcon: LucideIcon = LucideUserIcon
 export const HammerIcon: LucideIcon = LucideHammerIcon
-export const ChevronFirstIcon: LucideIcon = mirroredInRtl(LucideChevronFirstIcon)
-export const ChevronLastIcon: LucideIcon = mirroredInRtl(LucideChevronLastIcon)
+export const ChevronFirstIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronFirstIcon)
+export const ChevronLastIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideChevronLastIcon)
 export const BrushCleaningIcon: LucideIcon = LucideBrushCleaningIcon
 export const CopyPlusIcon: LucideIcon = LucideCopyPlusIcon
 export const WorkflowIcon: LucideIcon = LucideWorkflowIcon
@@ -547,9 +551,9 @@ export const ChessKnightIcon: LucideIcon = LucideChessKnightIcon
 export const LiveIcon: LucideIcon = LucideRadio
 export const LoaderIcon: LucideIcon = LucideLoaderIcon
 export const LockIcon: LucideIcon = LucideLockIcon
-export const LogIn: LucideIcon = mirroredInRtl(LucideLogIn)
-export const LogInIcon: LucideIcon = mirroredInRtl(LucideLogInIcon)
-export const LogOutIcon: LucideIcon = mirroredInRtl(LucideLogOutIcon)
+export const LogIn: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideLogIn)
+export const LogInIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideLogInIcon)
+export const LogOutIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideLogOutIcon)
 export const Luggage: LucideIcon = LucideLuggage
 export const Magnet: LucideIcon = LucideMagnet
 export const Mail: LucideIcon = LucideMail
@@ -566,6 +570,9 @@ export const MessageCircle: LucideIcon = LucideMessageCircle
 export const MessageCircleQuestionIcon: LucideIcon = LucideMessageCircleQuestionIcon
 export const MessageSquareIcon: LucideIcon = LucideMessageSquareIcon
 export const MessagePlusIcon: LucideIcon = LucideMessageSquarePlus
+export const ForkIcon: LucideIcon = LucideGitFork
+export const CornerDownRightIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideCornerDownRightIcon)
+export const MessageCirclePlusIcon: LucideIcon = LucideMessageCirclePlusIcon
 export const MessagesSquare: LucideIcon = LucideMessagesSquare
 export const MicIcon: LucideIcon = LucideMicIcon
 export const Minimize2Icon: LucideIcon = LucideMinimize2Icon
@@ -583,15 +590,16 @@ export const OctagonXIcon: LucideIcon = LucideOctagonXIcon
 export const Package: LucideIcon = LucidePackage
 export const PaintbrushIcon: LucideIcon = LucidePaintbrushIcon
 export const Palette: LucideIcon = LucidePalette
-export const PanelLeftCloseIcon: LucideIcon = mirroredInRtl(LucidePanelLeftCloseIcon)
-export const PanelLeftIcon: LucideIcon = mirroredInRtl(LucidePanelLeftIcon)
-export const PanelRightCloseIcon: LucideIcon = mirroredInRtl(LucidePanelRightCloseIcon)
-export const PanelRightIcon: LucideIcon = mirroredInRtl(LucidePanelRightIcon)
+export const PanelLeftCloseIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucidePanelLeftCloseIcon)
+export const PanelLeftIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucidePanelLeftIcon)
+export const PanelRightCloseIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucidePanelRightCloseIcon)
+export const PanelRightIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucidePanelRightIcon)
 export const PaperclipIcon: LucideIcon = LucidePaperclipIcon
 export const PartyPopper: LucideIcon = LucidePartyPopper
 export const PauseIcon: LucideIcon = LucidePauseIcon
 export const Play: LucideIcon = LucidePlay
 export const PawPrint: LucideIcon = LucidePawPrint
+export const PinIcon: LucideIcon = LucidePinIcon
 export const Pencil: LucideIcon = LucidePencil
 export const PencilIcon: LucideIcon = LucidePencilIcon
 export const PencilLine: LucideIcon = LucidePencilLine
@@ -625,7 +633,7 @@ export const ScaleIcon: LucideIcon = LucideScaleIcon
 export const ScanSearch: LucideIcon = LucideScanSearch
 export const ScrollTextIcon: LucideIcon = LucideScrollTextIcon
 export const SearchIcon: LucideIcon = LucideSearchIcon
-export const SendIcon: LucideIcon = mirroredInRtl(LucideSendIcon)
+export const SendIcon: LucideIcon = /*#__PURE__*/ mirroredInRtl(LucideSendIcon)
 export const Server: LucideIcon = LucideServer
 export const ServerIcon: LucideIcon = LucideServerIcon
 export const Settings2Icon: LucideIcon = LucideSettings2Icon

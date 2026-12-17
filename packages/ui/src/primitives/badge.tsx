@@ -5,7 +5,7 @@ import { cn } from '../cn'
 import { BorderBeam, type BorderBeamProps } from '../BorderBeam'
 import { TextShimmer } from '../TextShimmer'
 
-const badgeVariants = cva('badge-beam relative inline-flex items-center justify-center rounded-full font-normal whitespace-nowrap', {
+const badgeVariants = cva('badge-beam relative inline-flex items-center justify-center rounded-full font-medium whitespace-nowrap shadow-(--badge-relief)', {
     variants: {
         size: {
             xs: 'gap-1 px-2 py-0.5 text-[10px]',
@@ -26,29 +26,29 @@ export type BadgeTone = NonNullable<BorderBeamProps['tone']>
 
 export interface BadgeProps extends VariantProps<typeof badgeVariants> {
     children: ReactNode
-    /** Couleur de l'anneau et du texte. Défaut 'brand'. */
+    /** Hue of the ring, the fill and the text, read from the theme. Default 'brand'. */
     tone?: BadgeTone
-    /** Forme du BorderBeam. Défaut 'ring'. */
+    /** Shape of the spinning ring (animated only). Default 'ring'. */
     pattern?: BorderBeamProps['pattern']
-    /** Fait tourner l'anneau. Défaut false (statique). */
+    /** Swaps the static ring for a spinning BorderBeam, for a state still running. Default false. */
     animated?: boolean
-    /** Glow autour de l'anneau. Défaut true. */
+    /** Glow around the spinning ring (animated only). Default true. */
     glow?: boolean
-    /** Applique le balayage TextShimmer sur le texte (children string uniquement). Défaut false. */
+    /** Applies the TextShimmer sweep to the text (string children only). Default false. */
     shimmer?: boolean
-    /** Largeur du trough shimmer en px (shimmer only). Défaut 16. */
+    /** Width of the shimmer trough in px (shimmer only). Default 16. */
     spread?: number
-    /** Contenu rendu avant le texte, hors shimmer (facepile, icône…). */
+    /** Content rendered before the text, outside the shimmer (facepile, icon...). */
     leading?: ReactNode
-    /** Contenu rendu après le texte, hors shimmer (flèche, compteur…). */
+    /** Content rendered after the text, outside the shimmer (arrow, counter...). */
     trailing?: ReactNode
     className?: string
 }
 
 /**
- * Pill « themed » : anneau BorderBeam + texte teinté au ton, avec fond soft,
- * transparent ou contrasté pour les médias. Décline les tons du BorderBeam en tailles sm/md/lg. Le shimmer
- * animé (héritage de ShinyText) est optionnel via `shimmer`.
+ * Status pill: a ring that fades from the top down and a text in the tone's hue, over a light tint, a
+ * transparent fill or a dark plate for media. `animated` spins a BorderBeam instead, `shimmer` sweeps
+ * the text.
  */
 export function Badge({
     children,
@@ -66,7 +66,7 @@ export function Badge({
 }: BadgeProps) {
     return (
         <span className={cn(badgeVariants({ size, fill }), `badge-beam--${tone}`, className)}>
-            <BorderBeam pattern={pattern} tone={tone} glow={glow} animated={animated} />
+            {animated ? <BorderBeam pattern={pattern} tone={tone} glow={glow} animated /> : <span aria-hidden className="border-beam badge-fade-ring" />}
             {leading}
             {shimmer && typeof children === 'string' ? (
                 <TextShimmer spread={spread} duration={5}>
@@ -79,5 +79,3 @@ export function Badge({
         </span>
     )
 }
-
-export { badgeVariants }

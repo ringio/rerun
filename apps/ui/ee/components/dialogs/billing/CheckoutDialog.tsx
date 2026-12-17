@@ -3,7 +3,7 @@
 import { useErrorText } from '@/hooks/useErrorText'
 import { APP_INFO } from '@/lib/apps/catalog'
 import { APP_ADDON_KEYS, APP_SLUGS } from '@/lib/apps/types'
-import { reportAdConversion } from '@rerun/contracts'
+import { DAY_MS, errorMessage } from '@rerun/contracts'
 import { useCheckout } from '@stripe/react-stripe-js/checkout'
 import type { StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
 import { useLocale, useTranslations } from 'next-intl'
@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 
 import { confirmCardSetupAction, createPlanCardSetupAction, resumeSubscriptionAction } from '@/ee/actions/billing.actions'
 import { runPlanChange } from '@/ee/lib/billing/plan-payment'
-import type { FullPlanSelection, SubscriptionState } from '@/ee/services/billing.service'
+import type { FullPlanSelection, SubscriptionState } from '@/ee/services/billing'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWorkspaceAccess } from '@/hooks/useWorkspaceAccess'
@@ -34,7 +34,7 @@ import { PerksComparison } from './PerksComparison'
 import { checkoutCopy, longDate, nextInvoiceDate, shortDate, type BillingTranslator, type CheckoutContext } from './checkout-copy'
 import { BilledFlow, CardOnFile, Headline, IntervalToggle, PayFooter, PayHeader, PlanCard, RightTitle, SuccessPanel, SummaryRows, TermsConsent, TestimonialStrip, Timeline, UsdFlow, usd } from './parts'
 import { StripeCheckoutProvider, StripePaymentFields } from './StripeCheckout'
-import { PaneError, PaneSkeleton, SubscribePane, errorMessage, type PaneCopy } from './SubscribeCheckout'
+import { PaneError, PaneSkeleton, SubscribePane, type PaneCopy } from './SubscribeCheckout'
 import { usePlanQuote } from './usePlanQuote'
 
 // The yearly price is what the dialog opens on, as designed; the toggle is one click away. Not during
@@ -42,8 +42,6 @@ import { usePlanQuote } from './usePlanQuote'
 const DEFAULT_INTERVAL: BillingInterval = 'yearly'
 
 type Done = 'paid' | 'card_saved' | 'trial_started' | 'restoring'
-
-const DAY_MS = 86_400_000
 
 // A plan already running keeps its add-ons and its machine size: an app slot put on during the trial
 // would otherwise be dropped by the change that ends it.
@@ -131,9 +129,6 @@ export function CheckoutDialog({
     const finish = async (outcome: Done) => {
         // The stopped task picks back up behind the dialog, whether it is then closed or clicked through.
         if (outcome === 'paid') upgrade?.onPaid?.()
-        // The base plan only: what the ad bought is the subscription, not the add-ons picked with it.
-        if (outcome === 'paid') reportAdConversion({ event: 'Subscribe', value: planPriceCents(ZERO_QUANTITIES, interval) / 100, currency: 'USD' })
-        if (outcome === 'trial_started') reportAdConversion({ event: 'StartTrial' })
         await refreshWorkspace()
         onChanged()
         setDone(outcome)

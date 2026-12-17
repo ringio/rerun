@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeSupabase, type FakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 const mocks = vi.hoisted(() => ({
     getAdminEmail: vi.fn(),
@@ -13,12 +14,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/auth/admin', () => ({ getAdminEmail: mocks.getAdminEmail }))
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/agents/share-create', () => ({ createAgentShare: mocks.createAgentShare, planAgentShare: vi.fn() }))
 vi.mock('@/lib/agents/share-install', () => ({ installAgentShare: mocks.installAgentShare }))
 vi.mock('@/lib/agents/share-read', () => ({ listWorkspaceShares: mocks.listWorkspaceShares, readAgentShare: vi.fn(), revokeAgentShare: mocks.revokeAgentShare }))
 
-const { createServiceRoleClient } = await import('@/supabase/serviceRole')
 const { createAgentShareAction, installSharedAgentAction, listAgentSharesAction, revokeAgentShareAction } = await import('./agent-share.actions')
 
 const WORKSPACE_ID = 7
@@ -52,7 +52,7 @@ function database({ agentWorkspace = WORKSPACE_ID, spaceWorkspace = WORKSPACE_ID
         if (table === 'workspaces') return { data: { subscription_status: subscriptionStatus } }
         return undefined
     })
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     return db
 }
 
@@ -147,14 +147,14 @@ describe('installSharedAgentAction', () => {
         mocks.getAdminEmail.mockResolvedValue('admin@rerun.build')
         const db = database({ subscriptionStatus: null })
 
-        await expect(installSharedAgentAction({ token: 'tok', spaceId: SPACE_ID })).resolves.toEqual({ ok: true, agentId: 'new-agent' })
+        await expect(installSharedAgentAction({ token: 'tok', spaceId: SPACE_ID })).resolves.toMatchObject({ ok: true, agentId: 'new-agent' })
         expect(db.chainsOn('workspaces')).toHaveLength(0)
     })
 
     it('installs on a trialing workspace, into the Box it was asked for', async () => {
         database({ subscriptionStatus: 'trialing' })
 
-        await expect(installSharedAgentAction({ token: 'tok', spaceId: SPACE_ID, position: { col: 1, row: 2 } })).resolves.toEqual({ ok: true, agentId: 'new-agent' })
+        await expect(installSharedAgentAction({ token: 'tok', spaceId: SPACE_ID, position: { col: 1, row: 2 } })).resolves.toMatchObject({ ok: true, agentId: 'new-agent' })
         expect(mocks.installAgentShare).toHaveBeenCalledWith(expect.anything(), 'tok', { workspaceId: WORKSPACE_ID, spaceId: SPACE_ID, actor: expect.objectContaining({ userId: 'user-1', workspaceId: WORKSPACE_ID }), position: { col: 1, row: 2 } })
     })
 })

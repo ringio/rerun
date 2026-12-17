@@ -18,7 +18,19 @@ The card shows the coworker's name and Box, a thumbnail of its computer, and a d
 | **Database** | **Database** | Its [private database](/agents/data#databases) |
 | **Routines** | **Scheduled**, **Triggers** | Its [scheduled tasks and webhook triggers](/agents/automations) |
 | **Activity** | **Monitoring**, **Logs** | Runs, cost, tokens, errors and the detail of every tool call |
-| **Settings** | **General**, **Capabilities**, **Install** | Everything on this page. **Install** shows only to template authors, see [Create a template](/templates/create) |
+| **Settings** | **General**, **Capabilities** | Everything on this page |
+
+## Create a coworker
+
+Click **New coworker**, in the board's toolbar or the sidebar, or right-click a Box on the board. The coworker asks you three questions, one after the other:
+
+1. **What's my name?** Type its name, up to 60 characters, then press Enter or click **Next**. Under the field, pick a suggestion to start from a ready-made coworker: it takes that name, the look of its card and its apps, and its job becomes its first message. **Browse templates** opens the template library.
+2. **How do I look?** The same editor as on its card, see [Appearance](#appearance). Click **Next** to keep the look drawn for it.
+3. **Where do I work?** Pick its Box among the ones you manage. Opened from a Box, that Box is already picked, and so is the only one you manage.
+
+**Chat with** and its name creates the coworker on a free cell of that Box and opens its chat. Nothing is created before that. A coworker without a job speaks first: it says hello and asks what you want it to take care of, in the language you read the app in. Your answer becomes its job. A coworker started from a suggestion starts on that suggestion's job instead. **Back** returns to the question before, with your answers kept.
+
+In a workspace with no Box yet, the third question is skipped and the first Box is made as it is for any coworker. In a white label workspace, the second question is skipped: the coworker gets its picture from its card once it exists, see [Coworker images](/organizations#coworker-images). The [iPhone and Android app](/iphone-app) asks the same three questions.
 
 ## The soul
 
@@ -42,31 +54,43 @@ You do not have to write it yourself. A coworker created from a description writ
 - **Name**: what you see on the board. See [Name and handle](#name-and-handle).
 - **Soul (system prompt)**: see [The soul](#the-soul).
 - **Verbosity**: how long its replies are, not how much work it does. Pick **Minimal**, **Concise**, **Normal** or **Detailed**. **Normal** is the default and adds no instruction to the prompt.
+- **Backups**, titled after its model (**When Opus 5.5 runs out**): the path its runs take when the plan they run on hits its limit or their model fails, from its model through each backup to the Rerun credit. See [Its own backups](#its-own-backups).
+- **Variables**: the keys the coworker keeps on its machine, by name only, with the apps or servers that read each one. See [Its variables](/agents/apps#its-variables).
 - **Share links**: the links you created to [share the coworker](#share-a-coworker), with how many times each was used. Shown once there is one.
 - **Access**: who can use and manage the coworker, through its Box. **Manage access** changes it.
 - **Notifications**: **Choose what reaches you** opens your notification settings for this coworker. See [Human in the loop](/agents/human-in-the-loop#notifications).
 
-Click **Save changes** to save the name, the soul and the verbosity. **Delete coworker** removes it for good, after you type its name (click the name to copy it, then paste it); **Delete** in its right-click menu, on the board or in the list of the classic view, does the same. Deleting a coworker first stops its running conversations, and those its calls started on other coworkers, so nothing it set off keeps running after it is gone.
+Click **Save changes** to save the name, the soul and the verbosity; the backups are saved as you change them. To change only the name, right-click the coworker on the board or in the list of the classic view (or open the **…** of its line there), pick **Rename** and type the new one. That menu is the same in both places: **New conversation**, **Coworker card**, **Rename**, **Share**, **Duplicate**, **Move to Box** and **Delete**. **Delete coworker** removes it for good, after you type its name (click the name to copy it, then paste it); **Delete** in its right-click menu, on the board or in the list of the classic view, does the same. Deleting a coworker first stops its running conversations, and those its calls started on other coworkers, so nothing it set off keeps running after it is gone.
 
-<Shot src="/images/agents/configure/settings" alt="The General settings of Lead Scout: its name, its soul, the verbosity, its access and Save changes" />
+<Shot src="/images/agents/configure/settings" alt="The General settings of Lead Scout: its name, the Switched on switch, its soul, the verbosity, its access and Save changes" />
 
-A coworker your plan no longer covers stays on the board as inactive: it keeps everything, runs nothing, and its settings cannot be changed until the plan covers it again. There is no switch to turn a coworker off by hand.
+The **Switched on** switch, under its name, turns the coworker off and back on. A coworker switched off keeps its soul, its skills, its memory, its files and its place on the board, but runs nothing and costs nothing: its running conversations stop, its scheduled tasks and triggers pause, and nobody can talk to it. Switching it back on restarts exactly the scheduled tasks that were running, and needs a free coworker slot when your plan counts them. You need **Can manage** on its Box. While it is off, its other tabs show **Switch on** instead, and the Chief of Staff or [`update_agent`](/api/tools/agents#update_agent) with `active` do the same.
+
+A coworker your plan no longer covers stays on the board as inactive in the same way: it keeps everything, runs nothing, and its settings cannot be changed until the plan covers it again.
 
 ## Model and provider
 
 Click the model pill in the message box to change the model. The picker lists:
 
-- **Workspace default**, with the model it stands for. A check marks it when the coworker follows it.
+- **Smart routing**, when the workspace has routes: each conversation picks its model from its first message. See [Smart routing](#smart-routing).
+- **Workspace default**, with the model it stands for. A check on the left marks it when the coworker follows it.
+- **Pinned**, the models you pinned, whatever their provider. See [Pin your models to the top](#pin-your-models-to-the-top).
 - One group per AI connection of the workspace, under its name, with what is left of its credit or of its plan beside it. A brain at the end of each row rates the model's intelligence: the more of its four lines are lit, from the bottom up, the more capable the model. Hover it for the level (**Light**, **Balanced**, **Smart** or **Smartest**, out of 6).
-- **Add a provider**, to connect a **Subscription** (**Claude Pro or Max**, **ChatGPT Plus or Pro**, **SuperGrok**) or an **API key** (Anthropic, OpenAI, Google, OpenRouter, or a **Custom endpoint** for your own model), and **Manage connections**.
+- **Add a provider**, to connect a **Subscription** (**Claude Pro or Max**, **ChatGPT Plus or Pro**, **SuperGrok**, **Google AI Pro or Ultra**) or an **API key** (Anthropic, OpenAI, Google, OpenRouter, or a **Custom endpoint** for your own model), and **Manage connections**.
 
-When you create a coworker, the model on the left of **Create** is the one it runs by default, its first message included. Leave it on the workspace default and the coworker follows the workspace's default model. The list is the same as in the chat, and you can still change the model afterwards.
+When you create a coworker, the model on the left of **Next**, under its name, is the one it runs by default, its first message included. Leave it on the workspace default and the coworker follows the workspace's default model. The list is the same as in the chat, and you can still change the model afterwards.
 
 Picking a model from the chat changes the model the coworker runs, in every conversation with it, on the web, the desktop app and the [iPhone and Android app](/iphone-app). Pick **Workspace default** to make it follow the workspace again. For a few seconds the pill says **Default for** and the coworker's name, then shows the model again. If the change cannot be saved, the pill goes back to the model the coworker had and a message says why. Only an admin or a manager of the coworker's Box can change its model: for anyone else the rows of the picker are greyed, with the reason when you point at one.
 
+### Pin your models to the top
+
+With several connections, the model you use most can sit far down the list. Point at a model's row and click the pin that shows before its brain: the model moves to **Pinned**, at the top of the list, under **Workspace default**. Pinned models keep the order you pinned them in, each with its provider's logo, and with the connection's name when two connections of one provider are plugged in. Click the pin again to put the model back in its group.
+
+Your pins are your own: nobody else in the workspace sees them, and you find them in the model picker of the chat and of the New coworker dialog, on the web, the desktop app and the [iPhone and Android app](/iphone-app). The model fields of a routine or a trigger, and the workspace default and backup models of **AI providers**, list the models by connection, without pins. In the app, tap the **…** at the end of a model's row, then **Pin to top** or **Unpin**. You can pin up to 20 models: past that, unpin one first. Pinning a model does not change the model a coworker runs, so you can pin models on a coworker whose model you are not allowed to change, and unpin a model greyed out since you pinned it. A pinned model whose connection is removed leaves the list, and comes back if the connection does.
+
 ### Reasoning effort
 
-A model that can think for more or less time has a settings icon on its row. Click it to open **Reasoning** and pick how long the model thinks before it answers. The menu lists the levels that model takes, so it changes from one model to another:
+A model that can think for more or less time has an arrow at the very end of its row, shown when you point at the row. Rest the pointer on the arrow, or click it, to open **Reasoning** and pick how long the model thinks before it answers. The menu lists the levels that model takes, so it changes from one model to another:
 
 | Level | What it does |
 | --- | --- |
@@ -82,7 +106,7 @@ A model that can think for more or less time has a settings icon on its row. Cli
 
 Picking a level also picks that model, and saves the model with its level as the coworker's, for every conversation. The pill shows the level next to the model's name (**Opus 5.5 · Max**), as does the model's row in the picker. Switching the coworker to another model resets its level to **Default**. Through the [API and the MCP tools](/api/tools/agents#update_agent), `update_agent` sets the model and its level in one call, and a new model named without a level keeps the one already saved, brought down to the deepest level the new model takes.
 
-In the [iPhone and Android app](/iphone-app), the same settings icon sits on the model's row of the picker. Tapping a model or a level there sets the coworker's model and level for every conversation with it, as on the web: the model pill of the message box says **Default for** and the coworker's name for a few seconds, and the level shows under the model's name.
+In the [iPhone and Android app](/iphone-app), the levels are in the **…** menu at the end of the model's row of the picker. Tapping a model or a level there sets the coworker's model and level for every conversation with it, as on the web: the model pill of the message box says **Default for** and the coworker's name for a few seconds, and the level shows under the model's name.
 
 #### Levels per model, and what Rerun sends
 
@@ -99,10 +123,17 @@ Each level goes to the provider under the same name, in the field its API or com
 | | GPT-5.5 and earlier | Low, Medium, High, Extra high | the same |
 | OpenAI key | GPT-5 and GPT-6 | Low, Medium, High | `reasoningEffort` of the OpenAI API |
 | Grok plan | every model | Low, Medium, High | `reasoningEffort` of the Responses API |
+| Google AI plan | Gemini 4 Neon and Hydrogen | Low, Medium, High, Extra high | the reasoning level of the model |
+| | Gemini 4 Carbon, Claude models | Low, Medium, High | the same |
+| | Gemini 4 Argon | Medium, High | the same |
+| | GPT-OSS 120B | none | |
 | Google key | Gemini | Low, Medium, High | `thinkingLevel` of the Gemini API |
 | OpenRouter | Claude (except Haiku 4.5), OpenAI and Google models | Low, Medium, High | `reasoning.effort` of the OpenRouter request |
+| Custom endpoint | every model | Low, Medium, High | `reasoning_effort` over the OpenAI chat format, `reasoning.effort` over the Responses API |
 
-The **Rerun** models, OpenCode and custom endpoints have no settings icon: they run at the level their provider picks.
+The **Rerun** models and OpenCode have no **Reasoning** levels: they run at the level their provider picks.
+
+On a custom endpoint, **Default** sends no level and the model thinks as long as its server decides: MiniMax, for one, thinks at its deepest level unless asked otherwise, and **Low** makes it answer faster and spend fewer tokens. A server that does not know the field may refuse the request: pick **Default** again on that model.
 
 <Note>
   Connecting your own subscription or API key needs an active plan or a running trial. The picker offers **Start free trial** or **Subscribe** until then.
@@ -112,7 +143,7 @@ The **Rerun** models, OpenCode and custom endpoints have no settings icon: they 
 
 A model running in Ollama on your own computer can run your coworkers through a **Custom endpoint**. On Rerun Cloud, your coworkers run on a machine of ours, which cannot reach your computer: expose Ollama through a tunnel first.
 
-1. Start Ollama with a context long enough for a coworker: its instructions and tools alone take about 28k tokens, and Ollama keeps 4k by default. Set `OLLAMA_CONTEXT_LENGTH=32768` (or more) before you start it. The **Context window** field of the connection only tells Rerun when to compact a conversation: it does not change Ollama's.
+1. Start Ollama with a context long enough for a coworker: its instructions and tools alone take about 21k tokens, and Ollama keeps 4k by default. Set `OLLAMA_CONTEXT_LENGTH=32768` (or more) before you start it. The **Context window** field of the connection only tells Rerun when to compact a conversation: it does not change Ollama's.
 2. Pick a model that can call tools, which a coworker does all the time. A model without them (`qwen:latest`) fails with "does not support tools". A model of 30B parameters or more gives far better results than a 4B one.
 3. Open the tunnel with Cloudflare's `cloudflared`, and give it `localhost` as the host Ollama sees, or Ollama refuses every request with a 403:
 
@@ -121,47 +152,105 @@ A model running in Ollama on your own computer can run your coworkers through a 
    ```
 
    A quick tunnel like this one gets a new address each time it starts, and the connection stops answering with "Could not reach" until you type the new one. A named tunnel on your own domain keeps its address.
-4. In **AI providers**, click **Add API key**, pick **Custom endpoint** and paste the tunnel's address followed by `/v1` (`https://your-tunnel.trycloudflare.com/v1`). Leave the key empty and click **Connect**. If you typed `http` or left out `/v1`, Rerun finds the address that answers and saves that one.
+4. In **AI providers**, open **API keys**, click the **Custom endpoint** tile and paste the tunnel's address followed by `/v1` (`https://your-tunnel.trycloudflare.com/v1`). Leave the key empty and click **Connect**. If you typed `http` or left out `/v1`, Rerun finds the address that answers and saves that one.
 
 Your computer has to stay on, with Ollama and the tunnel running, for your coworkers to work on it.
 
+#### Behind Cloudflare Access
+
+To keep the tunnel closed to everyone but Rerun, put it behind a Cloudflare Access application with a **Service Auth** policy, and create a service token for it in Cloudflare Zero Trust. Every request then has to carry the token in two headers:
+
+1. In the **Custom endpoint** form, under the key, click **Add headers**.
+2. Add `CF-Access-Client-Id` with the token's client ID, then **Add a header** and `CF-Access-Client-Secret` with its secret.
+3. Click **Connect**.
+
+Rerun sends these headers with every request to the server: the model list, the check of the address and every run. Their values are stored as secrets and never shown again: in the connection, under **Endpoint**, **Headers** lists their names. Type a new value to replace one, or remove it with the bin. Without them, Cloudflare turns the request away and the form says so, asking for the service token.
+
 ### The AI providers dialog
 
-Open the workspace menu and click **AI providers**. Only an admin can change it. The [Chief of Staff](/chief-of-staff#run-your-coworkers-on-your-own-plan) also opens it on a plan, from the card it leaves after your first coworker. The dialog lists:
+Open the workspace menu and click **AI providers**. Only an admin can change it. The [Chief of Staff](/chief-of-staff#run-your-coworkers-on-your-own-plan) also opens it on a plan, from the card it leaves after your first coworker, and so does the [reminder pop-in](/chief-of-staff#the-reminder-pop-in) a workspace with nothing of its own gets after a while of use. A menu on the side (tabs on a phone) holds its sections:
 
 | Section | What it holds |
 | --- | --- |
-| **Default model** | What every coworker with no model of its own runs on. Click **Change** to pick another one |
-| **Backups** | Where a coworker carries on when a subscription hits its usage limit, in order. Click **Add backup**, then move or remove each one |
-| **Included** | On Rerun Cloud, the **Rerun** model, paid from the monthly credit of your plan. No key, nothing to set up |
-| **Your subscriptions** | A Claude, ChatGPT or Grok plan you already pay for. Click **Add subscription** and sign in once |
-| **Your API keys** | Your own Anthropic, OpenAI, Google or OpenRouter key, or a custom endpoint. Click **Add API key** |
+| **Routing** | **Default model**: what every coworker with no model of its own runs on, click **Change** to pick another one. **Routes**: the kinds of task [Smart routing](#smart-routing) sends to another model. **Backups**: where a coworker carries on when a subscription hits its usage limit or its model fails, in order; click **Add backup**, then move or remove each one. **Last resort**: the **Rerun credit as last resort** switch |
+| **Subscriptions** | A Claude, ChatGPT, Grok or Google AI plan you already pay for. Your plans, then one tile per provider under **Add subscription**: click one and sign in once |
+| **API keys** | Your own Anthropic, OpenAI, Google or OpenRouter key, or a custom endpoint. Your keys, then one tile per provider under **Add API key** |
 
-Open a connection to rename it, sign in again or replace its key, and choose which of its models your coworkers can use. Once you sign in again, the conversations its sign-out stopped are no longer in error: they leave **To handle** on their own, as soon as no other account of the same provider is still signed out. A fresh workspace has no default of its own and runs on Rerun. Removing a connection moves every coworker and automation that used it back to the workspace default.
+Each tile shows the strongest models of its provider. On Rerun Cloud, the foot of the menu shows the **Rerun** model and how much of the monthly credit of your plan is used: click it to open its page, with the credits of the month and **Top up**. No key, nothing to set up.
+
+Open a connection to rename it, sign in again or replace its key, and choose which of its models your coworkers can use. Its page shows them **In the model picker**, as coworkers see it, beside the models **Turned off**. Drag a model from one list to the other to turn it on or off, or click **+** on a turned-off one. Drag the models within the picker to set their order: every model picker lists them in it, and the first one is the model the connection runs when none is named. A subscription's page also shows how much of each of its limits is used and when it resets, at your own local time. Once you sign in again, the conversations its sign-out stopped are no longer in error: they leave **To handle** on their own, as soon as no other account of the same provider is still signed out. A fresh workspace has no default of its own and runs on Rerun. Removing a connection moves every coworker and automation that used it back to the workspace default.
 
 A plan that includes no Rerun credit shows **Rerun** as **Not included**: its models stay in the model picker but greyed out, and coworkers run on a subscription or an API key you add. You can still buy Rerun credits with **Top up**, in the Rerun connection.
 
+### Smart routing
+
+Smart routing sends each conversation to the model its first message needs: a short question or a summary to a lighter model, code or an analysis to a stronger one. It saves a plan's quota or credits without losing quality where it matters.
+
+**Set the routes.** In **AI providers** > **Routing**, under **Routes**, switch on **Smart routing**, then click **Add route**. The menu offers ready-made routes, grouped under **Lighter** and **Stronger** with the model each one moves to, and **Custom route** at the bottom. A route has:
+
+- a name, such as **Code**;
+- under **When the first message…**, the end of that sentence, for example *asks to write, review or debug code or a script*;
+- a few examples of messages that belong to it (optional), added with **Enter**;
+- under **Run on**, the model and its reasoning, or **Workspace default** to keep the default model with the route's reasoning.
+
+A workspace starts with no route. It holds up to 6, and two routes cannot share a name. **Anything else**, at the end of the tree, is the model a conversation keeps when no route fits. Switched off, the routes stay saved and every coworker runs on its own model. Only an admin changes them.
+
+**Put a coworker on it.** Pick **Smart routing** at the top of its model picker. Its model stays as the one **Anything else** runs on, and the entry names it with its connection, for example *Falls back to GPT-6 Astra on OpenAI*. Picking a model takes it off Smart routing again. The entry is greyed, with the reason, until the workspace has a route. The Chief of Staff can be on Smart routing too, with the workspace's routes.
+
+**Put every coworker on it.** In **AI providers** > **Routing**, with **Smart routing** switched on and at least one route, click **Use for all coworkers** next to **Routes**, then **Use for all**. Every coworker of the workspace moves to Smart routing at once, each keeping its model as the one **Anything else** runs on and its own routes if it has some. The Chief of Staff keeps its own setting. You can also ask the Chief of Staff to put every coworker on Smart routing. Only an admin does either.
+
+**How a route is picked.** A small decision model reads the first message of the conversation, and only that: never a file or what a tool returned. It picks the route whose sentence fits, and the conversation stays on that model. When it is unsure, or does not answer, the conversation runs on the coworker's own model. A line in the chat says **Smart routing · Code · Opus 5.5 on Claude**, with the name of the connection the conversation runs through: a ChatGPT plan and an OpenAI key serve the same models, and only one of them bills it. Click **Why** to see the sentence it matched and how sure it was. The route is also in the coworker's **Logs**, next to the model of each run.
+
+**When it changes.** Changing the model in the middle of a conversation makes the provider read the whole conversation again without its cache, which costs more than a lighter model saves. So a conversation keeps its route, and the route is only read again:
+
+- after the conversation was summarized because it grew too long;
+- after a pause longer than the provider keeps the conversation in its cache: five minutes while its messages have followed each other quickly, an hour once it has had a longer pause.
+
+The line appears again only when the route changes. A conversation that started before its coworker was put on Smart routing keeps its model until one of these moments.
+
+**Its own routes.** In **Settings** > **General**, the **Routes** section shows the routes the coworker follows, with a **Workspace routes** or **Own routes** badge. **Customize** starts its own list from the workspace's, **Use the workspace routes** goes back to them. The workspace's switch decides for every coworker.
+
+**Routines, triggers and sub-tasks.** A [routine or a trigger](/agents/automations) on **Smart routing** is routed once, when you save it, on its instruction: its runs then start on that route without asking again. A coworker that splits its work into sub-tasks can send each one to a route; without one, a sub-task runs on the coworker's model.
+
+On a self-hosted install, Smart routing needs `OPENROUTER_API_KEY` (see [Configuration](/self-host/configuration)). Without it, the decision model never answers and every conversation runs on the coworker's own model.
+
 ### Backups
 
-When the Claude, ChatGPT or Grok plan a coworker runs on hits its usage limit (the 5-hour or the weekly limit), or its ChatGPT workspace runs out of credits or reaches its spend cap, the coworker carries on with the first backup in the list, in the same conversation, without losing what it already did. A line in the chat says which model took over, and until when if the plan already gave its reset time, for example **Claude limit reached · GPT-6 Sol until 4:40 PM** or **Claude limit reached · GPT-6 Sol**. Once the plan resets, the next message runs on it again and the chat says **Claude reset. Back on Opus 5.5.**
+When the Claude, ChatGPT, Grok or Google AI plan a coworker runs on hits its usage limit (the 5-hour, weekly or monthly limit), or its ChatGPT workspace runs out of credits or reaches its spend cap, the coworker carries on with the first backup in the list, in the same conversation, without losing what it already did. A line in the chat says which model took over, and until when if the plan already gave its reset time, for example **Claude limit reached · GPT-6 Sol until 4:40 PM** or **Claude limit reached · GPT-6 Sol**. Once the plan resets, the next message runs on it again and the chat says **Claude reset. Back on Opus 5.5.**
 
-- Backups are tried in their order. One on the plan that ran out, one at its own limit, one that is not connected or one whose provider turned its key or sign-in away is skipped.
-- They apply to every coworker, whether it follows the default model or has one of its own, and to scheduled runs: a schedule fires on a backup instead of waiting for the reset.
+A model that fails on the provider's side moves along the same list: a rate limit, a server error, a timeout or a connection cut midway. That is what moves a coworker on an API key, which never reports a usage limit. There, another model of the same connection can take over too, and the chat says, for example, **OpenRouter unavailable · DeepSeek V3**. The next message tries the coworker's own model again, and the line only comes back if it fails again. The Rerun credit is never spent for it. A request the provider turns down (a malformed request, a context too long, a key it refuses) moves nowhere: the backup would get the same answer.
+
+- Backups are tried in their order. One on the plan that ran out, a model that already failed in the run, one at its own limit, one that is not connected or one whose provider turned its key or sign-in away is skipped.
+- They apply to every coworker that has no backups of its own, whether it follows the default model or has one of its own, and to automated runs: a scheduled task, a webhook trigger or a check-in of the Chief of Staff starts on a backup instead of waiting for the reset. With no backup free, a scheduled task or a check-in does not start and waits for the reset, while the run of a webhook call starts and pauses until then, so the call is not lost.
 - They also write a skill you accepted with **Remember** when the plan the conversation ran on is out, unless you moved the coworker to another model since: that model writes it. A coworker that follows a **Rerun** workspace default does not spend the credit for it.
-- You can add up to 5 backups.
-- **Rerun credit as last resort** is off by default. Switched on, the coworker moves to Rerun only once every plan in the list is out, and the credit is never spent otherwise.
-- With no backup, the run stops on the limit and the chat offers **Switch**. Pick a model there and the coworker carries on from where it stopped, without you sending anything. **Switch** is greyed for someone who cannot change the coworker's model: an admin or a manager of its Box picks one.
+- You can add up to 5 backups, for the workspace and for each coworker.
+- **Rerun credit as last resort** is off by default. It is set for the whole workspace, and a coworker with backups of its own falls back on it too. Switched on, the coworker moves to Rerun only once every plan in the list is out, and the credit is never spent otherwise.
+- With no backup free after a limit, the run pauses instead of failing, and carries on by itself from where it stopped as soon as its plan or one of its backups resets, without you sending anything. A line in the chat says until when, for example **ChatGPT usage limit reached · resumes at 4:40 PM · Switch model**. When the plan gave no reset time, the coworker tries again after 30 minutes, and waits again if the plan is still out. The same goes for scheduled runs and webhooks that hit the limit midway. A run that waited a week in all stops on the limit after all.
+- Sending a message during the pause, or clicking **Switch model**, takes its place: pick a model and the coworker carries on from where it stopped right away. **Switch model** is greyed for someone who cannot change the coworker's model: an admin or a manager of its Box picks one. A ChatGPT workspace out of credits or at its spend cap does not refill with the plan's window: there, the run stops and the chat offers **Switch**.
+- A Google key reads each of Google's quotas for what it is. Its per-minute limit frees up within the minute: the engine waits as long as Google asks, up to a minute, and sends the request again. A run still refused after that moves to a backup, or stops on **Provider overloaded** with none free, try again in a moment. Its per-day limit pauses the run like a plan's limit. A model Google leaves out of the free tier of an AI Studio key without billing, such as Gemini 4 Carbon, never comes back by waiting: the run stops on **Gemini 4 Carbon isn't in Google's free tier**. Turn on billing for the key in Google AI Studio, or pick a Flash model or Gemini 4 Hydrogen.
+
+#### Its own backups
+
+A coworker can have backups of its own instead of the workspace's: your developer can move from Claude Opus to GPT, then to Grok, while simpler coworkers fall back on cheaper models. Open the coworker, then **Settings** > **General**: the section titled after its model, for example **When Opus 5.5 runs out**, shows the whole path its runs take, with a **Workspace chain** or **Own chain** badge.
+
+- **Customize** starts its own chain from the workspace's, without its own model. Move a backup up or down, remove it, or add one with **Add backup**, up to 5. Each change is saved at once.
+- **Use the workspace chain** drops its own chain and follows the workspace's again. An own chain left empty means no backup: the run waits for its plan to reset, or moves to the Rerun credit if the workspace switched it on.
+- A backup that is not connected shows **not ready, skipped** and is passed over.
+- **Edit the workspace chain** opens the AI providers dialog, for an admin.
+- An admin or a manager of its Box changes it; everyone else sees it greyed. You can also ask the Chief of Staff, which reads and sets the backups of any coworker and the workspace's.
+- Removing a connection takes it out of every chain, and a chain it leaves empty follows the workspace again. A coworker copied into another workspace or imported starts on the workspace chain.
+- The mobile app shows its backups under **Model**, without changing them. It also offers **Smart routing** at the top of the model sheet, and shows the line of the route in the chat; the routes themselves are set on the web.
 
 On a ChatGPT plan, a coworker also generates and edits images with the image tool built into Codex. On a self-hosted install, the models and providers are set up as described in [AI models](/self-host/models).
 
 ## Capabilities
 
-**Settings** > **Capabilities** lists the families of tools the coworker can use, all switched on by default. Turn off what it has no business doing. Changes apply on the next run. Hover the info icon of a card to see the tools it includes.
+**Settings** > **Capabilities** lists the families of tools the coworker can use, all switched on by default except **Create other coworkers**. Turn off what it has no business doing, one by one or with a [preset](#presets). Changes apply on the next run. Hover the info icon of a card to see the tools it includes.
 
 | On screen | Key | What it allows |
 | --- | --- | --- |
-| **Read & write files** | `filesystem` | Read, write, edit and search files in its own folder |
-| **Shared** | `shared` | The same, on the folder every coworker of the workspace shares |
+| **Read & write files** | `filesystem` | Read, write, edit and search files in its own folder. An image it opens (PNG, JPEG, GIF, WebP) reaches its model as the image itself, when that model sees images |
+| **Shared files** | `shared` | The same, on the folder every coworker of the workspace shares |
 | **Run commands** | `shell` | Run shell commands in its folder, behind a denylist of destructive commands |
 | **Browse the web** | `web` | Search the web, fetch pages, download files |
 | **Remember things** | `memory` | Write durable facts and recall them later |
@@ -172,11 +261,12 @@ On a ChatGPT plan, a coworker also generates and edits images with the image too
 | **Schedule tasks** | `schedule` | Give itself recurring or one-off tasks |
 | **React to webhooks** | `trigger` | Give itself public webhook URLs |
 | **Delegate** | `delegate` | Hand self-contained subtasks to throwaway sub-coworkers, up to four running at a time. They work in its folder, on its own files |
-| **Work with other coworkers** | `callAgent` | Message another coworker of the workspace by its handle. It is told who is calling. A chain of calls stops at 5 coworkers, the first caller included, and a coworker called may answer the one that called it once but never call back a coworker already in the chain, so two coworkers cannot keep calling each other |
+| **Work with other coworkers** | `callAgent` | Message another coworker of the workspace by its handle. It is told who is calling. A chain of calls stops at 5 coworkers, the first caller included, and a coworker called may answer the one that called it once but never call back a coworker already in the chain, so two coworkers cannot keep calling each other. The caller gets back the run it started on the coworker it called, to follow with [`get_run`](/api/tools/runs#get_run) |
 | **See other coworkers** | `team` | Read the other coworkers' status, scheduled tasks, triggers and recent runs. It cannot change anything |
+| **Create other coworkers** | `createAgent` | Create new coworkers in any Box of the workspace, with a name, a role and instructions; in its own Box when it names none. A coworker it creates gets the capabilities it has, except this one, and runs on the workspace default model. Unless you asked for the coworker in the conversation, it asks for your approval first; with **Request approval** off, it only creates the coworkers you ask for. Off by default, and off on a copy installed from a template or a share link. The Chief of Staff always has it |
 | **See its AI providers** | `aiProviders` | See the provider and model it runs on, the other connections of the workspace, and what is left on each. It cannot change anything |
-| **Browser** | `browser` | Drive a real browser for JavaScript-heavy or bot-protected pages, take screenshots, and hand the browser to you for a sign-in or a captcha |
-| **Vision** | `vision` | Analyse images in its folder |
+| **Use a browser** | `browser` | Drive a real browser for JavaScript-heavy or bot-protected pages, take screenshots, and hand the browser to you for a sign-in or a captcha. See [Allowed sites](#allowed-sites) |
+| **Vision** | `vision` | Ask a separate model to describe an image in its folder. For a model that cannot see images itself |
 | **Use its computer** | `computer` | See and drive its own screen: click, type and scroll in its browser, its files and its terminal. See [Its computer](#its-computer) |
 | **Use linked computers** | `remoteComputers` | Run commands, use files and start long jobs on the computers people linked from the desktop app, with their yes. On by default. See [Computers](/computers) |
 | **Notify** | `notify` | Ask you to look at something without pausing |
@@ -192,6 +282,56 @@ On a ChatGPT plan, a coworker also generates and edits images with the image too
 
 See [Human in the loop](/agents/human-in-the-loop) for the families that pause the run.
 
+### Presets
+
+**Preset**, at the top of **Capabilities**, sets every switch at once. The switches stay yours: change one by hand and the preset reads **Custom**.
+
+| Preset | What the coworker does |
+| --- | --- |
+| **Full access** | Every capability on: it reads, writes, runs and acts for you. **Create other coworkers** stays as you set it |
+| **Read only** | Reads files, the web and its apps. Writes, sends and runs nothing |
+| **Chat only** | Answers in the conversation with its memory, skills and the Brain. No files, web or commands |
+
+**Read only** is held by the coworker's machine, not by its instructions:
+
+- **Run commands**, **Use its computer**, **Use linked computers**, **Access shared data**, **Schedule tasks**, **React to webhooks**, **Work with other coworkers**, **Create other coworkers**, **Delegate**, **Leads, data & media**, **Hub** and **Improve itself** are off, and stay off even if a switch says otherwise.
+- **Read & write files** and **Shared files** stay on but only read: they show **Reads only**. It cannot download a file into its folder, and it proposes changes to the Brain rather than writing them, and cannot share a skill to the Brain.
+- Of its apps, it only gets the actions that read: listing commits or fetching emails, never sending, creating or deleting. An app's own description of an action decides when it gives one, its name otherwise. An app that the machine cannot sort is left out.
+- Turning on one of the capabilities it turns off leaves **Read only**: the others stay off until you switch them on.
+
+A coworker knows which capabilities you switched off: when a task needs one of them, it tells you so and points you to **Capabilities** to switch it back on.
+
+The Chief of Staff has no **Read only**: it runs the workspace, so it keeps its tools.
+
+A coworker in **Read only** or **Chat only** shows it on its card. **Chat only** leaves its apps as they are: manage them in its **Apps** tab. **Read only** needs a machine up to date: an older one offers it with its next update.
+
+When a coworker or the Chief of Staff looks at an image (with **Vision**, a screenshot of its **Browser** once taken, or an image file it reads), its step in the chat shows a small thumbnail of that image in place of the tool's icon, on the web, the desktop app and the mobile app. Click or tap it to open the image full screen. If the file is gone or cannot be read, the step shows the tool's icon instead. The thumbnail shows the file as it is now: if the coworker writes another image at the same path later, the earlier steps show the newer one.
+
+A coworker that calls the same tool in a loop is held back for the rest of the minute. Each minute, a workspace makes at most 300 web searches, and each coworker at most 600 calls to the hub's tools, 1,200 for the whole workspace: past them, the call fails and says how many seconds to wait. A workspace also gets at most 120 page reads a minute through the hub, the second try for a site that refused the machine itself: past them, the page keeps the answer the site gave the machine.
+
+### Allowed sites
+
+Under **Use a browser**, **Allowed sites** keeps the coworker's browser on the sites you name. **Any site**, the default, changes nothing. Pick **Only these sites** and add each site, `yorby.ai` for example: a link you paste is kept as its site, and each site includes its subdomains (`yorby.ai` opens `app.yorby.ai`, never `evilyorby.ai`).
+
+Any other site is refused, whether the coworker asks for it, follows a link, is redirected there or a page opens it in a new tab. The coworker is told which sites it may open, and a refused page says why, to the coworker and on its screen when you are watching. What an allowed site loads from elsewhere (scripts, images, an embedded video) still loads, and the apps the coworker runs on its own machine (`127.0.0.1`, `localhost`) still open.
+
+- A site that signs you in through another one, Google or a company login for example, needs that site in the list too (`accounts.google.com`).
+- The list holds the browser only: **Browse the web** (reading pages and downloading files) and **Run commands** are not held to it. Turn them off as well to keep the coworker on its sites.
+- A browser already open on its screen keeps the list it opened with until it closes.
+
+### Cookie banners
+
+By default, the coworker's browser accepts a cookie banner for you before it reads the page, and keeps its cookies and sign-ins from one visit to the next. Two switches under **Use a browser** change that, for a privacy audit or to see a site as a first visitor does:
+
+- **Keep cookie banners** leaves a consent banner on the page and accepts nothing: the banner shows on the coworker's screenshots, and no consent cookie is set unless someone clicks it.
+- **Start each visit without cookies** opens every page without the cookies and sign-ins the browser keeps. The coworker's own cookies and sign-ins stay as they are for the visits that do not start this way. Such a visit opens in a browser of its own, never in the one already on the coworker's screen.
+
+The coworker can also ask for either one on a single visit, whatever the switches say, when your request calls for it ("open this site as a first visitor would").
+
+### Who approves
+
+When **Request approval** is on and at least two members reach the coworker's Box, the card unfolds **Approved by**: **Person in the chat** (the default) or one member, the owner marked **Owner**. With a member picked, every approval of the coworker goes to that member alone, and only their answer resumes the run. See [Who approves](/agents/human-in-the-loop#who-approves). A coworker whose conversations are each member's own, like the Chief of Staff, does not offer it.
+
 ### Paid data
 
 On Rerun Cloud, **Leads, data & media** lets a coworker find prospects with their work emails, phone numbers and company data, check search volumes, keyword ideas and backlinks, read Google results and local businesses, and read public profiles and posts on LinkedIn, TikTok, Instagram, X, YouTube, Facebook and Reddit. Each call is paid from your [Rerun credits](/billing#rerun-credits). A self-hosted install does not sell paid data, so the card does not show there.
@@ -205,7 +345,7 @@ The same card lets a coworker make media on request, with no Pika or fal.ai acco
 | A music track | Lyria 3 | 30 seconds, MP3 | Per track |
 | An image | Flux Schnell | One PNG | Per image |
 
-Before it makes anything, the coworker asks what the request leaves open: the format (16:9 for a site, 9:16 for Reels and TikTok, 1:1 for a feed), the length, the sound and the style, and a photo of your product to start from. A video longer than one shot is made of several shots, joined with the music on its computer. The file lands in the coworker's `generated-media` folder and shows in the chat, where a video plays with its sound. A generation is billed only once it is made.
+Before it makes anything, the coworker asks what the request leaves open: the format (16:9 for a site, 9:16 for Reels and TikTok, 1:1 for a feed), the length, the sound and the style, and a photo of your product to start from. A video longer than one shot is made of several shots, joined with the music on its computer. The file lands in the coworker's `generated-media` folder and shows in the chat, where a video plays with its sound. An audio file a coworker shows (a music track, a voice-over, an MP3, WAV, OGG, M4A or FLAC) plays right in the message, on the web, the desktop app and the mobile app: play and pause, its length, and a bar you click or tap to move through it. A generation is billed only once it is made.
 
 A coworker with [LinkedIn Pro](/agents/apps#paid-apps) reads LinkedIn with your account first, at no credit. It buys LinkedIn data only for what your account cannot read, or offers it as the safer way once your account is past its recommended daily pace of reading, and tells you why.
 
@@ -219,7 +359,7 @@ Before it spends, the coworker asks you to approve an estimated cost. Switch on 
 | --- | --- | --- |
 | **Install tools & MCP** | `allowToolInstall` | The coworker may install packages and register MCP servers |
 | **Edit own soul** | `allowSoulEdit` | The coworker may rewrite its own system prompt |
-| **Auto-memory** | `autoMemory` | After each turn, the coworker reviews it and may store, update or delete a memory on its own |
+| **Auto-memory** | `autoMemory` | Every five turns, or two minutes after the last one, the coworker reviews them and may store, update or delete memories on its own |
 
 All of these are on by default. A coworker that must stay exactly as you wrote it needs **Install tools & MCP** and **Edit own soul** off.
 
@@ -231,9 +371,11 @@ To paste on its screen what you copied on your own computer, press Ctrl+V (Cmd+V
 
 When the coworker stops to ask you something (a question, a code, an approval), the browser it was using stays open for 15 minutes, with its tabs and its sessions: answer within that time and it carries on where it was.
 
-A web app the coworker runs on its computer, such as a small tool listening on `http://127.0.0.1:8765`, opens in its browser. The coworker opens it to check it works, and can open it for you on its desktop. You can also click **Take control** and type the address. Only you and the coworker reach it, on that desktop: an app that needs its server running cannot be shared with a link. A file or a static site can: ask the coworker to [publish it](/agents/data#publishing-a-file).
+A web app the coworker runs on its computer, such as a small tool listening on `http://127.0.0.1:8765`, opens in its browser. The coworker opens it to check it works, and can open it for you on its desktop. You can also click **Take control** and type the address. Only you and the coworker reach it, on that desktop: an app that needs its server running cannot be shared with a link. A file or a static site can: ask the coworker to [publish it](/agents/data#publishing-a-file). The one address the browser never opens is the engine's own port (`RERUN_PORT`, `3000` by default): the engine is not a web app, and the coworker is told so instead.
 
-Its browser is Chromium, and takes extensions from the [Chrome Web Store](https://chromewebstore.google.com). Open its computer, click the browser in the dock at the bottom of its screen, then open the extension's page on the store and click **Add to Chrome**, then **Add extension**. Ignore the store's banner asking you to switch to Chrome. Sign in to the extension from the puzzle menu of the toolbar, where you can also pin it or remove it. The extension stays in that coworker's browser, also runs when the coworker browses on its own, and uses memory on the [machine](#what-is-its-own-what-is-shared) every coworker of the workspace shares. It does not update on its own: to get its latest version, remove it, add it again from the store, then sign in again.
+An HTML file the coworker wrote in its workspace, such as a preview before you publish it, opens privately in its browser at `http://workspace.localhost/<path>`, with the styles, fonts and images next to it. The coworker opens it by its path, to read it and take a screenshot. You can type the same address after clicking **Take control**. Nothing is published and nothing listens on the network: the address only works in that coworker's browser, a page from the internet cannot read it, and it serves no file outside that coworker's workspace, no hidden file or folder (whose name starts with a dot) and no file over 50 MB. To share the file with a link, ask the coworker to [publish it](/agents/data#publishing-a-file).
+
+Its browser asks sites for the [language](/teams#languages) and runs in the [time zone](/teams#time-zone) of your workspace, wherever its machine runs. It is Chromium, and takes extensions from the [Chrome Web Store](https://chromewebstore.google.com). Open its computer, click the browser in the dock at the bottom of its screen, then open the extension's page on the store and click **Add to Chrome**, then **Add extension**. Ignore the store's banner asking you to switch to Chrome. Sign in to the extension from the puzzle menu of the toolbar, where you can also pin it or remove it. The extension stays in that coworker's browser, also runs when the coworker browses on its own, and uses memory on the [machine](#what-is-its-own-what-is-shared) every coworker of the workspace shares. It does not update on its own: to get its latest version, remove it, add it again from the store, then sign in again.
 
 When a coworker needs you on its screen (a sign-in, a captcha), it asks for a browser takeover: see [Human in the loop](/agents/human-in-the-loop#the-pauses).
 
@@ -244,7 +386,7 @@ A coworker looks at its screen once per call: one screenshot, after the action i
 | The coworker runs on | Screenshots in one run |
 | --- | --- |
 | A Claude or ChatGPT subscription | 600. Every 60, it starts a new session on its own with what it did so far and none of the old screenshots, and carries on in the same answer |
-| An API key, OpenRouter, OpenCode, a Grok plan, the Rerun models or a custom endpoint | 200 |
+| An API key, OpenRouter, OpenCode, a Grok plan, a Google AI plan, the Rerun models or a custom endpoint | 200 |
 
 On a subscription, a coworker whose screen showed almost nothing new over its last 60 screenshots is going in circles: it stops there and tells you what blocks it. You can also stop it yourself at any time.
 
@@ -280,6 +422,7 @@ echo $! > worker.pid
 [ -f worker.pid ] && kill "$(cat worker.pid)" 2>/dev/null; rm -f worker.pid
 ```
 
+- **A command left running holds the machine for 12 hours.** A command a coworker starts in the background, like the `nohup` above, keeps running after its turn ends. Until it finishes, the machine waits before it restarts its engine for an update or, on Rerun Cloud, for the nightly backup, as it does for a coworker at work. After 12 hours it waits no more: the restart stops the command and the conversation that started it gets a notification naming it. A script that runs longer, or a bot that never stops, should be able to pick up where it left off.
 - **A port is taken for everyone.** A program a coworker starts on a fixed port blocks the same port for the others: pick a free one, or a port per coworker.
 - **A window belongs on its screen.** A command from the coworker's shell has no screen, so a program with a window started there shows nowhere. Launch it from the terminal of its desktop: open its computer, or let it open the terminal with its computer tools, and the window lands on its own screen.
 
@@ -291,7 +434,7 @@ Renaming a coworker moves its handle too: the handle is re-derived from the new 
 
 ## Appearance
 
-Every coworker is drawn as a small character, the same on the board, in the sidebar, in its chat, in the inbox, in notifications and in the iPhone app. Until you choose, its look is drawn from the coworker itself, so two coworkers rarely look alike.
+Every coworker is drawn as a small character, the same on the board, in the sidebar, in its chat, in the inbox, in notifications and in the iPhone app. **New coworker** asks for it as you [create one](#create-a-coworker). Until someone chooses, its look is drawn from the coworker itself, so two coworkers rarely look alike.
 
 Click the character at the top of the coworker's card to change it: it stands up and turns to face you, and the editor opens under it (from the bottom of the screen on a phone), in four tabs, **Color**, **Material**, **Face** (17 eyes and 5 mouths, including none) and **Sticker**. Every choice shows on the character as you make it, and everywhere else at once. **Shuffle** draws a look at random and keeps the sticker, **Default** gives back the one it was born with, without a sticker. A coworker nobody dressed yet says **Customize me!** on its card. Only the managers of its Box can change it: for anyone else the character stays still and says why.
 
@@ -299,11 +442,13 @@ Click the character at the top of the coworker's card to change it: it stands up
 
 **Material** is what its block is made of, from the softest to the hardest: **Classic** (the plain block every coworker starts with), **Fluffy**, **Plush**, **Felt**, **Knit**, **Clay**, **Rubber**, **Glass** and **Chrome**. With a material, the whole block wears the coworker's color while it rests; with Classic, only its top does. Each cell of the row is the character itself in that material. The iPhone app draws a simpler version of each material: no frayed hair nor lit edges.
 
-**Sticker** prints a small mark flat on the top of the character, turned the way its face looks, so a board of many coworkers reads at a glance. On the board, the coworker's name rests on the back of its head, above the sticker, so it never covers it. Pick it from one search field, with three buttons inside it: **Icons** (every icon of the app's icon pack, the popular ones first), **Emoji** (1,870, by category; type or paste any other emoji in the field to use it) and **Picture**, where you drop or browse for a PNG, JPEG or WebP image. A picture is shrunk to 64×64 pixels in your browser and keeps its transparency, so a PNG with a clear background prints best; one too detailed to fit is refused with a message. An icon prints as a white line, an emoji or a picture in its own colors. **Remove** takes the sticker off. While the **Sticker** tab is open, the character on the card turns back to its board pose so you see its top. The sticker shows wherever the character does in the web and desktop apps: the board, the sidebar, the chat header, the inbox, mentions and notifications. Drawn very small (under 18 pixels), the character goes without it, and so do emails. The iPhone and Android apps draw it from the version that knows it; on a self-hosted install, that version is the one named in [`MOBILE_IOS_STICKER_BUILD` and `MOBILE_ANDROID_STICKER_BUILD`](/self-host/mobile). Their widgets and the Live Activity show it too, once the app has been opened since the sticker changed.
+**Sticker** prints a small mark flat on the top of the character, turned the way its face looks, so a board of many coworkers reads at a glance. On the board, the coworker's name rests on the back of its head, above the sticker, so it never covers it. Pick it from one search field, with three buttons inside it: **Icons** (every icon of the app's icon pack, the popular ones first), **Emoji** (1,870, by category; type or paste any other emoji in the field to use it) and **Picture**, where you drop or browse for a PNG, JPEG or WebP image. A picture is shrunk to 64×64 pixels in your browser and keeps its transparency, so a PNG with a clear background prints best; one too detailed to fit is refused with a message. An icon prints as a white line, an emoji or a picture in its own colors. **Remove** takes the sticker off. While the **Sticker** tab is open, the character on the card turns back to its board pose so you see its top. During the [holiday theme](/teams#holiday-theme), a coworker wearing a sticker goes without the Santa hat, so the sticker stays in view. The sticker shows wherever the character does in the web and desktop apps: the board, the sidebar, the chat header, the inbox, mentions and notifications. Drawn very small (under 18 pixels), the character goes without it, and so do emails. The iPhone and Android apps draw it from the version that knows it; on a self-hosted install, that version is the one named in [`MOBILE_IOS_STICKER_BUILD` and `MOBILE_ANDROID_STICKER_BUILD`](/self-host/mobile). Their widgets and the Live Activity show it too, once the app has been opened since the sticker changed.
 
 On the board the whole character turns amber while it works, red when it is in error and cyan while it waits for you. The palette leaves those three out, and a free color close to one of them shows a warning under the picker: a coworker in that color is harder to tell apart when its state changes. While it rests, the character closes its eyes on the board, on its card and wherever else its state shows, and opens them when a run starts; the iPhone app keeps them open. Below a certain size, in the sidebar or a chat header, the character is drawn without its mouth so its face stays readable.
 
 The iPhone and Android apps draw a free color as it is from the version that knows it; an older version shows the closest of the 8 colors coworkers are born with. On a self-hosted install, that version is the one named in [`MOBILE_IOS_FREE_COLOR_BUILD` and `MOBILE_ANDROID_FREE_COLOR_BUILD`](/self-host/mobile).
+
+In the iPhone and Android apps, open a coworker's details and tap its character, the one with a pencil: **Appearance** opens with the same four tabs and the same choices. Nothing changes until you tap **Save**, and the cross leaves the look as it was. The free color is offered on iPhone only; on Android, pick one of the 13 colors. Under **Sticker**, **Icons** and **Emoji** each have their search field, an emoji typed in the emoji field can be worn as it is, and **Picture** picks an image from your photos, which Rerun shrinks to 64×64 pixels.
 
 From the API, pass `look` to [`update_agent`](/api/tools/agents#update_agent).
 
@@ -315,7 +460,7 @@ Each trigger of the copy gets a URL of its own, and its scheduled tasks start co
 
 ## Share a coworker
 
-Click **Share** on the coworker card, or in its menu on the board, to send a copy to someone outside the workspace. Pick what travels with it:
+Click **Share** on the coworker card, or in its menu on the board or in the list of the classic view, to send a copy to someone outside the workspace. Pick what travels with it:
 
 - **Memories**
 - **Coworker database**, which is not scanned for secrets
@@ -323,7 +468,7 @@ Click **Share** on the coworker card, or in its menu on the board, to send a cop
 
 Its soul, settings, skills, scheduled tasks and triggers always travel. API keys, connected accounts and chat history never leave your workspace, whatever you pick. Files that look like they hold a credential are dropped, and apps arrive disconnected, for whoever opens the link to sign in with their own accounts. The shared database and the shared folder stay behind too: the copy starts with empty ones.
 
-Click **Create link** and send it. Anyone holding the link can add a copy of the coworker to their own board, even before they have an account, and each trigger of their copy gets a URL of its own. The link carries a snapshot taken when you created it. Revoke it from **Settings** > **General** > **Share links**: the copy it carries is deleted, and whoever already added the coworker keeps theirs.
+Click **Create link** and send it. Anyone holding the link can add a copy of the coworker to their own board, even before they have an account, and each trigger of their copy gets a URL of its own. The link carries a snapshot taken when you created it. Sharing the same coworker again with the same choices gives back that link, unless what the link shows has changed since (an app added, a skill, a scheduled task, a trigger): then you get a new link that shows it as it is now, and the older one keeps its snapshot. An edit the link does not show, such as new instructions or the body of a skill, gives back the same link: revoke it first to send a fresh copy. Revoke it from **Settings** > **General** > **Share links**: the copy it carries is deleted, and whoever already added the coworker keeps theirs.
 
 ## Doing it from the API
 

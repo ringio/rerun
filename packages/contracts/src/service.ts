@@ -19,10 +19,6 @@ export function parseServiceRegistryKey(key: string): { slug: string; instanceId
     return { slug: key.slice(0, at), instanceId }
 }
 
-export function isServiceRegistryKey(key: string): boolean {
-    return key.length > 0 && parseServiceRegistryKey(key).instanceId !== undefined
-}
-
 export const agentServiceStatusSchema = z.enum(['active', 'needs_config', 'needs_auth', 'error'])
 export type AgentServiceStatus = z.infer<typeof agentServiceStatusSchema>
 
@@ -105,7 +101,6 @@ export const connectTargetSchema = z.object({ url: z.string(), returnUrl: z.stri
 export type ConnectTarget = z.infer<typeof connectTargetSchema>
 
 export const signInClaimSchema = z.object({ claim: z.string().min(1).max(64) })
-export type SignInClaim = z.infer<typeof signInClaimSchema>
 
 // A server registered outside the catalog, the agent's own `request_mcp_sign_in` names it. Only a
 // literal http(s) url can go through the browser sign-in.
@@ -133,6 +128,19 @@ export const serviceSearchResultSchema = z.object({
 })
 export type ServiceSearchResultView = z.infer<typeof serviceSearchResultSchema>
 
+// The most apps one read of the catalog returns.
+export const SERVICE_BROWSE_MAX = 500
+
+// The catalog as one coworker sees it: without a query, every app page by page (by category, then
+// name); with one, the closest.
+export const serviceSearchQuerySchema = z.object({
+    agentId: z.string().min(1),
+    query: z.string().optional(),
+    category: z.string().optional(),
+    offset: z.coerce.number().int().min(0).optional(),
+    limit: z.coerce.number().int().min(1).max(SERVICE_BROWSE_MAX).optional(),
+})
+
 // Fixed set of catalog categories. Mirrored by the `services_category_check`
 // constraint in supabase/migrations/20260616000000_service_categories.sql.
 // 'other' is the neutral fallback default; no real service should use it.
@@ -149,14 +157,3 @@ export const SERVICE_CATEGORIES = [
 ] as const
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number]
 
-export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
-    payments: 'Payments',
-    ecommerce: 'E-commerce',
-    crm: 'CRM',
-    marketing: 'Marketing',
-    seo: 'SEO',
-    analytics: 'Analytics',
-    dev: 'Developer',
-    productivity: 'Productivity',
-    other: 'Other',
-}

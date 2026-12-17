@@ -55,7 +55,7 @@ async function seedRun(agentId: string, sessionId: string, patch: RunPatch = {})
     return run.id
 }
 
-function api(path: string, init?: RequestInit) {
+async function api(path: string, init?: RequestInit): Promise<Response> {
     return app.request(`/agents/${id}${path}`, init)
 }
 
@@ -83,7 +83,8 @@ describe('GET /agents/:id/usage', () => {
         await seedRun(usageAgent, session.id, { status: 'done', startedAt: ago(3 * 24 * hour), model: 'week', totalTokens: 2 })
         await seedRun(usageAgent, session.id, { status: 'done', startedAt: ago(20 * 24 * hour), model: 'month', totalTokens: 4 })
         await seedRun(usageAgent, session.id, { status: 'done', startedAt: ago(400 * 24 * hour), model: 'ancient', totalTokens: 8 })
-        await seedRun(usageAgent, session.id, { status: 'error', startedAt: ago(hour), model: 'failed', totalTokens: 16 })
+        await seedRun(usageAgent, session.id, { status: 'error', startedAt: ago(hour), model: 'fresh', totalTokens: 16 })
+        await seedRun(usageAgent, session.id, { status: 'running', startedAt: ago(hour), model: 'fresh', totalTokens: 32 })
     })
 
     async function modelsIn(range?: string): Promise<string[]> {
@@ -107,10 +108,10 @@ describe('GET /agents/:id/usage', () => {
         expect(await modelsIn('90d')).toEqual(['fresh', 'week'])
     })
 
-    it('sums the tokens of the finished runs only', async () => {
+    it('sums the tokens of the runs that ended, failed ones included, and leaves a running one out', async () => {
         const res = await app.request(`/agents/${usageAgent}/usage?range=24h`)
         const { buckets } = (await res.json()) as { buckets: { totalTokens: number; runCount: number }[] }
-        expect(buckets).toEqual([expect.objectContaining({ totalTokens: 1, runCount: 1 })])
+        expect(buckets).toEqual([expect.objectContaining({ totalTokens: 17, runCount: 2 })])
     })
 })
 
@@ -195,14 +196,29 @@ describe('GET /agents/:id/runs/:rid', () => {
     it('lists the steps and tool calls of a run', async () => {
         const rid = await seedRun(id, sessionId)
         const createdAt = new Date().toISOString()
-        await insertRunStep(id, { id: 'step-2', runId: rid, agentId: id, sessionId, stepNumber: 2, provider: null, model: null, finishReason: 'stop', inputTokens: null, outputTokens: null, cachedInputTokens: null, reasoningTokens: null, totalTokens: null, toolCallCount: 0, textLength: 0, durationMs: null, createdAt })
-        await insertRunStep(id, { id: 'step-1', runId: rid, agentId: id, sessionId, stepNumber: 1, provider: null, model: null, finishReason: 'tool-calls', inputTokens: null, outputTokens: null, cachedInputTokens: null, reasoningTokens: null, totalTokens: null, toolCallCount: 1, textLength: 0, durationMs: null, createdAt })
+        await insertRunStep(id, { id: 'step-2', runId: rid, agentId: id, sessionId, stepNumber: 2, provider: null, model: null, finishReason: 'stop', inputTokens: null, outputTokens: null, cachedInputTokens: null, cacheWriteTokens: null, reasoningTokens: null, totalTokens: null, costMicros: null, toolCallCount: 0, textLength: 0, durationMs: null, createdAt })
+        await insertRunStep(id, { id: 'step-1', runId: rid, agentId: id, sessionId, stepNumber: 1, provider: null, model: null, finishReason: 'tool-calls', inputTokens: null, outputTokens: null, cachedInputTokens: null, cacheWriteTokens: null, reasoningTokens: null, totalTokens: null, costMicros: null, toolCallCount: 1, textLength: 0, durationMs: null, createdAt })
         await insertToolCall(id, { id: 'call-1', runId: rid, agentId: id, sessionId, stepNumber: 1, toolCallId: 'c1', toolName: 'web_fetch', inputJson: null, resultJson: null, isError: 0, durationMs: 5, createdAt })
 
         const steps = (await (await api(`/runs/${rid}/steps`)).json()) as { steps: { id: string }[] }
         expect(steps.steps.map(s => s.id)).toEqual(['step-1', 'step-2'])
         const tools = (await (await api(`/runs/${rid}/tools`)).json()) as { tools: { toolName: string }[] }
         expect(tools.tools.map(t => t.toolName)).toEqual(['web_fetch'])
+        expect(await (await api(`/runs/${rid}`)).json()).toMatchObject({ toolCallCount: 1, lastToolCallAt: createdAt })
+    })
+
+    it('counts no tool call on a run that made none', async () => {
+        const rid = await seedRun(id, sessionId)
+        expect(await (await api(`/runs/${rid}`)).json()).toMatchObject({ toolCallCount: 0, lastToolCallAt: null })
+    })
+
+    it('names the conversation of the coworker that called it, and none for a run nobody called', async () => {
+        const called = await createSession(id, 'from caller: hi', { originAgentId: 'caller', originSessionId: 'caller-session' }, 'agent')
+        const calledRun = await seedRun(id, called.id)
+        expect(await (await api(`/runs/${calledRun}`)).json()).toMatchObject({ originAgentId: 'caller', originSessionId: 'caller-session' })
+
+        const plain = await seedRun(id, sessionId)
+        expect(await (await api(`/runs/${plain}`)).json()).toMatchObject({ originAgentId: null, originSessionId: null })
     })
 })
 

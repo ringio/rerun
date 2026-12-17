@@ -4,20 +4,20 @@ import { requireWorkspaceContext } from '@/app/api/_auth/ownership'
 import { createSessionRow, ensureSessionRow, findGeneralSession, getExistingSession, resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { messageAuthorOf } from '@/app/api/_services/me.service'
 import { requestTimeZone } from '@/lib/i18n/request-locale'
-import type { Database } from '@/app/api/database.types'
-import { generateSessionTitle } from '@/lib/ai/generate-title'
 import { embedTextShared } from '@/lib/services/embed'
 import { sendTurn } from '@/lib/chat/send-turn'
 import { supportsMessageEdit } from '@/lib/engine/client'
 import { stripAttachmentsRef } from '@/lib/chat/attachments-marker'
 import { isConversationId } from '@/lib/chat/conversation-id'
+import { agentTargetRefusal, COWORKER_UNAVAILABLE } from '@/lib/chat/agent-target-refusal'
 import { installSessionTitle, parseInstallMessage } from '@/lib/chat/install-marker'
-import { seedSessionTitle } from '@/lib/chat/session-title'
+import { nameThreadAfter } from '@/lib/foreman/conversation'
 import { preferredLanguage } from '@/lib/foreman/language'
 import { stripVoiceMarker } from '@/lib/voice/marker'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { FOREMAN_AGENT_ID, MESSAGE_EDIT_ENGINE_OUTDATED, MESSAGE_NOT_FOUND, SESSION_ARCHIVED, SESSION_NOT_FOUND, engineMessageIdOf, parseQuote, reasoningEffortSchema, type MessageAuthor, type SessionKind, type SessionSource } from '@rerun/contracts'
+import { FOREMAN_AGENT_ID, MESSAGE_EDIT_ENGINE_OUTDATED, MESSAGE_NOT_FOUND, SESSION_ARCHIVED, SESSION_NOT_FOUND, engineMessageIdOf, parseQuote, reasoningEffortSchema, type MessageAuthor, type SessionKind, type SessionSource, CALL_SESSION_TITLE, isCallPickUp, voiceCallSchema } from '@rerun/contracts'
 import { turnRulesFor } from '@/lib/workspace/features.server'
+import { serverTiming, withServerTiming } from '@/lib/perf/server-timing'
+import { withRequestMemo } from '@/lib/server/request-memo'
 
 type ChatRequestBody = {
     agentId?: unknown
@@ -26,6 +26,7 @@ type ChatRequestBody = {
     connectionId?: string
     model?: string
     effort?: unknown
+    call?: unknown
     source?: SessionSource
     queued?: boolean
     // `general` opens the coworker's main conversation when no `sessionId` names it yet. Read only
@@ -40,7 +41,12 @@ type ChatRequestBody = {
 // conversation, instead of a red box quoting the engine.
 const sessionNotFound = () => Response.json({ error: SESSION_NOT_FOUND }, { status: 404 })
 
+// Every guard below reads the caller's session: inside one request, they share that read.
 export async function POST(request: Request) {
+    return withRequestMemo(() => send(request))
+}
+
+async function send(request: Request) {
     // Reject unauthenticated callers up front. resolveAgentTarget below also
     // enforces that the agent belongs to this workspace (defense in depth).
     let author: MessageAuthor
@@ -49,16 +55,25 @@ export async function POST(request: Request) {
     let actor: UserActor
     let callablePromise: Promise<string[] | undefined>
     let workspaceId: number
+    let callerEmail: string | null
+    let rulesRead: Promise<{ rules: Awaited<ReturnType<typeof turnRulesFor>> } | { error: unknown }>
+    const timing = serverTiming()
     try {
-        const ctx = await requireWorkspaceContext()
-        // The zone only helps the Chief of Staff: a request it cannot be read from still sends.
-        author = await messageAuthorOf(ctx, await requestTimeZone().catch(() => undefined))
+        const ctx = await timing.measure('auth', requireWorkspaceContext())
+        callerEmail = ctx.userEmail
         actor = actorFromContext(ctx)
         workspaceId = ctx.workspace.id
         // Read alongside the body and awaited inside the engine call's try: a failure fails the send
         // rather than letting it through with every coworker callable.
         callablePromise = callableEngineAgentIds(actor)
         callablePromise.catch(() => {})
+        // What the workspace's organization lets a turn choose, read while the coworker is.
+        rulesRead = turnRulesFor(actor, ctx.workspace).then(
+            rules => ({ rules }),
+            error => ({ error }),
+        )
+        // The zone only helps the Chief of Staff: a request it cannot be read from still sends.
+        author = await timing.measure('author', async () => messageAuthorOf(ctx, await requestTimeZone().catch(() => undefined)))
     } catch {
         return Response.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -78,10 +93,15 @@ export async function POST(request: Request) {
     // coworker's own effort.
     const effort = reasoningEffortSchema.nullable().optional().catch(undefined).parse(body.effort)
     let { sessionId } = body
+    // A call this hub cannot read is dropped: the turn still goes, the usual way.
+    const call = voiceCallSchema.optional().catch(undefined).parse(body.call)
 
     if (typeof agentId !== 'string') {
         return Response.json({ error: 'Missing coworker id' }, { status: 400 })
     }
+    // The Chief of Staff is talked to on its own route, which writes its brief and keeps each member's
+    // conversations apart: refused before anything is read, written or paid for.
+    if (agentId === FOREMAN_AGENT_ID) return Response.json({ error: COWORKER_UNAVAILABLE }, { status: 400 })
 
     const text = typeof body.text === 'string' ? body.text : ''
 
@@ -111,12 +131,14 @@ export async function POST(request: Request) {
     const namedSession = sessionId ? getExistingSession(sessionId, actor) : null
     namedSession?.catch(() => {})
 
-    // The Chief of Staff is talked to on its own route, which writes its brief and keeps each
-    // member's conversations apart.
-    const target = await resolveAgentTarget(agentId, 'use', actor).catch(() => null)
-    if (!target || target.engineAgentId === FOREMAN_AGENT_ID) {
-        return Response.json({ error: 'Coworker not configured or not found' }, { status: 400 })
+    // Its row named by its uuid comes this far.
+    let target: Awaited<ReturnType<typeof resolveAgentTarget>>
+    try {
+        target = await timing.measure('target', resolveAgentTarget(agentId, 'use', actor))
+    } catch (err) {
+        return agentTargetRefusal(err)
     }
+    if (target.engineAgentId === FOREMAN_AGENT_ID) return Response.json({ error: COWORKER_UNAVAILABLE }, { status: 400 })
     // An older engine drops `replaceFrom` and only appends: the edit would show, then the old
     // messages would come back with the next reload.
     if (replaceFrom && !(await supportsMessageEdit(target.conn))) {
@@ -128,11 +150,13 @@ export async function POST(request: Request) {
     // after the setup it starts, never after a summary of its guide.
     const install = parseInstallMessage(text)
     const quoted = parseQuote(text)
-    const sessionTitleSeed = install ? installSessionTitle(install.agentName) : stripVoiceMarker(stripAttachmentsRef(quoted?.text ?? text)) || (quoted?.quote.text ?? '')
+    // A call opens on the cue of its pick-up, which nobody said: it is named a call, never after the cue.
+    const pickUp = isCallPickUp(text)
+    const sessionTitleSeed = install ? installSessionTitle(install.agentName) : pickUp ? CALL_SESSION_TITLE : stripVoiceMarker(stripAttachmentsRef(quoted?.text ?? text)) || (quoted?.quote.text ?? '')
 
     // A tab that opens General before anyone spoke in it has no session id: the row may still exist,
     // written by another tab or another member a moment ago, and then it is the one to continue.
-    const general = body.kind === 'general' && !sessionId && !install
+    let general = body.kind === 'general' && !sessionId && !install
     if (general) {
         const existing = await findGeneralSession(agentId).catch(() => null)
         if (existing) sessionId = existing.id
@@ -143,7 +167,7 @@ export async function POST(request: Request) {
     if (sessionId) {
         let existing: Awaited<ReturnType<typeof getExistingSession>>
         try {
-            existing = await (namedSession ?? getExistingSession(sessionId, actor))
+            existing = await timing.measure('session', namedSession ?? getExistingSession(sessionId, actor))
         } catch (err) {
             // Missing, in another workspace, or in a Box the caller cannot use: all the same to the
             // caller, a conversation that is not there, so the chat offers a new one instead of a retry.
@@ -157,25 +181,34 @@ export async function POST(request: Request) {
             console.warn(`[CHAT SESSION MISMATCH] agent=${agentId} session=${sessionId} owner=${existing.agentId}`)
             return sessionNotFound()
         }
-        if (existing.archived) return Response.json({ error: SESSION_ARCHIVED }, { status: 409 })
-        engineSessionId = existing.engineSessionId ?? undefined
+        if (existing.archived && (!existing.formerGeneral || install)) return Response.json({ error: SESSION_ARCHIVED }, { status: 409 })
+        if (existing.archived) {
+            // General was reset while this client still held it (an app build that predates the reset,
+            // a tab asleep through it): the message goes to General as it is now, or opens it.
+            const current = await findGeneralSession(agentId).catch(() => null)
+            general = true
+            sessionId = current?.id
+            engineSessionId = current?.engineSessionId ?? undefined
+        } else engineSessionId = existing.engineSessionId ?? undefined
     }
 
     const isNew = !sessionId
-    const rules = await turnRulesFor(actor)
+    const ruled = await timing.measure('rules', rulesRead)
+    if ('error' in ruled) throw ruled.error
+    const { rules } = ruled
     const choice = rules.modelChoice ? { connectionId, model, effort } : {}
     const privateSetup = rules.privateSetup ? { privateSetup: true } : {}
-    return sendTurn({
+    const turn = await timing.measure('turn', sendTurn({
         target,
         text,
         sender: actor,
         author,
         queued: queued === true,
-        engine: async () => ({ ...choice, ...privateSetup, source, callableAgentIds: await callablePromise, ...(replaceFrom && { replaceFrom }), install: !!install && isNew, userLanguage: install && isNew ? (preferredLanguage(request.headers.get('accept-language')) ?? undefined) : undefined }),
+        engine: async () => ({ ...choice, ...privateSetup, ...(call && { call }), source, callableAgentIds: await callablePromise, ...(replaceFrom && { replaceFrom }), install: !!install && isNew, userLanguage: install && isNew ? (preferredLanguage(request.headers.get('accept-language')) ?? undefined) : undefined }),
         conversationId: sessionId,
         engineSessionId,
         log: `agent=${agentId}`,
-        preview: install ? null : text,
+        preview: install || pickUp ? null : text,
         sessionGone: sessionNotFound,
         // Started now and not awaited: the response is the coworker's stream, which `after` would wait
         // out, and the teammate has to hear of it while the coworker is still answering. Loaded here, so
@@ -195,17 +228,14 @@ export async function POST(request: Request) {
             return Response.json({ error: 'install_in_flight', sessionId: installSessionId }, { status: 409 })
         },
         open: async newEngineSessionId => {
-            const rowId = await createSessionRow(agentId, newEngineSessionId, sessionTitleSeed, null, source, general ? 'general' : 'thread', install ? null : sessionTitleSeed)
+            const rowId = await createSessionRow(agentId, newEngineSessionId, sessionTitleSeed, null, source, general ? 'general' : 'thread', install || pickUp ? null : sessionTitleSeed)
             // General keeps its name; a thread is named after what it opens with, unless someone
             // renamed it while the title was being written.
-            if (!install && !general) {
-                generateSessionTitle(sessionTitleSeed)
-                    .then(async title => {
-                        await createServiceRoleClient().from('sessions').update<Database['public']['Tables']['sessions']['Update']>({ title }).eq('id', rowId).eq('title', seedSessionTitle(sessionTitleSeed))
-                    })
-                    .catch(() => {})
+            if (!install && !general && !pickUp) {
+                nameThreadAfter(rowId, sessionTitleSeed)
             }
             return rowId
         },
-    })
+    }))
+    return withServerTiming(turn, timing, callerEmail)
 }

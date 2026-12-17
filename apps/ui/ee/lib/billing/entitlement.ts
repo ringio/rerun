@@ -40,11 +40,8 @@ export function isApiEntitled(status: string | null | undefined): boolean {
     return isSubscriptionEntitled(status)
 }
 
-// A sandbox carries no subscription of its own: it is an expert perk sitting on a fictitious
-// `active` plan. Authoring templates goes through the MCP server, so a key is the tool the sandbox
-// exists for, not a paid extra.
-export function isWorkspaceApiEntitled(workspace: { subscription_status: string | null; is_sandbox: boolean }): boolean {
-    return workspace.is_sandbox || isApiEntitled(workspace.subscription_status)
+export function isWorkspaceApiEntitled(workspace: { subscription_status: string | null }): boolean {
+    return isApiEntitled(workspace.subscription_status)
 }
 
 // A workspace whose plan is over only gets the checkout, yet the invoices Stripe already issued it
@@ -60,4 +57,15 @@ export function offersPastInvoices(workspace: { plan: string | null; subscriptio
 // set to cancel would be billed a cycle it is about to lose: both belong elsewhere in the dialog.
 export function canEndTrialNow(subscription: { status: string | null | undefined; hasPaymentMethod: boolean; cancelAtPeriodEnd: boolean }): boolean {
     return subscription.status === 'trialing' && subscription.hasPaymentMethod && !subscription.cancelAtPeriodEnd
+}
+
+type WorkspacePause = { pause_starts_at: string | null; pause_ends_at: string | null }
+
+// A paying workspace that chose to pause rather than leave: from the end of the period it paid for to
+// the date Stripe bills again, it runs no machine and is charged nothing. Its status stays `active`
+// throughout, so this is read beside the status, never instead of it. A pause without both dates (one
+// set by hand in Stripe without an end) keeps the machine running.
+export function isPausedAt(workspace: WorkspacePause, now: Date): boolean {
+    if (!workspace.pause_starts_at || !workspace.pause_ends_at) return false
+    return Date.parse(workspace.pause_starts_at) <= now.getTime() && now.getTime() < Date.parse(workspace.pause_ends_at)
 }

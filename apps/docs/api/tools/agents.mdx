@@ -24,7 +24,7 @@ Takes no arguments.
 Creates one Box per name, in order. A Box is a rectangle on the board that groups the coworkers of a team, a client or a project. It is free and instant, and it holds no machine and no data of its own: every coworker of the workspace keeps running on the same machine.
 
 <ParamField body="names" type="string[]" required>
-  One name per Box, in the order they should read on the board. The first one lands at the centre, the next ones against its sides.
+  One name per Box, in the order they should read on the board, 50 at most in one call. The first one lands at the centre, the next ones against its sides.
 </ParamField>
 
 The first Box of a workspace also claims its machine, which takes a few seconds. You become a manager of the Boxes you create. A Box that could not be created is listed in `failed`, next to the ones that landed.
@@ -99,7 +99,7 @@ What each coworker is doing right now, read from the machine at the moment of th
 
 | Status | Meaning |
 | --- | --- |
-| `switched_off` | The coworker is switched off, for want of a plan slot or because the template subscription it came from ended |
+| `switched_off` | The coworker is switched off: by someone ([`update_agent`](#update_agent) with `active: false`), for want of a plan slot, or because the template subscription it came from ended |
 | `unconfigured` | The coworker has no counterpart on the machine yet |
 | `offline` | The machine is powered off or archived, or did not answer for this coworker |
 | `working` | At least one run is in flight |
@@ -117,11 +117,13 @@ The full picture of one coworker in a single call. Read this before changing any
 
 <ParamField body="agentId" type="string" required />
 
-Returns the coworker identity (`id`, `handle`, `name`, `description`), its `soul` (the system prompt), its model settings (`provider`, `model`, `verbosity`, and `runsOn`: the connection it resolves to, the reasoning `effort` its conversations run at when they pick none (`null` for the provider's default), and whether it follows the workspace default), its enabled `tools` families, its `selfImprovement` flags, its `setup` answer with the install instructions behind it, its custom `mcpServers`, and summaries of its `skills`, `schedules`, `triggers` and `connectors` (the apps it declares).
+Returns the coworker identity (`id`, `handle`, `name`, `description`), its `soul` (the system prompt), its model settings (`provider`, `model`, `verbosity`, and `runsOn`: the connection it resolves to, the reasoning `effort` its conversations run at when they pick none (`null` for the provider's default), and whether it follows the workspace default), its `backups` (see below), its enabled `tools` families, its `selfImprovement` flags, its `setup` answer with the install instructions behind it, its custom `mcpServers`, and summaries of its `skills`, `schedules`, `triggers` and `connectors` (the apps it declares).
+
+`backups` is the chain of backup models its runs move along, in order, once the subscription they run on hits its usage limit or their model fails: `{ followsWorkspace, chain, creditLastResort }`. `followsWorkspace` is `true` when the coworker has no chain of its own and `chain` is then the workspace's; each step is `{ connectionId, connectionName, model }`. `creditLastResort` says whether the Rerun credit comes after the chain: the workspace's switch, the same for every coworker.
 
 Skills and scheduled tasks are summarised here. Use [`get_skill`](/api/tools/skills) and [`list_schedules`](/api/tools/schedules) for their full text.
 
-When a part cannot be read, the call still answers: that part comes back empty and is named in `unavailable`, for example `["schedules"]`. For `runsOn` the provider and model are still there, only `connectionName` is lost. The field is absent when everything was read, so an empty list outside `unavailable` really is empty.
+When a part cannot be read, the call still answers: that part comes back empty and is named in `unavailable`, for example `["schedules"]`. For `runsOn` the provider and model are still there, only `connectionName` is lost, and `backups` is left out. The field is absent when everything was read, so an empty list outside `unavailable` really is empty.
 
 <Note>
   `get_agent` deliberately omits trigger URLs, because a trigger URL carries a secret. Use [`list_triggers`](/api/tools/triggers) to read them on purpose.
@@ -172,7 +174,7 @@ Creates a coworker and places it on the board. It is visible in the app immediat
 </ParamField>
 
 <ParamField body="tools" type="object">
-  Capability families, all on by default. Leave it out unless the user explicitly asks to switch a family off, even when the coworker seems not to need one: they said "no browser", pass `{"browser": false}`. See [Configure a coworker](/agents/configure) for the list.
+  Capability families, all on by default except `createAgent`. Leave it out unless the user explicitly asks to switch a family off, even when the coworker seems not to need one: they said "no browser", pass `{"browser": false}`. Each key is a key of the [capabilities](/agents/configure#capabilities) table except `self`, which is `selfImprovement.enabled`, and each value is `true` or `false`. An empty object, a value that is not a boolean or an unknown key is refused, and the error for an unknown key lists the keys.
 </ParamField>
 
 <ParamField body="selfImprovement" type="object">
@@ -183,8 +185,12 @@ Creates a coworker and places it on the board. It is visible in the app immediat
   The guided setup this coworker runs on the account of whoever installs it from a template. `required` is a boolean and is mandatory inside the object. `prompt` is required when `required` is `true`, and is addressed to the coworker, not to the user.
 </ParamField>
 
+<ParamField body="imageId" type="string">
+  Only in a workspace an [organization](/organizations#coworker-images) runs under its own brand: the id of an image of its library (`GET /organization/coworker-images` of the [organization API](/api/organization/overview)) the coworker wears instead of a character. Left out, it shows its initials. An unknown id is refused before the coworker is created.
+</ParamField>
+
 <Note>
-  A coworker created without `tools` and `selfImprovement` gets every capability, which is what a user expects. Switch one off only when the user asked for it, in `tools` or `selfImprovement` rather than with a rule in the soul: a coworker missing its shell or its browser cannot do part of its work, and does not say why.
+  A coworker created without `tools` and `selfImprovement` gets every capability but `createAgent`, which is what a user expects. Switch one off only when the user asked for it, in `tools` or `selfImprovement` rather than with a rule in the soul: a coworker missing its shell or its browser cannot do part of its work, and does not say why.
 </Note>
 
 ```json Response
@@ -216,6 +222,14 @@ Updates a coworker. Every field is optional and only what you pass changes.
   The mention and call key, when it should differ from the one derived from the name. Existing `@handle` references are rewritten. `foreman` is refused: it is the Chief of Staff's.
 </ParamField>
 
+<ParamField body="active" type="boolean">
+  `false` switches the coworker off: its running conversations stop, its scheduled tasks and triggers
+  pause and nobody can talk to it, while its soul, skills, memory, files and place on the board are
+  kept. `true` switches it back on, with exactly the scheduled tasks that were running, and is refused
+  when the plan has no free coworker slot. Needs **Can manage** on its Box. To stop only what it is
+  doing right now, use [`cancel_run`](/api/tools/runs#cancel_run) instead.
+</ParamField>
+
 <ParamField body="spaceId" type="string">
   Moves the coworker to another Box. A Box is a rectangle on the board, not a machine, so the coworker
   keeps its files, its handle, its skills and its history: only the rectangle it is drawn in
@@ -243,17 +257,25 @@ Updates a coworker. Every field is optional and only what you pass changes.
   How long the model thinks before it answers: `low`, `medium`, `high`, `xhigh`, `max` or `ultra`, or `null` for the provider's default. It goes with a model of the coworker's own: on a coworker that follows the workspace default, pass `model` with it. A level the model does not take is refused with the ones it does. Changing `model` without `effort` keeps the level already saved, brought down to the deepest one the new model takes.
 </ParamField>
 
+<ParamField body="backups" type="array | null">
+  The coworker's own backup models, used instead of the workspace chain: up to 5 `{ "connectionId", "model" }` pairs from [`list_ai_connections`](#list_ai_connections), tried in this order once the subscription it runs on hits its usage limit or its model fails. Pass `[]` for no backup of its own, and `null` to follow the workspace chain again. The Rerun connection, a duplicate pair or a model the connection does not serve is refused with a 400, an unknown connection with a 404. The Rerun credit stays the workspace's last resort either way. A workspace whose machine is too old to keep a chain per coworker is refused until it is updated.
+</ParamField>
+
 <ParamField body="verbosity" type="string">
   How long its answers to the user are: `minimal`, `concise`, `normal` (the default) or `detailed`. It shapes the prose only, never how much work the coworker does.
 </ParamField>
 
 <ParamField body="tools" type="object">
-  Capability families to switch, only when the user explicitly asks: they said "take its shell away", pass `{"shell": false}`.
+  Capability families to switch, only when the user explicitly asks: they said "take its shell away", pass `{"shell": false}`. Each key is a key of the [capabilities](/agents/configure#capabilities) table except `self`, which is `selfImprovement.enabled`, and each value is `true` or `false`. An empty object, a value that is not a boolean or an unknown key is refused rather than changing nothing, and the error for an unknown key lists the keys.
 </ParamField>
 <ParamField body="selfImprovement" type="object">
-  Only when the user explicitly asks to switch `allowSoulEdit` or `allowToolInstall`.
+  Only when the user explicitly asks to switch `allowSoulEdit` or `allowToolInstall`. The keys are `enabled`, `allowToolInstall`, `allowSoulEdit` and `autoMemory`, refused the same way as in `tools`.
 </ParamField>
 <ParamField body="setup" type="object" />
+
+<ParamField body="imageId" type="string | null">
+  Only in a workspace an [organization](/organizations#coworker-images) runs under its own brand, where coworkers wear a picture instead of a character: the id of an image of its library (`GET /organization/coworker-images` of the [organization API](/api/organization/overview)). `null` goes back to its initials. An unknown id is refused before anything else in the call is written.
+</ParamField>
 
 <ParamField body="look" type="object | null">
   How the coworker's character looks on the board and everywhere else it appears: `{ "eyes", "mouth", "color", "material", "sticker" }`, `material` and `sticker` optional and the other three required. Pass `null` to give it back the look drawn from its id.
@@ -271,13 +293,13 @@ Renaming moves the handle. It is re-derived from the new `name`, and every `@old
 
 The response lists the fields that were actually written in `updated`. A rename also returns the new `name` and `handle`, and a move returns the `spaceId` and the `position` the coworker landed on.
 
-When the call changed what the coworker runs on or its effort, the response also carries `runsOn`: the connection, provider, model and `effort` it now resolves to, and whether it follows the workspace default. Report that rather than what you asked for.
+When the call changed what the coworker runs on or its effort, the response also carries `runsOn`: the connection, provider, model and `effort` it now resolves to, and whether it follows the workspace default. Report that rather than what you asked for. When it changed `backups`, the response carries `backups`, the chain the coworker now follows, shaped as in [`get_agent`](#get_agent).
 
 ## list_ai_connections
 
 Lists the AI connections of the workspace, which is what every coworker runs on: the subscriptions and API keys plugged into it, plus the keyless Rerun one. No parameter.
 
-Each entry carries its `id`, the `name` the user gave it, its `provider`, the `models` it serves, whether it is `connected` and whether it holds the workspace default (`isDefault`). `default` is the connection and model every coworker that picked nothing runs on, as `{ connectionId, model, connectionName }`, or `null` when none is set.
+Each entry carries its `id`, the `name` the user gave it, its `provider`, the `models` it serves, whether it is `connected` and whether it holds the workspace default (`isDefault`). `default` is the connection and model every coworker that picked nothing runs on, as `{ connectionId, model, connectionName }`, or `null` when none is set. `backups` is the workspace chain, `{ chain, creditLastResort }`: the models every coworker without a chain of its own moves to, in order, once its subscription hits its usage limit or its model fails, each as `{ connectionId, connectionName, model }`, then the Rerun credit when `creditLastResort` is `true`.
 
 Read it before changing what a coworker runs on: the id is the only way to tell two accounts of the same provider apart. Connections are added and removed in the app, under AI providers.
 
@@ -306,6 +328,34 @@ The pair is checked the same way as on `update_agent`: an unknown connection, on
 <Warning>
   It moves every coworker that follows the default at once, and with them which account is billed. A coworker pinned to a model of its own is not touched: pass `model: null` to `update_agent` to put it back on the default.
 </Warning>
+
+## set_backup_models
+
+Sets the workspace chain of backup models: where a run goes, in this order, once the subscription it runs on hits its usage limit or its model fails, for every coworker that has no chain of its own. A coworker with one keeps it: [`get_agent`](#get_agent) says which do, and [`update_agent`](#update_agent) with `backups` sets or clears one.
+
+Only an admin can call it. A key whose creator is no longer an admin is refused with "Only an admin can change the backup models of the workspace."
+
+<ParamField body="backups" type="array" required>
+  The whole chain, in its new order: up to 5 `{ "connectionId", "model" }` pairs from `list_ai_connections`. `[]` leaves the workspace without backups. The Rerun connection, a duplicate pair or a model the connection does not serve is refused, and so is an unknown connection.
+</ParamField>
+
+<ParamField body="creditLastResort" type="boolean">
+  Whether the Rerun credit is spent once every backup is out. Left out, it stays as it is.
+</ParamField>
+
+```json Response
+{
+  "backups": { "chain": [{ "connectionId": "…", "connectionName": "me@example.com", "model": "gpt-6-sol" }], "creditLastResort": false }
+}
+```
+
+## enable_smart_routing_for_all
+
+Puts every coworker of the workspace on [Smart routing](/agents/configure#smart-routing) at once. Each one keeps its model, which runs the conversations no route fits, and its own routes if it has some; one already on it is left as it is. [`update_agent`](#update_agent) with a model takes a coworker off Smart routing again.
+
+Only an admin can call it ("Only an admin can manage AI providers"). It is refused until the workspace has Smart routing switched on with at least one route: "Switch on Smart routing and add a route first".
+
+It takes no parameter, and answers `switched` (how many moved), `alreadyOn` (how many were on it already) and `failed` (the names of the coworkers its machine did not move).
 
 ## delete_agent
 

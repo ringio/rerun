@@ -1,4 +1,4 @@
-import type { JobEnd, ScheduledRun, TriggerPayload } from '@rerun/contracts'
+import { modelLabel, REASONING_EFFORT_KEY, RERUN_CONNECTION_ID, type CallEnd, type ForkedFrom, type JobEnd, type RouteChoice, type ScheduledRun, type TriggerPayload } from '@rerun/contracts'
 import { fullDateTime } from '@rerun/i18n/format'
 import * as Clipboard from 'expo-clipboard'
 import { useState, type ReactNode } from 'react'
@@ -147,6 +147,53 @@ export function WebhookRunDivider({ payload, owner }: { payload: TriggerPayload;
     )
 }
 
+// Where Smart routing picked the model of the conversation, as on the web: why it did is a tap away.
+// The connection's name says which one bills the chat when two serve the same model (a ChatGPT plan
+// and an OpenAI key). Rerun's own models already carry the brand.
+export function RouteDivider({ choice, connectionNames }: { choice: RouteChoice; connectionNames?: ReadonlyMap<string, string> }) {
+    const t = useTranslations('mobileChat.origins')
+    const tSheet = useTranslations('mobileProviders.modelSheet')
+    const theme = useTheme()
+    const [open, setOpen] = useState(false)
+    const connection = choice.connectionId === RERUN_CONNECTION_ID ? undefined : connectionNames?.get(choice.connectionId)
+    const label = modelLabel(choice.model)
+    const model = connection ? t('routeModelOn', { model: label, connection }) : label
+    const runsOn = choice.effort ? `${model} · ${tSheet(REASONING_EFFORT_KEY[choice.effort])}` : model
+    const route = choice.name ?? t('routeOtherwise')
+    return (
+        <>
+            <ThreadDivider
+                symbol="zap"
+                pieces={[
+                    { kind: 'text', text: t('smartRouting') },
+                    { kind: 'name', text: route },
+                    { kind: 'text', text: runsOn },
+                    { kind: 'link', text: t('routeWhy'), onPress: () => setOpen(true) },
+                ]}
+            />
+            <OriginSheet open={open} onClose={() => setOpen(false)} symbol="zap" title={t('routeWhyTitle', { route })}>
+                <View style={{ gap: spacing.sm }}>
+                    <AppText variant="callout" tone="muted">
+                        {t(`routeBoundary.${choice.boundary}`)}
+                    </AppText>
+                    {choice.status === 'routed' && choice.criterion ? (
+                        <AppText variant="callout" tone="muted">
+                            {choice.confidence !== null ? t('routeMatchedSure', { percent: Math.round(choice.confidence * 100) }) : t('routeMatched')} <Text style={{ color: theme.foreground }}>{choice.criterion}</Text>
+                        </AppText>
+                    ) : (
+                        <AppText variant="callout" tone="muted">
+                            {t(choice.status === 'low-confidence' ? 'routeUnsure' : 'routeUnavailable', { model })}
+                        </AppText>
+                    )}
+                    <AppText variant="callout" tone="muted">
+                        {t('routeStays', { model: runsOn })}
+                    </AppText>
+                </View>
+            </OriginSheet>
+        </>
+    )
+}
+
 // The routine speaks, not the user: a divider marks where it fired, its prompt a tap away.
 export function ScheduledRunDivider({ run, owner }: { run: Pick<ScheduledRun, 'name' | 'prompt'>; owner: FileOwner | null }) {
     const t = useTranslations('mobileChat.origins')
@@ -209,5 +256,45 @@ export function JobEndDivider({ end, owner }: { end: JobEnd; owner: FileOwner | 
                 <Markdown text={end.report} owner={owner} />
             </OriginSheet>
         </>
+    )
+}
+
+// A task sent to another coworker failed, or ended after the person answered it: the coworker that
+// sent it was woken here. A divider marks it, the report a tap away.
+export function CallEndDivider({ end, owner }: { end: CallEnd; owner: FileOwner | null }) {
+    const t = useTranslations('mobileChat.origins')
+    const theme = useTheme()
+    const [open, setOpen] = useState(false)
+    const symbol = end.state === 'failed' ? 'triangle-alert' : 'reply'
+    return (
+        <>
+            <ThreadDivider
+                symbol={symbol}
+                symbolTint={end.state === 'failed' ? theme.destructive : undefined}
+                pieces={[
+                    { kind: 'name', text: end.coworker },
+                    { kind: 'text', text: end.state === 'failed' ? t('callFailed') : t('callAnswered') },
+                    { kind: 'link', text: t('viewReport'), onPress: () => setOpen(true) },
+                ]}
+            />
+            <OriginSheet open={open} onClose={() => setOpen(false)} symbol={symbol} title={end.coworker}>
+                <Markdown text={end.report} owner={owner} />
+            </OriginSheet>
+        </>
+    )
+}
+
+// A thread forked from a message of another: where it came from, one tap away.
+export function ForkedFromDivider({ from, onOpen }: { from: ForkedFrom; onOpen?: (sessionId: string) => void }) {
+    const t = useTranslations('mobileChat.fork')
+    return (
+        <ThreadDivider
+            symbol="git-fork"
+            pieces={[
+                { kind: 'text', text: t('forkedFrom') },
+                { kind: 'name', text: from.title },
+                ...(onOpen ? [{ kind: 'link' as const, text: t('open'), onPress: () => onOpen(from.sessionId) }] : []),
+            ]}
+        />
     )
 }

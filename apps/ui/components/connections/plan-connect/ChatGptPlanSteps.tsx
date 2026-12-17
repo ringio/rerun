@@ -1,5 +1,6 @@
 'use client'
 
+import { GlassStatus } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
 
@@ -8,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, TriangleAlertIcon } from '@/lib/icons'
+import { useCopy } from '@/lib/use-copy'
 import { cn } from '@/lib/utils'
 
 import { CHATGPT_SECURITY_URL, STUCK_AFTER_MS } from './chatgpt-setup'
@@ -111,7 +113,7 @@ function CodeStep({ auth, primary, stuck, workspacePlan }: { auth: CodexDeviceAu
                     <div className="flex items-center gap-2 rounded-lg bg-muted/60 p-1.5 ps-4">
                         <code className="min-w-0 flex-1 truncate font-mono text-lg font-medium tracking-[0.2em]">{pending.userCode}</code>
                         <Button type="button" size="icon" variant="ghost" onClick={auth.copy} aria-label={t('copyCode')}>
-                            {auth.copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+                            {auth.copied ? <GlassStatus size="xs" animated /> : <CopyIcon className="size-4" />}
                         </Button>
                     </div>
                     <p className="text-xs leading-relaxed text-muted-foreground">
@@ -158,15 +160,10 @@ function InlineLink({ href, children }: { href: string; children: ReactNode }) {
 
 function CopyAdminMessage() {
     const t = useTranslations('connections.chatgpt')
-    const [copied, setCopied] = useState(false)
-    const copy = () => {
-        void navigator.clipboard.writeText(t('adminMessage'))
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2000)
-    }
+    const { copied, copy } = useCopy(2000)
     return (
-        <button type="button" onClick={copy} className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline">
-            {copied ? <CheckIcon className="size-3" /> : <CopyIcon className="size-3" />}
+        <button type="button" onClick={() => copy(t('adminMessage'))} className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline">
+            {copied ? <GlassStatus size="xs" animated /> : <CopyIcon className="size-3" />}
             {copied ? t('copied') : t('copyMessage')}
         </button>
     )

@@ -1,12 +1,15 @@
 'use client'
 
 import { ElapsedTime } from '@/components/chat/ElapsedTime'
-import { StepRow } from '@/components/chat/StepRow'
+import { StepGlyph, StepRow } from '@/components/chat/StepRow'
+import { ToolImageThumb } from '@/components/chat/ToolImage'
 import { useToolDisplay } from '@/hooks/useToolDisplay'
 import { agentIdOf, argsOf, toolHeadline } from '@/lib/chat/tool-headline'
+import type { RawUrlFor } from '@/lib/files/raw-url'
 import { cn } from '@/lib/utils'
 import { useBoardStore } from '@/stores/board.store'
-import { readableToolError, stripUntrusted } from '@rerun/contracts'
+import { StepTableLink } from '@/components/chat/TableLinks'
+import { readableToolError, stripUntrusted, tableRefsOf, toolImagePathOf } from '@rerun/contracts'
 import { ToolCallRow, type ToolCallStatus } from '@rerun/ui/chat'
 import { useTranslations } from 'next-intl'
 
@@ -36,20 +39,29 @@ export function toolStatusOf(state: ToolState): ToolCallStatus {
 
 const hasDetails = ({ input, inputText, output, errorText }: ToolCallBlockProps) => Object.keys(argsOf(input) ?? {}).length > 0 || output !== undefined || !!inputText || !!errorText
 
+type ToolCallStepProps = ToolCallBlockProps & { rawUrlFor?: RawUrlFor }
+
 /** A tool call on one line of the folded steps: what it was called with, and the full exchange on click. */
-export function ToolCallStep(props: ToolCallBlockProps) {
+export function ToolCallStep({ rawUrlFor, ...props }: ToolCallStepProps) {
     const tTools = useTranslations('tools')
-    const { label, iconProps } = useToolDisplay(props.agentId)(props.toolName, props.input)
+    const tTables = useTranslations('chat.tableLinks')
+    const display = useToolDisplay(props.agentId)(props.toolName, props.input)
+    const { iconProps } = display
     const status = toolStatusOf(props.state)
+    const tables = tableRefsOf({ type: `tool-${props.toolName}`, toolName: props.toolName, state: props.state, input: props.input, output: props.output })
+    const label = tables.length ? tTables('action', { action: tables[0].action }) : display.label
+    const tableDetail = tables.length ? <StepTableLink refs={tables} agentId={props.agentId} /> : undefined
     const targetAgentId = agentIdOf(props.input)
     const targetAgentName = useBoardStore(s => s.agents.find(agent => agent.id === targetAgentId)?.name)
+    const image = toolImagePathOf(props.toolName, props.input, status === 'done')
     return (
         <StepRow
             iconProps={iconProps}
             label={label}
-            detail={status === 'error' && props.errorText ? readableToolError(props.errorText, tTools) : toolHeadline(props.input, targetAgentName)}
+            detail={status === 'error' && props.errorText ? readableToolError(props.errorText, tTools) : (tableDetail ?? toolHeadline(props.input, targetAgentName))}
             status={status}
             elapsed={<ElapsedTime active={status === 'running'} className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground/70" />}
+            thumb={image ? <ToolImageThumb agentId={props.agentId} path={image} rawUrlFor={rawUrlFor} fallback={<StepGlyph iconProps={iconProps} className="text-muted-foreground" />} /> : undefined}
         >
             {hasDetails(props) && <ToolCallDetails {...props} />}
         </StepRow>

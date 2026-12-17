@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { sessionSourceSchema } from './session.js'
+import { sessionSourceSchema, type SessionSource } from './session.js'
 
 export const sessionStatusSchema = z.enum(['idle', 'working', 'error', 'waiting_human', 'awaiting_question', 'awaiting_approval', 'awaiting_connector', 'awaiting_ack'])
 export type SessionStatus = z.infer<typeof sessionStatusSchema>
@@ -68,6 +68,9 @@ export const conversationSchema = z.object({
     // Optional for a hub older than it. When the conversation was archived: the lists the app reads
     // leave archived ones out, so it is null there.
     archivedAt: z.string().nullable().optional(),
+    // Optional for a hub older than it. When a run that stopped on a spent plan, with no backup to
+    // take over, carries on by itself; null when nothing is paused.
+    limitResumesAt: z.string().nullable().optional(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 
@@ -86,6 +89,10 @@ export const CONVERSATION_TITLE_MAX = 80
 
 // The name a person gives a conversation. The hub cuts it to CONVERSATION_TITLE_MAX.
 export const renameConversationSchema = z.object({ title: z.string().trim().min(1) })
+
+// The thread a message was forked into, under the title it has until it is named.
+export const forkedConversationSchema = z.object({ sessionId: z.string(), title: z.string() })
+export type ForkedThread = z.infer<typeof forkedConversationSchema>
 
 export const adoptConversationSchema = z.object({ engineSessionId: z.string().min(1), title: z.string() })
 
@@ -149,14 +156,107 @@ export const generalThreadSchema = z.object({
     outcome: sessionOutcomeSchema.nullable(),
     firstMessage: z.string().nullable(),
 })
-export type GeneralThread = z.infer<typeof generalThreadSchema>
 
-export const generalThreadPageQuerySchema = z.object({ before: z.string().optional() })
+// What started a thread, as the app's Threads sheet filters them.
+export const threadOriginSchema = z.enum(['chat', 'routine', 'webhook', 'coworker'])
+export type ThreadOrigin = z.infer<typeof threadOriginSchema>
+
+export function threadOriginOf(source: SessionSource): ThreadOrigin {
+    if (source === 'schedule') return 'routine'
+    if (source === 'trigger') return 'webhook'
+    if (source === 'agent' || source === 'delegate') return 'coworker'
+    return 'chat'
+}
+
+export const sourcesOfThreadOrigin = (origin: ThreadOrigin): SessionSource[] => sessionSourceSchema.options.filter(source => threadOriginOf(source) === origin)
+
+// A routine as its runs name it: by their routine's name, or by the title of a run that has none.
+export const routineRefSchema = z.object({ name: z.string().min(1).max(300), byTitle: z.boolean() })
+export type RoutineRef = z.infer<typeof routineRefSchema>
+
+export const routineRefOf = (run: { title: string; automationName?: string | null }): RoutineRef => (run.automationName ? { name: run.automationName, byTitle: false } : { name: run.title, byTitle: true })
+
+export const isRunOf = (thread: { source: SessionSource; title: string; automationName?: string | null }, routine: RoutineRef) => {
+    const ref = routineRefOf(thread)
+    return (thread.source === 'schedule' || thread.source === 'trigger') && ref.byTitle === routine.byTitle && ref.name === routine.name
+}
+
+// How many threads each place of a coworker's list holds. The routines come from their runs, newest
+// first, so a routine since deleted keeps its place while it has some.
+export const threadRoutineSchema = routineRefSchema.extend({ source: z.enum(['schedule', 'trigger']), runs: z.number().int(), lastFailed: z.boolean() })
+export type ThreadRoutine = z.infer<typeof threadRoutineSchema>
+export const threadPlacesSchema = z.object({ chats: z.number().int(), fromCoworkers: z.number().int(), routines: z.array(threadRoutineSchema) })
+export type ThreadPlaces = z.infer<typeof threadPlacesSchema>
+
+// Every list of threads reads a page of this many at a time, newest first, the way a conversation
+// reads its turns: a coworker that a webhook wakes all day opens hundreds of them.
+export const THREAD_PAGE_SIZE = 30
+// The most a list of conversations reads at once, and all a build before paging ever reads.
+export const CONVERSATION_LIST_MAX = 200
+
+// A list of conversations read a page at a time: `limit` of them, those updated at or before `before`
+// (the oldest `updatedAt` the app holds, which comes back on both pages). Without `limit`, as many as
+// `CONVERSATION_LIST_MAX`, as a build before paging reads them. `with`: the id of the conversation on
+// screen, on the page whatever its date, so it is known however far back it sits.
+export const conversationListQuerySchema = z.object({ before: z.string().optional(), limit: z.string().optional(), with: z.string().optional() })
+export type ConversationListPage = { before?: string; limit?: number; with?: string }
+
+// The query of a page of a list of conversations, as the app sends it.
+export function conversationListQueryOf({ before, limit, with: shown }: ConversationListPage): z.infer<typeof conversationListQuerySchema> {
+    return { ...(before ? { before } : {}), ...(limit ? { limit: String(limit) } : {}), ...(shown ? { with: shown } : {}) }
+}
+
+// The `limit` a list was asked for, when it is a valid one.
+export function conversationListLimitOf(limit: string | undefined): number | undefined {
+    const asked = Number(limit)
+    return limit && Number.isInteger(asked) && asked >= 1 && asked <= CONVERSATION_LIST_MAX ? asked : undefined
+}
+
+// `origin` keeps the threads one kind of event started; a hub older than it lists them all.
+// `routine` keeps the runs of one routine (`routineByTitle` when it is named by their title); a hub
+// older than it ignores it.
+export const generalThreadPageQuerySchema = z.object({ before: z.string().optional(), origin: threadOriginSchema.optional(), routine: z.string().max(300).optional(), routineByTitle: z.enum(['true']).optional() })
 
 // The newest threads first. `before` reads the next page, the threads opened at or before it: the one
 // on the edge comes back on both. Null once there is nothing older.
 export const generalThreadPageSchema = z.object({ threads: z.array(generalThreadSchema), before: z.string().nullable() })
 export type GeneralThreadPage = z.infer<typeof generalThreadPageSchema>
+
+// A thread of General as the web app reads it, before the name of the coworker that opened it is added.
+export type ThreadRow = Omit<z.infer<typeof generalThreadSchema>, 'originAgentName'>
+
+// `before` reads the next page: the threads opened at or before it, the one on the edge coming back
+// on both pages. Null once there is nothing older.
+export type ThreadPage = { threads: ThreadRow[]; before: string | null }
+
+// A conversation in the history of a coworker; `id` is null for one that lives on the engine only,
+// opened by another coworker and not adopted yet.
+export type SessionHistoryEntry = {
+    id: string | null
+    agentId: string
+    engineSessionId: string
+    title: string
+    status: SessionStatus
+    updatedAt: string
+    source: SessionSource
+    originAgentId: string | null
+    originAgentName: string | null
+    automationName: string | null
+    outcome: SessionOutcome | null
+    kind: SessionKind
+    createdAt: string
+    firstMessage: string | null
+    // Absent on an entry drawn before archiving existed, which reads as a thread in use.
+    archivedAt?: string | null
+    // A conversation started from Slack, which answers there too.
+    fromSlack?: boolean
+    // When its run, paused on a spent plan, carries on by itself.
+    limitResumesAt?: string | null
+}
+
+// `before` reads the next page: the threads updated at or before it, the one on the edge coming back
+// on both pages. Null once there is nothing older.
+export type SessionHistoryPage = { entries: SessionHistoryEntry[]; before: string | null }
 
 // What one row of the Chats screen needs, so the app reads the whole workspace in one request
 // instead of one per agent. `latest` is null for an agent nobody has talked to yet.
@@ -168,6 +268,11 @@ export const agentConversationsOverviewSchema = z.array(
         latest: conversationSchema.nullable(),
         pending: z.number(),
         generalSessionId: z.string().nullable().optional(),
+        // Its conversations waiting on an answer (`NEEDS_YOU_STATUSES`): `pending` without the heads-ups,
+        // which only ask to be read. Optional for a hub older than it.
+        needsYou: z.number().optional(),
+        // Its conversations that stopped on an error. Optional for a hub older than it.
+        stopped: z.number().optional(),
     }),
 )
 export type AgentConversationsOverview = z.infer<typeof agentConversationsOverviewSchema>
@@ -182,7 +287,6 @@ export const toHandleItemSchema = z.object({
     status: sessionStatusSchema,
     updatedAt: z.string(),
 })
-export type ToHandleItem = z.infer<typeof toHandleItemSchema>
 
 // `total` is what the strip header and the tab badge count. `items` is a bounded page of it: a
 // workspace can sit on thousands of untouched errors, and the list would otherwise run into
@@ -206,7 +310,6 @@ export const conversationReplyResultSchema = z.object({ runId: z.string().nullab
 export type ConversationReplyResult = z.infer<typeof conversationReplyResultSchema>
 
 export const markHandledSchema = z.union([z.object({ sessionIds: z.array(z.string()).min(1) }), z.object({ all: z.literal(true) })])
-export type MarkHandledInput = z.infer<typeof markHandledSchema>
 
 export const inboxStatusSchema = z.enum(['awaiting_question', 'awaiting_approval', 'awaiting_connector', 'waiting_human', 'awaiting_ack', 'error', 'done'])
 export type InboxStatus = z.infer<typeof inboxStatusSchema>
@@ -239,4 +342,7 @@ export type Inbox = z.infer<typeof inboxSchema>
 // Equal to the `updatedAt` of the conversation in a list read later, the transcript has not moved since.
 export const TRANSCRIPT_UPDATED_AT_HEADER = 'x-conversation-updated-at'
 
-export const activeRunSchema =z.object({ runId: z.string().nullable() })
+// `lastError`: what the newest run stopped on, null while one runs or when it did not fail; absent
+// from a hub older than it.
+export const activeRunSchema = z.object({ runId: z.string().nullable(), lastError: z.string().nullable().optional() })
+export type ActiveRun = z.infer<typeof activeRunSchema>

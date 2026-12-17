@@ -1,12 +1,13 @@
 import type { OrganizationCredit } from '@/ee/services/organization-credit.service'
 import type { OrganizationDomain } from '@/ee/services/organization-domains.service'
-import type { EmailDomainProblem, OrganizationEmailSending } from '@/ee/services/organization-email-domain.service'
+import type { EmailDomainProblem, OrganizationEmailDomain } from '@/ee/services/organization-email-domain.service'
 import type { DomainProblem } from '@/ee/lib/organizations/domain-state'
 import type { OrganizationTeam } from '@/ee/services/organization-team.service'
 import type { OrganizationWorkspaceDetail, OrganizationWorkspaceSummary } from '@/ee/services/organization-workspaces.service'
 import type { MemberEntry, InviteEntry } from '@/app/api/_services/members.service'
 
-import { consoleStatusOf, type ConsoleDomain, type ConsoleEmailSending, type ConsoleInvitation, type ConsoleMachine, type ConsolePerson, type ConsoleWorkspace, type OrganizationRole } from './types'
+import { consoleStatusOf, type ConsoleDomain, type ConsoleEmailDomain, type ConsoleInvitation, type ConsoleMachine, type ConsolePerson, type ConsoleWorkspace, type OrganizationRole } from './types'
+import type { MachinePerformance } from './MachineSection'
 import type { ClientRole } from './WorkspaceDetailView'
 
 // What the services answer, as the views draw it.
@@ -18,6 +19,11 @@ export function consoleWorkspaceOf(summary: OrganizationWorkspaceSummary, unname
 
 export function consoleMachineOf({ machine, hardware }: OrganizationWorkspaceDetail): ConsoleMachine {
     return { state: machine === 'running' && hardware?.running === false ? 'stopped' : machine, disk: hardware?.disk ?? null }
+}
+
+// Until the machine has run, there is no day to draw; once it has, a day it was never full is all zeros.
+export function consoleMachinePerformanceOf({ sizing: { reading, saturation } }: OrganizationWorkspaceDetail): MachinePerformance {
+    return { reading, hours: saturation?.hours ?? (reading ? Array<number>(24).fill(0) : null), failedTasks: saturation?.failedTasks ?? 0 }
 }
 
 export type WorkspacePeople = { members: MemberEntry[]; invites: InviteEntry[] }
@@ -52,8 +58,8 @@ export function consoleDomainOf({ problem, ...domain }: OrganizationDomain, word
     return { ...domain, error: problem && words(problem) }
 }
 
-export function consoleEmailOf({ domain, ...sending }: OrganizationEmailSending, words: (problem: EmailDomainProblem) => string): ConsoleEmailSending {
-    if (!domain) return { ...sending, domain: null }
+export function consoleEmailOf<T extends { domain: OrganizationEmailDomain | null }>({ domain, ...email }: T, words: (problem: EmailDomainProblem) => string): Omit<T, 'domain'> & { domain: ConsoleEmailDomain | null } {
+    if (!domain) return { ...email, domain: null }
     const { problem, ...rest } = domain
-    return { ...sending, domain: { ...rest, error: problem && words(problem) } }
+    return { ...email, domain: { ...rest, error: problem && words(problem) } }
 }

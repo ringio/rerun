@@ -4,31 +4,30 @@ const mocks = vi.hoisted(() => ({
     getClaims: vi.fn(),
     getUser: vi.fn(),
     touchPresence: vi.fn(),
-    touchSandboxActivity: vi.fn(),
     clearPresence: vi.fn(),
+    recordActiveDay: vi.fn(),
+    workspaceId: vi.fn(),
 }))
 
 vi.mock('react', () => ({ cache: <T>(fn: T) => fn }))
 vi.mock('@/supabase/server', () => ({
     createClient: async () => ({ auth: { getClaims: mocks.getClaims, getUser: mocks.getUser } }),
     getRequestAccessToken: async () => null,
-    getRequestWorkspaceId: async () => null,
+    getRequestWorkspaceId: async () => mocks.workspaceId(),
 }))
+vi.mock('@/app/api/_services/active-days.service', () => ({ recordActiveDay: mocks.recordActiveDay }))
 vi.mock('@/app/api/_services/presence.service', () => ({
     touchPresence: mocks.touchPresence,
-    touchSandboxActivity: mocks.touchSandboxActivity,
     clearPresence: mocks.clearPresence,
 }))
 
 const { DELETE, POST } = await import('./route')
-const { forgetStamps } = await import('@/lib/server/stamp-memory')
 
 const claimsOf = (claims: Record<string, unknown> | null) => ({ data: claims ? { claims } : null, error: null })
 
 describe('/api/presence', () => {
     beforeEach(() => {
         for (const mock of Object.values(mocks)) mock.mockReset()
-        forgetStamps()
     })
 
     it('stamps a signed-in tab from its token, without asking the auth server', async () => {
@@ -36,8 +35,18 @@ describe('/api/presence', () => {
         const res = await POST()
         expect(res.status).toBe(204)
         expect(mocks.touchPresence).toHaveBeenCalledWith('u1')
-        expect(mocks.touchSandboxActivity).toHaveBeenCalledWith('u1')
         expect(mocks.getUser).not.toHaveBeenCalled()
+    })
+
+    it('counts the day on the workspace the tab names, and only when it names one', async () => {
+        mocks.getClaims.mockResolvedValue(claimsOf({ sub: 'u1', is_anonymous: false }))
+        for (const workspaceId of [42, null, Number.NaN]) {
+            mocks.workspaceId.mockReturnValue(workspaceId)
+            await POST()
+        }
+        expect(mocks.touchPresence).toHaveBeenCalledTimes(3)
+        expect(mocks.recordActiveDay).toHaveBeenCalledTimes(1)
+        expect(mocks.recordActiveDay).toHaveBeenCalledWith('u1', 42)
     })
 
     it('clears the presence of a closing tab', async () => {
@@ -52,6 +61,7 @@ describe('/api/presence', () => {
         expect((await DELETE()).status).toBe(204)
         expect(mocks.touchPresence).not.toHaveBeenCalled()
         expect(mocks.clearPresence).not.toHaveBeenCalled()
+        expect(mocks.recordActiveDay).not.toHaveBeenCalled()
     })
 
     it('writes nothing without a token, nor with one that does not verify', async () => {
@@ -60,19 +70,5 @@ describe('/api/presence', () => {
         expect((await POST()).status).toBe(204)
         expect(mocks.touchPresence).not.toHaveBeenCalled()
         expect(mocks.getUser).not.toHaveBeenCalled()
-    })
-
-    it('touches the presence on every beat, the sandbox activity once every five minutes', async () => {
-        vi.useFakeTimers()
-        mocks.getClaims.mockResolvedValue(claimsOf({ sub: 'u1', is_anonymous: false }))
-        await POST()
-        vi.advanceTimersByTime(30_000)
-        await POST()
-        expect(mocks.touchPresence).toHaveBeenCalledTimes(2)
-        expect(mocks.touchSandboxActivity).toHaveBeenCalledTimes(1)
-        vi.advanceTimersByTime(5 * 60_000)
-        await POST()
-        expect(mocks.touchSandboxActivity).toHaveBeenCalledTimes(2)
-        vi.useRealTimers()
     })
 })

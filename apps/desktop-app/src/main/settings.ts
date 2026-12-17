@@ -10,6 +10,8 @@ export type ShellSettings = {
     windowBounds?: WindowBounds
     // The language the web app last told the shell, for the menus.
     locale?: string
+    // The name the web app last gave the product on that server, for the menus: an organization's.
+    brand?: { server: string; name: string }
     openAtLogin?: boolean
     // Windows and Linux: closing the window keeps the app in the tray.
     closeToTray?: boolean
@@ -23,15 +25,22 @@ export type ShellSettings = {
     explainedTray?: boolean
     // This computer, as the coworkers of the linked workspaces use it.
     // `screen`: coworkers may ask for a window of this screen (macOS), switched on here only.
-    remoteComputer?: { paused?: boolean; workDir?: string; screen?: boolean }
+    // `admin`: Admin commands, sudo with the password kept by remote-computer/admin.ts, switched on here only.
+    remoteComputer?: { paused?: boolean; workDir?: string; screen?: boolean; admin?: boolean }
     // The coworker dock: on unless turned off, and where the person put it.
     coworkerDock?: StoredCoworkerDock
+    // The island hung from the notch (macOS), and its sounds: both on unless turned off.
+    notchIsland?: StoredNotchIsland
     // Where a link to another site opens; unset, the system's browser.
     linkTarget?: 'app' | 'browser'
+    // Animations stop while the computer runs on battery (battery-motion.ts). Off unless turned on.
+    reduceMotionOnBattery?: boolean
 }
 
 // `arrangements`: the order and the hidden coworkers of each server and workspace (coworker-dock-arrangement).
 export type StoredCoworkerDock = { enabled?: boolean; edge?: 'left' | 'right'; y?: number; maxHeight?: number | null; displayId?: number; collapsed?: boolean; arrangements?: unknown }
+
+export type StoredNotchIsland = { enabled?: boolean; sounds?: boolean }
 
 const FILE_NAME = 'settings.json'
 

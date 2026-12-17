@@ -1,3 +1,4 @@
+import { escapeMarkerAttribute, unescapeMarkerAttribute } from './marker-attribute.js'
 import { remoteJobStateSchema, type RemoteJobState } from './remote-computer.js'
 
 // The ways a run starts without the user typing: a webhook, a routine, a guided install, the end of
@@ -95,6 +96,26 @@ export function parseInstallMessage(text: string): InstallMessage | null {
     }
 }
 
+export type ForkedFrom = { sessionId: string; title: string }
+
+// A thread forked from a message opens on this block, then the message copied as it was: the chat
+// draws "Forked from" with a way back, and the model reads where what follows comes from. The block
+// is the entire message, like a scheduled run's.
+const FORKED_FROM_BLOCK = /^<forked_from thread="([^"]*)">\n?([\s\S]*?)\n?<\/forked_from>$/
+const FORKED_FROM_CLOSING_TAG = '</forked_from>'
+const ESCAPED_FORKED_FROM_CLOSING_TAG = '<\\/forked_from>'
+
+export function buildForkedFromMessage({ sessionId, title }: ForkedFrom): string {
+    const body = title.trim().replaceAll(FORKED_FROM_CLOSING_TAG, ESCAPED_FORKED_FROM_CLOSING_TAG)
+    return `<forked_from thread="${escapeMarkerAttribute(sessionId)}">\n${body}\n${FORKED_FROM_CLOSING_TAG}`
+}
+
+export function parseForkedFrom(text: string): ForkedFrom | null {
+    const match = FORKED_FROM_BLOCK.exec(text.trim())
+    if (!match) return null
+    return { sessionId: unescapeMarkerAttribute(match[1]), title: match[2].replaceAll(ESCAPED_FORKED_FROM_CLOSING_TAG, FORKED_FROM_CLOSING_TAG) }
+}
+
 export type JobEnd = { computer: string; jobId: string; state: RemoteJobState; label: string | null; report: string }
 
 // The end of a job a coworker started on a linked computer wakes it in the conversation it started
@@ -104,13 +125,10 @@ const JOB_END_BLOCK = /^<job_end computer="([^"]*)" job="([^"]*)" state="([^"]*)
 const JOB_END_CLOSING_TAG = '</job_end>'
 const ESCAPED_JOB_END_CLOSING_TAG = '<\\/job_end>'
 
-const escapeAttribute = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-const unescapeAttribute = (value: string) => value.replaceAll('&quot;', '"').replaceAll('&amp;', '&')
-
 export function buildJobEndMessage({ computer, jobId, state, label, report }: JobEnd): string {
-    const labelAttribute = label ? ` label="${escapeAttribute(label)}"` : ''
+    const labelAttribute = label ? ` label="${escapeMarkerAttribute(label)}"` : ''
     const body = report.trim().replaceAll(JOB_END_CLOSING_TAG, ESCAPED_JOB_END_CLOSING_TAG)
-    return `<job_end computer="${escapeAttribute(computer)}" job="${escapeAttribute(jobId)}" state="${state}"${labelAttribute}>\n${body}\n${JOB_END_CLOSING_TAG}`
+    return `<job_end computer="${escapeMarkerAttribute(computer)}" job="${escapeMarkerAttribute(jobId)}" state="${state}"${labelAttribute}>\n${body}\n${JOB_END_CLOSING_TAG}`
 }
 
 export function parseJobEnd(text: string): JobEnd | null {
@@ -119,10 +137,40 @@ export function parseJobEnd(text: string): JobEnd | null {
     const state = remoteJobStateSchema.safeParse(match[3])
     if (!state.success) return null
     return {
-        computer: unescapeAttribute(match[1]),
-        jobId: unescapeAttribute(match[2]),
+        computer: unescapeMarkerAttribute(match[1]),
+        jobId: unescapeMarkerAttribute(match[2]),
         state: state.data,
-        label: match[4] ? unescapeAttribute(match[4]) : null,
+        label: match[4] ? unescapeMarkerAttribute(match[4]) : null,
         report: match[5].replaceAll(ESCAPED_JOB_END_CLOSING_TAG, JOB_END_CLOSING_TAG),
+    }
+}
+
+export const CALL_END_STATES = ['failed', 'answered'] as const
+export type CallEndState = (typeof CALL_END_STATES)[number]
+
+export type CallEnd = { coworker: string; callSessionId: string; state: CallEndState; report: string }
+
+// A coworker that sent another one a task without waiting is woken in the conversation it sent it
+// from when that task fails, or once it ends after the person answered what it asked. The message is
+// the engine's, not the user's: every client draws a divider for it. The block is the entire message.
+const CALL_END_BLOCK = /^<call_end coworker="([^"]*)" call="([^"]*)" state="([^"]*)">\n?([\s\S]*?)\n?<\/call_end>$/
+const CALL_END_CLOSING_TAG = '</call_end>'
+const ESCAPED_CALL_END_CLOSING_TAG = '<\\/call_end>'
+
+export function buildCallEndMessage({ coworker, callSessionId, state, report }: CallEnd): string {
+    const body = report.trim().replaceAll(CALL_END_CLOSING_TAG, ESCAPED_CALL_END_CLOSING_TAG)
+    return `<call_end coworker="${escapeMarkerAttribute(coworker)}" call="${escapeMarkerAttribute(callSessionId)}" state="${state}">\n${body}\n${CALL_END_CLOSING_TAG}`
+}
+
+export function parseCallEnd(text: string): CallEnd | null {
+    const match = CALL_END_BLOCK.exec(text.trim())
+    if (!match) return null
+    const state = (CALL_END_STATES as readonly string[]).includes(match[3]) ? (match[3] as CallEndState) : null
+    if (!state) return null
+    return {
+        coworker: unescapeMarkerAttribute(match[1]),
+        callSessionId: unescapeMarkerAttribute(match[2]),
+        state,
+        report: match[4].replaceAll(ESCAPED_CALL_END_CLOSING_TAG, CALL_END_CLOSING_TAG),
     }
 }

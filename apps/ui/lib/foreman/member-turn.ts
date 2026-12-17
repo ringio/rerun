@@ -1,7 +1,5 @@
 import 'server-only'
 
-import { isPhoneStepPending } from '@rerun/cloud/phone.server'
-import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
 import { FOREMAN_AGENT_ID } from '@rerun/contracts'
 
 import { actorFromContext, type UserActor } from '@/app/api/_auth/access'
@@ -13,8 +11,10 @@ import { embedTextShared } from '@/lib/services/embed'
 import { memberContext } from './checkin-context'
 import { copyToShippedForemanRow, engineSessionOf, startEngineConversation } from './conversation'
 import { foremanTurnParams } from './engine-turn'
+import { workspaceHasChiefOfStaff } from './availability.server'
 import { loadForemanState } from './state'
 import { resolveForemanSurface } from './surface.server'
+import { discardBody } from '@/lib/net/discard-body'
 
 export type MemberForemanTurn = { target: AgentChatTarget; runId: string; conversationId: string }
 
@@ -22,9 +22,9 @@ export type MemberForemanTurn = { target: AgentChatTarget; runId: string; conver
 // chat would send, in a conversation of their own (a new thread, or one of theirs to continue).
 // Nothing streams back: the caller reads the run once it ends.
 export async function sendForemanTurnAsMember(actor: UserActor, message: string, conversationId?: string): Promise<MemberForemanTurn> {
+    if (!(await workspaceHasChiefOfStaff(actor.workspaceId))) throw new Error('This workspace has no Chief of Staff: talk to one of its coworkers instead.')
     const ctx = await memberContext(actor.workspaceId, actor.userId)
     if (!ctx || ctx.authUser.is_anonymous) throw new Error('The member who created this key is no longer in the workspace.')
-    if (await isPhoneStepPending(ctx.supabase, ctx.userId)) throw new Error(PHONE_REQUIRED_MESSAGE)
 
     const existing = conversationId ? await engineSessionOf(ctx, conversationId) : null
     if (conversationId && !existing) throw new Error(`No conversation ${conversationId} of yours with the Chief of Staff. list_conversations with agentId "${FOREMAN_AGENT_ID}" gives them.`)
@@ -65,7 +65,7 @@ export async function sendForemanTurnAsMember(actor: UserActor, message: string,
     }
     const runId = res.headers.get('x-run-id')
     // The engine buffers the run on its side: leaving the stream reads as one reader leaving.
-    await res.body?.cancel().catch(() => {})
+    discardBody(res)
     if (!runId) throw new Error('The engine accepted the message but did not return a run id.')
     return { target, runId, conversationId: res.headers.get('x-session-id') ?? sessionId }
 }

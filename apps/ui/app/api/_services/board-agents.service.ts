@@ -1,13 +1,16 @@
 import { actorFromContext, assertAgentAccess, isAdminActor, spaceAccessMap, type Actor, type BoxAccess } from '@/app/api/_auth/access'
 import { AuthorizationError, type WorkspaceContext } from '@/app/api/_auth/ownership'
+import { heldApprover } from '@/app/api/_services/approver.service'
 import { findIdleSessions, resolveAgentTarget } from '@/app/api/_services/chat.service'
-import { NOT_ARCHIVED, ownerFilterOf } from '@/app/api/_services/conversation.service'
+import { NOT_ARCHIVED, ownerFilterOf } from '@/app/api/_services/session-history.service'
 import { fetchLiveSessions, sweepZombieSessions } from '@/lib/board/live-sessions'
 import { agentFromRow, computeAgentStatus } from '@/lib/board/types'
 import { getAgent as engineGetAgent } from '@/lib/engine/client'
 import { errorMessageOf } from '@/lib/notifications/attention-details'
 import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
-import type { AgentView, BoardAgent } from '@rerun/contracts'
+import { createServiceRoleClient } from '@/supabase/serviceRole'
+import type { Database } from '@/app/api/database.types'
+import type { AgentView, BoardAgent, CoworkerLook } from '@rerun/contracts'
 import { sitsInABox } from '@/lib/agents/in-box'
 
 const AGENT_COLUMNS = ['id', 'name', 'handle', 'description', 'template_id', 'status', 'col', 'row', 'workspace_id', 'space_id', 'disabled_at', 'disabled_reason', 'look'] as const
@@ -54,7 +57,32 @@ export async function readAgentView(ctx: WorkspaceContext, agentId: string): Pro
 
     const { conn, engineAgentId } = await resolveAgentTarget(agentId, 'use', actor)
     const [detail, lastError] = await Promise.all([engineGetAgent(conn, engineAgentId), readLastError(ctx, accessed.id, ownerFilterOf(accessed, caller))])
-    return { agent, detail, locked: false, lastError }
+    // An approver who left, or no longer reaches the Box, answers nothing: the app reads the cards they
+    // held as everyone's, which the engine makes them once the setting is cleared. A failed check keeps the
+    // setting as it is: the engine still guards the card.
+    const approver = await heldApprover(conn, engineAgentId, detail.config.approver).catch(() => detail.config.approver)
+    return { agent, detail: approver === detail.config.approver ? detail : { ...detail, config: { ...detail.config, approver } }, locked: false, lastError }
+}
+
+// The look a coworker wears as it is saved, sticker and free colour included: what a phone's editor
+// starts from, so that saving never writes back the look adapted to an older build.
+export async function readSavedAgentLook(ctx: WorkspaceContext, agentId: string): Promise<CoworkerLook | null> {
+    return boardAgentFromRow(await usableCoworkerRow(ctx, agentId)).look ?? null
+}
+
+// « Clear the error » of a coworker, as the web's menu does: only its conversations in error go back to
+// rest, one that waits on someone stays (RER-1328).
+export async function clearCoworkerErrors(ctx: WorkspaceContext, agentId: string): Promise<void> {
+    await usableCoworkerRow(ctx, agentId)
+    const { error } = await createServiceRoleClient().from('sessions').update<Database['public']['Tables']['sessions']['Update']>({ status: 'idle' }).eq('agent_id', agentId).eq('status', 'error')
+    if (error) throw error
+}
+
+async function usableCoworkerRow(ctx: WorkspaceContext, agentId: string) {
+    const [{ data: row, error }, { access }] = await Promise.all([selectMaybeSingle(ctx.supabase, 'agents', AGENT_COLUMNS, { id: agentId }), assertAgentAccess(agentId, 'use', actorFromContext(ctx))])
+    if (error) throw error
+    if (!row || !sitsInABox(row) || row.workspace_id !== ctx.workspace.id || access === 'none') throw new AuthorizationError('coworkerNotFound')
+    return row
 }
 
 // Why the coworker shows in error: its latest conversation in error the caller reads, and the error of the run that

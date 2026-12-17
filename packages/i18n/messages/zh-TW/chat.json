@@ -14,6 +14,7 @@
         "copy": "複製",
         "copyLink": "複製連結",
         "link": "連結",
+        "fork": "分岔",
         "delete": "刪除",
         "editHint": "這則訊息之後的回覆將會被取代。",
         "cancel": "取消",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "請從看板開啟這位同事，以瀏覽它的資料庫。"
     },
+    "tableLinks": {
+        "action": "{action, select, created {已建立資料表} updated {已更新資料表} other {已讀取資料表}}",
+        "openTable": "開啟 {table} 資料表"
+    },
     "conversation": {
         "emptyTitle": "尚無訊息",
         "emptyDescription": "開始對話後，訊息就會顯示在這裡",
@@ -147,11 +152,6 @@
         "showLess": "顯示較少",
         "showMore": "顯示更多",
         "openFile": "開啟 {path}",
-        "branch": {
-            "previous": "上一個分支",
-            "next": "下一個分支",
-            "page": "第 {current} 個，共 {total} 個"
-        },
         "goodResponse": "回應良好",
         "badResponse": "回應不佳",
         "regenerate": "重新產生",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, other {已摘要 # 則較早的訊息}}",
         "recovered": "已釋出約 {tokens} 個 token"
     },
+    "routeDivider": {
+        "label": "智慧路由",
+        "otherwise": "其他情況",
+        "modelOn": "{connection} 上的 {model}",
+        "why": "原因",
+        "whyTitle": "為什麼是 {route}",
+        "boundary": {
+            "first-message": "智慧路由讀取了這段對話的第一則訊息。",
+            "compaction": "這段對話摘要後，智慧路由重新讀取了訊息。",
+            "idle": "對話停頓超過快取的保留時間後，智慧路由重新讀取了訊息。"
+        },
+        "matched": "符合的路由：",
+        "matchedSure": "符合的路由（把握 {percent}%）：",
+        "unsure": "沒有明確相符的路由，因此這段對話改用備援模型 {model} 執行。",
+        "unavailable": "智慧路由沒有及時回應，因此這段對話改用備援模型 {model} 執行。",
+        "stays": "在下次停頓或摘要之前，這段對話會一直使用 {model}，讓快取持續有效。"
+    },
     "providerSwitch": {
         "limit": "已達 {plan} 上限 · {model}",
         "limitUntil": "已達 {plan} 上限 · {model} 至 {time}",
         "limitUntilDate": "已達 {plan} 上限 · {model} 至 {date} {time}",
-        "back": "{plan} 已重置。已切回 {model}。"
+        "back": "{plan} 已重置。已切回 {model}。",
+        "failed": "{plan} 無法使用 · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "{time} 恢復",
+        "resumesOn": "{date} {time} 恢復",
+        "resuming": "正在恢復",
+        "switch": "切換模型"
     },
     "scheduledRun": {
         "label": "排程執行",
@@ -346,6 +370,25 @@
         "promptTitle": "{name} 提示詞",
         "payloadTitle": "{name} 承載資料"
     },
+    "triggerOrigin": {
+        "active": "已啟用",
+        "paused": "已暫停",
+        "url": "URL",
+        "copyUrl": "複製 URL",
+        "calls": "呼叫",
+        "callsValue": "{count, plural, other {# 次呼叫}}，最近一次 {when}",
+        "callsNever": "從未呼叫",
+        "when": "時間",
+        "lastRun": "上次執行",
+        "lastRunNever": "從未執行",
+        "instruction": "指示",
+        "openInTriggers": "在觸發條件中開啟",
+        "openInScheduled": "在排程中開啟",
+        "webhookDeleted": "此 Webhook 已不存在",
+        "routineDeleted": "此排程已不存在",
+        "webhookDeletedDescription": "它在這次執行之後被刪除了。",
+        "routineDeletedDescription": "它在這次執行之後被刪除了。"
+    },
     "question": {
         "tooManyFiles": "最多可附加 {max} 個檔案。有 {rejected} 個未加入。",
         "uploadsFailed": "{count, plural, other {有 # 個附件無法上傳。回答前請重試或移除。}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "繼續執行",
             "cta": "繼續",
-            "description": "從同事被中斷的地方接續。"
+            "description": "從執行中斷的地方接續。"
         },
         "retry": {
             "title": "再試一次",
@@ -476,14 +519,14 @@
             "cta": "恢復"
         },
         "preTrial": {
-            "body": "您已用完新帳號附贈的 {credits}。訂閱後即可解鎖其餘功能。",
+            "body": "您已用完新帳號附贈的 {credits, plural, other {# 點數}}。訂閱後即可解鎖其餘功能。",
             "actionDescription": "您的同事會繼續工作，可隨時取消。"
         },
         "subscribe": {
             "title": "立即訂閱",
             "cta": "訂閱",
-            "descriptionTrial": "今天結束您的試用。每月包含 {credits}。",
-            "description": "每月包含 {credits}。"
+            "descriptionTrial": "今天結束您的試用。每月包含 {credits, plural, other {# 點數}}。",
+            "description": "每月包含 {credits, plural, other {# 點數}}。"
         },
         "topUp": {
             "title": "加購您的 {brand} 點數",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "這個工作區還沒有 {brand} 點數。",
-            "trial": "您已用完免費試用的 {credits}。",
+            "trial": "您已用完免費試用的 {credits, plural, other {# 點數}}。",
             "period": "您已用完本期的 {brand} 點數。"
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, =1 {{names} 檔案過大，無法附加。} =2 {{names} 檔案過大，無法附加。} other {{names} 和其他 {more} 個檔案過大，無法附加。}}",
-        "addFiles": "新增相片或檔案",
-        "takeScreenshot": "擷取螢幕畫面",
         "noMatchingFiles": "沒有符合可接受類型的檔案。",
         "tooManyFiles": "最多可附加 {max} 個檔案。有 {rejected} 個未加入。",
         "uploadFiles": "上傳檔案",
@@ -649,7 +690,17 @@
         "inFolder": "位於 {folder}",
         "titleWindow": "{coworker, select, none {在 <computer></computer> 上使用 {app}} other {{coworker} 想在 <computer></computer> 上使用 {app}}}",
         "onlyThisWindow": "僅限此視窗",
-        "screenNote": "它會使用您的滑鼠和鍵盤，直到完成。移動滑鼠即可收回控制。"
+        "screenNote": "它會使用您的滑鼠和鍵盤，直到完成。移動滑鼠即可收回控制。",
+        "screenGrant": {
+            "allowOnce": "允許一次",
+            "moreDurations": "允許更長時間",
+            "routinesOff": "例行工作仍不會使用它：這台電腦只在有人在對話中時運作",
+            "menu": {
+                "hour": "1 小時",
+                "tonight": "直到今晚",
+                "always": "永遠"
+            }
+        }
     },
     "computerLink": {
         "title": "連結您的電腦",
@@ -684,6 +735,11 @@
         "label": "<computer>#{handle}</computer> 上的工作已結束",
         "viewReport": "檢視報告",
         "reportTitle": "#{computer} 回報的內容"
+    },
+    "callEnd": {
+        "failed": "失敗",
+        "answered": "已回覆",
+        "viewReport": "查看報告"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "請求使用 #{computer} 的螢幕",
             "outsideWindow": "已拒絕在 {app} 之外點擊",
             "locked": "#{computer} 已鎖定",
-            "asleep": "#{computer} 已睡眠",
+            "asleep": "#{computer} 的螢幕已關閉",
             "paused": "#{computer} 已暫停",
             "offline": "#{computer} 已離線",
             "screenRecordingOff": "#{computer} 上的螢幕錄製已關閉",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "僅限所選視窗：{title}",
             "locked": "請先解鎖，然後再次請求",
-            "asleep": "請先喚醒，然後再次請求",
+            "asleep": "請有人在電腦前移動滑鼠，然後再次請求",
             "paused": "有人在這台電腦上將其暫停",
             "offline": "{brand} 應用程式未在其上執行",
             "screenRecordingOff": "請在您帳號的「桌面應用程式」分頁中開啟",
@@ -743,5 +799,16 @@
         },
         "captureGone": "截圖已不再保留",
         "captureAlt": "同事看到的視窗"
+    },
+    "audio": {
+        "play": "播放 {name}",
+        "pause": "暫停 {name}",
+        "seek": "在 {name} 中跳轉",
+        "download": "下載 {name}"
+    },
+    "fork": {
+        "forkedNew": "已分岔到新討論串",
+        "open": "開啟",
+        "forkedFrom": "分岔自"
     }
 }

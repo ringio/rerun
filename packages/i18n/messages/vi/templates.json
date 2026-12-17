@@ -1,0 +1,310 @@
+{
+    "installFeedback": {
+        "noLongerAvailable": "\"{title}\" không còn khả dụng",
+        "alreadyOnBoard": "\"{title}\" đã có trên board của bạn",
+        "alreadyOnBoardHint": "Các coworker của nó đang mở ra ở nơi bạn để lại.",
+        "notImported": "Không thể nhập {name}.",
+        "inactiveCount": "{count, plural, other {# trong số đó đang không hoạt động: gói của bạn không còn chỗ trống cho coworker.}}",
+        "landed": "{count, plural, other {# coworker từ \"{title}\" đã xuất hiện trên board của bạn}}",
+        "openOne": "Hãy mở một coworker và bắt đầu cài đặt: nó sẽ cùng bạn kết nối những gì cần thiết.",
+        "landedInactive": "Nó đang không hoạt động: gói của bạn không còn chỗ trống cho coworker.",
+        "agentLanded": "\"{name}\" đã xuất hiện trên board của bạn",
+        "openIt": "Hãy mở nó và bắt đầu cài đặt: nó sẽ cùng bạn kết nối những gì cần thiết.",
+        "webhooksMoved": "{count, plural, other {# webhook có URL mới: hãy trỏ các dịch vụ của bạn tới địa chỉ riêng của bản sao.}}",
+        "schedulesDoubled": "{count, plural, other {# lịch cũng chạy trên bản sao. Hãy tắt nếu công việc không nên diễn ra hai lần.}}",
+        "copyReady": "Nó mang theo mọi thứ bản gốc có và sẵn sàng chạy.",
+        "prepareBoxFailed": "Không thể chuẩn bị Box của bạn",
+        "settingUp": "Đang thiết lập \"{title}\"",
+        "settingUpHint": "Các coworker của bạn sẽ xuất hiện trên board trong giây lát.",
+        "setUpFailed": "Không thể thiết lập \"{title}\""
+    },
+    "connectors": {
+        "none": "Không cần ứng dụng",
+        "label": "Ứng dụng: {names}"
+    },
+    "creator": {
+        "rerunTeam": "Đội ngũ {brand}"
+    },
+    "about": {
+        "showMore": "Xem thêm",
+        "showLess": "Thu gọn"
+    },
+    "agentCard": {
+        "comesWith": "Đi kèm",
+        "apps": "Ứng dụng",
+        "skills": "Skill",
+        "schedules": "Tác vụ theo lịch",
+        "webhooks": "Webhook",
+        "more": "+{count} nữa"
+    },
+    "detail": {
+        "coworkers": "Coworker",
+        "useCases": "Trường hợp sử dụng",
+        "alsoDoes": "{coworker} còn làm được",
+        "apps": "Ứng dụng",
+        "setupTime": "Thời gian thiết lập",
+        "minutes": "{minutes} phút",
+        "category": "Danh mục",
+        "about": "Giới thiệu",
+        "whatYouNeed": "Bạn cần chuẩn bị",
+        "carousel": "coworker trong mẫu này",
+        "securityTitle": "Bảo mật",
+        "securityBody": "Thông tin đăng nhập và dữ liệu riêng tư đã được loại khỏi mẫu này. Các ứng dụng đến ở trạng thái chưa kết nối, bạn cấp quyền cho chúng sau khi nhập."
+    },
+    "library": {
+        "title": "Thư viện mẫu",
+        "templates": "Mẫu",
+        "hideDetails": "Ẩn chi tiết",
+        "newCoworker": "Coworker mới",
+        "createCoworker": "Tạo coworker mới",
+        "filters": {
+            "app": "Ứng dụng",
+            "status": "Trạng thái"
+        },
+        "search": {
+            "placeholder": "Tìm mẫu",
+            "describe": "Mô tả việc bạn cần làm",
+            "clear": "Xóa tìm kiếm"
+        },
+        "mode": {
+            "coworkers": "Coworker",
+            "use-cases": "Trường hợp sử dụng"
+        },
+        "nav": {
+            "discover": "Khám phá",
+            "all": "Tất cả"
+        },
+        "heading": {
+            "coworkers": "{count, plural, other {# coworker}}",
+            "useCases": "{count, plural, other {# trường hợp sử dụng}}",
+            "results": "Kết quả cho “{query}”",
+            "discoverEmpty": "Các mẫu bạn tạo sẽ xuất hiện ở đây.",
+            "discover": "Coworker làm sẵn, được tạo bởi những người đang vận hành chúng."
+        },
+        "discover": {
+            "seeAll": "Xem tất cả",
+            "forYou": "Dành cho bạn",
+            "forYouSubtitle": "Phù hợp với ngành của bạn và các ứng dụng bạn dùng.",
+            "featured": "Nổi bật",
+            "featuredSubtitle": "Những thiết lập được chọn lọc, đáng xem trước tiên.",
+            "justAdded": "Mới thêm",
+            "justAddedSubtitle": "Các mẫu mới nhất được xuất bản trên {brand}."
+        },
+        "empty": {
+            "filtered": "Không có mẫu nào phù hợp với bộ lọc này",
+            "none": "Chưa có mẫu nào ở đây",
+            "selfHosted": "Hãy tuyển một coworker, rồi lưu nó thành mẫu.",
+            "cloud": "Tự tạo và bán trên Rerun.",
+            "become": "Trở thành chuyên gia Rerun"
+        }
+    },
+    "scratch": {
+        "title": "Bắt đầu từ đầu",
+        "description": "Không dùng mẫu. Đặt tên cho coworker và thả nó lên lưới."
+    },
+    "section": {
+        "back": "Quay lại tất cả mẫu",
+        "filterBy": "Lọc theo {title}"
+    },
+    "authoring": {
+        "prefill": "Điền tự động",
+        "altText": "Viết văn bản thay thế",
+        "content": {
+            "title": "Nội dung",
+            "tagline": "Khẩu hiệu",
+            "taglineHelp": "{count}/{limit}, một câu.",
+            "taglinePlaceholder": "Tìm khách hàng tiềm năng, viết lần tiếp cận đầu tiên và theo dõi cho đến khi họ trả lời.",
+            "longDescription": "Mô tả dài",
+            "longDescriptionPlaceholder": "Mẫu này làm gì, dành cho ai và cần gì để chạy."
+        },
+        "faq": {
+            "title": "FAQ",
+            "hint": "Hiển thị trên trang công khai và gửi tới công cụ tìm kiếm dưới dạng dữ liệu có cấu trúc FAQ.",
+            "empty": "Chưa có câu hỏi nào. Hãy điền tự động, hoặc thêm một câu thủ công.",
+            "question": "Câu hỏi",
+            "questionPlaceholder": "Tôi cần kết nối những tài khoản nào?",
+            "answer": "Câu trả lời",
+            "answerPlaceholder": "Hai hoặc ba câu trả lời độc lập.",
+            "remove": "Xóa câu hỏi này",
+            "add": "Thêm câu hỏi"
+        },
+        "media": {
+            "title": "Phương tiện",
+            "videoUrl": "URL video",
+            "videoPlaceholder": "https://youtube.com/watch?v=… hoặc một liên kết Loom",
+            "ogImage": "Ảnh OG tùy chỉnh",
+            "ogImagePlaceholder": "Để trống để tạo tự động",
+            "ogImageHelp": "Chỉ đặt khi bạn cần một thẻ mạng xã hội riêng.",
+            "gallery": "Thư viện ảnh",
+            "galleryHelp": "Tùy chọn: các thẻ sẽ vẽ board coworker thay vào đó. Các ảnh này minh họa trang chi tiết, ảnh đầu tiên đứng đầu và một ảnh được tạo tự động nằm ở đó. Hãy lưu để giữ lại. Nên có văn bản thay thế: các ảnh này nằm trên một trang được lập chỉ mục.",
+            "altCover": "Văn bản thay thế (ảnh bìa)",
+            "alt": "Văn bản thay thế",
+            "cover": "Ảnh bìa",
+            "remove": "Xóa",
+            "dropOverlay": "Thả ảnh vào đây",
+            "uploading": "Đang tải lên…",
+            "drop": "Thả ảnh vào đây hoặc bấm để chọn"
+        },
+        "meta": {
+            "title": "Metadata",
+            "titleLabel": "Tiêu đề",
+            "titlePlaceholder": "SDR chủ động",
+            "slug": "Slug",
+            "category": "Danh mục",
+            "setupTime": "Thời gian thiết lập (phút)",
+            "setupTimeHelp": "Hiển thị trên trang công khai. Hãy trung thực về việc thiết lập ứng dụng.",
+            "tags": "Thẻ",
+            "tagsPlaceholder": "tiếp cận, bán hàng, tự động hóa",
+            "tagsHelp": "Phân cách bằng dấu phẩy. Dùng để lọc trên trang công khai.",
+            "metaTitle": "Tiêu đề meta",
+            "metaTitlePlaceholder": "{title}, mẫu coworker AI",
+            "metaTitleDefault": "Mặc định lấy theo tiêu đề",
+            "metaDescription": "Mô tả meta",
+            "metaDescriptionHelp": "{count}/{limit}, từ {min} đến {limit} ký tự để xuất bản.",
+            "metaDescriptionPlaceholder": "Một hoặc hai câu hiển thị trong kết quả tìm kiếm."
+        }
+    },
+    "capture": {
+        "failedRequest": "Yêu cầu không được gửi đi. Hãy kiểm tra kết nối và thử lại.",
+        "steps": {
+            "select": {
+                "title": "Ghi lại coworker",
+                "description": "Chọn các coworker có thư mục sẽ trở thành mẫu này."
+            },
+            "review": {
+                "title": "Kiểm tra bảo mật",
+                "description": "Xem từng coworker mang theo những gì, rồi xác nhận trước khi ghi lại."
+            },
+            "done": {
+                "title": "Đã ghi lại",
+                "description": "Các bản lưu trữ đã được cất giữ và mẫu giờ mô tả các coworker này."
+            }
+        },
+        "stages": {
+            "title": {
+                "title": "Đặt tên cho mẫu",
+                "description": "Bản nháp được lưu ngay khi bạn xác nhận.",
+                "points": {
+                    "private": "Riêng tư cho đến khi xuất bản",
+                    "signed": "Ký bằng tên của bạn"
+                }
+            },
+            "select": {
+                "title": "Chọn coworker của bạn",
+                "description": "Thư mục của coworker được chụp lại đúng như hiện tại.",
+                "points": {
+                    "snapshot": "Một bản chụp, không phải liên kết",
+                    "edits": "Chỉnh sửa sau này chỉ ở phía bạn"
+                }
+            },
+            "review": {
+                "title": "Kiểm tra bảo mật",
+                "description": "Bí mật được loại bỏ trước khi bất cứ thứ gì rời khỏi máy.",
+                "points": {
+                    "env": "Giá trị env đã được xóa",
+                    "apps": "Ứng dụng được đặt lại",
+                    "scan": "Quét bí mật trong tệp và đường dẫn",
+                    "memories": "Bộ nhớ được để lại"
+                }
+            },
+            "done": {
+                "title": "Ghi lại",
+                "description": "Bản lưu trữ được cất riêng tư và mô tả mẫu.",
+                "points": {
+                    "stored": "Được lưu ngoài tầm với",
+                    "warnings": "Chỉ cảnh báo, không bất ngờ"
+                }
+            }
+        },
+        "select": {
+            "emptyTitle": "Không có coworker để ghi lại",
+            "emptyDescription": "Hãy tạo một coworker trong một Box trước, rồi quay lại đây.",
+            "box": "Box",
+            "boxPlaceholder": "Chọn Box chứa các coworker",
+            "boxFallback": "Box",
+            "coworkers": "Coworker",
+            "coworkersIn": "Coworker trong {box}",
+            "search": "Tìm theo tên hoặc handle",
+            "selected": "Đã chọn {selected} trên {total}",
+            "clear": "Xóa chọn",
+            "selectAll": "Chọn tất cả",
+            "noMatch": "Không có coworker nào khớp với tìm kiếm này."
+        },
+        "review": {
+            "reviewed": "Đã xem xét {approved} trên {total, plural, other {# coworker}}",
+            "files": "{kept} trên {total} tệp, {size}",
+            "tools": "Công cụ",
+            "apps": "Ứng dụng",
+            "skills": "Skill",
+            "schedules": "Lịch chạy",
+            "oneShot": "Chạy một lần",
+            "webhooks": "Webhook",
+            "memories": "Bộ nhớ",
+            "memoriesNote": "Đã ghi {count}, mặc định không đưa vào bản lưu trữ",
+            "removed": "Đã gỡ khi xuất",
+            "toProvide": "Cần nhập lại trên bản sao",
+            "envKeys": "Khóa môi trường",
+            "flagged": "Tệp bị đánh dấu",
+            "flaggedKept": "{kept} trên {total} tệp có vẻ chứa thông tin xác thực vẫn được đưa vào. Chúng sẽ đi cùng bản lưu trữ.",
+            "flaggedOut": "{count, plural, other {# tệp}} có vẻ chứa thông tin xác thực. Chúng không được đưa vào bản lưu trữ.",
+            "install": "Cài đặt",
+            "filesGroup": "Tệp",
+            "hideFolder": "Ẩn thư mục",
+            "showFolder": "Hiện thư mục",
+            "kept": "Giữ {kept} trên {total}",
+            "confirm": "Tôi đã xem xét những gì coworker này mang theo",
+            "answerFirst": "Hãy trả lời câu hỏi cài đặt ở trên trước.",
+            "writeFirst": "Hãy viết hướng dẫn cài đặt ở trên trước.",
+            "flaggedTravel": "{count} tệp bị đánh dấu sẽ đi cùng bản lưu trữ.",
+            "nothingSecret": "Không có mục nào trong danh sách này là bí mật không nên phát hành.",
+            "more": "+{count} nữa"
+        },
+        "tree": {
+            "collapse": "Thu gọn",
+            "expand": "Mở rộng",
+            "flagged": "{count} bị đánh dấu"
+        },
+        "done": "Đã ghi lại {count, plural, other {# coworker}}. Skill, lịch chạy và ứng dụng của họ giờ mô tả mẫu này.",
+        "panel": {
+            "inspect": "Kiểm tra {count, plural, =0 {coworker} other {# coworker}}",
+            "reviewEach": "Hãy xem xét từng agent để bật tính năng ghi lại ({approved}/{total})",
+            "back": "Quay lại",
+            "capture": "Ghi lại"
+        },
+        "dialog": {
+            "cancel": "Hủy",
+            "done": "Xong"
+        }
+    },
+    "categories": {
+        "agencies": "Agency",
+        "ecommerce": "Thương mại điện tử",
+        "saas": "SaaS",
+        "sales": "Bán hàng",
+        "recruiting": "Tuyển dụng",
+        "real-estate": "Bất động sản",
+        "legal": "Pháp lý và tuân thủ",
+        "creators": "Nhà sáng tạo",
+        "productivity": "Năng suất",
+        "other": "Khác"
+    },
+    "status": {
+        "draft": "Bản nháp",
+        "in_review": "Đang xét duyệt",
+        "published": "Đã xuất bản",
+        "unlisted": "Không công khai",
+        "archived": "Đã lưu trữ"
+    },
+    "cta": {
+        "place": "{count, plural, other {Đặt # coworker}}",
+        "placeCaption": "{count, plural, other {Kéo vào board của bạn, sẵn sàng chạy.}}",
+        "trialInstall": "Dùng thử miễn phí và cài đặt",
+        "planInstall": "Đăng ký {plan}/tháng và cài đặt",
+        "useTemplate": "Dùng mẫu này",
+        "nothingCaptured": "Chưa có coworker nào được đưa vào mẫu này.",
+        "open": "Mở {name}",
+        "alreadyOnBoard": "Đã có trên board của bạn.",
+        "installAgain": "Cài đặt lại"
+    },
+    "boardAlt": "Board coworker của {title}"
+}

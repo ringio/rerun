@@ -1,4 +1,4 @@
-import { FOREMAN_AGENT_ID, hitlKindOf, isSubRunLive, pairSubRuns, parseHitlReply, parseInstallMessage, parseJobEnd, parseScheduledRun, parseTriggerPayload, QUICK_REPLIES_TOOL, isToolPart, messageText, skillProposalIdOf, SUB_RUN_TOOL_NAMES, toolActivityOf, toolLabelOf, toolNameOf, type ConversationMessageMetadata, type JobEnd, type MessageFeedbackRating, type PaidTurnSources, type TriggerPayload } from '@rerun/contracts'
+import { chatCardOf, connectCardOf, eventCardOf, FOREMAN_AGENT_ID, hitlKindOf, isSubRunLive, pairSubRuns, parseForkedFrom, parseHitlReply, parseCallEnd, parseInstallMessage, parseJobEnd, parseScheduledRun, parseTriggerPayload, QUICK_REPLIES_TOOL, ROUTE_PART, routeChoiceSchema, isToolPart, readCompactionData, messageText, skillProposalIdOf, SUB_RUN_TOOL_NAMES, toolActivityOf, toolLabelOf, toolNameOf, type CallEnd, type ConversationMessageMetadata, type ForkedFrom, type JobEnd, type MessageFeedbackRating, type PaidTurnSources, type PublishCard, type TriggerPayload } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 import { memo } from 'react'
 import { View } from 'react-native'
@@ -11,7 +11,6 @@ import { noteRender } from '@/perf/renders'
 import { spacing } from '@/theme/tokens'
 
 import { AgentPickerCard, readAgentPicks } from './cards/AgentPickerCard'
-import { cardOf, connectCardOf, eventCardOf, type PublishCard } from './cards/cards'
 import { ConnectCardView } from './cards/ConnectCards'
 import { EventCardView } from './cards/EventCardView'
 import { PublishedCardView } from './cards/PublishedCardView'
@@ -21,14 +20,14 @@ import { FileCardView } from './cards/FileCardView'
 import { TableCardView } from './cards/TableCardView'
 import { ApprovalReceipt, CancelledReceipt, McpReceipt, QuestionReceipt, SecretReceipt, ServiceReceipt, SpendReceipt, TakeoverReceipt, FeatureRequestReceipt, ComputerLinkedReceipt } from './hitl/Receipts'
 import { attachmentsOf, quoteOf, userTextOf, voiceOf } from './message-text'
-import { InstallDivider, JobEndDivider, ScheduledRunDivider, WebhookRunDivider } from './origins/RunOrigins'
+import { CallEndDivider, ForkedFromDivider, InstallDivider, JobEndDivider, RouteDivider, ScheduledRunDivider, WebhookRunDivider } from './origins/RunOrigins'
 import { ParagraphSelectable } from './Markdown'
 import { AssistantMessage, UserBubble } from './Messages'
 import { MessageTimeReveal, type MessageStamp } from './MessageTimeReveal'
 import { PaidSourcesPill } from './PaidSourcesPill'
-import { CompactionStep, ReasoningStep, StepGroup, toolStatusOf, ToolCallStep, type CompactionData, type StepItem } from './steps/StepGroup'
+import { CompactionStep, ReasoningStep, StepGroup, toolStatusOf, ToolCallStep, type StepItem } from './steps/StepGroup'
 import { SubRunBlock, subRunStatus } from './steps/SubRunBlock'
-import { toolSymbolOf } from './steps/toolSymbols'
+import { toolIconOf } from './steps/toolSymbols'
 import { VoiceUserMessage } from './VoiceUserMessage'
 
 type ToolPart = { type: string; toolName?: string; toolCallId?: string; state?: string; errorText?: string; input?: unknown; inputText?: string; output?: unknown }
@@ -45,7 +44,7 @@ function isStep(part: ToolPart): boolean {
     return !hitlKindOf(name) || part.state === 'output-error'
 }
 
-type Origin = { kind: 'install'; agentName: string; guide: string } | { kind: 'scheduled'; name: string; prompt: string } | { kind: 'webhook'; payload: TriggerPayload } | { kind: 'jobEnd'; end: JobEnd }
+type Origin = { kind: 'install'; agentName: string; guide: string } | { kind: 'scheduled'; name: string; prompt: string } | { kind: 'webhook'; payload: TriggerPayload } | { kind: 'jobEnd'; end: JobEnd } | { kind: 'callEnd'; end: CallEnd } | { kind: 'forkedFrom'; from: ForkedFrom }
 
 // A first message no one typed. The hub lifts the install and the routine into metadata and keeps
 // the bare guide or prompt as text; a message streamed before that still carries its raw marker.
@@ -61,7 +60,11 @@ function originOf(message: UIMessage): Origin | null {
     const payload = parseTriggerPayload(text)
     if (payload) return { kind: 'webhook', payload }
     const end = parseJobEnd(text)
-    return end ? { kind: 'jobEnd', end } : null
+    if (end) return { kind: 'jobEnd', end }
+    const callEnd = parseCallEnd(text)
+    if (callEnd) return { kind: 'callEnd', end: callEnd }
+    const forkedFrom = parseForkedFrom(text)
+    return forkedFrom ? { kind: 'forkedFrom', from: forkedFrom } : null
 }
 
 type MessageViewProps = {
@@ -76,6 +79,8 @@ type MessageViewProps = {
     // Where the conversation's uploads sit, a voice message's recording among them.
     fileOwner: FileOwner | null
     coworkerName: string
+    // The name of each connection, which names the one a route took.
+    connectionNames?: ReadonlyMap<string, string>
     // A call drawn elsewhere for now, like the notification pinned until read.
     hiddenCallId: string | null
     // The conversation's skill proposals, which a `skill_propose` call points at; none for the Foreman.
@@ -95,6 +100,8 @@ type MessageViewProps = {
     publishedCards?: PublishCard[]
     // A long press on what the person wrote or what the coworker answered: edit, copy, delete…
     onActions?: (message: UIMessage) => void
+    // Opens another thread of this coworker: the one a forked thread came from.
+    onOpenThread?: (sessionId: string) => void
 }
 
 type Block = { key: string; node: React.ReactNode }
@@ -120,7 +127,7 @@ function MessageViewBody(props: MessageViewProps) {
     return props.onActions ? <ParagraphSelectable value={false}>{body}</ParagraphSelectable> : body
 }
 
-function MessageViewContent({ message, isLastAssistant, running, settled = false, agentId, fileOwner, coworkerName, hiddenCallId, skillProposals, onStopTask, onRegenerate, rating = null, onRate, stamp: timeStamp, paidSources, publishedCards, onActions }: MessageViewProps) {
+function MessageViewContent({ message, isLastAssistant, running, settled = false, agentId, fileOwner, coworkerName, connectionNames, hiddenCallId, skillProposals, onStopTask, onRegenerate, rating = null, onRate, stamp: timeStamp, paidSources, publishedCards, onActions, onOpenThread }: MessageViewProps) {
     noteRender('MessageView')
     const stamp = timeStamp && onActions ? { ...timeStamp, onLongPress: () => onActions(message) } : timeStamp
     const t = useTranslations('mobileChat.messages')
@@ -131,6 +138,8 @@ function MessageViewContent({ message, isLastAssistant, running, settled = false
         if (origin?.kind === 'scheduled') return <ScheduledRunDivider run={origin} owner={fileOwner} />
         if (origin?.kind === 'webhook') return <WebhookRunDivider payload={origin.payload} owner={fileOwner} />
         if (origin?.kind === 'jobEnd') return <JobEndDivider end={origin.end} owner={fileOwner} />
+        if (origin?.kind === 'callEnd') return <CallEndDivider end={origin.end} owner={fileOwner} />
+        if (origin?.kind === 'forkedFrom') return <ForkedFromDivider from={origin.from} onOpen={onOpenThread} />
         const text = userTextOf(message)
         const reply = parseHitlReply(text)
         if (reply?.kind === 'question') return <QuestionReceipt answers={reply.answers} />
@@ -208,11 +217,17 @@ function MessageViewContent({ message, isLastAssistant, running, settled = false
             const live = orphan.tasks.some(isSubRunLive)
             const node = <SubRunBlock toolName={toolName} state={live ? 'input-available' : 'output-available'} progress={orphan} onStopTask={onStopTask} />
             if (live) addBlock({ key: `d${index}`, node }, index)
-            else addStep({ key: `d${index}`, symbol: toolSymbolOf(toolName), status: 'done', node }, index)
+            else addStep({ key: `d${index}`, symbol: toolIconOf(toolName), status: 'done', node }, index)
+            return
+        }
+        if (part.type === ROUTE_PART) {
+            const choice = routeChoiceSchema.safeParse((part as { data?: unknown }).data)
+            if (choice.success) addBlock({ key: `rt${index}`, node: <RouteDivider choice={choice.data} connectionNames={connectionNames} /> }, index)
             return
         }
         if (part.type === 'data-compaction') {
-            const data = (part as unknown as { data: CompactionData }).data
+            const data = readCompactionData((part as { data?: unknown }).data)
+            if (!data) return
             addStep({ key: `k${index}`, symbol: 'minimize', status: data.status, runningLabel: t('compacting'), node: <CompactionStep data={data} /> }, index)
             return
         }
@@ -236,7 +251,7 @@ function MessageViewContent({ message, isLastAssistant, running, settled = false
             addBlock({ key: `n${index}`, node: <ConnectCardView card={connect} agentId={agentId} /> }, index)
             return
         }
-        const card = cardOf(part)
+        const card = chatCardOf(part)
         if (card) {
             const filesOf = agentId ?? FOREMAN_AGENT_ID
             addBlock({ key: `c${index}`, node: card.kind === 'table' ? <TableCardView card={card.card} agentId={filesOf} /> : <FileCardView card={card.card} agentId={filesOf} /> }, index)
@@ -252,10 +267,10 @@ function MessageViewContent({ message, isLastAssistant, running, settled = false
             const status = subRunStatus(progress, part.state)
             const node = <SubRunBlock toolName={toolName} state={part.state} errorText={part.errorText} progress={progress} onStopTask={onStopTask} />
             if (status === 'running') addBlock({ key: part.toolCallId ?? `s${index}`, node }, index)
-            else addStep({ key: part.toolCallId ?? `s${index}`, symbol: toolSymbolOf(toolName), status, node }, index)
+            else addStep({ key: part.toolCallId ?? `s${index}`, symbol: toolIconOf(toolName), status, node }, index)
             return
         }
-        addStep({ key: part.toolCallId ?? `s${index}`, symbol: toolSymbolOf(toolName), status: toolStatusOf(part.state), runningLabel: toolActivityOf(toolName, part.input, tTools) ?? t('runningTool', { tool: toolLabelOf(toolName, part.input, tTools) }), node: <ToolCallStep toolName={toolName} state={part.state} input={part.input} inputText={part.inputText} output={part.output} errorText={part.errorText} /> }, index)
+        addStep({ key: part.toolCallId ?? `s${index}`, symbol: toolIconOf(toolName), status: toolStatusOf(part.state), runningLabel: toolActivityOf(toolName, part.input, tTools) ?? t('runningTool', { tool: toolLabelOf(toolName, part.input, tTools) }), node: <ToolCallStep toolName={toolName} state={part.state} input={part.input} inputText={part.inputText} output={part.output} errorText={part.errorText} owner={fileOwner} agentId={agentId ?? FOREMAN_AGENT_ID} /> }, index)
     })
     flushSteps()
     // The coworker stands once in the thread, beside the last steps it took.

@@ -1,5 +1,8 @@
 'use client'
 
+import { errorMessage, sleep } from '@rerun/contracts'
+import { reportAdConversion } from '@rerun/contracts/browser'
+
 import { useErrorText } from '@/hooks/useErrorText'
 import { useCheckout } from '@stripe/react-stripe-js/checkout'
 import type { StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js'
@@ -8,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { acceptPlanTermsAction, createPlanCheckoutAction, readCheckoutOutcomeAction, updatePlanCheckoutAction } from '@/ee/actions/billing.actions'
-import type { FullPlanSelection } from '@/ee/services/billing.service'
+import type { CheckoutOutcome, FullPlanSelection } from '@/ee/services/billing'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TRIAL_DAYS, planPriceCents, trialEndDate } from '@/ee/lib/billing/plans'
 
@@ -42,10 +45,6 @@ function defaultFooter({ consent, ...submit }: SubscribeSubmit) {
     return <PayFooter {...submit}>{consent}</PayFooter>
 }
 
-export function errorMessage(error: unknown, fallback: string): string {
-    return error instanceof Error ? error.message : fallback
-}
-
 // --- A new subscription: the plan Checkout, the card form in this column ---
 
 // The server decides whether the session carries the trial, so "$0 due today" is read off the session
@@ -74,6 +73,7 @@ export function SubscribePane({
         let cancelled = false
         createPlanCheckoutAction(sessionSelection).then(result => {
             if (cancelled) return
+            if (result.ok) reportAdConversion(result.adConversion)
             setSession(result.ok ? { clientSecret: result.clientSecret, sessionId: result.sessionId, trial: result.trial } : { error: errorText(result) })
         })
         return () => {
@@ -202,11 +202,12 @@ function SubscribeForm({
             if (result.type === 'error') throw new Error(result.error.message)
 
             const outcome = await awaitOutcome(sessionId)
-            if (outcome === 'trial_refused') {
+            if (outcome.state === 'trial_refused') {
                 toast.error(t('checkout.pay.trialRefused'), { description: t('checkout.pay.trialRefusedDescription') })
                 onTrialRefused()
                 return
             }
+            if (outcome.state === 'entitled' && outcome.trialConversion) reportAdConversion(outcome.trialConversion)
             onDone()
         } catch (err) {
             setError(errorMessage(err, t('checkout.pay.genericError')))
@@ -257,14 +258,14 @@ function SubscribeForm({
 
 // The webhook writes the entitlement, so a confirmed payment is followed by a read until it lands.
 // Past the timeout the payment went through all the same: the board catches up through realtime.
-async function awaitOutcome(sessionId: string): Promise<'entitled' | 'trial_refused' | 'pending'> {
+async function awaitOutcome(sessionId: string): Promise<CheckoutOutcome> {
     const deadline = Date.now() + OUTCOME_TIMEOUT_MS
     while (Date.now() < deadline) {
         const result = await readCheckoutOutcomeAction(sessionId)
-        if (result.ok && result.outcome.state !== 'pending') return result.outcome.state
-        await new Promise(resolve => setTimeout(resolve, OUTCOME_POLL_MS))
+        if (result.ok && result.outcome.state !== 'pending') return result.outcome
+        await sleep(OUTCOME_POLL_MS)
     }
-    return 'pending'
+    return { state: 'pending' }
 }
 
 export function PaneSkeleton({ button = true }: { button?: boolean }) {

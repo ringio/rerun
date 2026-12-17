@@ -8,10 +8,10 @@ import { GettingStartedPopover } from '@/components/foreman/getting-started/Gett
 import { useGettingStarted } from '@/hooks/useGettingStarted'
 import type { GettingStartedStep } from '@/lib/onboarding/getting-started'
 import { useAccountStore } from '@/stores/account.store'
-import { useBillingStore } from '@/stores/billing.store'
 import { useForemanStore } from '@/stores/foreman.store'
+import { useMobileAppStore } from '@/stores/mobile-app.store'
 import { useWorkspaceSettingsStore } from '@/stores/workspace-settings.store'
-import { useSession } from '@/supabase/session/SessionProvider'
+import { useHasChiefOfStaff } from '@/components/foreman/useHasChiefOfStaff'
 
 /**
  * The checklist in the board's bottom-left corner. Steps without a settings panel are handed to the Foreman,
@@ -20,13 +20,13 @@ import { useSession } from '@/supabase/session/SessionProvider'
  */
 export function GettingStartedPill() {
     const t = useTranslations('foreman.gettingStarted.prompts')
-    const { workspace } = useSession()
     const companion = useForemanStore(state => state.funnel === 'companion' && state.surface === 'engine')
-    const enabled = companion && !workspace?.is_sandbox
+    const chiefOfStaff = useHasChiefOfStaff()
+    const enabled = companion && chiefOfStaff
 
     const [open, setOpen] = useState(false)
     const [pulse, setPulse] = useState(0)
-    const { state, dismiss, restore } = useGettingStarted({
+    const { state, dismiss, restore, skip } = useGettingStarted({
         enabled,
         onLiveStep: ({ complete }) => {
             setPulse(value => value + 1)
@@ -50,12 +50,11 @@ export function GettingStartedPill() {
     const handleStep = (step: GettingStartedStep) => {
         setOpen(false)
         track('getting_started_step_clicked', { step: step.id })
-        // The billing dialog takes the card: beside a running trial it offers to pay at its end.
         if (step.id === 'phone') useAccountStore.getState().openAccount('sign-in', 'phone')
-        else if (step.id === 'payment_method') useBillingStore.getState().openBilling(undefined, 'getting_started')
+        else if (step.id === 'mobile_app') useMobileAppStore.getState().setOpen(true)
         else if (step.panel) useWorkspaceSettingsStore.getState().openWorkspacePanel(step.panel)
         else if (step.prompt) useForemanStore.getState().askForeman(t.has(step.id as never) ? t(step.id as never) : step.prompt)
     }
 
-    return <GettingStartedPopover {...state} open={open} onOpenChange={setOpen} onStep={handleStep} onHide={dismiss} pulse={pulse} />
+    return <GettingStartedPopover {...state} open={open} onOpenChange={setOpen} onStep={handleStep} onSkip={skip} onHide={dismiss} pulse={pulse} />
 }

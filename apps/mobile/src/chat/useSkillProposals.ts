@@ -1,9 +1,9 @@
-import { nextPinnedIds, RELEASE_DELAY_MS, settledPinnedIds, type SkillProposal, type SkillProposalDecision } from '@rerun/contracts'
+import { bestEffort, nextPinnedIds, RELEASE_DELAY_MS, settledPinnedIds, type SkillProposal, type SkillProposalDecision } from '@rerun/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, AppState } from 'react-native'
 
 import { decideSkillProposal, fetchSkillProposals } from '@/api/chat'
-import { useAuth } from '@/auth/AuthProvider'
+import { useCaller } from '@/auth/useCaller'
 import { translatorFor } from '@/i18n/translator'
 
 // The writing job is bounded on the engine, so the poll can follow it to the end: quick at first,
@@ -33,8 +33,7 @@ function reload(current: Loaded, sessionId: string, proposals: Map<string, Skill
 // above the composer holds, only what still waits on the person. Null `sessionId` for the Foreman,
 // which proposes none, and for a conversation not created yet.
 export function useSkillProposals(sessionId: string | null, busy: boolean) {
-    const { session, me } = useAuth()
-    const caller = useMemo(() => (session && me ? { accessToken: session.access_token, workspaceId: me.workspace.id } : null), [session, me])
+    const caller = useCaller()
     const [loaded, setLoaded] = useState<Loaded>(EMPTY)
     const [pendingId, setPendingId] = useState<string | null>(null)
     const releaseTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
@@ -51,9 +50,10 @@ export function useSkillProposals(sessionId: string | null, busy: boolean) {
     useEffect(() => {
         if (!sessionId || !caller) return
         let cancelled = false
-        fetchSkillProposals(caller, sessionId)
-            .then(rows => !cancelled && load(rows))
-            .catch(() => {})
+        bestEffort(
+            fetchSkillProposals(caller, sessionId).then(rows => !cancelled && load(rows)),
+            'mobile.skillProposals.load',
+        )
         return () => {
             cancelled = true
         }
@@ -62,7 +62,7 @@ export function useSkillProposals(sessionId: string | null, busy: boolean) {
     // A proposal is raised during a turn, so a new row can only exist once one is over.
     const wasBusy = useRef(busy)
     useEffect(() => {
-        if (wasBusy.current && !busy) refresh().catch(() => {})
+        if (wasBusy.current && !busy) bestEffort(refresh(), 'mobile.skillProposals.refresh')
         wasBusy.current = busy
     }, [busy, refresh])
 
@@ -72,7 +72,7 @@ export function useSkillProposals(sessionId: string | null, busy: boolean) {
         const startedAt = Date.now()
         let timer: ReturnType<typeof setTimeout>
         const tick = () => {
-            refresh().catch(() => {})
+            bestEffort(refresh(), 'mobile.skillProposals.refresh')
             timer = setTimeout(tick, Date.now() - startedAt < POLL_QUICK_WINDOW_MS ? POLL_QUICK_MS : POLL_RELAXED_MS)
         }
         timer = setTimeout(tick, POLL_QUICK_MS)
@@ -82,7 +82,7 @@ export function useSkillProposals(sessionId: string | null, busy: boolean) {
     // An app that slept through the writing catches up the moment it is back in front.
     useEffect(() => {
         if (!writing) return
-        const subscription = AppState.addEventListener('change', state => state === 'active' && refresh().catch(() => {}))
+        const subscription = AppState.addEventListener('change', state => state === 'active' && bestEffort(refresh(), 'mobile.skillProposals.refresh'))
         return () => subscription.remove()
     }, [writing, refresh])
 
@@ -127,7 +127,7 @@ export function useSkillProposals(sessionId: string | null, busy: boolean) {
                 setLoaded(previous => (previous.sessionId === sessionId ? reload(previous, sessionId, new Map(previous.proposals).set(proposal.id, proposal)) : previous))
             } catch (error) {
                 Alert.alert(translatorFor('mobileChat')('skillUpdateFailed'), error instanceof Error ? error.message : translatorFor('mobileCommon')('errors.tryAgainShortly'))
-                refresh().catch(() => {})
+                bestEffort(refresh(), 'mobile.skillProposals.refresh')
             } finally {
                 setPendingId(null)
             }

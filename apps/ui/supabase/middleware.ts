@@ -1,35 +1,42 @@
 import type { Database } from '@/app/api/database.types'
 import { provisionUser } from '@/app/api/_services/user-provisioning.service'
 import type { HostSite } from '@/lib/brand/site'
-import { PENDING_INVITE_COOKIE } from '@/lib/auth/pending-invite'
 import { REFERRAL_COOKIE, REFERRAL_PATH } from '@/ee/lib/billing/referral'
+import { agencyOfferOf } from '@/ee/lib/organizations/agency-offer'
+import { START_PATH } from '@/ee/lib/organizations/console-routes'
+import { forgetRefusedAdClick, reportSignupConversion, requestAdContext } from '@/lib/ads/server-conversions'
+import { realEmail } from '@/lib/auth/placeholder-email'
 import { joinOrganization, reachesBeyondOrganization } from '@rerun/cloud/organizations.server'
 import { internalPath } from '@/lib/auth/internal-path'
 import { callerUserAgent } from '@/lib/auth/two-step/devices'
 import { asksSecondStep, awaitsSecondStep, hasTwoStep, sessionLevel, tokenHasTwoStep, TWO_STEP_PATH } from '@/lib/auth/two-step/gate'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
-import { requestHost, requestProtocol } from '@/lib/request-host'
+import { requestHost, requestOrigin, requestProtocol } from '@/lib/request-host'
 import { MOVED_PARAM } from '@/lib/brand/host-paths'
-import { MCP_AUTHORIZE_PATH } from '@/lib/mcp/connect'
+import { MCP_AUTHORIZE_PATH, MCP_ORGANIZATION_AUTHORIZE_PATH } from '@/lib/mcp/connect'
+import { MOBILE_APP_PATH } from '@/lib/mobile-app'
+import { LAST_WORKSPACE_COOKIE } from '@/lib/workspace/host-workspace'
 import { routes } from '@/lib/routes'
-import { DESKTOP_AUTH_PATH, SESSION_HINT_COOKIE, SESSION_HINT_MAX_AGE, SESSION_HINT_VALUE, parseSessionHintCookie } from '@rerun/contracts'
+import { adEventId, DESKTOP_AUTH_PATH, SESSION_HINT_COOKIE, SESSION_HINT_MAX_AGE, SESSION_HINT_VALUE, parseSessionHintCookie, sharedCookieDomain } from '@rerun/contracts'
 import { createServerClient } from '@supabase/ssr'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { LOCALE_COOKIE, resolveLocale } from '@rerun/i18n'
-import { NextResponse, type NextRequest } from 'next/server'
+import { ATTRIBUTION_COOKIE, LAST_ATTRIBUTION_COOKIE, attributionTouches, parseAttribution } from '@rerun/analytics'
+import { after, NextResponse, type NextRequest } from 'next/server'
 
 // Every page of the app needs an account. These are the ones a visitor without a session may open:
 // the sign-in itself, and the doors that bring someone to it with something to join (a workspace or a
-// team invitation, a creator invite, an AppSumo code, a friend's referral link) or to leave (an
-// unsubscribe link). Everything outside the matcher of proxy.ts (published pages, the OG renders, the public and
+// team invitation, an AppSumo code, a friend's referral link, the billing link of an email) or to
+// leave (an unsubscribe link), and /app, which a phone opens from an organization's QR code to reach its store.
+// Everything outside the matcher of proxy.ts (published pages, the OG renders, the public and
 // mobile APIs) never gets here.
 // The start and the callbacks of an app's sign-in check for themselves who they are for: the browser an
 // organization's address sends here has no session on this one.
 const SELF_CHECKED_PATHS = ['/api/oauth/host', '/api/oauth/claim', '/api/oauth/managed', '/api/mcp/oauth', '/api/mcp/account/oauth']
 // Pages under the sign-in that a signed-in browser opens on purpose, to hand an app a sign-in: the
-// desktop app's, and the consent an MCP client (Claude, ChatGPT) asks for.
-const HANDOFF_PATHS = [DESKTOP_AUTH_PATH, MCP_AUTHORIZE_PATH]
-const PUBLIC_PATHS = [...SELF_CHECKED_PATHS, routes.auth, '/invite', '/organization/invite', '/redeem', '/creator/join', '/unsubscribe', REFERRAL_PATH]
+// desktop app's, and the consents an MCP client (Claude, ChatGPT) asks for, on a workspace or an organization.
+const HANDOFF_PATHS = [DESKTOP_AUTH_PATH, MCP_AUTHORIZE_PATH, MCP_ORGANIZATION_AUTHORIZE_PATH]
+const PUBLIC_PATHS = [...SELF_CHECKED_PATHS, routes.auth, '/invite', '/organization/invite', '/redeem', '/offer', '/go', '/get-app', '/unsubscribe', MOBILE_APP_PATH, REFERRAL_PATH]
 
 export function isPublicPath(pathname: string): boolean {
     return PUBLIC_PATHS.some(path => pathname === path || pathname.startsWith(`${path}/`))
@@ -100,7 +107,7 @@ function redirectKeepingSession(request: NextRequest, target: string, sessionRes
 
 function cookieDomain(request: NextRequest): string | undefined {
     const host = (requestHost(request.headers) ?? request.nextUrl.hostname).split(':')[0]
-    return host.endsWith('rerun.build') ? '.rerun.build' : undefined
+    return sharedCookieDomain(host)
 }
 
 // The reverse proxy (Traefik, under Dokploy) terminates the TLS and forwards the request in clear: without the forwarded header the
@@ -126,6 +133,13 @@ function applySessionHint(request: NextRequest, response: NextResponse, signedIn
     })
 }
 
+// Signed out however it happened (expired, revoked elsewhere, a page without the session), the next
+// sign-in at an organization's address starts from where it sends the person. Host-only, like the cookie.
+function forgetLastWorkspace(request: NextRequest, response: NextResponse, signedIn: boolean): void {
+    if (signedIn || !isPageLoad(request) || !request.cookies.has(LAST_WORKSPACE_COOKIE)) return
+    response.cookies.set(LAST_WORKSPACE_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax', secure: isSecure(request) })
+}
+
 // Who the request comes from, as far as the middleware needs to know.
 type Identity = { id: string }
 
@@ -146,17 +160,6 @@ function isPageLoad(request: NextRequest): boolean {
 // A page, loaded by the browser or fetched by the router, as opposed to a call, an action or a form.
 function isPage(request: NextRequest): boolean {
     return request.method === 'GET' && !request.nextUrl.pathname.startsWith('/api/')
-}
-
-const INVITE_PATHS = ['/invite/', '/organization/invite/', '/creator/join', '/redeem']
-
-// Whoever signs up through a workspace invite or a creator invite joins something that already
-// exists, and is not asked for a phone number, nor is whoever comes to redeem a code they paid
-// AppSumo for. These pages set the cookie on their way to /auth, but the Google callback and the
-// email button clear it as they redirect back, so the first request that carries the new account
-// is recognised by where it lands as well.
-export function arrivesByInvite(request: NextRequest): boolean {
-    return request.cookies.has(PENDING_INVITE_COOKIE) || INVITE_PATHS.some(path => request.nextUrl.pathname.startsWith(path))
 }
 
 const PROVISIONED_COOKIE = 'rerun-provisioned'
@@ -186,11 +189,25 @@ async function worksElsewhere(userId: string, organizationId: string): Promise<b
 async function provision(request: NextRequest, supabase: SupabaseClient<Database>, user: User, site: HostSite): Promise<Provisioned> {
     const locale = resolveLocale({ cookie: request.cookies.get(LOCALE_COOKIE)?.value, acceptLanguage: request.headers.get('accept-language') })
     if (site.kind === 'organization') return joinOrganization(user, site.organizationId, { locale })
-    return provisionUser(supabase, user, {
-        phoneStep: !arrivesByInvite(request),
+    const provisioned = await provisionUser(supabase, user, {
         locale,
         referralCode: request.cookies.get(REFERRAL_COOKIE)?.value,
+        attribution: attributionTouches(parseAttribution(request.cookies.get(ATTRIBUTION_COOKIE)?.value), parseAttribution(request.cookies.get(LAST_ATTRIBUTION_COOKIE)?.value)),
     })
+    if (provisioned?.created) reportSignup(request, user)
+    return provisioned
+}
+
+// The one request an account is born on: the ads are told after the response, under the id its
+// browser uses. An agency signs in on its way to the white label's form, which it names.
+function reportSignup(request: NextRequest, user: User): void {
+    const context = requestAdContext(request.headers, request.cookies)
+    if (!context) return
+    const agency = request.nextUrl.pathname === START_PATH || agencyOfferOf(request.nextUrl.searchParams.get('next')) !== null
+    const conversion = { event: 'CompleteRegistration', eventId: adEventId.registration(user.id), contentName: agency ? 'white_label' : 'self_serve' } as const
+    // The address the visitor typed: `nextUrl` carries the one Next listens on, behind the proxy.
+    const sourceUrl = `${requestOrigin(request.headers)}${request.nextUrl.pathname}${request.nextUrl.search}`
+    after(() => reportSignupConversion({ id: user.id, email: realEmail(user.email) }, context, conversion, sourceUrl))
 }
 
 export async function updateSession(request: NextRequest, site: HostSite = { kind: 'rerun' }) {
@@ -274,10 +291,13 @@ export async function updateSession(request: NextRequest, site: HostSite = { kin
         }
     }
 
+    if (user && isPageLoad(request)) forgetRefusedAdClick(request.cookies, user.id)
+
     // After every auth call, never before: `setAll` rebuilds `supabaseResponse` from scratch on a
     // token refresh, and a cookie written earlier would go down with the old object. Both early
     // returns below carry them over through `redirectKeepingSession`.
     applySessionHint(request, supabaseResponse, !!identity)
+    forgetLastWorkspace(request, supabaseResponse, !!identity)
     if (identity && provisioned) applyProvisionedCookie(request, supabaseResponse, identity, provisioned.signedUp)
     // Read once, at the birth of the account: an account that already existed never becomes a friend.
     if (identity && provisioned && request.cookies.has(REFERRAL_COOKIE)) supabaseResponse.cookies.delete(REFERRAL_COOKIE)

@@ -54,7 +54,9 @@ export function runEffort(agent: Pick<LoadedAgent, 'config'>, override: ModelOve
 // The effort in each API's own words. The CLIs and OpenRouter take theirs elsewhere (see
 // `resolveModel`). `forceReasoning`: the OpenAI SDK only sends an effort to the models it knows to
 // reason, a list the GPT-6 ids are not on yet. Google's object is whole because the merge is one
-// level deep and would otherwise drop `includeThoughts`.
+// level deep and would otherwise drop `includeThoughts`. A custom endpoint goes without
+// `forceReasoning` over chat, which would send the system prompt as a `developer` message most such
+// servers do not know: its Responses wire adds it (see custom-endpoint-wire.ts).
 export function effortProviderOptions(provider: Provider, effort: ReasoningEffort | null): ProviderOptions | undefined {
     if (!effort) return undefined
     switch (provider) {
@@ -63,6 +65,8 @@ export function effortProviderOptions(provider: Provider, effort: ReasoningEffor
         case 'openai':
         case 'grok':
             return { openai: { reasoningEffort: effort, forceReasoning: true } }
+        case 'custom':
+            return { openai: { reasoningEffort: effort } }
         case 'google':
             return { google: { thinkingConfig: { includeThoughts: true, thinkingLevel: effort } } }
         case 'codex':
@@ -70,4 +74,10 @@ export function effortProviderOptions(provider: Provider, effort: ReasoningEffor
         default:
             return undefined
     }
+}
+
+// What every request of a run asks its provider beside the prompt: the cache key, the reasoning and the
+// effort. A summary read from the cache asks the same, or the provider would not read it.
+export function requestProviderOptions(provider: Provider, model: string, effort: ReasoningEffort | null | undefined, cachingOptions: ProviderOptions | undefined): ProviderOptions | undefined {
+    return mergeProviderOptions(mergeProviderOptions(cachingOptions, reasoningProviderOptions(provider, model)), effortProviderOptions(provider, effort ?? null))
 }

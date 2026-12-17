@@ -78,6 +78,7 @@
         "moreScopes": "Un coworker are nevoie de {count, plural, one {o permisiune} few {# permisiuni} other {# de permisiuni}} pe care {name} nu le-a acordat. Conectați-vă din nou pentru a le permite.",
         "notSetUp": "{name} nu este încă configurat.",
         "reconnect": "Reconectați",
+        "changeCredentials": "Schimbați datele de autentificare",
         "everyone": "Toți coworkerii",
         "everyoneHint": "Și coworkerii adăugați ulterior îl primesc.",
         "coworkers": "Coworkeri",
@@ -88,7 +89,9 @@
         "accountName": "Numele contului",
         "namePlaceholder": "Denumiți acest cont",
         "renameSecret": "Redenumește secretul",
-        "secretName": "Numele secretului"
+        "secretName": "Numele secretului",
+        "boxHolders": "{count, plural, =0 {Niciun coworker din acest Box nu îl are} other {{count} din {total} îl au}}",
+        "wholeBox": "Toți coworkerii din {box}"
     },
     "delete": {
         "button": "Ștergeți",
@@ -135,7 +138,48 @@
         "add": "Adăugați serverul",
         "addServers": "{count, plural, one {Adăugați # server} few {Adăugați # servere} other {Adăugați # de servere}}",
         "incomplete": "Dați fiecărui server un nume și o adresă sau o comandă",
-        "partlyAdded": "{count, plural, one {# server adăugat, următorul a eșuat: {reason}} few {# servere adăugate, următorul a eșuat: {reason}} other {# de servere adăugate, următorul a eșuat: {reason}}}"
+        "partlyAdded": "{count, plural, one {# server adăugat, următorul a eșuat: {reason}} few {# servere adăugate, următorul a eșuat: {reason}} other {# de servere adăugate, următorul a eșuat: {reason}}}",
+        "addHeader": "Adăugați un antet",
+        "auth": {
+            "key": "Cheie API",
+            "keyPlaceholder": "Lipiți cheia",
+            "keyHint": "Trimisă la fiecare apel. Fără conectare din browser.",
+            "emptyKeyHint": "Lăsați gol pentru a vă conecta din browser dacă serverul o cere.",
+            "places": {
+                "bearer": "Authorization: Bearer",
+                "query": "În adresă",
+                "bearerShort": "Bearer",
+                "queryShort": "În URL"
+            },
+            "param": "Numele parametrului",
+            "tabs": {
+                "label": "Mod de conectare",
+                "key": "Cheie API",
+                "client": "Aplicație OAuth",
+                "headers": "Anteturi"
+            },
+            "client": {
+                "redirect": "URI de redirecționare",
+                "redirectHint": "Adaug-o în aplicația OAuth pe care o creezi la furnizor.",
+                "copy": "Copiază URI-ul de redirecționare",
+                "id": "Client ID",
+                "secret": "Client secret",
+                "methods": {
+                    "post": "Trimis în corpul cererii",
+                    "basic": "Antet HTTP Basic",
+                    "postShort": "Corp",
+                    "basicShort": "Basic"
+                }
+            }
+        }
+    },
+    "editMcp": {
+        "title": "Server",
+        "edit": "Editați",
+        "save": "Salvați",
+        "cancel": "Anulați",
+        "unchanged": "Neschimbată",
+        "incomplete": "Dați serverului un nume și o adresă sau o comandă"
     },
     "paid": {
         "managedInApp": "Locul și facturarea sa se gestionează în fereastra {provider} din meniul Aplicații.",
@@ -143,5 +187,22 @@
         "connecting": "Se conectează",
         "disconnectDescription": "Coworkerii săi pierd imediat instrumentele {provider}. Locul rămâne în planul dumneavoastră, pregătit pentru alt cont.",
         "disconnected": "{name} a fost deconectat"
+    },
+    "list": {
+        "accounts": "{count, plural, one {# cont} few {# conturi} other {# de conturi}}",
+        "others": "Servere și chei",
+        "unnamed": "Cont fără nume",
+        "attention": "Are nevoie de ajutor"
+    },
+    "naming": {
+        "title": "Dați un nume acestui cont",
+        "label": "Numele contului",
+        "hint": "Dumneavoastră și coworkerii dumneavoastră vedeți acest nume oriunde apare {app}, așa că alegeți unul care îl deosebește.",
+        "work": "Serviciu",
+        "personal": "Personal",
+        "others": "Celelalte conturi {app} ale dumneavoastră",
+        "required": "Dați un nume acestui cont.",
+        "taken": "Un alt cont {app} are deja acest nume.",
+        "save": "Salvați"
     }
 }

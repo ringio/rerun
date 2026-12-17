@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REMOTE_MAX_TEXT_FRAME_BYTES, findScreenWindow, normalizeScreenCombo, screenKeysLeavingTheWindow, screenWindowLabel, negotiateRemoteProtocol, toolActivityOf, toolLabelOf, parseRemoteFrame, remoteHandleFromName, remoteHelloSchema, REMOTE_HANDLE_PATTERN } from '@rerun/contracts'
+import { activeScreenGrants, computerCardFacts, screenGrantUntil, REMOTE_MAX_TEXT_FRAME_BYTES, REMOTE_PROTOCOL_MAX, remoteCapabilitiesFor, findScreenWindow, normalizeScreenCombo, screenKeysLeavingTheWindow, screenWindowLabel, negotiateRemoteProtocol, toolActivityOf, toolLabelOf, parseRemoteFrame, remoteHandleFromName, remoteHelloSchema, REMOTE_HANDLE_PATTERN } from '@rerun/contracts'
 
 describe('the remote computer protocol', () => {
     it('agrees on the highest version both ends speak, and on none when their ranges do not meet', () => {
@@ -7,7 +7,13 @@ describe('the remote computer protocol', () => {
         expect(negotiateRemoteProtocol({ min: 1, max: 4 }, { min: 2, max: 3 })).toBe(3)
         expect(negotiateRemoteProtocol({ min: 1, max: 2 }, { min: 3, max: 5 })).toBeNull()
         expect(negotiateRemoteProtocol({ min: 6, max: 9 }, { min: 3, max: 5 })).toBeNull()
-        expect(negotiateRemoteProtocol({ min: 1, max: 9 })).toBe(1)
+        expect(negotiateRemoteProtocol({ min: 1, max: 9 })).toBe(REMOTE_PROTOCOL_MAX)
+        expect(negotiateRemoteProtocol({ min: 1, max: 1 })).toBe(1)
+    })
+
+    it('names in a hello only the capabilities every engine reads, and the later ones to an engine that speaks their version', () => {
+        expect(remoteCapabilitiesFor(['shell', 'mcp', 'screen'], 1)).toEqual(['shell', 'screen'])
+        expect(remoteCapabilitiesFor(['shell', 'mcp', 'screen'], 2)).toEqual(['shell', 'mcp', 'screen'])
     })
 
     it('reads a frame only when it is JSON, of the shape asked, and not too big', () => {
@@ -60,6 +66,25 @@ describe('one window of the screen', () => {
         expect(findScreenWindow(windows, 'Figma', 'thumbnails')?.id).toBe('3')
         expect(findScreenWindow(windows, 'Chrome', 'Gmail')).toBeNull()
         expect(findScreenWindow(windows, 'Safari')).toBeNull()
+    })
+
+    // RER-1098: how long a window kept for longer holds, read on the device of the person who answers.
+    it('ends a kept window an hour on, at 23:59 of the same day, or never', () => {
+        const afternoon = new Date(2026, 11, 15, 17, 30)
+        expect(screenGrantUntil('hour', afternoon)).toBe(new Date(2026, 11, 15, 18, 30).toISOString())
+        expect(screenGrantUntil('tonight', afternoon)).toBe(new Date(2026, 11, 15, 23, 59).toISOString())
+        expect(screenGrantUntil('tonight', new Date(2026, 11, 15, 23, 59, 30))).toBe(new Date(2026, 11, 16, 23, 59).toISOString())
+        expect(screenGrantUntil('always', afternoon)).toBeNull()
+        const kept = [{ until: null }, { until: new Date(2026, 11, 15, 18).toISOString() }, { until: new Date(2026, 11, 15, 17).toISOString() }]
+        expect(activeScreenGrants(kept, afternoon)).toEqual(kept.slice(0, 2))
+    })
+
+    it('reads who a screen card keeps a window for only from an engine that says so, live or reloaded from the history', () => {
+        const window = { id: 'w1', app: 'Conductor', title: 'release' }
+        expect(computerCardFacts({ card: { computerId: 'c1', window, lasting: { agentId: 'a1', agentName: 'Julia', routines: false } } }).lasting).toEqual({ agentId: 'a1', agentName: 'Julia', routines: false })
+        expect(computerCardFacts({ type: 'json', value: { card: { computerId: 'c1', window, lasting: { agentId: 'a1', agentName: 'Julia', routines: true } } } })).toMatchObject({ computerId: 'c1', window, lasting: { agentId: 'a1', routines: true } })
+        expect(computerCardFacts({ card: { computerId: 'c1', window } }).lasting).toBeNull()
+        expect(computerCardFacts({ card: { computerId: 'c1', always: null, lasting: { agentId: 'a1' } } }).lasting).toBeNull()
     })
 
     it('refuses the keys that leave the window, however they are written', () => {

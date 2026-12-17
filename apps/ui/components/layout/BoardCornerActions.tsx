@@ -2,13 +2,16 @@
 
 import { useEffect, useRef } from 'react'
 
+import { DiscordInviteCornerCard } from '@/components/community/DiscordCornerCard'
 import { WhatsNewCornerCard } from '@/components/changelog/WhatsNewCorner'
+import { RewindCornerCard } from '@/components/rewind/RewindEntry'
+import { MobileAppCornerCard } from '@/components/mobile-app/MobileAppNudge'
 import { GettingStartedPill } from '@/components/foreman/getting-started/GettingStartedPill'
 import { WorkspaceInbox } from '@/components/notifications/WorkspaceInbox'
 
-// Le bas n'est pas toujours le bas : la bannière cookies est `fixed bottom-0 z-60` en mobile, donc
-// les boutons s'assoient sur l'inset qu'elle publie, comme la barre avec laquelle ils s'alignent.
-// La rangée publie sa largeur : l'orbe Foreman, parquée dans ce coin, s'assoit juste à sa droite.
+// The bottom is not always the bottom: the cookie banner is `fixed bottom-0 z-60` on mobile, so the
+// buttons sit on the inset it publishes, like the bar they align with. The row publishes its width:
+// the Foreman orb, parked in this corner, sits just to its right.
 export function BoardCornerActions() {
     const rowRef = useRef<HTMLDivElement>(null)
     useEffect(() => {
@@ -29,8 +32,11 @@ export function BoardCornerActions() {
         <div ref={rowRef} className="group/corner absolute bottom-[calc(1rem+var(--chrome-bottom-inset))] start-4 z-40 flex items-center gap-2 has-[[data-inbox-card]]:z-[41]">
             {/* Perched where the inbox announces an arrival: it gives way while the inbox speaks. No room
                 for it on a phone, where the menu keeps the updates. */}
-            <div className="absolute bottom-full start-0 pb-2 empty:hidden max-sm:hidden group-has-[[data-inbox-card]]/corner:hidden group-has-[[data-inbox-announcement]]/corner:hidden">
+            <div className="absolute bottom-full start-0 flex flex-col gap-2 pb-2 empty:hidden max-sm:hidden group-has-[[data-inbox-card]]/corner:hidden group-has-[[data-inbox-announcement]]/corner:hidden">
+                <RewindCornerCard />
                 <WhatsNewCornerCard />
+                <MobileAppCornerCard />
+                <DiscordInviteCornerCard />
             </div>
             <WorkspaceInbox />
             <GettingStartedPill />

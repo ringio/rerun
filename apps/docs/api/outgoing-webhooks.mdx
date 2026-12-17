@@ -9,7 +9,7 @@ It is the other direction of a [webhook trigger](/api/webhooks), which starts a 
 
 ## Create a webhook
 
-Open the workspace menu, then **Webhooks**, and press **New webhook**:
+Open the workspace pill, then **Settings**, then **API & MCP** > **Webhooks**, and press **New webhook**:
 
 - **Name**: how you tell it apart in the list.
 - **URL**: where Rerun sends the events. It must answer `2xx`.
@@ -51,6 +51,7 @@ Each event is one `POST` with a JSON body:
 - One object named after the family carries the details: `run`, `conversation`, `message`, `mention`, `request` (what a coworker asks for), `answer` (what someone answered), `connection`, `credit`, `skill_proposal`, `brain_proposal`, `published`, `schedule`, `trigger`, `change` (with `coworker.*`), `member` or `machine`.
 - `url` opens the conversation or the coworker in the app, when there is one.
 - A run answer or error longer than 16,000 characters is cut, the link gives the rest.
+- `run.started` says who started the run in `run.starter`, a `kind` and an `id`, as [`list_runs` and `get_run`](/api/tools/runs#list_runs) do: `{ "kind": "coworker", "id": "6f1c…" }` when another coworker called this one, `{ "kind": "schedule", "id": "daily-report" }` for a routine, `{ "kind": "person", "id": "…" }` for a member. A coworker deleted since has an `id` of `null`.
 
 The request carries these headers:
 
@@ -200,7 +201,7 @@ A self-hosted install can allow them with `RERUN_WEBHOOKS_PRIVATE_URLS=on`, to p
 
 | Event | Occurs when |
 | --- | --- |
-| `schedule.fired` | A schedule comes due and wakes its coworker. |
+| `schedule.fired` | A schedule comes due and wakes its coworker. `schedule.conversation_id` is the thread of the run: a fresh one, or the chat a [follow-up](/agents/automations#follow-ups-in-the-chat) runs in. |
 | `trigger.received` | An incoming webhook reaches a trigger. |
 
 ### Coworkers
@@ -209,7 +210,7 @@ A self-hosted install can allow them with `RERUN_WEBHOOKS_PRIVATE_URLS=on`, to p
 | --- | --- |
 | `coworker.created` | A coworker joins the workspace, built or installed from a template. |
 | `coworker.updated` | Its name, model, soul or Box changes. |
-| `coworker.paused` | A coworker is turned off. |
+| `coworker.paused` | A coworker is turned off: `change.reason` is `manual` when someone switched it off, `plan_limit` when the plan had no slot left for it, `template_revoked` when the template subscription it came from ended. |
 | `coworker.resumed` | A coworker is turned back on. |
 | `coworker.deleted` | A coworker is removed. |
 
@@ -226,6 +227,7 @@ A self-hosted install can allow them with `RERUN_WEBHOOKS_PRIVATE_URLS=on`, to p
 
 - `run.started`, `run.skipped` and `brain_proposal.created` come from the machine of the workspace: they start once it runs a version of Rerun that sends them.
 - `run.skipped` is sent once per occurrence of a schedule that cannot start for lack of credit or over the subscription limit. A coworker that is switched off sends `coworker.paused` instead.
+- A run that hits the usage limit of its AI subscription with no backup free ends with `run.failed` (`error_code` `provider_usage_limit`) and carries `run.resumes_at`, the time the plan resets. The coworker then carries on by itself in a new run of the same conversation, which sends `run.started`.
 - `machine.alert` and `machine.recovered` watch the disk of the machine, at 80 % and 95 %. They are sent where Rerun measures the disk, on Rerun Cloud.
 - `credit.*` concern the Rerun credit, on Rerun Cloud.
 - The Chief of Staff sends no events: webhooks follow the coworkers.

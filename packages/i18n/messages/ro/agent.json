@@ -20,27 +20,34 @@
         "customizeMe": "Personalizați-mă!",
         "customizeName": "Personalizați {name}",
         "lookTitle": "Aspectul coworkerului {name}",
-        "lookDescription": "Culoarea, materialul și fața"
+        "lookDescription": "Culoarea, materialul și fața",
+        "presets": {
+            "readOnly": "Doar citire",
+            "chatOnly": "Doar chat"
+        }
     },
     "agentChatsList": {
         "title": "Conversații",
         "newThread": "Conversație nouă",
         "close": "Închideți",
-        "filters": {
-            "all": "Toate",
+        "places": {
+            "needsYou": "Vă așteaptă",
             "chats": "Discuții",
-            "automations": "Automatizări",
-            "needs": "Vă așteaptă"
+            "fromCoworkers": "De la coworkeri",
+            "automations": "Automatizări"
         },
+        "search": "Căutați în conversații",
+        "noMatch": "Nicio conversație nu se potrivește.",
         "markAllRead": {
             "title": "Marcați totul ca citit?",
             "description": "{count, plural, one {# conversație va dispărea} few {# conversații vor dispărea} other {# de conversații vor dispărea}} din această listă. Cererile care încă așteaptă un răspuns sunt și ele eliminate, fără să primească răspuns.",
             "confirm": "Marcați toate ca citite"
         },
         "emptyNeeds": "Nimic nu vă așteaptă.",
+        "emptyChats": "Nicio discuție încă.",
         "emptyThreads": "Nicio conversație încă.",
-        "emptyAutomations": "Nicio rulare automată încă.",
         "running": "În desfășurare",
+        "notOpened": "Încă nedeschis",
         "startedBy": "Începută de {name}",
         "moreFor": "Mai multe pentru {title}",
         "loadOlderFailed": "Conversațiile mai vechi nu au putut fi încărcate. Încercați din nou",
@@ -95,13 +102,13 @@
             "monitoring": "Monitorizare",
             "logs": "Jurnale",
             "settings": "General",
-            "tools": "Capabilități",
-            "setup": "Instalare"
+            "tools": "Capabilități"
         }
     },
     "openChatsTabs": {
         "closeTab": "Închideți {title}",
         "closeTabMenu": "Închideți fila",
+        "closeOtherTabs": "Închideți celelalte file",
         "newThread": "Conversație nouă",
         "general": "General"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "Niciun server MCP încă",
         "emptyDescription": "Serverele MCP oferă coworkerului instrumente suplimentare, pe lângă aplicațiile integrate. Adăugați unul pentru a extinde ce poate face.",
         "appBadge": "Aplicație",
-        "count": "{count, plural, one {# server MCP} few {# servere MCP} other {# de servere MCP}}"
+        "count": "{count, plural, one {# server MCP} few {# servere MCP} other {# de servere MCP}}",
+        "summaryOnComputer": "{command} · pe {computer}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "Detectarea a eșuat",
@@ -222,7 +230,8 @@
         "transportGuessed": "Dedus din adresă",
         "incomplete": "Dați fiecărui server un nume și o comandă sau o adresă",
         "duplicateName": "Două servere se numesc „{name}”",
-        "addServers": "{count, plural, one {Adăugați # server} few {Adăugați # servere} other {Adăugați # de servere}}"
+        "addServers": "{count, plural, one {Adăugați # server} few {Adăugați # servere} other {Adăugați # de servere}}",
+        "runsOnHelper": "Pornește pe acel computer cât timp aplicația {brand} rulează acolo, dacă setările lui permit programul."
     },
     "mcpVariableToken": {
         "editVariable": "Editați variabila {name}",
@@ -239,6 +248,23 @@
         "removeConfirm": "Eliminați {name}?",
         "removeDescription": "Valoarea este ștearsă de pe motor. Orice server care folosește această variabilă nu mai funcționează până când o setați din nou.",
         "removeAction": "Eliminați"
+    },
+    "agentVariables": {
+        "title": "Variabile",
+        "hint": "Cheile pe care acest coworker le păstrează pe mașina sa. Valorile nu sunt afișate niciodată.",
+        "usedBy": "Folosită de {names}",
+        "unused": "Nu e folosită de nicio aplicație",
+        "ownedByApp": "Setată de {app}. Modificați-o din fila Apps.",
+        "empty": "Nimic salvat încă. O cheie pe care coworkerul o cere în chat apare aici.",
+        "replaceLabel": "Înlocuiește {name}",
+        "placeholder": "Lipiți noua valoare",
+        "replaceHelper": "Suprascrie valoarea de pe mașină. Nu este afișată niciodată.",
+        "save": "Salvează",
+        "cancel": "Anulează",
+        "removeLabel": "Șterge {name}",
+        "removeConfirm": "Ștergeți {name}?",
+        "removeDescription": "Valoarea este ștearsă de pe mașină. Ce o folosește nu mai funcționează până când este setată din nou.",
+        "removeAction": "Șterge"
     },
     "agentPanelTools": {
         "unreachable": "Motorul acestui coworker nu a putut fi contactat.",
@@ -268,6 +294,11 @@
                 "blurb": "Lucrează cu fișierele din spațiul său de lucru",
                 "help": "Permite coworkerului să deschidă, să creeze și să editeze fișiere în propriul spațiu de lucru."
             },
+            "shared": {
+                "label": "Fișiere partajate",
+                "blurb": "Lucrează cu fișierele partajate de toți coworkerii",
+                "help": "Permite coworkerului să deschidă, să creeze și să editeze fișierele din dosarul partajat de toți coworkerii spațiului de lucru."
+            },
             "shell": {
                 "label": "Executare comenzi",
                 "blurb": "Execută comenzi pe mașina sa",
@@ -277,6 +308,11 @@
                 "label": "Navigare pe web",
                 "blurb": "Caută și citește pagini web",
                 "help": "Permite coworkerului să caute pe internet și să citească pagini web pentru a găsi informații."
+            },
+            "browser": {
+                "label": "Folosire browser",
+                "blurb": "Deschide site-uri într-un browser real",
+                "help": "Permite coworkerului să deschidă pagini într-un browser Chromium real, inclusiv site-uri care cer JavaScript sau autentificare, să facă capturi de ecran și să vă predea browserul pentru o conectare sau un captcha."
             },
             "memory": {
                 "label": "Memorare",
@@ -328,6 +364,11 @@
                 "blurb": "Le citește rutinele și rulările",
                 "help": "Permite coworkerului să verifice ceilalți coworkeri din spațiul de lucru: starea lor, sarcinile programate, declanșatoarele și rulările recente, cu instrumentele apelate de fiecare rulare, atunci când trebuie să înțeleagă un eșec. Nu poate modifica nimic. O rulare poate conține date din aplicațiile conectate ale celuilalt coworker."
             },
+            "createAgent": {
+                "label": "Crearea altor coworkeri",
+                "blurb": "Adaugă coworkeri într-un Box",
+                "help": "Permite coworkerului să creeze coworkeri noi în orice Box al workspace-ului, cu un nume, un rol și instrucțiuni. Aceștia primesc capabilitățile acestui coworker, cu excepția acesteia. Dacă nu ați cerut-o dumneavoastră, vă cere mai întâi aprobarea. Dezactivat implicit."
+            },
             "aiProviders": {
                 "label": "Vizualizarea furnizorilor AI",
                 "blurb": "Modelul folosit, creditul și cotele",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "Cheltuieli fără confirmare",
             "description": "Omite aprobarea costului, astfel încât rulările programate și sarcinile delegate pot folosi date plătite cât timp sunteți plecat."
+        },
+        "keepConsentBanners": {
+            "label": "Păstrează bannerele de cookie-uri",
+            "description": "Lasă bannerele de consimțământ pe pagină fără să accepte nimic, ca să vezi un site așa cum îl vede un vizitator nou."
+        },
+        "freshSession": {
+            "label": "Începe fiecare vizită fără cookie-uri",
+            "description": "Deschide fiecare pagină fără cookie-urile și autentificările păstrate de browser, care rămân neschimbate."
+        },
+        "allowedSites": {
+            "title": "Site-uri permise",
+            "subdomains": "Subdomeniile sunt incluse. Apăsați Enter pentru a adăuga.",
+            "inputLabel": "Site de permis",
+            "placeholderEnter": "Adăugați un site, de ex. yorby.ai",
+            "remove": "Eliminați {site}",
+            "modeAny": "Orice site",
+            "modeOnly": "Doar aceste site-uri",
+            "invalid": "Introduceți un site precum yorby.ai."
+        },
+        "presets": {
+            "label": "Presetare",
+            "full": {
+                "label": "Acces complet",
+                "description": "Totul activat: citește, scrie, execută și acționează pentru dumneavoastră."
+            },
+            "readOnly": {
+                "label": "Doar citire",
+                "description": "Citește fișiere, web și aplicațiile sale. Nu scrie, nu trimite și nu execută nimic.",
+                "needsUpdate": "Mașina spațiului dumneavoastră de lucru poate oferi asta după următoarea actualizare.",
+                "notForKind": "Chief of Staff își păstrează instrumentele: el administrează workspace-ul pentru tine."
+            },
+            "chatOnly": {
+                "label": "Doar chat",
+                "description": "Răspunde în conversație cu memoria și skill-urile sale. Fără fișiere, web sau comenzi."
+            },
+            "custom": {
+                "label": "Personalizat",
+                "description": "Funcții setate una câte una, mai jos."
+            },
+            "readsOnly": "Doar citire"
+        },
+        "approver": {
+            "label": "Aprobat de",
+            "inChat": "Persoana din chat",
+            "owner": "Proprietar"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "Activat",
         "prompt": "Promptul declanșatorului",
         "promptDialogTitle": "Editați promptul declanșatorului",
-        "promptHelper": "Ce rulează coworkerul când URL-ul este apelat (de fiecare dată o sesiune nouă). Datele trimise de apelant sunt atașate sub el.",
+        "promptHelper": "Ce rulează coworkerul când URL-ul este apelat. Datele trimise de apelant sunt atașate sub el.",
         "promptPlaceholder": "Tocmai a sosit un commit. Analizează diff-ul din date și publică un rezumat în Slack.",
         "delete": "Ștergeți declanșatorul",
         "deleteConfirm": "Ștergeți {name}?",
         "deleteConfirmUnnamed": "Ștergeți acest declanșator?",
         "deleteDescription": "URL-ul webhook nu mai răspunde imediat. Tot ce îl mai apelează începe să eșueze.",
         "saveChanges": "Salvați modificările",
-        "create": "Creați declanșatorul"
+        "create": "Creați declanșatorul",
+        "verification": "Verificați expeditorul",
+        "verificationNone": "Doar URL-ul",
+        "verificationHmac": "Semnătură (HMAC-SHA256)",
+        "verificationBodyToken": "Token în corpul cererii",
+        "verificationNoneHelper": "Oricine are URL-ul poate porni o rulare.",
+        "verificationHmacHelper": "Expeditorul semnează corpul brut cu un secret comun. Un apel cu semnătură greșită sau lipsă este refuzat.",
+        "verificationBodyTokenHelper": "Expeditorul pune un token comun în corpul cererii. Este verificat, apoi eliminat înainte ca coworkerul să vadă datele.",
+        "secret": "Secret din Vault",
+        "secretPlaceholder": "Alegeți o variabilă",
+        "secretHelper": "Sunt listate doar variabilele atașate acestui coworker.",
+        "secretNone": "Atașați mai întâi acestui coworker un secret din Vault.",
+        "secretDetached": "{name} nu mai este atașat acestui coworker, deci orice apel este refuzat.",
+        "signatureHeader": "Antet pentru semnătură",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "Prefixul semnăturii",
+        "signaturePrefixHelper": "Textul de dinaintea semnăturii, de exemplu sha256=. Semnăturile hex și base64 funcționează amândouă.",
+        "tokenField": "Câmpul tokenului",
+        "tokenFieldHelper": "Câmpul din corpul JSON sau de formular care conține tokenul.",
+        "deliveryHeader": "Antet pentru ID-ul livrării",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "O livrare trimisă de două ori pornește o singură rulare.",
+        "headerInvalid": "Doar litere, cifre, cratime și liniuțe de subliniere.",
+        "conversationKey": "Cheie de conversație",
+        "conversationKeyHelper": "Apelurile cu aceeași cheie continuă o singură conversație.",
+        "conversationKeyInvalid": "Citește cel puțin un '{field}' din date.",
+        "conversationKeyNeedsUpdate": "Engine-ul acestui coworker este prea vechi pentru a păstra o cheie de conversație. Actualizați-l, apoi salvați din nou.",
+        "verificationNeedsUpdate": "Engine-ul acestui coworker este prea vechi pentru a verifica apelurile. Actualizați-l, apoi salvați din nou.",
+        "verificationUnreadableTitle": "Toate apelurile sunt refuzate",
+        "verificationUnreadable": "Verificarea acestui trigger nu poate fi citită, deci niciun apel nu pornește o rulare. Alegeți un mod mai jos și salvați pentru a o înlocui."
     },
     "triggerUrlField": {
         "label": "URL webhook",
@@ -424,6 +539,7 @@
         "noSecret": "Acest declanșator nu are încă un secret, deci nu are URL.",
         "getUrl": "Obțineți URL-ul",
         "helper": "Oricine are acest URL poate porni o rulare. Tratați-l ca pe un secret. Copierea lui, previzualizarea într-un chat sau deschiderea într-un browser nu pornesc nimic.",
+        "verifiedHelper": "Doar apelurile care trec de verificarea de mai jos pornesc o rulare. Copierea lui, previzualizarea într-un chat sau deschiderea într-un browser nu pornesc nimic.",
         "copy": "Copiați URL-ul webhook",
         "rotateConfirm": "Regenerați secretul webhook?",
         "rotateDescription": "URL-ul actual nu mai funcționează imediat. Trebuie să lipiți URL-ul nou peste tot de unde este apelat acest declanșator.",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "Rulați mai bine o comandă, fără model",
             "instructionInstead": "Scrieți mai bine o instrucțiune",
-            "runsOn": "Rulează pe",
-            "workspaceMachine": "Mașina spațiului de lucru",
-            "linkedComputer": "{name} (computer asociat)",
-            "unlinkedComputer": "Un computer care nu mai este asociat",
             "onlineOnly": "Rulează doar cât timp acest computer este online.",
             "command": "Comandă",
             "folder": "Dosar",
@@ -525,7 +637,14 @@
         "loading": "Se încarcă",
         "empty": "Niciun model disponibil",
         "workspaceDefault": "Implicit al spațiului de lucru",
-        "coworkerDefault": "Implicit al coworkerului",
+        "smartRouting": "Rutare inteligentă",
+        "smartRoutingLead": "Trimite fiecare chat la modelul potrivit",
+        "smartRoutingFallback": "Revine la {model} prin {connection}",
+        "smartRoutingFallbackModel": "Revine la {model}",
+        "smartRoutingNoRoute": "Adăugați mai întâi o rută în Furnizori AI",
+        "pinned": "Fixate",
+        "pin": "Fixează {model}",
+        "unpin": "Anulează fixarea {model}",
         "refused": "{model} · {reason}. Alegeți alt model mai jos.",
         "refusedLocked": "{model} · {reason}. Doar un admin sau un manager al acestui Box poate alege alt model.",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "Conectați-vă cu contul xAI",
                 "nudge": "Aveți SuperGrok?"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro sau Ultra",
+                "hint": "Conectați-vă cu contul Google",
+                "nudge": "Aveți Google AI Pro?"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "Modele GPT",
             "google": "Modele Gemini",
             "openrouter": "Toate modelele",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro sau Ultra"
         },
         "pitchHeading": "Folosiți abonamentul pe care îl plătiți deja",
         "connect": "Conectați",
@@ -584,12 +709,27 @@
         "connected": "Conectat",
         "manage": "Gestionați conexiunile"
     },
+    "coworkerRoutes": {
+        "title": "Rute",
+        "workspaceRoutes": "Rutele spațiului",
+        "ownRoutes": "Rute proprii",
+        "followsReason": "Alegeți Personalizați pentru a schimba rutele acestui coworker",
+        "customize": "Personalizați",
+        "reset": "Folosiți rutele spațiului",
+        "editWorkspace": "Modificați rutele spațiului de lucru",
+        "full": "Cel mult {max} rute"
+    },
     "runModelField": {
         "label": "Model",
         "placeholder": "Alegeți un model",
         "coworkerDefault": "Implicit al coworkerului",
         "coworkerDefaultWithModel": "Implicit al coworkerului · {model}",
-        "current": "Actual"
+        "current": "Actual",
+        "smartRouting": "Rutare inteligentă",
+        "smartRoutingHint": "Alege o rută la salvare",
+        "smartRoutingRoute": "Rutare inteligentă → {route} ({model})",
+        "smartRoutingOther": "Rutare inteligentă → Orice altceva ({model})",
+        "smartRoutingNoRoute": "Adăugați mai întâi o rută în Furnizori AI"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "Jurnale",
             "description": "Jurnale de activitate și de rulare"
         },
-        "setup": {
-            "label": "Instalare",
-            "description": "Ce face acest coworker prima dată când cineva îl instalează"
-        },
         "settings": {
             "label": "Setări",
             "description": "Configurați acest coworker"
@@ -852,15 +988,17 @@
             "subscribeToResume": "Abonați-vă, iar {name} continuă exact de unde a rămas.",
             "updatePaymentToResume": "Actualizați metoda de plată, iar {name} continuă exact de unde a rămas.",
             "updatePayment": "Actualizați plata",
-            "subscribe": "Abonați-vă pentru restaurare"
-        },
-        "sandboxArchived": {
-            "title": "{name} este arhivat împreună cu mediul de test",
-            "requestReactivation": "Cereți reactivarea din panou, iar {name} continuă exact de unde a rămas."
+            "subscribe": "Abonați-vă pentru restaurare",
+            "backOn": "{name} revine cu spațiul dumneavoastră de lucru pe {date}."
         },
         "restoring": {
             "title": "{name} revine",
             "description": "Spațiul de lucru este în curs de restaurare. {name} se trezește odată cu el în unul sau două minute."
+        },
+        "switchedOff": {
+            "title": "{name} este oprit",
+            "nothingLost": "Nu rulează și nu costă nimic. SOUL-ul, amintirile, skill-urile, rutinele și fișierele lui sunt toate păstrate.",
+            "switchOn": "Pornește"
         },
         "slot": {
             "activateFailed": "Acest coworker nu a putut fi activat",
@@ -938,19 +1076,22 @@
         "notSetUp": "Acest coworker nu a fost încă configurat",
         "setUp": "Configurați-l"
     },
-    "agentPanelSetup": {
-        "unreachable": "Motorul acestui coworker nu a putut fi contactat.",
-        "saveFailed": "Salvarea a eșuat",
-        "intro": "O copie a acestui coworker ajunge în contul altcuiva fără date de acces și fără nimic conectat. Aceste instrucțiuni sunt ce rulează, singur, prima dată când persoana îl deschide.",
-        "saved": "Salvat",
-        "saving": "Se salvează...",
-        "save": "Salvați"
-    },
     "agentPanelSettings": {
         "unreachable": "Motorul acestui coworker nu a putut fi contactat.",
         "saveFailed": "Salvarea a eșuat",
         "name": "Nume",
         "inactive": "Acest coworker este inactiv, deci configurația sa nu poate fi încărcată sau modificată.",
+        "active": {
+            "onLabel": "Pornit",
+            "offLabel": "Oprit",
+            "onHelper": "Răspunde, își rulează rutinele și reacționează la declanșatoare.",
+            "offHelper": "Nu rulează și nu costă nimic. Totul este păstrat.",
+            "noFreeSlot": "Nu mai există niciun loc liber de coworker în planul tău: oprește alt coworker sau fă upgrade.",
+            "switchedOn": "{name} este pornit",
+            "switchedOff": "{name} este oprit",
+            "switchOnFailed": "Coworkerul nu a putut fi pornit",
+            "switchOffFailed": "Coworkerul nu a putut fi oprit"
+        },
         "soul": {
             "label": "Suflet (prompt de sistem)",
             "dialogTitle": "Editați promptul de sistem",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "Inițiale",
+        "upload": "Încărcați",
+        "replaceUpload": "Înlocuiți",
+        "uploaded": "Imaginea dvs."
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "Orice altceva",
+        "routeWhy": "Rutare inteligentă, încredere {confidence}%, la {boundary}",
+        "routeBoundary": {
+            "first-message": "primul mesaj",
+            "compaction": "primul mesaj după un rezumat",
+            "idle": "primul mesaj după o pauză"
+        },
+        "routeUnsure": "Rutarea inteligentă nu a găsit o potrivire clară: modelul de rezervă",
+        "routeUnavailable": "Rutarea inteligentă nu a răspuns: modelul de rezervă",
         "empty": {
             "title": "Nicio rulare încă",
             "description": "Fiecare rulare a coworkerului este înregistrată aici, astfel încât puteți vedea pas cu pas ce a făcut și de ce."
         },
         "tokens": "{total} tokeni",
-        "tokensShort": "{total} tok",
+        "cacheWrite": "{total} scriși în cache",
         "stepCount": "{count, plural, one {# pas} few {# pași} other {# de pași}}",
         "step": "Pasul {number}",
         "noSteps": "Niciun pas înregistrat pentru această rulare.",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "Utilizatorul preferă răspunsuri concise.",
             "kindPlaceholder": "tip (de ex. preferință)",
             "tagsPlaceholder": "etichete, separate,prin virgulă",
-            "save": "Salvați amintirea"
+            "save": "Salvați amintirea",
+            "tooLong": "{count, number} / {max, number} de caractere. Împărțiți acest text în mai multe amintiri."
         },
         "empty": {
             "noMatches": "Niciun rezultat",
@@ -1176,7 +1333,6 @@
         "add": "Adăugați pe panoul meu"
     },
     "schedule": {
-        "once": "o dată · {date}",
         "onceOn": "O dată, {date}",
         "everyMinutes": "{count, plural, one {În fiecare minut} few {La fiecare # minute} other {La fiecare # de minute}}",
         "everyDay": "Zilnic la {time}",
@@ -1220,5 +1376,73 @@
         "helper": "Cum ar trebui să vi se adreseze Chief of Staff și cum să lucreze cu dumneavoastră. Doar dumneavoastră le vedeți, iar el le urmează în fiecare conversație a dumneavoastră. Până la {max, number} de caractere.",
         "dialogTitle": "Instrucțiunile dumneavoastră pentru Chief of Staff",
         "placeholder": "Nu mi te adresa niciodată pe prenume. Răspunde scurt."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "Lanțul spațiului",
+        "ownChain": "Lanț propriu",
+        "editWorkspace": "Modificați lanțul spațiului de lucru",
+        "path": {
+            "title": "Când {model} se epuizează",
+            "main": "Modelul principal",
+            "via": "prin {source}",
+            "notReady": "{source} nu este pregătit, omis",
+            "noBackup": "Fără rezervă: rularea așteaptă resetarea limitei",
+            "credit": "Credit {brand}",
+            "creditNote": "Ultima soluție, setată pentru spațiul de lucru",
+            "customize": "Personalizați",
+            "reset": "Folosiți lanțul spațiului",
+            "add": "Adăugați o rezervă",
+            "full": "Cel mult {max} rezerve",
+            "noneLeft": "Niciun alt model nu este pregătit. Adăugați mai întâi un plan sau o cheie API.",
+            "moveUp": "Mutați {model} mai sus",
+            "moveDown": "Mutați {model} mai jos",
+            "remove": "Eliminați {model}"
+        }
+    },
+    "resetGeneral": {
+        "menu": "Resetați General…",
+        "title": "Resetați General?",
+        "description": "Șterge conversația pentru toți.",
+        "descriptionOwn": "Vă șterge conversația.",
+        "goes": {
+            "title": "Dispare",
+            "messages": "{count, plural, one {# mesaj} few {# mesaje} other {# de mesaje}}",
+            "messagesUnknown": "Mesaje",
+            "context": "Context, {percent}%",
+            "contextUnknown": "Context"
+        },
+        "stays": {
+            "title": "Rămâne",
+            "memory": "Memorie",
+            "skills": "Skill-uri",
+            "files": "Fișiere",
+            "routines": "Rutine",
+            "threads": "Alte conversații"
+        },
+        "confirm": "Resetați",
+        "cancel": "Anulează",
+        "done": "General resetat",
+        "formerTitle": "General, {date}"
+    },
+    "coworkerEmail": {
+        "title": "E-mail",
+        "open": "E-mail {address}, cine poate scrie",
+        "addressLabel": "Adresa lui {name}",
+        "copy": "Copiați adresa",
+        "allowedLabel": "Permise în plus",
+        "allowedHelper": "Membrii spațiului de lucru pot scrie oricând.",
+        "addSender": "Adăugați un expeditor",
+        "addPlaceholder": "name@company.com sau @company.com",
+        "add": "Adăugați",
+        "remove": "Eliminați {sender}",
+        "senderError": {
+            "invalid": "Introduceți o adresă sau un domeniu precum @company.com",
+            "duplicate": "Este deja în listă"
+        },
+        "unknownLabel": "Oricine altcineva",
+        "unknown": {
+            "ask": "Întreabă-mă întâi",
+            "ignore": "Ignoră"
+        }
     }
 }

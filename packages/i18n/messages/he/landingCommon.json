@@ -36,7 +36,7 @@
                 "description": "הם שואלים לפני כל פעולה משמעותית."
             },
             "runs-24-7": {
-                "label": "פועל 24/7, באירופה",
+                "label": "פועל 24/7, בענן",
                 "description": "לילות, סופי שבוע, מחשב סגור: הוא ממשיך לעבוד."
             },
             "second-brain": {
@@ -162,7 +162,7 @@
         "starOnGithub": "כוכב ב-GitHub",
         "login": "להתחבר",
         "download": "להוריד",
-        "openWebApp": "לפתוח את אפליקציית הרשת",
+        "openWebApp": "לפתוח אפליקציית רשת",
         "browseAll": {
             "label": "לעיין בכל התבניות",
             "description": "כל הספרייה, כל הקטגוריות בעמוד אחד."
@@ -223,7 +223,7 @@
                 "description": "iPhone, iPad ו-Android, עם ווידג׳טים."
             },
             "runs-24-7": {
-                "label": "פועל 24/7, באירופה",
+                "label": "פועל 24/7, בענן",
                 "description": "שגרות ו-webhooks, גם כשהמחשב הנייד סגור."
             },
             "human-in-the-loop": {
@@ -236,7 +236,7 @@
             },
             "security": {
                 "label": "אבטחה",
-                "description": "גיבויים מוצפנים כל לילה, שרתים באירופה."
+                "description": "מכונה פרטית לכל סביבת עבודה, גיבויים מוצפנים כל לילה."
             },
             "workspaces": {
                 "label": "סביבות עבודה וצוות",
@@ -360,7 +360,7 @@
     "github": {
         "star": "כוכב",
         "ariaStar": "לתת כוכב ל-Rerun ב-GitHub",
-        "ariaCount": "Rerun ב-GitHub, {count, plural, one {כוכב אחד} two {שני כוכבים} other {# כוכבים}}"
+        "ariaCount": "Rerun ב-GitHub, {count} כוכבים"
     },
     "heroCta": "להתחיל עכשיו בחינם",
     "finalCta": {
@@ -401,6 +401,7 @@
             "templates": "תבניות",
             "compare": "השוואה",
             "blog": "בלוג",
+            "academy": "אקדמיה",
             "findExpert": "למצוא מומחה",
             "becomeExpert": "להפוך למומחה",
             "whatsNew": "מה חדש",
@@ -423,10 +424,9 @@
             "terms": "תנאי שימוש",
             "refunds": "מדיניות החזרים",
             "acceptableUse": "שימוש מותר",
-            "creatorTerms": "תנאי יוצרים",
             "privacy": "מדיניות פרטיות",
             "cookies": "מדיניות עוגיות",
-            "dpa": "הסכם עיבוד נתונים",
+            "dpa": "DPA",
             "partnerTerms": "תנאי White Label"
         },
         "copyright": "© {year} Rerun מאת {legalName}. כל הזכויות שמורות.",
@@ -458,12 +458,12 @@
     "notFound": {
         "homeAria": "דף הבית של Rerun",
         "title": "העמוד הזה יצא מהתסריט.",
-        "body": "העמוד שחיפשת לא קיים או שהועבר. בוא נחזיר אותך למסלול.",
+        "body": "העמוד שחיפשת לא קיים או שזז. נחזיר אותך למסלול.",
         "back": "חזרה לדף הבית"
     },
     "crash": {
         "title": "משהו השתבש.",
-        "body": "בעמוד הזה אירעה שגיאה לא צפויה. טען אותו מחדש כדי להמשיך מאיפה שעצרת.",
+        "body": "אירעה שגיאה בעמוד. טען מחדש כדי להמשיך מאיפה שעצרת.",
         "reload": "לטעון מחדש",
         "back": "חזרה לדף הבית"
     },
@@ -496,6 +496,7 @@
     "app": {
         "download": "להוריד אפליקציה",
         "appStore": "להורדה ב-App Store",
+        "testFlight": "להורדה ב-TestFlight",
         "playStore": "כעת ב-Google Play",
         "menu": "macOS, Windows ו-Linux",
         "desktop": "אפליקציה למחשב",

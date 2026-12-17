@@ -38,16 +38,9 @@ const remote = vi.hoisted(() => ({
     addRemoteComputerRule: vi.fn<typeof import('@/lib/engine/remote-client').addRemoteComputerRule>(),
 }))
 
-vi.mock('@/app/api/_auth/ownership', async importOriginal => ({
-    ...(await importOriginal<typeof import('@/app/api/_auth/ownership')>()),
-    requireWorkspaceContext: async () => state.ctx,
-    requireAdminContext: async () => state.ctx,
-}))
+vi.mock('@/app/api/_auth/ownership', async importOriginal => (await import('@/test/mobile-contract')).ownershipMock(state, importOriginal, { admin: true }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => state.db?.client }))
-vi.mock('@/supabase/server', () => ({
-    createClient: async () => ({ ...state.db?.client, auth: { getUser: async () => ({ data: { user: state.ctx?.authUser } }) } }),
-    getRequestAccessToken: async () => 'token',
-}))
+vi.mock('@/supabase/server', async () => (await import('@/test/mobile-contract')).serverClientMock(state))
 vi.mock('@/supabase/session/getServerSession', async importOriginal => ({ ...(await importOriginal<typeof import('@/supabase/session/getServerSession')>()), getAuthUser: async () => state.ctx?.authUser }))
 vi.mock('@/lib/engine/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/engine/client')>()), ...engine }))
 vi.mock('@/lib/engine/remote-client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/engine/remote-client')>()), ...remote }))
@@ -101,6 +94,8 @@ const services: Rows<'services'> = [
 // The join `space:spaces(visibility)` the chat target reads comes back nested in the agent row.
 const agents: (Partial<Row<'agents'>> & { space: Pick<Row<'spaces'>, 'visibility'> })[] = [
     { id: AGENT_ID, workspace_id: 7, space_id: 'space-sales', engine_agent_id: ENGINE_AGENT_ID, disabled_at: null, disabled_reason: null, space: { visibility: 'workspace' } },
+    // The Chief of Staff's row: the apps still call it `foreman`.
+    { id: '0d4c2b1a-7e6f-4a5b-9c8d-3e2f1a0b9c8d', workspace_id: 7, kind: 'foreman', space_id: null, engine_agent_id: 'foreman', disabled_at: null, disabled_reason: null, space: { visibility: 'workspace' } },
 ]
 
 const remoteComputers: Rows<'remote_computers'> = [
@@ -150,7 +145,7 @@ const scout = agentDetailSchema.parse({
     },
 })
 
-const settings = { mode: 'remember', unattended: true, allowedPrograms: ['git'], allowedFolders: ['/Users/ada/Projects'], screenAlways: false } satisfies RemoteComputerView['settings']
+const settings = { mode: 'remember', unattended: true, allowedPrograms: ['git'], allowedFolders: ['/Users/ada/Projects'], screenAlways: false, screenGrants: [], coworkers: [{ agentId: 'foreman', mode: 'full', expiresAt: '2026-11-26T10:00:00.000Z' }, { agentId: 'scout', mode: 'ask', expiresAt: null }], askAlways: ['git'] } satisfies RemoteComputerView['settings']
 
 const studioView: RemoteComputerView = { id: STUDIO_MAC, handle: 'studio-mac', name: 'Studio Mac', online: true, paused: false, connectedAt: '2026-11-19T08:00:00.000Z', lastSeenAt: '2026-11-19T08:40:00.000Z', appVersion: '1.4.1', protocol: 3, capabilities: ['shell', 'files', 'jobs', 'screen'], facts: null, settings, runningJobs: 1 }
 const officeView: RemoteComputerView = { ...studioView, id: OFFICE_PC, handle: 'office-pc', name: 'Office PC', online: false, connectedAt: null, lastSeenAt: '2026-11-12T17:05:00.000Z', appVersion: '1.3.2', capabilities: ['shell', 'files'], runningJobs: 0 }
@@ -287,6 +282,24 @@ describe('the apps of the catalog on a coworker', () => {
         await expectContract(mobileApi.resolveServices, res, 400)
     })
 
+    it('lists the catalog an app is added from, each app marked as the coworker holds it', async () => {
+        const { GET } = await import('@/app/api/v1/services/route')
+        const list = (await expectContract(mobileApi.searchServices, await callRoute(GET, mobileApi.searchServices, { query: { agentId: AGENT_ID } }))) as { slug: string; installed: boolean; installStatus: string | null; requiresSecrets: boolean }[]
+        expect(list.map(app => [app.slug, app.installed, app.installStatus, app.requiresSecrets])).toEqual([
+            ['stripe', true, 'active', true],
+            ['linear', false, 'needs_auth', false],
+            ['notion', false, null, false],
+        ])
+    })
+
+    it('reads the catalog a page at a time, an empty page past its end', async () => {
+        const { GET } = await import('@/app/api/v1/services/route')
+        const page = async (offset: number) => (await expectContract(mobileApi.searchServices, await callRoute(GET, mobileApi.searchServices, { query: { agentId: AGENT_ID, offset, limit: 2 } }))) as { slug: string }[]
+        expect((await page(0)).map(app => app.slug)).toEqual(['stripe', 'linear'])
+        expect((await page(2)).map(app => app.slug)).toEqual(['notion'])
+        expect(await page(4)).toEqual([])
+    })
+
     it('reads one app with the coworker’s own install of it', async () => {
         const { GET } = await import('@/app/api/v1/agents/[id]/services/[slug]/route')
         const card = await expectContract(mobileApi.getService, await callRoute(GET, mobileApi.getService, { params: { id: AGENT_ID, slug: 'stripe' } }))
@@ -395,6 +408,28 @@ describe('the computers of the workspace', () => {
         expect(res.status).toBe(422)
         expect(await expectContract(mobileApi.allowOnComputer, res, 422)).toMatchObject({ code: 'computerNotFound' })
         expect(remote.addRemoteComputerRule).not.toHaveBeenCalled()
+    })
+
+    it('reads the modes of the coworkers on one computer', async () => {
+        const { GET } = await import('@/app/api/v1/computers/[id]/route')
+        expect(await expectContract(mobileApi.getComputerApprovals, await callRoute(GET, mobileApi.getComputerApprovals, { params: { id: STUDIO_MAC } }))).toEqual({
+            id: STUDIO_MAC,
+            name: 'Studio Mac',
+            handle: 'studio-mac',
+            canManage: true,
+            // The engine keeps its own id of a coworker, the app reads the hub's.
+            settings: { mode: 'remember', coworkers: [{ agentId: 'foreman', mode: 'full', expiresAt: '2026-11-26T10:00:00.000Z' }, { agentId: AGENT_ID, mode: 'ask', expiresAt: null }], askAlways: ['git'] },
+        })
+    })
+
+    it('changes the modes of the coworkers and answers what the computer keeps', async () => {
+        const asked = [{ agentId: AGENT_ID, mode: 'full' as const, expiresAt: null }, { agentId: 'foreman', mode: 'ask' as const, expiresAt: null }]
+        const kept = [{ agentId: ENGINE_AGENT_ID, mode: 'full' as const, expiresAt: null }, { agentId: 'foreman', mode: 'ask' as const, expiresAt: null }]
+        remote.upsertRemoteComputer.mockImplementationOnce(async () => ({ ...studioView, settings: { ...settings, coworkers: kept, askAlways: [] } }))
+        const { PATCH } = await import('@/app/api/v1/computers/[id]/route')
+        const res = await callRoute(PATCH, mobileApi.updateComputerApprovals, { params: { id: STUDIO_MAC }, body: { coworkers: asked, askAlways: [] } })
+        expect(await expectContract(mobileApi.updateComputerApprovals, res)).toMatchObject({ settings: { coworkers: asked, askAlways: [] } })
+        expect(remote.upsertRemoteComputer).toHaveBeenCalledWith(expect.anything(), STUDIO_MAC, { handle: 'studio-mac', name: 'Studio Mac', settings: { coworkers: kept, askAlways: [] } })
     })
 
     it('answers 400 to a rule the computer cannot hold', async () => {

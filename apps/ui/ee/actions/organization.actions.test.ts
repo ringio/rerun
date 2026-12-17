@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ADMIN, CLIENT, EMAILS, HAVRE, NORDLYS, organizationWorld, OWNER, RIVAL, RIVAL_CLIENT, RIVAL_WORKSPACE, STRANGER, type OrganizationWorld } from '@/ee/test/organization-world'
 import { writeMethodOf } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
-const mocks = vi.hoisted(() => ({ client: null as unknown, enabled: true, getSessionIdentity: vi.fn(), getAuthUser: vi.fn(), machine: vi.fn(async () => {}) }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => mocks.client }))
+const mocks = vi.hoisted(() => ({ enabled: true, getSessionIdentity: vi.fn(), getAuthUser: vi.fn(), machine: vi.fn(async () => {}) }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => ({ getSessionIdentity: mocks.getSessionIdentity, getAuthUser: mocks.getAuthUser, getServerSession: vi.fn(), getSessionWorkspace: vi.fn() }))
 vi.mock('@/lib/brand/server', () => ({ getBrand: async () => RERUN_BRAND }))
 vi.mock('@rerun/cloud/organizations', () => ({ get ORGANIZATIONS_ENABLED() { return mocks.enabled } }))
@@ -17,6 +18,7 @@ vi.mock('@rerun/cloud/organizations.server', () => ({
     readOrganizationMachine: async () => null,
     readOrganizationMachines: async () => new Map(),
 }))
+vi.mock('@rerun/cloud/engines', async importOriginal => ({ ...(await importOriginal<object>()), readMachine: async () => null, readMachineSaturation: async () => null }))
 vi.mock('@rerun/cloud/account', () => ({ destroyWorkspaceMachine: mocks.machine, subscriptionStillCharges: async () => false }))
 vi.mock('@rerun/cloud/illustrations', () => ({ ILLUSTRATION_ENTRIES: [] }))
 vi.mock('@rerun/cloud/email', () => ({ EMAIL_DELIVERY: false, sendWorkspaceInviteEmail: vi.fn(async () => ({ ok: true, id: null })), BANNER_WARM_BACKGROUND_MS: 0, emailBoardBanner: vi.fn(async () => 'https://app.test/og') }))
@@ -31,7 +33,8 @@ vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({ ...(await importOr
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ host: 'console.nordlys.test' }) }))
 vi.mock('@/lib/i18n/request-locale', () => ({ requestLocale: async () => 'en' }))
 
-const actions = await import('./organization.actions')
+// The replays of a workspace sit in a file of their own, under the same guards.
+const actions = { ...(await import('./organization.actions')), ...(await import('./organization-replays.actions')) }
 const { stripe } = await import('@/ee/lib/billing/stripe')
 
 type ActionName = keyof typeof actions
@@ -48,10 +51,19 @@ function form(): FormData {
     return data
 }
 
+// One picture of the Brand page, as the browser sends it.
+function imageForm(): FormData {
+    const data = new FormData()
+    data.append('folder', 'library')
+    data.append('image', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'coworker.png', { type: 'image/png' }))
+    return data
+}
+
 // Every action of the console, what it takes and what it asks of the caller. An action missing here
 // fails the first test: it must say where it stands before it ships.
 const CONSOLE: Record<string, { args: Call; reads?: true; min: 'admin' | 'owner'; workspace: boolean }> = {
     loadOrganizationOverviewAction: { args: () => [], reads: true, min: 'admin', workspace: false },
+    listOrganizationChangelogAction: { args: () => [], reads: true, min: 'admin', workspace: false },
     loadOrganizationWorkspaceAction: { args: id => [id], reads: true, min: 'admin', workspace: true },
     createOrganizationWorkspaceAction: { args: () => [form()], min: 'admin', workspace: false },
     archiveOrganizationWorkspaceAction: { args: id => [id], min: 'admin', workspace: true },
@@ -80,8 +92,11 @@ const CONSOLE: Record<string, { args: Call; reads?: true; min: 'admin' | 'owner'
     removeOrganizationTeamMemberAction: { args: (_id, person) => [person], min: 'owner', workspace: false },
     loadOrganizationBrandAction: { args: () => [], reads: true, min: 'admin', workspace: false },
     updateOrganizationBrandAction: { args: () => [form()], min: 'owner', workspace: false },
+    uploadOrganizationCoworkerImageAction: { args: () => [imageForm()], min: 'owner', workspace: false },
+    saveOrganizationThemeAction: { args: () => [form()], min: 'owner', workspace: false },
     listOrganizationDomainsAction: { args: () => [], reads: true, min: 'admin', workspace: false },
     addOrganizationDomainAction: { args: () => ['app.acme.com'], min: 'owner', workspace: false },
+    addOrganizationPagesDomainAction: { args: () => ['pages.acme.com'], min: 'owner', workspace: false },
     checkOrganizationDomainAction: { args: (_id, _person, invitation) => [invitation], min: 'owner', workspace: false },
     removeOrganizationDomainAction: { args: (_id, _person, invitation) => [invitation], min: 'owner', workspace: false },
     setOrganizationEmailDomainAction: { args: () => ['mail.acme.com'], min: 'owner', workspace: false },
@@ -96,13 +111,19 @@ const CONSOLE: Record<string, { args: Call; reads?: true; min: 'admin' | 'owner'
     saveWorkspaceAccessAction: { args: id => [id, null], min: 'admin', workspace: true },
     loadOrganizationModelsAction: { args: () => [], reads: true, min: 'admin', workspace: false },
     saveOrganizationModelsAction: { args: () => [{ monthlyCapUsd: 50 }], min: 'owner', workspace: false },
+    loadWorkspaceModelsAction: { args: id => [id], reads: true, min: 'admin', workspace: true },
+    saveWorkspaceModelsAction: { args: id => [id, { settings: null }], min: 'owner', workspace: true },
+    loadWorkspaceProAppsAction: { args: id => [id], reads: true, min: 'admin', workspace: true },
+    saveWorkspaceProAppsAction: { args: id => [id, { whatsapp: 0, linkedin: 0, slack: 0 }, REQUEST], min: 'owner', workspace: true },
+    loadWorkspaceReplaysAction: { args: id => [id], reads: true, min: 'admin', workspace: true },
+    saveWorkspaceReplaysAction: { args: id => [id, false], min: 'admin', workspace: true },
 }
 // Open to whoever holds the link, and to the person it was sent to.
 const BY_INVITATION = ['loadOrganizationInvitationAction', 'acceptOrganizationInvitationAction']
 
 const names = Object.keys(CONSOLE)
 // Act on the caller's own organization, whatever they are given.
-const ON_ITSELF = ['inviteOrganizationTeamMemberAction', 'updateOrganizationBrandAction', 'addOrganizationDomainAction', 'setOrganizationEmailDomainAction', 'checkOrganizationEmailDomainAction', 'removeOrganizationEmailDomainAction', 'createOrganizationApiKeyAction', 'saveOrganizationModelsAction']
+const ON_ITSELF = ['inviteOrganizationTeamMemberAction', 'updateOrganizationBrandAction', 'uploadOrganizationCoworkerImageAction', 'saveOrganizationThemeAction', 'addOrganizationDomainAction', 'addOrganizationPagesDomainAction', 'setOrganizationEmailDomainAction', 'checkOrganizationEmailDomainAction', 'removeOrganizationEmailDomainAction', 'createOrganizationApiKeyAction', 'saveOrganizationModelsAction', 'saveWorkspaceModelsAction', 'saveWorkspaceProAppsAction']
 const writes = names.filter(name => !CONSOLE[name].reads)
 const onWorkspaces = names.filter(name => CONSOLE[name].workspace)
 const ownerOnly = names.filter(name => CONSOLE[name].min === 'owner')
@@ -124,11 +145,11 @@ beforeEach(() => {
             { id: 'm2', organization_id: HAVRE, seq: 1, kind: 'purchase', micros: 10_000_000, balance_after: 10_000_000, request_id: 'seed-2' },
         ],
         workspace_invitations: [{ id: WORKSPACE_INVITE, workspace_id: RIVAL_WORKSPACE, email: 'x@rival.test', status: 'pending', role: 'member', box_scope: 'all', token: 'ws-tok', created_at: '1' }],
-        organization_domains: [{ id: TEAM_INVITE, organization_id: HAVRE, hostname: 'app.havre.test', status: 'active', verification_token: 'verify-x', problem: null, failing_since: null, verified_at: '1', last_checked_at: null, created_at: '1' }],
+        organization_domains: [{ id: TEAM_INVITE, organization_id: HAVRE, kind: 'app', hostname: 'app.havre.test', status: 'active', verification_token: 'verify-x', problem: null, failing_since: null, verified_at: '1', last_checked_at: null, created_at: '1' }],
         organization_invitations: [{ id: TEAM_INVITE, organization_id: HAVRE, email: 'x@havre.test', status: 'pending', role: 'admin', token: 'team-tok', expires_at: new Date(Date.now() + 3_600_000).toISOString(), created_at: '1' }],
     })
     Object.assign(world.rows('workspaces').find(row => row.id === RIVAL_WORKSPACE)!, { rerun_topup_micros: 5_000_000 })
-    mocks.client = world.client
+    withServiceRole(world)
     signedIn(OWNER)
     process.env.STRIPE_PRICE_CREDIT_ONCE = 'price_credit'
     vi.mocked(stripe.prices.retrieve).mockResolvedValue({ product: 'prod_credit' } as never)
@@ -277,7 +298,7 @@ describe('what the browser sends', () => {
 
     it('is answered one of our own words, never a database’s', async () => {
         world = organizationWorld({}, table => (table === 'workspaces' ? { error: { message: 'relation "workspaces" is on fire' } } : undefined))
-        mocks.client = world.client
+        withServiceRole(world)
         const answer = await run('archiveOrganizationWorkspaceAction', [CLIENT])
         expect(answer).toMatchObject({ ok: false, code: 'generic' })
         expect(JSON.stringify(answer)).not.toContain('fire')
@@ -317,5 +338,44 @@ describe('an invitation to the team', () => {
         await expect(actions.acceptOrganizationInvitationAction('team-tok')).resolves.toMatchObject({ ok: false, code: 'invitationForEmail' })
         mocks.getAuthUser.mockResolvedValue({ id: STRANGER, email: 'x@havre.test', identities: [] })
         await expect(actions.acceptOrganizationInvitationAction('team-tok')).resolves.toEqual({ ok: true, organizationId: HAVRE })
+    })
+})
+
+describe("the console's What's new", () => {
+    const entry = (slug: string, audience: string, published_at: string | null, level = 'highlight') => ({
+        id: slug,
+        slug,
+        title: slug,
+        body_md: 'Body.',
+        image_url: null,
+        image_dark_url: null,
+        dialog_image_url: null,
+        dialog_image_dark_url: null,
+        image_alt: null,
+        audience,
+        level,
+        published_at,
+    })
+
+    it('reads the announcements meant for organizations, never the app’s, a draft nor a fix, with the console’s own cursor', async () => {
+        const seen = '2026-12-01T00:00:00.000Z'
+        // Read in the app after every entry here: the console keeps its own cursor.
+        Object.assign(world.rows('users').find(row => row.id === ADMIN)!, { signed_up_at: seen, changelog_seen_at: '2026-12-10T00:00:00.000Z', organization_changelog_seen_at: seen })
+        world.rows('changelog_entries').push(
+            entry('for-the-app', 'rerun', '2026-12-04T00:00:00.000Z'),
+            entry('for-agencies', 'white_label', '2026-12-03T00:00:00.000Z'),
+            entry('for-everyone', 'both', '2026-12-02T00:00:00.000Z'),
+            entry('a-draft', 'white_label', null),
+            entry('a-fix', 'both', '2026-12-03T12:00:00.000Z', 'fix'),
+        )
+        signedIn(ADMIN)
+
+        const answer = await run('listOrganizationChangelogAction', [])
+
+        expect(answer).toMatchObject({ ok: true, seenAt: seen, side: 'console' })
+        expect((answer as unknown as { entries: { slug: string; unread: boolean }[] }).entries.map(({ slug, unread }) => [slug, unread])).toEqual([
+            ['for-agencies', true],
+            ['for-everyone', true],
+        ])
     })
 })

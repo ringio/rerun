@@ -9,12 +9,12 @@ import type { OrganizationContext } from '@/ee/services/organization-context.ser
 import { ACCOUNT_TOOL_DEFS } from '@/lib/mcp/account-tools'
 import { scopeRefusal, TOOL_ACCESS, withoutCredentialUrls } from '@/lib/mcp/key-access'
 import { LIBRARY_TOOL_DEFS } from '@/lib/mcp/library-tools'
-import { TEMPLATE_TOOL_DEFS } from '@/lib/mcp/template-tools'
 import { OrganizationApiFailure } from './errors'
 
 // The tools of a workspace's own MCP server that the organization reaches in its clients' workspaces.
-// The templates stay out: their system is being rebuilt, and the organization API builds nothing on it.
-const TEMPLATE_TOOLS = new Set<string>([...TEMPLATE_TOOL_DEFS, ...LIBRARY_TOOL_DEFS].map(def => def.name))
+// Those of Rerun's template library stay out: the organization has templates of its
+// own, served by its operations (listTemplates, installTemplates…).
+const TEMPLATE_TOOLS = new Set<string>(LIBRARY_TOOL_DEFS.map(def => def.name))
 
 type AccountToolDef = (typeof ACCOUNT_TOOL_DEFS)[number]
 
@@ -45,7 +45,7 @@ export function keyReachOf(access: OrganizationApiAccess) {
 
 // What the organization's team does in a client's workspace is done by the person who created the key,
 // as staff: an admin the client never lists, whose own open workspace does not change.
-function staffActor(ctx: OrganizationContext, workspaceId: number): UserActor {
+export function staffActor(ctx: OrganizationContext, workspaceId: number): UserActor {
     return { kind: 'user', userId: ctx.userId, workspaceId, role: 'admin', boxScope: 'all', organizationStaff: true }
 }
 

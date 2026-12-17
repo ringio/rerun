@@ -6,6 +6,7 @@ import { environment } from '@/config/environment'
 import type { MobileMessages } from '@/i18n/messages'
 import { translatorFor } from '@/i18n/translator'
 import { clientPlatform } from '@/lib/client-platform'
+import { deviceTimeZone } from '@/lib/time'
 
 const WORKSPACE_HEADER = 'x-workspace-id'
 
@@ -60,14 +61,6 @@ export function apiErrorOf(status: number, payload: unknown, fallback: string): 
     return new ApiError(status, translatedRefusal(code, params) ?? stringFieldOf(payload, 'error') ?? fallback, payload, code, params)
 }
 
-function deviceTimeZone(): string | null {
-    try {
-        return Intl.DateTimeFormat().resolvedOptions().timeZone || null
-    } catch {
-        return null
-    }
-}
-
 // What every call to the hub carries: the build, and once signed in the token, the workspace and the
 // time zone of the phone, which tells the Chief of Staff the hour of this person's day.
 export function hubHeaders(clientHeader: string, { accessToken, workspaceId }: Pick<ApiRequest, 'accessToken' | 'workspaceId'>): Record<string, string> {
@@ -113,8 +106,11 @@ export function createConditionalReader({ baseUrl, clientHeader, fetch: fetchImp
     }
 }
 
+// A call whose answer is JSON, or nothing the app reads: an upload's included.
+type AnswerEndpoint = HubEndpoint & { response: Exclude<HubEndpoint['response'], 'ui-message-stream' | 'bytes'> }
+
 // A call that answers JSON, or nothing the app reads. Streams and files go through their own paths.
-type JsonEndpoint = HubEndpoint & { response: Exclude<HubEndpoint['response'], 'ui-message-stream' | 'bytes'>; body?: Exclude<HubEndpoint['body'], 'bytes'> }
+type JsonEndpoint = AnswerEndpoint & { body?: Exclude<HubEndpoint['body'], 'bytes'> }
 
 type HubCall<E extends JsonEndpoint> = Pick<ApiRequest, 'accessToken' | 'workspaceId' | 'signal'> &
     ([keyof HubPathParams<E>] extends [never] ? { params?: undefined } : { params: HubPathParams<E> }) &
@@ -150,7 +146,7 @@ export function createHubClient(request: ApiClient, options: HubClientOptions = 
     }
 }
 
-function readAnswer<E extends JsonEndpoint>(endpoint: E, payload: unknown, onSalvage: OnSalvage | undefined): HubResponse<E> {
+export function readAnswer<E extends AnswerEndpoint>(endpoint: E, payload: unknown, onSalvage: OnSalvage | undefined): HubResponse<E> {
     if (typeof endpoint.response === 'string') return undefined as HubResponse<E>
     const { data, dropped } = readSalvaging(endpoint.response as ResponseSchema, payload)
     if (dropped.length) onSalvage?.(`${endpoint.method} ${endpoint.path}`, dropped)
@@ -186,5 +182,12 @@ const salvage: HubClientOptions = {
 }
 
 export const hub = createHubClient(api, salvage)
+
+// Who calls the hub, and for which workspace: what every read and write of the app passes along.
+export type Caller = { accessToken: string; workspaceId: number }
+
+// The answer of an upload, read as leniently as every other answer of the hub.
+const reportUploadSalvage = reportingOnce(salvage.onSalvage)
+export const readUploadAnswer = <E extends AnswerEndpoint>(endpoint: E, payload: unknown): HubResponse<E> => readAnswer(endpoint, payload, reportUploadSalvage)
 
 export const hubConditional = createConditionalHubReader(createConditionalReader({ baseUrl: environment.apiUrl, clientHeader }), salvage)

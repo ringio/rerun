@@ -1,6 +1,6 @@
 ---
 name: i18n-strings
-description: Put every user-facing string of Rerun through the language packs (next-intl, ICU, packages/i18n) and keep the translated packs (French, Spanish, Portuguese, German, Turkish, Arabic, Simplified Chinese, Traditional Chinese (Taiwan), Hebrew, Korean, Romanian, Ukrainian, Dutch) in step, with a layout that also reads right to left. Use whenever you add or change visible text in apps/ui or packages/ui (a label, a button, a toast, an error, an empty state, a zod message), format a date or a number for the screen, extract an existing screen into a namespace, or add a language. Triggers: "translate", "i18n", "add a string", "language pack", « traduis », « ajoute une langue ».
+description: Put every user-facing string of Rerun through the language packs (next-intl, ICU, packages/i18n) and keep the translated packs (French, Spanish, Portuguese, German, Turkish, Arabic, Simplified Chinese, Traditional Chinese (Taiwan), Hebrew, Korean, Romanian, Ukrainian, Dutch, Vietnamese, Japanese, Italian, Russian) in step, with a layout that also reads right to left. Use whenever you add or change visible text in apps/ui or packages/ui (a label, a button, a toast, an error, an empty state, a zod message), format a date or a number for the screen, extract an existing screen into a namespace, or add a language. Triggers: "translate", "i18n", "add a string", "language pack", « traduis », « ajoute une langue ».
 ---
 
 # Strings through the language packs
@@ -61,6 +61,11 @@ pnpm i18n:check                           # must be green before the pull reques
 
 Read the generated `fr/*.json` and `es/*.json` in the diff. Fix a wrong word by hand in the pack, then
 `pnpm i18n:translate --accept`. Terms that must not move go in `packages/i18n/glossary.json`.
+
+Without an Anthropic key, `--export <dir>` writes the batches to files, an agent answers each one in
+`<batch>.answer.json`, and `--import <dir>` (`--dry-run` first) checks and writes them; `--redo`
+translates current strings again. A `landing*` string is held to the length of its English, by
+language (`expansion` of the glossary): `packages/i18n/README.md` has the rule.
 
 ## 6. See it
 

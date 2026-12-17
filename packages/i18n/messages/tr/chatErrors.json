@@ -4,6 +4,9 @@
         "title": "Model kapasitesi dolu",
         "message": "Bu modelde şu anda yer yok. Birazdan tekrar deneyin veya başka bir model seçin."
     },
+    "providerRefusal": {
+        "message": "Model sağlayıcısı bu isteği reddetti: “{reason}” Yeniden göndermek aynı yanıtı alacak, devam etmek için başka bir modele geçin."
+    },
     "opencodePrivacy": {
         "title": "OpenCode ayarlarınız tarafından engellendi",
         "region": "OpenCode hesabınız yalnızca Avrupa ve Amerika Birleşik Devletleri'nde barındırılan modellere izin veriyor. OpenCode konsolunda Privacy altında Global'i seçin veya başka bir model seçin.",
@@ -27,7 +30,8 @@
         "machine_memory": "Makinenin belleği dolu",
         "machine_disk": "Makinenin diski dolu",
         "machine_busy": "Makine çok meşgul",
-        "machine_starting": "Makine başlatılıyor"
+        "machine_starting": "Makine başlatılıyor",
+        "tool_loop": "Coworker bir döngüye takıldı"
     },
     "messages": {
         "budget": "Bu dönemin {brand} kredileri tükendi. Kredi ekleyin veya aylık yenilenmeyi bekleyin.",
@@ -42,7 +46,8 @@
         "machine_memory": "Makinenizin belleği doldu ve bir komut durduruldu. Coworker'ların artık ihtiyaç duymadığı tarayıcıları kapatın, onlara daha küçük adımlar verin ya da daha büyük bir makineye geçin.",
         "machine_disk": "Makinenizin diski dolu, artık hiçbir şey kaydedilemiyor. Coworker'ların artık ihtiyaç duymadığı dosyaları silin ya da depolama ekleyin.",
         "machine_busy": "Makineniz zamanında yanıt veremeyecek kadar meşguldü: aynı anda çok fazla şey çalışıyor. Birazdan tekrar deneyin ya da daha büyük bir makineye geçin.",
-        "machine_starting": "Makineniz yeniden başlıyor ve henüz hazır değil. Birazdan tekrar deneyin."
+        "machine_starting": "Makineniz yeniden başlıyor ve henüz hazır değil. Birazdan tekrar deneyin.",
+        "tool_loop": "Coworker aynı çağrıyı tekrarlayıp aynı yanıtı aldığı için çalıştırma durduruldu. Daha güçlü bir modele geçin veya isteğinizi yeniden yazın."
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "OpenCode Go sınırına ulaşıldı",
             "openaiCredits": "OpenAI API kredileri tükendi",
             "anthropicCredits": "Anthropic API kredileri tükendi",
-            "grokNoSubscription": "Grok aboneliği yok"
+            "grokNoSubscription": "Grok aboneliği yok",
+            "googleFreeTier": "{model}, Google'ın ücretsiz katmanında yok",
+            "antigravityVerify": "Google bu hesabı doğrulamalı"
         },
         "messages": {
             "openaiCredits": "OpenAI API hesabınızda kredi kalmadı. platform.openai.com üzerinden kredi ekleyin veya bu coworker'ı başka bir modele geçirin.",
@@ -86,7 +93,10 @@
             "model": "{plan} planınız {model} sınırına ulaştı. Diğer {plan} modelleri hâlâ çalışıyor: bunlardan birine geçin.",
             "sessionResets": "{plan} planınız mevcut kullanım penceresini tüketti. Yenilenme zamanı: {resetsAt}. Bu arada bu coworker'ı başka bir modele geçirin.",
             "session": "{plan} planınız mevcut kullanım penceresini tüketti. Kendiliğinden yenilenecek; bu arada bu coworker'ı başka bir modele geçirin.",
-            "grokNoSubscription": "Bu xAI hesabının Grok Build'i içeren bir Grok aboneliği yok. grok.com üzerinden abone olun veya bu coworker'ı başka bir sağlayıcıya geçirin."
+            "antigravityVerify": "Google, doğrulayana kadar bu hesabı bekletiyor. Bir bilgisayarda Antigravity'ye bu hesapla giriş yapın, Google'ın adımlarını izleyin, ardından mesajınızı yeniden gönderin.",
+            "antigravityVerifyLink": "Google, doğrulayana kadar bu hesabı bekletiyor. {url} adresini açın, Google'ın adımlarını izleyin, ardından mesajınızı yeniden gönderin.",
+            "grokNoSubscription": "Bu xAI hesabının Grok Build'i içeren bir Grok aboneliği yok. grok.com üzerinden abone olun veya bu coworker'ı başka bir sağlayıcıya geçirin.",
+            "googleFreeTier": "Google'ın ücretsiz katmanı {model} modelini içermiyor. AI Studio anahtarın için faturalandırmayı aç veya başka bir model seç."
         }
     }
 }

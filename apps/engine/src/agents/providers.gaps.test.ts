@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 
@@ -46,12 +46,12 @@ vi.mock('ai-sdk-provider-claude-code', async importOriginal => {
 })
 
 const { afterEach, beforeEach, describe, expect, it } = await import('vitest')
-const { generateText, tool } = await import('ai')
+const { generateText, stepCountIs, streamText, tool } = await import('ai')
 const { z } = await import('zod')
 const { agentConfigSchema, connectionConfigSchema } = await import('@rerun/contracts')
 const { CLAUDE_COMPACTION_ENV, CLAUDE_HARNESS_ENV, CODEX_HARNESS_OVERRIDES, CODEX_ONE_SHOT_INSTRUCTIONS, modelFor, resolveModel } = await import('./providers.js')
 const { applyCaching } = await import('./caching.js')
-const { codexHomeDir, workspaceDir } = await import('../config/paths.js')
+const { claudeConfigDir, codexHomeDir, workspaceDir } = await import('../config/paths.js')
 
 type Provider = import('@rerun/contracts').Provider
 
@@ -78,6 +78,17 @@ const CHAT_COMPLETION = {
     usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
 }
 
+const RESPONSES_ANSWER = {
+    id: 'resp_1',
+    object: 'response',
+    created_at: 1,
+    model: 'm',
+    status: 'completed',
+    incomplete_details: null,
+    output: [{ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'hi', annotations: [] }] }],
+    usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+}
+
 const ANTHROPIC_MESSAGE = {
     id: 'msg_1',
     type: 'message',
@@ -100,8 +111,8 @@ function respondWith(body: unknown): void {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 }
 
-function sent(): { url: string; headers: Headers; body: Record<string, any> } {
-    const [url, init] = fetchMock.mock.calls[0] as [string | URL, RequestInit]
+function sent(call = 0) {
+    const [url, init] = fetchMock.mock.calls[call] as [string | URL, RequestInit]
     return { url: String(url), headers: new Headers(init.headers), body: JSON.parse(String(init.body)) }
 }
 
@@ -168,12 +179,32 @@ describe('resolveModel over the OpenAI chat format', () => {
     })
 })
 
+describe("resolveModel on OpenAI's own API", () => {
+    it('sends the request to the regional host the connection names, trailing slash dropped', async () => {
+        respondWith(RESPONSES_ANSWER)
+        const agent = agentOn('openai', 'gpt-6.1-terra', { OPENAI_API_KEY: 'sk-proj-eu' }, { baseUrl: 'https://eu.api.openai.com/v1/' })
+
+        await generateText({ model: resolveModel(agent).model, prompt: 'hello' })
+
+        expect(sent().url).toBe('https://eu.api.openai.com/v1/responses')
+        expect(sent().headers.get('authorization')).toBe('Bearer sk-proj-eu')
+    })
+
+    it('stays on api.openai.com when the connection names no host', async () => {
+        respondWith(RESPONSES_ANSWER)
+
+        await generateText({ model: resolveModel(agentOn('openai', 'gpt-6.1-terra', { OPENAI_API_KEY: 'sk-proj' })).model, prompt: 'hello' })
+
+        expect(sent().url).toBe('https://api.openai.com/v1/responses')
+    })
+})
+
 describe('resolveModel on a custom endpoint', () => {
     it("sends the request to the endpoint's own address, in plain OpenAI chat with none of OpenRouter's fields", async () => {
         respondWith(CHAT_COMPLETION)
         const agent = agentOn('custom', 'llama3.3:70b', { CUSTOM_API_KEY: 'lk-1' }, { baseUrl: 'http://ollama.lan:11434/v1/' })
 
-        await generateText({ model: resolveModel(agent).model, prompt: 'hello', providerOptions: applyCaching('custom', { system: 's', messages: [], sessionId: 's1', model: 'llama3.3:70b' }).providerOptions })
+        await generateText({ model: resolveModel(agent).model, prompt: 'hello', providerOptions: applyCaching('custom', { system: { stable: 's', volatile: '' }, messages: [], sessionId: 's1', model: 'llama3.3:70b' }).providerOptions })
 
         const request = sent()
         expect(request.url).toBe('http://ollama.lan:11434/v1/chat/completions')
@@ -201,6 +232,156 @@ describe('resolveModel on a custom endpoint', () => {
 
         expect(sent().url).toBe('http://localhost:11434/v1/chat/completions')
         expect(sent().body.reasoning).toBeUndefined()
+    })
+})
+
+// Azure AI Foundry's reasoning models (RER-617): over chat completions they apply their own reasoning
+// effort and refuse any tool alongside it, which a run always has. Over Responses they take both.
+describe('resolveModel on an Azure endpoint serving a reasoning model', () => {
+    const AZURE = 'https://acme.openai.azure.com/openai/v1'
+    const AZURE_REFUSAL = "Function tools with reasoning_effort are not supported for gpt-6.2-sol in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."
+    const lookup = tool({ description: 'Look a word up', inputSchema: z.object({ word: z.string() }), execute: async () => 'found' })
+
+    beforeEach(() => {
+        fetchMock.mockImplementation(async (url: string | URL, init: RequestInit) => {
+            const body = JSON.parse(String(init.body)) as { tools?: unknown[] }
+            if (String(url).endsWith('/chat/completions') && body.tools?.length) {
+                return new Response(JSON.stringify({ error: { message: AZURE_REFUSAL, type: 'invalid_request_error', code: 'unsupported_parameter' } }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+            }
+            const answer = String(url).endsWith('/responses') ? RESPONSES_ANSWER : CHAT_COMPLETION
+            return new Response(JSON.stringify(answer), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        })
+    })
+
+    // The endpoint remembers by model, so each test below runs a model of its own.
+    const urlsSent = () => fetchMock.mock.calls.map(([url]) => String(url))
+
+    it('moves to the Responses API on its own when chat completions refuses the model, and stays there for that model', async () => {
+        const agent = agentOn('custom', 'gpt-6.1-terra', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        const { text } = await generateText({ model: resolveModel(agent).model, prompt: 'what day is it?', tools: { lookup }, maxRetries: 0 })
+
+        expect(text).toBe('hi')
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`, `${AZURE}/responses`])
+        expect(sent(1).body).toMatchObject({ model: 'gpt-6.1-terra', store: false })
+        expect(sent(1).body.tools).toEqual([expect.objectContaining({ type: 'function', name: 'lookup' })])
+
+        fetchMock.mockClear()
+        await generateText({ model: modelFor(agent), prompt: 'summarise', maxRetries: 0 })
+
+        expect(urlsSent()).toEqual([`${AZURE}/responses`])
+    })
+
+    it('keeps the other models of the same endpoint on chat completions', async () => {
+        await generateText({ model: resolveModel(agentOn('custom', 'gpt-6.2-sol-mini', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })).model, prompt: 'what day is it?', tools: { lookup }, maxRetries: 0 })
+        fetchMock.mockClear()
+
+        await generateText({ model: resolveModel(agentOn('custom', 'mistral-large-4-latest', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })).model, prompt: 'hello', maxRetries: 0 })
+
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`])
+    })
+
+    it('leaves any other refusal as it is, without trying the Responses API', async () => {
+        const unsupportedEffort = "reasoning_effort 'low' is not supported, use 'none' or 'high'"
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: unsupportedEffort, type: 'invalid_request_error' } }), { status: 400, headers: { 'Content-Type': 'application/json' } }))
+        const agent = agentOn('custom', 'Mistral-Large-3', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        await expect(generateText({ model: resolveModel(agent).model, prompt: 'hello', maxRetries: 0 })).rejects.toThrow(unsupportedEffort)
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`])
+    })
+
+    it('leaves a server error as it is, even one that names /responses', async () => {
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'upstream /responses failed' } }), { status: 500, headers: { 'Content-Type': 'application/json' } }))
+        const agent = agentOn('custom', 'DeepSeek-V4-Flash', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        await expect(generateText({ model: resolveModel(agent).model, prompt: 'hello', maxRetries: 0 })).rejects.toThrow('upstream /responses failed')
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`])
+    })
+
+    // The Responses API answers whatever the `beforeEach` does not: a stream, or a missing route.
+    const responsesAnswers = (answer: () => Response) => {
+        const chatOrJson = fetchMock.getMockImplementation() as (url: string | URL, init: RequestInit) => Promise<Response>
+        fetchMock.mockImplementation(async (url: string | URL, init: RequestInit) => (String(url).endsWith('/responses') ? answer() : chatOrJson(url, init)))
+    }
+
+    it('moves a streamed run to the Responses API, the way a coworker runs', async () => {
+        responsesAnswers(() => new Response(readFileSync(resolve(import.meta.dirname, '__fixtures__/opencode/responses-go.sse'), 'utf8'), { status: 200, headers: { 'Content-Type': 'text/event-stream' } }))
+        const agent = agentOn('custom', 'gpt-6.2-sol-stream', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        const result = streamText({ model: resolveModel(agent).model, prompt: 'what day is it?', tools: { lookup }, maxRetries: 0 })
+
+        expect(await result.text).toBe('Hello from Luna.')
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`, `${AZURE}/responses`])
+    })
+
+    it('keeps the refusal of chat and stays on chat when the server has no /responses', async () => {
+        responsesAnswers(() => new Response('Not Found', { status: 404 }))
+        const agent = agentOn('custom', 'gpt-6.2-sol-gateway', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        await expect(generateText({ model: resolveModel(agent).model, prompt: 'what day is it?', tools: { lookup }, maxRetries: 0 })).rejects.toThrow(AZURE_REFUSAL)
+        fetchMock.mockClear()
+        await generateText({ model: modelFor(agent), prompt: 'summarise', maxRetries: 0 })
+
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`])
+    })
+
+    it('also moves on a 404 that points at /responses, as OpenAI answers a Responses-only model', async () => {
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { message: 'This model is only supported in v1/responses and not in v1/chat/completions.', type: 'invalid_request_error' } }), { status: 404, headers: { 'Content-Type': 'application/json' } }))
+        const agent = agentOn('custom', 'gpt-6.2-astra-pro', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE })
+
+        const { text } = await generateText({ model: resolveModel(agent).model, prompt: 'hello', maxRetries: 0 })
+
+        expect(text).toBe('hi')
+        expect(urlsSent()).toEqual([`${AZURE}/chat/completions`, `${AZURE}/responses`])
+    })
+
+    it('runs with its tools over the Responses API, kept out of the provider store and at the effort the model picks', async () => {
+        const agent = agentOn('custom', 'gpt-6.2-sol', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE, wire: 'responses' })
+
+        const { text } = await generateText({ model: resolveModel(agent).model, prompt: 'what day is it?', tools: { lookup } })
+
+        const request = sent()
+        expect(text).toBe('hi')
+        expect(request.url).toBe(`${AZURE}/responses`)
+        expect(request.headers.get('authorization')).toBe('Bearer az-key')
+        expect(request.body.model).toBe('gpt-6.2-sol')
+        expect(request.body.tools).toEqual([expect.objectContaining({ type: 'function', name: 'lookup' })])
+        expect(request.body.store).toBe(false)
+        expect(request.body).not.toHaveProperty('reasoning')
+    })
+
+    it('serves the one-shot calls over the Responses API too', async () => {
+        await generateText({ model: modelFor(agentOn('custom', 'gpt-6.2-sol', { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE, wire: 'responses' })), prompt: 'summarise' })
+
+        expect(sent().url).toBe(`${AZURE}/responses`)
+    })
+
+    // A step that called a tool, its thought encrypted or not, then the answer the next step gives.
+    const runTwoSteps = async (model: string, encryptedContent: string | null) => {
+        const reasoning = { type: 'reasoning', id: 'rs_1', summary: [], ...(encryptedContent ? { encrypted_content: encryptedContent } : {}) }
+        const toolStep = { ...RESPONSES_ANSWER, output: [reasoning, { type: 'function_call', id: 'fc_1', call_id: 'call_1', name: 'lookup', arguments: '{"word":"day"}', status: 'completed' }] }
+        fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(toolStep), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        const agent = agentOn('custom', model, { CUSTOM_API_KEY: 'az-key' }, { baseUrl: AZURE, wire: 'responses' })
+
+        await generateText({ model: resolveModel(agent).model, prompt: 'what day is it?', tools: { lookup }, stopWhen: stepCountIs(2) })
+
+        const [, init] = fetchMock.mock.calls[1] as [string | URL, RequestInit]
+        return (JSON.parse(String(init.body)) as { input: Array<Record<string, unknown>> }).input
+    }
+
+    it('leaves out of the next step a thought that came back without its encrypted content, with the ids that point at it', async () => {
+        const input = await runTwoSteps('model-router', null)
+
+        expect(input.some(item => item.type === 'reasoning')).toBe(false)
+        expect(JSON.stringify(input)).not.toContain('rs_1')
+        expect(input.find(item => item.type === 'function_call')).not.toHaveProperty('id')
+        expect(input.find(item => item.type === 'function_call_output')).toMatchObject({ call_id: 'call_1' })
+    })
+
+    it('sends an encrypted thought back to the next step', async () => {
+        const input = await runTwoSteps('gpt-6.2-sol', 'enc-1')
+
+        expect(input).toContainEqual(expect.objectContaining({ type: 'reasoning', id: 'rs_1', encrypted_content: 'enc-1' }))
     })
 })
 
@@ -297,11 +478,14 @@ describe('resolveModel on the claude subscription', () => {
 
         expect(settings.systemPrompt).toBe('You are Rerun.')
         expect(settings.cwd).toBe(workspaceDir('agent-claude'))
-        expect(settings.tools).toEqual(['WebSearch'])
+        expect(settings.tools).toEqual(['ToolSearch', 'WebSearch'])
         expect(settings.persistSession).toBe(false)
+        expect(settings.settingSources).toEqual([])
         expect(settings.env).toMatchObject({ ...CLAUDE_HARNESS_ENV, ...CLAUDE_COMPACTION_ENV, CLAUDE_CODE_OAUTH_TOKEN: 'oauth-token', MCP_TOOL_TIMEOUT: '3600000', AGENT_SECRET: 's' })
         expect(settings.env.ANTHROPIC_API_KEY).toBeUndefined()
         expect(settings).not.toHaveProperty('mcpServers')
+        expect(settings.env.CLAUDE_CONFIG_DIR).toBe(claudeConfigDir('claude-cnx'))
+        expect(existsSync(settings.env.CLAUDE_CONFIG_DIR)).toBe(true)
     })
 
     it('exposes the bridged tools and reports no context occupancy before the run', () => {
@@ -314,11 +498,11 @@ describe('resolveModel on the claude subscription', () => {
         expect(resolved.contextUsage?.()).toBeUndefined()
     })
 
-    it('opens no built-in at all for an agent without the web', () => {
+    it('opens only the tool search for an agent without the web', () => {
         const agent = agentOn('claude', 'opus', { CLAUDE_CODE_OAUTH_TOKEN: 't' })
         agent.config.tools.web = false
         resolveModel(agent)
-        expect(claudeCalls[0]!.defaultSettings.tools).toEqual([])
+        expect(claudeCalls[0]!.defaultSettings.tools).toEqual(['ToolSearch'])
     })
 
     it('sends an empty token rather than none for a claude agent without a connection', () => {
@@ -366,6 +550,31 @@ describe('resolveModel on the codex subscription', () => {
         resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }))
         resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), undefined, undefined, [], { readOnly: true })
         expect(codexAppServerCalls.map(call => call.defaultSettings.sandboxPolicy)).toEqual(['danger-full-access', 'read-only'])
+    })
+
+    it('lets a check-in call the Rerun tools, and declines anything else Codex asks to do there', async () => {
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }))
+        resolveModel(agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' }), undefined, undefined, [], { readOnly: true })
+        const [conversation, checkin] = codexAppServerCalls.map(call => call.defaultSettings)
+        expect(conversation).toMatchObject({ approvalPolicy: 'never', autoApprove: true })
+        expect(checkin).toMatchObject({ approvalPolicy: 'on-request', autoApprove: false })
+        const elicitation = (kind: string, serverName = 'rerun') => ({ id: 1, method: 'mcpServer/elicitation/request' as const, params: { threadId: 't', serverName, _meta: { codex_approval_kind: kind } } })
+        await expect(checkin.serverRequests.onMcpElicitation(elicitation('mcp_tool_call'))).resolves.toEqual({ action: 'accept', content: {} })
+        await expect(checkin.serverRequests.onMcpElicitation(elicitation('other'))).resolves.toBeUndefined()
+        await expect(checkin.serverRequests.onMcpElicitation(elicitation('mcp_tool_call', 'other'))).resolves.toBeUndefined()
+        expect(checkin.serverRequests.onCommandExecutionApproval).toBeUndefined()
+    })
+
+    it('runs a read-only coworker in the sandbox that writes nowhere, its relayed apps approved with the Rerun tools', async () => {
+        const agent = agentOn('codex', 'gpt-5.5', { CODEX_OAUTH_TOKEN: 't' })
+        agent.config.readOnly = true
+        const relay = { agentId: agent.id, name: 'github', tools: [], call: async () => ({ content: [] }) }
+        resolveModel(agent, undefined, undefined, [{ name: 'github', args: [], env: {}, headers: {}, relay, relayHttp: { url: 'http://127.0.0.1:1/github', bearerToken: 'b' } }])
+        const settings = codexAppServerCalls[0]!.defaultSettings
+        expect(settings).toMatchObject({ sandboxPolicy: 'read-only', approvalPolicy: 'on-request', autoApprove: false })
+        const elicitation = (serverName: string) => ({ id: 1, method: 'mcpServer/elicitation/request' as const, params: { threadId: 't', serverName, _meta: { codex_approval_kind: 'mcp_tool_call' } } })
+        await expect(settings.serverRequests.onMcpElicitation(elicitation('github'))).resolves.toEqual({ action: 'accept', content: {} })
+        await expect(settings.serverRequests.onMcpElicitation(elicitation('other'))).resolves.toBeUndefined()
     })
 
     it('keeps the web search off for an agent without the web', () => {

@@ -53,6 +53,9 @@
     },
     "file": {
         "open": "Відкрити {name}",
+        "play": "Відтворити {name}",
+        "pause": "Призупинити {name}",
+        "seek": "Перемотати {name}",
         "title": "{count, plural, =0 {Файл} one {Файл} few {# файли} many {# файлів} other {# файлу}}",
         "size": {
             "b": "{value} Б",
@@ -76,7 +79,12 @@
         "count": "{count, plural, one {# джерело} few {# джерела} many {# джерел} other {# джерела}}"
     },
     "table": {
-        "partial": "{shown} з {total}"
+        "partial": "{shown} з {total}",
+        "open": "Відкрити таблицю",
+        "openTable": "Відкрити таблицю {table}",
+        "rowsAndColumns": "{rows, plural, one {# рядок} few {# рядки} many {# рядків} other {# рядка}} · {columns, plural, one {# стовпець} few {# стовпці} many {# стовпців} other {# стовпця}}",
+        "boxDatabase": "База даних Box",
+        "empty": "У цій таблиці ще немає рядків."
     },
     "published": {
         "asksPublic": "{coworker} хоче, щоб посилання міг відкрити будь-хто",
@@ -97,6 +105,15 @@
             "workspace": "Учасники простору {workspace}",
             "password": "Будь-хто з паролем",
             "invited": "Лише запрошені вами"
-        }
+        },
+        "reload": "Перезавантажити"
+    },
+    "routineOffer": {
+        "title": "{name} виконав(-ла) перше завдання",
+        "text": "Повторювати його щоранку без вашого запиту? Перетворіть на рутину одним кліком.",
+        "accept": "Так, щоранку",
+        "notNow": "Не зараз",
+        "created": "Рутину створено: щоранку о 8:00",
+        "failed": "Не вдалося створити рутину. Спробуйте ще раз за мить."
     }
 }

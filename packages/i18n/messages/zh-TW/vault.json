@@ -78,6 +78,7 @@
         "moreScopes": "有同事需要 {name} 未授予的 {count, plural, other {# 項權限}}。重新連線即可授予。",
         "notSetUp": "{name} 尚未設定。",
         "reconnect": "重新連線",
+        "changeCredentials": "變更憑證",
         "everyone": "所有同事",
         "everyoneHint": "之後新增的同事也會取得。",
         "coworkers": "同事",
@@ -88,7 +89,9 @@
         "accountName": "帳號名稱",
         "namePlaceholder": "為這個帳號命名",
         "renameSecret": "重新命名密鑰",
-        "secretName": "密鑰名稱"
+        "secretName": "密鑰名稱",
+        "boxHolders": "{count, plural, =0 {此 Box 中沒有同事擁有} other {{total} 位中有 {count} 位擁有}}",
+        "wholeBox": "{box} 的所有同事"
     },
     "delete": {
         "button": "刪除",
@@ -135,7 +138,48 @@
         "add": "新增伺服器",
         "addServers": "新增 {count} 個伺服器",
         "incomplete": "請為每個伺服器提供名稱，以及位址或指令",
-        "partlyAdded": "{count, plural, other {已新增 # 個伺服器，下一個失敗：{reason}}}"
+        "partlyAdded": "{count, plural, other {已新增 # 個伺服器，下一個失敗：{reason}}}",
+        "addHeader": "新增標頭",
+        "auth": {
+            "key": "API 金鑰",
+            "keyPlaceholder": "貼上金鑰",
+            "keyHint": "隨每次呼叫傳送。無需在瀏覽器中登入。",
+            "emptyKeyHint": "留空則在伺服器要求時從瀏覽器登入。",
+            "places": {
+                "bearer": "Authorization: Bearer",
+                "query": "在位址中",
+                "bearerShort": "Bearer",
+                "queryShort": "在 URL 中"
+            },
+            "param": "參數名稱",
+            "tabs": {
+                "label": "連線方式",
+                "key": "API 金鑰",
+                "client": "OAuth 應用程式",
+                "headers": "標頭"
+            },
+            "client": {
+                "redirect": "重新導向 URI",
+                "redirectHint": "將它加入你在服務供應商建立的 OAuth 應用程式。",
+                "copy": "複製重新導向 URI",
+                "id": "Client ID",
+                "secret": "Client secret",
+                "methods": {
+                    "post": "在請求內文中傳送",
+                    "basic": "HTTP Basic 標頭",
+                    "postShort": "內文",
+                    "basicShort": "Basic"
+                }
+            }
+        }
+    },
+    "editMcp": {
+        "title": "伺服器",
+        "edit": "編輯",
+        "save": "儲存",
+        "cancel": "取消",
+        "unchanged": "保持不變",
+        "incomplete": "請為伺服器提供名稱，以及位址或指令"
     },
     "paid": {
         "managedInApp": "它的名額和帳單都在「應用程式」選單的 {provider} 視窗中。",
@@ -143,5 +187,22 @@
         "connecting": "連線中",
         "disconnectDescription": "使用此帳號的同事會立即失去 {provider} 工具。名額會保留在您的方案中，可供其他帳號使用。",
         "disconnected": "已中斷 {name} 的連線"
+    },
+    "list": {
+        "accounts": "{count, plural, other {# 個帳號}}",
+        "others": "伺服器和金鑰",
+        "unnamed": "未命名帳號",
+        "attention": "需要處理"
+    },
+    "naming": {
+        "title": "為此帳號命名",
+        "label": "帳號名稱",
+        "hint": "您和同事在 {app} 出現的任何地方都會看到這個名稱，請取一個便於區分的名稱。",
+        "work": "工作",
+        "personal": "個人",
+        "others": "您的其他 {app} 帳號",
+        "required": "請為此帳號命名。",
+        "taken": "另一個 {app} 帳號已使用此名稱。",
+        "save": "儲存"
     }
 }

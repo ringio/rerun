@@ -4,13 +4,13 @@ import { getWorkspaceConnection } from '@/app/api/_services/workspace-engine.ser
 import { GeneralAlreadyOpenError, recordMessageSent, resolveAgentTarget } from '@/app/api/_services/chat.service'
 import { startChat } from '@/lib/chat/start-chat'
 import { cancelRun } from '@/lib/engine/client'
-import { isPhoneStepPending } from '@rerun/cloud/phone.server'
-import { cancelForemanSessionRuns, copyToShippedForemanRow, findForemanGeneral, loadForemanConversation, loadForemanConversationById, startEngineConversation } from '@/lib/foreman/conversation'
+import { cancelForemanSessionRuns, copyToShippedForemanRow, engineSessionOf, findForemanGeneral, loadForemanConversation, loadForemanConversationById, startEngineConversation } from '@/lib/foreman/conversation'
 import { foremanEngineBrief } from '@/lib/foreman/engine-brief'
 import { readAnswers, writeAnswers } from '@/lib/foreman/profile'
 import { loadForemanState } from '@/lib/foreman/state'
 import { resolveForemanSurface } from '@/lib/foreman/surface.server'
-import { PHONE_REQUIRED_MESSAGE } from '@rerun/cloud/phone'
+import { workspaceBrand } from '@/lib/brand/workspace'
+import { RERUN_BRAND } from '@rerun/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DELETE, GET, POST } from './route'
 
@@ -18,17 +18,17 @@ vi.mock('@/lib/i18n/request-locale', () => ({ requestTimeZone: vi.fn(async () =>
 vi.mock('@/app/api/_auth/ownership', () => ({ requireWorkspaceContext: vi.fn() }))
 vi.mock('@/lib/services/embed', () => ({ embedTextShared: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/app/api/_auth/access', async importOriginal => ({
+    COWORKER_NOT_FOUND: 'coworkerNotFound',
     actorFromContext: vi.fn(() => ({ kind: 'user', userId: 'user-1', workspaceId: 7, role: 'member', boxScope: 'assigned' })),
     callableEngineAgentIds: vi.fn(),
     assertRunInReach: (await importOriginal<typeof import('@/app/api/_auth/access')>()).assertRunInReach,
     runSessionsInReach: vi.fn(async () => ({ inReach: (sessionId: string) => sessionId === 'session' })),
 }))
 vi.mock('@/lib/foreman/hub-token', () => ({ mintForemanHubToken: vi.fn(() => null) }))
-vi.mock('@rerun/cloud/phone.server', () => ({ isPhoneStepPending: vi.fn() }))
 vi.mock('@/app/api/_services/me.service', () => ({ messageAuthorOf: vi.fn(() => ({ id: 'user-1', name: 'Ada' })) }))
-vi.mock('@/app/api/_services/workspace-engine.service', () => ({ getWorkspaceConnection: vi.fn(), NoEngineError: class NoEngineError extends Error {} }))
+vi.mock('@/app/api/_services/workspace-engine.service', async () => ({ getWorkspaceConnection: vi.fn(), ...(await import('@/app/api/_services/no-engine-error')) }))
 vi.mock('@/lib/chat/start-chat', () => ({ QUEUED_RETRY_DELAYS_MS: [], startChat: vi.fn() }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/chat.service', () => ({
     resolveAgentTarget: vi.fn(),
     recordMessageSent: vi.fn(),
@@ -38,7 +38,7 @@ vi.mock('@/app/api/_services/chat.service', () => ({
         }
     },
 }))
-vi.mock('@/lib/engine/client', () => ({ cancelRun: vi.fn(), getRun: vi.fn(async (_conn: unknown, _agent: string, runId: string) => ({ id: runId, sessionId: runId === 'run-a' ? 'session' : 'another-members' })), reconnectRun: vi.fn(), supportsForemanVault: vi.fn().mockResolvedValue(false), supportsBrainSkillAudience: vi.fn().mockResolvedValue(false), supportsServiceTarget: vi.fn().mockResolvedValue(false) }))
+vi.mock('@/lib/engine/client', () => ({ cancelRun: vi.fn(), getRun: vi.fn(async (_conn: unknown, _agent: string, runId: string) => ({ id: runId, sessionId: runId === 'run-a' ? 'session' : 'another-members' })), reconnectRun: vi.fn(), supportsForemanVault: vi.fn().mockResolvedValue(false), supportsBrainSkillAudience: vi.fn().mockResolvedValue(false), supportsServiceTarget: vi.fn().mockResolvedValue(false), supportsForemanToolRules: vi.fn().mockResolvedValue(false) }))
 vi.mock('@/lib/foreman/conversation', () => ({
     cancelForemanSessionRuns: vi.fn(),
     engineSessionOf: vi.fn().mockResolvedValue(null),
@@ -48,10 +48,11 @@ vi.mock('@/lib/foreman/conversation', () => ({
     startEngineConversation: vi.fn(),
     copyToShippedForemanRow: vi.fn(),
 }))
-vi.mock('@/lib/foreman/engine-brief', () => ({ foremanEngineBrief: vi.fn() }))
+vi.mock('@/lib/foreman/engine-brief', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/foreman/engine-brief')>()), foremanEngineBrief: vi.fn() }))
 vi.mock('@/lib/foreman/profile', () => ({ readAnswers: vi.fn(), writeAnswers: vi.fn() }))
 vi.mock('@/lib/foreman/state', () => ({ loadForemanState: vi.fn() }))
 vi.mock('@/lib/foreman/surface.server', () => ({ resolveForemanSurface: vi.fn() }))
+vi.mock('@/lib/brand/workspace', async () => ({ workspaceBrand: vi.fn(async () => (await import('@rerun/contracts')).RERUN_BRAND) }))
 
 const URL = 'https://rerun.test/api/chat/foreman/engine'
 const post = (extra: Record<string, unknown> = {}) => new Request(URL, { method: 'POST', body: JSON.stringify({ sessionId: 'session', text: 'ship it', ...extra }) })
@@ -59,7 +60,6 @@ const post = (extra: Record<string, unknown> = {}) => new Request(URL, { method:
 const engineStream = (engineSessionId: string, runId: string) => new Response('data: {}\n\n', { headers: { 'x-session-id': engineSessionId, 'x-run-id': runId } })
 
 function onTheEngine() {
-    vi.mocked(isPhoneStepPending).mockResolvedValue(false)
     vi.mocked(resolveForemanSurface).mockResolvedValue('engine' as never)
     vi.mocked(getWorkspaceConnection).mockResolvedValue({ baseUrl: 'https://engine.test', apiKey: null } as never)
     vi.mocked(resolveAgentTarget).mockResolvedValue({ conn: { baseUrl: 'https://engine.test', apiKey: null }, engineAgentId: 'foreman' } as never)
@@ -74,47 +74,24 @@ describe('/api/chat/foreman/engine', () => {
         vi.mocked(resolveForemanSurface).mockResolvedValue('hub' as never)
     })
 
-    it('turns away a message from an account that still owes its phone number', async () => {
-        vi.mocked(isPhoneStepPending).mockResolvedValue(true)
-
-        const response = await POST(post())
-
-        expect(response.status).toBe(403)
-        expect(await response.json()).toEqual({ error: PHONE_REQUIRED_MESSAGE })
-        expect(loadForemanState).not.toHaveBeenCalled()
-    })
-
-    it('lets a message from an account that owes nothing through', async () => {
-        vi.mocked(isPhoneStepPending).mockResolvedValue(false)
-
-        const response = await POST(post())
-
-        expect(response.status).toBe(409)
-        expect(loadForemanState).toHaveBeenCalledOnce()
-    })
-
     // RER-463: the app was in French through the device's cookie, Chrome put English first.
     it('reads the language the app is shown in, the device choice before the browser', async () => {
-        vi.mocked(isPhoneStepPending).mockResolvedValue(false)
-
+    
         await POST(new Request(URL, { method: 'POST', headers: { cookie: 'NEXT_LOCALE=fr', 'accept-language': 'en-US,en;q=0.9' }, body: JSON.stringify({ sessionId: 'session', text: 'ship it' }) }))
 
         expect(vi.mocked(loadForemanState).mock.calls[0][1]).toBe('French')
     })
 
-    it('still reopens the conversation of an account that owes its phone number', async () => {
-        vi.mocked(isPhoneStepPending).mockResolvedValue(true)
+    it('reopens the conversation', async () => {
         vi.mocked(loadForemanConversation).mockResolvedValue(null)
 
         const response = await GET(new Request(URL))
 
         expect(response.status).toBe(200)
-        expect(isPhoneStepPending).not.toHaveBeenCalled()
     })
 
     it('hands the engine the coworkers the member reaches, so call_agent names no other', async () => {
-        vi.mocked(isPhoneStepPending).mockResolvedValue(false)
-        vi.mocked(resolveForemanSurface).mockResolvedValue('engine' as never)
+            vi.mocked(resolveForemanSurface).mockResolvedValue('engine' as never)
         vi.mocked(resolveAgentTarget).mockResolvedValue({ conn: { baseUrl: 'https://engine.test', apiKey: null }, engineAgentId: 'foreman' } as never)
         vi.mocked(callableEngineAgentIds).mockResolvedValue(['engine-open'])
         vi.mocked(startChat).mockResolvedValue(new Response('', { status: 500 }))
@@ -133,6 +110,16 @@ describe('/api/chat/foreman/engine', () => {
         await POST(post({ text: 'Here are my answers:\n\n**Which job first?**\nSuivre les prix' }))
 
         expect(vi.mocked(foremanEngineBrief).mock.calls.map(([, options]) => options?.typed)).toEqual([true, false])
+    })
+
+    // The board gestures only go where the board is drawn (RER-1061).
+    it('briefs a turn of the web app as read on the board', async () => {
+        onTheEngine()
+        vi.mocked(startChat).mockResolvedValue(new Response('', { status: 500 }))
+
+        await POST(post({ text: 'Show me Léa.' }))
+
+        expect(vi.mocked(foremanEngineBrief).mock.calls[0]?.[1]?.surface).toBe('board')
     })
 
     describe('the first words the welcome page leaves owed', () => {
@@ -242,6 +229,39 @@ describe('/api/chat/foreman/engine', () => {
             expect(response.headers.get('X-Session-Id')).toBe('general')
         })
 
+        it('takes a message sent to a General reset meanwhile to the General of now, whatever kind the client names', async () => {
+            vi.mocked(engineSessionOf).mockResolvedValueOnce({ engineSessionId: 'engine-old', archived: true, formerGeneral: true })
+            vi.mocked(findForemanGeneral).mockResolvedValue({ id: 'general', engineSessionId: 'engine-general' })
+            vi.mocked(startChat).mockResolvedValue(engineStream('engine-general', 'run-3'))
+
+            const response = await POST(post({ kind: 'thread' }))
+
+            expect(vi.mocked(startChat).mock.calls[0][2]).toMatchObject({ sessionId: 'engine-general' })
+            expect(response.headers.get('X-Session-Id')).toBe('general')
+        })
+
+        it('opens a new General, under an id of its own, for a message sent to a General reset meanwhile', async () => {
+            vi.mocked(engineSessionOf).mockResolvedValueOnce({ engineSessionId: 'engine-old', archived: true, formerGeneral: true })
+            vi.mocked(findForemanGeneral).mockResolvedValue(null)
+            vi.mocked(startChat).mockResolvedValue(engineStream('engine-1', 'run-1'))
+
+            const response = await POST(post({ kind: 'general' }))
+
+            const [, newId, , , kind] = vi.mocked(startEngineConversation).mock.calls[0]
+            expect(kind).toBe('general')
+            expect(newId).not.toBe('session')
+            expect(response.headers.get('X-Session-Id')).toBe(newId)
+        })
+
+        it('still refuses a message to a thread archived by hand', async () => {
+            vi.mocked(engineSessionOf).mockResolvedValueOnce({ engineSessionId: 'engine-old', archived: true, formerGeneral: false })
+
+            const response = await POST(post({ kind: 'thread' }))
+
+            expect(response.status).toBe(409)
+            expect(startChat).not.toHaveBeenCalled()
+        })
+
         it('starts the message over on the General another tab opened meanwhile, and stops the orphan run', async () => {
             vi.mocked(findForemanGeneral).mockResolvedValue(null)
             vi.mocked(startChat).mockResolvedValueOnce(engineStream('engine-orphan', 'run-orphan')).mockResolvedValueOnce(engineStream('engine-winner', 'run-winner'))
@@ -280,5 +300,15 @@ describe('/api/chat/foreman/engine', () => {
 
         expect(response.status).toBe(502)
         expect(cancelRun).not.toHaveBeenCalled()
+    })
+
+    it('answers as for no such coworker in a white label workspace, which has no Chief of Staff', async () => {
+        vi.mocked(workspaceBrand).mockResolvedValue({ ...RERUN_BRAND, organizationId: 'org-nordlys', name: 'Nordlys' })
+        for (const response of [await POST(post()), await GET(new Request(URL)), await DELETE(new Request(`${URL}?runId=run-a`, { method: 'DELETE' }))]) {
+            expect(response.status).toBe(404)
+            expect(await response.json()).toEqual({ error: 'coworkerNotFound' })
+        }
+        expect(loadForemanState).not.toHaveBeenCalled()
+        vi.mocked(workspaceBrand).mockResolvedValue(RERUN_BRAND)
     })
 })

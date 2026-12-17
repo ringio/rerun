@@ -3,7 +3,6 @@
 import { Icon } from '@/components/ui/icon'
 import { TemplateBoardPreview } from '@rerun/ui/iso-grid'
 import { Badge } from '@rerun/ui/primitives'
-import { TemplatePriceBadge } from '@/components/templates/TemplatePriceBadge'
 import { templateStatusLabel, templateStatusTone } from '@/lib/templates/status'
 import type { LibraryTemplate } from '@/lib/templates/library'
 import { LayersIcon } from '@/lib/icons'
@@ -12,8 +11,8 @@ import { useTranslations } from 'next-intl'
 export function TemplateDetailMedia({ template, showStatus }: { template: LibraryTemplate; showStatus: boolean }) {
     const tStatus = useTranslations('templates.status')
     return (
-        // shrink-0 : le bandeau ne tient que par son ratio. Sans lui, un ancêtre en flex l'étire sur
-        // toute la hauteur du panneau et pousse le titre, le prix et les agents sous la ligne de flottaison.
+        // shrink-0: the banner holds only by its ratio. Without it, a flex ancestor stretches it over the
+        // whole panel height and pushes the title, the price and the agents below the fold.
         <div className="relative flex aspect-video shrink-0 items-center justify-center overflow-hidden border-b bg-muted/40">
             {template.agents.length > 0 ? (
                 <TemplateBoardPreview agents={template.agents} connectors={template.connectors} className="size-full" />
@@ -27,9 +26,6 @@ export function TemplateDetailMedia({ template, showStatus }: { template: Librar
                     </Badge>
                 </span>
             )}
-            <span className="absolute end-3 top-3 z-10 flex rounded-full bg-background/70 backdrop-blur empty:hidden">
-                <TemplatePriceBadge pricing={template.pricing} access={template.access} />
-            </span>
         </div>
     )
 }

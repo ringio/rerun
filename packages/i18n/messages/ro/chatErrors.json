@@ -4,6 +4,9 @@
         "title": "Model la capacitate maximă",
         "message": "Acest model nu are capacitate disponibilă acum. Încercați din nou peste câteva momente sau alegeți alt model."
     },
+    "providerRefusal": {
+        "message": "Furnizorul modelului a refuzat această cerere: „{reason}” Retrimiterea ei va primi același răspuns, așa că treceți la alt model pentru a continua."
+    },
     "opencodePrivacy": {
         "title": "Blocat de setările OpenCode",
         "region": "Contul dumneavoastră OpenCode permite doar modele găzduite în Europa și Statele Unite. Selectați Global la Privacy în consola OpenCode sau alegeți alt model.",
@@ -27,7 +30,8 @@
         "machine_memory": "Mașina nu mai are memorie",
         "machine_disk": "Discul mașinii este plin",
         "machine_busy": "Mașina este prea ocupată",
-        "machine_starting": "Mașina pornește"
+        "machine_starting": "Mașina pornește",
+        "tool_loop": "Coworkerul a rămas blocat într-o buclă"
     },
     "messages": {
         "budget": "Creditele {brand} s-au epuizat pentru această perioadă. Adăugați credite sau așteptați resetarea lunară.",
@@ -42,7 +46,8 @@
         "machine_memory": "Memoria mașinii dumneavoastră s-a umplut și o comandă a fost oprită. Închideți browserele de care coworkerii nu mai au nevoie, dați-le pași mai mici sau treceți la o mașină mai mare.",
         "machine_disk": "Discul mașinii dumneavoastră este plin, așa că nu se mai poate salva nimic. Ștergeți fișierele de care coworkerii nu mai au nevoie sau adăugați spațiu de stocare.",
         "machine_busy": "Mașina dumneavoastră a fost prea ocupată pentru a răspunde la timp: rulează prea multe lucruri simultan. Încercați din nou peste câteva momente sau treceți la o mașină mai mare.",
-        "machine_starting": "Mașina dumneavoastră repornește și nu este încă pregătită. Încercați din nou peste câteva momente."
+        "machine_starting": "Mașina dumneavoastră repornește și nu este încă pregătită. Încercați din nou peste câteva momente.",
+        "tool_loop": "Coworkerul repeta același apel și primea același răspuns, așa că rularea a fost oprită. Treceți la un model mai puternic sau reformulați cererea."
     },
     "limits": {
         "titles": {
@@ -63,7 +68,9 @@
             "opencode": "Limita OpenCode Go atinsă",
             "openaiCredits": "Creditele OpenAI API s-au epuizat",
             "anthropicCredits": "Creditele Anthropic API s-au epuizat",
-            "grokNoSubscription": "Niciun abonament Grok"
+            "grokNoSubscription": "Niciun abonament Grok",
+            "googleFreeTier": "{model} nu este inclus în nivelul gratuit Google",
+            "antigravityVerify": "Google trebuie să verifice acest cont"
         },
         "messages": {
             "openaiCredits": "Contul dumneavoastră OpenAI API nu mai are credite. Adăugați credite pe platform.openai.com sau treceți acest coworker la alt model.",
@@ -86,7 +93,10 @@
             "weekly": "Planul dumneavoastră {plan} a atins limita săptămânală. Treceți acest coworker la alt model până la începutul săptămânii următoare.",
             "model": "Planul dumneavoastră {plan} a atins limita pentru {model}. Celelalte modele {plan} încă funcționează: treceți la unul dintre ele.",
             "sessionResets": "Planul dumneavoastră {plan} și-a epuizat fereastra de utilizare curentă. Se reîncarcă la {resetsAt}; între timp, treceți acest coworker la alt model.",
-            "session": "Planul dumneavoastră {plan} și-a epuizat fereastra de utilizare curentă. Se reîncarcă automat; între timp, treceți acest coworker la alt model."
+            "session": "Planul dumneavoastră {plan} și-a epuizat fereastra de utilizare curentă. Se reîncarcă automat; între timp, treceți acest coworker la alt model.",
+            "antigravityVerify": "Google blochează acest cont până îl verificați. Conectați-vă cu el la Antigravity pe un computer, urmați pașii Google, apoi trimiteți din nou mesajul.",
+            "antigravityVerifyLink": "Google blochează acest cont până îl verificați. Deschideți {url}, urmați pașii Google, apoi trimiteți din nou mesajul.",
+            "googleFreeTier": "Nivelul gratuit Google nu include {model}. Activează facturarea pentru cheia ta AI Studio sau alege alt model."
         }
     }
 }

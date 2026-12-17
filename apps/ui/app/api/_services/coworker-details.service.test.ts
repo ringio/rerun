@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceContext } from '@/app/api/_auth/ownership'
 import { normalizeNotificationPrefs } from '@/lib/notifications/prefs'
 
-vi.mock('server-only', () => ({}))
 const mocks = vi.hoisted(() => ({
     assertAgentAccess: vi.fn(),
     resolveAgentTarget: vi.fn(),
@@ -137,7 +136,7 @@ describe('coworker details', () => {
 
         await setCoworkerNotifications(ctx, 'a1', 'muted')
 
-        expect(mocks.patchNotificationPrefs).toHaveBeenCalledWith('u1', { coworkers: { a1: { mode: 'muted', follow: true } } })
+        expect(mocks.patchNotificationPrefs).toHaveBeenCalledWith('u1', 7, { coworkers: { a1: { mode: 'muted', follow: true } } })
     })
 
     it('lets a member who only uses the Box set their own notifications for its coworker', async () => {

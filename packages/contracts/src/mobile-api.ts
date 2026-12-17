@@ -2,12 +2,16 @@ import { z } from 'zod'
 
 import { featureRequestSendSchema } from './chat-hitl.js'
 import { hubForemanSideQuestionRequestSchema, hubSideQuestionRequestSchema, sideQuestionErrorSchema, sideQuestionReplySchema } from './chat-side-question.js'
+import { antigravitySignInFinishInputSchema, antigravitySignInStartSchema } from './antigravity.js'
 import { agentKeysListSchema, createCoworkerSchema, createdCoworkerSchema, updateAgentKeysSchema, updateCoworkerSchema } from './agent.js'
 import { accountDeletionStatusSchema, appSessionSchema, backupCodeRequestSchema, deleteAccountRequestSchema, emailCodePreparedSchema, emailCodeRequestSchema, passkeyAloneSignInRequestSchema, passkeyOptionsSchema, passkeySignInRequestSchema, phoneCodeRequestSchema, phoneCodeSentSchema, phoneSignInRequestSchema, raisedSessionSchema, signInRefusalSchema } from './app-auth.js'
-import { agentViewSchema, boardAgentSchema, boxSchema, workspaceSummarySchema } from './board.js'
+import { agentViewSchema, boardAgentSchema, boxSchema, coworkerEmailViewSchema, workspaceSummarySchema } from './board.js'
 import { brainRevertRequestSchema } from './brain.js'
 import { clientConfigSchema } from './client.js'
-import { machineHealthViewSchema } from './health.js'
+import { machineHealthViewSchema, machineSaturationViewSchema } from './health.js'
+import { planNudgeRecordSchema, planNudgeStateSchema } from './plan-nudge.js'
+import { rewindCardQuerySchema, rewindSharedSchema, rewindViewSchema } from './rewind.js'
+import { freeMachineStorageRequestSchema, machineStorageQuerySchema, machineStorageViewSchema } from './storage.js'
 import {
     agentModelsSchema,
     aiConnectionCreatedSchema,
@@ -21,16 +25,21 @@ import {
     grokSignInPollSchema,
     grokSignInStartSchema,
     connectionUsageSchema,
+    modelPinInputSchema,
+    modelPinsSchema,
     createAiConnectionInputSchema,
     replaceAiConnectionKeyInputSchema,
     setAgentModelSchema,
+    setAgentSmartRoutingSchema,
     updateConnectionSchema,
     workspaceDefaultInputSchema,
 } from './connection.js'
-import { activeRunSchema, agentConversationsOverviewSchema, conversationHitSchema, conversationMessageSchema, conversationPageQuerySchema, conversationPageSchema, generalThreadPageQuerySchema, generalThreadPageSchema, conversationReplyResultSchema, conversationReplySchema, conversationSchema, inboxSchema, markHandledSchema, renameConversationSchema, sessionKindSchema } from './conversation.js'
+import { activeRunSchema, agentConversationsOverviewSchema, conversationHitSchema, conversationListQuerySchema, conversationMessageSchema, conversationPageQuerySchema, conversationPageSchema, generalThreadPageQuerySchema, generalThreadPageSchema, threadPlacesSchema, conversationReplyResultSchema, conversationReplySchema, conversationSchema, forkedConversationSchema, inboxSchema, markHandledSchema, renameConversationSchema, sessionKindSchema } from './conversation.js'
 import { desktopSocketRequestSchema, desktopSocketSchema, takeoverRequestSchema, takeoverResultSchema } from './desktop.js'
-import { stickerIconSchema } from './coworker-look.js'
+import { coworkerStickerSchema, stickerIconSchema } from './coworker-look.js'
+import { savedCoworkerLookSchema, stickerIconPageQuerySchema, stickerIconPageSchema, stickerPictureSchema } from './sticker-catalog.js'
 import { coworkerFilesSchema } from './file.js'
+import { coworkerTableQuerySchema, coworkerTableSchema } from './engine-data.js'
 import {
     foremanEngineConversationSchema,
     foremanEngineFilesSchema,
@@ -41,22 +50,25 @@ import {
     foremanStateSchema,
     foremanTrialResultSchema,
 } from './foreman.js'
-import { hubEndpoint, hubErrorSchema, type HubEndpoint } from './hub-endpoint.js'
-import { deviceTokenSchema, meSchema, memberProfileSchema } from './me.js'
+import { hubEndpoint, hubErrorSchema, type HubEndpoint, type HubPage } from './hub-endpoint.js'
+import { devicePushRequestSchema, devicePushSchema, deviceTokenSchema, meSchema, memberProfileSchema } from './me.js'
 import { inboxMentionSchema, mentionMemberSchema } from './member-mentions.js'
 import { messageFeedbackDetailsRequestSchema, messageFeedbackEntrySchema, messageFeedbackRateRequestSchema, messageFeedbackScopeSchema } from './message-feedback.js'
 import { notificationPrefsPatchSchema, notificationPrefsSchema } from './notifications.js'
 import { onboardingEngineSchema, onboardingStateSchema } from './onboarding.js'
 import { changeOpenChatsSchema, openChatsSchema } from './open-chats.js'
+import { newBoxSchema } from './organization-api-schemas.js'
 import { paidDataAlwaysAllowSchema } from './paid-data.js'
-import { makePublishedPublicSchema, publishedLinkChangedSchema, publishedLinkReadSchema } from './published.js'
-import { remoteComputerRuleSchema } from './remote-computer.js'
-import { routinesViewSchema, updateRoutineSchema } from './routine.js'
-import { connectTargetSchema, installedServiceSchema, installResultSchema, installServiceInputSchema, mcpServerViewSchema, resolvedServiceSchema, resolveServicesInputSchema, signInClaimSchema } from './service.js'
+import { makePublishedPublicSchema, publishedLinkChangedSchema, publishedLinkReadSchema, publishedPageOpenSchema } from './published.js'
+import { remoteAccessModeSchema, remoteComputerRuleSchema, remoteComputerSettingsPatchSchema, remoteCoworkerApprovalSchema } from './remote-computer.js'
+import { routineRunSchema, routinesViewSchema, updateRoutineSchema } from './routine.js'
+import { connectTargetSchema, installedServiceSchema, installResultSchema, installServiceInputSchema, mcpServerViewSchema, resolvedServiceSchema, resolveServicesInputSchema, serviceSearchQuerySchema, serviceSearchResultSchema, signInClaimSchema } from './service.js'
 import { sessionSourceSchema } from './session.js'
+import { routineOfferDecidedSchema, routineOfferDecideRequestSchema, routineOfferReadSchema } from './routine-offer.js'
 import { skillProposalDecideRequestSchema, skillProposalSchema, skillProposalsListSchema } from './skill-proposal.js'
 import { skillSummariesViewSchema } from './skill.js'
 import { attachVaultAccountInputSchema, coworkerVaultAccountsSchema } from './vault.js'
+import { voiceCallSchema } from './voice-call.js'
 
 // The bodies and queries of the calls that had no schema of their own: the hub read them by hand, or
 // declared them in its route file, and the app sent an object literal.
@@ -73,6 +85,20 @@ export const computerSummarySchema = z.object({ id: z.string(), name: z.string()
 export type ComputerSummary = z.infer<typeof computerSummarySchema>
 
 export const computersListSchema = z.object({ computers: z.array(computerSummarySchema) })
+
+// The approval modes of the coworkers on one computer, which the app sets. `settings` is null while
+// the workspace machine does not answer.
+export const computerApprovalsSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    handle: z.string(),
+    canManage: z.boolean(),
+    settings: z.object({ mode: remoteAccessModeSchema, coworkers: z.array(remoteCoworkerApprovalSchema), askAlways: z.array(z.string()) }).nullable(),
+})
+export type ComputerApprovals = z.infer<typeof computerApprovalsSchema>
+
+export const computerApprovalsPatchSchema = remoteComputerSettingsPatchSchema.pick({ coworkers: true, askAlways: true })
+export type ComputerApprovalsPatch = z.infer<typeof computerApprovalsPatchSchema>
 
 export const messageFeedbackListSchema = z.object({ feedback: z.array(messageFeedbackEntrySchema) })
 
@@ -95,6 +121,8 @@ export const hubChatRequestSchema = z.object({
     // The message this one replaces with everything after it (an edited message, a reply asked
     // again), by the id the transcript gives it. 409 `engine_outdated` on a machine that predates it.
     replaceFrom: z.string().optional(),
+    // A turn of a voice call.
+    call: voiceCallSchema.optional(),
 })
 
 export const chatResumeQuerySchema = z.object({ agentId: z.string(), runId: z.string() })
@@ -106,6 +134,7 @@ export const hubForemanChatRequestSchema = z.object({
     queued: z.boolean().optional(),
     connectionId: z.string().optional(),
     model: z.string().optional(),
+    call: voiceCallSchema.optional(),
 })
 
 // `paged=1`: only the last turns of the transcript, and the `olderCursor` of the turns above them.
@@ -130,6 +159,20 @@ export const foremanFileQuerySchema = z.object({ sessionId: z.string(), path: z.
 export const transcribeQuerySchema = z.object({ format: z.string() })
 
 export const transcriptionSchema = z.object({ text: z.string() })
+
+// A call names itself to the hub when it starts and when it hangs up. `token` signs the sentences the
+// call asks to hear, so each one skips checking the caller; null on a hub with nothing to sign with,
+// where the sentences carry the caller's headers instead. `speech: false`: the hub holds no voice,
+// the phone speaks with its own.
+export const callRequestSchema = z.object({ agentId: z.string().min(1), callId: voiceCallSchema.shape.id })
+export const startedCallSchema = z.object({ token: z.string().nullable(), speech: z.boolean() })
+export const endedCallSchema = z.object({ closed: z.boolean() })
+
+export const SPEAK_MAX_CHARS = 600
+
+// One sentence of a call, read out loud. `voice` is an id of CALL_VOICES, `lang` the app's locale,
+// `prev` what the voice said just before, so the sentence keeps its intonation.
+export const speakQuerySchema = z.object({ token: z.string().optional(), text: z.string().min(1).max(SPEAK_MAX_CHARS), voice: z.string(), lang: z.string(), prev: z.string().optional() })
 
 const accountDeletionRefusalSchema = z.looseObject({ error: z.string(), reason: z.string().optional(), blockers: z.array(z.object({ workspaceId: z.number(), name: z.string() })).optional() })
 
@@ -172,35 +215,66 @@ export const mobileApi = {
     updateNotificationPrefs: hubEndpoint({ method: 'PATCH', path: '/api/v1/me/notifications', body: notificationPrefsPatchSchema, response: notificationPrefsSchema }),
     registerDevice: hubEndpoint({ method: 'POST', path: '/api/v1/me/devices', body: deviceTokenSchema, response: 'none' }),
     unregisterDevice: hubEndpoint({ method: 'DELETE', path: '/api/v1/me/devices', body: deviceTokenSchema, response: 'none' }),
+    // The builds that turn push on one workspace at a time: the older ones keep `registerDevice`, every workspace.
+    syncDevicePush: hubEndpoint({ method: 'POST', path: '/api/v1/me/devices/push', body: devicePushRequestSchema, response: devicePushSchema }),
     listMembers: hubEndpoint({ method: 'GET', path: '/api/v1/members', response: z.array(memberProfileSchema) }),
     // The banner of the Home when the machine of the workspace is saturated, out of memory or its disk fills up.
     getMachineHealth: hubEndpoint({ method: 'GET', path: '/api/v1/machine', response: machineHealthViewSchema }),
+    // The yearly Rewind of the workspace, its card as a picture, and its public page.
+    getRewind: hubEndpoint({ method: 'GET', path: '/api/v1/rewind', response: rewindViewSchema }),
+    getRewindCard: hubEndpoint({ method: 'GET', path: '/api/v1/rewind/card', query: rewindCardQuerySchema, response: 'bytes', errors: { 404: hubErrorSchema } }),
+    shareRewind: hubEndpoint({ method: 'POST', path: '/api/v1/rewind/share', response: rewindSharedSchema, errors: { 404: hubErrorSchema } }),
+    unshareRewind: hubEndpoint({ method: 'DELETE', path: '/api/v1/rewind/share', response: 'none' }),
+    // The reminder of the Home when the machine was saturated long enough in the last 24 hours.
+    getMachineSaturation: hubEndpoint({ method: 'GET', path: '/api/v1/machine/saturation', response: machineSaturationViewSchema }),
+    // The Storage screen: what fills the disk of the machine, and freeing a file, a cache or the logs (an admin).
+    getMachineStorage: hubEndpoint({ method: 'GET', path: '/api/v1/machine/storage', query: machineStorageQuerySchema, response: machineStorageViewSchema }),
+    freeMachineStorage: hubEndpoint({ method: 'POST', path: '/api/v1/machine/storage/free', body: freeMachineStorageRequestSchema, response: machineStorageViewSchema, errors: { 403: hubErrorSchema } }),
 
     listAgents: hubEndpoint({ method: 'GET', path: '/api/v1/agents', response: z.array(boardAgentSchema) }),
     createAgent: hubEndpoint({ method: 'POST', path: '/api/v1/agents', body: createCoworkerSchema, response: createdCoworkerSchema }),
     getConversationsOverview: hubEndpoint({ method: 'GET', path: '/api/v1/agents/conversations', response: agentConversationsOverviewSchema }),
     listBoxes: hubEndpoint({ method: 'GET', path: '/api/v1/boxes', response: z.array(boxSchema) }),
+    // An empty Box placed on the board as the web places it, its creator able to manage it: 422 when the workspace has no machine to run it.
+    createBox: hubEndpoint({ method: 'POST', path: '/api/v1/boxes', body: newBoxSchema, response: boxSchema, errors: { 422: hubErrorSchema } }),
     // The icon a coworker's sticker names, in the pack of the install: 404 for a name it does not know.
     getStickerIcon: hubEndpoint({ method: 'GET', path: '/api/v1/sticker-icons/{name}', response: stickerIconSchema, errors: { 404: hubErrorSchema } }),
+    // The icons a sticker is picked from, a page at a time, the popular ones first or the ones `q` finds.
+    listStickerIcons: hubEndpoint({ method: 'GET', path: '/api/v1/sticker-icons', query: stickerIconPageQuerySchema, response: stickerIconPageSchema }),
+    // A picture picked for a sticker, shrunk by the hub: 422 for one it cannot read or that stays too detailed.
+    shrinkStickerPicture: hubEndpoint({ method: 'POST', path: '/api/v1/sticker-pictures', body: stickerPictureSchema, response: coworkerStickerSchema, errors: { 422: hubErrorSchema } }),
 
     getAgent: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}', response: agentViewSchema }),
     renameAgent: hubEndpoint({ method: 'PATCH', path: '/api/v1/agents/{id}', body: updateCoworkerSchema, response: 'none' }),
+    // The look as it is saved, never adapted to an older build: what the appearance editor starts from.
+    getAgentLook: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/look', response: savedCoworkerLookSchema }),
     deleteAgent: hubEndpoint({ method: 'DELETE', path: '/api/v1/agents/{id}', response: 'none' }),
+    // « Clear the error »: the coworker's conversations in error go back to rest, those waiting on someone stay.
+    clearCoworkerErrors: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/clear-error', response: 'none' }),
+    // The coworker's own email address, the Chief of Staff's under `foreman`: null when the install sends no mail.
+    getAgentEmail: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/email', response: coworkerEmailViewSchema }),
     listAgentFiles: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/files', response: coworkerFilesSchema }),
+    // The first rows of a table the coworker keeps, or of the Box database with `scope: 'shared'`: 404 for a table it does not have.
+    readAgentTable: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/tables/{table}', query: coworkerTableQuerySchema, response: coworkerTableSchema, errors: { 404: hubErrorSchema } }),
     listAgentServices: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/services', response: z.array(installedServiceSchema) }),
     listAgentRoutines: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/routines', response: routinesViewSchema }),
     setAgentRoutineEnabled: hubEndpoint({ method: 'PATCH', path: '/api/v1/agents/{id}/routines/{kind}/{slug}', body: updateRoutineSchema, response: 'none' }),
+    runAgentRoutine: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/routines/{kind}/{slug}/run', response: routineRunSchema }),
     listAgentSkills: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/skills', response: skillSummariesViewSchema }),
     // The members a conversation of this coworker can mention, the ones its Box is closed to included.
     listMentionMembers: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/mention-members', response: z.array(mentionMemberSchema) }),
     getAgentModels: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/models', response: agentModelsSchema }),
     setAgentModel: hubEndpoint({ method: 'PUT', path: '/api/v1/agents/{id}/model', body: setAgentModelSchema, response: 'none' }),
+    // Smart routing on or off for this coworker; `getAgentModels` says whether the workspace offers it.
+    setAgentSmartRouting: hubEndpoint({ method: 'PUT', path: '/api/v1/agents/{id}/smart-routing', body: setAgentSmartRoutingSchema, response: 'none' }),
     getAgentKeys: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/keys', response: agentKeysListSchema }),
     updateAgentKeys: hubEndpoint({ method: 'PUT', path: '/api/v1/agents/{id}/keys', body: updateAgentKeysSchema, response: agentKeysListSchema }),
     setPaidDataAlwaysAllow: hubEndpoint({ method: 'PUT', path: '/api/v1/agents/{id}/paid-data', body: paidDataAlwaysAllowSchema, response: 'none' }),
-    listAgentConversations: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/conversations', response: z.array(conversationSchema) }),
+    listAgentConversations: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/conversations', query: conversationListQuerySchema, response: z.array(conversationSchema) }),
     // The threads General hangs between its messages, a page at a time from the newest.
     listGeneralThreads: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/threads', query: generalThreadPageQuerySchema, response: generalThreadPageSchema }),
+    // How many threads each place of the Threads sheet holds, one place per routine.
+    listThreadPlaces: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/thread-places', response: threadPlacesSchema }),
     getOpenChats: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/open-chats', response: openChatsSchema }),
     changeOpenChats: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/open-chats', body: changeOpenChatsSchema, response: openChatsSchema }),
     cancelSubRun: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/runs/{runId}/tasks/{taskId}/cancel', response: 'none' }),
@@ -211,6 +285,8 @@ export const mobileApi = {
     getMcpServer: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/mcp/{name}', response: mcpServerViewSchema }),
     connectMcpServer: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/mcp/{name}/connect', response: connectTargetSchema }),
     claimMcpSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/mcp/{name}/authorized', body: signInClaimSchema, response: 'none' }),
+    // The catalog an app is added from, each app marked when the coworker already has it.
+    searchServices: hubEndpoint({ method: 'GET', path: '/api/v1/services', query: serviceSearchQuerySchema, response: z.array(serviceSearchResultSchema) }),
     resolveServices: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/services/resolve', body: resolveServicesInputSchema, response: z.array(resolvedServiceSchema) }),
     getService: hubEndpoint({ method: 'GET', path: '/api/v1/agents/{id}/services/{slug}', response: resolvedServiceSchema }),
     installService: hubEndpoint({ method: 'POST', path: '/api/v1/agents/{id}/services/{slug}/install', body: installServiceInputSchema, response: installResultSchema }),
@@ -228,24 +304,35 @@ export const mobileApi = {
     // A message of the conversation, by the id the transcript gives it: a reply goes whole. 409 while a
     // reply is running, or when the machine of the workspace predates message edits.
     deleteConversationMessage: hubEndpoint({ method: 'DELETE', path: '/api/v1/conversations/{id}/messages/{messageId}', response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
+    // A new thread of the same coworker that opens on a copy of the message; the conversation stays as
+    // it is. 404 when the message has nothing to copy, 409 when the machine of the workspace predates it.
+    forkConversationMessage: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/messages/{messageId}/fork', response: forkedConversationSchema, errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
     // 409 on General, which keeps its name.
     renameConversation: hubEndpoint({ method: 'PATCH', path: '/api/v1/conversations/{id}', body: renameConversationSchema, response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
     stopConversation: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/stop', response: 'none' }),
     // Out of every list, its run stopped, and refused any message until restored. 409 on General.
     archiveConversation: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/archive', response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
     restoreConversation: hubEndpoint({ method: 'DELETE', path: '/api/v1/conversations/{id}/archive', response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
+    // General starts over empty: the one it was becomes an archived thread. 409 on a thread.
+    resetGeneral: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/reset', response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
     // For good. 409 on General, and when the machine of the workspace predates it.
     deleteConversation: hubEndpoint({ method: 'DELETE', path: '/api/v1/conversations/{id}', response: 'none', errors: { 404: hubErrorSchema, 409: hubErrorSchema } }),
+    // A heads-up read, or the error the conversation stopped on once seen: it goes back to rest.
     acknowledgeConversation: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/acknowledge', response: 'none' }),
     // A button under a push: 409 once the card it names is no longer the one waiting, or the coworker is still busy.
     replyToConversation: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/reply', body: conversationReplySchema, response: conversationReplyResultSchema, errors: { 409: hubErrorSchema } }),
     listSkillProposals: hubEndpoint({ method: 'GET', path: '/api/v1/conversations/{id}/skill-proposals', response: skillProposalsListSchema }),
     decideSkillProposal: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/skill-proposals', body: skillProposalDecideRequestSchema, response: skillProposalDecidedSchema }),
+    // The offer to make the first real mission of a trial a routine, in the conversation it ran in.
+    // 409 once it was answered, from this phone or elsewhere.
+    getRoutineOffer: hubEndpoint({ method: 'GET', path: '/api/v1/conversations/{id}/routine-offer', response: routineOfferReadSchema }),
+    decideRoutineOffer: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/routine-offer', body: routineOfferDecideRequestSchema, response: routineOfferDecidedSchema, errors: { 409: hubErrorSchema } }),
     // The request a coworker or the Chief of Staff drafted for the Rerun team, as the card sends it.
     sendFeatureRequest: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/feature-requests', body: featureRequestSendSchema, response: 'none' }),
     getPublishedLink: hubEndpoint({ method: 'GET', path: '/api/v1/published/{slug}', response: publishedLinkReadSchema }),
     makePublishedLinkPublic: hubEndpoint({ method: 'PATCH', path: '/api/v1/published/{slug}', body: makePublishedPublicSchema, response: publishedLinkChangedSchema }),
     dismissPublishedAccessRequest: hubEndpoint({ method: 'DELETE', path: '/api/v1/published/{slug}/access-request', response: 'none' }),
+    openPublishedPage: hubEndpoint({ method: 'GET', path: '/api/v1/published/{slug}/open', response: publishedPageOpenSchema }),
     listMessageFeedback: hubEndpoint({ method: 'GET', path: '/api/v1/conversations/{id}/feedback', query: messageFeedbackQuerySchema, response: messageFeedbackListSchema }),
     rateMessage: hubEndpoint({ method: 'POST', path: '/api/v1/conversations/{id}/feedback', body: messageFeedbackRateRequestSchema, response: messageFeedbackRatedSchema }),
     updateMessageFeedback: hubEndpoint({ method: 'PATCH', path: '/api/v1/feedback/{id}', body: messageFeedbackDetailsRequestSchema, response: 'none' }),
@@ -260,6 +347,8 @@ export const mobileApi = {
 
     listComputers: hubEndpoint({ method: 'GET', path: '/api/v1/computers', response: computersListSchema }),
     allowOnComputer: hubEndpoint({ method: 'POST', path: '/api/v1/computers/{id}/rules', body: remoteComputerRuleSchema, response: 'none' }),
+    getComputerApprovals: hubEndpoint({ method: 'GET', path: '/api/v1/computers/{id}', response: computerApprovalsSchema }),
+    updateComputerApprovals: hubEndpoint({ method: 'PATCH', path: '/api/v1/computers/{id}', body: computerApprovalsPatchSchema, response: computerApprovalsSchema }),
 
     listAiConnections: hubEndpoint({ method: 'GET', path: '/api/v1/ai-connections', response: aiConnectionsViewSchema }),
     createAiConnection: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections', body: createAiConnectionInputSchema, response: aiConnectionCreatedSchema, errors: NO_PLAN }),
@@ -268,12 +357,20 @@ export const mobileApi = {
     replaceAiConnectionKey: hubEndpoint({ method: 'PUT', path: '/api/v1/ai-connections/{id}/keys', body: replaceAiConnectionKeyInputSchema, response: 'none', errors: NO_PLAN }),
     getAiConnectionUsage: hubEndpoint({ method: 'GET', path: '/api/v1/ai-connections/{id}/usage', response: connectionUsageSchema, errors: NO_PLAN }),
     setWorkspaceDefaultModel: hubEndpoint({ method: 'PUT', path: '/api/v1/ai-connections/default', body: workspaceDefaultInputSchema, response: 'none', errors: NO_PLAN }),
+    setModelPin: hubEndpoint({ method: 'PUT', path: '/api/v1/ai-connections/pins', body: modelPinInputSchema, response: modelPinsSchema }),
     startClaudeSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/claude/start', response: claudeSignInStartSchema, errors: NO_PLAN }),
     finishClaudeSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/claude/finish', body: claudeSignInFinishInputSchema, response: aiConnectionCreatedSchema, errors: NO_PLAN }),
     startCodexSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/codex/start', response: codexSignInStartSchema }),
     pollCodexSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/codex/poll', body: codexSignInPollInputSchema, response: codexSignInPollSchema, errors: { 400: hubErrorSchema, ...NO_PLAN } }),
     startGrokSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/grok/start', response: grokSignInStartSchema, errors: { 400: hubErrorSchema, ...NO_PLAN } }),
     pollGrokSignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/grok/poll', body: grokSignInPollInputSchema, response: grokSignInPollSchema, errors: { 400: hubErrorSchema, ...NO_PLAN } }),
+    startAntigravitySignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/antigravity/start', response: antigravitySignInStartSchema, errors: { 400: hubErrorSchema, ...NO_PLAN } }),
+    finishAntigravitySignIn: hubEndpoint({ method: 'POST', path: '/api/v1/ai-connections/antigravity/finish', body: antigravitySignInFinishInputSchema, response: aiConnectionCreatedSchema, errors: { 400: hubErrorSchema, 404: hubErrorSchema, ...NO_PLAN } }),
+
+    // The pop-in that offers to connect an AI plan (`planNudgeDue`): when it was shown on the workspace,
+    // and one more show, kept before it opens and refused while the last one is too recent.
+    getPlanNudge: hubEndpoint({ method: 'GET', path: '/api/v1/plan-nudge', response: planNudgeStateSchema }),
+    recordPlanNudgeShown: hubEndpoint({ method: 'POST', path: '/api/v1/plan-nudge', response: planNudgeRecordSchema }),
 
     getOnboarding: hubEndpoint({ method: 'GET', path: '/api/v1/onboarding', response: onboardingStateSchema }),
     saveOnboardingIntake: hubEndpoint({ method: 'POST', path: '/api/v1/onboarding/intake', body: foremanIntakeSchema, response: 'none', status: 200 }),
@@ -284,7 +381,7 @@ export const mobileApi = {
     finishOnboarding: hubEndpoint({ method: 'POST', path: '/api/v1/onboarding/finish', response: 'none' }),
 
     getForemanEngineFiles: hubEndpoint({ method: 'GET', path: '/api/v1/foreman/files', response: foremanEngineFilesSchema }),
-    listForemanConversations: hubEndpoint({ method: 'GET', path: '/api/v1/foreman/conversations', response: z.array(conversationSchema) }),
+    listForemanConversations: hubEndpoint({ method: 'GET', path: '/api/v1/foreman/conversations', query: conversationListQuerySchema, response: z.array(conversationSchema) }),
     getForemanState: hubEndpoint({ method: 'GET', path: '/api/chat/foreman/state', response: foremanStateSchema }),
     getForemanConversation: hubEndpoint({ method: 'GET', path: '/api/chat/foreman/engine', query: foremanConversationQuerySchema, response: foremanConversationReplySchema }),
     sendForemanMessage: hubEndpoint({ method: 'POST', path: '/api/chat/foreman/engine', body: hubForemanChatRequestSchema, response: 'ui-message-stream', headers: CHAT_HEADERS, errors: { 409: hubErrorSchema } }),
@@ -300,7 +397,20 @@ export const mobileApi = {
     readAgentFile: hubEndpoint({ method: 'GET', path: '/api/files/raw', query: agentFileQuerySchema, response: 'bytes' }),
     readForemanFile: hubEndpoint({ method: 'GET', path: '/api/foreman/files/raw', query: foremanFileQuerySchema, response: 'bytes' }),
     transcribeVoice: hubEndpoint({ method: 'POST', path: '/api/voice/transcribe', query: transcribeQuerySchema, body: 'bytes', response: transcriptionSchema }),
+    startCall: hubEndpoint({ method: 'POST', path: '/api/voice/call', body: callRequestSchema, response: startedCallSchema }),
+    endCall: hubEndpoint({ method: 'POST', path: '/api/voice/call/end', body: callRequestSchema, response: endedCallSchema }),
+    speakSentence: hubEndpoint({ method: 'GET', path: '/api/voice/speak', query: speakQuerySchema, response: 'bytes', errors: { 501: hubErrorSchema } }),
 } satisfies Record<string, HubEndpoint>
 
 export type MobileApi = typeof mobileApi
-export type MobileEndpointName = keyof MobileApi
+
+// The pages of the hub the app shows rather than calls: the board behind the sign-in, a coworker's
+// screen, and the web app a person can open from a chat.
+export const mobilePages = {
+    authBoard: { method: 'GET', path: '/render/app-auth', query: z.object({ theme: z.enum(['light', 'dark']) }) },
+    // The viewer reads its socket and its mode from the fragment, which no request carries.
+    desktopViewer: { method: 'GET', path: '/desktop-view' },
+    webApp: { method: 'GET', path: '/', query: z.object({ agent: z.string().optional() }) },
+    // The Rewind story, drawn from the year the app hands it, with no session of its own.
+    rewindStory: { method: 'GET', path: '/rewind-embed' },
+} satisfies Record<string, HubPage>

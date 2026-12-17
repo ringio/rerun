@@ -137,6 +137,10 @@
                 "title": "Servidor inaccesible.",
                 "detail": "Nada responde en {host}."
             },
+            "blocked": {
+                "title": "{name} bloquea {brand}.",
+                "detail": "Su protección antibots rechaza los servidores de {brand}. Pide a su propietario que los deje pasar, o ejecútalo en una computadora vinculada."
+            },
             "outage": {
                 "title": "{name} no responde.",
                 "detail": "Clave guardada. Vuelve a intentarlo en un minuto."
@@ -192,7 +196,7 @@
         "fromVault": "Ya en el Vault",
         "useAccount": "Usar {label}",
         "connectNew": "Cuenta nueva",
-        "otherAccountHint": "Cierra sesión en {name} en este navegador para elegir otra cuenta.",
+        "otherAccountHint": "Cierra antes la sesión de {name} en tu navegador, o elige la otra cuenta si {name} te lo pide.",
         "computer": {
             "divider": "O gratis",
             "or": "O",

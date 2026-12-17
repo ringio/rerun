@@ -1,6 +1,8 @@
 'use server'
 
-import { requireAdminContext, requireWorkspaceId } from '@/app/api/_auth/ownership'
+import { actorFromContext } from '@/app/api/_auth/access'
+import { requireAdminContext, requireWorkspaceContext, requireWorkspaceId } from '@/app/api/_auth/ownership'
+import { enableSmartRoutingForAllCoworkers, type SmartRoutingForAll } from '@/app/api/_services/agent-model.service'
 import {
     claudeKeysFromCode,
     codexKeysWhenApproved,
@@ -11,6 +13,7 @@ import {
     listAiConnectionsWithOffers,
     probeCustomEndpoint,
     setWorkspaceBackupModels,
+    setWorkspaceRoutes,
     setWorkspaceDefaultModel,
     startClaudeSignIn,
     startCodexSignIn,
@@ -20,12 +23,14 @@ import {
     updateAiConnectionKeys,
     type AiConnectionsList,
 } from '@/app/api/_services/ai-connection.service'
+import { cancelAntigravitySignIn, finishAntigravitySignIn, openedAntigravitySignIn, startAntigravitySignIn } from '@/app/api/_services/antigravity-sign-in.service'
 import { NoPlanError } from '@/app/api/_services/capacity.service'
+import { readModelPins, setModelPin } from '@/app/api/_services/model-pins.service'
 import type { ClaudeOAuthStart } from '@/lib/engine/claude-oauth'
 import type { CodexDeviceAuthStart } from '@/lib/engine/codex-oauth'
-import { mintGrokSignIn, openGrokSignIn } from '@/lib/engine/sign-in-ticket'
+import { mintAntigravitySignIn, mintGrokSignIn, openAntigravitySignIn, openGrokSignIn } from '@/lib/engine/sign-in-ticket'
 import type { BoxBackupModels, BoxConnection, BoxConnectionUsage, BoxDefault, CreateBoxConnectionInput, UpdateBoxConnectionInput } from '@/lib/engine/types'
-import { NO_BOX_BACKUPS, customProbeInputSchema, grokSignInPollInputSchema, type CustomProbeInput, type CustomProbeResult, type GrokSignInPoll, type GrokSignInPollInput, type GrokSignInStart } from '@rerun/contracts'
+import { NO_BOX_BACKUPS, NO_BOX_ROUTES, antigravitySignInFinishInputSchema, boxRoutesSchema, type AntigravitySignInFinishInput, type AntigravitySignInStart, customProbeInputSchema, grokSignInPollInputSchema, modelPinInputSchema, type BoxRoutes, type CustomProbeInput, type ModelChoice, type ModelPinInput, type CustomProbeResult, type GrokSignInPoll, type GrokSignInPollInput, type GrokSignInStart } from '@rerun/contracts'
 import { failureOf, refusal, refusalOf, type ActionFailure, type ActionRefusal, type ErrorCode } from '@/lib/i18n/action-error'
 import { requireFeatureContext } from '@/lib/workspace/features.server'
 
@@ -62,7 +67,7 @@ export async function listAiConnectionsAction(): Promise<AiConnectionsList> {
     try {
         return await listAiConnectionsWithOffers(await requireWorkspaceId())
     } catch {
-        return { connections: [], default: null, backups: NO_BOX_BACKUPS, opencodeOffered: false, customOffered: false, grokOffered: false }
+        return { connections: [], default: null, backups: NO_BOX_BACKUPS, routes: NO_BOX_ROUTES, opencodeOffered: false, customOffered: false, grokOffered: false, antigravityOffered: false, routingOffered: false }
     }
 }
 
@@ -93,6 +98,50 @@ export async function setDefaultModelAction(pick: BoxDefault | null): Promise<Re
         return { success: true }
     } catch (err) {
         return refused(err, 'setDefaultModelFailed')
+    }
+}
+
+// The models the person signed in keeps at the top of every picker of this workspace.
+export async function loadModelPinsAction(): Promise<ModelChoice[] | null> {
+    try {
+        const ctx = await requireWorkspaceContext()
+        return await readModelPins(ctx.supabase, { workspaceId: ctx.workspace.id, userId: ctx.userId })
+    } catch {
+        return null
+    }
+}
+
+// Anyone pins for themselves, even on a coworker whose model they may not change.
+export async function toggleModelPinAction(input: ModelPinInput): Promise<{ success: true; pins: ModelChoice[] } | Refusal> {
+    const parsed = modelPinInputSchema.safeParse(input)
+    if (!parsed.success) return { success: false, ...refusal('setModelPinFailed') }
+    try {
+        const ctx = await requireWorkspaceContext()
+        return { success: true, pins: await setModelPin(ctx.supabase, { workspaceId: ctx.workspace.id, userId: ctx.userId }, parsed.data) }
+    } catch (err) {
+        return refused(err, 'setModelPinFailed')
+    }
+}
+
+export async function setRoutesAction(input: BoxRoutes): Promise<Result> {
+    const parsed = boxRoutesSchema.safeParse(input)
+    if (!parsed.success) return { success: false, ...refusal('setRoutesFailed') }
+    try {
+        await requireFeatureContext('aiProviders')
+        await setWorkspaceRoutes(await requireProvidersAdminWorkspaceId(), parsed.data)
+        return { success: true }
+    } catch (err) {
+        return refused(err, 'setRoutesFailed')
+    }
+}
+
+export async function enableSmartRoutingForAllAction(): Promise<({ success: true } & SmartRoutingForAll) | Refusal> {
+    try {
+        await requireFeatureContext('aiProviders')
+        const ctx = await requireAdminContext('adminOnlyAiProviders')
+        return { success: true, ...(await enableSmartRoutingForAllCoworkers(actorFromContext(ctx), ctx.workspace.id)) }
+    } catch (err) {
+        return refused(err, 'smartRoutingForAllFailed')
     }
 }
 
@@ -214,5 +263,54 @@ export async function pollGrokSignInAction(input: GrokSignInPollInput): Promise<
     } catch (err) {
         if (err instanceof NoPlanError) return { status: 'error', ...refusal(err.code === 'managedWorkspacePaused' ? err.code : 'trialToConnectModel'), reason: 'no_plan' }
         return { status: 'error', ...refusalOf(err, 'deviceAuthFailed') }
+    }
+}
+
+// A Google AI plan signs in on the machine: the hub starts it, hands the link out under a sealed ticket
+// that names the machine's session, and relays the code pasted back. The machine creates the connection
+// itself: no token ever reaches the hub or the browser. Admins only, as every other change to the AI
+// providers. A new link lets the previous one go.
+export async function startAntigravitySignInAction(previousTicket?: string): Promise<({ ok: true } & AntigravitySignInStart) | ({ ok: false } & ActionRefusal & { reason?: 'no_plan' })> {
+    try {
+        await requireFeatureContext('aiProviders')
+        const { workspace, userId } = await requireAdminContext('adminOnlyAiProviders')
+        const previous = previousTicket ? previousSignInId(previousTicket, userId, workspace.id) : undefined
+        const start = await startAntigravitySignIn(workspace.id, previous)
+        return { ok: true, ticket: mintAntigravitySignIn(userId, workspace.id, start), verificationUrl: start.verificationUrl, expiresAt: start.expiresAt }
+    } catch (err) {
+        if (err instanceof NoPlanError) return { ok: false, ...refusal(err.code === 'managedWorkspacePaused' ? err.code : 'trialToConnectModel'), reason: 'no_plan' }
+        return { ok: false, ...refusalOf(err, 'couldNotStartConnection') }
+    }
+}
+
+// A ticket that no longer opens (expired, another tab) has nothing left to let go of.
+function previousSignInId(ticket: string, userId: string, workspaceId: number): string | undefined {
+    try {
+        return openAntigravitySignIn(ticket, userId, workspaceId).signInId
+    } catch {
+        return undefined
+    }
+}
+
+export async function finishAntigravitySignInAction(input: AntigravitySignInFinishInput): Promise<({ ok: true; connectionId: string }) | ({ ok: false } & ActionRefusal)> {
+    try {
+        await requireFeatureContext('aiProviders')
+        const { workspace, userId } = await requireAdminContext('adminOnlyAiProviders')
+        const { ticket, code, connectionId, name } = antigravitySignInFinishInputSchema.parse(input)
+        const signInId = openedAntigravitySignIn(ticket, userId, workspace.id)
+        return { ok: true, connectionId: await finishAntigravitySignIn(workspace.id, { signInId, code, connectionId, name }) }
+    } catch (err) {
+        return { ok: false, ...refusalOf(err, 'signInDidNotGoThrough') }
+    }
+}
+
+// The dialog closed before the code came: the machine lets its sign-in go now rather than in ten minutes.
+export async function cancelAntigravitySignInAction(ticket: string): Promise<void> {
+    try {
+        const { workspace, userId } = await requireAdminContext('adminOnlyAiProviders')
+        const signInId = previousSignInId(ticket, userId, workspace.id)
+        if (signInId) await cancelAntigravitySignIn(workspace.id, signInId)
+    } catch {
+        // Nothing to undo: the machine lets the sign-in go on its own.
     }
 }

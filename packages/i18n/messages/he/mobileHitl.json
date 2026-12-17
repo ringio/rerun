@@ -39,7 +39,9 @@
     "approval": {
         "label": "נדרש אישור",
         "approved": "אושר",
-        "approve": "לאשר"
+        "approve": "לאשר",
+        "waitingFor": "ממתין ל-{name}",
+        "onlyApprover": "רק {name} יכול/ה להשיב"
     },
     "decline": {
         "placeholder": "למה לא? (לא חובה)",
@@ -47,7 +49,7 @@
     },
     "fallback": {
         "replyBelow": "אפשר לענות למטה, או",
-        "typeOnWeb": "יש להקליד את זה ב-Rerun באתר, אף פעם לא בצ'אט הזה.",
+        "typeOnWeb": "יש להקליד את זה ב-{brand} באתר, אף פעם לא בצ'אט הזה.",
         "needsYou": "{name} צריך אותך"
     },
     "steps": {
@@ -162,7 +164,19 @@
         "interpreterWarning": "מתן הרשאה קבועה ל-{program} מאפשר כל קוד שהוא מריץ",
         "alwaysFailed": "לא ניתן היה לשמור את הכלל במחשב: הותר הפעם בלבד.",
         "inFolder": "בתיקייה {folder}",
-        "folderNote": "“תמיד” מאפשר כל קובץ בתיקייה {folder}"
+        "folderNote": "“תמיד” מאפשר כל קובץ בתיקייה {folder}",
+        "screen": {
+            "title": "להשתמש ב-{app} ב-#{computer}",
+            "titleBy": "{coworker} רוצה להשתמש ב-{app} ב-#{computer}",
+            "note": "הוא משתמש בעכבר ובמקלדת שלך עד שיסיים. הזז את העכבר כדי לקחת אותם בחזרה.",
+            "routinesOff": "שגרות עדיין לא ישתמשו בו: המחשב הזה פועל רק כשמישהו נמצא בצ'אט",
+            "once": "לאפשר פעם אחת",
+            "longer": "לאפשר לזמן ארוך יותר",
+            "hour": "לשעה אחת",
+            "tonight": "עד הערב",
+            "always": "תמיד",
+            "cancel": "ביטול"
+        }
     },
     "feature": {
         "kinds": {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { engineSecretsHealthSchema } from './engine-data-key.js'
+import { MACHINE_SIZES, MACHINE_TRANSITIONS } from './machine.js'
 
 // `capabilities` stays optional with an empty default: Boxes self-update on their own schedule, so
 // the UI keeps talking to engines that predate any given feature and has to detect them, not assume.
@@ -25,10 +26,38 @@ export const machineResourcesSchema = z.object({
 })
 export type MachineResources = z.infer<typeof machineResourcesSchema>
 
+// What the last `rerun update` on a box did, as `/health` reports it. `restarting` is the updater's
+// last word before the service restart kills it: the engine that comes back settles it.
+export const engineLastUpdateSchema = z.object({
+    status: z.enum(['running', 'error', 'restarting', 'success']),
+    commit: z.string().nullable(),
+    error: z.string().optional(),
+    at: z.string(),
+})
+export type EngineLastUpdate = z.infer<typeof engineLastUpdateSchema>
+
+export const ENGINE_LAYOUTS = ['release', 'monorepo', 'image'] as const
+export type EngineLayout = (typeof ENGINE_LAYOUTS)[number]
+
+// `GET /health`, written by the engine and parsed by the hub. Every field but the first two is
+// optional: boxes update on their own schedule, so the hub keeps reading engines that predate any of them.
 export const healthSchema = z.object({
     status: z.string(),
     activeAgents: z.number(),
+    activeRuns: z.number().optional(),
+    // Commands a coworker left running, which hold a restart back like a run. Absent before RER-780.
+    backgroundCommands: z.number().optional(),
+    // Claims and controllers should move together; a gap between them is a leaked conversation.
+    claimedSessions: z.number().optional(),
+    desktopViewers: z.number().optional(),
+    remoteComputers: z.number().optional(),
     capabilities: z.array(z.string()).default([]),
+    commit: z.string().nullable().optional(),
+    startedAt: z.string().nullable().optional(),
+    // One of `ENGINE_LAYOUTS`, read as a plain string so a layout added later never fails the parse.
+    // Absent on an engine that predates artifact updates.
+    layout: z.string().optional(),
+    lastUpdate: engineLastUpdateSchema.nullable().optional(),
     // The data-dir migration ladder: where the folder is, and where this build takes it.
     dataVersion: z.number().optional(),
     dataVersionTarget: z.number().optional(),
@@ -38,6 +67,8 @@ export const healthSchema = z.object({
     secrets: engineSecretsHealthSchema.optional(),
 })
 export type Health = z.infer<typeof healthSchema>
+// What the engine writes, before the hub's parse fills the defaults.
+export type HealthAnswer = z.input<typeof healthSchema>
 
 export const engineDoctorCheckSchema = z.object({ name: z.string(), ok: z.boolean(), detail: z.string().optional() })
 export type EngineDoctorCheck = z.infer<typeof engineDoctorCheckSchema>
@@ -69,6 +100,9 @@ export const ENGINE_CAPABILITY_FOREMAN_COWORKER = 'foreman.coworker'
 // `/agents/foreman/checkins`. A hub shows their settings only to a box that says so.
 export const ENGINE_CAPABILITY_FOREMAN_CHECKINS = 'foreman.checkins'
 
+// DELETE /agents/foreman/checkins clears its Recent list: an older box answers 404.
+export const ENGINE_CAPABILITY_FOREMAN_CHECKINS_CLEAR = 'foreman.checkins.clear'
+
 // The box has a window manager and a VNC server, so its screen can be watched and driven.
 export const ENGINE_CAPABILITY_DESKTOP = 'desktop'
 
@@ -92,8 +126,21 @@ export const ENGINE_CAPABILITY_OPENCODE = 'connections.opencode'
 // The engine runs Grok subscription connections: the hub offers Grok only to a box that says so.
 export const ENGINE_CAPABILITY_GROK = 'connections.grok'
 
+// The engine runs Google AI plan connections through Antigravity's CLI and signs them in on the box
+// (`POST /connections/antigravity/sign-in`): the hub offers Gemini by subscription only to a box that says so.
+export const ENGINE_CAPABILITY_ANTIGRAVITY = 'connections.antigravity'
+
 // The engine runs custom OpenAI-compatible connections and answers `POST /connections/probe`.
 export const ENGINE_CAPABILITY_CUSTOM = 'connections.custom'
+
+// A custom connection sends the headers stored with it (`CUSTOM_HEADER_*`) with every request, and
+// the probe takes `headers`: an older engine would keep them without ever sending them.
+export const ENGINE_CAPABILITY_CUSTOM_HEADERS = 'connections.custom.headers'
+
+// An OpenAI connection sends its requests to the host its `baseUrl` names (a regional endpoint such as
+// eu.api.openai.com) and checks the stored key there when it changes: an older engine would keep the
+// address and still send everything to api.openai.com, outside the project's data residency.
+export const ENGINE_CAPABILITY_OPENAI_BASE_URL = 'connections.openai.baseUrl'
 
 // The box keeps the workspace's Vault and answers `/vault`: an account is signed in once and
 // attached to the coworkers that use it. A box without it keeps every connector per coworker.
@@ -107,6 +154,11 @@ export const ENGINE_CAPABILITY_VAULT_RENAME = 'vault.rename'
 // is renamed into an instance of its own, so another account of the app can join it on a coworker.
 export const ENGINE_CAPABILITY_VAULT_INSTANCE = 'vault.instance'
 
+// A Vault item's sign-in keeps the OAuth app a person registered at the provider (`oauth.client`), the
+// box answers `GET /vault/:id/oauth-client`, and its refreshes send the secret the way that app asks
+// (`tokenAuthMethod`). An older engine drops the client from `item.json` without a word.
+export const ENGINE_CAPABILITY_VAULT_OAUTH_CLIENT = 'vault.oauthClient'
+
 // The Chief of Staff manages the Vault: its brief may carry up to 128 tools, and its request_secret
 // may hand the values to the Vault rather than to its own variables.
 export const ENGINE_CAPABILITY_FOREMAN_VAULT = 'foreman.vault'
@@ -114,6 +166,38 @@ export const ENGINE_CAPABILITY_FOREMAN_VAULT = 'foreman.vault'
 // The Chief of Staff answers every route of a coworker except what its kind does not do
 // (`AGENT_KIND_POLICY.foreman`): its activity, its tool switches and its response length included.
 export const ENGINE_CAPABILITY_FOREMAN_AGENT = 'foreman.agent'
+
+// An agent's config keeps `browserAllowedSites`, and its browser holds to them. An older engine drops
+// the field from a PATCH without a word, so the hub only offers the setting to a box that lists this.
+export const ENGINE_CAPABILITY_BROWSER_ALLOWED_SITES = 'browser.allowedSites'
+
+// An agent's config keeps `browserKeepConsentBanners`, and its browser then leaves cookie banners alone.
+// An older engine drops the field from a PATCH without a word and keeps accepting them.
+export const ENGINE_CAPABILITY_BROWSER_KEEP_CONSENT_BANNERS = 'browser.keepConsentBanners'
+
+// An agent's config keeps `browserFreshSession`, and its browser then opens each visit on a throwaway
+// profile. An older engine drops the field from a PATCH without a word and keeps the agent's cookies.
+export const ENGINE_CAPABILITY_BROWSER_FRESH_SESSION = 'browser.freshSession'
+
+// An agent's config keeps `approver`, and request_approval then addresses every card to that member.
+// An older engine drops the field from a PATCH without a word and leaves cards to whoever is in the chat.
+export const ENGINE_CAPABILITY_APPROVER = 'agent.approver'
+
+// An agent's config keeps its own `backups`, checked like the box's chain, and its runs move along it
+// once their subscription is out. An older engine drops the field from a PATCH without a word.
+export const ENGINE_CAPABILITY_AGENT_BACKUPS = 'agent.backups'
+
+// The engine keeps the workspace's routes (`/connections/routes`) and an agent's `smartRouting` and
+// `routes`, and picks a route per conversation. An older engine drops those fields without a word.
+export const ENGINE_CAPABILITY_MODEL_ROUTES = 'agent.modelRoutes'
+
+// An agent's config keeps `readOnly`, and its runs hold to it. An older engine drops the field from a
+// PATCH without a word, so the hub only offers the read-only preset to a box that lists this.
+export const ENGINE_CAPABILITY_READ_ONLY = 'agent.readOnly'
+
+// A conversation that opens on COWORKER_INTRO_MARKER has the coworker introduce itself and ask what it
+// should do. An older engine reads the marker as a message and answers it, so the hub sends it only here.
+export const ENGINE_CAPABILITY_COWORKER_INTRO = 'agent.coworkerIntro'
 
 // The engine accepts linked computers on `/remote/ws` and answers `/remote/computers`.
 export const ENGINE_CAPABILITY_REMOTE_COMPUTERS = 'remote.computers'
@@ -141,6 +225,15 @@ export const ENGINE_CAPABILITY_BRAIN_SEARCH = 'brain.search'
 // its run nor its history.
 export const ENGINE_CAPABILITY_SIDE_QUESTION = 'chat.side-question'
 
+// `POST /agents/:id/triggers/:slug/fire` takes `hold`: the call opens its conversation held, with no
+// run, until a person runs it anyway (a mail from someone outside the workspace). A hub never asks an
+// older box to hold: that box would run the call.
+export const ENGINE_CAPABILITY_HELD_TRIGGER = 'triggers.hold'
+
+// `POST /agents/:id/sessions/:sid/messages/:mid/fork` opens a new conversation of the coworker on a
+// copy of that message, without a run.
+export const ENGINE_CAPABILITY_MESSAGE_FORK = 'messages.fork'
+
 // `GET`/`PUT /members/:id/instructions` answer, and the Chief of Staff reads a member's instructions on
 // each of their turns and saves them with save_instructions. A hub shows the field only to a box that says so.
 export const ENGINE_CAPABILITY_MEMBER_INSTRUCTIONS = 'members.instructions'
@@ -161,22 +254,17 @@ export const ENGINE_CAPABILITY_AUTOMATION_EFFORT = 'automations.effort'
 // takes one, and a coworker only uses the skills of the Brain it is in the audience of.
 export const ENGINE_CAPABILITY_BRAIN_SKILL_AUDIENCE = 'brain.skills.audience'
 
+// A skill of the Brain has editors: `PUT /brain/skills/:slug/editors` answers, and the coworkers named
+// change its content with their own skill tools.
+export const ENGINE_CAPABILITY_BRAIN_SKILL_EDITORS = 'brain.skills.editors'
+
 // The Chief of Staff's suggest_service keeps an `agentId`, the coworker its card connects the apps to,
-// and refuses one that names no coworker the member reaches. An older box drops the field, and the card
+// and refuses one that is not the hub's id of a coworker. An older box drops the field, and the card
 // connects the apps to the Chief of Staff itself.
 export const ENGINE_CAPABILITY_SERVICE_TARGET = 'hitl.service.target'
 
-// What the last `rerun update` on a box did, as `/health` reports it.
-export const engineLastUpdateSchema = z.object({
-    status: z.enum(['running', 'error', 'restarting', 'success']),
-    commit: z.string().nullable(),
-    error: z.string().optional(),
-    at: z.string(),
-})
-export type EngineLastUpdate = z.infer<typeof engineLastUpdateSchema>
-
-export const ENGINE_LAYOUTS = ['release', 'monorepo', 'image'] as const
-export type EngineLayout = (typeof ENGINE_LAYOUTS)[number]
+// The Chief of Staff's prompt and tools carry the rules the hub's instructions used to say for them.
+export const ENGINE_CAPABILITY_FOREMAN_TOOL_RULES = 'foreman.tool-rules'
 
 // What the mobile app shows about the machine of the workspace: the hub picks the one alert that stops
 // the coworkers soonest. A shipped build parses `kind` strictly: a new kind goes only to the builds
@@ -184,7 +272,34 @@ export type EngineLayout = (typeof ENGINE_LAYOUTS)[number]
 export const MACHINE_ALERT_KINDS = ['saturated', 'memory', 'disk', 'cpu'] as const
 export type MachineAlertKind = (typeof MACHINE_ALERT_KINDS)[number]
 
+// The transition the app shows, with when the coworkers come back: `minutesLeft` and `progress`
+// (from 0 to 1) are null when nobody can tell.
+export const machineTransitionViewSchema = z.object({
+    kind: z.enum(MACHINE_TRANSITIONS),
+    minutesLeft: z.number().nullable(),
+    progress: z.number().nullable(),
+})
+export type MachineTransitionView = z.infer<typeof machineTransitionViewSchema>
+
+// A restart is only what is left when nothing on record explains a silent engine: one missed read is
+// not one yet. A backup or an update is on record, and shows at once.
+const RESTART_STRIKES = 2
+
+// What the app shows after a fresh read of the machine: a first unexplained silence keeps what it
+// already showed. `restartStrikes` counts the reads in a row that said `restarting`.
+export function settleMachineTransition(
+    reading: MachineTransitionView | null,
+    shown: MachineTransitionView | null,
+    restartStrikes: number
+): { transition: MachineTransitionView | null; restartStrikes: number } {
+    const strikes = reading?.kind === 'restarting' ? restartStrikes + 1 : 0
+    const unsure = reading?.kind === 'restarting' && strikes < RESTART_STRIKES
+    return { transition: unsure ? shown : reading, restartStrikes: strikes }
+}
+
 export const machineHealthViewSchema = z.object({
+    // What stopped the machine, while it is away. Optional for the builds of the hub before it.
+    transition: machineTransitionViewSchema.nullable().optional(),
     alert: z
         .object({
             kind: z.enum(MACHINE_ALERT_KINDS),
@@ -198,3 +313,17 @@ export const machineHealthViewSchema = z.object({
         .nullable(),
 })
 export type MachineHealthView = z.infer<typeof machineHealthViewSchema>
+
+// What the machine went through over the last 24 hours, shown once it was saturated long enough to
+// matter, even to someone who was not looking: the saturated minutes of each hour (the oldest first),
+// the runs that failed meanwhile, and the last saturated minute (what a dismissal remembers).
+export const machineSaturationRecapSchema = z.object({
+    hours: z.array(z.number()),
+    failedTasks: z.number(),
+    size: z.enum(MACHINE_SIZES),
+    lastSaturatedAt: z.string(),
+})
+export type MachineSaturationRecap = z.infer<typeof machineSaturationRecapSchema>
+
+export const machineSaturationViewSchema = z.object({ recap: machineSaturationRecapSchema.nullable() })
+export type MachineSaturationView = z.infer<typeof machineSaturationViewSchema>

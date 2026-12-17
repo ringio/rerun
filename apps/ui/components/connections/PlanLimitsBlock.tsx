@@ -2,9 +2,11 @@
 
 import { DetailBlock } from '@/components/connections/DetailBlock'
 import { PlanLimitMeter } from '@/components/connections/SourceBits'
-import { livePlanWindows, planWindowName, planWindowPercent, planWindowReset } from '@/lib/engine/ai-sources'
+import { useResetPhrase } from '@/components/connections/reset-time'
+import { livePlanWindows, planWindowName, planWindowPercent } from '@/lib/engine/ai-sources'
 import type { BoxConnection } from '@/lib/engine/types'
 import { shortRelativeTime } from '@/lib/time'
+import { Badge } from '@rerun/ui/primitives'
 import { useLocale, useTranslations } from 'next-intl'
 
 const MINUTE_MS = 60_000
@@ -14,10 +16,12 @@ function isUnderAMinuteOld(iso: string): boolean {
 }
 
 // Where a subscription stands against its own plan: what the provider meters, not what Rerun bills.
-export function PlanLimitsBlock({ connection }: { connection: Pick<BoxConnection, 'planLimits' | 'provider'> }) {
+// A Google AI plan also names the tier Google serves the account on: the plan is what the windows measure.
+export function PlanLimitsBlock({ connection }: { connection: Pick<BoxConnection, 'planLimits' | 'provider' | 'accountTier'> }) {
     const t = useTranslations('connections')
     const locale = useLocale()
     const windows = livePlanWindows(connection)
+    const resetPhrase = useResetPhrase()
 
     if (!connection.planLimits || windows.length === 0) {
         return (
@@ -31,11 +35,19 @@ export function PlanLimitsBlock({ connection }: { connection: Pick<BoxConnection
     const readingAge = isUnderAMinuteOld(capturedAt) ? t('planLimits.updatedJustNow') : t('planLimits.updatedAgo', { age: shortRelativeTime(capturedAt, locale) })
 
     return (
-        <DetailBlock title={t('planLimits.title')} aside={<span className="text-[11px] text-muted-foreground">{readingAge}</span>}>
+        <DetailBlock
+            title={t('planLimits.title')}
+            aside={
+                <span className="flex items-center gap-2">
+                    {connection.accountTier && <Badge>{connection.accountTier.name}</Badge>}
+                    <span className="text-[11px] text-muted-foreground">{readingAge}</span>
+                </span>
+            }
+        >
             <div className="space-y-3 rounded-md border bg-muted/20 p-3">
                 {windows.map(window => {
                     const name = planWindowName(window, t, connection.provider)
-                    const reset = planWindowReset(window, t, locale)
+                    const reset = window.resetsAt ? resetPhrase(window.resetsAt) : null
                     const percent = planWindowPercent(window)
                     return (
                         <div key={`${window.kind}:${window.label ?? ''}`} className="space-y-1.5">

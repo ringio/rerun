@@ -73,18 +73,18 @@ const LISTS_ALLOWED: Record<string, { reads: number; why: string }> = {
     'app/api/_services/account-deletion.service.ts': { reads: 1, why: 'the workspaces of the account being deleted, the ones it only runs for an organization left out' },
     'app/api/_services/default-workspace.service.ts': { reads: 1, why: 'where one account is moved to, its own workspaces first' },
     'app/api/_services/workspace-deletion.service.ts': { reads: 1, why: 'where the person deleting it lands, their own workspaces first' },
-    'app/api/_services/sandbox.service.ts': { reads: 1, why: "the caller's own sandbox, which no organization holds" },
     'app/api/_services/workspace.service.ts': { reads: 1, why: "the caller's own switcher, with the client workspaces they opened" },
     'app/(authflow)/(onboarding)/welcome/page.tsx': { reads: 1, why: "the caller's own switcher" },
     'app/(authflow)/(onboarding)/auth/mcp/page.tsx': { reads: 1, why: "the caller's own admin workspaces, to pick the one a key is issued for" },
-    'supabase/session/getServerSession.ts': { reads: 1, why: "the caller's own workspaces, to pick one the host opens" },
-    'supabase/session/SessionProvider.tsx': { reads: 2, why: "the caller's own rows, all that RLS answers" },
+    'supabase/session/getServerSession.ts': { reads: 4, why: "the caller's own membership and workspaces, each read with the workspace it opens, to pick one the host opens" },
+    'supabase/session/SessionProvider.tsx': { reads: 3, why: "the caller's own rows with their workspaces, all that RLS answers" },
     'ee/services/organization-brand.service.ts': { reads: 1, why: 'the workspaces one account works in, the ones it only runs left out, for the brand of its sign-in email' },
     'ee/services/organization-sign-in.service.ts': { reads: 1, why: "the people of one organization, to whom alone its sign-in mails a code; nothing is shown" },
     'ee/services/organization-join.service.ts': { reads: 1, why: "one account's own memberships" },
     'ee/services/organization-reach.service.ts': { reads: 1, why: "one account's own memberships, to tell whether it works beyond an organization; nothing is shown" },
     'ee/services/organization-staff.service.ts': { reads: 2, why: 'the staff rows of one person or one workspace, taken away with their team' },
     'app/api/_services/run-alert-settings.service.ts': { reads: 1, why: "one account's own memberships, whose alert emails its unsubscribe link stops" },
+    'app/api/_services/notification-prefs.service.ts': { reads: 2, why: "the settings of members a caller already chose, staff left out by its own reads; one account's own memberships, whose run email its unsubscribe link stops" },
 }
 
 // Whose name or address is read, and why it is never staff's in front of a client.
@@ -105,9 +105,11 @@ const NAMES_ALLOWED: Record<string, string> = {
     'lib/apps/analytics.ts': 'the first member for analytics, staff left out',
     'trigger/explore-company.ts': 'the first member, staff left out',
     'lib/email/recipient.ts': 'the address of a recipient, whom every caller took from the helper or from the team of an organization',
+    'lib/notifications/marketing-audience.ts': "the address of a recipient, only to keep the team's own addresses out of marketing; never shown",
     'ee/lib/lifecycle/recipient.ts': 'the address of a recipient the callers took from the helper',
     'ee/services/referral.service.ts': "the people someone referred, shown to them alone and to nobody's client",
     'ee/services/referral-attach.service.ts': 'the first name of who referred, on their own link',
+    'ee/services/billing/action-link.service.ts': 'the address of the person a signed link names, for the Stripe customer of their own workspace; never shown',
     'ee/lib/organizations/console.server.ts': 'the caller reading their own name, in the console',
     'ee/services/organization-admin.service.ts': 'the console, read by the team alone',
     'ee/services/organization-api-keys.service.ts': 'the console, read by the team alone',
@@ -115,7 +117,7 @@ const NAMES_ALLOWED: Record<string, string> = {
     'ee/services/organization-team.service.ts': 'the console, read by the team alone',
     'ee/services/organization-sign-in.service.ts': 'the address a code is asked for, compared and never shown',
     'cloud/lib/newsletter/audience.ts': 'every account, as a recipient',
-    'app/api/_services/slack-inbound.service.ts': 'the members the helper lists, matched by address to who wrote on Slack, never shown',
+    'app/api/_services/member-emails.service.ts': 'the members the helper lists, matched by address to who wrote on Slack or by mail, never shown',
 }
 
 const READS_A_NAME = new Set(['getUserById', 'listUsers', 'resolveMemberIdentities', 'displayNameOf'])

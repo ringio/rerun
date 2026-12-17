@@ -1,4 +1,5 @@
 // No 'server-only': swept hourly from Trigger.dev.
+import { errorMessage } from '@rerun/contracts'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/app/api/database.types'
 import { stripe } from '@/ee/lib/billing/stripe'
@@ -68,7 +69,8 @@ async function convert(supabase: Client, workspaceId: number, slug: AppSlug): Pr
     }
     const account = newest?.label ?? 'the account'
 
-    if (!subscription || subscription.status !== 'active') {
+    // A paused plan voids the invoice of the slot, which would then be free.
+    if (!subscription || subscription.status !== 'active' || subscription.pause_collection) {
         await pauseNewest(`Your free ${app.providerLabel} slot ended while your plan is not active, so ${account} is paused. Add a slot in Billing within a week to keep it, or it will be disconnected.`, 'trialEndedPlanInactive')
         return 'declined'
     }
@@ -117,7 +119,7 @@ export async function sweepSubscriberTrials(supabase: Client, now: Date): Promis
                 if (outcome === 'nothing_to_charge') report.free++
             }
         } catch (err) {
-            report.failed.push(`${row.workspace_id}: ${err instanceof Error ? err.message : String(err)}`)
+            report.failed.push(`${row.workspace_id}: ${errorMessage(err)}`)
         }
     }
     return report

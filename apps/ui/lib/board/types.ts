@@ -1,20 +1,12 @@
 import type { Database } from '@/app/api/database.types'
 import { type AgentKind, type CoworkerLook, parseCoworkerLook } from '@rerun/contracts'
 
-export type AgentRow = Database['public']['Tables']['agents']['Row']
-export type AgentInsert = Database['public']['Tables']['agents']['Insert']
-export type SessionRow = Database['public']['Tables']['sessions']['Row']
-export type SpaceRow = Database['public']['Tables']['spaces']['Row']
+type AgentRow = Database['public']['Tables']['agents']['Row']
+type SpaceRow = Database['public']['Tables']['spaces']['Row']
 export type SpacePublic = Pick<SpaceRow, 'id' | 'workspace_id' | 'name' | 'col_start' | 'row_start' | 'col_end' | 'row_end' | 'created_at'> & Partial<Pick<SpaceRow, 'visibility' | 'sidebar_order'>>
-export type SpaceInsert = Database['public']['Tables']['spaces']['Insert']
-export type SpaceUpdate = Database['public']['Tables']['spaces']['Update']
 export type SessionStatus = Database['public']['Enums']['session_status']
 export type AgentStatus = Database['public']['Enums']['agent_status']
 export type InteractionMode = 'select' | 'space'
-
-// A Box created before the server started naming them, or one renamed to nothing. Every screen that
-// prints a Box name goes through this rather than showing an empty label.
-export const UNNAMED_BOX_LABEL = 'Untitled Box'
 
 export const BOX_NAME_MAX = 60
 
@@ -24,10 +16,12 @@ export type SessionEntry = {
     agentId: string
     originAgentId: string | null
     status: SessionStatus
+    // Set while the conversation's run waits for its plan to reset, and carries on by itself then.
+    limitResumesAt?: string | null
 }
 
-// Lien « vivant » entre deux agents : un appel en cours (call_agent) de `source` vers `target`.
-// Dérivé en temps réel des runs/sessions de l'engine (cf. checkAllAgentsHealth).
+// "Live" link between two agents: a call in progress (call_agent) from `source` to `target`.
+// Derived in real time from the engine's runs/sessions (see checkAllAgentsHealth).
 export type AgentLink = {
     source: string
     target: string
@@ -90,6 +84,9 @@ export type IsoAgent = {
     kind?: AgentKind
 }
 
+// What the board reads of a coworker to draw its tile.
+export const BOARD_AGENT_COLUMNS = ['id', 'name', 'handle', 'description', 'template_id', 'status', 'col', 'row', 'workspace_id', 'space_id', 'created_at', 'disabled_at', 'disabled_reason', 'sidebar_order', 'look'] as const
+
 // A tile of the board: a coworker, always in a Box.
 type AgentRowFields = Pick<AgentRow, 'id' | 'name' | 'handle' | 'description' | 'template_id' | 'status' | 'col' | 'row' | 'workspace_id' | 'disabled_at' | 'disabled_reason'> & { space_id: string } & Partial<Pick<AgentRow, 'created_at' | 'sidebar_order' | 'look'>>
 
@@ -112,18 +109,29 @@ export function agentFromRow(row: AgentRowFields): IsoAgent {
     }
 }
 
+// `agents.disabled_reason`: the plan had no slot for it (null is an older row of that same cause),
+// or someone switched it off by hand. A template revocation writes its own reason.
 export const PLAN_LIMIT_REASON = 'plan_limit'
+export const SWITCHED_OFF_BY_HAND = 'manual'
 
-// An agent the user can bring back themselves, as opposed to one held by a template subscription
-// that has ended. Mirrors isPlanLimited on the server.
-export function isPlanLimited(agent: Pick<IsoAgent, 'disabledReason'>): boolean {
-    return agent.disabledReason === null || agent.disabledReason === PLAN_LIMIT_REASON
+export function isPlanLimitedReason(disabledReason: string | null): boolean {
+    return disabledReason === null || disabledReason === PLAN_LIMIT_REASON
+}
+
+// What the user may switch back on themselves, as opposed to one held by a template subscription
+// that has ended.
+export function canSwitchBackOnReason(disabledReason: string | null): boolean {
+    return isPlanLimitedReason(disabledReason) || disabledReason === SWITCHED_OFF_BY_HAND
+}
+
+export function isSwitchedOffByHand(agent: Pick<IsoAgent, 'disabledReason'>): boolean {
+    return agent.disabledReason === SWITCHED_OFF_BY_HAND
 }
 
 // The tabs of the agent side panel. Declared here rather than in AgentPanel so the board store and
 // the foreman's tool belt can name one without importing the component it drives. The panel groups
 // them into the screens of `agent-sheet-views.ts`.
-export const AGENT_FOCUS_TABS = ['chat', 'actions', 'services', 'mcp', 'skills', 'data', 'memories', 'files', 'published', 'scheduled', 'triggers', 'tools', 'monitoring', 'logs', 'setup', 'settings'] as const
+export const AGENT_FOCUS_TABS = ['chat', 'actions', 'services', 'mcp', 'skills', 'data', 'memories', 'files', 'published', 'scheduled', 'triggers', 'tools', 'monitoring', 'logs', 'settings'] as const
 
 export type AgentFocusTab = (typeof AGENT_FOCUS_TABS)[number]
 
@@ -142,7 +150,6 @@ export const AGENT_TAB_LABELS: Record<AgentFocusTab, string> = {
     tools: 'Capabilities',
     monitoring: 'Monitoring',
     logs: 'Logs',
-    setup: 'Install',
     settings: 'Settings',
 }
 

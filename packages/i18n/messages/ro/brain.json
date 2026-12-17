@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "Brain nu este încă pe această mașină",
-        "description": "Mașina dvs. rulează o versiune {brand} anterioară lansării Brain. Acesta apare aici după actualizarea mașinii."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "Companie",
@@ -174,12 +170,10 @@
         "noTableMatches": "Niciun tabel găsit",
         "proposals": "Propuneri",
         "published": "Publicate",
-        "company": "Companie",
         "notOnBox": "Încă nu e pe această mașină",
         "newPage": "Pagină nouă",
         "newPageIn": "Pagină nouă în {name}",
         "products": "Produse",
-        "database": "Bază de date",
         "noTables": "Niciun tabel încă",
         "emptyFolder": "Dosar gol",
         "noFiles": "Niciun fișier încă",
@@ -192,7 +186,19 @@
         "skills": "Skill-uri",
         "shareSkill": "Partajați skill-ul unui coworker",
         "newSkill": "Skill nou",
-        "noSkills": "Niciun skill încă"
+        "noSkills": "Niciun skill încă",
+        "tabs": {
+            "label": "Ce se afișează",
+            "pages": "Pagini",
+            "skills": "Skill-uri",
+            "files": "Fișiere",
+            "data": "Date"
+        },
+        "sharedOutside": "Partajat în exterior",
+        "skillsHint": "Toți coworkerii le pot folosi",
+        "filesHint": "Folderul partajat",
+        "dataHint": "Tabelele bazei de date partajate",
+        "closeSearch": "Închideți căutarea"
     },
     "workspace": {
         "unreachableFallback": "Nu am putut contacta mașina acestui spațiu de lucru.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, din site-ul dvs.",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "Citit mai întâi de",
         "noCoworkers": "Niciun coworker în acest Box încă",
         "empty": "Nimic nu este clasat încă în acest Box",
+        "newPage": "Pagină nouă",
         "import": "Importați"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "Încă nu există skill-uri în Brain",
         "emptyDescription": "Scrieți unul aici sau partajați unul pe care un coworker îl are deja.",
         "usedBy": "Folosit de",
+        "canEdit": "Poate edita",
         "addedBy": "Adăugat de",
         "files": "Fișiere",
         "edit": "Editați",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "Tot spațiul de lucru",
             "edit": "Editați",
             "search": "Căutați un Box sau un coworker",
+            "searchCoworker": "Căutați un coworker",
             "empty": "Nimic nu se potrivește.",
             "boxes": "Boxes",
             "coworkers": "Coworkeri",
@@ -329,6 +338,10 @@
             "remove": "Eliminați {name}",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} few {# Boxes} other {# de Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} few {# coworkeri} other {# de coworkeri}}",
             "nobody": "Încă nimeni"
+        },
+        "editors": {
+            "peopleOnly": "Doar oameni",
+            "adminOnly": "Doar un administrator alege ce coworkeri îl pot edita"
         },
         "shareDialog": {
             "title": "Partajați {name} în Brain",

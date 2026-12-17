@@ -149,6 +149,12 @@ export function programName(word: string, shell: CommandShell = 'posix'): string
     return shell === 'powershell' ? (POWERSHELL_ALIASES[name] ?? name) : name
 }
 
+// A command that runs sudo, the one way a linked computer lends its administrator rights. The engine
+// refuses it unless the computer offers `admin`; the desktop app hands the password only to such a command.
+const SUDO = /(?:^|[\s;&|(`$])sudo\b/i
+
+export const asksForSudo = (command: string): boolean => SUDO.test(command)
+
 export const isInterpreterProgram = (program: string): boolean => INTERPRETERS.has(program.toLowerCase())
 
 export function analyzeCommand(command: string, shell: CommandShell = 'posix'): CommandAnalysis {
@@ -179,6 +185,24 @@ export function analyzeCommand(command: string, shell: CommandShell = 'posix'): 
         if (!programs.includes(program)) programs.push(program)
     }
     return { programs, opaque, interpreter: programs.some(isInterpreterProgram) }
+}
+
+// The entries of "Always asks" that hold a command back: `git` holds every git command, `git push`
+// the git commands that pass `push`, whatever comes between (`git -C repo push`). A wrong match only asks.
+export function heldPrograms(command: string, entries: string[], shell: CommandShell = 'posix'): string[] {
+    const segments = segmentsOf(command, shell)
+    if (!segments || entries.length === 0) return []
+    const started = segments.flatMap(segment => {
+        const words = commandWords(segment)
+        const at = words.findIndex(token => !(shell === 'posix' && !token.quoted && ENV_ASSIGNMENT.test(token.text)))
+        const first = words[at]
+        return first ? [{ program: programName(first.text, shell), args: words.slice(at + 1).map(token => token.text) }] : []
+    })
+    return entries.filter(entry => {
+        const [head = '', ...rest] = entry.trim().split(/\s+/)
+        const program = programName(head, shell)
+        return started.some(start => start.program === program && rest.every(word => start.args.includes(word)))
+    })
 }
 
 export function shellOfComputer(shell: string | undefined): CommandShell {

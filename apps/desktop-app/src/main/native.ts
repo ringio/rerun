@@ -8,13 +8,15 @@ import trayColor from '../../resources/tray/tray.png?asset'
 import trayTemplate from '../../resources/tray/trayTemplate.png?asset'
 import trayTemplate2x from '../../resources/tray/trayTemplate@2x.png?asset'
 import { IPC_EVENTS } from '../shared/ipc-channels'
+import { batteryMotionSupported, refreshBatteryMotion } from './battery-motion'
 import { setCoworkerDockEnabled } from './coworker-dock'
+import { notchIslandSettings, setNotchIsland } from './notch-island'
 import { storedDockPlacement } from './coworker-dock-placement'
 import { PRODUCT_NAME, shellPlatform } from './identity'
 import { getMainWindow, openLink, showMainWindow } from './main-window'
-import { t } from './messages'
+import { brandName, t } from './messages'
 import { readSettings, updateSettings } from './settings'
-import { quickAskShortcut, setQuickAskShortcut, toggleQuickAsk, voiceQuickAsk } from './quick-ask'
+import { quickAskMenuAccelerator, quickAskShortcut, setQuickAskShortcut, toggleQuickAsk, voiceQuickAsk } from './quick-ask'
 import { storedQuickAskShortcut, storedQuickAskVoiceShortcut } from './quick-ask-settings'
 import { isExternalUrl } from './url-policy'
 
@@ -96,7 +98,9 @@ export function desktopSettings(): DesktopSettings {
         quickAskShortcut: shortcut,
         quickAskVoiceShortcut: storedQuickAskVoiceShortcut(settings),
         coworkerDock: storedDockPlacement(settings.coworkerDock).enabled,
+        ...(process.platform === 'darwin' ? { notchIsland: notchIslandSettings().enabled, notchIslandSounds: notchIslandSettings().sounds } : {}),
         linkTarget: settings.linkTarget === 'app' ? 'app' : 'browser',
+        ...(batteryMotionSupported ? { reduceMotionOnBattery: settings.reduceMotionOnBattery === true } : {}),
     }
 }
 
@@ -112,7 +116,14 @@ export function changeDesktopSettings(patch: Partial<DesktopSettings>): DesktopS
         next.coworkerDock = patch.coworkerDock
         setCoworkerDockEnabled(patch.coworkerDock)
     }
-    updateSettings({ openAtLogin: next.openAtLogin, closeToTray: next.closeToTray, linkTarget: next.linkTarget })
+    if (process.platform === 'darwin' && (typeof patch.notchIsland === 'boolean' || typeof patch.notchIslandSounds === 'boolean')) {
+        setNotchIsland({ ...(typeof patch.notchIsland === 'boolean' ? { enabled: patch.notchIsland } : {}), ...(typeof patch.notchIslandSounds === 'boolean' ? { sounds: patch.notchIslandSounds } : {}) })
+        next.notchIsland = notchIslandSettings().enabled
+        next.notchIslandSounds = notchIslandSettings().sounds
+    }
+    if (batteryMotionSupported && typeof patch.reduceMotionOnBattery === 'boolean') next.reduceMotionOnBattery = patch.reduceMotionOnBattery
+    updateSettings({ openAtLogin: next.openAtLogin, closeToTray: next.closeToTray, linkTarget: next.linkTarget, reduceMotionOnBattery: next.reduceMotionOnBattery })
+    refreshBatteryMotion()
     // The switch of the web apps that predate the recorder: off clears the shortcut, on restores the default.
     if (typeof patch.quickAsk === 'boolean' && patch.quickAsk !== next.quickAsk) return changeQuickAskShortcut('text', patch.quickAsk ? defaultQuickAskAccelerator(shellPlatform()) : null).settings
     refreshTray()
@@ -122,7 +133,8 @@ export function changeDesktopSettings(patch: Partial<DesktopSettings>): DesktopS
 export function changeQuickAskShortcut(kind: QuickAskShortcutKind, accelerator: string | null): QuickAskShortcutResult {
     const shortcut = accelerator === null ? null : quickAskAccelerator(accelerator)
     if (accelerator !== null && !shortcut) return { status: 'invalid', settings: desktopSettings() }
-    if (!setQuickAskShortcut(kind, shortcut)) return { status: 'taken', settings: desktopSettings() }
+    const status = setQuickAskShortcut(kind, shortcut)
+    if (status !== 'ok') return { status, settings: desktopSettings() }
     updateSettings(kind === 'text' ? { quickAskShortcut: shortcut, quickAsk: shortcut !== null } : { quickAskVoiceShortcut: shortcut })
     refreshTray()
     return { status: 'ok', settings: desktopSettings() }
@@ -144,12 +156,15 @@ function trayImage(): Electron.NativeImage {
 
 function trayMenu(): Menu {
     const items: MenuItemConstructorOptions[] = [
-        { label: t('tray.open', { name: PRODUCT_NAME }), click: () => showMainWindow() },
-        { label: t('tray.quickAsk'), accelerator: quickAskShortcut('text') ?? undefined, enabled: quickAskShortcut('text') !== null, click: () => toggleQuickAsk() },
-        { label: t('tray.quickAskVoice'), accelerator: quickAskShortcut('voice') ?? undefined, enabled: quickAskShortcut('voice') !== null, click: () => voiceQuickAsk() },
+        { label: t('tray.open', { name: brandName() }), click: () => showMainWindow() },
+        { label: t('tray.quickAsk'), accelerator: quickAskMenuAccelerator('text'), enabled: quickAskShortcut('text') !== null, click: () => toggleQuickAsk() },
+        { label: t('tray.quickAskVoice'), accelerator: quickAskMenuAccelerator('voice'), enabled: quickAskShortcut('voice') !== null, click: () => voiceQuickAsk() },
         ...(waiting > 0 ? [{ label: t('tray.waiting', { count: waiting }), enabled: false }] : []),
         { type: 'separator' },
         ...(trayActions?.extraItems?.() ?? []),
+        ...(process.platform === 'darwin'
+            ? [{ label: t('tray.notchIsland'), type: 'checkbox' as const, checked: notchIslandSettings().enabled, click: (item: Electron.MenuItem) => changeDesktopSettings({ notchIsland: item.checked }) }]
+            : []),
         {
             label: t('tray.openAtLogin'),
             type: 'checkbox',
@@ -159,14 +174,14 @@ function trayMenu(): Menu {
         },
         { label: t('menu.app.checkForUpdates'), click: () => trayActions?.checkForUpdates() },
         { type: 'separator' },
-        { label: t('menu.app.quit', { name: PRODUCT_NAME }), click: () => trayActions?.quit() },
+        { label: t('menu.app.quit', { name: brandName() }), click: () => trayActions?.quit() },
     ]
     return Menu.buildFromTemplate(items)
 }
 
 export function refreshTray(): void {
     if (!tray) return
-    tray.setToolTip(waiting > 0 ? `${PRODUCT_NAME} · ${t('tray.waiting', { count: waiting })}` : PRODUCT_NAME)
+    tray.setToolTip(waiting > 0 ? `${brandName()} · ${t('tray.waiting', { count: waiting })}` : brandName())
     tray.setContextMenu(trayMenu())
     if (process.platform === 'darwin') tray.setTitle(waiting > 0 ? String(waiting > 99 ? '99+' : waiting) : '')
 }
@@ -194,7 +209,7 @@ export function explainBackgroundOnce(): void {
     if (explainedBackground || process.platform !== 'win32' || !tray || readSettings().explainedTray) return
     explainedBackground = true
     updateSettings({ explainedTray: true })
-    tray.displayBalloon({ title: PRODUCT_NAME, content: t('tray.stillRunning', { name: PRODUCT_NAME }) })
+    tray.displayBalloon({ title: brandName(), content: t('tray.stillRunning', { name: brandName() }) })
 }
 
 // --- context menu ---------------------------------------------------------------------------------------

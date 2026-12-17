@@ -44,6 +44,20 @@ Each has its own data folder, icon (`pnpm icons` draws them from the iOS icon) a
 build from the sources without `RERUN_DESKTOP_DEFAULT_URL` opens on "Connect to your server". The
 name and the icon are build parameters: a fork ships under its own (see `TRADEMARK.md`).
 
+A build under another name (an organization's own app, a fork) sets who the app is at packaging,
+each left to the channel's when unset (`build-config.ts`):
+
+| Variable | What it sets |
+|---|---|
+| `RERUN_DESKTOP_PRODUCT_NAME` | The name the computer shows: menu bar, Dock, settings, installer |
+| `RERUN_DESKTOP_APP_ID` | The bundle id, and Windows' AppUserModelID |
+| `RERUN_DESKTOP_EXECUTABLE` | The file name of the executable and of the installers |
+| `RERUN_DESKTOP_ICONS` | The folder of its `icon.png`, from `apps/desktop-app` |
+| `RERUN_DESKTOP_UPDATE_URL` | The folder its updates are published to. Unset, an app under another name gets no updates rather than Rerun's |
+
+Whatever it was built as, the menus, the tray and the dialogs name the brand the page gives them
+(`brand.set`): in a workspace an organization runs, the organization's name, and no Help menu.
+
 ## Security
 
 The window shows remote content, so: sandboxed renderer, context isolation, no Node in any page, a
@@ -52,7 +66,7 @@ preload that exposes a fixed API and never `ipcRenderer`. Every IPC handler chec
 rest of the web opens in the browser, Stripe's hosted pages in a window of the app's session.
 With **Open links** set to In Rerun (`linkTarget`, `browser` capability), a link opens instead in
 Rerun's own browser (`src/main/in-app-browser.ts`): one page at a time, a `WebContentsView` laid over
-the dialog the web app draws, in a partition of its own (`persist:rerun-browser`, never the app's
+the floating window the web app draws, in a partition of its own (`persist:rerun-browser`, never the app's
 cookies), with every permission refused but clipboard writes. A page of the server goes back to the
 window, mail to the system; sign-ins (Rerun's, a service's, a model provider's) always use the system
 browser.
@@ -102,6 +116,12 @@ follows the server the window shows, not only the configured one.
   and a second press sends instead of putting the window away. A window the shell puts away while it
   listens stops listening and sends nothing (`quickAsk.onHidden`). The text goes to the main window through the origin's localStorage, never a
   URL a link could forge, and the main window asks it in a new conversation.
+- The AI plans signed in on this computer (`ai-plans.ts`, capability `aiPlans`): `aiPlans.get` says,
+  for Claude Code and Codex, whether the CLI is on the login shell's PATH and whether its sign-in
+  marker exists (the `Claude Code-credentials` keychain item on macOS, `~/.claude/.credentials.json`
+  elsewhere, `~/.codex/auth.json`). Presence only: `security` runs without `-w` and no file is
+  opened, so no token is ever read. The web offers once to connect the plan through the provider's
+  own sign-in (`FoundPlans` in `apps/ui`).
 - The coworker dock (`coworker-dock.ts`, capability `coworkerDock`): a transparent window as tall as
   the screen, glued to an edge (`/coworker-dock`), on top of every app and every desktop. The page
   draws the rail; outside it the clicks go through (`setIgnoreMouseEvents` with forwarding, a pointer
@@ -124,7 +144,8 @@ follows the server the window shows, not only the configured one.
   the display and the folded state live in `settings.json`.
 - New Window (⌘⇧N): another window of the same session; each keeps its own workspace (the web
   holds it per tab).
-- Menus and tray in the language the person reads Rerun in (`locale.set`), a right-click menu
+- Menus and tray in the language the person reads the app in (`locale.set`) and under the brand of the
+  open workspace (`brand.set`), a right-click menu
   (editing, spelling, links, images).
 
 ## Release

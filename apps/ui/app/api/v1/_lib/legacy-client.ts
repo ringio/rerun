@@ -1,4 +1,4 @@
-import { type AgentModels, type AgentView, type AiConnectionsView, type BoardAgent, type ClientPlatform, type ConversationMessage, COWORKER_COLORS, nearestHashedCoworkerColor, type Provider, quoteAsMarkdown, commonReasoningEffort, parseServiceSetupResult, serializeServiceSetupResult } from '@rerun/contracts'
+import { type AgentModels, type AgentView, type AiConnectionsView, type BoardAgent, type ClientPlatform, type ConversationMessage, COWORKER_COLORS, parseCallEnd, parseForkedFrom, nearestHashedCoworkerColor, type Provider, quoteAsMarkdown, commonReasoningEffort, parseServiceSetupResult, serializeServiceSetupResult } from '@rerun/contracts'
 import { clientOf } from './client-platform'
 
 // The builds already in people's hands parse `providerSchema` strictly: one provider they do not know
@@ -6,11 +6,13 @@ import { clientOf } from './client-platform'
 // coworker's sheet. Until the build that knows a provider is the minimum, the routes those builds read
 // leave it out. Each provider names, per platform, the env var holding its first build; unset, every
 // build of that platform is treated as one that does not know it. A platform it does not name was
-// born knowing it: the Android app came after OpenCode and custom endpoints, not after Grok.
+// born knowing it: the Android app came after OpenCode and custom endpoints, not after Grok. Knowing a
+// custom endpoint is not adding one: see FIRST_ANDROID_BUILD_ADDING_CUSTOM.
 const FIRST_BUILD_ENV: Partial<Record<Provider, Partial<Record<ClientPlatform, string>>>> = {
     opencode: { ios: 'MOBILE_IOS_OPENCODE_BUILD' },
     custom: { ios: 'MOBILE_IOS_CUSTOM_BUILD' },
     grok: { ios: 'MOBILE_IOS_GROK_BUILD', android: 'MOBILE_ANDROID_GROK_BUILD' },
+    antigravity: { ios: 'MOBILE_IOS_ANTIGRAVITY_BUILD', android: 'MOBILE_ANDROID_ANTIGRAVITY_BUILD' },
 }
 
 const PROVIDERS_UNKNOWN_TO_LEGACY = Object.keys(FIRST_BUILD_ENV) as Provider[]
@@ -37,17 +39,40 @@ function unknownTo(req: Request): ((provider: Provider | null | undefined) => bo
     return unknown.size ? provider => !!provider && unknown.has(provider) : null
 }
 
+// Android builds before 31 list Custom endpoint but their form has no Base URL field: Connect sent no
+// address and the hub refused it every time (RER-1060). They keep the custom connections they read.
+const FIRST_ANDROID_BUILD_ADDING_CUSTOM = 31
+
+function addsCustomWithoutAddress(req: Request): boolean {
+    const client = clientOf(req)
+    return client?.platform === 'android' && client.build < FIRST_ANDROID_BUILD_ADDING_CUSTOM
+}
+
 export function aiConnectionsForClient(req: Request, view: AiConnectionsView): AiConnectionsView {
     const unknownToLegacy = unknownTo(req)
-    if (!unknownToLegacy) return view
+    const noCustomForm = view.addable.some(entry => entry.provider === 'custom') && addsCustomWithoutAddress(req)
+    if (!unknownToLegacy && !noCustomForm) return view
     return {
         ...view,
-        connections: view.connections.filter(connection => !unknownToLegacy(connection.provider)),
-        addable: view.addable.filter(entry => !unknownToLegacy(entry.provider)),
+        connections: unknownToLegacy ? view.connections.filter(connection => !unknownToLegacy(connection.provider)) : view.connections,
+        addable: view.addable.filter(entry => !unknownToLegacy?.(entry.provider) && !(noCustomForm && entry.provider === 'custom')),
     }
 }
 
-export function agentModelsForClient(req: Request, models: AgentModels): AgentModels {
+// iOS 78-79 and Android 42-43 join a subscription's usage with Intl.ListFormat, which Hermes lacks:
+// their model chip throws as soon as a group has plan windows, and closes the app in every chat
+// (RER-992). They get the groups without them: the chip shows the logo alone, the sheet no usage.
+const LIST_FORMAT_CRASH_BUILDS: Record<ClientPlatform, { first: number; last: number }> = { ios: { first: 78, last: 79 }, android: { first: 42, last: 43 } }
+
+function crashesOnPlanUsage(req: Request): boolean {
+    const client = clientOf(req)
+    if (!client) return false
+    const { first, last } = LIST_FORMAT_CRASH_BUILDS[client.platform]
+    return client.build >= first && client.build <= last
+}
+
+export function agentModelsForClient(req: Request, answer: AgentModels): AgentModels {
+    const models = crashesOnPlanUsage(req) ? { ...answer, groups: answer.groups.map(({ connectionId, label, provider, models, defaultModel }) => ({ connectionId, label, provider, models, defaultModel })) } : answer
     const leveled = clientReadsDeepEfforts(req) || !models.pinned?.effort ? models : { ...models, pinned: { ...models.pinned, effort: commonReasoningEffort(models.pinned.effort) } }
     const unknownToLegacy = unknownTo(req)
     if (!unknownToLegacy) return leveled
@@ -158,7 +183,27 @@ function computerChoiceAsSkipped(text: string): string {
     return serializeServiceSetupResult(entries.map(entry => ({ slug: entry.name, name: entry.name, replaces: entry.replaces, outcome: entry.outcome === 'computer' ? 'skipped' : entry.outcome })))
 }
 
+// A thread forked from a message opens on a block naming where it came from only since these builds:
+// an older one would show the block's tags in a bubble. It reads that line in words instead.
+const FIRST_FORKED_FROM_BUILD_ENV: Record<ClientPlatform, string> = { ios: 'MOBILE_IOS_FORKED_FROM_BUILD', android: 'MOBILE_ANDROID_FORKED_FROM_BUILD' }
+
+function forkedFromInWords(text: string): string {
+    const forkedFrom = parseForkedFrom(text)
+    return forkedFrom ? `Forked from **${forkedFrom.title}**` : text
+}
+
+// A coworker woken by the end of a task it sent another one opens on a block naming that coworker only
+// since these builds: an older one would show the block's tags in a bubble. It reads the report instead.
+const FIRST_CALL_END_BUILD_ENV: Record<ClientPlatform, string> = { ios: 'MOBILE_IOS_CALL_END_BUILD', android: 'MOBILE_ANDROID_CALL_END_BUILD' }
+
+function callEndInWords(text: string): string {
+    const end = parseCallEnd(text)
+    return end ? `**${end.coworker}**: ${end.state === 'failed' ? 'failed' : 'answered'}\n\n${end.report}` : text
+}
+
 export function messagesForClient(req: Request, messages: ConversationMessage[]): ConversationMessage[] {
     const quoted = clientAtOrPast(req, FIRST_QUOTE_BUILD_ENV) ? messages : messages.map(withUserText(quoteAsMarkdown))
-    return clientAtOrPast(req, FIRST_SERVICE_COMPUTER_BUILD_ENV) ? quoted : quoted.map(withUserText(computerChoiceAsSkipped))
+    const chosen = clientAtOrPast(req, FIRST_SERVICE_COMPUTER_BUILD_ENV) ? quoted : quoted.map(withUserText(computerChoiceAsSkipped))
+    const forked = clientAtOrPast(req, FIRST_FORKED_FROM_BUILD_ENV) ? chosen : chosen.map(withUserText(forkedFromInWords))
+    return clientAtOrPast(req, FIRST_CALL_END_BUILD_ENV) ? forked : forked.map(withUserText(callEndInWords))
 }

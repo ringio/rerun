@@ -36,7 +36,7 @@
                 "description": "They ask before anything consequential."
             },
             "runs-24-7": {
-                "label": "Runs 24/7, in Europe",
+                "label": "Runs 24/7, in the cloud",
                 "description": "Nights, weekends, laptop shut: it still runs."
             },
             "second-brain": {
@@ -223,7 +223,7 @@
                 "description": "iPhone, iPad and Android, with widgets."
             },
             "runs-24-7": {
-                "label": "Runs 24/7, in Europe",
+                "label": "Runs 24/7, in the cloud",
                 "description": "Routines and webhooks, even with your laptop shut."
             },
             "human-in-the-loop": {
@@ -236,7 +236,7 @@
             },
             "security": {
                 "label": "Security",
-                "description": "Nightly encrypted backups, servers in Europe."
+                "description": "A private machine per workspace, encrypted nightly backups."
             },
             "workspaces": {
                 "label": "Workspaces & team",
@@ -401,6 +401,7 @@
             "templates": "Templates",
             "compare": "Compare",
             "blog": "Blog",
+            "academy": "Academy",
             "findExpert": "Find an expert",
             "becomeExpert": "Become an expert",
             "whatsNew": "What's new",
@@ -423,7 +424,6 @@
             "terms": "Terms of Service",
             "refunds": "Refund Policy",
             "acceptableUse": "Acceptable Use",
-            "creatorTerms": "Creator Terms",
             "privacy": "Privacy Policy",
             "cookies": "Cookie Policy",
             "dpa": "DPA",
@@ -521,6 +521,7 @@
     "app": {
         "download": "Download app",
         "appStore": "Download on the App Store",
+        "testFlight": "Get it on TestFlight",
         "playStore": "Get it on Google Play",
         "menu": "macOS, Windows and Linux",
         "desktop": "Desktop app",

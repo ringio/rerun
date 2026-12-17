@@ -1,35 +1,15 @@
 // @vitest-environment happy-dom
-import { act, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 
-import { TooltipProvider } from '@/components/ui/tooltip'
+import { mountsConsoleView, button, render, text } from './console-view.harness'
 import type { OrganizationBilling } from '@/ee/services/organization-billing.service'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => '/organization', useSearchParams: () => new URLSearchParams() }))
 
 const { BillingView } = await import('./BillingView')
 
-let container: HTMLDivElement
-let root: Root
-
-beforeEach(() => {
-    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-})
-
-afterEach(() => {
-    act(() => root.unmount())
-    document.body.innerHTML = ''
-    vi.useRealTimers()
-})
-
-const render = (node: ReactNode) => act(async () => root.render(<TooltipProvider>{node}</TooltipProvider>))
-const text = () => document.body.textContent ?? ''
-const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')]
-const button = (name: string) => buttons().find(candidate => candidate.textContent?.trim() === name || candidate.getAttribute('aria-label') === name)
+mountsConsoleView()
 
 describe('the console’s Billing', () => {
     const stripe = (overrides: Partial<Extract<OrganizationBilling, { mode: 'stripe' }>> = {}): OrganizationBilling => ({
@@ -38,8 +18,11 @@ describe('the console’s Billing', () => {
         seats: 10,
         activeWorkspaces: 7,
         workspaceCents: 1500,
+        proAppsCents: 0,
+        machinesCents: 0,
         monthlyCents: 15_000,
         periodEnd: '2027-01-01T00:00:00.000Z',
+        trialEndsAt: null,
         cancelAt: null,
         endedAt: null,
         deletionAt: null,
@@ -58,6 +41,19 @@ describe('the console’s Billing', () => {
         expect(button('Change')!.disabled).toBe(false)
     })
 
+    it('splits the total between its workspaces and the Pro apps accounts it gives', async () => {
+        await render(<BillingView billing={stripe({ proAppsCents: 2_700, monthlyCents: 17_700 })} block={null} {...handlers()} />)
+        expect(text()).toContain('$177 per month')
+        expect(text()).toContain('$15 per workspace and $27 for Pro apps')
+    })
+
+    it('adds the larger machines of its workspaces to the split', async () => {
+        await render(<BillingView billing={stripe({ machinesCents: 9_000, monthlyCents: 24_000 })} block={null} {...handlers()} />)
+        expect(text()).toContain('$15 per workspace and $90 for larger machines')
+        await render(<BillingView billing={stripe({ proAppsCents: 900, machinesCents: 2_000, monthlyCents: 17_900 })} block={null} {...handlers()} />)
+        expect(text()).toContain('$15 per workspace, $9 for Pro apps and $20 for larger machines')
+    })
+
     it('says an organization billed by hand is', async () => {
         await render(<BillingView billing={{ mode: 'manual' }} block={null} {...handlers()} />)
         expect(text()).toContain('Billed by our team')
@@ -68,6 +64,18 @@ describe('the console’s Billing', () => {
         await render(<BillingView billing={stripe({ status: 'past_due' })} block={null} {...handlers()} />)
         expect(button('Change')!.disabled).toBe(true)
         expect(text()).toContain('Payment due')
+    })
+
+    it('says when the trial ends and opens the payment that ends it, on the workspaces it chose', async () => {
+        const actions = { ...handlers(), onQuote: vi.fn(async () => ({ ok: true as const, quote: { seats: 12, direction: 'up' as const, endsTrial: true, dueNowCents: 21_600, nextMonthlyCents: 21_600, periodEnd: null } })) }
+        await render(<BillingView billing={stripe({ status: 'trialing', seats: 12, activeWorkspaces: 1, trialEndsAt: '2026-12-19T00:00:00.000Z' })} block={null} {...actions} />)
+        expect(text()).toContain('Free trial until')
+        expect(text()).toContain('Open your 12 client workspaces today')
+        await act(async () => button('Pay now')!.click())
+        await act(async () => new Promise(resolve => setTimeout(resolve, 400)))
+        expect(actions.onQuote).toHaveBeenCalledWith(12)
+        expect(text()).toContain('Your free trial ends now: $216 is charged today')
+        expect(button('Pay $216')!.disabled).toBe(false)
     })
 
     it('takes a cancellation back', async () => {

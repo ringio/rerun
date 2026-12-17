@@ -6,7 +6,7 @@ import { compileServiceParts } from './compiler'
 import { type ServiceManifest, isPaidApp, serviceManifestSchema, takesSeveralAccounts, usesInstances } from './manifest'
 
 vi.mock('@/app/api/_services/chat.service', () => ({ resolveAgentTarget: vi.fn() }))
-vi.mock('@/lib/composio/client', () => ({ deleteConnectedAccount: vi.fn() }))
+vi.mock('@/lib/composio/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/composio/client')>()), deleteConnectedAccount: vi.fn() }))
 
 const NOTHING_TO_CONNECT = ['autodesk', 'clerk', 'crypto-com', 'godaddy', 'malwarebytes', 'microsoft', 'mozilla', 'nuxt', 'solana', 'trivago', 'ziprecruiter']
 
@@ -57,6 +57,13 @@ describe('the whole catalog', () => {
         expect(lovable?.authMethods[0].inputs[0].help).toMatch(/Business or Enterprise.*owner or admin.*cannot create a project/)
     })
 
+    // Brevo's MCP server reads a dedicated MCP key (base64 JSON, `eyJ…`); a classic `xkeysib-` key is refused as an unknown session.
+    it('connects Brevo with its MCP key, never hinting at the classic xkeysib- key', () => {
+        const input = catalog.find(manifest => manifest.slug === 'brevo')?.authMethods[0].inputs[0]
+        expect(input).toMatchObject({ key: 'BREVO_MCP_TOKEN', placeholder: 'eyJ…' })
+        expect(input?.help).toMatch(/\*\*Create MCP server API key\*\*.*not the classic `xkeysib-` key/)
+    })
+
     // Intuit's own MCP server answers 403 to every client but its partners, Claude's connector among them.
     it("connects QuickBooks through Composio, never through Intuit's closed MCP server", () => {
         const quickbooks = catalog.find(manifest => manifest.slug === 'intuit')
@@ -67,6 +74,26 @@ describe('the whole catalog', () => {
         expect(namedTools.filter(tool => !allowedTools.includes(tool))).toEqual([])
     })
 
+    it('lets a coworker reach, read and file into nested Outlook folders, never delete one', () => {
+        const outlook = catalog.find(manifest => manifest.slug === 'outlook')
+        const allowedTools = outlook?.authMethods[0].composio?.allowedTools ?? []
+        expect(allowedTools).toEqual(expect.arrayContaining(['OUTLOOK_LIST_CHILD_MAIL_FOLDERS', 'OUTLOOK_CREATE_USER_MAIL_FOLDERS_CHILD_FOLDERS', 'OUTLOOK_LIST_MESSAGES', 'OUTLOOK_MOVE_MESSAGE']))
+        expect(allowedTools.filter(tool => tool.startsWith('OUTLOOK_DELETE_') && tool.includes('FOLDER'))).toEqual([])
+        const namedTools = outlook?.skills.flatMap(skill => skill.body.match(/OUTLOOK_[A-Z_]+/g) ?? []) ?? []
+        expect(namedTools).toContain('OUTLOOK_LIST_CHILD_MAIL_FOLDERS')
+        expect(namedTools.filter(tool => !allowedTools.includes(tool))).toEqual([])
+    })
+
+    it('lets a coworker list the Gmail sending addresses, never change one', () => {
+        const gmail = catalog.find(manifest => manifest.slug === 'gmail')
+        const allowedTools = gmail?.authMethods[0].composio?.allowedTools ?? []
+        expect(allowedTools).toEqual(expect.arrayContaining(['GMAIL_LIST_SEND_AS', 'GMAIL_SEND_EMAIL', 'GMAIL_CREATE_EMAIL_DRAFT']))
+        expect(allowedTools.filter(tool => tool.includes('SEND_AS') && tool !== 'GMAIL_LIST_SEND_AS')).toEqual([])
+        const namedTools = gmail?.skills.flatMap(skill => skill.body.match(/GMAIL_[A-Z_]+/g) ?? []) ?? []
+        expect(namedTools).toContain('GMAIL_LIST_SEND_AS')
+        expect(namedTools.filter(tool => !allowedTools.includes(tool))).toEqual([])
+    })
+
     it('lets a coworker add and fix the subtitle tracks of a YouTube video, never delete one', () => {
         const youtube = catalog.find(manifest => manifest.slug === 'youtube')
         const allowedTools = youtube?.authMethods[0].composio?.allowedTools ?? []
@@ -74,6 +101,55 @@ describe('the whole catalog', () => {
         expect(allowedTools).not.toContain('YOUTUBE_DELETE_CAPTION_TRACK')
         const namedTools = youtube?.skills.flatMap(skill => skill.body.match(/YOUTUBE_[A-Z0-9_]+/g) ?? []) ?? []
         expect(namedTools.filter(tool => !allowedTools.includes(tool))).toEqual([])
+    })
+
+    // Every carousel that failed with "Invalid parameter" passed both the app-scoped id GET_USER_INFO
+    // returns and share_to_feed, which Meta reads on Reels only (RER-945).
+    it('has a coworker pass "me" as the Instagram account and leave share_to_feed out of a carousel', () => {
+        const body = catalog.find(manifest => manifest.slug === 'instagram')?.skills[0]?.body ?? ''
+        expect(body).toContain('`ig_user_id: "me"` to every tool that asks for it, never the `id`')
+        expect(body).not.toContain('numeric account id it returns')
+        expect(body).toMatch(/Carousel .*CREATE_CAROUSEL_CONTAINER.* Never pass `share_to_feed`: it is for Reels only\./)
+    })
+
+    // A Google Ads connection reads the account whose ID was typed when connecting, and its sub-accounts
+    // when it is a manager: an agency that typed a client's ID was told to add a login on each client (RER-1165).
+    it('has a coworker find the account its Google Ads connection reaches before reading another one', () => {
+        const body = catalog.find(manifest => manifest.slug === 'google-ads')?.skills[0]?.body ?? ''
+        expect(body).toContain('`GOOGLEADS_SEARCH_GAQL` without `customer_id`: `SELECT customer.id, customer.descriptive_name, customer.manager FROM customer`')
+        expect(body).toContain("reconnect Google Ads and enter the manager (MCC) account's ID as Customer ID")
+        expect(body).toContain('Never ask them to add a login to each client account.')
+    })
+
+    // Bid strategies counted noise the customer had to clean up by hand in Google Ads (RER-1359).
+    it('lets a coworker change an existing Google Ads conversion action once the user approved it', () => {
+        const googleAds = catalog.find(manifest => manifest.slug === 'google-ads')
+        const allowedTools = googleAds?.authMethods[0].composio?.allowedTools ?? []
+        expect(allowedTools).toContain('GOOGLEADS_MUTATE_CONVERSION_ACTIONS')
+        const body = googleAds?.skills[0]?.body ?? ''
+        expect(body).toContain('FROM conversion_action')
+        expect(body).toContain('call `request_approval` with one approval per action')
+        expect(body).toMatch(/## Conversion actions[\s\S]*`validate_only: true` first[\s\S]*## Never without an explicit go-ahead/)
+        expect(body).toContain('Never create one.')
+        const namedTools = googleAds?.skills.flatMap(skill => skill.body.match(/GOOGLEADS_[A-Z0-9_]+/g) ?? []) ?? []
+        expect(namedTools.filter(tool => !allowedTools.includes(tool))).toEqual([])
+    })
+
+    // cob-shopify-mcp ships a whole fulfillment order at a time; Rerun's fork takes the lines to ship (RER-981).
+    it('lets a coworker ship a Shopify order, whole or line by line, with the scopes it needs asked at connection', () => {
+        const shopify = catalog.find(manifest => manifest.slug === 'shopify')
+        const methods = shopify?.authMethods ?? []
+        expect(methods.map(method => method.id)).toEqual(['client_credentials', 'default'])
+        for (const method of methods) {
+            const [server] = method.mcpServers
+            expect(server.args).toEqual(['-y', 'github:Rerun-build/cob-shopify-mcp#v0.12.1-rerun.1', 'start'])
+            const disabled = server.env.COB_SHOPIFY_DISABLE.split(',')
+            expect(disabled.filter(tool => ['create_fulfillment', 'update_fulfillment_tracking', 'get_fulfillment_orders', 'get_order_fulfillment_status'].includes(tool))).toEqual([])
+        }
+        const guide = methods[0].inputs.find(input => input.key === 'SHOPIFY_CLIENT_ID')?.guide ?? ''
+        for (const scope of ['read_merchant_managed_fulfillment_orders', 'write_merchant_managed_fulfillment_orders', 'read_third_party_fulfillment_orders', 'write_third_party_fulfillment_orders']) expect(guide).toContain(`\`${scope}\``)
+        const body = shopify?.skills[0]?.body ?? ''
+        expect(body).toMatch(/`get_fulfillment_orders`.*`create_fulfillment`.*`line_items`.*`notify_customer: true` only when the user asked/)
     })
 
     const compiled = catalog.filter(usesInstances).flatMap(manifest => manifest.authMethods.map(method => ({ slug: manifest.slug, methodId: method.id, manifest })))

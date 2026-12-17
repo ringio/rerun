@@ -8,6 +8,9 @@ process.env.RERUN_API_KEY = ''
 
 const { vi } = await import('vitest')
 
+// These tests read a workspace the hub offers paid data to.
+vi.mock('../paid-data/price.js', async importOriginal => ({ ...(await importOriginal<typeof import('../paid-data/price.js')>()), paidDataOffered: async () => true }))
+
 type Source = 'skills' | 'schedules' | 'triggers' | 'memory' | 'agentDb' | 'sharedDb' | 'mcp'
 
 const sources = vi.hoisted(() => ({
@@ -51,15 +54,17 @@ vi.mock('../memory/store.js', () => ({
 }))
 
 const { beforeEach, describe, expect, it } = await import('vitest')
-const { agentConfigSchema } = await import('@rerun/contracts')
-const { buildSystemPrompt: buildSystemPromptBlocks, systemPromptText, recallMemories, recallSection } = await import('./systemPrompt.js')
+const { agentConfigSchema, serializeAnswers } = await import('@rerun/contracts')
+const { buildSystemPrompt: buildSystemPromptBlocks, coworkerIntroBlock, systemPromptText, recallMemories, recallSection } = await import('./systemPrompt.js')
+const { turnContext } = await import('../runtime/run/turn-message.js')
 const recallContext = async (agent: Parameters<typeof recallMemories>[0], userText: string, history?: ModelMessage[]) => recallSection(await recallMemories(agent, userText), history)
-const { contextTextPart } = await import('@rerun/contracts')
+const { contextTextPart, COWORKER_INTRO_MARKER } = await import('@rerun/contracts')
 
 // The tests read the prompt as the model does, both blocks joined.
 const buildSystemPrompt = async (...args: Parameters<typeof buildSystemPromptBlocks>) => systemPromptText(await buildSystemPromptBlocks(...args))
 const { getSharedDb } = await import('../db/sharedDb.js')
 const { workspaceDir, sharedDir } = await import('../config/paths.js')
+const { logger } = await import('../lib/logger.js')
 
 function agentWith(overrides: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
     return {
@@ -100,7 +105,7 @@ describe('buildSystemPrompt state sections', () => {
         expect(prompt).toContain('<scheduled_tasks>\n- daily-digest: every day at 09:00 UTC\n</scheduled_tasks>')
         expect(prompt).toContain('<webhook_triggers>\n- stripe-webhook: POST /t/abc\n</webhook_triggers>')
         expect(prompt).toContain('<memory_index>\n- (preference) prefers bullet points\n</memory_index>')
-        expect(prompt).toMatch(/<database>[\s\S]*\n\nleads\(id INTEGER PK, name TEXT\)\n<\/database>/)
+        expect(prompt).toContain('<database>\nleads(id INTEGER PK, name TEXT)\n</database>')
         expect(prompt).toContain('<connected_services>\n- notion (http): authenticated (OAuth)\n</connected_services>')
         expect(prompt).not.toContain('You have no skill yet')
     })
@@ -136,8 +141,25 @@ describe('buildSystemPrompt state sections', () => {
         expect(prompt).not.toContain('<webhook_triggers>')
         expect(prompt).not.toContain('<memory_index>')
         expect(prompt).not.toContain('<connected_services>')
-        expect(prompt).toMatch(/<database>[\s\S]*ask the user before choosing\.\n<\/database>/)
-        expect(prompt).toMatch(/<shared_database>[\s\S]*at the same time\.\n<\/shared_database>/)
+        // With no schema to read there is nothing to say: the rules are in the db_ tools.
+        expect(prompt).not.toContain('<database>')
+        expect(prompt).not.toContain('<shared_database>')
+    })
+
+    it('logs each section it leaves out, with its name and the error', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never)
+        sources.failing = new Set<Source>(['skills', 'memory', 'agentDb', 'mcp'])
+        try {
+            await buildSystemPrompt(agentWith({ tools: everyIndex }))
+            const leftOut = warn.mock.calls.map(([fields]) => fields as unknown as Record<string, unknown>).filter(fields => 'section' in fields)
+            expect(leftOut.map(fields => fields.section).sort()).toEqual(['connected_services', 'database', 'memory_index', 'skills'])
+            for (const fields of leftOut) {
+                expect(fields.agent).toBe('gapsagent')
+                expect(fields.err).toBeInstanceOf(Error)
+            }
+        } finally {
+            warn.mockRestore()
+        }
     })
 
     it('falls back to the default soul when the agent has none', async () => {
@@ -215,7 +237,7 @@ describe('buildSystemPrompt language', () => {
     })
 
     it('holds on a run no person started', async () => {
-        const prompt = await buildSystemPrompt(agentWith(), { source: 'schedule' })
+        const prompt = await buildSystemPrompt(agentWith(), { source: 'schedule', slug: 'digest', name: 'Digest' })
         expect(prompt).toContain('<language>')
         expect(prompt).toContain('keep the language of the last messages a person wrote in this session')
     })
@@ -254,6 +276,51 @@ describe('buildSystemPrompt shared schema', () => {
         expect(prompt).toMatch(/The \d+ tables below are listed without their columns: call shared_db_schema to see them before you use one\./)
         expect(prompt).toContain('t39(id INTEGER PK)')
         expect(prompt).toMatch(/^t44$/m)
+    })
+})
+
+describe('buildSystemPrompt capabilities a person switched off', () => {
+    const offSection = (prompt: string) => prompt.match(/<capabilities_off>[\s\S]*?<\/capabilities_off>/)?.[0] ?? ''
+
+    it('names the shell, and says where to switch it back on', async () => {
+        const off = offSection(await buildSystemPrompt(agentWith({ tools: { shell: false } })))
+
+        expect(off).toContain('so their tools are not in this run: shell.')
+        expect(off).toContain('switch it back on in your Capabilities')
+        expect(off).toContain('Never report it as an outage or a bug')
+    })
+
+    // Read only, then one switch turned back on: read only is gone, the families it took stay off.
+    it('names every family the read only preset left off once a switch brought the coworker out of it', async () => {
+        const left = { shell: false, sharedDb: false, schedule: false, trigger: false, delegate: false, callAgent: false, hub: false, computer: false, remoteComputers: false, paidData: false }
+        const prompt = await buildSystemPrompt(agentWith({ tools: left, readOnly: false }))
+
+        expect(prompt).not.toContain('<read_only>')
+        expect(offSection(prompt)).toMatch(/not in this run: shell, sharedDb, schedule, trigger, delegate, callAgent, .*hub/)
+    })
+
+    it('says nothing of createAgent, off until a person switches it on', async () => {
+        expect(await buildSystemPrompt(agentWith())).not.toContain('<capabilities_off>')
+    })
+
+    it('leaves a read-only coworker to its own note', async () => {
+        const prompt = await buildSystemPrompt(agentWith({ tools: { shell: false }, readOnly: true }))
+
+        expect(prompt).toContain('<read_only>')
+        expect(prompt).not.toContain('<capabilities_off>')
+    })
+
+    it('names a family switched off on top of read only, and none of those read only takes', async () => {
+        const off = offSection(await buildSystemPrompt(agentWith({ tools: { shell: false, web: false }, readOnly: true })))
+
+        expect(off).toContain('so their tools are not in this run: web.')
+    })
+
+    // The engine takes these away from a delegate itself: nobody switched them off.
+    it('says nothing to a delegate', async () => {
+        const prompt = await buildSystemPrompt(agentWith({ ephemeral: true, tools: { delegate: false, cards: false, askUser: false, hub: false, schedule: false, callAgent: false }, selfImprovement: { enabled: false } }))
+
+        expect(prompt).not.toContain('<capabilities_off>')
     })
 })
 
@@ -330,6 +397,27 @@ describe('buildSystemPrompt for the foreman', () => {
         expect(prompt).not.toContain('```draft')
     })
 
+    // Each card carries its own rules, and the rules of a skip ride on the message that answers with one.
+    it('keeps to what holds for every card, and reads the rules of a skip on the turn that skips', async () => {
+        const prompt = await buildSystemPrompt(foreman())
+        const section = prompt.slice(prompt.indexOf('<asking_the_user>'), prompt.indexOf('</asking_the_user>'))
+        expect(section).toContain('never a sentence of your message ending in a question mark')
+        expect(section).not.toContain('a skip is never a yes')
+        expect(prompt).not.toContain('<chat_cards>')
+        const skipped = serializeAnswers([{ question: 'Format?', answers: [] }])
+        const after = JSON.stringify(turnContext({ recall: '', stateUpdate: '', shared: false, author: undefined, memberInstructions: '', trigger: { source: 'chat' }, timezone: null, userText: skipped, coworker: false }).after)
+        expect(after).toContain('<skipped_answers>')
+    })
+
+    it('names call_agent only when the run holds it, and leaves reading the memory first to memory_recall', async () => {
+        const notesOf = (prompt: string) => prompt.slice(prompt.indexOf('<operating_notes>'), prompt.indexOf('</operating_notes>'))
+        const without = notesOf(await buildSystemPrompt(foreman()))
+        expect(without).not.toContain('call_agent')
+        expect(without).not.toContain('call memory_recall first')
+        const withCalls = notesOf(systemPromptText(await buildSystemPromptBlocks(foreman() as never, { source: 'chat' }, 'rerun', 'message-first', Promise.resolve({ callAgent: true }))))
+        expect(withCalls).toContain('use call_agent with wait set to true')
+    })
+
     it('ends a message on the replies a person sends in one click, like a coworker', async () => {
         expect(await buildSystemPrompt(foreman())).toContain('<quick_replies>\nWhen your message ends on a result')
         expect(await buildSystemPrompt(foreman({ tools: { quickReplies: false } }))).not.toContain('<quick_replies>\nWhen your message ends')
@@ -399,6 +487,35 @@ describe('buildSystemPrompt for the foreman', () => {
     it('does not take every unknown name for the Chief of Staff', async () => {
         for (const hub of [true, false]) expect(await vocabularyOf(hub)).toContain('Any other name you do not know may be a person or a Box')
     })
+
+    // New coworker creates a coworker from a name, a look and a Box: the hub then opens its chat with
+    // a hidden cue, and the coworker speaks first to ask what it should do (RER-909).
+    it('has a coworker opened on the introduction cue speak first and ask what it should do', async () => {
+        expect(coworkerIntroBlock(true)).toContain('Rerun sent this message, not the user')
+        expect(coworkerIntroBlock(true)).toContain('ask what they want you to take care of')
+        expect(coworkerIntroBlock(false)).toBe('')
+        expect(await vocabularyOf(true)).not.toContain(COWORKER_INTRO_MARKER)
+        expect(await buildSystemPrompt(foreman())).not.toContain(COWORKER_INTRO_MARKER)
+        const contextOf = (userText: string, coworker = true) => JSON.stringify(turnContext({ recall: '', stateUpdate: '', shared: false, author: undefined, memberInstructions: '', trigger: { source: 'chat' }, timezone: null, userText, coworker }).after)
+        expect(contextOf(COWORKER_INTRO_MARKER)).toContain('<coworker_intro>')
+        expect(contextOf('Hello')).not.toContain('<coworker_intro>')
+        expect(contextOf(COWORKER_INTRO_MARKER, false)).not.toContain('<coworker_intro>')
+    })
+
+    // New coworker sends what the user typed ("a coworker that…") as the first message of a coworker
+    // with the default soul: it read its own job as a request for a coworker and sent the user to
+    // paste a brief into the Chief of Staff (RER-775).
+    it('takes a first message that describes a coworker as its own job, and sends to the Chief of Staff only for one more', async () => {
+        for (const hub of [true, false]) {
+            const vocabulary = await vocabularyOf(hub)
+            expect(vocabulary).toContain('while your identity says you do not yet have a fixed mission is the user describing you')
+            expect(vocabulary).toContain('Only when they want one more coworker beside you')
+            expect(vocabulary).not.toContain('When the user wants a coworker created')
+            expect(vocabulary).not.toContain('start on it')
+        }
+        const { defaultSoul } = await import('./soul.js')
+        expect(defaultSoul({ name: 'scout', description: '' })).toContain('You do not yet have a fixed mission')
+    })
 })
 
 describe('recallContext', () => {
@@ -443,9 +560,31 @@ describe('recallContext', () => {
         expect(await recallContext(agentWith({ tools: { memory: true } }), 'who do I work for', history)).toBe('<relevant_memories>\n- (fact) Works for Acme\n</relevant_memories>')
     })
 
+    // A memory written before the cap, 5 MB pasted in the Knowledge panel, made the prompt go past what
+    // the provider takes on every turn that recalled it (RER-980).
+    it('clips a memory longer than the cap', async () => {
+        const { MAX_MEMORY_CHARS } = await import('@rerun/contracts')
+        sources.memories = [{ id: 'm1', content: `${'a'.repeat(MAX_MEMORY_CHARS)}${'b'.repeat(5_000_000)}`, kind: 'note', tags: [], createdAt: '', strength: 1 }]
+
+        const context = await recallContext(agentWith({ tools: { memory: true } }), 'the knowledge base')
+
+        expect(context).toBe(`<relevant_memories>\n- (note) ${'a'.repeat(MAX_MEMORY_CHARS)}… [5000000 more characters not shown]\n</relevant_memories>`)
+    })
+
     it('adds nothing when the recall fails', async () => {
         sources.recallFails = true
         expect(await recallContext(agentWith({ tools: { memory: true } }), 'hello')).toBe('')
+    })
+
+    it('logs a recall that fails', async () => {
+        const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined as never)
+        sources.recallFails = true
+        try {
+            await recallContext(agentWith({ tools: { memory: true } }), 'hello')
+            expect(warn).toHaveBeenCalledWith(expect.objectContaining({ section: 'relevant_memories', agent: 'gapsagent', err: expect.any(Error) }), 'system prompt section left out')
+        } finally {
+            warn.mockRestore()
+        }
     })
 
     it('does not search at all without memory or without text', async () => {

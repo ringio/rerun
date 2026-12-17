@@ -1,27 +1,20 @@
 import type Stripe from 'stripe'
 
 // A buyer who is not acting professionally keeps a 14 day withdrawal right on a distance contract,
-// and both of the things Rerun sells are performed immediately: the subscription starts on the spot
-// and a template lands in the workspace the moment the charge succeeds. The right only falls away if
+// and what Rerun sells is performed immediately: the subscription starts on the spot and the credit
+// lands in the workspace the moment the charge succeeds. The right only falls away if
 // the buyer expressly asks for that immediate performance and acknowledges what it costs them, so
 // the acknowledgement has to be collected before the payment, not written in the Terms alone.
 //
 // Stripe records the acceptance against the session, which is the evidence a dispute actually turns
-// on. See /terms section 7 and /refunds section 8.
+// on. See /terms section 2 and /refunds section 7.
 //
 // Requires a Terms of Service URL in Settings > Checkout and Payment Links, in both test and live
 // mode: without it Stripe rejects `consent_collection` and no session is created at all.
 //
-// The plan is sold through the app-rendered Checkout, which refuses `custom_text`: its acknowledgement
-// is the billing dialog's own checkbox (TermsConsent), recorded on the session by acceptPlanTerms.
-
-const IMMEDIATE_DELIVERY_NOTICE =
-    'The template is delivered to your workspace as soon as the payment succeeds. By continuing you ask for that immediate delivery and, if you are a consumer, you accept that your right of withdrawal ends with it. Purchases are not refundable.'
-
-export const TEMPLATE_PURCHASE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
-    consent_collection: { terms_of_service: 'required' },
-    custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_DELIVERY_NOTICE } },
-}
+// The plan and a new white label organization are sold through the app-rendered Checkout, which
+// refuses `custom_text`: their acknowledgement is the page's own checkbox, recorded on the session by
+// acceptPlanTerms and acceptOrganizationTerms.
 
 const IMMEDIATE_CREDIT_NOTICE =
     'The Rerun credit is added to your workspace as soon as the payment succeeds, and never expires. By continuing you ask for that immediate delivery and, if you are a consumer, you accept that your right of withdrawal ends with it.'
@@ -47,6 +40,23 @@ export const LIFETIME_PURCHASE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams
     custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_LIFETIME_NOTICE } },
 }
 
+const IMMEDIATE_PARTNER_OFFER_NOTICE =
+    'Your plan starts as soon as the payment succeeds. This payment covers your first months, then the plan renews every month at its usual price until you cancel. By continuing you ask for that immediate start and, if you are a consumer, you accept that your right of withdrawal ends with it.'
+
+export const PARTNER_OFFER_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
+    consent_collection: { terms_of_service: 'required' },
+    custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_PARTNER_OFFER_NOTICE } },
+}
+
+const IMMEDIATE_PLAN_NOTICE =
+    'Your plan starts as soon as the payment succeeds, then renews every month until you cancel. By continuing you ask for that immediate start and, if you are a consumer, you accept that your right of withdrawal ends with it.'
+
+// The plan bought on Stripe's own page, from the signed link of an email: the app's checkbox is not there.
+export const PLAN_SUBSCRIPTION_CONSENT: Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> = {
+    consent_collection: { terms_of_service: 'required' },
+    custom_text: { terms_of_service_acceptance: { message: IMMEDIATE_PLAN_NOTICE } },
+}
+
 const IMMEDIATE_SLOT_NOTICE =
     'Your slot opens as soon as you subscribe, and renews every month until you give it back from the app. By continuing you ask for that immediate start and, if you are a consumer, you accept that your right of withdrawal ends with it.'
 
@@ -68,27 +78,17 @@ export const LIFETIME_MACHINE_CONSENT: Pick<Stripe.Checkout.SessionCreateParams,
 // happens to their workspaces when it stops paying). Stripe records the acceptance on the session; the
 // date is the version, bumped when /white-label-terms changes materially, and copied onto the
 // organization so the version each one accepted is read without Stripe.
-export const WHITE_LABEL_TERMS_VERSION = '2026-12-01'
+export const WHITE_LABEL_TERMS_VERSION = '2026-12-15'
 
+// The renewal of an ended organization, on Stripe's own page. The sign-up is sold through the
+// app-rendered Checkout: its acknowledgement is the page's checkbox, recorded by acceptOrganizationTerms.
 export function whiteLabelSubscriptionConsent(partnerTermsUrl: string): Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> {
-    return {
-        consent_collection: { terms_of_service: 'required' },
-        custom_text: {
-            terms_of_service_acceptance: {
-                message: `I accept the Terms of Service and the [White Label Partner Terms](${partnerTermsUrl}) on behalf of my business. The subscription starts now, renews every month until it is cancelled, and is billed for the number of client workspaces chosen.`,
-            },
-        },
-    }
+    const message = `I accept the Terms of Service and the [White Label Partner Terms](${partnerTermsUrl}) on behalf of my business. The subscription starts now, renews every month until it is cancelled, and is billed for the number of client workspaces chosen.`
+    return { consent_collection: { terms_of_service: 'required' }, custom_text: { terms_of_service_acceptance: { message } } }
 }
 
-// Selling carries obligations a buyer never signs up to (clawback on a refund, the cost of a
-// chargeback, tax duties), so the creator contract is accepted separately from the Terms. The date
-// is the version: bump it when /marketplace-terms changes materially, and every creator reaccepts on
-// their next trip through Stripe onboarding.
-export const CREATOR_TERMS_VERSION = '2026-08-13'
-
-// Recorded on the connected account rather than in our database: it belongs with the rest of the
-// evidence Stripe already holds on that account, and it survives a workspace being deleted.
-export function creatorTermsMetadata(): Stripe.MetadataParam {
-    return { creator_terms_version: CREATOR_TERMS_VERSION, creator_terms_accepted_at: new Date().toISOString() }
+// The agency's own apps: bought for a year at a time, built and published for it from the day it pays.
+export function appsPackSubscriptionConsent(partnerTermsUrl: string): Pick<Stripe.Checkout.SessionCreateParams, 'consent_collection' | 'custom_text'> {
+    const message = `I accept the Terms of Service and the [White Label Partner Terms](${partnerTermsUrl}) on behalf of my business. The subscription starts now and renews every year until it is cancelled; the setup of the apps starts with it.`
+    return { consent_collection: { terms_of_service: 'required' }, custom_text: { terms_of_service_acceptance: { message } } }
 }

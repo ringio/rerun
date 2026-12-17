@@ -1,18 +1,22 @@
-import { agentIdOf, argsOf, readableToolError, stripUntrusted, toolHeadline, toolLabelOf } from '@rerun/contracts'
+import { agentIdOf, argsOf, humanizeTableName, readableToolError, stripUntrusted, tableRefsOf, toolHeadline, toolImagePathOf, toolLabelOf, type CompactionData, type TableRef } from '@rerun/contracts'
 import { formatNumber } from '@rerun/i18n/format'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { I18nManager, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native'
-import Animated, { Easing, FadeIn, FadeInUp, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
 import { useLocale, useTranslations } from 'use-intl'
 
+import { ownedFileUrl, type FileOwner } from '@/api/files'
 import { AgentBuddy } from '@/components/buddy/AgentBuddy'
+import { openCoworkerTable } from '@/components/coworker/CoworkerTable'
 import { AppText } from '@/components/ui/AppText'
 import { EdgeFade } from '@/components/ui/EdgeFade'
 import { Icon, type IconName } from '@/components/ui/Icon'
+import { TextShimmer } from '@/components/ui/TextShimmer'
 import { useTheme } from '@/theme/theme'
 import { fonts, radius, spacing, withAlpha } from '@/theme/tokens'
 
-import { toolSymbolOf } from './toolSymbols'
+import { ToolImageThumb } from './ToolImageThumb'
+import { toolIconOf } from './toolSymbols'
 import { formatElapsed, useElapsed } from './useElapsed'
 
 // A mirrored chevron turns the other way to point down.
@@ -37,16 +41,6 @@ export function toolStatusOf(state: string | undefined): StepStatus {
     if (state === 'output-available') return 'done'
     if (state === 'output-error' || state === 'output-denied') return 'error'
     return 'running'
-}
-
-// The web shimmers what is running; a phone breathes it, like the run status under the thread.
-function Breathing({ children }: { children: ReactNode }) {
-    const pulse = useSharedValue(1)
-    useEffect(() => {
-        pulse.value = withRepeat(withTiming(0.45, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true)
-    }, [pulse])
-    const fade = useAnimatedStyle(() => ({ opacity: pulse.value }))
-    return <Animated.View style={[{ flexShrink: 1 }, fade]}>{children}</Animated.View>
 }
 
 // Distinct tools in order of first use, so a new one lands at the end of the stack instead of reshuffling it.
@@ -75,13 +69,11 @@ function ToolStack({ items }: { items: StepItem[] }) {
 
 function Activity({ label }: { label: string }) {
     return (
-        <Animated.View key={label} entering={FadeInUp.duration(250)} style={{ flexShrink: 1 }}>
-            <Breathing>
-                <AppText variant="body" tone="muted" numberOfLines={1}>
-                    {label}
-                </AppText>
-            </Breathing>
-        </Animated.View>
+        <TextShimmer style={{ flexShrink: 1 }}>
+            <AppText variant="body" tone="muted" numberOfLines={1}>
+                {label}
+            </AppText>
+        </TextShimmer>
     )
 }
 
@@ -181,7 +173,8 @@ export function StepGroup({ items, agentId }: { items: StepItem[]; agentId: stri
 /** One step of an agent's work on a single line, which opens on what went in and what came out. */
 // `defaultOpen`: a step that opens on its own while it runs (a delegation and its tasks), and folds
 // back once it settles.
-export function StepRow({ symbol, label, detail, status, elapsed, defaultOpen = false, children }: { symbol: IconName; label: string; detail?: string; status: StepStatus; elapsed?: ReactNode; defaultOpen?: boolean; children?: ReactNode }) {
+// `thumb`: the picture the step looked at, in place of the tool's icon, with its own tap.
+export function StepRow({ symbol, label, detail, status, elapsed, defaultOpen = false, thumb, children }: { symbol: IconName; label: string; detail?: ReactNode; status: StepStatus; elapsed?: ReactNode; defaultOpen?: boolean; thumb?: ReactNode; children?: ReactNode }) {
     const theme = useTheme()
     const [open, setOpen] = useState(defaultOpen)
     const wasOpenByDefault = useRef(defaultOpen)
@@ -198,11 +191,15 @@ export function StepRow({ symbol, label, detail, status, elapsed, defaultOpen = 
     return (
         <View>
             <Pressable disabled={!expandable} onPress={() => setOpen(current => !current)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: ROW_HEIGHT, paddingHorizontal: 6, borderRadius: radius.sm, backgroundColor: pressed ? theme.muted : 'transparent' })}>
-                <Icon name={symbol} size={13} color={theme.mutedForeground} />
-                <View style={{ flexShrink: 0, maxWidth: '60%' }}>{status === 'running' ? <Breathing>{title}</Breathing> : title}</View>
-                <AppText variant="footnote" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                    {detail}
-                </AppText>
+                {thumb ?? <Icon name={symbol} size={13} color={theme.mutedForeground} />}
+                <View style={{ flexShrink: 0, maxWidth: '60%' }}>{status === 'running' ? <TextShimmer>{title}</TextShimmer> : title}</View>
+                {typeof detail === 'object' && detail !== null ? (
+                    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row' }}>{detail}</View>
+                ) : (
+                    <AppText variant="footnote" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                        {detail}
+                    </AppText>
+                )}
                 {elapsed}
                 {expandable && <Icon name="chevron-right" size={10} bold color={theme.mutedForeground} style={{ transform: [{ rotate: open ? OPEN_ROTATION : '0deg' }] }} />}
             </Pressable>
@@ -263,20 +260,44 @@ function outputText(output: unknown, t: ToolTranslator, locale: string): string 
     return text.length > OUTPUT_MAX ? `${text.slice(0, OUTPUT_MAX)}…` : text
 }
 
-type ToolCallStepProps = { toolName: string; state: string | undefined; input?: unknown; inputText?: string; output?: unknown; errorText?: string; agentName?: (agentId: string) => string | undefined }
+type ToolCallStepProps = { toolName: string; state: string | undefined; input?: unknown; inputText?: string; output?: unknown; errorText?: string; agentName?: (agentId: string) => string | undefined; owner?: FileOwner | null; agentId?: string }
+
+// The tables a SQL step created, filled or read, each opening its rows over the chat.
+function StepTableLinks({ refs, agentId }: { refs: TableRef[]; agentId: string }) {
+    const t = useTranslations('mobileCards.table')
+    const theme = useTheme()
+    return (
+        <>
+            {refs.map(ref => (
+                <Pressable key={`${ref.scope}:${ref.table}`} onPress={() => openCoworkerTable(agentId, ref)} hitSlop={6} accessibilityRole="link" accessibilityLabel={t('openTable', { table: humanizeTableName(ref.table) })} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: spacing.sm }}>
+                    <Icon name="table" size={11} color={theme.mutedForeground} />
+                    <AppText variant="footnote" medium numberOfLines={1} style={{ flexShrink: 1, textDecorationLine: 'underline' }}>
+                        {humanizeTableName(ref.table)}
+                    </AppText>
+                </Pressable>
+            ))}
+        </>
+    )
+}
 
 /** A tool call on one line of the folded steps: what it was called with, and the full exchange on a tap. */
-export function ToolCallStep({ toolName, state, input, inputText, output, errorText, agentName }: ToolCallStepProps) {
+export function ToolCallStep({ toolName, state, input, inputText, output, errorText, agentName, owner = null, agentId }: ToolCallStepProps) {
     const t = useTranslations('mobileSteps.tool')
+    const theme = useTheme()
     const tTools = useTranslations('tools')
     const locale = useLocale()
     const status = toolStatusOf(state)
     const args = argsOf(input)
     const targetAgentId = agentIdOf(input)
-    const detail = status === 'error' && errorText ? readableToolError(errorText, tTools) : toolHeadline(input, targetAgentId ? agentName?.(targetAgentId) : undefined)
+    const tables = tableRefsOf({ type: `tool-${toolName}`, toolName, state, input, output })
+    const tableLinks = tables.length && agentId ? <StepTableLinks refs={tables} agentId={agentId} /> : undefined
+    const detail = status === 'error' && errorText ? readableToolError(errorText, tTools) : (tableLinks ?? toolHeadline(input, targetAgentId ? agentName?.(targetAgentId) : undefined))
     const hasDetails = Object.keys(args ?? {}).length > 0 || output !== undefined || !!inputText || !!errorText
+    const symbol = toolIconOf(toolName)
+    const image = owner ? toolImagePathOf(toolName, input, status === 'done') : null
+    const thumb = owner && image ? <ToolImageThumb url={ownedFileUrl(owner, image)} name={image.split('/').at(-1) ?? image} fallback={<Icon name={symbol} size={13} color={theme.mutedForeground} />} /> : undefined
     return (
-        <StepRow symbol={toolSymbolOf(toolName)} label={toolLabelOf(toolName, input, tTools)} detail={detail} status={status} elapsed={<Elapsed active={status === 'running'} />}>
+        <StepRow symbol={symbol} label={tables.length ? t('tableAction', { action: tables[0].action }) : toolLabelOf(toolName, input, tTools)} detail={detail} status={status} elapsed={<Elapsed active={status === 'running'} />} thumb={thumb}>
             {hasDetails ? (
                 <>
                     {state === 'input-streaming' && inputText ? <Section label={t('input')}>{<Mono text={inputText} />}</Section> : null}
@@ -305,8 +326,6 @@ export function ReasoningStep({ text, streaming }: { text: string; streaming: bo
         </StepRow>
     )
 }
-
-export type CompactionData = { status: 'running' | 'done' | 'error'; messagesCompacted?: number; tokensRecovered?: number }
 
 /** The compaction of the conversation's context on one line of the folded steps. */
 export function CompactionStep({ data }: { data: CompactionData }) {

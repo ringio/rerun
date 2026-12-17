@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "Het Brain staat nog niet op deze box",
-        "description": "Je box draait een versie van {brand} van vóór het Brain. Het verschijnt hier zodra de box is bijgewerkt."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "Bedrijf",
@@ -174,12 +170,10 @@
         "noTableMatches": "Geen tabel gevonden",
         "proposals": "Voorstellen",
         "published": "Gepubliceerd",
-        "company": "Bedrijf",
         "notOnBox": "Nog niet op deze box",
         "newPage": "Nieuwe pagina",
         "newPageIn": "Nieuwe pagina in {name}",
         "products": "Producten",
-        "database": "Database",
         "noTables": "Nog geen tabellen",
         "emptyFolder": "Lege map",
         "noFiles": "Nog geen bestanden",
@@ -192,7 +186,19 @@
         "skills": "Skills",
         "shareSkill": "Skill van een coworker delen",
         "newSkill": "Nieuwe skill",
-        "noSkills": "Nog geen skills"
+        "noSkills": "Nog geen skills",
+        "tabs": {
+            "label": "Wat je ziet",
+            "pages": "Pagina's",
+            "skills": "Skills",
+            "files": "Bestanden",
+            "data": "Data"
+        },
+        "sharedOutside": "Extern gedeeld",
+        "skillsHint": "Elke coworker kan ze gebruiken",
+        "filesHint": "De gedeelde map",
+        "dataHint": "Tabellen van de gedeelde database",
+        "closeSearch": "Zoeken sluiten"
     },
     "workspace": {
         "unreachableFallback": "Kon de machine van deze workspace niet bereiken.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, vanuit je website",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "Eerst gelezen door",
         "noCoworkers": "Nog geen coworker in deze Box",
         "empty": "Nog niets opgeslagen onder deze Box",
+        "newPage": "Nieuwe pagina",
         "import": "Importeren"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "Nog geen skills in het Brain",
         "emptyDescription": "Schrijf er hier een, of deel er een die een coworker al heeft.",
         "usedBy": "Gebruikt door",
+        "canEdit": "Mag bewerken",
         "addedBy": "Toegevoegd door",
         "files": "Bestanden",
         "edit": "Bewerken",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "Hele workspace",
             "edit": "Bewerken",
             "search": "Zoek een Box of een coworker",
+            "searchCoworker": "Zoek een coworker",
             "empty": "Niets gevonden.",
             "boxes": "Boxes",
             "coworkers": "Coworkers",
@@ -329,6 +338,10 @@
             "remove": "{name} verwijderen",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} other {# coworkers}}",
             "nobody": "Nog niemand"
+        },
+        "editors": {
+            "peopleOnly": "Alleen mensen",
+            "adminOnly": "Alleen een admin kiest welke coworkers deze mogen bewerken"
         },
         "shareDialog": {
             "title": "{name} delen met het Brain",

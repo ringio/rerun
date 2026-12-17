@@ -137,6 +137,10 @@
                 "title": "Server nicht erreichbar.",
                 "detail": "Unter {host} antwortet nichts."
             },
+            "blocked": {
+                "title": "{name} blockiert {brand}.",
+                "detail": "Sein Bot-Schutz weist die Server von {brand} ab. Bitte den Betreiber, sie durchzulassen, oder führe es auf einem verknüpften Computer aus."
+            },
             "outage": {
                 "title": "{name} antwortet nicht.",
                 "detail": "Schlüssel bleibt gespeichert. Versuche es in einer Minute erneut."
@@ -192,7 +196,7 @@
         "fromVault": "Schon im Vault",
         "useAccount": "{label} verwenden",
         "connectNew": "Neues Konto",
-        "otherAccountHint": "Melde dich in diesem Browser zuerst von {name} ab, um ein anderes Konto zu wählen.",
+        "otherAccountHint": "Melde dich zuerst in deinem Browser von {name} ab oder wähle das andere Konto, wenn {name} danach fragt.",
         "computer": {
             "divider": "Oder kostenlos",
             "or": "Oder",

@@ -7,6 +7,7 @@
     "list": {
         "label": "Coworkers",
         "search": "Buscar",
+        "templates": "Templates",
         "empty": "Nenhum coworker ainda",
         "newBox": "Nova Box",
         "emptyBox": "Nenhum coworker",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "Mais para {name}",
         "newConversation": "Nova conversa",
-        "allConversations": "Todas as conversas",
         "card": "Ficha do coworker",
         "pin": "Fixar no topo",
-        "unpin": "Desafixar"
+        "unpin": "Desafixar",
+        "clearError": "Limpar o erro"
     },
     "chat": {
         "allConversations": "Todas as conversas",
@@ -34,6 +35,12 @@
         "asleep": "Dormindo",
         "asleepAbout": "Dormindo · {about}",
         "you": "Você: {message}"
+    },
+    "state": {
+        "waiting": "Sua vez",
+        "waitingOn": "Sua vez · {detail}",
+        "done": "Concluído",
+        "doneWith": "Concluído · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "Fazer um check-in agora",
         "started": "Fazendo um check-in. Ele só escreve se tiver algo a dizer.",
         "empty": "Nenhum check-in ainda",
+        "clear": "Limpar",
+        "clearTitle": "Limpar os check-ins recentes?",
+        "clearDescription": "Eles saem desta lista, e os próximos check-ins deixam de saber o que estes já te disseram. As conversas deles em Geral continuam.",
+        "nothingToClear": "Nada para limpar",
+        "clearUnsupported": "Atualize a máquina para limpar os check-ins",
+        "cleared": "Check-ins limpos",
         "reasons": {
             "pulse": "Verificação diária, nada a dizer",
             "promise": "Voltou como prometido, nada de novo",
@@ -70,5 +83,30 @@
         "failed": "O check-in não terminou",
         "running": "Check-in em andamento",
         "stopped": "Check-in interrompido"
+    },
+    "glance": {
+        "kind": {
+            "question": "Pergunta",
+            "approval": "Aprovação",
+            "connector": "App para conectar",
+            "headsUp": "Aviso",
+            "error": "Erro",
+            "mention": "Menção",
+            "done": "Concluída",
+            "waiting": "Aguarda você"
+        },
+        "action": {
+            "approve": "Aprovar",
+            "decline": "Recusar",
+            "markRead": "Marcar como lido"
+        },
+        "openChat": "Abrir chat",
+        "working": "Trabalhando · {detail}",
+        "last": "Último · {detail}",
+        "asleep": "Dormindo",
+        "paused": "Pausado",
+        "nothing": "Nada aguarda você",
+        "replyTo": "Responder a {name}…",
+        "send": "Enviar"
     }
 }

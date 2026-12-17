@@ -8,7 +8,9 @@
             "decline": "나중에",
             "explain": "이유 설명",
             "approve": "승인",
-            "approved": "승인됨"
+            "approved": "승인됨",
+            "waitingFor": "{name}님을 기다리는 중",
+            "onlyApprover": "{name}님만 답할 수 있어요"
         },
         "alert": {
             "title": "알림",
@@ -94,6 +96,14 @@
             "empty": "아직 행이 없어요.",
             "more": "+ {count}개 더",
             "rating": "5점 중 {value}점"
+        },
+        "routineOffer": {
+            "title": "{name}: 첫 작업 완료",
+            "text": "매일 아침 요청 없이 다시 실행할까요? 한 번에 루틴으로 만드세요.",
+            "accept": "네, 매일 아침",
+            "notNow": "나중에",
+            "created": "루틴을 만들었어요: 매일 오전 8시",
+            "view": "보기"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "그로스 책임자",
             "accountExecutive": "영업 담당자",
             "operationsSpecialist": "운영 담당자"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "{brand} 앱 받기",
+            "title": "{brand}",
+            "line": "앱에서 더 편리하게",
+            "install": "받기"
         }
     }
 }

@@ -70,6 +70,8 @@ const REFUSED_IN_A_CHECKIN = new Set([
     'remote_transfer',
     'request_computer_access',
     'request_computer_link',
+    // Held only where the engine has a desktop (a box), so absent from a run on a laptop.
+    'request_takeover',
     'focus_agent',
     'db_execute',
     'card_table',
@@ -97,6 +99,8 @@ const REFUSED_IN_A_CHECKIN = new Set([
     'rerun_hub_publish_file',
     'rerun_hub_unpublish_file',
     'rerun_hub_list_published',
+    'rerun_hub_show_published',
+    'rerun_hub_email_send',
     // A check-in holds no tool back, so it has neither.
     'tool_search',
     'tool_call',
@@ -104,7 +108,7 @@ const REFUSED_IN_A_CHECKIN = new Set([
 
 async function toolNames(readOnly: boolean, provider = 'rerun'): Promise<string[]> {
     const agent = { ...(await getAgent(FOREMAN_AGENT_ID)), brief }
-    const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: provider as 'rerun', model: 'rerun-max', readOnly })
+    const { tools, close } = await buildTools({ agent, sessionId: 's1', logger, provider: provider as 'rerun', model: 'rerun-max', turnOrder: 'message-first', readOnly })
     await close()
     return Object.keys(tools).sort()
 }

@@ -1,6 +1,8 @@
 import { appendVoiceMarker, buildVoiceMarker, MAX_RECORDING_MS } from '@rerun/contracts'
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Platform } from 'react-native'
 
 export type VoiceMessageStatus = 'idle' | 'starting' | 'recording' | 'processing' | 'failed'
 
@@ -16,7 +18,8 @@ export type VoiceSender = {
 
 export type VoiceLiveState = { level: number; durationMs: number }
 
-type Recording = { uri: string; durationMs: number; levels: number[]; path?: string }
+// `sender`: the one a dictation started with, so leaving the side mode mid-take never turns the question into a message.
+type Recording = { uri: string; durationMs: number; levels: number[]; path?: string; sender?: VoiceSender }
 
 const SAMPLE_MS = 50
 // Metering is in dBFS: speech sits roughly between -55 (quiet room) and -5 (close and loud).
@@ -42,9 +45,10 @@ export function useVoiceMessage(sender: VoiceSender | undefined) {
     const finishRef = useRef<() => void>(() => {})
     // Bumped by every start, stop and discard: an await that wakes up to a newer one gives up.
     const takeRef = useRef(0)
+    const dictationRef = useRef<VoiceSender | undefined>(undefined)
 
     const process = useCallback(async (recording: Recording) => {
-        const current = senderRef.current
+        const current = recording.sender ?? senderRef.current
         if (!current) return
         pendingRef.current = recording
         setError(null)
@@ -93,13 +97,22 @@ export function useVoiceMessage(sender: VoiceSender | undefined) {
             setStatus('idle')
             return
         }
-        await process({ uri, durationMs: liveRef.current.durationMs, levels: levelsRef.current })
+        await process({ uri, durationMs: liveRef.current.durationMs, levels: levelsRef.current, sender: dictationRef.current })
     }, [stopRecorder, process])
 
     useEffect(() => {
         senderRef.current = sender
         finishRef.current = () => void finish()
     })
+
+    // A screen that goes dark sends the app to the background: Android silences its microphone and
+    // expo-audio pauses the recorder until it comes back, so what is said meanwhile is lost (RER-1088).
+    const keepAwakeTag = `voice-message-${useId()}`
+    useEffect(() => {
+        if (status !== 'recording') return
+        activateKeepAwakeAsync(keepAwakeTag).catch(() => {})
+        return () => void deactivateKeepAwake(keepAwakeTag).catch(() => {})
+    }, [status, keepAwakeTag])
 
     useEffect(() => {
         if (status !== 'recording') return
@@ -118,13 +131,16 @@ export function useVoiceMessage(sender: VoiceSender | undefined) {
 
     const start = useCallback(async () => {
         const take = ++takeRef.current
+        dictationRef.current = senderRef.current && !senderRef.current.upload ? senderRef.current : undefined
         setStatus('starting')
         const { granted } = await requestRecordingPermissionsAsync()
         if (!granted) {
             setStatus('idle')
             return false
         }
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true })
+        // iOS has the audio background mode, so a locked screen no longer pauses the recorder. Android would
+        // need a recording foreground service: the screen staying on is what keeps it going there.
+        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: Platform.OS === 'ios' })
         await recorder.prepareToRecordAsync()
         if (take !== takeRef.current) {
             await setAudioModeAsync({ allowsRecording: false })

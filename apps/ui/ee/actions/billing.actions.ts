@@ -2,6 +2,7 @@
 
 import type { Database } from '@/app/api/database.types'
 import { actorFromContext } from '@/app/api/_auth/access'
+import { reportRequestConversion } from '@/lib/ads/server-conversions'
 import { refuseManagedSession, refuseManagedWorkspace } from '@/app/api/_auth/managed-workspace'
 import { requireAdminContext, requireWorkspaceContext, requireWorkspaceId, type WorkspaceContext } from '@/app/api/_auth/ownership'
 import {
@@ -10,6 +11,7 @@ import {
     cancelSubscription,
     changePlan,
     claimRetentionOffer,
+    resumePausedSubscription,
     completeCardSetupSession,
     createPlanCardSetupSession,
     createPlanCheckoutSession,
@@ -34,17 +36,18 @@ import {
     type CancelFlowState,
     type CheckoutOutcome,
     type SubscriptionState,
-} from '@/ee/services/billing.service'
+} from '@/ee/services/billing'
 import { loadCancelFlowActivity, type CancelFlowActivity } from '@/ee/services/cancel-flow-activity.service'
-import { abandonCreditInvoice, buyCredit, confirmCreditCheckout, quoteCreditPurchase, settleCreditInvoice, type CreditPurchaseResult, type CreditQuote } from '@/ee/services/credit-purchase.service'
+import { abandonCreditInvoice, buyCredit, confirmCreditCheckout, quoteCreditPacks, settleCreditInvoice, type CreditPurchaseResult, type CreditQuote } from '@/ee/services/credit-purchase.service'
 import { getCreditUsage } from '@/ee/services/credit-usage.service'
 import { changeLifetimeMachine, getLifetimeBillingState, settleLifetimeAddonsCheckout, type LifetimeBillingState, type LifetimeMachineChange, type LifetimeMachineSelection } from '@/ee/services/lifetime-addons.service'
 import { markPaymentMethodAdded } from '@/app/api/_services/getting-started.service'
-import { CANCEL_COMEBACKS, cancelReasonTextSchema, type CancelReason, type RetentionOfferKind } from '@/ee/lib/billing/cancel-flow'
+import { CANCEL_COMEBACKS, PAUSE_MONTHS, cancelReasonTextSchema, type CancelReason, type PauseMonths, type RetentionOfferKind } from '@/ee/lib/billing/cancel-flow'
 import { readCancelReason } from '@/ee/lib/billing/read-cancel-reason'
+import { refuseWithoutBilling } from '@/ee/lib/billing/selling'
 import type { CreditUsage } from '@/ee/lib/billing/credit-usage'
 import { ADDON_MAX_QUANTITIES, BILLING_INTERVALS, MACHINE_SIZES } from '@/ee/lib/billing/plans'
-import { MAX_CREDIT_PACKS_PER_PURCHASE } from '@rerun/contracts'
+import { CREDIT_PACK_OFFERS_USD, MAX_CREDIT_PACKS_PER_PURCHASE } from '@rerun/contracts'
 import { stripe } from '@/ee/lib/billing/stripe'
 import type { TaxIdType } from '@/ee/lib/billing/tax-id'
 import { z } from 'zod'
@@ -57,12 +60,14 @@ const requireBillingAdmin = () => requireAdminContext('adminOnlyBilling')
 // Everything bought or billed. An organization pays for the workspaces it runs: nobody in them buys
 // anything, a direct call included.
 async function requireBuyer(): Promise<WorkspaceContext> {
+    refuseWithoutBilling()
     const ctx = await requireBillingAdmin()
     refuseManagedWorkspace(ctx.workspace)
     return ctx
 }
 
 const creditPacksSchema = z.number().int().min(1).max(MAX_CREDIT_PACKS_PER_PURCHASE)
+const creditPacksListSchema = z.array(creditPacksSchema).min(1).max(CREDIT_PACK_OFFERS_USD.length)
 
 const planSelectionSchema = z.object({
     quantities: z.object({
@@ -207,12 +212,26 @@ export async function resumeSubscriptionAction(): Promise<{ ok: true } | ActionF
     }
 }
 
-export async function claimRetentionOfferAction(): Promise<{ ok: true; offer: RetentionOfferKind } | ActionFailure> {
+const pauseMonthsSchema = z.literal(PAUSE_MONTHS).optional()
+
+// `months` is the length of the pause a paying customer picked; a trial's offer takes none.
+export async function claimRetentionOfferAction(months?: PauseMonths): Promise<{ ok: true; offer: RetentionOfferKind } | ActionFailure> {
     try {
         await requireBuyer()
-        return { ok: true, offer: await claimRetentionOffer() }
+        return { ok: true, offer: await claimRetentionOffer(pauseMonthsSchema.parse(months)) }
     } catch (err) {
         return failureOf(err, 'applyOfferFailed')
+    }
+}
+
+// "Resume now" on the board of a workspace paused from the cancel flow.
+export async function resumePausedSubscriptionAction(): Promise<{ ok: true } | ActionFailure> {
+    try {
+        await requireBuyer()
+        await resumePausedSubscription()
+        return { ok: true }
+    } catch (err) {
+        return failureOf(err, 'resumeSubscriptionFailed')
     }
 }
 
@@ -232,7 +251,9 @@ export async function requestRenewalReminderAction(): Promise<{ ok: true; remind
 export async function createPlanCheckoutAction(selection: PlanSelection): Promise<({ ok: true } & PlanCheckoutSession) | ActionFailure> {
     try {
         await requireBuyer()
-        return { ok: true, ...(await createPlanCheckoutSession(planSelectionSchema.parse(selection))) }
+        const session = await createPlanCheckoutSession(planSelectionSchema.parse(selection))
+        await reportRequestConversion(session.adConversion)
+        return { ok: true, ...session }
     } catch (err) {
         return failureOf(err, 'startCheckoutFailed')
     }
@@ -331,10 +352,10 @@ function planChargeFailure(err: unknown, fallback: ErrorCode = 'changePlanFailed
 
 // --- Rerun credit bought once ---
 
-export async function quoteCreditPurchaseAction(packs: number): Promise<({ ok: true } & CreditQuote) | ActionFailure> {
+export async function quoteCreditPacksAction(packsList: number[]): Promise<{ ok: true; quotes: CreditQuote[] } | ActionFailure> {
     try {
         await requireBuyer()
-        return { ok: true, ...(await quoteCreditPurchase(creditPacksSchema.parse(packs))) }
+        return { ok: true, quotes: await quoteCreditPacks(creditPacksListSchema.parse(packsList)) }
     } catch (err) {
         return failureOf(err, 'quoteCreditFailed')
     }

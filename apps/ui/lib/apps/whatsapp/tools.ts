@@ -1,6 +1,11 @@
+import { MAX_UPLOAD_FILE_BYTES } from '@rerun/contracts'
 import { attachmentTool } from '@/lib/apps/attachment-tool'
+import { attachmentExtension, baseMime, safeFileName, workspaceFileUrl } from '@/lib/apps/attachments'
 import { LinkupError, runAction } from '@/lib/apps/linkup/client'
-import type { AppScope, AppTool } from '@/lib/apps/tools'
+import { AppToolRefusal, type AppScope, type AppTool, type AppToolContext } from '@/lib/apps/tools'
+import { BoxFileRefusal, findBoxFile } from '@/lib/files/box-file'
+import { discardBody } from '@/lib/net/discard-body'
+import { asStringArray } from '@/lib/mcp/args'
 import { whatsappSessionClosed } from './connect'
 import type { QuotaAction } from './quotas'
 
@@ -38,6 +43,62 @@ export async function isNewConversation(accountId: string, params: Record<string
     }
 }
 
+const MAX_ATTACHMENTS = 10
+
+// Linkup only sends a file it can fetch by URL. A file of the workspace is lent to it through a signed
+// link that lives an hour, so the coworker never has to make it public.
+async function lendWorkspaceFile(context: AppToolContext, requested: string): Promise<string> {
+    let found: Awaited<ReturnType<typeof findBoxFile>>
+    try {
+        found = await findBoxFile(await context.engine(), context.engineAgentId, requested)
+    } catch (err) {
+        if (err instanceof BoxFileRefusal) throw new AppToolRefusal(`${err.message} Nothing was sent.`)
+        throw err
+    }
+    const { location, res } = found
+    discardBody(res)
+    const stem = location.path.split('/').pop() || 'file'
+    if (Number(res.headers.get('Content-Length') ?? 0) > MAX_UPLOAD_FILE_BYTES) throw new AppToolRefusal(`${stem} is over ${MAX_UPLOAD_FILE_BYTES / 1024 / 1024} MB, too large to send on WhatsApp. Nothing was sent.`)
+    const mimeType = baseMime(res.headers.get('Content-Type'))
+    const link = workspaceFileUrl(context.connectionId, location, { name: safeFileName(stem, 'file', attachmentExtension(mimeType, stem)), mimeType })
+    if (!link) throw new AppToolRefusal('Files of the workspace cannot be sent from this Rerun install: APP_ATTACHMENT_URL_SECRET is not set. Nothing was sent.')
+    return link.url
+}
+
+// A model sends a list of one as a bare string, or the whole list serialized as JSON.
+function pathList(value: unknown): string[] {
+    let list = value
+    if (typeof value === 'string') {
+        try {
+            list = value.trim().startsWith('[') ? JSON.parse(value) : [value]
+        } catch {
+            list = [value]
+        }
+    }
+    return asStringArray(list)
+        .map(entry => entry.trim())
+        .filter(Boolean)
+}
+
+async function sendMessage(context: AppToolContext, params: Record<string, unknown>): Promise<unknown> {
+    const { files, ...message } = params
+    if (files === undefined || (Array.isArray(files) && files.length === 0)) return runAction(context.accountId, 'messages', 'send', message)
+    const paths = pathList(files)
+    if (paths.length === 0) throw new AppToolRefusal('files takes the paths of your files, e.g. ["quotes/q4.pdf"]. Nothing was sent.')
+    const mediaLinks = pathList(message.media_links)
+    if (paths.length + mediaLinks.length > MAX_ATTACHMENTS) throw new AppToolRefusal(`A message carries ${MAX_ATTACHMENTS} files at most. Nothing was sent.`)
+    const lent = await Promise.all(paths.map(path => lendWorkspaceFile(context, path)))
+    try {
+        return await runAction(context.accountId, 'messages', 'send', { ...message, media_links: [...mediaLinks, ...lent] })
+    } catch (err) {
+        // Linkup fetches the files during the call: past its timeout the message may still go out.
+        if (err instanceof LinkupError && err.code === 'NETWORK_ERROR') {
+            throw new AppToolRefusal('WhatsApp did not answer in time while it fetched the files: the message may still arrive. Read the conversation with whatsapp_pro_get_conversation before sending it again.')
+        }
+        throw err
+    }
+}
+
 // A message or a forward to a chat named by its conversation_id goes to someone the number already
 // talks to.
 async function isNewRecipient(accountId: string, params: Record<string, unknown>): Promise<QuotaAction | null> {
@@ -47,6 +108,7 @@ async function isNewRecipient(accountId: string, params: Record<string, unknown>
 export const WHATSAPP_TOOLS: WhatsappTool[] = [
     {
         name: 'get_my_profile',
+        reads: true,
         description: 'The WhatsApp number you act with: its number, display name, about text and, for a WhatsApp Business number, its business profile.',
         inputSchema: { type: 'object', properties: {} },
         category: 'profiles',
@@ -54,6 +116,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'get_contact_profile',
+        reads: true,
         scope: 'messages',
         description: 'The WhatsApp profile of a number: display name, about text, picture and, for a WhatsApp Business number, its business profile.',
         inputSchema: { type: 'object', properties: { phone_number: phoneNumber }, required: ['phone_number'] },
@@ -62,6 +125,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'check_numbers',
+        reads: true,
         description: 'Which phone numbers have WhatsApp, up to 50 per call. Nothing is sent to them.',
         inputSchema: { type: 'object', properties: { phone_numbers: { type: 'array', items: { type: 'string' }, maxItems: 50, description: 'Numbers in international format' } }, required: ['phone_numbers'] },
         category: 'messages',
@@ -70,6 +134,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'list_conversations',
+        reads: true,
         description:
             "The user's WhatsApp chats, most recent first: each with its conversation_id, the other person's number (none for a group), the last message and the unread count. Pass next_cursor from the last answer to go further back.",
         inputSchema: { type: 'object', properties: { archived: { type: 'boolean', description: 'true lists only the archived chats, false leaves them out' }, count: count(50), cursor: { type: 'string' } } },
@@ -79,6 +144,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'get_conversation',
+        reads: true,
         description:
             'The messages of one chat, most recent first, by the other person’s phone_number or by a conversation_id from whatsapp_pro_list_conversations (the only way to read a group). A message the user sent carries is_me. Pass next_cursor from the last answer to go further back. Read it before every message you send. To open a voice note, image or file in a message, pass its download_url to whatsapp_pro_download_attachment.',
         inputSchema: { type: 'object', properties: { phone_number: phoneNumber, conversation_id: { type: 'string' }, count: count(50), cursor: { type: 'string' } } },
@@ -89,14 +155,15 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     {
         name: 'send_message',
         description:
-            'Send a WhatsApp message to a number, or to a group or chat by its conversation_id, as the user. Only to people who expect to hear from them: WhatsApp bans numbers that message strangers. Read the conversation with whatsapp_pro_get_conversation first and never send the same message twice. Attach files by public URL; an audio file goes as a voice note. To reply to one message, pass its id from the conversation as quoted_message_id.',
+            'Send a WhatsApp message to a number, or to a group or chat by its conversation_id, as the user. Only to people who expect to hear from them: WhatsApp bans numbers that message strangers. Read the conversation with whatsapp_pro_get_conversation first and never send the same message twice. Attach a file of your workspace or of the shared space by its path in files: it is sent as an attachment, never make a link public for it. A file already online goes by URL in media_links. An audio file goes as a voice note. To reply to one message, pass its id from the conversation as quoted_message_id.',
         inputSchema: {
             type: 'object',
             properties: {
                 phone_number: phoneNumber,
                 conversation_id: conversationId,
                 message_text: { type: 'string' },
-                media_links: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'Public URLs of files to attach' },
+                files: { type: 'array', items: { type: 'string' }, maxItems: MAX_ATTACHMENTS, description: `Paths of files to attach from your workspace or the shared space, e.g. quotes/q4.pdf, ${MAX_UPLOAD_FILE_BYTES / 1024 / 1024} MB each at most. Sent privately, never made public.` },
+                media_links: { type: 'array', items: { type: 'string' }, maxItems: MAX_ATTACHMENTS, description: 'Public URLs of files already online to attach' },
                 voice_message: { type: 'boolean', description: 'Send the attached audio as a voice note even without an audio extension' },
                 quoted_message_id: { type: 'string', description: 'The id of the message this one replies to' },
             },
@@ -105,6 +172,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
         action: 'send',
         quota: { action: 'message' },
         extraQuota: isNewRecipient,
+        run: sendMessage,
     },
     {
         name: 'forward_message',
@@ -150,6 +218,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'sync_history',
+        reads: true,
         scope: 'messages',
         description: 'Pull older messages of a chat from the phone, 50 at most, when whatsapp_pro_get_conversation stops short. They show up there a few seconds later.',
         inputSchema: { type: 'object', properties: { conversation_id: conversationId, count: count(50) }, required: ['conversation_id'] },
@@ -207,6 +276,7 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
     },
     {
         name: 'get_group',
+        reads: true,
         scope: 'groups',
         description: 'A group: name, description, and participants with who is admin.',
         inputSchema: { type: 'object', properties: { conversation_id: conversationId }, required: ['conversation_id'] },
@@ -267,5 +337,5 @@ export const WHATSAPP_TOOLS: WhatsappTool[] = [
         category: 'content',
         action: 'create',
     },
-    attachmentTool('attachment_download'),
+    { ...attachmentTool('attachment_download'), reads: true },
 ]

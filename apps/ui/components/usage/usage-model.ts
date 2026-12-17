@@ -20,6 +20,9 @@ export type UsageRow = {
     provider: string | null
     inputTokens: number
     outputTokens: number
+    // The part of `inputTokens` the provider served from its prompt cache, and what it wrote there.
+    cachedInputTokens: number
+    cacheWriteTokens: number
     costMicros: number | null
     starterKey: string
     starterKind: RunStarterKind | null
@@ -33,7 +36,7 @@ export const UNKNOWN_MODEL = 'unknown'
 const SUBSCRIPTION_SUFFIX = '::subscription'
 
 // The same model on a subscription and on an API key are two rows: only one of them has a price.
-export function modelKeyOf(model: string, provider: string | null): string {
+function modelKeyOf(model: string, provider: string | null): string {
     return isSubscriptionProvider(provider) ? `${model}${SUBSCRIPTION_SUFFIX}` : model
 }
 
@@ -43,7 +46,7 @@ export function splitModelKey(key: string): { model: string; subscription: boole
 
 // A person is one row of "Started by"; the coworkers that call one another, the schedules, the
 // webhooks... are each one row, whoever they are: no person is charged for them.
-export function starterKeyOf(kind: RunStarterKind | null, id: string | null): string {
+function starterKeyOf(kind: RunStarterKind | null, id: string | null): string {
     if (kind === null) return NOT_RECORDED
     if (kind === 'person') return `person:${id ?? ''}`
     return kind
@@ -61,6 +64,8 @@ export function toUsageRow(run: WorkspaceUsageRun): UsageRow {
         provider: run.provider,
         inputTokens: run.inputTokens,
         outputTokens: run.outputTokens,
+        cachedInputTokens: run.cachedInputTokens ?? 0,
+        cacheWriteTokens: run.cacheWriteTokens ?? 0,
         costMicros: run.costMicros,
         starterKey: starterKeyOf(run.starterKind, run.starterId),
         starterKind: run.starterKind,
@@ -79,19 +84,21 @@ export function readableModelId(id: string): string {
     return words.join(' ').replace(/^(GPT|GLM) (?=\d)/, '$1-')
 }
 
-export const isUnpriced = (row: UsageRow) => row.status === 'done' && row.costMicros === null
-export const spendOf = (row: UsageRow) => row.costMicros ?? 0
 export const tokensOf = (row: UsageRow) => row.inputTokens + row.outputTokens
+// A run that failed or was stopped after calling the model has tokens, and no price the same way a done one does.
+export const isUnpriced = (row: UsageRow) => row.costMicros === null && (row.status === 'done' || (!row.running && tokensOf(row) > 0))
+export const spendOf = (row: UsageRow) => row.costMicros ?? 0
 
-export type Totals = { runs: number; input: number; output: number; cost: number; unpriced: number; unattributed: number; running: number }
+export type Totals = { runs: number; input: number; cached: number; output: number; cost: number; unpriced: number; unattributed: number; running: number }
 
-export const EMPTY_TOTALS: Totals = { runs: 0, input: 0, output: 0, cost: 0, unpriced: 0, unattributed: 0, running: 0 }
+const EMPTY_TOTALS: Totals = { runs: 0, input: 0, cached: 0, output: 0, cost: 0, unpriced: 0, unattributed: 0, running: 0 }
 
 export function totalsOf(rows: UsageRow[]): Totals {
     return rows.reduce<Totals>(
         (t, row) => ({
             runs: t.runs + 1,
             input: t.input + row.inputTokens,
+            cached: t.cached + row.cachedInputTokens,
             output: t.output + row.outputTokens,
             cost: t.cost + spendOf(row),
             unpriced: t.unpriced + (isUnpriced(row) ? 1 : 0),
@@ -209,7 +216,7 @@ export function matches(row: UsageRow, values: FilterValues): boolean {
 
 export type Granularity = 'hour' | 'day' | 'week'
 
-export const GRANULARITIES: Granularity[] = ['hour', 'day', 'week']
+const GRANULARITIES: Granularity[] = ['hour', 'day', 'week']
 
 // Past these lengths a bar is too thin to read: Hourly stops at two weeks, Daily at a year.
 const GRANULARITY_MAX_DAYS: Record<Granularity, number> = { hour: 14, day: 366, week: Infinity }
@@ -262,11 +269,12 @@ export function bucketize(rows: UsageRow[], starts: number[], granularity: Granu
 
 // --- Runs list and export ---
 
-export type SortKey = 'when' | 'input' | 'output' | 'cost'
+export type SortKey = 'when' | 'input' | 'cached' | 'output' | 'cost'
 
 const SORT_VALUE: Record<SortKey, (row: UsageRow) => number> = {
     when: row => row.startedAt,
     input: row => row.inputTokens,
+    cached: row => row.cachedInputTokens,
     output: row => row.outputTokens,
     cost: row => row.costMicros ?? -1,
 }
@@ -278,11 +286,39 @@ export function sortRows(rows: UsageRow[], key: SortKey, desc: boolean): UsageRo
 
 export type CsvLabels = { coworker: (row: UsageRow) => string; starter: (row: UsageRow) => string; model: (row: UsageRow) => string }
 
-// Cost is empty, never 0, for a run Rerun could not price.
+// Cost is empty, never 0, for a run Rerun could not price. The cache columns come last, so a sheet
+// that read the columns by position before them still reads the same ones.
 export function usageCsv(rows: UsageRow[], labels: CsvLabels): string {
-    const header = ['started_at', 'status', 'coworker', 'started_by', 'model', 'provider', 'input_tokens', 'output_tokens', 'cost_usd']
+    const header = ['started_at', 'status', 'coworker', 'started_by', 'model', 'provider', 'input_tokens', 'output_tokens', 'cost_usd', 'cached_input_tokens', 'cache_write_tokens']
     const lines = rows.map(row =>
-        [new Date(row.startedAt).toISOString(), row.status, labels.coworker(row), labels.starter(row), labels.model(row), row.provider, row.inputTokens, row.outputTokens, row.costMicros === null ? null : (row.costMicros / 1_000_000).toFixed(6)].map(csvCell).join(',')
+        [
+            new Date(row.startedAt).toISOString(),
+            row.status,
+            labels.coworker(row),
+            labels.starter(row),
+            labels.model(row),
+            row.provider,
+            row.inputTokens,
+            row.outputTokens,
+            row.costMicros === null ? null : (row.costMicros / 1_000_000).toFixed(6),
+            row.cachedInputTokens,
+            row.cacheWriteTokens,
+        ]
+            .map(csvCell)
+            .join(',')
     )
     return [header.join(','), ...lines].join('\n')
+}
+
+export type TokenCounts = { inputTokens?: number | null; cachedInputTokens?: number | null; outputTokens?: number | null }
+
+// Input and output apart, the cached tokens shown as the part of the input they are. Null when the
+// run recorded neither, so the caller can fall back on a bare total.
+export function splitTokens(counts: TokenCounts, format: (n: number) => string): { input: string; cached: string | null; output: string } | null {
+    if (counts.inputTokens == null && counts.outputTokens == null) return null
+    return {
+        input: format(counts.inputTokens ?? 0),
+        cached: counts.cachedInputTokens ? format(counts.cachedInputTokens) : null,
+        output: format(counts.outputTokens ?? 0),
+    }
 }

@@ -9,13 +9,14 @@
         "discardRecording": "Opname weggooien",
         "files": "Bestanden",
         "modelLabel": "Model, {model}",
+        "modelUsageLabel": "Model, {model}, {usage}",
+        "windowUsed": "{name}: {percent}% gebruikt",
         "photos": "Foto's",
         "recordVoice": "Spraakbericht opnemen",
         "removeAttachment": "{name} verwijderen",
         "retryRecording": "Opname opnieuw versturen",
         "send": "Versturen",
         "sendRecording": "Opname versturen",
-        "sendTo": "Versturen naar {name}",
         "skills": "Skills",
         "stop": "Stoppen",
         "tooLargeBody": "{files}: maximaal {megabytes} MB.",
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "Fout wissen",
         "connectChatGpt": "ChatGPT koppelen",
         "connectClaude": "Claude koppelen",
-        "creditsBody": "Je hebt je Rerun-credits voor deze periode opgebruikt. Betaal je al voor Claude of ChatGPT? Laat je coworkers op dat abonnement draaien, zonder extra kosten hier.",
-        "creditsTitle": "Rerun-credits",
+        "creditsBody": "Je hebt je {brand}-credits voor deze periode opgebruikt. Betaal je al voor Claude of ChatGPT? Laat je coworkers op dat abonnement draaien, zonder extra kosten hier.",
+        "creditsTitle": "{brand}-credits",
         "fallbackTitle": "Er ging iets mis",
         "reconnect": "Opnieuw verbinden",
         "switchModel": "Ander model",
@@ -174,31 +176,28 @@
         "archiveConversation": "Archiveren",
         "archiveFailed": "Archiveren mislukt",
         "back": "Terug",
-        "closeConversation": "Gesprek sluiten",
-        "conversationCount": "{count, plural, one {# gesprek} other {# gesprekken}}",
-        "conversations": "Gesprekken",
         "coworkerDetails": "Coworker-details",
         "deleteConversation": "Verwijderen",
         "deleteFailed": "Verwijderen mislukt",
         "deleteMessage": "De berichten zijn dan voorgoed weg. Archiveer hem liever om ze te bewaren.",
         "deleteTitle": "Deze thread verwijderen?",
-        "earlier": "Eerder",
         "general": "Algemeen",
+        "generalActions": "Acties voor General",
         "identityLabel": "{name}, {title}",
-        "newChat": "Nieuwe chat",
-        "newConversation": "Nieuw gesprek",
         "newThread": "Nieuwe thread",
         "rename": "Naam wijzigen",
         "renameConversation": "Naam van gesprek wijzigen",
         "renameFailed": "Kon de naam niet wijzigen",
+        "resetConfirm": "Opnieuw instellen",
+        "resetFailed": "Opnieuw instellen mislukt",
+        "resetGeneral": "General opnieuw instellen",
+        "resetMessage": "Wist het gesprek voor iedereen.",
+        "resetMessageOwn": "Wist je gesprek.",
+        "resetTitle": "General opnieuw instellen?",
         "save": "Opslaan",
-        "sections": {
-            "needs-you": "Wacht op jou",
-            "new": "Ongelezen",
-            "running": "Actief"
-        },
-        "threadCount": "{count, plural, one {# thread} other {# threads}}",
-        "threads": "Threads"
+        "threadActions": "Thread-acties",
+        "threads": "Threads",
+        "threadsWaiting": "Threads, {count} wachten op jou"
     },
     "markdown": {
         "code": "code",
@@ -208,16 +207,13 @@
         "image": "Afbeelding"
     },
     "messages": {
-        "askRerun": "{named, select, yes {Vraag {name}} other {Vraag je Chief of Staff}}",
         "badResponse": "Slecht antwoord",
         "compacting": "Comprimeren",
         "copy": "Kopiëren",
         "goodResponse": "Goed antwoord",
-        "needsYourAnswer": "Wacht op je antwoord",
         "open": "{name} openen",
         "photo": "Foto",
         "regenerate": "Opnieuw genereren",
-        "replyBelow": "Antwoord hieronder.",
         "runningTool": "{tool} uitvoeren",
         "scrollToLatest": "Naar het laatste bericht scrollen",
         "sentBy": "Verstuurd door {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "Webhook ontvangen",
         "jobEnded": "Taak beëindigd op #{computer}",
         "viewReport": "Rapport bekijken",
-        "reportOf": "Wat #{computer} meldde"
+        "reportOf": "Wat #{computer} meldde",
+        "callFailed": "Mislukt",
+        "callAnswered": "Beantwoord",
+        "smartRouting": "Slimme routering",
+        "routeOtherwise": "Al het andere",
+        "routeModelOn": "{model} via {connection}",
+        "routeWhy": "Waarom",
+        "routeWhyTitle": "Waarom {route}",
+        "routeBoundary": {
+            "first-message": "Slimme routering las het eerste bericht van deze chat.",
+            "compaction": "Slimme routering las het bericht opnieuw nadat deze chat was samengevat.",
+            "idle": "Slimme routering las het bericht opnieuw na een pauze die langer duurde dan de cache een chat bewaart."
+        },
+        "routeMatched": "Het paste bij de route:",
+        "routeMatchedSure": "Het paste bij de route, {percent}% zeker:",
+        "routeUnsure": "Geen route paste duidelijk, dus deze chat draait op {model}, het reservemodel.",
+        "routeUnavailable": "Slimme routering antwoordde niet op tijd, dus deze chat draait op {model}, het reservemodel.",
+        "routeStays": "Deze chat blijft op {model} tot de volgende pauze of samenvatting, zodat de cache blijft werken."
     },
     "paidSources": {
         "count": "{count, plural, one {# bron} other {# bronnen}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "Antwoord {name}",
         "attachFailed": "Kon de bestanden niet bijvoegen",
+        "attachConnectionLost": "De verbinding viel weg tijdens het verzenden van de bestanden. Probeer het opnieuw met een stabielere verbinding.",
         "defaultModel": "Standaard · {model}",
+        "smartRouting": "Slimme routering",
         "loadFailed": "We konden dit gesprek niet laden.",
         "loading": "Gesprek laden",
         "openBrowser": "Browser openen",
         "retry": "Opnieuw proberen",
         "stopTaskFailed": "Kon deze taak niet stoppen",
+        "stopRunFailed": "Kan deze run niet stoppen",
         "takeControl": "Overnemen"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "Openen in browser",
         "copyLink": "Link kopiëren",
         "backToChat": "Terug naar het gesprek",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "Reageer op deze passage…",
@@ -365,10 +381,12 @@
         "showSource": "Naar het geciteerde bericht"
     },
     "messageActions": {
+        "reply": "Antwoorden",
         "edit": "Bewerken",
         "regenerate": "Opnieuw genereren",
         "copy": "Kopiëren",
         "copyLink": "Link kopiëren",
+        "fork": "Afsplitsen",
         "delete": "Verwijderen",
         "cancel": "Annuleren",
         "editing": "Bericht bewerken",
@@ -381,5 +399,56 @@
         "engineOutdated": "Werk de machine van deze workspace bij om berichten te bewerken.",
         "notReady": "Dit bericht wordt nog opgeslagen. Probeer het zo opnieuw.",
         "failed": "Het bericht kon niet worden gewijzigd. Probeer het opnieuw."
+    },
+    "fork": {
+        "forkedNew": "Afgesplitst naar een nieuwe thread",
+        "open": "Openen",
+        "dismiss": "OK",
+        "forkedFrom": "Afgesplitst van",
+        "failed": "Het bericht kon niet worden afgesplitst."
+    },
+    "limitPause": {
+        "resumesAt": "gaat verder om {time}",
+        "resumesOn": "gaat verder op {date}, {time}",
+        "resuming": "gaat nu verder"
+    },
+    "threadsSheet": {
+        "close": "Sluiten",
+        "emptyDescription": "Een thread start wanneer jij er een begint, of wanneer een routine of een andere coworker deze coworker werk geeft.",
+        "emptyTitle": "Nog geen threads",
+        "places": {
+            "needsYou": "Wacht op jou",
+            "chats": "Chats",
+            "fromCoworkers": "Van coworkers"
+        },
+        "placesLabel": "Plekken van de threads",
+        "emptyNeeds": "Er wacht niets op jou",
+        "emptyPlace": "Hier staan nog geen threads",
+        "showOlder": "Oudere threads tonen",
+        "title": "Threads"
+    },
+    "call": {
+        "call": "Bellen",
+        "noMachine": "Voor bellen is de machine van de workspace nodig",
+        "calling": "Bellen…",
+        "listening": "Luistert",
+        "thinking": "Denkt na…",
+        "speaking": "Praat",
+        "muted": "Gedempt",
+        "mute": "Dempen",
+        "unmute": "Dempen opheffen",
+        "end": "Gesprek beëindigen",
+        "showCaptions": "Ondertitels tonen",
+        "hideCaptions": "Ondertitels verbergen",
+        "interrupt": "Onderbreken",
+        "microphoneBlocked": "Sta de microfoon en spraakherkenning toe in Instellingen",
+        "recognitionFailed": "Spraakherkenning is gestopt",
+        "stillAnswering": "Nog bezig met antwoorden. Zeg het nog eens.",
+        "sendFailed": "Verzenden mislukt. Zeg het nog eens.",
+        "ack1": "Mm-hm.",
+        "ack2": "Tuurlijk, ik kijk even.",
+        "ack3": "Hmm, momentje.",
+        "ack4": "Oké, ik check het.",
+        "hangingWords": "en, maar, dus, of, omdat, dat, de, het, een, te, van, met, eh, uh, ehm"
     }
 }

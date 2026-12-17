@@ -1,3 +1,4 @@
+import { RERUN_SIDE } from '@rerun/contracts'
 import { OG_VERSION } from '@/lib/og/capture'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany } from '@/supabase/supabase-helpers'
@@ -21,7 +22,8 @@ export async function getLatestChangelogEntries(): Promise<ChangelogOgEntry[]> {
         supabase,
         'changelog_entries',
         OG_ENTRY_COLUMNS,
-        { published_at: { lte: new Date().toISOString() } },
+        // The card shows visuals, and only an announcement has one.
+        { published_at: { lte: new Date().toISOString() }, audience: RERUN_SIDE, level: 'highlight' },
         { column: 'published_at', ascending: false },
         OG_ENTRY_COUNT,
     )

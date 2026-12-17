@@ -5,12 +5,14 @@ import { formatNumber } from '@rerun/i18n/format'
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useState } from 'react'
 
-import { getMachineDiskAlertAction, type MachineDiskAlert } from '@/app/api/_actions/machine.actions'
+import type { MachineDiskAlert } from '@/app/api/_actions/machine.actions'
+import { readBootPart } from '@/lib/boot/read-boot-part'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useVisibleInterval } from '@/hooks/useVisibleInterval'
 import { PlusIcon, ServerIcon, XIcon } from '@/lib/icons'
 import { useBillingStore } from '@/stores/billing.store'
+import { useSettingsStore } from '@/stores/settings.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 
 // The machine reports its disk every minute: a few minutes late is soon enough for a disk filling up.
@@ -29,7 +31,7 @@ function readDismissed(key: string): boolean {
 
 export function useMachineDiskAlert(): MachineDiskAlert | null {
     const [alert, setAlert] = useState<MachineDiskAlert | null>(null)
-    const sync = useCallback(async () => setAlert(await getMachineDiskAlertAction()), [])
+    const sync = useCallback(async () => setAlert(await readBootPart('machineDisk')), [])
     useVisibleInterval(sync, POLL_INTERVAL)
     return alert
 }
@@ -40,6 +42,7 @@ export function MachineDiskAlertView({ alert, cleanedMb }: { alert: MachineDiskA
     const t = useTranslations('layout.machineDisk')
     const locale = useLocale()
     const openBilling = useBillingStore(s => s.openBilling)
+    const openSettings = useSettingsStore(s => s.openSettings)
     const { workspace } = useSession()
     const key = dismissedKey(workspace?.id)
     const [dismissedNow, setDismissedNow] = useState<boolean | null>(null)
@@ -80,7 +83,10 @@ export function MachineDiskAlertView({ alert, cleanedMb }: { alert: MachineDiskA
                         {cleanedGb > 0 ? <span className="block">{t('cleaned', { size: formatNumber(cleanedGb, locale, { maximumFractionDigits: 1 }) })}</span> : null}
                     </AlertDescription>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => openSettings('storage')}>
+                        {t('seeWhat')}
+                    </Button>
                     {alert.canAddStorage && (
                         <Button size="sm" onClick={() => openBilling('storage_pack', 'machine_disk_banner')}>
                             <PlusIcon />

@@ -1,4 +1,4 @@
-import type { AiConnectionView, ConnectionUsage, PlanWindowView, Provider } from '@rerun/contracts'
+import { planLimitTone, type AiConnectionView, type ConnectionUsage, type PlanWindowView, type Provider } from '@rerun/contracts'
 import * as WebBrowser from 'expo-web-browser'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
@@ -9,30 +9,16 @@ import type { AccessReason } from '@/auth/access'
 
 import { AppText } from '@/components/ui/AppText'
 import { Badge, TONES } from '@/components/ui/Badge'
-import { GlassButton, GLASS_BUTTON_SIZE } from '@/components/ui/GlassButton'
 import { GROUPED_ROW_HEIGHT } from '@/components/ui/GroupedList'
 import { Icon } from '@/components/ui/Icon'
 import { ProviderLogo } from '@/components/ui/ProviderLogo'
+import { SheetHeader } from '@/components/ui/SheetHeader'
 import { useTheme } from '@/theme/theme'
 import { fonts, radius, spacing, withAlpha } from '@/theme/tokens'
 import { webHost } from '@/config/environment'
 import { signsIn } from './routes'
 
 export const LOGO_TILE = 36
-
-// A form sheet's header lives inside its scroll view: above it, the scroll view covers it.
-export function SheetHeader({ title, onBack, onClose }: { title: string; onBack?: () => void; onClose?: () => void }) {
-    const t = useTranslations('mobileProviders.sheet')
-    return (
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {onBack ? <GlassButton symbol="chevron-left" label={t('back')} onPress={onBack} /> : onClose ? <GlassButton symbol="x" label={t('close')} onPress={onClose} /> : <View style={{ width: GLASS_BUTTON_SIZE }} />}
-            <AppText variant="headline" numberOfLines={1} maxFontSizeMultiplier={1.2} style={{ flex: 1, textAlign: 'center', paddingHorizontal: spacing.sm }}>
-                {title}
-            </AppText>
-            <View style={{ width: GLASS_BUTTON_SIZE }} />
-        </View>
-    )
-}
 
 // A form sheet lays out its scroll view itself: wrapped in a view, it is laid out at no height.
 export function SheetFrame({ title, onBack, onClose, children }: { title: string; onBack?: () => void; onClose?: () => void; children: ReactNode }) {
@@ -110,10 +96,16 @@ export function ReadOnlyNote({ reason }: { reason: AccessReason | null | undefin
     )
 }
 
-// The web's PlanLimitMeter and CreditMeter: brand, orange past 75 %, red past 90 %.
+export function usageTone(theme: ReturnType<typeof useTheme>, percent: number): string {
+    const tone = planLimitTone(percent)
+    if (tone === 'destructive') return theme.destructive
+    return (tone === 'warning' ? TONES.orange : TONES.brand)[theme.scheme]
+}
+
+// The web's PlanLimitMeter and CreditMeter.
 export function UsageBar({ percent }: { percent: number }) {
     const theme = useTheme()
-    const tone = percent >= 90 ? theme.destructive : percent >= 75 ? TONES.orange[theme.scheme] : TONES.brand[theme.scheme]
+    const tone = usageTone(theme, percent)
     return (
         <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: theme.muted, overflow: 'hidden' }}>
             <View style={{ width: `${Math.max(2, Math.min(100, percent))}%`, height: '100%', borderRadius: radius.pill, backgroundColor: tone }} />

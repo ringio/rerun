@@ -2,7 +2,7 @@
 
 import { remoteHandleFromName, type DesktopRemoteComputerState, type DesktopRemoteLink } from '@rerun/contracts'
 import { BorderBeam } from '@rerun/ui'
-import { GlassCheck, PanelRow, Skeleton, Stripes } from '@rerun/ui/primitives'
+import { GlassStatus, PanelRow, Skeleton, Stripes } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -20,6 +20,7 @@ import type { ComputerStatus } from '@/lib/computers/types'
 import { desktopShell } from '@/lib/desktop-shell/client'
 import { CheckIcon, ExternalLinkIcon, FolderIcon, MonitorIcon, PlusIcon } from '@/lib/icons'
 
+import { AdminCommandsSetting } from './AdminCommands'
 import { ComputerHandle, ComputerNote, ComputerStatusBadge, OsTile } from './ComputerBits'
 import { desktopRefusal, remoteComputerShell, useLinkThisComputer, useThisComputer, type RemoteComputerShell } from './link-this-computer'
 
@@ -37,7 +38,7 @@ function PermissionRow({ permission, granted, onOpen }: { permission: (typeof SC
             </div>
             {granted ? (
                 <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <GlassCheck />
+                    <GlassStatus />
                     {t('allowed')}
                 </span>
             ) : (
@@ -50,12 +51,18 @@ function PermissionRow({ permission, granted, onOpen }: { permission: (typeof SC
     )
 }
 
-// Screen control is switched on here only, on the computer itself, never from the web: macOS asks for
-// its two permissions, and coworkers are refused until both are on. Windows asks for none.
-function ScreenControlSetting({ state, shell }: { state: DesktopRemoteComputerState; shell: RemoteComputerShell }) {
+// Whether the app this page runs in can switch Screen control on for this computer: an app that ships
+// the native helper, on a Mac or a Windows PC.
+export function canSetScreenHere(state: DesktopRemoteComputerState, shell: RemoteComputerShell): boolean {
+    return !!state.screen && !!shell.setScreen && !!desktopShell('remoteScreen')
+}
+
+// Screen control is switched on only on the computer itself, never from the web: macOS asks for its two
+// permissions, and coworkers are refused until both are on. Windows asks for none.
+export function ScreenControlSetting({ state, shell }: { state: DesktopRemoteComputerState; shell: RemoteComputerShell }) {
     const t = useTranslations('computers.thisComputer.screen')
     const screen = state.screen
-    if (!screen || !shell.setScreen || !desktopShell('remoteScreen')) return null
+    if (!screen || !canSetScreenHere(state, shell)) return null
     const asksPermissions = state.machine.os === 'mac'
     const missing = SCREEN_PERMISSIONS.some(permission => !screen.permissions[permission])
     return (
@@ -72,6 +79,22 @@ function ScreenControlSetting({ state, shell }: { state: DesktopRemoteComputerSt
                 </div>
             )}
         </div>
+    )
+}
+
+// Admin commands, where the app can keep a sudo password: macOS and Linux with a keychain, in a
+// desktop app recent enough to offer them.
+function AdminCommandsHere({ state, shell }: { state: DesktopRemoteComputerState; shell: RemoteComputerShell }) {
+    const { setAdmin, saveAdminPassword, forgetAdminPassword } = shell
+    if (!state.admin || !setAdmin || !saveAdminPassword || !forgetAdminPassword) return null
+    return (
+        <AdminCommandsSetting
+            enabled={state.admin.enabled}
+            onEnabledChange={enabled => void setAdmin(enabled)}
+            passwordSaved={state.admin.passwordSaved}
+            onSavePassword={async password => (await saveAdminPassword(password)).ok}
+            onForgetPassword={() => void forgetAdminPassword()}
+        />
     )
 }
 
@@ -186,6 +209,7 @@ export function ThisComputerSection() {
                         <Switch id="computer-pause" checked={state.paused} onCheckedChange={paused => void shell.setPaused(paused)} />
                     </Field>
                     <ScreenControlSetting state={state} shell={shell} />
+                    <AdminCommandsHere state={state} shell={shell} />
                     <Field orientation="row" label={t('folder')} helperText={state.workDir} htmlFor="computer-folder">
                         <Button id="computer-folder" size="sm" variant="outline" onClick={() => void shell.chooseWorkDir()}>
                             <FolderIcon className="size-3.5" />

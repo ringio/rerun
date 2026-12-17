@@ -1,10 +1,11 @@
 import type { BrowserContext } from 'patchright'
 import type { TakeoverResult } from '@rerun/contracts'
+import { readAgentConfig } from '../agents/loader.js'
 import { browserProfileDir } from '../config/paths.js'
 import { withKeyedLock } from '../lib/lock.js'
 import { logger } from '../lib/logger.js'
 import { INTERACTIVE_ENV } from '../runtime/resources/cgroups.js'
-import { dropProfileCaches, launchContext } from '../tools/builtin/browser.js'
+import { browserRegionOf, dropProfileCaches, launchContext } from '../tools/builtin/browser.js'
 import { assertOpenableUrl } from '../tools/url.js'
 import { ensureDesktop, holdDesktop, viewersOf } from './session.js'
 
@@ -42,7 +43,7 @@ async function openable(url: string): Promise<boolean> {
         await assertOpenableUrl(url)
         return true
     } catch (err) {
-        logger.warn({ err: String(err), url }, 'takeover refused to open the page')
+        logger.warn({ err, url }, 'takeover refused to open the page')
         return false
     }
 }
@@ -83,7 +84,9 @@ export async function startTakeover(agentId: string, url?: string, { endWhenUnwa
         let watch: NodeJS.Timeout | undefined
         let unwatchedChecks = 0
         try {
-            context = await launchContext(browserProfileDir(agentId), display, { viewport: null, args: ['--start-maximized'], env: { RERUN_AGENT_ID: agentId, ...INTERACTIVE_ENV } })
+            // Read when the window opens: a list or a language changed while it is open applies from the next one.
+            const config = await readAgentConfig(agentId)
+            context = await launchContext(browserProfileDir(agentId), display, { viewport: null, args: ['--start-maximized'], env: { RERUN_AGENT_ID: agentId, ...INTERACTIVE_ENV } }, { agentId, allowedSites: config.browserAllowedSites }, browserRegionOf(config))
             context.once('close', finish)
             const page = context.pages()[0] ?? (await context.newPage())
             if (url && (await openable(url))) await page.goto(url, { waitUntil: 'domcontentloaded', timeout: OPEN_TIMEOUT_MS }).catch(() => {})
@@ -119,7 +122,7 @@ export async function startTakeover(agentId: string, url?: string, { endWhenUnwa
         }
     })
     active.set(agentId, takeover)
-    takeover.closed.catch(err => logger.warn({ err: String(err), agentId }, 'takeover ended with an error'))
+    takeover.closed.catch(err => logger.warn({ err, agentId }, 'takeover ended with an error'))
     await ready
 }
 

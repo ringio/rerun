@@ -76,7 +76,12 @@ function likePattern(pattern: string, flags: string): RegExp {
     return new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.')}$`, flags)
 }
 
-export function keeps(row: Row, { method, args }: SupabaseCall): boolean {
+// The values of a PostgREST list, `(a,"b,c")`, unquoted.
+function inListValues(list: string): string[] {
+    return [...list.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map(([, quoted, bare]) => (quoted !== undefined ? quoted.replace(/\\(.)/g, '$1') : bare))
+}
+
+export function keeps(row: Row,{ method, args }: SupabaseCall): boolean {
     const [column, value] = args as [string, unknown]
     const cell = row[column]
     if (method === 'eq') return cell === value
@@ -84,6 +89,7 @@ export function keeps(row: Row, { method, args }: SupabaseCall): boolean {
     if (method === 'in') return (value as unknown[]).includes(cell)
     // A column a row of the test leaves out reads as null, as PostgREST reads one never written.
     if (method === 'is') return (cell ?? null) === value
+    if (method === 'not' && args[1] === 'in') return cell !== null && cell !== undefined && !inListValues(String(args[2])).includes(String(cell))
     if (method === 'not') return (cell ?? null) !== args[2]
     if (method === 'gt') return (cell as string | number) > (value as string | number)
     if (method === 'gte') return (cell as string | number) >= (value as string | number)
@@ -96,19 +102,27 @@ export function keeps(row: Row, { method, args }: SupabaseCall): boolean {
 }
 
 // A resolver that answers reads from rows held per table, the way PostgREST would: the filters of the
-// chain, its order, its limit, one row for single() and maybeSingle(). A write answers its payload.
+// chain, its order, its limit or range, one row for single() and maybeSingle(). A write answers its payload.
 export function tableResolver(tables: Record<string, readonly object[]>): SupabaseResolver {
     return (table, calls) => {
         const write = calls.find(call => WRITE_METHODS.has(call.method))
         if (write) return { data: write.method === 'delete' ? null : write.args[0] }
         let rows = ((tables[table] ?? []) as Row[]).filter(row => calls.every(call => keeps(row, call)))
-        for (const call of calls.filter(c => c.method === 'order')) {
-            const [column, options] = call.args as [string, { ascending?: boolean } | undefined]
-            const direction = options?.ascending === false ? -1 : 1
-            rows = [...rows].sort((a, b) => (String(a[column]) < String(b[column]) ? -direction : String(a[column]) > String(b[column]) ? direction : 0))
+        // Each further order() breaks the ties of the ones before it, as in SQL.
+        const orders = calls.filter(c => c.method === 'order').map(call => call.args as [string, { ascending?: boolean } | undefined])
+        const compare = (a: Row, b: Row) => {
+            for (const [column, options] of orders) {
+                const direction = options?.ascending === false ? -1 : 1
+                if (String(a[column]) < String(b[column])) return -direction
+                if (String(a[column]) > String(b[column])) return direction
+            }
+            return 0
         }
+        if (orders.length > 0) rows = [...rows].sort(compare)
         const limit = calls.find(call => call.method === 'limit')
         if (limit) rows = rows.slice(0, limit.args[0] as number)
+        const range = calls.find(call => call.method === 'range')
+        if (range) rows = rows.slice(range.args[0] as number, (range.args[1] as number) + 1)
         const count = calls.some(call => call.method === 'select' && (call.args[1] as { count?: string } | undefined)?.count) ? rows.length : null
         if (calls.some(call => call.method === 'single' || call.method === 'maybeSingle')) return { data: rows[0] ?? null, count }
         return { data: rows, count }

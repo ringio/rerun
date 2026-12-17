@@ -7,6 +7,7 @@
     "list": {
         "label": "同事",
         "search": "搜索",
+        "templates": "模板",
         "empty": "暂无同事",
         "newBox": "新建 Box",
         "emptyBox": "暂无同事",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "{name} 的更多操作",
         "newConversation": "新对话",
-        "allConversations": "所有对话",
         "card": "同事卡片",
         "pin": "置顶",
-        "unpin": "取消置顶"
+        "unpin": "取消置顶",
+        "clearError": "清除错误"
     },
     "chat": {
         "allConversations": "所有对话",
@@ -34,6 +35,12 @@
         "asleep": "休眠中",
         "asleepAbout": "休眠中 · {about}",
         "you": "您：{message}"
+    },
+    "state": {
+        "waiting": "轮到您了",
+        "waitingOn": "轮到您了 · {detail}",
+        "done": "已完成",
+        "doneWith": "已完成 · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "立即查看",
         "started": "正在查看。只有在值得一说时才会给您发消息。",
         "empty": "暂无查看记录",
+        "clear": "清除",
+        "clearTitle": "清除最近的查看记录？",
+        "clearDescription": "它们会从此列表中移除，之后的例行查看将不再知道这些记录已经告诉过你什么。它们在常规中的对话会保留。",
+        "nothingToClear": "没有可清除的内容",
+        "clearUnsupported": "请更新机器以清除查看记录",
+        "cleared": "查看记录已清除",
         "reasons": {
             "pulse": "每日查看，无事可报",
             "promise": "按约回来查看，无新情况",
@@ -70,5 +83,30 @@
         "failed": "查看未完成",
         "running": "正在查看",
         "stopped": "查看已停止"
+    },
+    "glance": {
+        "kind": {
+            "question": "问题",
+            "approval": "批准",
+            "connector": "待连接的应用",
+            "headsUp": "提醒",
+            "error": "错误",
+            "mention": "提及",
+            "done": "已完成",
+            "waiting": "等你处理"
+        },
+        "action": {
+            "approve": "批准",
+            "decline": "拒绝",
+            "markRead": "标记为已读"
+        },
+        "openChat": "打开聊天",
+        "working": "工作中 · {detail}",
+        "last": "最近 · {detail}",
+        "asleep": "休眠中",
+        "paused": "已暂停",
+        "nothing": "没有等你处理的事项",
+        "replyTo": "回复 {name}…",
+        "send": "发送"
     }
 }

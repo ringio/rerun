@@ -15,6 +15,11 @@
             "anyone": "任何企业",
             "title": "您的团队随之而变。",
             "line": "广告代理公司从寻找客户的同事开始，商店从分析销售的同事开始，律所从审阅合同的同事开始。之后每一位都可以更换。"
+        },
+        "forClients": {
+            "label": "您是为客户做这些吗？",
+            "yes": "是",
+            "no": "否"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "您想如何查看您的团队？",
         "description": "选一个，随时都能切换。",
+        "popular": "最受欢迎",
         "options": {
             "simple": {
                 "line": "同事排成列表，聊天在一旁。"
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "您的 AI 套餐",
             "title": "连接您的 AI 订阅。",
-            "line": "您的同事使用您已经在付费的 Claude、ChatGPT、SuperGrok 或 OpenCode 套餐运行。想按 token 计费？也可以使用 Anthropic、OpenAI、Google 或 OpenRouter 的密钥，或自己部署的模型。"
+            "line": "您的同事使用您已经在付费的 Claude、ChatGPT、SuperGrok、Google AI 或 OpenCode 套餐运行。想按 token 计费？也可以使用 Anthropic、OpenAI、Google 或 OpenRouter 的密钥，或自己部署的模型。"
         },
         "create": {
             "tab": "同事",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>{count}+ 位用户</b>信赖 {brand} 来经营他们的业务"
+    },
+    "tools": {
+        "title": "您使用哪些工具？",
+        "optional": "可选，取消勾选您不用的工具"
     }
 }

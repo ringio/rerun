@@ -1,18 +1,21 @@
 import { captureServer, deterministicUuid } from '@rerun/analytics/server'
+import { setBestEffortReporter } from '@rerun/contracts'
 import type Stripe from 'stripe'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
-import { reportSubscriptionTransition, reportTrialConverted } from './billing-analytics.service'
+import { reportSubscriptionTransition, reportTrialConverted, reportWhiteLabelCheckoutAbandoned, reportWhiteLabelTrial } from './billing-analytics.service'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
-vi.mock('./billing.service', () => ({ findWorkspaceId: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
+vi.mock('./billing', () => ({ findWorkspaceId: vi.fn() }))
 vi.mock('@rerun/analytics/server', async importOriginal => ({ ...(await importOriginal<typeof import('@rerun/analytics/server')>()), captureServer: vi.fn() }))
 
 const WORKSPACE_ID = 42
 const getUserById = vi.fn()
 let owners: { user_id: string }[]
+let ownedBy: { organization_id: string }[]
+let renewed: { ended_at: string | null } | null
 
 function subscription(overrides: Record<string, unknown> = {}): Stripe.Subscription {
     return {
@@ -26,11 +29,20 @@ function subscription(overrides: Record<string, unknown> = {}): Stripe.Subscript
     } as unknown as Stripe.Subscription
 }
 
+afterEach(() => setBestEffortReporter(null))
+
 beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(console, 'error').mockImplementation(() => {})
     owners = [{ user_id: 'user_1' }]
-    const db = fakeSupabase(table => (table === 'workspace_members' ? { data: owners } : undefined))
+    ownedBy = []
+    renewed = { ended_at: '2026-12-01T00:00:00Z' }
+    const db = fakeSupabase((table, calls) => {
+        if (table === 'organization_members') return { data: calls.some(call => call.method === 'eq' && call.args[0] === 'user_id') ? ownedBy : owners }
+        if (table === 'organizations') return { data: renewed }
+        if (table === 'workspace_members') return { data: owners }
+        if (table === 'agents') return { count: calls.some(call => call.method === 'eq' && call.args[0] === 'disabled_reason') ? 2 : 4 }
+    })
     vi.mocked(createServiceRoleClient).mockReturnValue(Object.assign(db.client, { auth: { admin: { getUserById } } }))
     getUserById.mockResolvedValue({ data: { user: { email: 'owner@rerun.test' } } })
 })
@@ -77,8 +89,14 @@ describe('reportSubscriptionTransition', () => {
         expect(captureServer).toHaveBeenCalledWith('owner@rerun.test', 'subscription_started', expect.not.objectContaining({ trial_type: expect.anything() }), { uuid: deterministicUuid('subscription_started:sub_1') })
     })
 
+    it('reports what the trial ran as it turns into the plan', async () => {
+        await reportSubscriptionTransition(subscription({ status: 'active' }), WORKSPACE_ID, 'trialing')
+        expect(captureServer).toHaveBeenCalledWith('owner@rerun.test', 'trial_ended', expect.objectContaining({ workspace_id: WORKSPACE_ID, stripe_subscription_id: 'sub_1', active_coworkers: 4, switched_off_coworkers: 2 }), {
+            uuid: deterministicUuid('trial_ended:sub_1'),
+        })
+    })
+
     it.each([
-        ['trialing', 'active'],
         ['active', 'active'],
         ['past_due', 'active'],
         ['unpaid', 'active'],
@@ -131,5 +149,72 @@ describe('reportTrialConverted', () => {
     it('swallows a capture failure', async () => {
         vi.mocked(captureServer).mockRejectedValue(new Error('posthog down'))
         await expect(reportTrialConverted(subscription({ trial_end: TRIAL_END }), WORKSPACE_ID)).resolves.toBeUndefined()
+    })
+})
+
+describe('reportWhiteLabelTrial', () => {
+    const organizationSubscription = () => subscription({ id: 'sub_org', metadata: { kind: 'organization_subscription' }, items: { data: [{ price: { id: 'price_white_label' }, quantity: 12 }] } })
+
+    it('tells the trial under the email of the first owner, the identity of the web', async () => {
+        await reportWhiteLabelTrial('white_label_trial_started', 'org_1', organizationSubscription())
+        expect(getUserById).toHaveBeenCalledWith('user_1')
+        expect(captureServer).toHaveBeenCalledWith('owner@rerun.test', 'white_label_trial_started', { organization_id: 'org_1', subscription_id: 'sub_org', workspaces: 12 }, { uuid: deterministicUuid('white_label_trial_started:sub_org') })
+    })
+
+    it('tells nothing for an owner without an email', async () => {
+        getUserById.mockResolvedValue({ data: { user: { email: null } } })
+        await reportWhiteLabelTrial('white_label_trial_converted', 'org_1', organizationSubscription())
+        expect(captureServer).not.toHaveBeenCalled()
+    })
+})
+
+describe('reportWhiteLabelCheckoutAbandoned', () => {
+    function checkout(metadata: Record<string, string>): Stripe.Checkout.Session {
+        return { id: 'cs_1', metadata: { kind: 'organization_subscription', user_id: 'user_9', name: 'Acme', slug: 'acme', workspaces: '12', terms_version: '1', ...metadata } } as unknown as Stripe.Checkout.Session
+    }
+
+    it('tells an expired Checkout under the email of the account that opened it', async () => {
+        await reportWhiteLabelCheckoutAbandoned(checkout({}))
+        expect(getUserById).toHaveBeenCalledWith('user_9')
+        expect(captureServer).toHaveBeenCalledWith('owner@rerun.test', 'white_label_checkout_abandoned', { checkout_session_id: 'cs_1', workspaces: 12 }, { uuid: deterministicUuid('white_label_checkout_abandoned:cs_1') })
+    })
+
+    it('carries the organization of a renewal', async () => {
+        await reportWhiteLabelCheckoutAbandoned(checkout({ organization_id: 'org_1' }))
+        expect(captureServer).toHaveBeenCalledWith('owner@rerun.test', 'white_label_checkout_abandoned', expect.objectContaining({ organization_id: 'org_1' }), expect.anything())
+    })
+
+    it('tells nothing for a Checkout that is not the white label, nor for an account without an email', async () => {
+        await reportWhiteLabelCheckoutAbandoned({ id: 'cs_2', metadata: { plan: 'base' } } as unknown as Stripe.Checkout.Session)
+        getUserById.mockResolvedValue({ data: { user: { email: null } } })
+        await reportWhiteLabelCheckoutAbandoned(checkout({}))
+        expect(captureServer).not.toHaveBeenCalled()
+    })
+
+    it('tells nothing once the agency paid on another Checkout', async () => {
+        ownedBy = [{ organization_id: 'org_2' }]
+        await reportWhiteLabelCheckoutAbandoned(checkout({}))
+        expect(captureServer).not.toHaveBeenCalled()
+    })
+
+    it('tells nothing for a renewal whose organization runs again', async () => {
+        renewed = { ended_at: null }
+        await reportWhiteLabelCheckoutAbandoned(checkout({ organization_id: 'org_1' }))
+        expect(captureServer).not.toHaveBeenCalled()
+    })
+
+    it('reports an account that Supabase Auth could not read, instead of losing it quietly', async () => {
+        const reporter = vi.fn()
+        setBestEffortReporter(reporter)
+        const failure = Object.assign(new Error('auth down'), { status: 500 })
+        getUserById.mockResolvedValue({ data: { user: null }, error: failure })
+        await reportWhiteLabelCheckoutAbandoned(checkout({}))
+        expect(captureServer).not.toHaveBeenCalled()
+        expect(reporter).toHaveBeenCalledWith(failure, 'account email not read', expect.objectContaining({ userId: expect.any(String) }))
+    })
+
+    it('swallows a failure, so the webhook is not delivered again', async () => {
+        getUserById.mockRejectedValue(new Error('auth down'))
+        await expect(reportWhiteLabelCheckoutAbandoned(checkout({}))).resolves.toBeUndefined()
     })
 })

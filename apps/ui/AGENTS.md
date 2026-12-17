@@ -65,11 +65,24 @@ quelques pages qui lisent une vraie base).
   `apps/ui/components/<domaine>/`, avec le kit et les composants de l'app. Les 2 ou 3 variantes sont
   des props ou des fichiers voisins ; celles qui ne sont pas retenues sont supprimées dès que le design
   est validé, et le build reprend ce même composant sans le réécrire ailleurs.
+- Avant de dessiner, s'inspirer d'écrans réels avec le MCP `mobbin` (`search_screens`, `search_flows`).
+- Il arrive avec ses animations (entrée, sortie, changement d'état, liste), tirées de
+  `@rerun/ui/motion` et jamais écrites à la main ; le lab les rejoue (section « Motion is part of the
+  product » du `CLAUDE.md` racine).
 - Sa page de lab (`cloud/apps/admin/app/render/lab/<sujet>/`) reste mince : elle importe ce composant
   et ne porte que des fixtures, les états (vide, texte long, erreur, désactivé…) et le toggle de thème.
+- Le lab est supprimé dès que le design est validé, avec ce qu'il était seul à utiliser : ce qui est
+  livré se montre ensuite dans l'app elle-même (`pnpm verify:ui`) ou dans la galerie du kit
+  (`/render/kit`), qui n'est pas un lab et reste.
 - Les variantes de la première version diffèrent vraiment (disposition, idée). Un retour sur un détail
   (libellé, taille, icône, espacement, style d'une case) se tranche en un tour : la version suivante
   montre 3 ou 4 options de ce détail côte à côte, numérotées, et la question les propose toutes.
+- De la couleur (décidé le 17/12/2026, RER-1281) : un lab dont la surface s'ouvre sur une image (un
+  dialog héros ou d'annonce, l'onboarding, une offre, une carte mise en avant, un état vide) essaie
+  toujours, dans une de ses variantes, l'en-tête coloré `ShaderBand` (`components/ui/shader-band.tsx`) :
+  le grain animé aux couleurs de la marque (`BRAND_BAND_COLORS`) ou du service concerné, fondu dans la
+  surface, le contenu en blanc par-dessus. Exemples : `/render/kit` › Surfaces. Jamais un dégradé CSS ni
+  un halo flou à la place, et jamais derrière du texte courant ou une liste.
 - La retouche d'un écran qui existe déjà (un dialog, un panneau, le chat) se fait dans l'écran
   lui-même, sans lab : `pnpm verify:ui` le capture dans le vrai shell, aux vraies largeurs.
 - Interdit : partir d'un lab existant (beaucoup figent un ancien design system), ou redessiner en

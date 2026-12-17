@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "Brain henüz bu Box'ta yok",
-        "description": "Box'ınız, Brain'den önceki bir {brand} sürümünü çalıştırıyor. Box güncellendiğinde burada görünür."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "Şirket",
@@ -174,12 +170,10 @@
         "noTableMatches": "Eşleşen tablo yok",
         "proposals": "Öneriler",
         "published": "Yayınlananlar",
-        "company": "Şirket",
         "notOnBox": "Henüz bu Box'ta yok",
         "newPage": "Yeni sayfa",
         "newPageIn": "{name} içinde yeni sayfa",
         "products": "Ürünler",
-        "database": "Veritabanı",
         "noTables": "Henüz tablo yok",
         "emptyFolder": "Boş klasör",
         "noFiles": "Henüz dosya yok",
@@ -192,7 +186,19 @@
         "skills": "Skill'ler",
         "shareSkill": "Bir coworker'ın skill'ini paylaş",
         "newSkill": "Yeni skill",
-        "noSkills": "Henüz skill yok"
+        "noSkills": "Henüz skill yok",
+        "tabs": {
+            "label": "Ne gösterilsin",
+            "pages": "Sayfalar",
+            "skills": "Skill'ler",
+            "files": "Dosyalar",
+            "data": "Veriler"
+        },
+        "sharedOutside": "Dışarıyla paylaşılan",
+        "skillsHint": "Her coworker bunları kullanabilir",
+        "filesHint": "Paylaşılan klasör",
+        "dataHint": "Paylaşılan veritabanının tabloları",
+        "closeSearch": "Aramayı kapat"
     },
     "workspace": {
         "unreachableFallback": "Bu çalışma alanının makinesine ulaşılamadı.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, web sitenizden",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "İlk okuyanlar",
         "noCoworkers": "Bu Box'ta henüz coworker yok",
         "empty": "Bu Box'a henüz hiçbir şey eklenmedi",
+        "newPage": "Yeni sayfa",
         "import": "İçe aktar"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "Brain'de henüz skill yok",
         "emptyDescription": "Burada bir tane yazın veya bir coworker'ın zaten sahip olduğu birini paylaşın.",
         "usedBy": "Kullananlar",
+        "canEdit": "Düzenleyebilir",
         "addedBy": "Ekleyen",
         "files": "Dosyalar",
         "edit": "Düzenle",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "Tüm çalışma alanı",
             "edit": "Düzenle",
             "search": "Bir Box ya da coworker arayın",
+            "searchCoworker": "Bir coworker arayın",
             "empty": "Eşleşen bir şey yok.",
             "boxes": "Boxes",
             "coworkers": "Coworker'lar",
@@ -329,6 +338,10 @@
             "remove": "{name} öğesini kaldır",
             "summary": "{boxCount, plural, =0 {} one {{boxName}} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} one {{coworkerName}} other {# coworker}}",
             "nobody": "Henüz kimse yok"
+        },
+        "editors": {
+            "peopleOnly": "Yalnızca kişiler",
+            "adminOnly": "Hangi coworker'ların düzenleyebileceğini yalnızca bir yönetici seçer"
         },
         "shareDialog": {
             "title": "{name} skill'ini Brain ile paylaş",

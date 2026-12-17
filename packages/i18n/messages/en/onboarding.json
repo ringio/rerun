@@ -36,6 +36,11 @@
             "anyone": "Any business",
             "title": "Your team changes with it.",
             "line": "An agency starts with someone finding clients, a shop with someone reading its sales, a law firm with someone reviewing contracts. You can change every one of them later."
+        },
+        "forClients": {
+            "label": "Do you do this for clients?",
+            "yes": "Yes",
+            "no": "No"
         }
     },
     "sectors": {
@@ -165,6 +170,7 @@
     "view": {
         "title": "How do you want to see your team?",
         "description": "Pick one, you can switch anytime.",
+        "popular": "Most popular",
         "options": {
             "simple": {
                 "line": "Your coworkers in a list, the chat beside them."
@@ -243,7 +249,7 @@
         "connect": {
             "tab": "Your AI plan",
             "title": "Connect your AI subscription.",
-            "line": "Your coworkers run on the Claude, ChatGPT, SuperGrok or OpenCode plan you already pay for. Prefer per-token billing? Bring an Anthropic, OpenAI, Google or OpenRouter key, or a model you host yourself."
+            "line": "Your coworkers run on the Claude, ChatGPT, SuperGrok, Google AI or OpenCode plan you already pay for. Prefer per-token billing? Bring an Anthropic, OpenAI, Google or OpenRouter key, or a model you host yourself."
         },
         "create": {
             "tab": "Coworkers",
@@ -293,5 +299,9 @@
     },
     "trust": {
         "users": "<b>{count}+ users</b> trust {brand} for their business"
+    },
+    "tools": {
+        "title": "Which tools do you use?",
+        "optional": "Optional, untick what you don't use"
     }
 }

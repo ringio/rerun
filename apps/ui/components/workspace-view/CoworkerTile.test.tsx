@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { InboxItem } from '@/hooks/useInboxItems'
 import type { IsoAgent } from '@/lib/board/types'
 import type { CoworkerPreview } from '@/stores/coworker-previews.store'
 
@@ -13,6 +14,7 @@ vi.mock('@/hooks/useBoxAccess', () => ({ useCanManageAgent: () => access.canMana
 vi.mock('@rerun/ui/iso-grid', () => ({ AgentBuddy: ({ mood }: { mood: string }) => createElement('span', { 'data-mood': mood }) }))
 
 const { CoworkerTile } = await import('@/components/workspace-view/CoworkerTile')
+const { CoworkerGlanceProvider } = await import('@/components/coworker-glance/CoworkerGlance')
 
 const agent = (patch: Partial<IsoAgent> = {}): IsoAgent => ({ id: 'a1', name: 'Scout', handle: 'scout', description: 'Finds leads', templateId: null, status: 'idle', position: { col: 1, row: 1 }, workspaceId: 7, spaceId: 's1', disabledAt: null, disabledReason: null, ...patch })
 const preview = (patch: Partial<CoworkerPreview> = {}): CoworkerPreview => ({ sessionId: 's1', title: 'Q4 prospects', status: 'idle', updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(), lastMessage: null, ...patch })
@@ -20,16 +22,23 @@ const preview = (patch: Partial<CoworkerPreview> = {}): CoworkerPreview => ({ se
 let container: HTMLDivElement
 let root: Root
 const onOpen = vi.fn()
-const actions = { onNewConversation: vi.fn(), onAllConversations: vi.fn(), onOpenCard: vi.fn(), onDuplicate: vi.fn(), onMoveToBox: vi.fn(), onDelete: vi.fn() }
+const actions = { onNewConversation: vi.fn(), onOpenCard: vi.fn(), onRename: vi.fn(), onShare: vi.fn(), onDuplicate: vi.fn(), onMoveToBox: vi.fn(), onDelete: vi.fn(), onClearError: vi.fn() }
 
-async function render(props: { agent?: IsoAgent; preview?: CoworkerPreview; selected?: boolean; unseen?: boolean }) {
-    await act(async () => root.render(createElement(CoworkerTile, { agent: props.agent ?? agent(), preview: props.preview, viewerId: 'me', selected: props.selected ?? false, unseen: props.unseen ?? false, onOpen, actions })))
+const WAITING = { id: 'session-1', agentId: 'a1', agentName: 'Scout', engineSessionId: null, status: 'awaiting_approval', title: 'Q4 prospects', message: 'Send the intro email?', updatedAt: new Date().toISOString() } as InboxItem
+const glances = (items: InboxItem[]) => ({ itemsOf: () => items, onOpenItem: vi.fn(), onOpenChat: vi.fn() })
+const withGlances = (tile: ReactElement, items: InboxItem[]) => <CoworkerGlanceProvider value={glances(items)}>{tile}</CoworkerGlanceProvider>
+
+async function render(props: { agent?: IsoAgent; preview?: CoworkerPreview; selected?: boolean; unseen?: boolean; unseenCount?: number; size?: 'compact' | 'large'; glances?: boolean; waiting?: InboxItem[] }) {
+    const tile = createElement(CoworkerTile, { agent: props.agent ?? agent(), preview: props.preview, viewerId: 'me', selected: props.selected ?? false, unseen: props.unseen ?? false, unseenCount: props.unseenCount, onOpen, actions, size: props.size })
+    await act(async () => root.render(props.glances ? withGlances(tile, props.waiting ?? [WAITING]) : tile))
 }
 
 const text = () => container.textContent ?? ''
 const lineOf = (content: string) => [...container.querySelectorAll('span')].findLast(span => span.textContent === content)
-const dots = () => container.querySelectorAll('.rounded-full.size-2')
-const statusDot = (label: string) => container.querySelector(`[role="img"][aria-label="${label}"] .size-2`)
+// The mark on the buddy's corner.
+const mark = () => container.querySelector<HTMLElement>('.ring-background')
+const nameOf = (name: string) => [...container.querySelectorAll('span')].find(span => span.textContent === name && span.className.includes('truncate'))
+const openButton = () => container.querySelector<HTMLButtonElement>('button:not([aria-label^="More"])')
 
 beforeEach(() => {
     container = document.createElement('div')
@@ -37,6 +46,8 @@ beforeEach(() => {
     root = createRoot(container)
     onOpen.mockReset()
     actions.onDelete.mockReset()
+    actions.onRename.mockReset()
+    actions.onClearError.mockReset()
     access.canManage = true
 })
 
@@ -51,7 +62,9 @@ describe('CoworkerTile', () => {
         expect(text()).toContain('Scout')
         expect(text()).toContain('5m')
         expect(lineOf('Q4 prospects')?.className).toContain('text-muted-foreground')
-        expect(dots()).toHaveLength(0)
+        expect(mark()).toBeNull()
+        expect(nameOf('Scout')?.className).toContain('font-medium')
+        expect(openButton()?.getAttribute('aria-label')).toBeNull()
     })
 
     it('shows the last message, "You:" only in front of the reader\'s own', async () => {
@@ -70,50 +83,64 @@ describe('CoworkerTile', () => {
         expect(text()).not.toMatch(/\d+m/)
     })
 
-    it('keeps the line of a paused coworker as it reads at rest, draws it asleep and says it is paused in a grey dot', async () => {
+    it('marks a paused coworker with nothing, draws it asleep and says it is paused, whatever it was doing', async () => {
         await render({ agent: agent({ disabledAt: '2026-11-01T00:00:00Z', status: 'waiting_human' }), preview: preview() })
-        expect(lineOf('Q4 prospects')?.className).toContain('text-muted-foreground')
+        expect(mark()).toBeNull()
         expect(container.querySelector('[data-mood="asleep"]')).not.toBeNull()
-        expect(dots()).toHaveLength(1)
-        expect(statusDot('Paused')?.className).toContain('bg-muted-foreground/40')
+        expect(lineOf('Paused')?.className).toContain('text-muted-foreground')
+        expect(nameOf('Scout')?.className).toContain('font-medium')
     })
 
-    it('marks a waiting coworker with an orange dot, its line unchanged', async () => {
+    it('marks a coworker waiting for an answer in orange, says it is your turn and sets its name in bold', async () => {
         await render({ agent: agent({ status: 'waiting_human' }), preview: preview({ title: 'Approve the renewal' }) })
-        expect(lineOf('Approve the renewal')?.className).toContain('text-muted-foreground')
-        expect(statusDot('Waiting for you')?.className).toContain('bg-attention')
+        expect(mark()?.className).toContain('bg-attention')
+        expect(lineOf('Your turn · Approve the renewal')?.className).toContain('text-attention')
+        expect(nameOf('Scout')?.className).toContain('font-semibold')
+        expect(openButton()?.getAttribute('aria-label')).toBeNull()
+        expect(openButton()?.textContent).toContain('Your turn · Approve the renewal')
     })
 
-    it('marks an unseen result with the brand dot, and lets a waiting request win', async () => {
-        await render({ preview: preview(), unseen: true })
-        expect(dots()[0]?.className).toContain('bg-brand')
-        await render({ agent: agent({ status: 'waiting_human' }), preview: preview(), unseen: true })
-        expect(dots()).toHaveLength(1)
-        expect(dots()[0]?.className).toContain('bg-attention')
+    it('counts the runs nobody opened yet on the buddy, and says it is done with its last message', async () => {
+        await render({ preview: preview({ lastMessage: { text: 'Three new leads', from: 'agent', authorId: null } }), unseen: true })
+        expect(mark()?.className).toContain('bg-brand')
+        expect(mark()?.textContent).toBe('1')
+        expect(lineOf('Done · Three new leads')?.className).toContain('text-foreground')
+        expect(nameOf('Scout')?.className).toContain('font-semibold')
+        expect(openButton()?.textContent).toContain('Done · Three new leads')
+        await render({ preview: preview(), unseen: true, unseenCount: 12 })
+        expect(mark()?.textContent).toBe('12')
+        await render({ preview: preview(), unseen: true, unseenCount: 168 })
+        expect(mark()?.textContent).toBe('99+')
     })
 
-    it('shows an unseen result in front of the grey dot of a coworker asleep or paused', async () => {
+    it('lets a question win over an unseen result', async () => {
+        await render({ agent: agent({ status: 'waiting_human' }), preview: preview(), unseen: true, unseenCount: 2 })
+        expect(mark()?.className).toContain('bg-attention')
+        expect(text()).not.toContain('Done')
+    })
+
+    it('shows an unseen result on a coworker asleep or paused', async () => {
         await render({ agent: agent({ status: 'offline' }), preview: preview() })
-        expect(statusDot('Asleep')?.className).toContain('bg-muted-foreground/40')
+        expect(mark()).toBeNull()
         await render({ agent: agent({ status: 'offline' }), preview: preview(), unseen: true })
-        expect(dots()).toHaveLength(1)
-        expect(dots()[0]?.className).toContain('bg-brand')
+        expect(mark()?.className).toContain('bg-brand')
         await render({ agent: agent({ disabledAt: '2026-11-01T00:00:00Z' }), preview: preview(), unseen: true })
-        expect(dots()).toHaveLength(1)
-        expect(dots()[0]?.className).toContain('bg-brand')
+        expect(mark()?.className).toContain('bg-brand')
     })
 
-    it('says something went wrong in a red dot', async () => {
+    it('marks an error in red and says something went wrong', async () => {
         await render({ agent: agent({ status: 'error' }), preview: preview() })
-        expect(lineOf('Q4 prospects')).toBeDefined()
-        expect(statusDot('Something went wrong')?.className).toContain('bg-destructive')
+        expect(mark()?.className).toContain('bg-destructive')
+        expect(lineOf('Something went wrong')?.className).toContain('text-destructive')
+        expect(openButton()?.textContent).toContain('Something went wrong')
     })
 
-    it('says a coworker works in a green dot, an unseen result behind it', async () => {
+    it('marks a working coworker with a pulsing green dot, an unseen result behind it', async () => {
         await render({ agent: agent({ status: 'working' }), preview: preview(), unseen: true })
-        expect(lineOf('Q4 prospects')).toBeDefined()
-        expect(dots()).toHaveLength(1)
-        expect(statusDot('Working')?.className).toContain('bg-success')
+        expect(mark()?.querySelector('.bg-success.animate-ping')).not.toBeNull()
+        expect(lineOf('Working · Q4 prospects')?.className).toContain('text-muted-foreground')
+        expect(nameOf('Scout')?.className).toContain('font-medium')
+        expect(openButton()?.textContent).toContain('Working · Q4 prospects')
     })
 
     it('opens the coworker on a click and says which one is open', async () => {
@@ -138,11 +165,82 @@ describe('CoworkerTile', () => {
         expect(actions.onDelete).toHaveBeenCalledOnce()
     })
 
+    // RER-918: one menu, the board's and the list's, with Rename.
+    it('offers the same entries as the board, in its order', async () => {
+        await render({ preview: preview() })
+        await openMoreMenu()
+        expect(menuItems()).toEqual(['New conversation', 'Coworker card', 'Rename', 'Share', 'Duplicate', 'Move to Box', 'Delete'])
+    })
+
+    it('renames the coworker from its menu', async () => {
+        await render({ preview: preview() })
+        await openMoreMenu()
+        await act(async () => menuItem('Rename')!.click())
+        expect(actions.onRename).toHaveBeenCalledOnce()
+    })
+
+    it('offers neither Rename nor Share for the Chief of Staff, whose name and sharing are not a person\'s', async () => {
+        await render({ agent: agent({ kind: 'foreman' }), preview: preview() })
+        await openMoreMenu()
+        expect(menuItem('Rename')).toBeUndefined()
+        expect(menuItem('Share')).toBeUndefined()
+        expect(menuItem('Delete')).toBeUndefined()
+    })
+
     it('keeps the deletion visible but disabled for someone who does not manage the Box', async () => {
         access.canManage = false
         await render({ preview: preview() })
         await openMoreMenu()
         expect(menuItem('Delete')?.hasAttribute('data-disabled')).toBe(true)
+        expect(menuItem('Rename')?.hasAttribute('data-disabled')).toBe(true)
+    })
+})
+
+describe('a coworker in error', () => {
+    // RER-884: the mark stayed until a later run went fine, with nothing to clear it by hand.
+    it('offers to clear the error from its menu', async () => {
+        await render({ agent: agent({ status: 'error' }), preview: preview() })
+        await openMoreMenu()
+        await act(async () => menuItem('Clear the error')!.click())
+        expect(actions.onClearError).toHaveBeenCalledOnce()
+    })
+
+    it('offers nothing to clear on a coworker that is not in error', async () => {
+        await render({ preview: preview() })
+        await openMoreMenu()
+        expect(menuItem('Clear the error')).toBeUndefined()
+    })
+
+    // RER-1150: kept under the pointer, a tile opens its glance; the phone's list has no pointer.
+    it('opens a glance on hover only inside a workspace that offers glances, never on the phone', async () => {
+        const hoverTrigger = () => container.querySelector('[data-slot="hover-card-trigger"]')
+        await render({ preview: preview() })
+        expect(hoverTrigger()).toBeNull()
+        await render({ preview: preview(), glances: true })
+        expect(hoverTrigger()).not.toBeNull()
+        await render({ preview: preview(), glances: true, size: 'large' })
+        expect(hoverTrigger()).toBeNull()
+    })
+
+    // With nothing waiting on the reader, the glance would only repeat the tile's own line.
+    it('opens no glance on a coworker with nothing waiting', async () => {
+        await render({ preview: preview(), glances: true, waiting: [] })
+        expect(container.querySelector('[data-slot="hover-card-trigger"]')).toBeNull()
+    })
+
+    // A menu handing the focus back to the tile, or a tap on a touch screen, focuses it without a pointer resting on it.
+    it('never opens the glance on focus', async () => {
+        await render({ preview: preview(), glances: true })
+        await act(async () => openButton()!.focus())
+        await act(async () => new Promise(resolve => setTimeout(resolve, 500)))
+        expect(container.querySelector('[data-slot="hover-card-trigger"]')?.getAttribute('data-state')).toBe('closed')
+        expect(document.querySelector('[data-slot="hover-card-content"]')).toBeNull()
+    })
+
+    it('offers nothing to clear on a paused coworker', async () => {
+        await render({ agent: agent({ status: 'error', disabledAt: '2026-11-01T00:00:00Z' }), preview: preview() })
+        await openMoreMenu()
+        expect(menuItem('Clear the error')).toBeUndefined()
     })
 })
 
@@ -153,4 +251,5 @@ async function openMoreMenu() {
     })
 }
 
+const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(item => item.textContent)
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === label)

@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
     steps: [] as Array<Record<string, unknown>>,
 }))
 
+// These tests size their histories at four characters to the token; what each model really counts
+// is checked against real requests in estimate.calibration.test.ts.
+vi.mock('./estimate.js', async importOriginal => ({ ...(await importOriginal<typeof import('./estimate.js')>()), modelCharsPerToken: () => 4 }))
+
 vi.mock('../../agents/providers.js', async () => {
     const { MockLanguageModelV3 } = await import('ai/test')
     return {
@@ -47,6 +51,8 @@ const { createInRunCompactor, IN_RUN_SUMMARY_PREAMBLE, turnIndexOf } = await imp
 const OUTPUT = 40_000
 const REQUEST: ModelMessage = { role: 'user', content: [{ type: 'text', text: 'THE REQUEST' }] }
 const OPENING: ModelMessage[] = [{ role: 'user', content: 'old question' }, { role: 'assistant', content: 'old answer' }, REQUEST]
+// What the engine adds to a summary of the opening: the person's words, the latest first (`summary-appendix.ts`).
+const WORDS_OF_THE_OPENING = "\n\n### The user's own words, latest first\n> THE REQUEST\n\n> old question"
 
 function toolStep(index: number, size = OUTPUT): ModelMessage[] {
     return [
@@ -106,7 +112,7 @@ describe('createInRunCompactor', () => {
         expect(state.prompts).toHaveLength(1)
         expect(state.prompts[0]).toContain('THE REQUEST')
         expect(state.prompts[0]).not.toContain('[pruned]')
-        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SUMMARY')}` })
+        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SUMMARY')}${WORDS_OF_THE_OPENING}` })
         expect(sent?.[1]).toEqual(REQUEST)
         expect(sent?.slice(2)).toEqual(messages.slice(messages.length - (sent?.length ?? 0) + 2))
         expect(sent?.[2].role).toBe('assistant')
@@ -157,9 +163,9 @@ describe('createInRunCompactor', () => {
 
         const [system, user] = JSON.parse(state.prompts[0]) as [{ content: string }, { content: Array<{ text: string }> }]
         const read = system.content.length + user.content.map(part => part.text).join('').length
-        // gpt-4o is compacted at 96k tokens, and keeps 12k of them for the summary it writes.
-        expect(read).toBeLessThanOrEqual((96_000 - 12_000) * 3)
-        expect(read).toBeGreaterThan((96_000 - 12_000) * 3 - 2_000)
+        // gpt-4o is compacted at 96k tokens, and keeps 10k of them for the summary it writes.
+        expect(read).toBeLessThanOrEqual((96_000 - 10_000) * 3)
+        expect(read).toBeGreaterThan((96_000 - 10_000) * 3 - 2_000)
         for (let i = 0; i < 12; i++) expect(user.content[0].text).toContain(`← shell_exec result: ${i}...`)
         expect(user.content[0].text).toContain('characters cut; the whole result is saved at .rerun/tool-results/big.txt, read it with tool_result_read]')
     })
@@ -233,7 +239,7 @@ describe('createInRunCompactor', () => {
         expect(state.prompts).toHaveLength(2)
         expect(state.prompts[1]).toContain('FIRST SUMMARY')
         expect(state.prompts[1]).toContain('THE REQUEST')
-        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SECOND SUMMARY')}` })
+        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SECOND SUMMARY')}\n\n### The user's own words, latest first\n> THE REQUEST` })
         expect(sent?.[1]).toEqual(REQUEST)
         expect(sent?.[2].role).toBe('assistant')
         expect(writes.filter(w => w.data.status === 'done')).toHaveLength(2)
@@ -316,7 +322,7 @@ describe('createInRunCompactor', () => {
         expect(await compact({ messages: runOf(12), steps: noSteps, stepNumber: 13 })).toBeUndefined()
         expect(state.prompts).toHaveLength(1)
         expect(writes.map(w => w.data.status)).toEqual(['running', 'error'])
-        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.stringContaining('model overloaded') }), 'mid-run compaction failed')
+        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.objectContaining({ message: expect.stringContaining('model overloaded') }) }), 'mid-run compaction failed')
 
         const sent = await compact({ messages: runOf(15), steps: noSteps, stepNumber: 15 })
         expect(state.prompts).toHaveLength(2)
@@ -332,11 +338,11 @@ describe('createInRunCompactor', () => {
         expect(await compact({ messages: runOf(12), steps: noSteps, stepNumber: 13 })).toBeUndefined()
         expect(state.prompts).toHaveLength(1)
         expect(writes.map(w => w.data.status)).toEqual(['running', 'error'])
-        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.stringContaining('not a summary') }), 'mid-run compaction failed')
+        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.objectContaining({ message: expect.stringContaining('not a summary') }) }), 'mid-run compaction failed')
         expect(state.steps).toHaveLength(1)
 
         const sent = await compact({ messages: runOf(15), steps: noSteps, stepNumber: 15 })
-        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SUMMARY')}` })
+        expect(sent?.[0]).toEqual({ role: 'user', content: `${IN_RUN_SUMMARY_PREAMBLE}\n\n${summary('SUMMARY')}${WORDS_OF_THE_OPENING}` })
     })
 })
 
@@ -449,5 +455,73 @@ describe('turnIndexOf', () => {
         const note: ModelMessage = { role: 'user', content: [contextTextPart('The previous model stopped partway through this turn.')] }
         expect(turnIndexOf([...OPENING, ...toolStep(0), note])).toBe(2)
         expect(turnIndexOf([{ role: 'assistant', content: 'hi' }])).toBeUndefined()
+    })
+})
+
+describe('a summary read from the cache of the run', () => {
+    type Answer = { type: 'text'; text: string } | { type: 'tool-call'; toolCallId: string; toolName: string; input: string }
+    async function lastCallAnswering(answer: Answer) {
+        const { MockLanguageModelV3 } = await import('ai/test')
+        const { tool } = await import('ai')
+        const { z } = await import('zod')
+        const seen = { conversations: [] as ModelMessage[][], tools: [] as string[][], prompts: [] as unknown[] }
+        const model = new MockLanguageModelV3({
+            doGenerate: async options => {
+                seen.prompts.push(options.prompt)
+                seen.tools.push((options.tools ?? []).map(t => t.name))
+                return { content: [answer], finishReason: { unified: answer.type === 'text' ? 'stop' : 'tool-calls', raw: 'stop' }, usage: { inputTokens: { total: 90_000, noCache: 10, cacheRead: 89_990, cacheWrite: 0 }, outputTokens: { total: 40, text: 40, reasoning: 0 } }, warnings: [] }
+            },
+        })
+        const shell_exec = tool({ description: 'run', inputSchema: z.object({ command: z.string() }), execute: async () => 'ran' })
+        const call = {
+            model,
+            system: 'THE SYSTEM',
+            tools: { shell_exec },
+            messagesOf: (conversation: ModelMessage[]) => {
+                seen.conversations.push(conversation)
+                return conversation
+            },
+        }
+        return { call, seen }
+    }
+
+    function compactorWith(ctx: never, call: unknown) {
+        const compact = createInRunCompactor(ctx, { system: 'system', toolChars: 0, initialMessages: OPENING, lastCall: () => call as never })
+        if (!compact) throw new Error('no compactor')
+        return compact
+    }
+
+    it("asks for the summary at the end of the step's own request, tools and system as they were sent", async () => {
+        const { call, seen } = await lastCallAnswering({ type: 'text', text: summary('FROM CACHE') })
+        const messages = runOf(12)
+
+        const sent = await compactorWith(context().ctx, call)({ messages, steps: noSteps, stepNumber: 12 })
+
+        expect(seen.conversations[0]!.slice(0, -1)).toEqual(messages)
+        expect(JSON.stringify(seen.conversations[0]!.at(-1))).toContain('Write the handoff summary now')
+        expect(seen.tools[0]).toEqual(['shell_exec'])
+        expect(JSON.stringify(seen.prompts[0])).toContain('THE SYSTEM')
+        expect(state.prompts).toHaveLength(0)
+        expect(JSON.stringify(sent?.[0])).toContain('FROM CACHE')
+        expect(state.steps).toHaveLength(1)
+    })
+
+    it('summarises a transcript instead when the model calls a tool, and records both calls', async () => {
+        const { call } = await lastCallAnswering({ type: 'tool-call', toolCallId: 't1', toolName: 'shell_exec', input: '{"command":"ls"}' })
+
+        const sent = await compactorWith(context().ctx, call)({ messages: runOf(12), steps: noSteps, stepNumber: 12 })
+
+        expect(state.prompts).toHaveLength(1)
+        expect(JSON.stringify(sent?.[0])).toContain('SUMMARY')
+        expect(state.steps).toHaveLength(2)
+    })
+
+    it('summarises a transcript instead when the answer is no summary', async () => {
+        const { call } = await lastCallAnswering({ type: 'text', text: 'Sure, here is what we did.' })
+
+        await compactorWith(context().ctx, call)({ messages: runOf(12), steps: noSteps, stepNumber: 12 })
+
+        expect(state.prompts).toHaveLength(1)
+        expect(state.steps).toHaveLength(2)
     })
 })

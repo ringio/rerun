@@ -19,18 +19,30 @@ const { BANNER } = vi.hoisted(() => ({ BANNER: 'https://app.rerun.build/og/board
 vi.mock('@/ee/lib/billing/stripe', async importOriginal => ({ ...(await importOriginal<typeof import('@/ee/lib/billing/stripe')>()), stripe: (await import('@/ee/test/stripe-fake')).fakeStripe() }))
 vi.mock('@rerun/analytics/server', () => ({ captureServer: vi.fn().mockResolvedValue(undefined), deterministicUuid: (seed: string) => `uuid:${seed}` }))
 vi.mock('@/ee/lib/email/lifecycle-emails', () => ({
+    sendAgencyWhiteLabelEmail: vi.fn(),
     sendAgentIdleEmail: vi.fn(),
     sendAgentRecommendationsEmail: vi.fn(),
     sendArchiveExpiringEmail: vi.fn(),
+    sendWorkspacePausedEmail: vi.fn(),
     sendAutomateAgentEmail: vi.fn(),
-    sendCreatorPitchEmail: vi.fn(),
+    sendConnectAiEmail: vi.fn(),
+    sendConnectToolEmail: vi.fn(),
+    sendMoreTimeEmail: vi.fn(),
+    sendCardAbandonedEmail: vi.fn(),
+    sendFounderNoteEmail: vi.fn(),
     sendOnboardingResumeEmail: vi.fn(),
+    sendPauseResumingEmail: vi.fn(),
+    sendReferralInviteEmail: vi.fn(),
     sendRenewalReminderEmail: vi.fn(),
     sendSubscriptionEndingEmail: vi.fn(),
+    sendSwitchToYearlyEmail: vi.fn(),
     sendTeamInviteEmail: vi.fn(),
     sendTrialEndedEmail: vi.fn(),
     sendTrialEndingEmail: vi.fn(),
     sendTrialFinalNoticeEmail: vi.fn(),
+    sendTrustpilotInviteEmail: vi.fn(),
+    sendUsageDropEmail: vi.fn(),
+    sendUsageReviewEmail: vi.fn(),
 }))
 vi.mock('@/lib/templates/email-card', () => ({ warmTemplateEmailCards: vi.fn() }))
 vi.mock('@/lib/templates/recommend', () => ({ loadRecommendCandidates: vi.fn(), recommendTemplates: vi.fn() }))
@@ -53,26 +65,42 @@ function snapshot(overrides: Partial<LifecycleSnapshot> = {}): LifecycleSnapshot
         userId: 'user-1',
         workspaceId: 1,
         isFounder: true,
-        isSandbox: false,
         signedUpAt: null,
+        lastActiveAt: null,
+        trialStartedAt: null,
+        onboardingStep: null,
         onboardingCompletedAt: null,
         trialEndsAt: null,
         subscriptionEntitled: true,
         trialLapsed: false,
         trialPaymentFailed: false,
         subscriptionPaid: false,
+        firstPaidAt: null,
+        planInterval: null,
+        lifetimeSince: null,
+        agencySignal: false,
+        inOrganization: false,
+        cancelRequestedAt: null,
         subscriptionCancelAt: null,
         boxesArchivedAt: null,
+        paymentFailedAt: null,
         pausedArchive: null,
+        pauseStartsAt: null,
+        pauseEndsAt: null,
         renewalReminderAt: null,
         memberCount: 1,
         agentCount: 0,
-        firstSuccessfulRunAt: null,
         successfulRuns: 0,
         idleAgents: [],
-        habitAgents: [],
+        firstAgent: null,
+        activeDays: new Set(),
+        moreTimeClaimedAt: null,
+        cardScreenShownAt: null,
         recommendationCount: 0,
         sent: [],
+        stepsDone: new Set(),
+        whatsappReachable: false,
+        whatsappSent: new Map(),
         wantsProduct: true,
         wantsBilling: true,
         ...overrides,
@@ -83,10 +111,12 @@ const user: UserRow = { id: 'user-1', workspace_id: 1, signed_up_at: null, email
 const workspace: WorkspaceRow = {
     id: 1,
     name: 'Acme',
-    is_sandbox: false,
+    trial_started_at: null,
     trial_ends_at: null,
+    trial_more_time_at: null,
     subscription_status: 'trialing',
     subscription_cancel_at: null,
+    subscription_cancel_requested_at: null,
     payment_failed_at: null,
     organization_id: null,
     first_paid_at: null,
@@ -96,6 +126,10 @@ const workspace: WorkspaceRow = {
     onboarded_at: null,
     renewal_reminder_at: null,
     renewal_reminder_user_id: null,
+    pause_starts_at: null,
+    pause_ends_at: null,
+    plan: 'base',
+    stripe_price_id: null,
     boxes_archived_at: null,
     onboarding_answers: null,
 }
@@ -124,7 +158,7 @@ describe('deliverLifecycleEmail', () => {
 
         expect(emails.sendOnboardingResumeEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'ada@example.com' }), expect.objectContaining({ firstName: 'Ada' }))
         expect(recordLifecycleEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sequenceKey: 'onboarding_resume' }), 'sent', { emailId: 'email_1' })
-        expect(captureServer).toHaveBeenCalledWith('ada@example.com', 'lifecycle_email_sent', { sequence: 'onboarding_resume', category: 'product' }, { uuid: 'uuid:lifecycle_email_sent:email_1' })
+        expect(captureServer).toHaveBeenCalledWith('ada@example.com', 'lifecycle_email_sent', { sequence: 'onboarding_resume', category: 'product' }, { uuid: 'uuid:lifecycle_email_sent:email_1', workspaceId: 1 })
     })
 
     it('does nothing for an account without an address', async () => {
@@ -184,6 +218,21 @@ describe('deliverLifecycleEmail', () => {
         expect(recordLifecycleEmail).toHaveBeenCalledTimes(2)
     })
 
+    // The runs of the workspace: those of its routines that worked, and the failures of the week.
+    const withRuns = ({ routines, failures }: { routines: number; failures: number }) =>
+        fakeSupabase((table, calls) => (table === 'notifications' ? { count: calls.some(call => call.method === 'eq' && call.args[0] === 'kind' && call.args[1] === 'error') ? failures : routines } : undefined)).client
+
+    it('asks for the review on Trustpilot, with nothing in exchange, once a routine worked and nothing broke', async () => {
+        await expect(deliverLifecycleEmail(withRuns({ routines: 3, failures: 0 }), input('trustpilot_invite'))).resolves.toEqual({ sent: true })
+        expect(emails.sendTrustpilotInviteEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'ada@example.com' }), { firstName: 'Ada', reviewUrl: 'https://www.trustpilot.com/evaluate/rerun.build' })
+    })
+
+    it('leaves out a workspace whose routines did not work lately, or whose coworker broke this week', async () => {
+        await expect(deliverLifecycleEmail(withRuns({ routines: 0, failures: 0 }), input('trustpilot_invite'))).resolves.toEqual({ sent: false, reason: 'no routine worked lately' })
+        await expect(deliverLifecycleEmail(withRuns({ routines: 3, failures: 1 }), input('trustpilot_invite'))).resolves.toEqual({ sent: false, reason: 'a coworker broke this week' })
+        expect(emails.sendTrustpilotInviteEmail).not.toHaveBeenCalled()
+    })
+
     describe('skips', () => {
         it('drops a trial countdown once the trial is over', async () => {
             const over = { snapshot: { trialEndsAt: new Date(NOW.getTime() - HOUR) } }
@@ -213,14 +262,69 @@ describe('deliverLifecycleEmail', () => {
             expect(emails.sendRenewalReminderEmail).not.toHaveBeenCalled()
         })
 
+        it('drops the end-of-pause notice once the pause was lifted, or the plan will not bill again', async () => {
+            const paused = { pause_starts_at: '2026-08-20T12:00:00.000Z', pause_ends_at: '2026-09-22T12:00:00.000Z' }
+
+            await expect(deliver(input('pause_resuming_3d', { snapshot: { subscriptionPaid: true } }))).resolves.toEqual({ sent: false, reason: 'no longer paused' })
+            await expect(deliver(input('pause_resuming_3d', { workspace: paused, snapshot: { subscriptionPaid: true, subscriptionCancelAt: new Date('2026-09-22T12:00:00.000Z') } }))).resolves.toEqual({ sent: false, reason: 'not coming back' })
+            expect(emails.sendPauseResumingEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the yearly offer unless Stripe bills a monthly plan at list prices that renews', async () => {
+            const monthly = { status: 'active', cancel_at_period_end: false, pause_collection: null, items: { data: [{ price: { id: 'price_base', recurring: { interval: 'month' } } }] } }
+            vi.mocked(stripe.subscriptions.retrieve).mockResolvedValueOnce({ ...monthly, cancel_at_period_end: true } as never)
+            await expect(deliver(input('switch_to_yearly'))).resolves.toEqual({ sent: false, reason: 'not a monthly plan at list prices that renews' })
+            vi.mocked(stripe.subscriptions.retrieve).mockResolvedValueOnce({ ...monthly, pause_collection: { behavior: 'void', resumes_at: 1 } } as never)
+            await expect(deliver(input('switch_to_yearly'))).resolves.toEqual({ sent: false, reason: 'not a monthly plan at list prices that renews' })
+            vi.mocked(stripe.subscriptions.retrieve).mockResolvedValueOnce({ ...monthly, discounts: ['di_1'] } as never)
+            await expect(deliver(input('switch_to_yearly'))).resolves.toEqual({ sent: false, reason: 'not a monthly plan at list prices that renews' })
+            vi.mocked(stripe.subscriptions.retrieve).mockRejectedValueOnce(new Error('down'))
+            await expect(deliver(input('switch_to_yearly'))).resolves.toEqual({ sent: false, reason: 'not a monthly plan at list prices that renews' })
+            expect(emails.sendSwitchToYearlyEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the referral link once there is no plan left to take the months off', async () => {
+            await expect(deliver(input('referral_invite', { snapshot: { subscriptionPaid: false } }))).resolves.toEqual({ sent: false, reason: 'no plan to take the months off' })
+            await expect(deliver(input('referral_invite', { snapshot: { subscriptionPaid: true, subscriptionCancelAt: new Date(NOW.getTime() + 5 * 24 * HOUR) } }))).resolves.toEqual({ sent: false, reason: 'no plan to take the months off' })
+            expect(emails.sendReferralInviteEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the quarterly review of a plan that is over or ending', async () => {
+            await expect(deliver(input('usage_review_3m', { snapshot: { subscriptionPaid: false } }))).resolves.toEqual({ sent: false, reason: 'no plan running' })
+            await expect(deliver(input('usage_review_6m', { snapshot: { subscriptionPaid: true, subscriptionCancelAt: new Date(NOW.getTime() + 5 * 24 * HOUR) } }))).resolves.toEqual({ sent: false, reason: 'no plan running' })
+            expect(emails.sendUsageReviewEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the usage drop email of a plan that is over or ending', async () => {
+            await expect(deliver(input('usage_drop', { snapshot: { subscriptionPaid: false } }))).resolves.toEqual({ sent: false, reason: 'no plan running' })
+            expect(emails.sendUsageDropEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the agency email about a cancellation once it is withdrawn', async () => {
+            await expect(deliver(input('agency_cancelled'))).resolves.toEqual({ sent: false, reason: 'cancellation withdrawn' })
+            expect(emails.sendAgencyWhiteLabelEmail).not.toHaveBeenCalled()
+        })
+
         it('drops the idle nudge when the agent has run since', async () => {
             await expect(deliver(input('agent_idle', { candidate: { agentId: 'agent-1' } }))).resolves.toEqual({ sent: false, reason: 'coworker no longer idle' })
             expect(emails.sendAgentIdleEmail).not.toHaveBeenCalled()
             expect(emailBoardBanner).not.toHaveBeenCalled()
         })
 
-        it('drops the automation nudge when the agent is no longer run by hand', async () => {
-            await expect(deliver(input('automate_agent', { candidate: { agentId: 'agent-1' } }))).resolves.toEqual({ sent: false, reason: 'coworker no longer runs by hand' })
+        it('drops the card-screen emails once the trial started', async () => {
+            await expect(deliver(input('card_abandoned_24h', { snapshot: { onboardingStep: 'engine', trialStartedAt: new Date(NOW.getTime() - HOUR) } }))).resolves.toEqual({ sent: false, reason: 'past the card screen' })
+            expect(emails.sendCardAbandonedEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the offer of the last day once it no longer applies', async () => {
+            await expect(deliver(input('more_time'))).resolves.toEqual({ sent: false, reason: 'offer no longer applies' })
+            expect(emails.sendMoreTimeEmail).not.toHaveBeenCalled()
+        })
+
+        it('drops the fourth-day email once its action is done', async () => {
+            await expect(deliver(input('connect_tool', { snapshot: { stepsDone: new Set(['work_tool']) } }))).resolves.toEqual({ sent: false, reason: 'a work tool is connected' })
+            await expect(deliver(input('team_invite', { snapshot: { memberCount: 2 } }))).resolves.toEqual({ sent: false, reason: 'the team is in' })
+            await expect(deliver(input('automate_agent'))).resolves.toEqual({ sent: false, reason: 'no coworker' })
         })
 
         it('drops the archive expiry notice for a workspace no longer paused', async () => {
@@ -235,6 +339,8 @@ describe('deliverLifecycleEmail', () => {
 
     describe('unsubscribe link', () => {
         it('leaves it out of a mandatory end-of-access notice', async () => {
+            vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: null } } as never)
+            vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [] } as never)
             await deliver(input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
 
             expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith({ to: 'ada@example.com', unsubscribeUrl: null, locale: 'en', brand: RERUN_BRAND }, expect.objectContaining({ daysLeft: 1 }))
@@ -249,6 +355,8 @@ describe('deliverLifecycleEmail', () => {
     })
 
     it('writes to an account in the language it picked, dates included', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: null } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [] } as never)
         const db = fakeSupabase(table => (table === 'users' ? { data: { locale: 'fr' } } : undefined))
         await deliverLifecycleEmail(db.client, input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
 
@@ -321,11 +429,73 @@ describe('deliverLifecycleEmail', () => {
         expect(emails.sendRenewalReminderEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ amountLabel: undefined }))
     })
 
-    it('sends the no-card final notice when Stripe cannot be read', async () => {
+    it('leaves the final notice for the next sweep when Stripe cannot say whether the trial has a card', async () => {
         vi.mocked(stripe.customers.retrieve).mockRejectedValue(new Error('stripe down'))
+
+        await expect(deliver(input('trial_ending_2h', { snapshot: { trialEndsAt: new Date(NOW.getTime() + HOUR) } }))).resolves.toEqual({ sent: false, reason: 'payment method unknown' })
+
+        expect(emails.sendTrialFinalNoticeEmail).not.toHaveBeenCalled()
+    })
+
+    it('sends no final notice to a trial Stripe holds a card for', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: 'pm_1' } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [] } as never)
+
+        await expect(deliver(input('trial_ending_2h', { snapshot: { trialEndsAt: new Date(NOW.getTime() + HOUR) } }))).resolves.toEqual({ sent: false, reason: 'card on file' })
+
+        expect(emails.sendTrialFinalNoticeEmail).not.toHaveBeenCalled()
+    })
+
+    it('sends the final notice to a trial without a card', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: null } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [{ default_payment_method: null }] } as never)
 
         await deliver(input('trial_ending_2h', { snapshot: { trialEndsAt: new Date(NOW.getTime() + HOUR) } }))
 
-        expect(emails.sendTrialFinalNoticeEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ hasCard: false }))
+        expect(emails.sendTrialFinalNoticeEmail).toHaveBeenCalledWith(expect.anything(), expect.not.objectContaining({ hasCard: expect.anything() }))
+        // Often a trial started on a phone: the link pays on the web without signing in first.
+        expect(emails.sendTrialFinalNoticeEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ billingUrl: expect.stringMatching(/\/go\/[\w-]+\.[\w-]+$/) }))
+    })
+
+    it('reminds a trial with a card the day before, with the time and the amount of the first charge', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: 'pm_1' } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [] } as never)
+        vi.mocked(stripe.invoices.createPreview).mockResolvedValue({ amount_due: 2900, currency: 'usd' } as never)
+
+        await deliver(input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
+
+        expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ hasCard: true, amountLabel: '$29', chargeLabel: expect.stringContaining('UTC') }))
+    })
+
+    it('tells a trial without a card what happens without one, and quotes no amount', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: null } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [{ default_payment_method: null }] } as never)
+
+        await deliver(input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
+
+        expect(stripe.invoices.createPreview).not.toHaveBeenCalled()
+        expect(emails.sendTrialEndingEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ hasCard: false, amountLabel: undefined }))
+    })
+
+    it('tells a workspace a declined payment paused that everything is kept, and until when', async () => {
+        await deliver(input('workspace_paused', { snapshot: { boxesArchivedAt: new Date(NOW.getTime() - HOUR), paymentFailedAt: new Date(NOW.getTime() - 3 * 24 * HOUR) } }))
+
+        expect(emails.sendWorkspacePausedEmail).toHaveBeenCalledWith(
+            { to: 'ada@example.com', unsubscribeUrl: null, locale: 'en', brand: RERUN_BRAND },
+            expect.objectContaining({ workspaceName: 'Acme', keptUntilLabel: expect.any(String), billingUrl: expect.stringContaining('billing=1') }),
+        )
+    })
+
+    it('gives a trial without a card the signed link that pays for its workspace on the web, the day before and at the end', async () => {
+        vi.mocked(stripe.customers.retrieve).mockResolvedValue({ invoice_settings: { default_payment_method: null } } as never)
+        vi.mocked(stripe.subscriptions.list).mockResolvedValue({ data: [] } as never)
+
+        await deliver(input('trial_ending_3d', { snapshot: { trialEndsAt: new Date(NOW.getTime() + 20 * HOUR) } }))
+        await deliver(input('trial_ended', { snapshot: { trialEndsAt: new Date(NOW.getTime() - HOUR) } }))
+
+        const linkOf = (call: unknown[]) => (call[1] as { billingUrl: string }).billingUrl
+        expect(linkOf(vi.mocked(emails.sendTrialEndingEmail).mock.calls[0])).toMatch(/\/go\/[\w-]+\.[\w-]+$/)
+        expect(linkOf(vi.mocked(emails.sendTrialEndedEmail).mock.calls[0])).toMatch(/\/go\//)
     })
 })
+

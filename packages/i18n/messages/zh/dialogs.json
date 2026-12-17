@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "最后一步",
-        "subtitle": "添加您的手机号。"
-    },
     "boxAccess": {
         "title": "{box} 的访问权限",
         "description": "访问权限适用于此 Box 中的所有同事",
@@ -289,12 +285,24 @@
         "nameTooLong": "请控制在 {max} 个字符以内"
     },
     "newAgent": {
-        "title": "新同事",
-        "description": "描述这份工作，或从建议或模板开始。",
         "headingNamed": "{name} 应该做什么？",
         "heading": "您的新同事应该做什么？",
         "suggestionsForBox": "或从为 {boxName} 挑选的建议开始",
         "model": "模型：{model}"
+    },
+    "newCoworker": {
+        "title": "新同事",
+        "description": "为它取个名字，选个外观，再选一个 Box。接着它会在聊天中问您这份工作的具体内容。",
+        "nameLabel": "名称",
+        "namePlaceholder": "Ada",
+        "next": "下一步",
+        "back": "返回",
+        "create": "与 {name} 聊天",
+        "stage": {
+            "name": "我叫什么名字？",
+            "look": "我长什么样？",
+            "box": "我在哪里工作？"
+        }
     },
     "renameAgent": {
         "title": "重命名同事",
@@ -309,17 +317,6 @@
         "description": "这将永久删除该同事及其在引擎上的数据。此操作无法撤销。",
         "typeToConfirm": "输入 <b>{name}</b> 以确认。",
         "confirm": "删除"
-    },
-    "importAgent": {
-        "title": "导入同事",
-        "description": "您的智能体会自行迁移到这里，连同其技能、任务和记忆。",
-        "connectorUrl": "连接器 URL",
-        "copyConnectorUrl": "复制连接器 URL",
-        "pasteIn": "粘贴到 {source}",
-        "expires": "24 小时后过期。",
-        "copyPrompt": "复制提示词",
-        "otherSource": "其他",
-        "grokConnectorStep": "在 grok.com/connectors 中将该 URL 添加为自定义连接器，然后粘贴提示词。"
     },
     "agentShare": {
         "unavailable": "此分享链接已失效",
@@ -336,7 +333,6 @@
         "description": "查看此模板会安装什么，然后将其同事放到您的看板上。"
     },
     "createTemplate": {
-        "defaultDescription": "从您的沙盒起草一个模板。Rerun 团队会在上线前审核。",
         "title": "新建模板",
         "doneLabel": "打开模板",
         "titleField": "标题",
@@ -346,15 +342,8 @@
         "titleRequired": "标题为必填项",
         "continue": "继续"
     },
-    "expertProfile": {
-        "title": "您的公开主页",
-        "submit": "保存并发布",
-        "submitting": "正在保存…",
-        "saved": "您的公开主页已更新。"
-    },
     "apiKeys": {
         "title": "API 密钥",
-        "description": "将 Claude Code 或任何 MCP 客户端连接到此工作区。",
         "connectSection": "连接客户端",
         "keysSection": "密钥",
         "docsLink": "API 密钥",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "Webhook",
-        "description": "将运行和审批事件发送到您自己的工具。",
         "adminOnly": "只有管理员可以管理 Webhook",
         "endpointsSection": "端点",
         "emptyTitle": "还没有 Webhook",
@@ -617,17 +605,6 @@
         "confirm": "清空"
     },
     "notifications": {
-        "title": "通知",
-        "tabs": {
-            "coworkers": "同事",
-            "alerts": "提醒",
-            "account": "账号"
-        },
-        "descriptions": {
-            "coworkers": "哪些事值得打扰您。更改会自动保存。",
-            "alerts": "运行失败或审批积压时通知您。",
-            "account": "选择您要接收哪些账号邮件。"
-        },
         "pickCoworker": "选择一位同事"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "打开控制中心",
             "askRerun": "{named, select, yes {在聊天之外询问 {name}} other {在聊天之外询问您的 Chief of Staff}}",
+            "askRerunAnywhere": "{named, select, yes {随时随地询问 {name}} other {随时随地询问您的 Chief of Staff}}",
             "holdToTalk": "{named, select, yes {按住与 {name} 对话} other {按住与您的 Chief of Staff 对话}}",
             "searchInPage": "在页面中搜索",
             "newConversation": "新对话",
             "closeTab": "关闭当前标签页",
             "sendMessage": "发送消息",
             "newLine": "换行",
+            "sendNow": "立即发送，并停止当前运行",
             "selectMessage": "选择消息",
             "editMessage": "编辑所选消息",
             "regenerateReply": "重新生成所选回复",
@@ -736,33 +715,6 @@
         "signedInAs": "已登录为 <b>{email}</b>",
         "signOut": "退出登录"
     },
-    "sandboxReactivation": {
-        "title": "申请重新激活",
-        "description": "我们批准您的申请后，您的沙盒就会恢复。",
-        "asideTitle": "为什么我的沙盒被归档了？",
-        "points": {
-            "archived": {
-                "label": "闲置 30 天后归档",
-                "description": "沙盒会占用一台运行中的机器，所以无人打开的沙盒会把机器让出来。"
-            },
-            "kept": {
-                "label": "没有丢弃任何内容",
-                "description": "您的同事、他们的记忆和文件都随归档一起保存。"
-            },
-            "reviewed": {
-                "label": "我们会审核每个申请",
-                "description": "告诉我们您在构建什么，我们会恢复您的沙盒。"
-            },
-            "restored": {
-                "label": "完全恢复原样",
-                "description": "获批后，恢复只需几分钟。"
-            }
-        },
-        "noteLabel": "您打算构建什么？",
-        "noteHint": "一两句话就够了。",
-        "submit": "发送申请",
-        "failed": "无法发送您的申请，请重试。"
-    },
     "paidApp": {
         "slotAdded": "名额已添加到您的套餐。",
         "slotAddedTrial": "名额已添加，试用期间 {price}。",
@@ -813,30 +765,50 @@
             "unlistedTitle": "未在上方列出的号码",
             "unlistedHint": "客户、供应商或任何新联系人",
             "everyone": "该号码上的所有同事",
-            "nobody": "无人回复，忽略"
+            "nobody": "无人回复，忽略",
+            "coworkers": "同事",
+            "reach": "可查看 {total} 个聊天中的 {seen} 个",
+            "readOnly": "只读",
+            "coworkersHint": "每位同事读取哪些内容，以及是否回复",
+            "sendersHint": "他们的消息会唤醒所选同事",
+            "anyoneElseHint": "其他所有发消息的号码"
+        },
+        "access": {
+            "seesOf": "可查看 {total} 个聊天中的 {count} 个",
+            "hideAll": "全部隐藏",
+            "showAll": "全部显示",
+            "hide": "隐藏 {name}",
+            "show": "显示 {name}",
+            "keyword": "关键词",
+            "removeKeyword": "移除 {word}",
+            "anyWord": "任意词",
+            "anyType": "任意类型",
+            "type": {
+                "text": "文本",
+                "voice": "语音",
+                "document": "文档",
+                "image": "图片"
+            },
+            "canReply": "可以回复",
+            "wakesOn": "唤醒条件",
+            "wakesOnHint": "仅匹配的消息",
+            "chats": "可读取的聊天",
+            "chatsHint": "隐藏的聊天保持私密",
+            "replies": "回复",
+            "repliesHint": "关闭后仅读取",
+            "group": "群组",
+            "noChats": "暂无聊天"
         }
     },
     "subscriptionOffer": {
-        "title": "让您的同事使用您的 Claude 或 ChatGPT 套餐运行",
-        "titleWithoutClaude": "让您的同事使用您的 ChatGPT 套餐或 API 密钥运行",
-        "back": "返回",
         "connect": "连接",
         "or": "或",
         "useApiKey": "使用 API 密钥",
         "plans": {
             "claude": "Claude Pro 或 Max",
             "codex": "ChatGPT Plus 或 Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "我还是继续使用 {brand} 积分",
-            "selfHosted": "我还是继续使用 OpenRouter"
-        },
-        "offer": {
-            "title": "搭配您的 Claude 或 ChatGPT 订阅，{brand} 效果更好",
-            "description": "连接后，您的同事将使用您已付费的套餐运行。",
-            "titleWithoutClaude": "您的同事使用您自己的 AI 运行",
-            "descriptionWithoutClaude": "连接您的 ChatGPT 套餐或 API 密钥，您的同事就会用它运行。"
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "会计"
             }
         },
-        "plan": {
-            "title": "连接您的 {name} 套餐",
-            "linked": "您的同事使用 {name} 运行",
-            "switching": "您的同事切换到 {name}"
-        },
-        "key": {
-            "title": "使用 API 密钥",
-            "detail": "您的同事使用您的密钥运行，由其服务商按 token 计费。",
-            "opencodeTitle": "连接 OpenCode",
-            "opencodeDetail": "粘贴您的 OpenCode 密钥：Go 模型使用您的套餐运行，Console 模型使用您的积分。",
-            "field": "API 密钥",
-            "placeholder": "粘贴您的密钥",
-            "add": "添加密钥",
-            "connecting": "正在连接…",
-            "failed": "密钥添加失败",
-            "somethingWentWrong": "出了点问题，请重试。"
-        },
-        "connected": {
-            "title": "{name} 已连接",
-            "planDetail": "您的同事现在使用您的 {name} 套餐运行。",
-            "opencodeDetail": "您的同事现在使用您的 OpenCode Go 套餐运行。",
-            "keyDetail": "您的同事现在使用此密钥运行。",
-            "done": "完成"
+        "nudge": {
+            "title": "让您的同事用上您自己的 AI",
+            "description": "连接您已在付费的 AI 套餐：您的同事将使用更强的模型，不再消耗您的 {brand} 积分。",
+            "later": "稍后"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "更改了谁可以使用 {target}",
             "soulChanged": "编辑了 {target} 的灵魂"
         }
+    },
+    "phonePrompt": {
+        "title": "试用期间在 WhatsApp 获得帮助",
+        "description": "我们会通过 WhatsApp 发送一些小技巧，帮您充分利用试用，并附上移动应用的链接。",
+        "later": "稍后",
+        "descriptionUnblock": "当您的同事缺少启动所需的东西时，比如您的 AI 或要连接的工具，会通过 WhatsApp 联系您。"
     }
 }

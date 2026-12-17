@@ -9,8 +9,7 @@ import { cn } from '@/lib/utils'
 import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { useBillingStore } from '@/stores/billing.store'
 import { useSession } from '@/supabase/session/SessionProvider'
-
-const DAY_MS = 86_400_000
+import { DAY_MS } from '@rerun/contracts'
 
 function trialDaysLeftLabel(t: ReturnType<typeof useTranslations<'billing'>>, trialEndsAt: string, now: number): string | null {
     const remaining = new Date(trialEndsAt).getTime() - now
@@ -36,7 +35,7 @@ export function UpgradePill() {
         return () => clearInterval(id)
     }, [trialEndsAt])
 
-    if (!workspace || workspace.is_sandbox || isManagedWorkspace(workspace) || status === 'active') return null
+    if (!workspace || isManagedWorkspace(workspace) || status === 'active') return null
 
     const pastDue = status === 'past_due'
     const daysLeft = trialEndsAt ? trialDaysLeftLabel(t, trialEndsAt, now) : null

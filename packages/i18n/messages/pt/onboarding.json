@@ -15,6 +15,11 @@
             "anyone": "Qualquer negócio",
             "title": "Seu time muda com ela.",
             "line": "Uma agência começa com alguém que busca clientes, uma loja com alguém que analisa as vendas, um escritório de advocacia com alguém que revisa contratos. Você pode mudar cada um deles depois."
+        },
+        "forClients": {
+            "label": "Você faz isso para clientes?",
+            "yes": "Sim",
+            "no": "Não"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "Como você quer ver sua equipe?",
         "description": "Escolha uma, você pode trocar quando quiser.",
+        "popular": "Mais popular",
         "options": {
             "simple": {
                 "line": "Seus coworkers em uma lista, com o chat ao lado."
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "Seu plano de IA",
             "title": "Conecte sua assinatura de IA.",
-            "line": "Seus coworkers funcionam com o plano Claude, ChatGPT, SuperGrok ou OpenCode que você já paga. Prefere cobrança por token? Use uma chave da Anthropic, OpenAI, Google ou OpenRouter, ou um modelo hospedado por você."
+            "line": "Seus coworkers funcionam com o plano Claude, ChatGPT, SuperGrok, Google AI ou OpenCode que você já paga. Prefere cobrança por token? Use uma chave da Anthropic, OpenAI, Google ou OpenRouter, ou um modelo hospedado por você."
         },
         "create": {
             "tab": "Coworkers",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>{count}+ usuários</b> confiam na {brand} para o seu negócio"
+    },
+    "tools": {
+        "title": "Quais ferramentas você usa?",
+        "optional": "Opcional, desmarque o que você não usa"
     }
 }

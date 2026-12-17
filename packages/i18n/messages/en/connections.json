@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "Sign in with your xAI account"
+            },
+            "antigravity": {
+                "title": "Google AI Pro or Ultra",
+                "hint": "Sign in with your Google account"
             }
         },
         "summary": "{kind} · {count, plural, one {# model} other {# models}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "Session",
             "fiveHour": "5-hour",
+            "groupFiveHour": "{label} 5-hour",
             "weekly": "Weekly",
             "monthly": "Monthly",
             "modelWeekly": "{label} weekly",
@@ -76,7 +81,8 @@
             "opencodeRetired": "No longer offered by OpenCode",
             "codexOutdated": "Codex CLI outdated on this box",
             "notInChatgptPlan": "Not in your ChatGPT plan",
-            "notInGrokPlan": "Not in your Grok plan"
+            "notInGrokPlan": "Not in your Grok plan",
+            "notInGooglePlan": "Not in your Google AI plan"
         },
         "pricePerMillion": "{input} in · {output} out /M",
         "guide": {
@@ -190,7 +196,11 @@
         "sources.creditBackManaged": "Completes the sentence \"Credits used up, back ...\" of the mobile app.",
         "sources.pitch.grok.title": "SuperGrok is the name of xAI's paid Grok plan: keep it as it is.",
         "panel.pitch.plans": "{tools} is a list of the coding tools whose plans connect, joined with \"or\" in the reader's language: \"Claude Code, Codex or Grok Build\".",
-        "grok.plans": "Grok Build is xAI's coding agent, SuperGrok a paid Grok plan: product names, keep them as they are."
+        "grok.plans": "Grok Build is xAI's coding agent, SuperGrok a paid Grok plan: product names, keep them as they are.",
+        "sources.pitch.antigravity.title": "Google AI Pro and Google AI Ultra are the names of Google's paid AI plans: keep them as they are.",
+        "sources.windows.groupFiveHour": "{label} names a group of models that share a limit, e.g. 'Claude and GPT'. The window lasts 5 hours.",
+        "antigravity.freeTier": "Antigravity is Google's coding agent; its free quota is what an account without a paid plan gets. Google AI Pro and Ultra are Google's paid plans. A Google Workspace (work) account always gets the free quota.",
+        "antigravity.open": "Google's own wording on its sign-in buttons."
     },
     "noPlan": {
         "trialText": "Start your free trial to connect your own Claude plan, ChatGPT plan or API key.",
@@ -203,20 +213,24 @@
         "helper": "Send requests to your own OpenRouter-compatible router",
         "inputLabel": "OpenRouter base URL"
     },
+    "openaiBaseUrl": {
+        "label": "Regional endpoint",
+        "helper": "For a project with data residency, such as Europe's eu.api.openai.com",
+        "inputLabel": "OpenAI base URL"
+    },
     "planLimits": {
         "title": "Plan usage",
         "empty": "Usage shows up here after the next run on this plan.",
         "updatedJustNow": "Updated just now",
         "updatedAgo": "Updated {age} ago",
         "used": "{percent} used",
-        "usedWithReset": "{percent} used, {reset}"
+        "usedWithReset": "{percent} used, {reset}",
+        "resetsToday": "resets at {time}",
+        "resetsOn": "resets {day} at {time}"
     },
     "meter": {
         "planLimit": "{name} limit used",
         "monthlyCredits": "Monthly credits used"
-    },
-    "providerPicker": {
-        "added": "Added"
     },
     "status": {
         "paused": "Paused",
@@ -253,7 +267,9 @@
         "codeExpired": "The code expired, start again",
         "deleteFailed": "Failed to delete the connection",
         "defaultFailed": "Failed to change the default model",
-        "backupsFailed": "Failed to save the backup models"
+        "backupsFailed": "Failed to save the backup models",
+        "routesFailed": "Failed to save the routes",
+        "smartRoutingForAllFailed": "Failed to put the coworkers on Smart routing"
     },
     "addProvider": {
         "addKey": "Add key"
@@ -294,11 +310,14 @@
         "lockDefault": "This is the default model. Pick another default first.",
         "lockLast": "Coworkers need at least one model from this source.",
         "lockCustom": "Custom model. Remove it below.",
-        "available": "Your coworkers can use",
-        "count": "{on} of {total}",
         "availableEmpty": "Drag a model here so coworkers can use it.",
         "hidden": "Turned off",
-        "hiddenEmpty": "Drag a model here to keep coworkers off it."
+        "hiddenEmpty": "Drag a model here to keep coworkers off it.",
+        "picker": {
+            "title": "In the model picker",
+            "hint": "Coworkers see them in this order."
+        },
+        "hiddenHint": "Coworkers can't pick these."
     },
     "opencode": {
         "goTitle": "Included in OpenCode Go",
@@ -334,16 +353,9 @@
         "adminOnly": "Only an admin can change the AI providers",
         "groups": {
             "default": "Default model",
+            "routes": "Routes",
             "backups": "Backups",
-            "included": "Included",
-            "plans": "Your subscriptions",
-            "keys": "Your API keys",
-            "noPlan": "Your subscriptions and API keys"
-        },
-        "pitch": {
-            "plans": "Already use {tools}? Your coworkers can run on your plan.",
-            "keysWithCustom": "Pay your provider directly, per token, or run your own model.",
-            "keys": "Pay your provider directly, per token."
+            "lastResort": "Last resort"
         },
         "default": {
             "via": "Via {source}. Coworkers with no model of their own run on it.",
@@ -359,8 +371,99 @@
             "noOtherModel": "No other model is ready. Add a plan or an API key first.",
             "change": "Change"
         },
+        "routes": {
+            "auto": "Smart routing",
+            "otherwise": "Anything else",
+            "followsDefault": "Default model ({model})",
+            "add": "Add route",
+            "full": "Up to {max} routes",
+            "notReady": "{source} is not ready: this route runs on the default model",
+            "remove": "Delete route",
+            "done": "Done",
+            "removeExample": "Remove “{example}”",
+            "pickTemplate": "What kind of task?",
+            "custom": {
+                "name": "Custom route",
+                "description": "Describe your own kind of task"
+            },
+            "templates": {
+                "quick": {
+                    "name": "Quick questions",
+                    "description": "asks a short factual question, a definition or a quick lookup",
+                    "example1": "What time is it in Tokyo?",
+                    "example2": "What does EBITDA mean?"
+                },
+                "rewrite": {
+                    "name": "Rewrite and translate",
+                    "description": "asks to rewrite, shorten, proofread, translate or format a text it contains",
+                    "example1": "Make this email shorter",
+                    "example2": "Translate this into Spanish"
+                },
+                "summaries": {
+                    "name": "Summaries",
+                    "description": "asks to summarize an email, a document, a web page or a thread",
+                    "example1": "Summarize this thread",
+                    "example2": "What does this PDF say?"
+                },
+                "digests": {
+                    "name": "Routine digests",
+                    "description": "asks for a recurring digest or a status update, as a routine does",
+                    "example1": "Daily summary of new leads",
+                    "example2": "Weekly status of the open tickets"
+                },
+                "inbox": {
+                    "name": "Inbox sorting",
+                    "description": "asks to sort, label or archive incoming emails or messages, without writing to anyone",
+                    "example1": "Sort my unread emails",
+                    "example2": "Archive the newsletters"
+                },
+                "code": {
+                    "name": "Code",
+                    "description": "asks to write, review or debug code or a script",
+                    "example1": "Fix the failing test in this repository",
+                    "example2": "Write a script that renames these files"
+                },
+                "planning": {
+                    "name": "Planning and strategy",
+                    "description": "asks for a plan, a strategy or a decision that weighs options",
+                    "example1": "Plan the launch of our new offer",
+                    "example2": "Should we raise our prices?"
+                },
+                "analysis": {
+                    "name": "Deep analysis",
+                    "description": "asks to analyze data, numbers or documents over several steps and draw conclusions",
+                    "example1": "Why did sales drop last month?",
+                    "example2": "Compare these three contracts"
+                },
+                "clients": {
+                    "name": "Client messages",
+                    "description": "asks to write something a client or a prospect will read",
+                    "example1": "Answer this client’s complaint",
+                    "example2": "Write a proposal for this prospect"
+                }
+            },
+            "whenPlaceholder": "asks a short question, a lookup or a summary",
+            "thenRun": "Run on",
+            "exampleAdd": "Example",
+            "examplesFull": "Up to {max} examples",
+            "name": "Route name",
+            "when": "When the first message…",
+            "toggle": "Auto routing",
+            "autoLead": "Sends each chat to the right model",
+            "forAll": "Use for all coworkers",
+            "forAllNoRoute": "Add a route first",
+            "forAllTitle": "Smart routing for every coworker?",
+            "forAllDescription": "Each keeps its model as fallback.",
+            "forAllConfirm": "Use for all",
+            "forAllDone": "{count, plural, one {# coworker} other {# coworkers}} now on Smart routing",
+            "forAllAlready": "Every coworker is already on Smart routing",
+            "forAllFailed": "{count, plural, one {# coworker} other {# coworkers}} stayed off Smart routing: {names}",
+            "groupLight": "Lighter · {model}",
+            "groupStrong": "Stronger · {model}"
+        },
         "backups": {
             "add": "Add backup",
+            "addHint": "Takes over when a plan runs out",
             "rank": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · via {source}",
             "rankNotReady": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · {source} is not ready, skipped",
             "moveUp": "Move {model} up",
@@ -374,7 +477,21 @@
             }
         },
         "addSubscription": "Add subscription",
-        "addApiKey": "Add API key"
+        "addApiKey": "Add API key",
+        "sections": {
+            "models": {
+                "label": "Routing",
+                "description": "Which model runs, and what takes over"
+            },
+            "plans": {
+                "label": "Subscriptions",
+                "description": "Run on a plan you already pay for"
+            },
+            "keys": {
+                "label": "API keys",
+                "description": "Pay your provider directly, per token"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "Allow sign-in by code in ChatGPT",
@@ -441,7 +558,6 @@
         "done": "Done",
         "helper": "Shown in every coworker's model picker."
     },
-    "letsGo": "Let's go",
     "custom": {
         "server": "Server",
         "other": "Other",
@@ -455,16 +571,34 @@
         "contextWindowHelper": "In tokens, for models the server does not size itself",
         "vision": "Models see images",
         "visionHelper": "Screenshots and the computer need it",
+        "responsesApi": "Use the Responses API",
+        "responsesApiHelper": "For every model. Those that need it switch on their own",
         "probe": {
             "unreachableCloud": "Could not reach {host}. It has to be a public address that answers.",
             "unreachableLocal": "Could not reach {host}. Check the server is running and reachable from the engine.",
             "unauthorized": "The server turned this key down. Check it was copied in full.",
-            "forbiddenNoKey": "The server refused the request without a key ({status}). Behind a tunnel, Ollama needs --http-host-header localhost:11434 on the tunnel, or paste the key the server expects.",
+            "forbiddenNoKey": "The server refused the request without a key ({status}). Behind a tunnel, Ollama needs --http-host-header localhost:11434 on the tunnel. Behind Cloudflare Access, add its service token as headers. Otherwise, paste the key the server expects.",
             "notListed": "This server does not list its models. Type the id of the one to run.",
             "refused": "The server refused {model}: {detail}",
             "refusedPlain": "The server refused {model}.",
             "refusedUnnamedDetail": "The server refused this model: {detail}",
-            "refusedUnnamed": "The server refused this model."
+            "refusedUnnamed": "The server refused this model.",
+            "unauthorizedHeaders": "The server refused the request ({status}). Check the key and the headers were copied in full.",
+            "cloudflareAccess": "Cloudflare Access turned the request away. Add its service token as headers: CF-Access-Client-Id and CF-Access-Client-Secret."
+        },
+        "headers": {
+            "add": "Add headers",
+            "addOne": "Add a header",
+            "title": "Headers",
+            "helper": "Sent with every request, such as a Cloudflare Access service token",
+            "name": "Header",
+            "value": "Value",
+            "saved": "Saved, type to replace",
+            "saveFailed": "The header could not be saved.",
+            "invalid": "Check the header {name}: it needs a value of plain characters, and a name of letters, digits and dashes, used once and other than Authorization, Host or Content-Type.",
+            "removeTitle": "Remove the {name} header?",
+            "removeDescription": "Requests to the server stop carrying it. A server that needs it will refuse them.",
+            "remove": "Remove"
         }
     },
     "grok": {
@@ -484,6 +618,37 @@
             "expired": "That code ran out.",
             "retry": "Let's try again.",
             "grabCode": "Grab a code first."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "I’ll wait right here.",
+            "waiting": "Paste what Google gave you.",
+            "checking": "Checking",
+            "expired": "That link ran out.",
+            "connected": "All set!"
+        },
+        "signInStep": "Sign in to Google",
+        "opening": "Google is opening in a new tab",
+        "open": "Sign in with Google",
+        "openAgain": "Open Google again",
+        "newLink": "Get a new link",
+        "pasteStep": "Paste the code",
+        "checkingCode": "Checking the code…",
+        "codeAccepted": "Code accepted",
+        "codePlaceholder": "Code from Google",
+        "paste": "Paste",
+        "pasteHint": "Paste it in the field with ⌘V or Ctrl+V.",
+        "freeTier": "On the free quota of Antigravity. Google AI Pro and Ultra come with a personal Google account."
+    },
+    "foundPlans": {
+        "onComputer": "Signed in on this computer",
+        "connect": "Connect",
+        "later": "Not now",
+        "pair": {
+            "title": "Use {plan} in {brand}?",
+            "titleMany": "Use your AI plans in {brand}?",
+            "linked": "Your AI plan linked to {brand}"
         }
     }
 }

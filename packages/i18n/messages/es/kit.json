@@ -8,7 +8,9 @@
             "decline": "Ahora no",
             "explain": "Explicar",
             "approve": "Aprobar",
-            "approved": "Aprobado"
+            "approved": "Aprobado",
+            "waitingFor": "Esperando a {name}",
+            "onlyApprover": "Solo {name} puede responder"
         },
         "alert": {
             "title": "Notificación",
@@ -94,6 +96,14 @@
             "empty": "Aún no hay filas.",
             "more": "+ {count} más",
             "rating": "{value} de 5"
+        },
+        "routineOffer": {
+            "title": "{name} terminó su primera tarea",
+            "text": "¿Quieres que la repita cada mañana, sin pedírselo? Conviértela en una rutina con un clic.",
+            "accept": "Sí, cada mañana",
+            "notNow": "Ahora no",
+            "created": "Rutina creada: cada mañana a las 8",
+            "view": "Ver"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "Head of growth",
             "accountExecutive": "Ejecutiva de cuentas",
             "operationsSpecialist": "Especialista en operaciones"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "Descarga la app de {brand}",
+            "title": "{brand}",
+            "line": "Mejor en la app",
+            "install": "Obtener"
         }
     }
 }

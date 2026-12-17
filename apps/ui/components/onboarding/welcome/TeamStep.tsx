@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { useErrorText } from '@/hooks/useErrorText'
-import { CheckIcon, CopyIcon, LinkIcon, MailIcon, UserIcon } from '@/lib/icons'
-import { Badge, PanelRow } from '@rerun/ui/primitives'
+import { CopyIcon, LinkIcon, MailIcon, UserIcon } from '@/lib/icons'
+import { useCopy } from '@/lib/use-copy'
+import { Badge, GlassStatus, PanelRow } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { StepFrame } from './StepFrame'
@@ -17,24 +18,15 @@ export type SentInvite = { email: string; url?: string }
 
 function InviteLinkRow({ url }: { url: string }) {
     const t = useTranslations('onboarding.team')
-    const [copied, setCopied] = useState(false)
+    const { copied, copy } = useCopy(2000)
     return (
         <PanelRow
             leading={<Icon size="sm" icon={LinkIcon} />}
             title={t('link')}
             description={<span className="block truncate">{url}</span>}
             actions={
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                        void navigator.clipboard.writeText(url).then(() => {
-                            setCopied(true)
-                            setTimeout(() => setCopied(false), 2000)
-                        })
-                    }
-                >
-                    {copied ? <CheckIcon /> : <CopyIcon />}
+                <Button variant="ghost" size="sm" onClick={() => copy(url)}>
+                    {copied ? <GlassStatus size="xs" animated /> : <CopyIcon />}
                     {copied ? t('copied') : t('copy')}
                 </Button>
             }

@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "Un último paso",
-        "subtitle": "Añade tu número de teléfono."
-    },
     "boxAccess": {
         "title": "Acceso a {box}",
         "description": "El acceso vale para cada coworker de esta Box",
@@ -289,12 +285,24 @@
         "nameTooLong": "Máximo {max} caracteres"
     },
     "newAgent": {
-        "title": "Nuevo coworker",
-        "description": "Describe el trabajo, o empieza desde una sugerencia o un template.",
         "headingNamed": "¿Qué debe hacer {name}?",
         "heading": "¿Qué debe hacer tu nuevo coworker?",
         "suggestionsForBox": "O empieza con uno elegido para {boxName}",
         "model": "Modelo: {model}"
+    },
+    "newCoworker": {
+        "title": "Nuevo coworker",
+        "description": "Dale un nombre, un aspecto y una Box. Luego te preguntará por el trabajo en su chat.",
+        "nameLabel": "Nombre",
+        "namePlaceholder": "Ada",
+        "next": "Siguiente",
+        "back": "Atrás",
+        "create": "Chatear con {name}",
+        "stage": {
+            "name": "¿Cómo me llamo?",
+            "look": "¿Qué aspecto tengo?",
+            "box": "¿Dónde trabajo?"
+        }
     },
     "renameAgent": {
         "title": "Renombrar coworker",
@@ -309,17 +317,6 @@
         "description": "Se eliminarán para siempre el coworker y sus datos en el engine. Esta acción no se puede deshacer.",
         "typeToConfirm": "Escribe <b>{name}</b> para confirmar.",
         "confirm": "Eliminar"
-    },
-    "importAgent": {
-        "title": "Importar un coworker",
-        "description": "Tu agente se muda solo aquí, con sus skills, tareas y memoria.",
-        "connectorUrl": "URL del conector",
-        "copyConnectorUrl": "Copiar la URL del conector",
-        "pasteIn": "Pegar en {source}",
-        "expires": "Caduca en 24 horas.",
-        "copyPrompt": "Copiar el prompt",
-        "otherSource": "Otro",
-        "grokConnectorStep": "Añade la URL en grok.com/connectors como conector personalizado y luego pega el prompt."
     },
     "agentShare": {
         "unavailable": "Este enlace ya no está disponible",
@@ -336,7 +333,6 @@
         "description": "Revisa lo que instala este template y coloca sus coworkers en tu tablero."
     },
     "createTemplate": {
-        "defaultDescription": "Prepara un template desde tu sandbox. El equipo de Rerun lo revisa antes de publicarlo.",
         "title": "Nuevo template",
         "doneLabel": "Abrir template",
         "titleField": "Título",
@@ -346,15 +342,8 @@
         "titleRequired": "El título es obligatorio",
         "continue": "Continuar"
     },
-    "expertProfile": {
-        "title": "Tu perfil público",
-        "submit": "Guardar y publicar",
-        "submitting": "Guardando…",
-        "saved": "Tu perfil público se ha actualizado."
-    },
     "apiKeys": {
         "title": "Claves API",
-        "description": "Conecta Claude Code o cualquier cliente MCP a este workspace.",
         "connectSection": "Conectar un cliente",
         "keysSection": "Claves",
         "docsLink": "Claves API",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "Webhooks",
-        "description": "Envía eventos de ejecuciones y aprobaciones a tus propias herramientas.",
         "adminOnly": "Solo un admin puede gestionar los webhooks",
         "endpointsSection": "Endpoints",
         "emptyTitle": "Aún no hay webhooks",
@@ -617,17 +605,6 @@
         "confirm": "Vaciar"
     },
     "notifications": {
-        "title": "Notificaciones",
-        "tabs": {
-            "coworkers": "Coworkers",
-            "alerts": "Alertas",
-            "account": "Cuenta"
-        },
-        "descriptions": {
-            "coworkers": "Lo que merece interrumpirte. Se guarda sobre la marcha.",
-            "alerts": "Entérate cuando fallen ejecuciones o se acumulen aprobaciones.",
-            "account": "Elige qué correos de la cuenta recibes."
-        },
         "pickCoworker": "Elige un coworker"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "Abrir el centro de control",
             "askRerun": "{named, select, yes {Pregunta a {name}, fuera de un chat} other {Pregunta a tu Chief of Staff, fuera de un chat}}",
+            "askRerunAnywhere": "{named, select, yes {Pregunta a {name}, desde cualquier lugar} other {Pregunta a tu Chief of Staff, desde cualquier lugar}}",
             "holdToTalk": "{named, select, yes {Mantén pulsado para hablar con {name}} other {Mantén pulsado para hablar con tu Chief of Staff}}",
             "searchInPage": "Buscar en la página",
             "newConversation": "Nueva conversación",
             "closeTab": "Cerrar la pestaña activa",
             "sendMessage": "Enviar mensaje",
             "newLine": "Nueva línea",
+            "sendNow": "Enviar ahora, detiene la ejecución en curso",
             "selectMessage": "Seleccionar un mensaje",
             "editMessage": "Editar el mensaje seleccionado",
             "regenerateReply": "Regenerar la respuesta seleccionada",
@@ -736,33 +715,6 @@
         "signedInAs": "Sesión iniciada como <b>{email}</b>",
         "signOut": "Cerrar sesión"
     },
-    "sandboxReactivation": {
-        "title": "Solicitar reactivación",
-        "description": "Tu sandbox vuelve en cuanto aprobemos tu solicitud.",
-        "asideTitle": "¿Por qué se archivó mi sandbox?",
-        "points": {
-            "archived": {
-                "label": "Archivada tras 30 días sin uso",
-                "description": "Una sandbox mantiene una máquina encendida, así que una que nadie abre la libera."
-            },
-            "kept": {
-                "label": "No se ha perdido nada",
-                "description": "Tus coworkers, su memoria y sus archivos se guardan con el archivo."
-            },
-            "reviewed": {
-                "label": "Revisamos cada solicitud",
-                "description": "Cuéntanos qué estás construyendo y reactivamos tu sandbox."
-            },
-            "restored": {
-                "label": "Tal como la dejaste",
-                "description": "Una vez aprobada, la restauración tarda un par de minutos."
-            }
-        },
-        "noteLabel": "¿Qué piensas construir?",
-        "noteHint": "Con una o dos frases basta.",
-        "submit": "Enviar solicitud",
-        "failed": "No se pudo enviar tu solicitud. Inténtalo de nuevo."
-    },
     "paidApp": {
         "slotAdded": "Espacio añadido a tu plan.",
         "slotAddedTrial": "Espacio añadido, {price} durante tu prueba.",
@@ -813,30 +765,50 @@
             "unlistedTitle": "Un número que no está en la lista",
             "unlistedHint": "Clientes, proveedores, contactos nuevos",
             "everyone": "Todos los coworkers del número",
-            "nobody": "Nadie, ignorarlo"
+            "nobody": "Nadie, ignorarlo",
+            "coworkers": "Coworkers",
+            "reach": "Ve {seen} de {total} chats",
+            "readOnly": "Solo lectura",
+            "coworkersHint": "Qué lee cada uno y si responde",
+            "sendersHint": "Sus mensajes despiertan al coworker elegido",
+            "anyoneElseHint": "Cualquier otro número que escriba"
+        },
+        "access": {
+            "seesOf": "Ve {count} de {total} chats",
+            "hideAll": "Ocultar todo",
+            "showAll": "Mostrar todo",
+            "hide": "Ocultar {name}",
+            "show": "Mostrar {name}",
+            "keyword": "Palabra clave",
+            "removeKeyword": "Quitar {word}",
+            "anyWord": "Cualquier palabra",
+            "anyType": "Cualquier tipo",
+            "type": {
+                "text": "Texto",
+                "voice": "Voz",
+                "document": "Documento",
+                "image": "Imagen"
+            },
+            "canReply": "Puede responder",
+            "wakesOn": "Se despierta con",
+            "wakesOnHint": "Solo los mensajes que coinciden",
+            "chats": "Chats que lee",
+            "chatsHint": "Un chat oculto sigue siendo privado",
+            "replies": "Responde",
+            "repliesHint": "Desactivado, solo lee",
+            "group": "Grupo",
+            "noChats": "Aún no hay chats"
         }
     },
     "subscriptionOffer": {
-        "title": "Haz que tus coworkers funcionen con tu plan de Claude o ChatGPT",
-        "titleWithoutClaude": "Haz que tus coworkers funcionen con tu plan de ChatGPT o una clave de API",
-        "back": "Atrás",
         "connect": "Conectar",
         "or": "o",
         "useApiKey": "Usar una clave API",
         "plans": {
             "claude": "Claude Pro o Max",
             "codex": "ChatGPT Plus o Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "Prefiero seguir con los créditos de {brand}",
-            "selfHosted": "Prefiero seguir con OpenRouter"
-        },
-        "offer": {
-            "title": "{brand} funciona mejor con tu suscripción de Claude o ChatGPT",
-            "description": "Conéctala y tus coworkers funcionan con el plan que ya pagas.",
-            "titleWithoutClaude": "Tus coworkers funcionan con tu propia IA",
-            "descriptionWithoutClaude": "Conecta tu plan de ChatGPT o una clave de API, y tus coworkers funcionan con ella."
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "Contabilidad"
             }
         },
-        "plan": {
-            "title": "Conecta tu plan de {name}",
-            "linked": "Tus coworkers funcionan con {name}",
-            "switching": "Tus coworkers pasan a {name}"
-        },
-        "key": {
-            "title": "Usar una clave API",
-            "detail": "Tus coworkers funcionan con tu clave, facturada por token por su proveedor.",
-            "opencodeTitle": "Conectar OpenCode",
-            "opencodeDetail": "Pega tu clave de OpenCode: los modelos Go funcionan con tu plan, los de Console con tus créditos.",
-            "field": "Clave API",
-            "placeholder": "Pega tu clave",
-            "add": "Añadir clave",
-            "connecting": "Conectando…",
-            "failed": "No se pudo añadir la clave",
-            "somethingWentWrong": "Algo salió mal. Inténtalo de nuevo."
-        },
-        "connected": {
-            "title": "{name} está conectado",
-            "planDetail": "Tus coworkers ahora funcionan con tu plan de {name}.",
-            "opencodeDetail": "Tus coworkers ahora funcionan con tu plan OpenCode Go.",
-            "keyDetail": "Tus coworkers ahora funcionan con esta clave.",
-            "done": "Listo"
+        "nudge": {
+            "title": "Dale a tus coworkers tu propia IA",
+            "description": "Conecta el plan de IA que ya pagas: tus coworkers usan modelos más potentes y dejan de gastar tus créditos de {brand}.",
+            "later": "Más tarde"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "Cambió quién puede usar {target}",
             "soulChanged": "Editó el soul de {target}"
         }
+    },
+    "phonePrompt": {
+        "title": "Recibe ayuda en WhatsApp durante tu prueba",
+        "description": "Te enviamos algunos consejos por WhatsApp para sacar el máximo partido a tu prueba, y el enlace a la app móvil.",
+        "later": "Más tarde",
+        "descriptionUnblock": "Tu coworker te escribe por WhatsApp cuando le falta algo para empezar, como tu IA o una herramienta que conectar."
     }
 }

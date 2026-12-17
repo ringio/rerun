@@ -1,10 +1,11 @@
 import { BILLING_ENABLED, isLifetimePlan, rerunCreditTotalMicros, type RerunCreditColumns } from '@rerun/cloud/billing'
 import { catalogFor, modelLabel, modelPower, type CatalogModel } from '@/lib/engine/models'
 import type { BoxConnection, BoxConnectionsList, BoxDefault } from '@/lib/engine/types'
+import type { SubscriptionProvider } from '@/lib/engine/subscription-providers'
 import { shortUntil } from '@/lib/time'
 import { isManagedWorkspace } from '@/lib/workspace/managed'
 import { formatNumber, shortDate } from '@rerun/i18n/format'
-import { PROVIDER_LABELS, RERUN_BRAND, RERUN_CONNECTION_ID, RERUN_MODEL, RERUN_MODELS, RERUN_TIERS, OPENCODE_SNAPSHOT, canonicalModelId, cliServesModel, isFreeOpencodeModel, isWhiteLabel, opencodePlanOf, opencodeServesModel, toProviderModel, type Brand, type OpencodePlan, type ProviderModel, type PlanLimitWindow, type PlanWindowView, type Provider, type RerunTier } from '@rerun/contracts'
+import { PROVIDER_LABELS, RERUN_BRAND, RERUN_CONNECTION_ID, RERUN_MODEL, RERUN_MODELS, RERUN_TIERS, OPENCODE_SNAPSHOT, canonicalModelId, cliServesModel, isFreeOpencodeModel, isWhiteLabel, opencodePlanOf, opencodeServesModel, toProviderModel, type Brand, type OpencodePlan, type ProviderModel, type PlanLimitWindow, type PlanRings, type PlanWindowView, type Provider, type RerunTier, planRings } from '@rerun/contracts'
 
 // The AI providers dialog sorts every connection by who pays for it: the credit included with
 // Rerun, the user's own subscription, or the user's own API key.
@@ -14,7 +15,7 @@ export type AddableProvider = Exclude<Provider, 'rerun'>
 
 // The API key providers with a key to fetch from a console. A custom endpoint is listed beside them
 // but asks for its address first, and its key is optional.
-export type KeyProvider = Exclude<AddableProvider, 'claude' | 'codex' | 'grok' | 'opencode' | 'custom'>
+export type KeyProvider = Exclude<AddableProvider, 'claude' | 'codex' | 'grok' | 'antigravity' | 'opencode' | 'custom'>
 
 // The providers connected by pasting a key, whose page walks the user through getting one. OpenCode
 // is one of them while it sells a plan: it sits with the subscriptions, not with the API keys.
@@ -27,24 +28,25 @@ export function sourceKind(provider: string): SourceKind {
 
 // How a provider is connected, and therefore how it is connected again once its credential is
 // turned away. A comparison on the provider name alone sent OpenCode to Claude's sign-in.
-export type ConnectMethod = 'oauth-claude' | 'device-codex' | 'device-grok' | 'key'
+export type ConnectMethod = 'oauth-claude' | 'device-codex' | 'device-grok' | 'paste-antigravity' | 'key'
 
 export function connectMethod(provider: string): ConnectMethod {
     if (provider === 'claude') return 'oauth-claude'
     if (provider === 'codex') return 'device-codex'
     if (provider === 'grok') return 'device-grok'
+    if (provider === 'antigravity') return 'paste-antigravity'
     return 'key'
 }
 
-const PLAN_OF_METHOD: Record<Exclude<ConnectMethod, 'key'>, 'claude' | 'codex' | 'grok'> = { 'oauth-claude': 'claude', 'device-codex': 'codex', 'device-grok': 'grok' }
+const PLAN_OF_METHOD: Record<Exclude<ConnectMethod, 'key'>, SubscriptionProvider> = { 'oauth-claude': 'claude', 'device-codex': 'codex', 'device-grok': 'grok', 'paste-antigravity': 'antigravity' }
 
 // The subscription whose sign-in a connect method runs.
-export function signInProviderOf(method: Exclude<ConnectMethod, 'key'>): 'claude' | 'codex' | 'grok' {
+export function signInProviderOf(method: Exclude<ConnectMethod, 'key'>): SubscriptionProvider {
     return PLAN_OF_METHOD[method]
 }
 
-type PlanWindowCopy = 'session' | 'fiveHour' | 'weekly' | 'monthly' | 'modelWeekly' | 'modelWeeklyUnnamed' | 'monthlyCredit' | 'credit'
-type CliUnavailableCopy = 'opencodeRetired' | 'codexOutdated' | 'notInChatgptPlan' | 'notInGrokPlan'
+type PlanWindowCopy = 'session' | 'fiveHour' | 'groupFiveHour' | 'weekly' | 'monthly' | 'modelWeekly' | 'modelWeeklyUnnamed' | 'monthlyCredit' | 'credit'
+type CliUnavailableCopy = 'opencodeRetired' | 'codexOutdated' | 'notInChatgptPlan' | 'notInGrokPlan' | 'notInGooglePlan'
 
 export type SourceCopy = (
     key:
@@ -82,14 +84,14 @@ export function providerGuide(provider: GuidedProvider, t: SourceCopy): { title:
     return { title: t(`sources.guide.${provider}.title`), steps: steps.join('\n') }
 }
 
-export const PLAN_PROVIDERS: AddableProvider[] = ['claude', 'codex', 'grok']
+export const PLAN_PROVIDERS: AddableProvider[] = ['claude', 'codex', 'grok', 'antigravity']
 
-// OpenCode and Grok join the subscriptions only where they can run: on a machine whose engine says it
-// knows the provider. A workspace on the restricted lifetime plan is not offered the Claude plan:
-// AppSumo will not list a deal that signs buyers in with their Claude subscription.
-export function planProviders(opencodeOffered: boolean, { claude = true, grok = false }: { claude?: boolean; grok?: boolean } = {}): AddableProvider[] {
+// OpenCode, Grok and a Google AI plan join the subscriptions only where they can run: on a machine whose
+// engine says it knows the provider. A workspace on the restricted lifetime plan is not offered the Claude
+// plan: AppSumo will not list a deal that signs buyers in with their Claude subscription.
+export function planProviders(opencodeOffered: boolean, { claude = true, grok = false, antigravity = false }: { claude?: boolean; grok?: boolean; antigravity?: boolean } = {}): AddableProvider[] {
     const providers = opencodeOffered ? [...PLAN_PROVIDERS, 'opencode' as const] : PLAN_PROVIDERS
-    return providers.filter(provider => (claude || provider !== 'claude') && (grok || provider !== 'grok'))
+    return providers.filter(provider => (claude || provider !== 'claude') && (grok || provider !== 'grok') && (antigravity || provider !== 'antigravity'))
 }
 export const KEY_PROVIDERS: KeyProvider[] = ['anthropic', 'openai', 'google', 'openrouter']
 
@@ -98,9 +100,7 @@ export function keyProviders(customOffered: boolean): AddableProvider[] {
     return customOffered ? [...KEY_PROVIDERS, 'custom'] : KEY_PROVIDERS
 }
 
-export const PLAN_LABELS: Partial<Record<AddableProvider, string>> = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok Build', opencode: 'OpenCode' }
-
-const PLAN_NAMES: Partial<Record<Provider, string>> = { claude: 'Claude', codex: 'ChatGPT', grok: 'Grok', opencode: 'OpenCode' }
+const PLAN_NAMES: Partial<Record<Provider, string>> = { claude: 'Claude', codex: 'ChatGPT', grok: 'Grok', antigravity: 'Google AI', opencode: 'OpenCode' }
 
 // What a person calls the plan behind a connection: "Claude", "ChatGPT", or the connection's own name.
 // Rerun's own connection is named by the machine, which knows no other brand.
@@ -122,7 +122,7 @@ export function brandConnections(list: BoxConnectionsList, brand: Brand): BoxCon
     return { ...list, connections: list.connections.map(connection => brandConnection(connection, brand)) }
 }
 
-export const RERUN_FALLBACK: BoxDefault = { connectionId: RERUN_CONNECTION_ID, model: RERUN_MODEL }
+const RERUN_FALLBACK: BoxDefault = { connectionId: RERUN_CONNECTION_ID, model: RERUN_MODEL }
 
 // What agents with no model of their own run on: a fresh workspace has no default, and runs on Rerun.
 export function effectiveDefault(boxDefault: BoxDefault | null): BoxDefault {
@@ -193,7 +193,17 @@ function catalogOf(source: BoxConnection, brandName?: string): CatalogModel[] {
     return catalogFor(source.provider, brandName).models
 }
 
+// The models an organization lets its workspace pick on the Rerun connection, among those its box runs
+// (an engine that predates the catalogue runs the tiers alone), named as the organization named them.
+export function organizationModels(source: Pick<BoxConnection, 'id' | 'models' | 'extraModels' | 'organizationCatalog'>, brandName?: string): (CatalogModel & { description: string | null })[] | null {
+    if (source.id !== RERUN_CONNECTION_ID || !source.organizationCatalog) return null
+    const runs = new Set([...source.models, ...source.extraModels])
+    return source.organizationCatalog.filter(entry => runs.has(entry.id)).map(entry => ({ id: entry.id, label: entry.label ?? modelLabel(entry.id, brandName), power: modelPower(entry.id), description: entry.description }))
+}
+
 export function offeredModels(source: BoxConnection, brandName?: string): CatalogModel[] {
+    const organization = organizationModels(source, brandName)
+    if (organization) return organization
     const catalog = catalogOf(source, brandName)
     const catalogIds = new Set(catalog.map(m => m.id))
     // A model the connection still offers that the catalog no longer lists (retired between two
@@ -208,8 +218,17 @@ export function isModelEnabled(source: BoxConnection, modelId: string) {
     return source.models.includes(modelId) || source.extraModels.includes(modelId)
 }
 
+// In the order the admin dragged them to on the connection's page, which is its own `models` list. Rerun keeps
+// its tiers' order, OpenCode its Go models first as the chat's picker does, and a model the list does not
+// hold (a custom endpoint's extra) comes last.
 export function enabledModels(source: BoxConnection, brandName?: string): CatalogModel[] {
-    return offeredModels(source, brandName).filter(m => isModelEnabled(source, m.id))
+    const enabled = offeredModels(source, brandName).filter(m => isModelEnabled(source, m.id))
+    if (source.id === RERUN_CONNECTION_ID) return enabled
+    const rank = (id: string) => {
+        const at = source.models.indexOf(id)
+        return at === -1 ? source.models.length : at
+    }
+    return inPlanOrder(source.provider, enabled.sort((a, b) => rank(a.id) - rank(b.id)))
 }
 
 // Balanced is labelled with the brand's name already; only a tier pinned before the others were hidden needs the prefix.
@@ -226,6 +245,7 @@ export function cliUnavailableReason(connection: Pick<BoxConnection, 'provider' 
     if (!opencodeServesModel(connection.provider, connection.providerModels, model)) return t('sources.unavailable.opencodeRetired')
     if (cliServesModel(connection.provider, connection.cliModels, model)) return undefined
     if (connection.provider === 'grok') return t('sources.unavailable.notInGrokPlan')
+    if (connection.provider === 'antigravity') return t('sources.unavailable.notInGooglePlan')
     return connection.cliModels?.outdated ? t('sources.unavailable.codexOutdated') : t('sources.unavailable.notInChatgptPlan')
 }
 
@@ -235,7 +255,7 @@ const RERUN_TIER_DESCRIPTION: Partial<Record<RerunTier, 'fast' | 'smart'>> = { f
 // What an OpenCode model costs on top of the plan, beside its name in every picker: a Go model is
 // paid by the subscription, a Console one by the account's credits, and a free one by nobody, which
 // the connection dialog already badges. Plan-scoped ids only.
-export function opencodePlanDescription(connection: Pick<BoxConnection, 'provider' | 'providerModels'>, model: string, t: SourceCopy): string | undefined {
+function opencodePlanDescription(connection: Pick<BoxConnection, 'provider' | 'providerModels'>, model: string, t: SourceCopy): string | undefined {
     if (connection.provider !== 'opencode') return undefined
     const plan = opencodePlanOf(model)
     if (!plan) return undefined
@@ -284,7 +304,7 @@ export function pricePerMillion(price: ProviderModel['price'], t: SourceCopy, lo
 
 // The hint beside a Rerun tier's name. Nothing for any other model: only the tiers get one, a
 // provider's own list is too long for it.
-export function rerunTierDescription(connectionId: string, model: string, t: SourceCopy): string | undefined {
+function rerunTierDescription(connectionId: string, model: string, t: SourceCopy): string | undefined {
     if (connectionId !== RERUN_CONNECTION_ID) return undefined
     const id = canonicalModelId(model)
     const tier = RERUN_TIERS.find(candidate => RERUN_MODELS[candidate] === id)
@@ -325,40 +345,23 @@ export function livePlanWindows(source: Pick<BoxConnection, 'planLimits'>, now =
     return (source.planLimits?.windows ?? []).map(window => (window.resetsAt && Date.parse(window.resetsAt) <= now ? { ...window, usedPercent: 0, resetsAt: null } : window))
 }
 
-// The window that runs out first is the one a single gauge has to show.
-export function tightestPlanWindow(windows: PlanLimitWindow[]): PlanLimitWindow | null {
-    return windows.reduce<PlanLimitWindow | null>((tightest, window) => (!tightest || window.usedPercent > tightest.usedPercent ? window : tightest), null)
-}
-
-// What the model pill draws around its logo: the session inside, and outside the longer window that
-// runs out first. A plan with a single window, or the Rerun credit, fills one ring on its own.
-// `windows` are the plan windows the rings stand for, empty for the Rerun credit.
-export type PillUsage = { inner: number; outer: number | null; windows: PlanLimitWindow[] }
+// The model pill's rings: the plan's, or for the Rerun credit a single ring with no window behind it.
+export type PillUsage = PlanRings<PlanLimitWindow>
 
 export function pillUsage(group: { connectionId: string; planWindows: PlanLimitWindow[] }, credit: RerunCredit): PillUsage | null {
     if (group.connectionId === RERUN_CONNECTION_ID) {
         if (credit.paused || credit.budgetMicros <= 0) return null
         return { inner: credit.percent, outer: null, windows: [] }
     }
-    const session = group.planWindows.find(window => window.kind === 'session')
-    const longest = tightestPlanWindow(group.planWindows.filter(window => window.kind !== 'session'))
-    const inner = session ?? longest
-    if (!inner) return null
-    const outer = session ? longest : null
-    return { inner: inner.usedPercent, outer: outer?.usedPercent ?? null, windows: outer ? [inner, outer] : [inner] }
+    return planRings(group.planWindows)
 }
 
-export type PlanLimitTone = 'brand' | 'warning' | 'destructive'
-
-export function planLimitTone(usedPercent: number): PlanLimitTone {
-    if (usedPercent >= 90) return 'destructive'
-    if (usedPercent >= 75) return 'warning'
-    return 'brand'
-}
-
-// OpenCode Go's rolling window is five hours long, and its plan says so.
+// OpenCode Go's and a Google AI plan's rolling windows are five hours long, and their plans say so. A
+// Google AI plan meters Claude and GPT apart: those windows carry the name of their group.
 export function planWindowName(window: PlanLimitWindow, t: SourceCopy, provider?: string): string {
-    if (window.kind === 'session') return provider === 'opencode' ? t('sources.windows.fiveHour') : t('sources.windows.session')
+    if (window.kind === 'session' && window.label) return t('sources.windows.groupFiveHour', { label: window.label })
+    if (window.kind === 'session') return provider === 'opencode' || provider === 'antigravity' ? t('sources.windows.fiveHour') : t('sources.windows.session')
+    if (window.kind === 'weekly' && window.label) return t('sources.windows.modelWeekly', { label: window.label })
     if (window.kind === 'weekly') return t('sources.windows.weekly')
     if (window.kind === 'monthly') return t('sources.windows.monthly')
     return window.label ? t('sources.windows.modelWeekly', { label: window.label }) : t('sources.windows.modelWeeklyUnnamed')
@@ -368,12 +371,12 @@ export function planWindowPercent(window: PlanLimitWindow): string {
     return `${Math.round(window.usedPercent)}%`
 }
 
-export function planWindowReset(window: PlanLimitWindow, t: SourceCopy, locale: string): string | null {
+function planWindowReset(window: PlanLimitWindow, t: SourceCopy, locale: string): string | null {
     return window.resetsAt ? t('sources.windowResets', { when: shortUntil(window.resetsAt, locale) }) : null
 }
 
 export function planWindowView(window: PlanLimitWindow, t: SourceCopy, provider: string, locale: string): PlanWindowView {
-    return { name: planWindowName(window, t, provider), usedPercent: window.usedPercent, reset: planWindowReset(window, t, locale) }
+    return { name: planWindowName(window, t, provider), usedPercent: window.usedPercent, reset: planWindowReset(window, t, locale), kind: window.kind }
 }
 
 // The Rerun credit as one more gauge, shown where the web picker's RerunCreditHint shows it. The credit an

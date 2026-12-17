@@ -1,22 +1,19 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useTranslations } from 'next-intl'
 import { track } from '@rerun/analytics/client'
 import { Button } from '@/components/ui/button'
 import { TemplateInstallSteps } from '@/components/templates/TemplateInstallSteps'
 import type { LibraryTemplate } from '@/lib/templates/library'
 import { useTemplateCta } from '@/lib/templates/useTemplateCta'
 
-// Extracted from TemplateDetailPanel rather than grown inside it: the buy / use decision is a
-// hook's worth of rules and the panel was already long enough.
+// Extracted from TemplateDetailPanel rather than grown inside it: the install decision is a hook's
+// worth of rules and the panel was already long enough.
 export function TemplateDetailFooter({ template, onImported }: { template: LibraryTemplate; onImported: () => void }) {
-    const t = useTranslations('templates.detail')
     const cta = useTemplateCta(template, onImported)
-    const recurring = template.pricing.model === 'recurring'
 
-    // Une template qui demande un plan avant de s'installer : cette fiche EST le paywall, il n'y a
-    // plus de BillingDialog derrière pour compter la vue.
+    // A template that asks for a plan before installing: this sheet IS the paywall, there is no
+    // BillingDialog behind it to count the view.
     const paywallSeen = useRef<string | null>(null)
     const gate = cta.gate
     useEffect(() => {
@@ -39,7 +36,6 @@ export function TemplateDetailFooter({ template, onImported }: { template: Libra
                     {cta.secondary.label}
                 </Button>
             )}
-            {recurring && template.access !== 'active' && <p className="mt-1 text-center text-[11px] text-muted-foreground">{t('cancelAnytime')}</p>}
         </div>
     )
 }

@@ -15,6 +15,11 @@
             "anyone": "Orice afacere",
             "title": "Echipa se schimbă odată cu el.",
             "line": "O agenție începe cu cineva care caută clienți, un magazin cu cineva care îi analizează vânzările, o firmă de avocatură cu cineva care verifică contractele. Le puteți schimba pe toate mai târziu."
+        },
+        "forClients": {
+            "label": "Faceți asta pentru clienți?",
+            "yes": "Da",
+            "no": "Nu"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "Cum doriți să vedeți echipa?",
         "description": "Alegeți una, puteți schimba oricând.",
+        "popular": "Cel mai popular",
         "options": {
             "simple": {
                 "line": "Coworkerii într-o listă, cu chatul alături."
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "Abonamentul AI",
             "title": "Conectați abonamentul AI.",
-            "line": "Coworkerii rulează pe abonamentul Claude, ChatGPT, SuperGrok sau OpenCode pe care îl plătiți deja. Preferați plata per token? Aduceți o cheie Anthropic, OpenAI, Google sau OpenRouter, ori un model găzduit de dumneavoastră."
+            "line": "Coworkerii rulează pe abonamentul Claude, ChatGPT, SuperGrok, Google AI sau OpenCode pe care îl plătiți deja. Preferați plata per token? Aduceți o cheie Anthropic, OpenAI, Google sau OpenRouter, ori un model găzduit de dumneavoastră."
         },
         "create": {
             "tab": "Coworkeri",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>Peste {count} de utilizatori</b> au încredere în {brand} pentru afacerea lor"
+    },
+    "tools": {
+        "title": "Ce instrumente folosiți?",
+        "optional": "Opțional, debifați ce nu folosiți"
     }
 }

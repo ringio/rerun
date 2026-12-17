@@ -17,19 +17,9 @@
     },
     "history": {
         "title": "المحادثات",
-        "close": "إغلاق",
-        "empty": "لا توجد سلاسل بعد.",
         "moreForGeneral": "المزيد لـ عام",
-        "clear": "مسح المحادثة",
-        "clearEmpty": "لا شيء لمسحه بعد",
-        "clearBusy": "انتظر حتى تنتهي الإجابة",
-        "clearOutdated": "حدّث جهاز مساحة العمل هذه لمسح عام.",
-        "cleared": "تم مسح عام",
-        "clearConfirm": {
-            "title": "مسح عام؟",
-            "description": "تُحذف كل رسائل عام نهائيًا، لك ولـ {named, select, yes {{name}} other {Chief of Staff}}. تبقى سلاسلك.",
-            "confirm": "مسح"
-        }
+        "resetEmpty": "لا شيء لإعادة تعيينه بعد",
+        "resetBusy": "انتظر حتى تنتهي الإجابة"
     },
     "resize": "تغيير حجم المحادثة",
     "dock": {
@@ -80,48 +70,45 @@
     "gettingStarted": {
         "title": "البدء",
         "hide": "إخفاء",
+        "skip": "تخطي",
+        "skipLabel": "تخطي: {step}",
         "pillLabel": "البدء: {done} من {total} مكتملة",
         "steps": {
             "phone": {
                 "title": "تحقق من رقم هاتفك",
-                "description": "أمّن حسابك وتلقَّ أخبار زملائك عبر WhatsApp أو الرسائل النصية."
-            },
-            "first_agent": {
-                "title": "أنشئ زميلك الأول",
-                "description": "عضو في الفريق يعمل أثناء غيابك."
+                "description": "نرسل لك بعض النصائح عبر WhatsApp لتستفيد من تجربتك إلى أقصى حد، مع رابط تطبيق الجوال.",
+                "descriptionUnblock": "يراسلك زميلك على WhatsApp عندما ينقصه شيء ليبدأ، مثل ذكائك الاصطناعي أو أداة تربطها."
             },
             "ai_provider": {
                 "title": "اربط اشتراكك في الذكاء الاصطناعي",
-                "description": "Claude أو ChatGPT أو SuperGrok أو مفتاح API الخاص بك."
+                "description": "Claude أو ChatGPT أو SuperGrok أو Google AI أو مفتاح API الخاص بك."
             },
             "invite": {
                 "title": "ادعُ عضوًا في الفريق",
                 "description": "شارك زملاءك مع الأشخاص الذين تعمل معهم."
             },
-            "schedule": {
-                "title": "جدول مهمة متكررة",
-                "description": "اجعل أحد زملائك يعمل تلقائيًا."
+            "work_tool": {
+                "title": "اربط أداة عمل بزميلك",
+                "description": "LinkedIn وWhatsApp وGmail… ليعمل حيث تعمل أنت.",
+                "titleNamed": "اربط {tool} بزميلك"
             },
-            "payment_method": {
-                "title": "أضف وسيلة دفع",
-                "description": "أبقِ زملاءك يعملون عند انتهاء فترتك التجريبية. لن يُخصم شيء اليوم."
+            "mobile_app": {
+                "title": "ثبّت تطبيق الجوال",
+                "description": "زملاؤك في جيبك، وطلباتهم في إشعاراتك."
             }
         },
-        "reward": {
-            "grantedTitle": "أُضيف {days, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} إلى فترتك التجريبية",
-            "grantedDescription": "مساحة العمل جاهزة تمامًا. استمتع بالوقت الإضافي.",
-            "claimingTitle": "جارٍ إضافة {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} إلى فترتك التجريبية",
-            "claimingDescription": "لحظة واحدة.",
-            "doneTitle": "مساحة العمل جاهزة تمامًا",
-            "doneDescription": "يمكن لزملائك العمل بمفردهم الآن.",
-            "lockedTitle": "احصل على {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} إضافية من الفترة التجريبية المجانية",
-            "lockedDescription": "أكمل الخطوات الـ {total} أعلاه. المتبقي: {remaining}."
-        },
         "prompts": {
-            "first_agent": "ساعدني في إنشاء زميلي الأول",
-            "ai_provider": "ساعدني في ربط اشتراكي في Claude أو ChatGPT أو SuperGrok، أو مفتاح API",
+            "ai_provider": "ساعدني في ربط اشتراكي في Claude أو ChatGPT أو SuperGrok أو Google AI، أو مفتاح API",
             "invite": "ساعدني في دعوة عضو في الفريق إلى مساحة عملي",
-            "schedule": "جدول مهمة متكررة لأحد زملائي"
+            "work_tool": "ساعدني في ربط أداة عمل بزميلي، مثل LinkedIn أو WhatsApp أو Gmail"
+        },
+        "day": {
+            "available": "+{days, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}} هدية",
+            "granted": "أُضيف {days, plural, zero {# يوم} one {يوم واحد} two {يومان} few {# أيام} many {# يومًا} other {# يوم}}"
+        },
+        "done": {
+            "title": "مساحة العمل جاهزة تمامًا",
+            "description": "يمكن لزملائك العمل بمفردهم الآن."
         }
     },
     "agentTabs": {
@@ -139,7 +126,6 @@
         "tools": "القدرات",
         "monitoring": "المراقبة",
         "logs": "السجلات",
-        "setup": "التثبيت",
         "settings": "الإعدادات"
     },
     "teamPulse": {

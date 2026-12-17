@@ -8,7 +8,9 @@
             "decline": "Nu acum",
             "explain": "Explicați",
             "approve": "Aprobați",
-            "approved": "Aprobat"
+            "approved": "Aprobat",
+            "waitingFor": "Se așteaptă {name}",
+            "onlyApprover": "Doar {name} poate răspunde"
         },
         "alert": {
             "title": "Notificare",
@@ -94,6 +96,14 @@
             "empty": "Niciun rând deocamdată.",
             "more": "+ încă {count}",
             "rating": "{value} din 5"
+        },
+        "routineOffer": {
+            "title": "{name} a terminat prima sarcină",
+            "text": "Doriți să fie repetată în fiecare dimineață, fără să o cereți? Transformați-o în rutină cu un clic.",
+            "accept": "Da, în fiecare dimineață",
+            "notNow": "Nu acum",
+            "created": "Rutină creată: în fiecare dimineață la 8",
+            "view": "Vedeți"
         }
     },
     "canvas": {
@@ -546,6 +556,14 @@
             "headOfGrowth": "Șef de creștere",
             "accountExecutive": "Agent de vânzări",
             "operationsSpecialist": "Specialist operațiuni"
+        }
+    },
+    "mobileApp": {
+        "installBanner": {
+            "region": "Descarcă aplicația {brand}",
+            "title": "{brand}",
+            "line": "Mai bine în aplicație",
+            "install": "Obține"
         }
     }
 }

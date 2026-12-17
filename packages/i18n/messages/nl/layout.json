@@ -1,9 +1,6 @@
 {
     "loading": "Laden...",
-    "theme": "Thema",
-    "language": "Taal",
     "signIn": "Inloggen",
-    "purchaseCancelled": "Aankoop geannuleerd",
     "help": {
         "label": "Help",
         "contactSupport": "Contact met support"
@@ -16,7 +13,9 @@
         "shortcuts": "Sneltoetsen",
         "installApp": "App installeren",
         "desktopApp": "Desktop-app downloaden",
-        "hireExpert": "Een expert inhuren"
+        "hireExpert": "Een expert inhuren",
+        "mobileApp": "Mobiele app downloaden",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "Machine herstarten",
@@ -47,30 +46,15 @@
         "resize": "Paneelgrootte wijzigen"
     },
     "paused": {
-        "title": "Workspace gepauzeerd.",
         "paymentFailed": "Betaling mislukt, workspace gepauzeerd.",
-        "saved": "Je coworkers en hun gegevens zijn bewaard.",
         "savedUntil": "Je coworkers en hun gegevens worden bewaard tot {date}.",
         "updatePayment": "Betaling bijwerken",
-        "subscribe": "Abonneren om te herstellen"
-    },
-    "sandboxArchived": {
-        "title": "Sandbox gearchiveerd na 30 dagen niet gebruikt.",
-        "requested": "Heractivering aangevraagd.",
-        "declined": "Heractivering geweigerd.",
-        "declinedHint": "Neem contact met ons op als je denkt dat dit een vergissing is.",
-        "savedUntil": "Je coworkers en hun gegevens worden bewaard tot {date}.",
-        "expired": "De bewaarde gegevens zijn verlopen, een heractivering begint met een lege sandbox.",
-        "requestedReason": "We bekijken je aanvraag",
-        "request": "Heractivering aanvragen"
+        "pausedUntil": "Gepauzeerd tot {date}. Je coworkers en hun bestanden blijven bewaard, en tot dan wordt er niets afgeschreven."
     },
     "restoring": {
-        "title": "Je workspace wordt hersteld…",
-        "waitingApproved": "Heractivering goedgekeurd, je bent als eerste aan de beurt.",
         "waitingPaid": "Betaling ontvangen, je bent als eerste aan de beurt.",
         "waitingHint": "Hij komt binnen een paar minuten vanzelf terug.",
         "failed": "Je herstel moet bij ons worden gecontroleerd.",
-        "failedApproved": "We zijn gewaarschuwd en zetten je sandbox handmatig terug.",
         "failedPaid": "Betaling ontvangen. We zijn gewaarschuwd en zetten je workspace handmatig terug.",
         "steps": {
             "machine": "Machine toegewezen",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "Workspace",
+        "rename": "Workspace hernoemen",
         "summary": {
-            "sandbox": "Expert-sandbox",
             "seats": "{count, plural, one {# plek} other {# plekken}}",
             "unlimitedSeats": "onbeperkt aantal plekken",
             "limits": "{agents} coworkers · {seats}",
@@ -92,7 +76,6 @@
         },
         "adminOnly": {
             "apiKeys": "Alleen een admin kan API-sleutels beheren",
-            "webhooks": "Alleen een admin kan webhooks beheren",
             "settings": "Alleen een admin kan de workspace-instellingen wijzigen",
             "servers": "Alleen een admin kan servers beheren",
             "billing": "Alleen een admin kan de facturering beheren",
@@ -109,23 +92,12 @@
         "vault": "Vault",
         "vaultSignedOut": "Een app in de Vault is uitgelogd",
         "computers": "Computers",
-        "usage": "Gebruik",
-        "auditLog": "Auditlog",
         "servers": "Servers",
-        "billing": "Facturatie",
         "inviteFriends": "Vrienden uitnodigen",
         "freeMonth": "Gratis maand",
         "newWorkspace": "Nieuwe workspace",
-        "templates": "Templates",
-        "myTemplates": "Mijn templates",
-        "newTemplate": "Nieuwe template",
-        "expert": "Expert",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "Sandbox voorbereiden…",
-        "publicProfile": "Openbaar profiel",
         "admin": "Admin",
         "adminPanel": "Adminpaneel",
-        "notifications": "Meldingen",
         "account": "Account",
         "signOut": "Uitloggen"
     },
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "Controlecentrum",
         "description": "{named, select, yes {Ga naar een agent, een instelling of een gesprek, of vraag het {name}.} other {Ga naar een agent, een instelling of een gesprek, of vraag het je Chief of Staff.}}",
+        "descriptionWithoutAssistant": "Ga naar een coworker, een instelling of een gesprek.",
         "back": "Terug",
         "askRerun": "{named, select, yes {Vraag het {name}} other {Vraag het je Chief of Staff}}",
         "quotedQuery": "“{query}”",
@@ -264,6 +237,7 @@
         },
         "addStorage": "{gb} GB toevoegen · {price}/mnd",
         "dismiss": "Schijfwaarschuwing sluiten",
+        "seeWhat": "Bekijk wat hem vult",
         "cleaned": "De machine heeft zelf al {size} GB aan caches leeggemaakt."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "Grotere machine",
         "noUpgrade": "Vraag een admin van de workspace om een grotere machine."
+    },
+    "machineRecap": {
+        "summary": "<strong>Machine {duration} overbelast</strong><extra> in de afgelopen 24 uur{count, plural, =0 {} one { · # taak mislukt} other { · # taken mislukt}}</extra>",
+        "action": "Overstappen naar {size}",
+        "dismiss": "Sluiten"
+    },
+    "mobileApp": {
+        "title": "Mobiele app downloaden",
+        "description": "Je coworkers op je telefoon",
+        "scan": "Scan met de camera van je telefoon",
+        "qrLabel": "QR-code om de mobiele app te downloaden",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "Mobiele app downloaden",
+        "cornerTitle": "Download de app",
+        "scanShort": "Scan met je telefoon",
+        "action": "Download de app",
+        "dismiss": "Niet nu"
+    },
+    "discordCard": {
+        "title": "Doe mee op Discord",
+        "description": "De {brand}-community",
+        "join": "Meedoen",
+        "dismiss": "Niet nu"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "Korte video's om meer uit je coworkers te halen.",
+        "openOnSite": "Academy openen",
+        "play": "{title} afspelen",
+        "meta": "{topic} · {duration}",
+        "next": "Hierna",
+        "readGuide": "Lees de gids",
+        "empty": "Nog geen video's.",
+        "loadFailed": "De Academy kon niet worden geladen."
+    },
+    "settings": {
+        "title": "Instellingen",
+        "description": "Je workspace en je account, op één plek.",
+        "scopes": {
+            "workspace": "Workspace",
+            "account": "Mijn account"
+        },
+        "entries": {
+            "general": {
+                "label": "Algemeen",
+                "description": "Naam, logo, taal en tijdzone."
+            },
+            "members": {
+                "label": "Leden",
+                "description": "Wie er in de workspace zit, en welke rol."
+            },
+            "billing": {
+                "label": "Facturatie",
+                "description": "Abonnement, tegoed en facturen."
+            },
+            "usage": {
+                "label": "Gebruik",
+                "description": "Wat de coworkers hebben uitgegeven, dag voor dag."
+            },
+            "storage": {
+                "label": "Opslag",
+                "description": "Wat de schijf van de machine vult."
+            },
+            "developers": {
+                "label": "API & MCP",
+                "description": "API-sleutels, MCP en webhooks."
+            },
+            "apiKeys": {
+                "label": "API-sleutels",
+                "title": "API-sleutels & MCP",
+                "description": "Sleutels en MCP-server voor je tools."
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "title": "Webhooks",
+                "description": "Events die naar je eigen endpoints worden gestuurd."
+            },
+            "auditLog": {
+                "label": "Auditlog",
+                "description": "Wie wat wanneer heeft gewijzigd."
+            },
+            "profile": {
+                "label": "Profiel",
+                "description": "Je foto, je naam en hoe je inlogt."
+            },
+            "security": {
+                "label": "Beveiliging",
+                "description": "Verificatie in twee stappen, passkeys en sessies."
+            },
+            "emails": {
+                "label": "E-mails",
+                "description": "Kies welke account-e-mails je ontvangt."
+            },
+            "notifications": {
+                "label": "Meldingen",
+                "description": "Wat je bereikt, en waar."
+            },
+            "coworkerNotifications": {
+                "label": "Coworkers",
+                "title": "Coworker-meldingen",
+                "description": "Waarvoor je gestoord mag worden. Wordt meteen opgeslagen."
+            },
+            "alerts": {
+                "label": "Waarschuwingen",
+                "title": "Waarschuwingen voor runs",
+                "description": "Hoor het als runs mislukken of goedkeuringen blijven liggen."
+            },
+            "preferences": {
+                "label": "Voorkeuren",
+                "description": "Taal, thema en tekstgrootte."
+            }
+        },
+        "signOut": "Uitloggen",
+        "dangerZone": "Gevarenzone",
+        "sections": {
+            "signIn": "Inloggen",
+            "display": "Weergave",
+            "desktop": "Desktop-app"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "Nachtelijke back-up bezig",
+            "description": "Je coworkers slapen terwijl hun data wordt opgeslagen."
+        },
+        "updating": {
+            "title": "Je machine wordt bijgewerkt",
+            "description": "Je coworkers krijgen de nieuwste engine."
+        },
+        "restarting": {
+            "title": "Je machine wordt herstart",
+            "description": "Je coworkers worden zo wakker."
+        },
+        "archived": {
+            "title": "Je machine is gearchiveerd",
+            "description": "Je coworkers en hun data zijn veilig bewaard. Heractiveer de machine om ze wakker te maken."
+        },
+        "restoring": {
+            "title": "Je machine wordt heractiveerd",
+            "description": "Je data komt terug, daarna worden je coworkers wakker."
+        },
+        "back": {
+            "title": "Je machine is terug",
+            "description": "Je coworkers zijn weer wakker."
+        },
+        "eta": "Over ongeveer {minutes, plural, one {# minuut} other {# minuten}} terug",
+        "etaSoon": "Zo terug",
+        "etaUnknown": "Over een paar minuten terug",
+        "reactivate": "Heractiveren",
+        "tile": {
+            "backup": "Slaapt tijdens de back-up",
+            "updating": "Slaapt tijdens de update",
+            "restarting": "Wordt wakker na de herstart",
+            "archived": "Gearchiveerd met de machine",
+            "restoring": "Wordt wakker"
+        },
+        "modelWaiting": "Wachten op de machine",
+        "composer": "Je kunt je bericht versturen zodra de machine terug is."
     }
 }

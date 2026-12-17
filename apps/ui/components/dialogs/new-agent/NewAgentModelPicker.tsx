@@ -1,13 +1,12 @@
 'use client'
 
-import { CoworkerDefaultStar, ModelPickerList } from '@/components/agent/ModelSelector'
+import { ModelPickerList } from '@/components/agent/ModelSelector'
 import type { AddableProvider } from '@/components/agent/ModelPickerProviders'
 import { useBrand } from '@/components/brand/BrandProvider'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useWorkspaceConnections } from '@/hooks/useWorkspaceConnections'
-import { boxDefaultPick, connectionGroups, type ConnectionGroup } from '@/lib/engine/model-groups'
-import { modelLabel } from '@/lib/engine/models'
+import { boxDefaultPick, connectionGroups, pickedModelLabel, type ConnectionGroup } from '@/lib/engine/model-groups'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { ChevronDownIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
@@ -18,7 +17,7 @@ import { ACTIVE_CHIP } from '@rerun/ui/new-agent'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 
-// The model a new coworker is made with, the chat's ghost pill against the Create button. Nothing
+// The model a new coworker is made with, the ghost pill beside Next while its name is asked. Nothing
 // picked, it stands for the workspace default, which the coworker then follows; a pick is pinned on
 // the coworker when it is created, so its first message already runs on it.
 export function NewAgentModelPicker({ value, onChange }: { value: PinnedModel | null; onChange: (model: PinnedModel | null) => void }) {
@@ -36,7 +35,7 @@ export function NewAgentModelPicker({ value, onChange }: { value: PinnedModel | 
     const workspaceDefault = boxDefaultPick(boxDefault, groups)
     const shown = value ?? workspaceDefault
     const provider = groups.find(group => group.connectionId === shown?.connectionId)?.provider
-    const name = shown ? modelLabel(shown.model, brandName) : tPicker('workspaceDefault')
+    const name = shown ? pickedModelLabel(groups, shown.connectionId, shown.model, brandName) : tPicker('workspaceDefault')
     const label = value?.effort ? tPicker('pillWithEffort', { model: name, effort: tPicker(REASONING_EFFORT_KEY[value.effort]) }) : name
 
     // A plan's limits move with every run: opening the list is the moment someone is about to read them.
@@ -78,7 +77,7 @@ export function NewAgentModelPicker({ value, onChange }: { value: PinnedModel | 
             <PopoverContent container={portalContainer} collisionBoundary={portalContainer} collisionPadding={8} align="end" sideOffset={8} className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0">
                 <ModelPickerList
                     groups={groups}
-                    defaultRow={workspaceDefault && { model: workspaceDefault.model, checked: value === null, starred: value === null }}
+                    defaultRow={workspaceDefault && { model: workspaceDefault.model, checked: value === null }}
                     onPickDefault={() => pick(null)}
                     isChecked={isChecked}
                     rowEffort={rowEffort}
@@ -86,7 +85,6 @@ export function NewAgentModelPicker({ value, onChange }: { value: PinnedModel | 
                         const level = effortFor(group.provider, model, effort)
                         pick({ connectionId: group.connectionId, model, ...(level ? { effort: level } : {}) })
                     }}
-                    renderStar={(group, model) => isChecked(group, model.id) && <CoworkerDefaultStar />}
                     onAddProvider={addProvider}
                     onManage={manage}
                 />

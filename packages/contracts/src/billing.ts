@@ -1,5 +1,6 @@
 import { creditsFromUsd } from './credits.js'
 import { INCLUDED_MACHINE_SIZE, MAX_STORAGE_PACKS, type MachineSize, type PaidMachineSize } from './machine.js'
+import { DAY_MS } from './durations.js'
 
 // The subscription plan Rerun sells: one base plan extended by add-on quantities carried as items
 // on the same Stripe subscription. Shared rather than app-local because the landing quotes the same
@@ -16,18 +17,16 @@ export const PLAN_CURRENCY = 'usd'
 // lifecycle emails and every line of copy that states it, so the number is written once.
 export const TRIAL_DAYS = 5
 
-// Three agents is what it takes to see a workspace work rather than a single agent in isolation. The
-// paid plan has no cap: a trial builds every agent it plans, the ones past the third wait switched
-// off until the trial converts.
-export const TRIAL_ACTIVE_AGENTS = 3
+// Four agents is when a workspace becomes a team people rely on, and the point trials convert from
+// (RER-1054). The paid plan has no cap: a trial builds every agent it plans, the ones past the fourth
+// wait switched off until the trial converts.
+export const TRIAL_ACTIVE_AGENTS = 4
 
 // The one credit a new account gets, from signup through the end of its trial. The trial adds no
 // monthly budget on top: the plan's monthly credit starts with the first charge.
 export const TRIAL_CREDIT_USD = 3.5
 
 export const TRIAL_CREDITS = creditsFromUsd(TRIAL_CREDIT_USD)
-
-const DAY_MS = 86_400_000
 
 // When a trial started now is charged: Stripe counts whole days from the moment the card is saved.
 export function trialEndDate(from: Date = new Date()): Date {
@@ -88,6 +87,18 @@ export function basePriceCents(interval: BillingInterval = 'monthly'): number {
     return PLAN_PRICES_CENTS[interval].base
 }
 
+// The base plan sold through a partner's page: one charge for the first months, then the monthly plan.
+// Read by the landing for the figures it shows and by the app for what Stripe charges.
+export const PARTNER_OFFERS = {
+    joinsecret: { name: 'JoinSecret', priceCents: 900, months: 3 },
+} as const
+
+export type PartnerOfferSlug = keyof typeof PARTNER_OFFERS
+
+export function isPartnerOfferSlug(value: string): value is PartnerOfferSlug {
+    return Object.hasOwn(PARTNER_OFFERS, value)
+}
+
 // The plan runs as many coworkers as the workspace builds: there is no agent count to sell.
 export const BASE_PLAN = {
     priceCents: PLAN_PRICES_CENTS.monthly.base,
@@ -103,10 +114,14 @@ export const CREDIT_USD_PER_PACK = 10
 export const CREDITS_PER_PACK = creditsFromUsd(CREDIT_USD_PER_PACK)
 
 // A pack is bought once, outside the plan, and its credit never expires: no renewal resets it. No
-// discount on it either: model credit is resold at cost.
+// discount on it either: a dollar of the pack is a dollar of credit, and a model call takes off what
+// OpenRouter charged times the hub's RERUN_CREDIT_PRICE_MULTIPLIER.
 export const CREDIT_PACK_PRICE_CENTS = 1000
 
 export const MAX_CREDIT_PACKS_PER_PURCHASE = 100
+
+// The amounts the Rerun credits page sells, in whole dollars: each one is a number of packs.
+export const CREDIT_PACK_OFFERS_USD = [10, 20, 50, 100, 200, 500] as const
 
 // What an organization buys for its reserve, in whole dollars at the same price as a workspace's
 // credit. The ceiling bounds one payment, not the reserve: a team buys again past it.
@@ -144,6 +159,12 @@ export function monthlyTotalCents(quantities: AddonQuantities): number {
 export function perMonthCents(quantities: AddonQuantities, interval: BillingInterval, machineSize: MachineSize = INCLUDED_MACHINE_SIZE): number {
     const total = planPriceCents(quantities, interval, machineSize)
     return interval === 'yearly' ? Math.round(total / 12) : total
+}
+
+// The yearly saving on a whole plan (the base, its machine, its add-ons) as a whole percentage, rounded
+// down like the toggle's: the add-ons carry no yearly discount, so a plan with some saves less.
+export function yearlySavingPercent(quantities: AddonQuantities, machineSize: MachineSize = INCLUDED_MACHINE_SIZE): number {
+    return Math.floor((1 - planPriceCents(quantities, 'yearly', machineSize) / (12 * planPriceCents(quantities, 'monthly', machineSize))) * 100)
 }
 
 // The yearly saving on the base plan, as a whole percentage, for the interval toggle. Rounded down:

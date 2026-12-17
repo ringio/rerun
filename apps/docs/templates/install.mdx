@@ -7,7 +7,7 @@ import { Shot } from '/snippets/media.jsx'
 
 A template is a packaged coworker setup: its prompt, its skills, its scheduled tasks and webhooks, the apps it needs, the files it works from and its own database. Installing one recreates all of that in your own workspace.
 
-Browse them on [rerun.build/templates](https://rerun.build/templates), or in the **Template library** inside the app.
+Browse them on [rerun.build/templates](https://rerun.build/templates), or in the **Template library** inside the app: **Templates** in the left column of the [Classic view](/concepts#classic-view), or the **Template** button of the board.
 
 The library opens on **Discover** and has two lists:
 
@@ -15,6 +15,8 @@ The library opens on **Discover** and has two lists:
 - **Use cases**: the concrete tasks they do, taken from their skills. Each one names the coworker that does it, and installing it installs that coworker's template.
 
 Both lists narrow by category, by app with the **App** filter, and with the search.
+
+On **Use cases**, the search above the list finds a task by what it means: describe what you need done in your own words and in your language, like "find prospects on LinkedIn", and the closest use cases come first, even when they share no word with what you typed. The category and the **App** filter still narrow what it finds. A self-hosted install without an embedding key (`RERUN_EMBED_API_KEY`) searches the words as they are written.
 
 ## What comes with a template
 
@@ -31,11 +33,11 @@ A template ships the shape of a working coworker, never the author's account. Cr
 
 ## Install one
 
-<Shot src="/images/templates/install/template-detail" alt="A template opened in the library: its coworkers, the use cases of each one, its price, apps and setup time, what it does, and the apps it needs" />
+<Shot src="/images/templates/install/template-detail" alt="A template opened in the library: its coworkers, the use cases of each one, its apps and setup time, what it does, and the apps it needs" />
 
 <Steps>
   <Step title="Pick it">
-    From the library in the app, or from the marketplace page. A template can carry several coworkers that work together.
+    From the library in the app, or from its page on rerun.build. A template can carry several coworkers that work together.
   </Step>
   <Step title="Get through the plan">
     On Rerun Cloud, installing a template needs an active plan. Without one, the button starts your free trial first (**Start free trial & install**), or a subscription if your trial is used.
@@ -48,11 +50,11 @@ A template ships the shape of a working coworker, never the author's account. Cr
   </Step>
 </Steps>
 
-The free trial lasts 5 days and runs 3 coworkers at once, with 350 credits. A template with more coworkers still installs in full: the ones past your plan's limit land switched off until a slot frees up.
+The free trial lasts 5 days and runs 4 coworkers at once, with 350 credits. A template with more coworkers still installs in full: the ones past your plan's limit land switched off until a slot frees up.
 
 If the template's coworkers are already on your board, the button opens them instead. **Install again** adds a second copy.
 
-On a self-hosted install there is no plan to check and no paid template: every template in the library installs for free.
+On a self-hosted install there is no plan to check: every template in the library installs for free.
 
 ## The guided setup
 
@@ -75,12 +77,6 @@ If the setup already runs in another conversation, the card says the coworker is
 
 **Skip for now** closes the card and lets you talk to the coworker right away. Skipping counts as the end of the setup: the coworker's scheduled tasks and webhooks turn on. A line above the chat then says **This coworker has not been set up yet**, and **Set it up** brings the card back.
 
-## Paid templates
-
-On Rerun Cloud, a template can be free, a one-time purchase, or a monthly subscription. Paid ones show the price on the card and take you through checkout before placing. The purchase belongs to the workspace, and it comes on top of your Rerun plan: it unlocks the template, nothing else.
-
-A monthly template can be cancelled. When the subscription ends, or a purchase is refunded in full, the coworkers it installed are switched off rather than deleted, and their schedules pause. **Resubscribe** turns the same coworkers back on.
-
 ## After the install
 
-The coworker is yours. Read and change its prompt, its skills, its scheduled tasks and its reference files, retune its schedule, switch its model. Nothing is locked, a paid template included. An install is a copy: later changes to the template do not reach your coworkers.
+The coworker is yours. Read and change its prompt, its skills, its scheduled tasks and its reference files, retune its schedule, switch its model. Nothing is locked. An install is a copy: later changes to the template do not reach your coworkers.

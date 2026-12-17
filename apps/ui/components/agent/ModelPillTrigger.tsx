@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 import { UsageRing } from '@/components/agent/UsageRing'
-import { GlassCheck } from '@/components/ui/glass-check'
+import { GlassStatus } from '@/components/ui/glass-status'
 import type { PillUsage } from '@/lib/engine/ai-sources'
 import { ProviderIcon } from '@/lib/engine/provider-icons'
 import { ChevronDownIcon } from '@/lib/icons'
@@ -18,7 +18,8 @@ export type PillConfirmation = { label: string; shown: boolean; key: number }
 // a still beam around it.
 const CONFIRMING = 'badge-beam badge-beam--brand rounded-full bg-[var(--badge-soft)] duration-300 hover:bg-[var(--badge-soft)] hover:text-[var(--badge-fg)] aria-expanded:bg-[var(--badge-soft)] aria-expanded:text-[var(--badge-fg)]'
 
-type ModelPillTriggerProps = ComponentProps<'button'> & { provider?: string | null; label: string; usage?: PillUsage | null; usageLabel?: string | null; confirmation?: PillConfirmation }
+// `icon`: in place of the provider's, for a pick that names no model (Smart routing).
+type ModelPillTriggerProps = ComponentProps<'button'> & { provider?: string | null; icon?: ReactNode; label: string; usage?: PillUsage | null; usageLabel?: string | null; confirmation?: PillConfirmation }
 
 const SLIDE = { type: 'spring', stiffness: 420, damping: 34, mass: 0.7 } as const
 
@@ -27,7 +28,7 @@ const SLIDE = { type: 'spring', stiffness: 420, damping: 34, mass: 0.7 } as cons
  * fixed "Rerun Balanced" read as the same control: one opens a popover, the other opens nothing.
  * `type="button"` matters, the pill lives inside the composer's form.
  */
-export function ModelPillTrigger({ provider, label, usage, usageLabel, confirmation, className, ...props }: ModelPillTriggerProps) {
+export function ModelPillTrigger({ provider, icon, label, usage, usageLabel, confirmation, className, ...props }: ModelPillTriggerProps) {
     const content = (
         <>
             {usage ? (
@@ -35,7 +36,7 @@ export function ModelPillTrigger({ provider, label, usage, usageLabel, confirmat
                     <ProviderIcon provider={provider} />
                 </UsageRing>
             ) : (
-                <ProviderIcon provider={provider} className="size-3.5" />
+                (icon ?? <ProviderIcon provider={provider} className="size-3.5" />)
             )}
             {label}
             <ChevronDownIcon className="size-3" />
@@ -83,9 +84,10 @@ function MorphingLabel({ confirmation, children }: { confirmation: PillConfirmat
 
     return (
         <>
-            {/* The first measured width lands at once: animated, every chat would open on a shrinking pill. */}
+            {/* The first measured width lands at once: animated, every chat would open on a shrinking pill.
+                The padding gives the usage ring, which overhangs the line by 2px, room inside the clip. */}
             <motion.span
-                className="grid max-w-full items-center overflow-hidden"
+                className="-my-0.5 grid max-w-full items-center overflow-hidden py-0.5"
                 initial={false}
                 animate={{ width: widths ? (shown ? widths.done : widths.model) : 'auto' }}
                 transition={confirmation.key > 0 ? SLIDE : { duration: 0 }}
@@ -108,7 +110,7 @@ function MorphingLabel({ confirmation, children }: { confirmation: PillConfirmat
                     transition={SLIDE}
                     className="col-start-1 row-start-1 inline-flex w-max items-center gap-1 whitespace-nowrap"
                 >
-                    <GlassCheck size={15} replayKey={confirmation.key} />
+                    <GlassStatus animated replayKey={confirmation.key} />
                     <span className="max-w-40 truncate">{confirmation.label}</span>
                 </motion.span>
             </motion.span>

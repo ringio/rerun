@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "Son bir adım",
-        "subtitle": "Telefon numaranızı ekleyin."
-    },
     "boxAccess": {
         "title": "Erişim: {box}",
         "description": "Erişim bu Box'taki her coworker için geçerlidir",
@@ -289,12 +285,24 @@
         "nameTooLong": "En fazla {max} karakter kullanın"
     },
     "newAgent": {
-        "title": "Yeni coworker",
-        "description": "İşi tarif edin veya bir öneriden ya da şablondan başlayın.",
         "headingNamed": "{name} ne yapmalı?",
         "heading": "Yeni coworker'ınız ne yapmalı?",
         "suggestionsForBox": "Veya {boxName} için seçilenlerden biriyle başlayın",
         "model": "Model: {model}"
+    },
+    "newCoworker": {
+        "title": "Yeni coworker",
+        "description": "Ona bir ad, bir görünüm ve bir Box verin. Ardından işi sohbetinde size sorar.",
+        "nameLabel": "Ad",
+        "namePlaceholder": "Ada",
+        "next": "İleri",
+        "back": "Geri",
+        "create": "{name} ile sohbet et",
+        "stage": {
+            "name": "Adım ne?",
+            "look": "Nasıl görünüyorum?",
+            "box": "Nerede çalışıyorum?"
+        }
     },
     "renameAgent": {
         "title": "Coworker'ı yeniden adlandır",
@@ -309,17 +317,6 @@
         "description": "Bu işlem coworker'ı ve motordaki verilerini kalıcı olarak siler. Bu işlem geri alınamaz.",
         "typeToConfirm": "Onaylamak için <b>{name}</b> yazın.",
         "confirm": "Sil"
-    },
-    "importAgent": {
-        "title": "Coworker içe aktar",
-        "description": "Ajanınız skill'leri, görevleri ve hafızasıyla birlikte kendini buraya taşır.",
-        "connectorUrl": "Bağlayıcı URL'si",
-        "copyConnectorUrl": "Bağlayıcı URL'sini kopyala",
-        "pasteIn": "Şuraya yapıştırın: {source}",
-        "expires": "24 saatte sona erer.",
-        "copyPrompt": "Prompt'u kopyala",
-        "otherSource": "Diğer",
-        "grokConnectorStep": "URL'yi grok.com/connectors sayfasında özel bağlayıcı olarak ekleyin, ardından prompt'u yapıştırın."
     },
     "agentShare": {
         "unavailable": "Bu paylaşım bağlantısı artık kullanılamıyor",
@@ -336,7 +333,6 @@
         "description": "Bu şablonun neler yüklediğini inceleyin, ardından coworker'larını panonuza yerleştirin."
     },
     "createTemplate": {
-        "defaultDescription": "Sandbox'ınızdan bir şablon taslağı hazırlayın. Rerun ekibi yayına girmeden önce inceler.",
         "title": "Yeni şablon",
         "doneLabel": "Şablonu aç",
         "titleField": "Başlık",
@@ -346,15 +342,8 @@
         "titleRequired": "Başlık gerekli",
         "continue": "Devam et"
     },
-    "expertProfile": {
-        "title": "Herkese açık profiliniz",
-        "submit": "Kaydet ve yayınla",
-        "submitting": "Kaydediliyor…",
-        "saved": "Herkese açık profiliniz güncellendi."
-    },
     "apiKeys": {
         "title": "API anahtarları",
-        "description": "Claude Code'u veya herhangi bir MCP istemcisini bu çalışma alanına bağlayın.",
         "connectSection": "İstemci bağla",
         "keysSection": "Anahtarlar",
         "docsLink": "API anahtarları",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "Webhook'lar",
-        "description": "Çalıştırma ve onay olaylarını kendi araçlarınıza gönderin.",
         "adminOnly": "Webhook'ları yalnızca bir yönetici yönetebilir",
         "endpointsSection": "Uç noktalar",
         "emptyTitle": "Henüz webhook yok",
@@ -617,17 +605,6 @@
         "confirm": "Boşalt"
     },
     "notifications": {
-        "title": "Bildirimler",
-        "tabs": {
-            "coworkers": "Coworker'lar",
-            "alerts": "Uyarılar",
-            "account": "Hesap"
-        },
-        "descriptions": {
-            "coworkers": "Sizi rahatsız etmeye değecek şeyler. Siz değiştirdikçe kaydedilir.",
-            "alerts": "Çalıştırmalar başarısız olduğunda veya onaylar biriktiğinde haberdar olun.",
-            "account": "Hangi hesap e-postalarını alacağınızı seçin."
-        },
         "pickCoworker": "Bir coworker seçin"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "Kontrol merkezini aç",
             "askRerun": "{named, select, yes {Sohbet dışında {name} ile konuşun} other {Sohbet dışında Chief of Staff'ınıza sorun}}",
+            "askRerunAnywhere": "{named, select, yes {Her yerden {name} ile konuşun} other {Her yerden Chief of Staff'ınıza sorun}}",
             "holdToTalk": "{named, select, yes {{name} ile konuşmak için basılı tutun} other {Chief of Staff'ınızla konuşmak için basılı tutun}}",
             "searchInPage": "Sayfada ara",
             "newConversation": "Yeni konuşma",
             "closeTab": "Etkin sekmeyi kapat",
             "sendMessage": "Mesaj gönder",
             "newLine": "Yeni satır",
+            "sendNow": "Şimdi gönder, devam eden çalışmayı durdurur",
             "selectMessage": "Bir mesaj seç",
             "editMessage": "Seçili mesajı düzenle",
             "regenerateReply": "Seçili yanıtı yeniden oluştur",
@@ -736,33 +715,6 @@
         "signedInAs": "<b>{email}</b> olarak oturum açıldı",
         "signOut": "Oturumu kapat"
     },
-    "sandboxReactivation": {
-        "title": "Yeniden etkinleştirme iste",
-        "description": "İsteğinizi onayladığımızda sandbox'ınız geri gelir.",
-        "asideTitle": "Sandbox'ım neden arşivlendi?",
-        "points": {
-            "archived": {
-                "label": "30 gün kullanılmadığı için arşivlendi",
-                "description": "Sandbox bir makineyi çalışır tutar; kimsenin açmadığı sandbox makineyi geri verir."
-            },
-            "kept": {
-                "label": "Hiçbir şey atılmadı",
-                "description": "Coworker'larınız, hafızaları ve dosyaları arşivle birlikte kaydedilir."
-            },
-            "reviewed": {
-                "label": "Her isteği inceliyoruz",
-                "description": "Ne geliştirdiğinizi anlatın, sandbox'ınızı geri getirelim."
-            },
-            "restored": {
-                "label": "Tam bıraktığınız gibi geri gelir",
-                "description": "Onaylandıktan sonra geri yükleme birkaç dakika sürer."
-            }
-        },
-        "noteLabel": "Ne geliştirmeyi planlıyorsunuz?",
-        "noteHint": "Bir iki cümle yeterli.",
-        "submit": "İstek gönder",
-        "failed": "İsteğiniz gönderilemedi. Lütfen tekrar deneyin."
-    },
     "paidApp": {
         "slotAdded": "Planınıza yer eklendi.",
         "slotAddedTrial": "Yer eklendi, denemeniz boyunca {price}.",
@@ -813,30 +765,50 @@
             "unlistedTitle": "Yukarıda listelenmeyen bir numara",
             "unlistedHint": "Müşteriler, tedarikçiler, yeni gelen herkes",
             "everyone": "Numaradaki tüm coworker'lar",
-            "nobody": "Hiç kimse, yok say"
+            "nobody": "Hiç kimse, yok say",
+            "coworkers": "Coworker'lar",
+            "reach": "{seen}/{total} sohbeti görüyor",
+            "readOnly": "Salt okunur",
+            "coworkersHint": "Her biri neyi okur, yanıt verir mi",
+            "sendersHint": "Mesajları seçilen coworker'ı uyandırır",
+            "anyoneElseHint": "Yazan diğer tüm numaralar"
+        },
+        "access": {
+            "seesOf": "{count}/{total} sohbeti görüyor",
+            "hideAll": "Tümünü gizle",
+            "showAll": "Tümünü göster",
+            "hide": "Gizle: {name}",
+            "show": "Göster: {name}",
+            "keyword": "Anahtar kelime",
+            "removeKeyword": "Kaldır: {word}",
+            "anyWord": "Herhangi bir kelime",
+            "anyType": "Herhangi bir tür",
+            "type": {
+                "text": "Metin",
+                "voice": "Sesli mesaj",
+                "document": "Belge",
+                "image": "Görsel"
+            },
+            "canReply": "Yanıt verebilir",
+            "wakesOn": "Şunlarla uyanır",
+            "wakesOnHint": "Yalnızca eşleşen mesajlar",
+            "chats": "Okuduğu sohbetler",
+            "chatsHint": "Gizlenen sohbet gizli kalır",
+            "replies": "Yanıt verir",
+            "repliesHint": "Kapalıyken yalnızca okur",
+            "group": "Grup",
+            "noChats": "Henüz sohbet yok"
         }
     },
     "subscriptionOffer": {
-        "title": "Coworker'larınızı Claude veya ChatGPT planınızla çalıştırın",
-        "titleWithoutClaude": "Coworker'larınızı ChatGPT planınızla veya bir API anahtarıyla çalıştırın",
-        "back": "Geri",
         "connect": "Bağla",
         "or": "veya",
         "useApiKey": "API anahtarı kullan",
         "plans": {
             "claude": "Claude Pro veya Max",
             "codex": "ChatGPT Plus veya Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "{brand} kredileriyle devam edeyim",
-            "selfHosted": "OpenRouter ile devam edeyim"
-        },
-        "offer": {
-            "title": "{brand}, Claude veya ChatGPT aboneliğinizle daha iyi çalışır",
-            "description": "Bağlayın, coworker'larınız zaten ödediğiniz planla çalışsın.",
-            "titleWithoutClaude": "Coworker'larınız kendi yapay zekanızla çalışır",
-            "descriptionWithoutClaude": "ChatGPT planınızı veya bir API anahtarını bağlayın, coworker'larınız onunla çalışsın."
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "Muhasebe"
             }
         },
-        "plan": {
-            "title": "{name} planınızı bağlayın",
-            "linked": "Coworker'larınız {name} ile çalışıyor",
-            "switching": "Coworker'larınız {name} planına geçiyor"
-        },
-        "key": {
-            "title": "API anahtarı kullan",
-            "detail": "Coworker'larınız anahtarınızla çalışır, sağlayıcısı token başına faturalandırır.",
-            "opencodeTitle": "OpenCode'u bağla",
-            "opencodeDetail": "OpenCode anahtarınızı yapıştırın: Go modelleri planınızla, Console modelleri kredilerinizle çalışır.",
-            "field": "API anahtarı",
-            "placeholder": "Anahtarınızı yapıştırın",
-            "add": "Anahtar ekle",
-            "connecting": "Bağlanıyor…",
-            "failed": "Anahtar eklenemedi",
-            "somethingWentWrong": "Bir sorun oluştu. Lütfen tekrar deneyin."
-        },
-        "connected": {
-            "title": "{name} bağlandı",
-            "planDetail": "Coworker'larınız artık {name} planınızla çalışıyor.",
-            "opencodeDetail": "Coworker'larınız artık OpenCode Go planınızla çalışıyor.",
-            "keyDetail": "Coworker'larınız artık bu anahtarla çalışıyor.",
-            "done": "Bitti"
+        "nudge": {
+            "title": "Coworker'larınıza kendi yapay zekânızı verin",
+            "description": "Zaten ödediğiniz yapay zekâ planını bağlayın: coworker'larınız daha güçlü modeller kullanır ve {brand} kredilerinizi harcamaz.",
+            "later": "Daha sonra"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "{target} öğesini kimlerin kullanabileceği değiştirildi",
             "soulChanged": "{target} için Soul düzenlendi"
         }
+    },
+    "phonePrompt": {
+        "title": "Denemeniz sırasında WhatsApp'ta yardım alın",
+        "description": "Denemenizden en iyi şekilde yararlanmanız için WhatsApp'ta birkaç ipucu ve mobil uygulamanın bağlantısını gönderiyoruz.",
+        "later": "Daha sonra",
+        "descriptionUnblock": "Coworker'ınız başlamak için bir şey eksik olduğunda, örneğin yapay zekanız ya da bağlanacak bir araç, size WhatsApp'tan yazar."
     }
 }

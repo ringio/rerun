@@ -10,8 +10,9 @@ import { MarkdownViewer } from '@/components/published/viewers/MarkdownViewer'
 import { MediaViewer } from '@/components/published/viewers/MediaViewer'
 import { PdfViewer } from '@/components/published/viewers/PdfViewer'
 import { workspaceBrand } from '@/lib/brand/workspace'
-import { loadPublished, loadWorkspaceBrand, mayOpen, opensInViewer, previewImageUrl, readAccessCookie, type PublishedEntry } from '@/lib/published/gate'
-import { extractPublishedSlug, publishedSiteOrigin } from '@/lib/published/host'
+import { loadPublished, loadWorkspaceBrand, mayOpenWithCookies, opensInViewer, previewImageUrl, type PublishedEntry } from '@/lib/published/gate'
+import { publishedOriginOf } from '@/lib/published/origin'
+import { publishedSlugOfHost } from '@/lib/brand/site'
 import { requestHost } from '@/lib/request-host'
 import { fileNameOf, isMarkdownDeck, viewerKindOf } from '@/lib/published/viewer-kind'
 import { PUBLISHED_BUCKET } from '@/lib/services/publish'
@@ -30,11 +31,11 @@ type Props = { params: Promise<{ slug: string }> }
 
 const openableEntry = cache(async (slug: string): Promise<PublishedEntry | null> => {
     const requestHeaders = await headers()
-    if (extractPublishedSlug(requestHost(requestHeaders)) !== slug) return null
+    if ((await publishedSlugOfHost(requestHost(requestHeaders))) !== slug) return null
     const entry = await loadPublished(slug)
     if (!entry || !opensInViewer(entry)) return null
     const secure = requestHeaders.get('x-forwarded-proto')?.split(',')[0].trim() === 'https'
-    return mayOpen(entry, readAccessCookie(requestHeaders.get('cookie'), secure)) ? entry : null
+    return mayOpenWithCookies(entry, requestHeaders.get('cookie'), secure) ? entry : null
 })
 
 async function readText(entry: PublishedEntry): Promise<{ text: string; truncated: boolean } | null> {
@@ -46,7 +47,7 @@ async function readText(entry: PublishedEntry): Promise<{ text: string; truncate
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params
     const entry = await openableEntry(slug)
-    const origin = publishedSiteOrigin(slug)
+    const origin = entry && (await publishedOriginOf(entry))
     if (!entry || !origin) return { robots: { index: false, follow: false } }
 
     const [brand, product, { data: agent }, t] = await Promise.all([loadWorkspaceBrand(entry.workspace_id), workspaceBrand(entry.workspace_id), selectMaybeSingle(createServiceRoleClient(), 'agents', ['name'] as const, { id: entry.agent_id }), getTranslations('publicPages.publishedView')])

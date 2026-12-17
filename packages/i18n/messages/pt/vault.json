@@ -78,6 +78,7 @@
         "moreScopes": "Um coworker precisa de {count, plural, one {uma permissão} other {# permissões}} que o {name} não concedeu. Conecte de novo para {count, plural, one {permiti-la} other {permiti-las}}.",
         "notSetUp": "{name} ainda não está configurado.",
         "reconnect": "Reconectar",
+        "changeCredentials": "Alterar credenciais",
         "everyone": "Todos os coworkers",
         "everyoneHint": "Coworkers adicionados depois também vão recebê-lo.",
         "coworkers": "Coworkers",
@@ -88,7 +89,9 @@
         "accountName": "Nome da conta",
         "namePlaceholder": "Dê um nome a esta conta",
         "renameSecret": "Renomear segredo",
-        "secretName": "Nome do segredo"
+        "secretName": "Nome do segredo",
+        "boxHolders": "{count, plural, =0 {Nenhum coworker desta Box tem} other {{count} de {total} têm}}",
+        "wholeBox": "Todos os coworkers de {box}"
     },
     "delete": {
         "button": "Excluir",
@@ -135,7 +138,48 @@
         "add": "Adicionar servidor",
         "addServers": "Adicionar {count} servidores",
         "incomplete": "Dê a cada servidor um nome e um endereço ou um comando",
-        "partlyAdded": "{count, plural, one {# servidor adicionado, o próximo falhou: {reason}} other {# servidores adicionados, o próximo falhou: {reason}}}"
+        "partlyAdded": "{count, plural, one {# servidor adicionado, o próximo falhou: {reason}} other {# servidores adicionados, o próximo falhou: {reason}}}",
+        "addHeader": "Adicionar um cabeçalho",
+        "auth": {
+            "key": "Chave de API",
+            "keyPlaceholder": "Cole a chave",
+            "keyHint": "Enviada em cada chamada. Sem login pelo navegador.",
+            "emptyKeyHint": "Deixe vazio para entrar pelo navegador se o servidor pedir.",
+            "places": {
+                "bearer": "Authorization: Bearer",
+                "query": "No endereço",
+                "bearerShort": "Bearer",
+                "queryShort": "Na URL"
+            },
+            "param": "Nome do parâmetro",
+            "tabs": {
+                "label": "Como conectar",
+                "key": "Chave de API",
+                "client": "App OAuth",
+                "headers": "Cabeçalhos"
+            },
+            "client": {
+                "redirect": "URI de redirecionamento",
+                "redirectHint": "Adicione-a ao app OAuth que você criar no provedor.",
+                "copy": "Copiar a URI de redirecionamento",
+                "id": "Client ID",
+                "secret": "Client secret",
+                "methods": {
+                    "post": "Enviado no corpo da requisição",
+                    "basic": "Cabeçalho HTTP Basic",
+                    "postShort": "Corpo",
+                    "basicShort": "Basic"
+                }
+            }
+        }
+    },
+    "editMcp": {
+        "title": "Servidor",
+        "edit": "Editar",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "unchanged": "Sem alteração",
+        "incomplete": "Dê ao servidor um nome e um endereço ou um comando"
     },
     "paid": {
         "managedInApp": "O slot e a cobrança ficam na janela {provider} do menu Apps.",
@@ -143,5 +187,22 @@
         "connecting": "Conectando",
         "disconnectDescription": "Os coworkers dela perdem as ferramentas {provider} na hora. O slot continua no seu plano, pronto para outra conta.",
         "disconnected": "{name} desconectada"
+    },
+    "list": {
+        "accounts": "{count, plural, one {# conta} other {# contas}}",
+        "others": "Servidores e chaves",
+        "unnamed": "Conta sem nome",
+        "attention": "Precisa de ajuda"
+    },
+    "naming": {
+        "title": "Dê um nome a esta conta",
+        "label": "Nome da conta",
+        "hint": "Você e seus coworkers veem este nome em todo lugar onde {app} aparece, então escolha um que a diferencie.",
+        "work": "Trabalho",
+        "personal": "Pessoal",
+        "others": "Suas outras contas {app}",
+        "required": "Dê um nome a esta conta.",
+        "taken": "Outra conta {app} já tem este nome.",
+        "save": "Salvar"
     }
 }

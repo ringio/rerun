@@ -1,16 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/app/api/database.types'
+import { recipientLocale } from '@/lib/i18n/recipient-locale'
+import { marketingRefusal } from '@/lib/notifications/marketing-audience'
 import { sendWhatsAppTemplate } from './client'
 import { loadWhatsAppRecipient } from './recipient'
 import { applyWhatsAppFailure, claimWhatsAppMessage, markWhatsAppMessageAccepted, releaseWhatsAppMessage } from './store'
-import type { WhatsAppLanguage, WhatsAppMessage } from './templates'
+import { whatsappLanguage, type WhatsAppLanguage, type WhatsAppMessage } from './templates'
 
 export type DeliverWhatsAppInput = {
     userId: string
     workspaceId?: number | null
     agentId?: string | null
+    // Carries its own language, the one its variables were written in.
     message: WhatsAppMessage
-    language: WhatsAppLanguage
     // Two deliveries under the same key are one message: the second is refused as a duplicate.
     dedupeKey?: string | null
 }
@@ -27,6 +29,10 @@ export const MESSAGE_ID_METADATA = 'message_id'
 export async function deliverWhatsApp(supabase: SupabaseClient<Database>, input: DeliverWhatsAppInput): Promise<DeliverWhatsAppResult> {
     const recipient = await loadWhatsAppRecipient(supabase, input.userId, input.message.category)
     if (!recipient.ok) return { sent: false, reason: recipient.reason }
+    if (input.message.category === 'marketing') {
+        const refusal = await marketingRefusal(supabase, input.userId, new Date())
+        if (refusal) return { sent: false, reason: refusal }
+    }
 
     const claim = await claimWhatsAppMessage(supabase, {
         userId: input.userId,
@@ -34,7 +40,7 @@ export async function deliverWhatsApp(supabase: SupabaseClient<Database>, input:
         agentId: input.agentId ?? null,
         phone: recipient.phone,
         message: input.message,
-        language: input.language,
+        language: input.message.language,
         dedupeKey: input.dedupeKey ?? null,
     })
     if (claim.outcome !== 'claimed') return { sent: false, reason: claim.outcome === 'duplicate' ? 'duplicate' : 'record_failed' }
@@ -42,7 +48,7 @@ export async function deliverWhatsApp(supabase: SupabaseClient<Database>, input:
     const result = await sendWhatsAppTemplate({
         to: recipient.phone,
         slug: input.message.slug,
-        language: input.language,
+        language: input.message.language,
         components: input.message.components,
         idempotencyKey: `whatsapp:${claim.id}`,
         tags: [{ name: 'template', value: input.message.key }],
@@ -62,4 +68,10 @@ export async function deliverWhatsApp(supabase: SupabaseClient<Database>, input:
 
     await applyWhatsAppFailure(supabase, claim.id, { status: 'rejected', at: new Date().toISOString(), code: result.error, metaCode: null, description: result.detail })
     return { sent: false, reason: result.error }
+}
+
+// The language this person reads Rerun in, narrowed to the ones a WhatsApp template can be written
+// in. Each message then keeps it only if its own template is approved in it (`templateLanguage`).
+export async function loadWhatsAppLanguage(supabase: SupabaseClient<Database>, userId: string, workspaceId: number | null): Promise<WhatsAppLanguage> {
+    return whatsappLanguage(await recipientLocale(supabase, userId, workspaceId))
 }

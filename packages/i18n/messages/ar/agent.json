@@ -20,27 +20,34 @@
         "customizeMe": "خصّصني!",
         "customizeName": "تخصيص {name}",
         "lookTitle": "مظهر {name}",
-        "lookDescription": "لونه وخامته ووجهه"
+        "lookDescription": "لونه وخامته ووجهه",
+        "presets": {
+            "readOnly": "قراءة فقط",
+            "chatOnly": "محادثة فقط"
+        }
     },
     "agentChatsList": {
         "title": "المحادثات",
         "newThread": "محادثة جديدة",
         "close": "إغلاق",
-        "filters": {
-            "all": "الكل",
+        "places": {
+            "needsYou": "تحتاجك",
             "chats": "الدردشات",
-            "automations": "الأتمتة",
-            "needs": "تحتاجك"
+            "fromCoworkers": "من الزملاء",
+            "automations": "الأتمتة"
         },
+        "search": "ابحث في المحادثات",
+        "noMatch": "لا توجد محادثة مطابقة.",
         "markAllRead": {
             "title": "تعليم الكل كمقروء؟",
             "description": "{count, plural, zero {لن تغادر أي محادثة} one {ستغادر محادثة واحدة} two {ستغادر محادثتان} few {ستغادر # محادثات} many {ستغادر # محادثة} other {ستغادر # محادثة}} هذه القائمة. تُمسح أيضًا الطلبات التي لا تزال تنتظر إجابة، دون الرد عليها.",
             "confirm": "تعليم الكل كمقروء"
         },
         "emptyNeeds": "لا شيء ينتظرك.",
+        "emptyChats": "لا توجد دردشات بعد.",
         "emptyThreads": "لا توجد محادثات بعد.",
-        "emptyAutomations": "لا يوجد تشغيل آلي بعد.",
         "running": "قيد التشغيل",
+        "notOpened": "لم يُفتح بعد",
         "startedBy": "بدأها {name}",
         "moreFor": "المزيد لـ {title}",
         "loadOlderFailed": "تعذّر تحميل المحادثات الأقدم. حاول مجددًا",
@@ -95,13 +102,13 @@
             "monitoring": "المراقبة",
             "logs": "السجلات",
             "settings": "عام",
-            "tools": "القدرات",
-            "setup": "التثبيت"
+            "tools": "القدرات"
         }
     },
     "openChatsTabs": {
         "closeTab": "إغلاق {title}",
         "closeTabMenu": "إغلاق علامة التبويب",
+        "closeOtherTabs": "إغلاق علامات التبويب الأخرى",
         "newThread": "محادثة جديدة",
         "general": "عام"
     },
@@ -171,7 +178,8 @@
         "emptyTitle": "لا توجد خوادم MCP بعد",
         "emptyDescription": "تمنح خوادم MCP زميلك أدوات إضافية تتجاوز التطبيقات المدمجة. أضف خادمًا لتوسيع ما يمكنه فعله.",
         "appBadge": "تطبيق",
-        "count": "{count, plural, zero {# خادم MCP} one {خادم MCP واحد} two {خادما MCP} few {# خوادم MCP} many {# خادم MCP} other {# خادم MCP}}"
+        "count": "{count, plural, zero {# خادم MCP} one {خادم MCP واحد} two {خادما MCP} few {# خوادم MCP} many {# خادم MCP} other {# خادم MCP}}",
+        "summaryOnComputer": "{command} · على {computer}"
     },
     "mcpOAuthAuthorize": {
         "discoveryFailed": "فشل الاكتشاف",
@@ -222,7 +230,8 @@
         "transportGuessed": "مستنتج من العنوان",
         "incomplete": "أعطِ كل خادم اسمًا وأمرًا أو عنوانًا",
         "duplicateName": "خادمان يحملان الاسم \"{name}\"",
-        "addServers": "{count, plural, zero {إضافة # خادم} one {إضافة خادم واحد} two {إضافة خادمين} few {إضافة # خوادم} many {إضافة # خادمًا} other {إضافة # خادم}}"
+        "addServers": "{count, plural, zero {إضافة # خادم} one {إضافة خادم واحد} two {إضافة خادمين} few {إضافة # خوادم} many {إضافة # خادمًا} other {إضافة # خادم}}",
+        "runsOnHelper": "يبدأ على هذا الكمبيوتر ما دام تطبيق {brand} يعمل عليه، إذا كانت إعداداته تسمح بالبرنامج."
     },
     "mcpVariableToken": {
         "editVariable": "تعديل المتغير {name}",
@@ -239,6 +248,23 @@
         "removeConfirm": "إزالة {name}؟",
         "removeDescription": "تُحذف القيمة من المحرك. يتوقف أي خادم يستخدم هذا المتغير عن العمل حتى تضبطه مجددًا.",
         "removeAction": "إزالة"
+    },
+    "agentVariables": {
+        "title": "المتغيرات",
+        "hint": "المفاتيح التي يحتفظ بها هذا الزميل على جهازه. لا تُعرض القيم أبدًا.",
+        "usedBy": "يستخدمه {names}",
+        "unused": "لا يستخدمه أي تطبيق",
+        "ownedByApp": "حدّدها {app}. غيّرها من علامة التبويب Apps.",
+        "empty": "لم يُحفظ شيء بعد. يظهر هنا أي مفتاح يطلبه الزميل في المحادثة.",
+        "replaceLabel": "استبدال {name}",
+        "placeholder": "الصق القيمة الجديدة",
+        "replaceHelper": "تستبدل القيمة على الجهاز. لا تُعرض أبدًا.",
+        "save": "حفظ",
+        "cancel": "إلغاء",
+        "removeLabel": "حذف {name}",
+        "removeConfirm": "حذف {name}؟",
+        "removeDescription": "تُمحى القيمة من الجهاز. يتوقف ما يستخدمها عن العمل حتى تُضبط مجددًا.",
+        "removeAction": "حذف"
     },
     "agentPanelTools": {
         "unreachable": "تعذّر الوصول إلى محرك هذا الزميل.",
@@ -268,6 +294,11 @@
                 "blurb": "العمل على الملفات في مساحة عمله",
                 "help": "يتيح للزميل فتح الملفات وإنشاءها وتعديلها في مساحة عمله الخاصة."
             },
+            "shared": {
+                "label": "الملفات المشتركة",
+                "blurb": "العمل على الملفات التي يتشاركها كل الزملاء",
+                "help": "يتيح للزميل فتح الملفات وإنشاءها وتعديلها في المجلد الذي يتشاركه كل زملاء مساحة العمل."
+            },
             "shell": {
                 "label": "تشغيل الأوامر",
                 "blurb": "تنفيذ الأوامر على جهازه",
@@ -277,6 +308,11 @@
                 "label": "تصفح الويب",
                 "blurb": "البحث في صفحات الويب وقراءتها",
                 "help": "يتيح للزميل البحث في الإنترنت وقراءة صفحات الويب للعثور على المعلومات."
+            },
+            "browser": {
+                "label": "استخدام متصفح",
+                "blurb": "فتح المواقع في متصفح حقيقي",
+                "help": "يتيح للزميل فتح الصفحات في متصفح Chromium حقيقي، بما في ذلك المواقع التي تتطلب JavaScript أو تسجيل الدخول، والتقاط لقطات الشاشة، وتسليمك المتصفح لتسجيل الدخول أو حل captcha."
             },
             "memory": {
                 "label": "التذكّر",
@@ -328,6 +364,11 @@
                 "blurb": "قراءة روتيناتهم وعمليات تشغيلهم",
                 "help": "يتيح للزميل الاطلاع على الزملاء الآخرين في مساحة العمل: حالتهم ومهامهم المجدولة ومشغّلاتهم وعمليات تشغيلهم الأخيرة، مع الأدوات التي استدعاها كل تشغيل عندما يحتاج إلى فهم فشل ما. لا يمكنه تغيير أي شيء. قد يحتوي التشغيل على بيانات من التطبيقات المرتبطة بالزميل الآخر."
             },
+            "createAgent": {
+                "label": "إنشاء زملاء آخرين",
+                "blurb": "إضافة زملاء إلى Box",
+                "help": "يتيح للزميل إنشاء زملاء جدد في أي Box من مساحة العمل، مع اسم ودور وتعليمات. يحصلون على قدرات هذا الزميل، باستثناء هذه القدرة. ما لم تطلب ذلك بنفسك، يطلب موافقتك أولًا. معطّل افتراضيًا."
+            },
             "aiProviders": {
                 "label": "رؤية مزوّدي الذكاء الاصطناعي",
                 "blurb": "النموذج المستخدم والرصيد والحصص",
@@ -377,6 +418,51 @@
         "paidDataAlwaysAllow": {
             "label": "الإنفاق دون سؤال",
             "description": "تخطي الموافقة على التكلفة، لتتمكن عمليات التشغيل المجدولة والمهام المفوّضة من استخدام البيانات المدفوعة في غيابك."
+        },
+        "keepConsentBanners": {
+            "label": "إبقاء لافتات ملفات تعريف الارتباط",
+            "description": "يترك لافتات الموافقة على الصفحة دون قبول أي شيء، لترى الموقع كما يراه زائر لأول مرة."
+        },
+        "freshSession": {
+            "label": "بدء كل زيارة دون ملفات تعريف الارتباط",
+            "description": "يفتح كل صفحة دون ملفات تعريف الارتباط وتسجيلات الدخول التي يحتفظ بها المتصفح، وتبقى هذه كما هي."
+        },
+        "allowedSites": {
+            "title": "المواقع المسموح بها",
+            "subdomains": "النطاقات الفرعية مشمولة. اضغط Enter للإضافة.",
+            "inputLabel": "الموقع المراد السماح به",
+            "placeholderEnter": "أضف موقعًا، مثل yorby.ai",
+            "remove": "إزالة {site}",
+            "modeAny": "أي موقع",
+            "modeOnly": "هذه المواقع فقط",
+            "invalid": "أدخل موقعًا مثل yorby.ai."
+        },
+        "presets": {
+            "label": "الإعداد المسبق",
+            "full": {
+                "label": "وصول كامل",
+                "description": "كل القدرات مفعّلة. يقرأ ويكتب وينفّذ ويتصرف نيابةً عنك."
+            },
+            "readOnly": {
+                "label": "قراءة فقط",
+                "description": "يقرأ الملفات والويب وتطبيقاته. لا يكتب ولا يرسل ولا ينفّذ شيئًا.",
+                "needsUpdate": "يمكن لجهاز مساحة العمل تقديم هذا مع تحديثه القادم.",
+                "notForKind": "يحتفظ Chief of Staff بأدواته: فهو يدير مساحة العمل نيابةً عنك."
+            },
+            "chatOnly": {
+                "label": "محادثة فقط",
+                "description": "يردّ في المحادثة بذاكرته ومهاراته. بلا ملفات أو ويب أو أوامر."
+            },
+            "custom": {
+                "label": "مخصّص",
+                "description": "القدرات تُضبط واحدة تلو الأخرى أدناه."
+            },
+            "readsOnly": "للقراءة فقط"
+        },
+        "approver": {
+            "label": "تتم الموافقة من",
+            "inChat": "الشخص في المحادثة",
+            "owner": "المالك"
         }
     },
     "agentPanelTriggers": {
@@ -409,14 +495,43 @@
         "enabled": "مفعّل",
         "prompt": "موجّه المشغّل",
         "promptDialogTitle": "تعديل موجّه المشغّل",
-        "promptHelper": "ما يشغّله الزميل عند استدعاء URL (جلسة جديدة في كل مرة). تُرفق بيانات المستدعي أسفله.",
+        "promptHelper": "ما يشغّله الزميل عند استدعاء URL. تُرفق بيانات المستدعي أسفله.",
         "promptPlaceholder": "وصل commit للتو. راجع الفرق في البيانات وانشر ملخصًا على Slack.",
         "delete": "حذف المشغّل",
         "deleteConfirm": "حذف {name}؟",
         "deleteConfirmUnnamed": "حذف هذا المشغّل؟",
         "deleteDescription": "يتوقف URL الخاص بـ Webhook عن الاستجابة فورًا. وكل ما لا يزال يستدعيه يبدأ بالفشل.",
         "saveChanges": "حفظ التغييرات",
-        "create": "إنشاء المشغّل"
+        "create": "إنشاء المشغّل",
+        "verification": "التحقق من المرسل",
+        "verificationNone": "عنوان URL فقط",
+        "verificationHmac": "التوقيع (HMAC-SHA256)",
+        "verificationBodyToken": "رمز في المحتوى",
+        "verificationNoneHelper": "يمكن لأي شخص يملك عنوان URL بدء تشغيل.",
+        "verificationHmacHelper": "يوقّع المرسل المحتوى الخام بسرّ مشترك. يُرفض أي استدعاء بتوقيع خاطئ أو مفقود.",
+        "verificationBodyTokenHelper": "يضع المرسل رمزًا مشتركًا في المحتوى. يُتحقق منه ثم يُحذف قبل أن يرى الزميل البيانات.",
+        "secret": "سرّ من Vault",
+        "secretPlaceholder": "اختر متغيرًا",
+        "secretHelper": "تُعرض فقط المتغيرات المرتبطة بهذا الزميل.",
+        "secretNone": "اربط أولًا سرًّا من Vault بهذا الزميل.",
+        "secretDetached": "لم يعد {name} مرتبطًا بهذا الزميل، لذلك يُرفض كل استدعاء.",
+        "signatureHeader": "ترويسة التوقيع",
+        "signatureHeaderPlaceholder": "X-Signature",
+        "signaturePrefix": "بادئة التوقيع",
+        "signaturePrefixHelper": "النص الذي يسبق التوقيع، مثل sha256=. يعمل كل من توقيع hex وbase64.",
+        "tokenField": "حقل الرمز",
+        "tokenFieldHelper": "الحقل في محتوى JSON أو النموذج الذي يحمل الرمز.",
+        "deliveryHeader": "ترويسة معرّف التسليم",
+        "deliveryHeaderPlaceholder": "X-Delivery-Id",
+        "deliveryHeaderHelper": "التسليم المرسل مرتين يبدأ تشغيلًا واحدًا فقط.",
+        "headerInvalid": "حروف وأرقام وشرطات وشرطات سفلية فقط.",
+        "conversationKey": "مفتاح المحادثة",
+        "conversationKeyHelper": "الاستدعاءات التي تحمل المفتاح نفسه تتابع محادثة واحدة.",
+        "conversationKeyInvalid": "اقرأ حقلًا واحدًا على الأقل '{field}' من البيانات.",
+        "conversationKeyNeedsUpdate": "محرك هذا الزميل قديم جدًا للاحتفاظ بمفتاح المحادثة. حدّثه ثم احفظ مرة أخرى.",
+        "verificationNeedsUpdate": "محرك هذا الزميل قديم جدًا للتحقق من الاستدعاءات. حدّثه ثم احفظ مرة أخرى.",
+        "verificationUnreadableTitle": "يُرفض كل استدعاء",
+        "verificationUnreadable": "لا يمكن قراءة إعداد التحقق لهذا المشغّل، لذلك لا يبدأ أي استدعاء تشغيلًا. اختر وضعًا أدناه واحفظ لاستبداله."
     },
     "triggerUrlField": {
         "label": "URL الخاص بـ Webhook",
@@ -424,6 +539,7 @@
         "noSecret": "لا يملك هذا المشغّل سرًا بعد، لذا لا يملك URL.",
         "getUrl": "الحصول على URL",
         "helper": "يمكن لأي شخص يملك هذا URL بدء تشغيل. تعامل معه كسرّ. نسخه أو معاينته في محادثة أو فتحه في متصفح لا يبدأ أي شيء.",
+        "verifiedHelper": "لا يبدأ التشغيلَ إلا الاستدعاءاتُ التي تجتاز التحقق أدناه. نسخه أو معاينته في محادثة أو فتحه في متصفح لا يبدأ أي شيء.",
         "copy": "نسخ URL الخاص بـ Webhook",
         "rotateConfirm": "تدوير سر Webhook؟",
         "rotateDescription": "يتوقف URL الحالي عن العمل فورًا. عليك لصق URL الجديد في كل مكان يُستدعى منه هذا المشغّل.",
@@ -477,10 +593,6 @@
         "script": {
             "runInstead": "تشغيل أمر بدلًا من ذلك، دون نموذج",
             "instructionInstead": "كتابة تعليمات بدلًا من ذلك",
-            "runsOn": "يعمل على",
-            "workspaceMachine": "جهاز مساحة العمل",
-            "linkedComputer": "{name} (حاسوب مرتبط)",
-            "unlinkedComputer": "حاسوب لم يعد مرتبطًا",
             "onlineOnly": "يعمل فقط عندما يكون هذا الحاسوب متصلًا.",
             "command": "الأمر",
             "folder": "المجلد",
@@ -525,7 +637,14 @@
         "loading": "جارٍ التحميل",
         "empty": "لا توجد نماذج متاحة",
         "workspaceDefault": "الافتراضي لمساحة العمل",
-        "coworkerDefault": "الافتراضي للزميل",
+        "smartRouting": "التوجيه الذكي",
+        "smartRoutingLead": "يرسل كل محادثة إلى النموذج المناسب",
+        "smartRoutingFallback": "يعود إلى {model} عبر {connection}",
+        "smartRoutingFallbackModel": "يعود إلى {model}",
+        "smartRoutingNoRoute": "أضف مسارًا في مزوّدي الذكاء الاصطناعي أولًا",
+        "pinned": "المثبّتة",
+        "pin": "تثبيت {model}",
+        "unpin": "إلغاء تثبيت {model}",
         "refused": "{model} · {reason}. اختر نموذجًا آخر أدناه.",
         "refusedLocked": "{model} · {reason}. لا يمكن اختيار نموذج آخر إلا لمسؤول أو مدير هذا الـ Box.",
         "pillWithEffort": "{model} · {effort}",
@@ -563,6 +682,11 @@
                 "plan": "SuperGrok",
                 "hint": "سجّل الدخول بحساب xAI الخاص بك",
                 "nudge": "هل لديك SuperGrok؟"
+            },
+            "antigravity": {
+                "plan": "Google AI Pro أو Ultra",
+                "hint": "سجّل الدخول بحساب Google",
+                "nudge": "هل لديك Google AI Pro؟"
             }
         },
         "hints": {
@@ -572,7 +696,8 @@
             "openai": "نماذج GPT",
             "google": "نماذج Gemini",
             "openrouter": "كل النماذج",
-            "grok": "SuperGrok"
+            "grok": "SuperGrok",
+            "antigravity": "Pro أو Ultra"
         },
         "pitchHeading": "اعمل على الخطة التي تدفع مقابلها بالفعل",
         "connect": "ربط",
@@ -584,12 +709,27 @@
         "connected": "متصل",
         "manage": "إدارة الاتصالات"
     },
+    "coworkerRoutes": {
+        "title": "المسارات",
+        "workspaceRoutes": "مسارات مساحة العمل",
+        "ownRoutes": "مسارات خاصة",
+        "followsReason": "خصّص لتغيير مسارات هذا الزميل",
+        "customize": "تخصيص",
+        "reset": "استخدام مسارات مساحة العمل",
+        "editWorkspace": "تعديل مسارات مساحة العمل",
+        "full": "الحد الأقصى {max} من المسارات"
+    },
     "runModelField": {
         "label": "النموذج",
         "placeholder": "اختر نموذجًا",
         "coworkerDefault": "الافتراضي للزميل",
         "coworkerDefaultWithModel": "الافتراضي للزميل · {model}",
-        "current": "الحالي"
+        "current": "الحالي",
+        "smartRouting": "التوجيه الذكي",
+        "smartRoutingHint": "يختار مسارًا عند الحفظ",
+        "smartRoutingRoute": "التوجيه الذكي ← {route} ({model})",
+        "smartRoutingOther": "التوجيه الذكي ← أي شيء آخر ({model})",
+        "smartRoutingNoRoute": "أضف مسارًا في مزوّدي الذكاء الاصطناعي أولًا"
     },
     "planLimitHint": {
         "windows": {
@@ -825,10 +965,6 @@
             "label": "السجلات",
             "description": "سجلات النشاط والتشغيل"
         },
-        "setup": {
-            "label": "التثبيت",
-            "description": "ما يفعله هذا الزميل أول مرة يثبّته فيها أحد"
-        },
         "settings": {
             "label": "الإعدادات",
             "description": "تهيئة هذا الزميل"
@@ -852,15 +988,17 @@
             "subscribeToResume": "اشترك وسيكمل {name} من حيث توقف تمامًا.",
             "updatePaymentToResume": "حدّث وسيلة الدفع وسيكمل {name} من حيث توقف تمامًا.",
             "updatePayment": "تحديث وسيلة الدفع",
-            "subscribe": "الاشتراك للاستعادة"
-        },
-        "sandboxArchived": {
-            "title": "{name} مؤرشف مع بيئتك التجريبية",
-            "requestReactivation": "اطلب إعادة التفعيل من اللوحة وسيكمل {name} من حيث توقف تمامًا."
+            "subscribe": "الاشتراك للاستعادة",
+            "backOn": "يعود {name} مع مساحة العمل الخاصة بك في {date}."
         },
         "restoring": {
             "title": "{name} في طريق العودة",
             "description": "تتم استعادة مساحة العمل. يستيقظ {name} معها خلال دقيقة أو دقيقتين."
+        },
+        "switchedOff": {
+            "title": "{name} متوقف",
+            "nothingLost": "لا يعمل ولا يكلّف شيئًا. يُحتفظ بـ SOUL وذكرياته ومهاراته وروتيناته وملفاته كلها.",
+            "switchOn": "تشغيل"
         },
         "slot": {
             "activateFailed": "تعذّر تفعيل هذا الزميل",
@@ -938,19 +1076,22 @@
         "notSetUp": "لم يُعدّ هذا الزميل بعد",
         "setUp": "إعداده"
     },
-    "agentPanelSetup": {
-        "unreachable": "تعذّر الوصول إلى محرك هذا الزميل.",
-        "saveFailed": "فشل الحفظ",
-        "intro": "تصل نسخة من هذا الزميل إلى حساب شخص آخر بلا بيانات اعتماد ولا شيء مرتبط. هذه التعليمات هي ما يشغّله بنفسه أول مرة يفتحه فيها.",
-        "saved": "تم الحفظ",
-        "saving": "جارٍ الحفظ...",
-        "save": "حفظ"
-    },
     "agentPanelSettings": {
         "unreachable": "تعذّر الوصول إلى محرك هذا الزميل.",
         "saveFailed": "فشل الحفظ",
         "name": "الاسم",
         "inactive": "هذا الزميل غير نشط، لذا لا يمكن تحميل تهيئته أو تغييرها.",
+        "active": {
+            "onLabel": "قيد التشغيل",
+            "offLabel": "متوقف",
+            "onHelper": "يجيب ويشغّل روتيناته ويتفاعل مع مشغّلاته.",
+            "offHelper": "لا يعمل ولا يكلّف شيئًا. يُحتفظ بكل شيء.",
+            "noFreeSlot": "لا يوجد مكان شاغر لزميل في خطتك: أوقف زميلًا آخر أو قم بالترقية.",
+            "switchedOn": "تم تشغيل {name}",
+            "switchedOff": "تم إيقاف {name}",
+            "switchOnFailed": "تعذّر تشغيل هذا الزميل",
+            "switchOffFailed": "تعذّر إيقاف هذا الزميل"
+        },
         "soul": {
             "label": "الروح (موجّه النظام)",
             "dialogTitle": "تعديل موجّه النظام",
@@ -1078,13 +1219,28 @@
             }
         }
     },
+    "coworkerImage": {
+        "initials": "الأحرف الأولى",
+        "upload": "رفع",
+        "replaceUpload": "استبدال",
+        "uploaded": "صورتك"
+    },
     "agentPanelLogs": {
+        "routeOtherwise": "أي شيء آخر",
+        "routeWhy": "التوجيه الذكي، بثقة {confidence}%، بناءً على {boundary}",
+        "routeBoundary": {
+            "first-message": "الرسالة الأولى",
+            "compaction": "أول رسالة بعد التلخيص",
+            "idle": "أول رسالة بعد توقف"
+        },
+        "routeUnsure": "لم يجد التوجيه الذكي تطابقًا واضحًا: النموذج الاحتياطي",
+        "routeUnavailable": "لم يستجب التوجيه الذكي: النموذج الاحتياطي",
         "empty": {
             "title": "لا توجد عمليات تشغيل بعد",
             "description": "يُسجَّل هنا كل تشغيل لزميلك، لتتمكن من فحص ما فعله ولماذا خطوة بخطوة."
         },
         "tokens": "{total} رمز",
-        "tokensShort": "{total} رمز",
+        "cacheWrite": "{total} كُتبت في الذاكرة المؤقتة",
         "stepCount": "{count, plural, zero {# خطوة} one {خطوة واحدة} two {خطوتان} few {# خطوات} many {# خطوة} other {# خطوة}}",
         "step": "الخطوة {number}",
         "noSteps": "لم تُسجّل أي خطوات لهذا التشغيل.",
@@ -1111,7 +1267,8 @@
             "contentPlaceholder": "يفضّل المستخدم الإجابات الموجزة.",
             "kindPlaceholder": "النوع (مثل تفضيل)",
             "tagsPlaceholder": "وسوم، مفصولة،بفواصل",
-            "save": "حفظ الذكرى"
+            "save": "حفظ الذكرى",
+            "tooLong": "{count, number} / {max, number} حرف. قسّم هذا النص إلى عدة ذكريات."
         },
         "empty": {
             "noMatches": "لا تطابقات",
@@ -1176,7 +1333,6 @@
         "add": "أضفه إلى لوحتي"
     },
     "schedule": {
-        "once": "مرة واحدة · {date}",
         "onceOn": "مرة واحدة، {date}",
         "everyMinutes": "كل {count} دقيقة",
         "everyDay": "كل يوم الساعة {time}",
@@ -1220,5 +1376,73 @@
         "helper": "كيف يخاطبك Chief of Staff وكيف يعمل معك. لا يراها أحد غيرك، ويتبعها في كل محادثاتك. حتى {max, number} حرف.",
         "dialogTitle": "تعليماتك إلى Chief of Staff",
         "placeholder": "لا تنادني باسمي الأول أبدًا. اجعل الإجابات قصيرة."
+    },
+    "coworkerBackups": {
+        "workspaceChain": "سلسلة مساحة العمل",
+        "ownChain": "سلسلة خاصة",
+        "editWorkspace": "عدّل سلسلة مساحة العمل",
+        "path": {
+            "title": "عندما ينفد {model}",
+            "main": "النموذج الرئيسي",
+            "via": "عبر {source}",
+            "notReady": "{source} غير جاهز، تم تخطيه",
+            "noBackup": "لا يوجد احتياطي: ينتظر التشغيل إعادة ضبط الحد",
+            "credit": "رصيد {brand}",
+            "creditNote": "ملاذ أخير، يُحدَّد لمساحة العمل",
+            "customize": "خصّص",
+            "reset": "استخدم سلسلة مساحة العمل",
+            "add": "أضف احتياطيًا",
+            "full": "حتى {max} نماذج احتياطية",
+            "noneLeft": "لا يوجد نموذج آخر جاهز. أضف اشتراكًا أو مفتاح API أولًا.",
+            "moveUp": "انقل {model} للأعلى",
+            "moveDown": "انقل {model} للأسفل",
+            "remove": "أزل {model}"
+        }
+    },
+    "resetGeneral": {
+        "menu": "إعادة تعيين عام…",
+        "title": "إعادة تعيين عام؟",
+        "description": "تمسح المحادثة للجميع.",
+        "descriptionOwn": "تمسح محادثتك.",
+        "goes": {
+            "title": "يُحذف",
+            "messages": "{count, plural, one {رسالة #} two {رسالتان} few {# رسائل} many {# رسالة} other {# رسالة}}",
+            "messagesUnknown": "الرسائل",
+            "context": "السياق، {percent}%",
+            "contextUnknown": "السياق"
+        },
+        "stays": {
+            "title": "يبقى",
+            "memory": "الذاكرة",
+            "skills": "المهارات",
+            "files": "الملفات",
+            "routines": "الروتينات",
+            "threads": "محادثات أخرى"
+        },
+        "confirm": "إعادة التعيين",
+        "cancel": "إلغاء",
+        "done": "تمت إعادة تعيين عام",
+        "formerTitle": "عام، {date}"
+    },
+    "coworkerEmail": {
+        "title": "البريد الإلكتروني",
+        "open": "البريد الإلكتروني {address}، من يمكنه الكتابة",
+        "addressLabel": "عنوان {name}",
+        "copy": "نسخ العنوان",
+        "allowedLabel": "مسموح أيضًا",
+        "allowedHelper": "يمكن لأعضاء مساحة العمل الكتابة دائمًا.",
+        "addSender": "إضافة مرسل",
+        "addPlaceholder": "name@company.com أو @company.com",
+        "add": "إضافة",
+        "remove": "إزالة {sender}",
+        "senderError": {
+            "invalid": "أدخل عنوانًا، أو نطاقًا مثل @company.com",
+            "duplicate": "موجود بالفعل في القائمة"
+        },
+        "unknownLabel": "أي شخص آخر",
+        "unknown": {
+            "ask": "اسألني أولًا",
+            "ignore": "تجاهل"
+        }
     }
 }

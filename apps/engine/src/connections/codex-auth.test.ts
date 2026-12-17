@@ -7,7 +7,7 @@ process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-cx-'))
 const { beforeEach, describe, expect, it } = await import('vitest')
 const { ensureCodexAuth, syncCodexAuth, jwtExpiresAt } = await import('./codex-auth.js')
 const { readEnvFile } = await import('../lib/env-file.js')
-const { connectionConfigSchema } = await import('./types.js')
+const { connectionConfigSchema } = await import('@rerun/contracts')
 const { mkdir, readFile, rm, writeFile } = await import('node:fs/promises')
 const { codexAuthPath, codexHomeDir, connectionDir, connectionEnvPath } = await import('../config/paths.js')
 
@@ -79,6 +79,27 @@ describe('ensureCodexAuth', () => {
         await ensureCodexAuth(connection({}))
         await expect(readFile(codexAuthPath(CONNECTION_ID), 'utf8')).rejects.toThrow()
     })
+
+    // RER-788: another coworker's run, or the plan-limits read behind the model pill, prepared the
+    // connection while a CLI that had just rotated the token was still running.
+    it('keeps the token a running CLI rotated when the connection is prepared again before that run ends', async () => {
+        const rotated = jwt({ iat: Math.floor(Date.now() / 1000) + 60, exp: Math.floor(Date.now() / 1000) + 7200 })
+        const live = connection({ CODEX_OAUTH_TOKEN: FRESH_TOKEN, CODEX_OAUTH_REFRESH_TOKEN: 'refresh-1' })
+        await ensureCodexAuth(live)
+        await writeFile(
+            codexAuthPath(CONNECTION_ID),
+            JSON.stringify({ OPENAI_API_KEY: null, tokens: { id_token: 'id-2', access_token: rotated, refresh_token: 'refresh-2', account_id: 'acct-2' }, last_refresh: new Date().toISOString() }),
+            'utf8',
+        )
+
+        await ensureCodexAuth(live)
+        await syncCodexAuth(live)
+
+        const auth = JSON.parse(await readFile(codexAuthPath(CONNECTION_ID), 'utf8'))
+        expect(auth.tokens).toMatchObject({ access_token: rotated, refresh_token: 'refresh-2' })
+        expect(await readEnvFile(connectionEnvPath(CONNECTION_ID))).toMatchObject({ CODEX_OAUTH_TOKEN: rotated, CODEX_OAUTH_REFRESH_TOKEN: 'refresh-2' })
+        expect(fetchCalls).toBe(0)
+    })
 })
 
 describe('syncCodexAuth', () => {
@@ -112,6 +133,24 @@ describe('syncCodexAuth', () => {
         expect(live.env.CODEX_OAUTH_REFRESH_TOKEN).toBe('refresh-1')
         expect(await readEnvFile(connectionEnvPath(CONNECTION_ID))).toEqual({})
         expect(fetchCalls).toBe(0)
+    })
+
+    it('never adopts an auth.json older than the .env', async () => {
+        const now = Math.floor(Date.now() / 1000)
+        const current = jwt({ iat: now, exp: now + 3600 })
+        const older = jwt({ iat: now - 600, exp: now + 3000 })
+        const live = connection({ CODEX_OAUTH_TOKEN: current, CODEX_OAUTH_REFRESH_TOKEN: 'refresh-2' })
+        await ensureCodexAuth(live)
+        await writeFile(
+            codexAuthPath(CONNECTION_ID),
+            JSON.stringify({ OPENAI_API_KEY: null, tokens: { id_token: 'id-1', access_token: older, refresh_token: 'refresh-1', account_id: null }, last_refresh: new Date().toISOString() }),
+            'utf8',
+        )
+
+        await syncCodexAuth(live)
+
+        expect(live.env.CODEX_OAUTH_REFRESH_TOKEN).toBe('refresh-2')
+        expect(await readEnvFile(connectionEnvPath(CONNECTION_ID))).toEqual({})
     })
 
     it('tolerates a missing or unparseable auth.json', async () => {

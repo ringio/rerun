@@ -37,13 +37,14 @@ Everything lives under `RERUN_DATA_DIR` (default `~/.rerun`, `/data` in the Dock
 rerun.db                    agent index (id, name, status), nothing else
 data-version.json           the last step of the data-dir ladder this folder went through
 last-update.json            what the last `rerun update` did, read back by /health
+background-commands.json    the commands coworkers left running, read at the next boot to tell who lost one
 plan.json                   the workspace plan the app last pushed
 brand.json                  the brand the machine runs under (name, color, icon), as the app last answered (Rerun until then)
 engine.key, hub.json        a paired server's own API key and the app it paired with
 update.log                  output of the self-updater
-config.env                  environment file of the systemd unit (release layout)
+config.env                  a link to /etc/rerun/config.env, the environment file of the systemd unit (release layout)
 agents/<id>/                one folder per coworker (below); agents/foreman/ is the Chief of Staff
-connections/<id>/           an AI provider credential: connection.json, .env (0600), .codex/
+connections/<id>/           an AI provider credential: connection.json, .env (0600), .codex/, .agy/ (the HOME of Antigravity's CLI on a Google AI plan)
 connections/default.json    the connection and model a coworker with no pin of its own runs on
 connections/backups.json    the models a run moves to, in order, when its subscription hits its limit
 vault/<id>/                 the Vault: item.json, .env (0600), tokens/<server>.json
@@ -54,6 +55,8 @@ brain/<slug>.md             pages of the company brain, the source of truth
 brain-db/brain.db           brain index: chunks and embeddings, links, proposals, revisions
 brain-skills/<slug>/        skills of the Brain every coworker uses, beside .brain-skills.json (author, date)
 mcp-packages/               MCP servers declared as `npx <package>`, installed once
+tools/agy/<version>/        Antigravity's CLI, downloaded on the first Google AI plan connected (left out of the backups)
+agy-sign-in/<id>/           a Google sign-in under way, moved into its connection once it went through; emptied at start
 mcp-credentials/            empty since the files of `${file:VAR}` moved to memory; removed at start
 ```
 
@@ -144,12 +147,18 @@ Rules:
 1. Any change to what lives on disk is a new step at the end of its ladder.
 2. A shipped step is never edited nor removed. The registry snapshots in `src/datadir/ladder.test.ts`
    and `src/db/ladder.test.ts`, and the per-version `system.db` schema snapshot, fail when one is.
+   Its body lives in `src/datadir/steps/` or `src/db/frozen/`, a copy of what it ran when it shipped:
+   it imports no live module of the engine (only node, packages, the logger and other frozen files),
+   so a later change to a store, a schema or a default never changes what an old data-dir goes
+   through. What it needs of the running engine (the data-dir, `rerun.db`, the keyring) comes in
+   through `StepIo` (`src/datadir/step-io.ts`). `src/datadir/frozen-steps.test.ts` fails otherwise.
 3. A step must be re-runnable (a crash between the step and the version write replays it) and must
    not break the engine still running beside it: `rerun update` migrates before the restart. Add
    first, remove in a later step. One exception so far: `brain.db` step 4 and `system.db` step 12
    drop the vector indexes, and an older engine that opens those files (a `rerun rollback`) finds
    no index, so its Brain search and memory recall fall back to keywords only.
-4. A step ships with a test that starts from the previous version.
+4. A step ships with a test that starts from the previous version (`src/db/system-steps.test.ts` for
+   `system.db`, `src/db/ladder.test.ts` for the other databases).
 
 An engine older than the data-dir it finds leaves it untouched and boots; `/health` reports
 `dataVersion` against `dataVersionTarget` and `GET /doctor` says what is wrong, read-only.
@@ -171,12 +180,17 @@ rerun mcp status <agentId>      Check an agent's MCP server connections
 rerun mcp logout <id> <server>  Clear a stored MCP token
 rerun doctor                    Check the data-dir without changing it (exits 1 on a failure)
 rerun unseal [--forget]         Put the sealed credentials back in clear (engine stopped)
-rerun update [--no-restart]     Pull, rebuild, migrate and restart the service (git checkout)
+rerun update [--no-restart] [--force]
+                                Pull, rebuild, migrate and restart the service (git checkout),
+                                once no run is in flight (10 min at most; --force: at once)
 rerun update --artifact <url> --sha256 <hex> --commit <sha>
                                 Install a prebuilt release, migrate and restart the service
 rerun rollback                  Go back to the previous release and restart the service (kept
                                 for 5 minutes after an update, then removed)
-rerun install-layout            Write the launcher and the systemd units for the release layout
+rerun install-layout            Set the release layout as root: releases owned by root, config in /etc,
+                                launcher and systemd units
+rerun release <action>          What an update does as root to the releases: place, switch, prune,
+                                rollback, drop-previous, sweep-legacy
 rerun install-browser           Install Chromium for the browser tool
 rerun install-desktop           Install the window manager and VNC server behind the screen
 rerun install-pip               Install pip, so the coworkers can add the Python libraries they need
@@ -276,8 +290,8 @@ are not sent to the model on every step: it finds them with `tool_search` and ru
 `tool_call` ([docs/GUIDE.md](./docs/GUIDE.md#tools-on-demand)).
 
 With `selfImprovement.enabled`, a coworker can also rewrite its soul, set its answer length,
-install packages and register MCP servers, and after each run a curator can keep a durable memory
-(`autoMemory`). Skills are written by the coworker with its skill tools, or offered with
+install packages and register MCP servers, and a curator reading its turns a few at a time can keep
+durable memories (`autoMemory`). Skills are written by the coworker with its skill tools, or offered with
 `skill_propose` for the user to accept or dismiss.
 
 The shell runs in the coworker's workspace behind a command-policy denylist. Run the engine in its
@@ -314,6 +328,19 @@ on start.
 
 The app attaches it to a workspace: the first one gets the engine of `docker-compose.yml`, any
 other is paired from Servers, in the workspace menu (see https://docs.rerun.build/self-host/servers).
+
+### What a coworker cannot break without sudo
+
+Under the release layout, everything the engine runs from belongs to root: `/opt/rerun` (`releases/`,
+`current`, `previous`) and its config, `/etc/rerun/config.env` (`root:rerun`, 0640, a link to it stays
+at `<data-dir>/config.env`). The service user writes only its data-dir and the empty-or-taken
+`/opt/rerun/reserve`. A coworker's `rm -rf /*` without sudo then loses the data-dir, but the engine
+starts again on its key and its address, and a backup can be restored onto it. The unit also sets
+`TMPDIR=/tmp`: unset, a `rm -rf $TMPDIR/*` is `rm -rf /*`. An update downloads as the service user
+into `/var/tmp`, then runs `rerun release place|switch|prune` through sudo; `rerun install-layout`
+runs itself through sudo and moves an older box to this layout at its first update onto it. Going back
+to a release from before this layout (the automatic rollback, `rerun rollback`, an older artifact) gives
+`/opt/rerun` back to the service user, whose updater writes it; the next update gives it to root again.
 
 ### The engine and what its coworkers start
 
@@ -399,6 +426,7 @@ with room (the inotify watches, a full `/tmp`) is left as it was said.
 | `RERUN_HUB_BASE_URL` | _unset_ | Base URL of the app, for embeddings, notifications and the hub tools |
 | `RERUN_LOG_LEVEL` | `info` | pino log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`) |
 | `RERUN_CODEX_PATH` | _unset_ (`/usr/local/bin/codex` in the image) | Absolute path to the Codex CLI, when it is not on the service user's `PATH` |
+| `RERUN_AGY_PATH` | _unset_ | Absolute path to Antigravity's CLI. Unset, the engine downloads the version it pins on the first Google AI plan connected |
 | `RERUN_DESKTOP` | _unset_ | `off` keeps the screen and the computer tools shut on this engine |
 | `RERUN_REMOTE_COMPUTERS` | _unset_ | `off` refuses linked computers on this engine: no `/remote/*`, no `remote_*` tools |
 | `RERUN_FOREMAN_CHECKINS` | _unset_ | `off` stops every check-in of the Chief of Staff on this engine, whatever its own switch says |

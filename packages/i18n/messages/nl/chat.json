@@ -14,6 +14,7 @@
         "copy": "Kopiëren",
         "copyLink": "Link kopiëren",
         "link": "Link",
+        "fork": "Afsplitsen",
         "delete": "Verwijderen",
         "editHint": "De antwoorden na dit bericht worden vervangen.",
         "cancel": "Annuleren",
@@ -82,6 +83,10 @@
     "tableCard": {
         "openDisabledReason": "Open deze coworker vanaf het bord om zijn database te bekijken."
     },
+    "tableLinks": {
+        "action": "{action, select, created {Tabel aangemaakt} updated {Tabel bijgewerkt} other {Tabel gelezen}}",
+        "openTable": "Tabel {table} openen"
+    },
     "conversation": {
         "emptyTitle": "Nog geen berichten",
         "emptyDescription": "Start een gesprek om hier berichten te zien",
@@ -147,11 +152,6 @@
         "showLess": "Minder tonen",
         "showMore": "Meer tonen",
         "openFile": "{path} openen",
-        "branch": {
-            "previous": "Vorige versie",
-            "next": "Volgende versie",
-            "page": "{current} van {total}"
-        },
         "goodResponse": "Goed antwoord",
         "badResponse": "Slecht antwoord",
         "regenerate": "Opnieuw genereren",
@@ -230,11 +230,35 @@
         "summarized": "{count, plural, one {# eerder bericht samengevat} other {# eerdere berichten samengevat}}",
         "recovered": "~{tokens} tokens vrijgemaakt"
     },
+    "routeDivider": {
+        "label": "Slimme routering",
+        "otherwise": "Al het andere",
+        "modelOn": "{model} via {connection}",
+        "why": "Waarom",
+        "whyTitle": "Waarom {route}",
+        "boundary": {
+            "first-message": "Slimme routering las het eerste bericht van deze chat.",
+            "compaction": "Slimme routering las het bericht opnieuw nadat deze chat was samengevat.",
+            "idle": "Slimme routering las het bericht opnieuw na een pauze die langer duurde dan de cache een chat bewaart."
+        },
+        "matched": "Het paste bij de route:",
+        "matchedSure": "Het paste bij de route, {percent}% zeker:",
+        "unsure": "Geen route paste duidelijk, dus deze chat draait op {model}, het reservemodel.",
+        "unavailable": "Slimme routering antwoordde niet op tijd, dus deze chat draait op {model}, het reservemodel.",
+        "stays": "Deze chat blijft op {model} tot de volgende pauze of samenvatting, zodat de cache blijft werken."
+    },
     "providerSwitch": {
         "limit": "Limiet van {plan} bereikt · {model}",
         "limitUntil": "Limiet van {plan} bereikt · {model} tot {time}",
         "limitUntilDate": "Limiet van {plan} bereikt · {model} tot {date}, {time}",
-        "back": "{plan} is gereset. Weer op {model}."
+        "back": "{plan} is gereset. Weer op {model}.",
+        "failed": "{plan} niet beschikbaar · {model}"
+    },
+    "limitPause": {
+        "resumesAt": "gaat verder om {time}",
+        "resumesOn": "gaat verder op {date}, {time}",
+        "resuming": "gaat nu verder",
+        "switch": "Ander model kiezen"
     },
     "scheduledRun": {
         "label": "Geplande run",
@@ -346,6 +370,25 @@
         "promptTitle": "Prompt van {name}",
         "payloadTitle": "Payload van {name}"
     },
+    "triggerOrigin": {
+        "active": "Actief",
+        "paused": "Gepauzeerd",
+        "url": "URL",
+        "copyUrl": "URL kopiëren",
+        "calls": "Aanroepen",
+        "callsValue": "{count, plural, one {# aanroep} other {# aanroepen}}, laatste {when}",
+        "callsNever": "Nooit aangeroepen",
+        "when": "Wanneer",
+        "lastRun": "Laatste run",
+        "lastRunNever": "Nooit gedraaid",
+        "instruction": "Instructie",
+        "openInTriggers": "Openen in Triggers",
+        "openInScheduled": "Openen in Gepland",
+        "webhookDeleted": "Deze webhook bestaat niet meer",
+        "routineDeleted": "Deze routine bestaat niet meer",
+        "webhookDeletedDescription": "Hij is na deze run verwijderd.",
+        "routineDeletedDescription": "Ze is na deze run verwijderd."
+    },
     "question": {
         "tooManyFiles": "Je kunt maximaal {max} bestanden bijvoegen. {rejected} zijn niet toegevoegd.",
         "uploadsFailed": "{count, plural, one {# bijlage kon niet worden geüpload. Probeer het opnieuw of verwijder hem voordat je antwoordt.} other {# bijlagen konden niet worden geüpload. Probeer het opnieuw of verwijder ze voordat je antwoordt.}}"
@@ -446,7 +489,7 @@
         "continue": {
             "title": "De run voortzetten",
             "cta": "Doorgaan",
-            "description": "Gaat verder waar de coworker werd onderbroken."
+            "description": "Gaat verder waar de run werd onderbroken."
         },
         "retry": {
             "title": "Opnieuw proberen",
@@ -476,14 +519,14 @@
             "cta": "Hervatten"
         },
         "preTrial": {
-            "body": "Je hebt de {credits} van een nieuw account opgebruikt. Met een abonnement krijg je de rest.",
+            "body": "Je hebt de {credits, plural, one {# credit} other {# credits}} van een nieuw account opgebruikt. Met een abonnement krijg je de rest.",
             "actionDescription": "Je coworkers blijven werken, altijd opzegbaar."
         },
         "subscribe": {
             "title": "Nu abonneren",
             "cta": "Abonneren",
-            "descriptionTrial": "Beëindigt je proefperiode vandaag. Elke maand {credits} inbegrepen.",
-            "description": "Elke maand {credits} inbegrepen."
+            "descriptionTrial": "Beëindigt je proefperiode vandaag. Elke maand {credits, plural, one {# credit} other {# credits}} inbegrepen.",
+            "description": "Elke maand {credits, plural, one {# credit} other {# credits}} inbegrepen."
         },
         "topUp": {
             "title": "{brand}-tegoed opwaarderen",
@@ -492,7 +535,7 @@
         },
         "usedUp": {
             "noCredit": "Deze workspace heeft nog geen {brand}-tegoed.",
-            "trial": "Je hebt de {credits} van je gratis proefperiode opgebruikt.",
+            "trial": "Je hebt de {credits, plural, one {# credit} other {# credits}} van je gratis proefperiode opgebruikt.",
             "period": "Je hebt je {brand}-tegoed voor deze periode opgebruikt."
         },
         "ownConnection": {
@@ -608,8 +651,6 @@
     },
     "promptInput": {
         "tooLarge": "{count, plural, one {{names} is te groot om bij te voegen.} =2 {{names} zijn te groot om bij te voegen.} other {{names} en nog {more} zijn te groot om bij te voegen.}}",
-        "addFiles": "Foto's of bestanden toevoegen",
-        "takeScreenshot": "Screenshot maken",
         "noMatchingFiles": "Geen bestanden van de toegestane types.",
         "tooManyFiles": "Je kunt maximaal {max} bestanden bijvoegen. {rejected} zijn niet toegevoegd.",
         "uploadFiles": "Bestanden uploaden",
@@ -649,7 +690,17 @@
         "inFolder": "In {folder}",
         "titleWindow": "{coworker, select, none {{app} gebruiken op <computer></computer>} other {{coworker} wil {app} gebruiken op <computer></computer>}}",
         "onlyThisWindow": "Alleen dit venster",
-        "screenNote": "Het gebruikt je muis en toetsenbord tot het klaar is. Beweeg de muis om ze terug te nemen."
+        "screenNote": "Het gebruikt je muis en toetsenbord tot het klaar is. Beweeg de muis om ze terug te nemen.",
+        "screenGrant": {
+            "allowOnce": "Eén keer toestaan",
+            "moreDurations": "Langer toestaan",
+            "routinesOff": "Routines gebruiken hem nog steeds niet: deze computer werkt alleen als er iemand in een chat is",
+            "menu": {
+                "hour": "1 uur lang",
+                "tonight": "Tot vanavond",
+                "always": "Altijd"
+            }
+        }
     },
     "computerLink": {
         "title": "Je computer koppelen",
@@ -684,6 +735,11 @@
         "label": "Job beëindigd op <computer>#{handle}</computer>",
         "viewReport": "Rapport bekijken",
         "reportTitle": "Wat #{computer} meldde"
+    },
+    "callEnd": {
+        "failed": "Mislukt",
+        "answered": "Beantwoord",
+        "viewReport": "Rapport bekijken"
     },
     "featureRequest": {
         "kinds": {
@@ -722,7 +778,7 @@
             "needsYes": "Het scherm van #{computer} gevraagd",
             "outsideWindow": "Klik buiten {app} geweigerd",
             "locked": "#{computer} is vergrendeld",
-            "asleep": "#{computer} slaapt",
+            "asleep": "Het scherm van #{computer} is uit",
             "paused": "#{computer} is gepauzeerd",
             "offline": "#{computer} is offline",
             "screenRecordingOff": "Schermopname staat uit op #{computer}",
@@ -734,7 +790,7 @@
         "why": {
             "outsideWindow": "Alleen het gekozen venster: {title}",
             "locked": "Ontgrendel hem en vraag het opnieuw",
-            "asleep": "Maak hem wakker en vraag het opnieuw",
+            "asleep": "Iemand bij de computer beweegt de muis, vraag het dan opnieuw",
             "paused": "Iemand heeft hem gepauzeerd vanaf de computer",
             "offline": "De {brand}-app draait er niet op",
             "screenRecordingOff": "Zet het aan in je account, tabblad Desktop-app",
@@ -743,5 +799,16 @@
         },
         "captureGone": "De opname wordt niet meer bewaard",
         "captureAlt": "Het venster dat de coworker zag"
+    },
+    "audio": {
+        "play": "{name} afspelen",
+        "pause": "{name} pauzeren",
+        "seek": "Spoelen in {name}",
+        "download": "{name} downloaden"
+    },
+    "fork": {
+        "forkedNew": "Afgesplitst naar een nieuwe thread",
+        "open": "Openen",
+        "forkedFrom": "Afgesplitst van"
     }
 }

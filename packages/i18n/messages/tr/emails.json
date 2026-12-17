@@ -14,7 +14,6 @@
             "accessEnds": "Erişim bitişi",
             "amount": "Tutar",
             "archivedOn": "Arşivlenme tarihi",
-            "archivedSince": "Arşivlenme tarihi",
             "coworker": "Coworker",
             "coworkers": "Coworker'lar",
             "coworkersSaved": "Kayıtlı coworker'lar",
@@ -30,40 +29,59 @@
             "trialEnded": "Deneme bitti",
             "trialEnds": "Deneme bitişi",
             "workspace": "Çalışma alanı",
-            "workspacePaused": "Çalışma alanı duraklatıldı"
+            "workspacePaused": "Çalışma alanı duraklatıldı",
+            "backOn": "Dönüş tarihi",
+            "runsLast90Days": "Çalıştırmalar, son 90 gün"
         }
     },
     "subjects": {
         "signInCode": "{brand} kodunuz: {code}",
         "publishedAccessCode": "{pageTitle} için açma kodunuz: {code}",
         "lifetimeCode": "Rerun ömür boyu kodunuz: {code}",
+        "partnerOffer": "{partner} teklifiniz {brand} için ödendi",
         "workspaceInvite": "{brand}'da {workspaceName} çalışma alanına davet edildiniz",
         "appNotice": "{appName}: işlem gerekiyor",
         "budgetExhausted": "{workspace} çalışma alanının {brand} kredisi bitti",
-        "onboardingResume": "{brand} kurulumunuz tamamlanmadı",
+        "onboardingResume": "{brand} kurulumunuzu tamamlayın, sizi şimdiden özledik",
         "agentRecommendations": "{count, plural, one {{company} için uygun # {brand} coworker} other {{company} için uygun # {brand} coworker}}",
         "agentIdle": "{agentName} hazır ama henüz çalışmadı",
-        "teamInvite": "{workspaceName} için ekibinizi davet edin",
-        "automateAgent": "{agentName} adlı coworker'ı {manualRuns, plural, other {# kez}} elle çalıştırdınız, sonrakini zamanlayın",
+        "teamInvite": "Çalışma arkadaşlarınızı {workspaceName} alanına ücretsiz davet edin ({brand})",
+        "automateAgent": "Coworker'ınız siz olmadan otopilotta çalışsın",
         "trialStarted": "{trialDays} günlük {brand} denemeniz etkin",
         "trialEnding": "{daysLeft, plural, =1 {{brand} denemeniz yarın bitiyor} other {{brand} denemeniz # gün içinde bitiyor}}",
-        "trialFinalNoticeCard": "{brand} planınız 2 saat içinde başlıyor",
         "trialFinalNoticeNoCard": "{brand} denemeniz 2 saat içinde bitiyor, coworker'larınızın çalışmaya devam etmesi için bir kart ekleyin",
         "trialEndedPaymentFailed": "İlk {brand} ödemeniz başarısız oldu, çalışma alanınız 24 saat içinde duraklatılacak",
         "trialEndedNoCard": "{brand} denemeniz sona erdi, çalışma alanınız 2 saat içinde duraklatılacak",
         "paymentFailed": "Ödeme reddedildi: çalışma alanınız {days, plural, =1 {bir gün} other {# gün}} içinde duraklatılacak",
         "subscriptionEnding": "{daysLeft, plural, =1 {{brand} aboneliğiniz yarın bitiyor} other {{brand} aboneliğiniz # gün içinde bitiyor}}",
-        "archiveExpiring": "{kind, select, sandbox {Arşivlenen {brand} sandbox'ınız {date} tarihinde silinecek} other {Duraklatılan {brand} çalışma alanınız {date} tarihinde silinecek}}",
-        "sandboxIdle": "{brand} sandbox'ınızı açmazsanız {date} tarihinde arşivlenecek",
+        "archiveExpiring": "Duraklatılan {brand} çalışma alanınız {date} tarihinde silinecek",
         "renewalReminder": "{daysLeft, plural, =1 {{brand} planınız yarın yenileniyor} other {{brand} planınız # gün içinde yenileniyor}}",
-        "creatorPitch": "Rerun'da oluşturduğunuz coworker'ları satın",
         "organizationCreditOut": "{workspaceName} çalışma alanının kredisi kalmadı",
         "organizationBillingWelcome": "{organization}, {brand} üzerinde hazır",
         "organizationBillingPaymentFailed": "{organization} için ödeme reddedildi",
         "organizationBillingSuspended": "{organization} askıya alındı",
         "organizationBillingDeletion": "{organization} ve çalışma alanları {date} tarihinde silinecek",
-        "machineDisk": "{level, select, nearlyFull {{workspace} diski neredeyse dolu} other {{workspace} diski {percent} dolu}}",
-        "runAlert": "Uyarı: {sentence}"
+        "organizationBillingAppsPack": "{organization} uygulamalarınız yolda",
+        "machineDisk": "{workspace} çalışma alanının diski {percent} oranında dolu",
+        "runAlert": "Uyarı: {sentence}",
+        "workspacePaused": "{brand} çalışma alanınız duraklatıldı, her şey {keptUntil} tarihine kadar saklanır",
+        "connectAi": "Yapay zekanızı {brand} ürününe bağlayın (Claude, ChatGPT...)",
+        "connectTool": "{tool} aracını {brand} ürününe bağlayın, coworker'larınız içinde çalışsın",
+        "moreTime": "Daha fazla zamana mı ihtiyacınız var? {count} gün daha alın",
+        "cardAbandonedReminder": "Bitiremediniz mi? Size bir hediyemiz var",
+        "cardAbandonedCardless": "{brand} {days} günlük ücretsiz deneme, kart gerekmez",
+        "pauseResuming": "{daysLeft, plural, =1 {{brand} çalışma alanınız yarın geri dönüyor} other {{brand} çalışma alanınız {date} tarihinde geri dönüyor}}",
+        "switchToYearly": "Yıllık planla {brand}'da %{percent} tasarruf edin",
+        "referralInvite": "Bir arkadaşınıza bir ay {brand} hediye edin, siz de bir ay kazanın",
+        "usageReview": "{months} aylık {brand}: coworker'larınız neler yaptı",
+        "usageDrop": "{brand} coworker'larınız bu ay neler yaptı",
+        "agencyWhiteLabelIntro": "{brand} White Label ile tanışın: müşterilerinize yapay zeka ajanı satın",
+        "agencyWhiteLabelCancelled": "Ayrılmadan önce: {brand} White Label size uygun olabilir mi?",
+        "trustpilotInvite": "{brand} hakkındaki geri bildiriminiz bize çok yardımcı olur",
+        "connectToolAny": "LinkedIn ve WhatsApp'ı {brand} ürününe bağlayın, coworker'larınız içlerinde çalışsın",
+        "moreTimeLight": "Daha fazla zamana mı ihtiyacınız var? {count} gün daha deneme alın",
+        "organizationBillingTrialStarted": "{organization} için ücretsiz denemeniz başladı",
+        "organizationBillingTrialEnding": "{organization} için ücretsiz denemeniz yarın bitiyor"
     },
     "reasons": {
         "mine": "Bu çalıştırmayı siz başlattınız.",
@@ -98,6 +116,13 @@
         "button": "Kodumu kullan",
         "footnote": "Kod yalnızca bir kez, tek bir çalışma alanında çalışır. Bu e-postayı saklayın: satın alma kanıtınızdır. Sorunuz mu var? Bu e-postayı yanıtlayın."
     },
+    "partnerOffer": {
+        "preview": "{partner} teklifiniz ödendi, çalışma alanınızda etkinleştirin",
+        "heading": "Teklifiniz ödendi",
+        "body": "Satın alımınız için teşekkürler. {brand} için ilk {months, plural, one {# ay} other {# ay}} karşılandı. Planınızı başlatmak için giriş yapın veya hesabınızı oluşturun.",
+        "button": "Teklifimi etkinleştir",
+        "footnote": "Teklif bir kez, tek bir çalışma alanında geçerlidir. Sonrasında planınız, siz iptal edene kadar her ay olağan fiyatından yenilenir. Sorunuz mu var? Bu e-postayı yanıtlayın."
+    },
     "workspaceInvite": {
         "preview": "{brand}'da {workspaceName} çalışma alanına davet edildiniz",
         "heading": "Davet edildiniz",
@@ -110,15 +135,12 @@
     "teamInvite": {
         "preview": "{workspaceName} için ekibinizi davet edin",
         "heading": "{workspaceName} için ekibinizi davet edin",
-        "firstRun": "<strong>{agentName}</strong> ilk başarılı çalıştırmasını tamamladı ve bu çalışma alanında hâlâ yalnızca siz varsınız.",
-        "access": "Sonuçlarını başka biri okuyacaksa, yapmak üzere olduğu şeyi onaylayacaksa veya siz yokken iş akışını sürdürecekse, kendi erişimine ihtiyacı var.",
         "button": "Ekibinizi davet edin",
         "footnote": "Kimin katılacağına siz karar verirsiniz. Siz bir davet gönderene kadar hiçbir şey paylaşılmaz.",
-        "fallbackAgent": "Coworker'ınız"
-    },
-    "runFailed": {
-        "heading": "{agentName} bir hatada durdu",
-        "button": "Neyin bozulduğunu gör"
+        "fallbackAgent": "Coworker'ınız",
+        "alone": "Bu çalışma alanında hâlâ tek kişi sizsiniz ve <strong>{agentName}</strong> yalnızca sizin için çalışıyor.",
+        "free": "Davet edilen üyeler ücretsizdir: aynı coworker'larla konuşur, onlara görev verir ve yapmak üzere oldukları işleri onaylar.",
+        "dayOnUs": "Bir ekip arkadaşını davet etmek deneme sürenize bir ücretsiz gün ekler."
     },
     "budgetExhausted": {
         "heading": "{brand} krediniz bitti",
@@ -185,72 +207,49 @@
         "footnote": "Birini seçip kurulumunu gözden geçirene kadar hiçbir şey çalışmaz."
     },
     "automateAgent": {
-        "preview": "{agentName} adlı coworker'ı {manualRuns, plural, other {# kez}} elle başlattınız",
-        "heading": "{agentName} kendi kendine başlasın",
-        "body": "<strong>{agentName}</strong> adlı coworker'ı {period} <strong>{manualRuns, plural, other {# kez}}</strong> kendiniz başlattınız ve her biri tamamlandı.",
-        "workflowWorks": "İş akışı çalışıyor. Bir zamanlamayla, siz uygulamayı açıp başlatmadan aynı işi yapar.",
-        "button": "Sonraki çalıştırmayı zamanlayın",
+        "preview": "{agentName} her gün kendi başına çalışabilir",
+        "heading": "{agentName} siz olmadan çalışsın",
+        "body": "Şimdilik <strong>{agentName}</strong> yalnızca siz istediğinizde çalışıyor. {agentName} için her gün, siz yokken bile kendi kendine çalışan bir görev verin.",
+        "button": "Günlük bir görev verin",
         "footnote": "Zamanlamayı kaydedilmeden önce gözden geçirirsiniz ve istediğiniz zaman duraklatabilirsiniz.",
-        "periods": {
-            "lastWeek": "son bir haftada",
-            "lastTwoWeeks": "son iki haftada"
-        }
+        "examples": "Her sabah bir özet, haftalık bir rapor, sessizleşen potansiyel müşterilerin takibi: bir kez ayarlarsınız."
     },
     "onboardingResume": {
         "preview": "{brand} kurulumunuz tamamlanmadı",
         "headingNamed": "{firstName}, kurulumunuz tamamlanmadı",
         "heading": "Kurulumunuz tamamlanmadı",
-        "leftEarly": "Çalışma alanınız oluşturuldu ama kurulum bitmeden ayrıldınız. Yaklaşık bir dakika sürer: siteniz ve zaten kullandığınız araçlar.",
-        "whyItMatters": "{brand}'ın size hangi coworker'ları önereceğine bu iki yanıt karar verir. Onlar olmadan genel listeyi görürsünüz.",
+        "leftEarly": "Çalışma alanınız oluşturuldu ama kurulum bitmeden ayrıldınız. Verdiğiniz tüm yanıtlar saklandı: kaldığınız yerden devam edin.",
+        "whyItMatters": "Bittiğinde Chief of Staff'ınız, üzerinizden almak istediğiniz işler için ilk coworker'larınızı sizinle birlikte oluşturur.",
         "button": "Kurulumu tamamla",
-        "footnote": "Çalışma alanınıza geldiğinizde sorular kendiliğinden yeniden açılır."
+        "stoppedAt": "<strong>{step}</strong> adımında kaldınız. Verdiğiniz tüm yanıtlar saklandı: tam oradan devam edin.",
+        "steps": {
+            "industry": "ne iş yaptığınızı bize anlatma",
+            "team": "ekibinizi davet etme",
+            "view": "çalışma alanınızı nasıl göreceğinizi seçme",
+            "engine": "çalışma alanınızı başlatma"
+        },
+        "video": "{brand} sizin için yeni mi? <video>İlk coworker'ınızı 5 dakikada nasıl oluşturacağınızı görün</video>."
     },
     "archiveExpiring": {
-        "preview": "{kind, select, sandbox {Arşivlenen {brand} sandbox'ınız {date} tarihinde silinecek} other {Duraklatılan {brand} çalışma alanınız {date} tarihinde silinecek}}",
-        "heading": "{kind, select, sandbox {Arşivlenen sandbox'ınız {date} tarihinde silinecek} other {Duraklatılan çalışma alanınız {date} tarihinde silinecek}}",
-        "statusNamed": "{kind, select, sandbox {<strong>{workspaceName}</strong>, <strong>{pausedOn}</strong> tarihinden beri arşivde. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.} other {<strong>{workspaceName}</strong>, <strong>{pausedOn}</strong> tarihinden beri duraklatılmış durumda. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.}}",
-        "statusUnnamed": "{kind, select, sandbox {Çalışma alanınız <strong>{pausedOn}</strong> tarihinden beri arşivde. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.} other {Çalışma alanınız <strong>{pausedOn}</strong> tarihinden beri duraklatılmış durumda. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.}}",
-        "deletion": "{kind, select, sandbox {<strong>{date}</strong> tarihinde kayıtlı kopya kalıcı olarak silinir ve geri getirilemez. Tam bıraktığınız gibi geri almak için o tarihten önce sandbox'ınızı açıp yeniden etkinleştirilmesini isteyin.} other {<strong>{date}</strong> tarihinde kayıtlı kopya kalıcı olarak silinir ve geri getirilemez. O tarihten önce abone olursanız çalışma alanınız tam bıraktığınız gibi geri gelir.}}",
-        "button": "{kind, select, sandbox {Sandbox'ımı aç} other {Çalışma alanımı geri getir}}",
-        "footnote": "{kind, select, sandbox {Bu, bu sandbox hakkındaki son e-posta.} other {Bu, bu çalışma alanı hakkındaki son e-posta.}}"
-    },
-    "creatorInvite": {
-        "previewOutreach": "Herkese açık çalışmalarınızdan hazırlandı. Profilinizi ve sandbox'ınızı alın.",
-        "previewApplication": "Kabul edildiniz. Sandbox'ınızı alın ve şablon oluşturmaya başlayın.",
-        "headingOutreach": "Tebrikler, {firstName}",
-        "headingApplication": "Kabul edildiniz, {firstName}",
-        "introOutreach": "Profiliniz, yapay zeka coworker'ları tasarlayıp devreye alan profesyonellerden oluşan dizinimize az önce eklendi. İlanınızı herkese açık çalışmalarınızdan önceden doldurduk.",
-        "introApplication": "Rerun Creator programına başvurunuzu inceledik ve sizi aramızda görmekten mutluluk duyarız.",
-        "cardAlt": "Rerun Uzman kartı: {firstName}",
-        "sandbox": "Aşağıdaki bağlantı, creator hesabınızı oluşturur ve size bir sandbox verir: coworker oluşturduğunuz, onları şablon olarak kaydettiğiniz ve pazar yerinde yayınladığınız sınırsız bir çalışma alanı. Creator'lar yayınladıkları her ücretli şablonun gelirini alır.",
-        "button": "Box'ımı al",
-        "conditions": "Sandbox açılmadan önce program koşullarını kabul etmeniz istenecek. Bir dakika sürer. Herkese açık ilanınızı istediğiniz zaman uygulamadan düzenleyebilirsiniz.",
-        "fallbackLink": "Düğme çalışmazsa bunu tarayıcınıza yapıştırın: <link>{url}</link>",
-        "signoff": "Rerun Ekibi",
-        "unsubscribe": "Profilimi kaldır"
-    },
-    "creatorPitch": {
-        "preview": "Rerun'da oluşturduğunuz coworker'ları satın",
-        "headingNamed": "{firstName}, oluşturduğunuzu satın",
-        "heading": "Oluşturduğunuzu satın",
-        "bodyWithAgent": "Rerun'da <strong>{agentName}</strong> adlı coworker'ı oluşturdunuz. Başkalarının da yaşadığı bir sorunu çözüyorsa, onu tek tıkla kurulan bir şablona dönüştürebilirsiniz.",
-        "bodyWithoutAgent": "Rerun'da çalışan coworker'lar oluşturdunuz. İçlerinden biri başkalarının da yaşadığı bir sorunu çözüyorsa, onu tek tıkla kurulan bir şablona dönüştürebilirsiniz.",
-        "creator": "Bir Rerun Creator olarak fiyatı siz belirlersiniz, ödemeyi ve size yapılacak ödemeleri biz yönetiriz; alıcılar zaten çalışan bir kuruluma ulaşır.",
-        "button": "Creator olun",
-        "footnoteWithAgent": "{agentName} ile başlayın veya pazar yeri için sıfırdan bir şey oluşturun.",
-        "footnoteWithoutAgent": "Zaten sahip olduğunuz bir coworker ile başlayın veya pazar yeri için sıfırdan bir şey oluşturun."
+        "preview": "Duraklatılan {brand} çalışma alanınız {date} tarihinde silinecek",
+        "heading": "Duraklatılan çalışma alanınız {date} tarihinde silinecek",
+        "statusNamed": "<strong>{workspaceName}</strong>, <strong>{pausedOn}</strong> tarihinden beri duraklatılmış durumda. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.",
+        "statusUnnamed": "Çalışma alanınız <strong>{pausedOn}</strong> tarihinden beri duraklatılmış durumda. Coworker'ları ve bildikleri her şey hâlâ kayıtlı ve bu, kayıtlı kalacakları son hafta.",
+        "deletion": "<strong>{date}</strong> tarihinde kayıtlı kopya kalıcı olarak silinir ve geri getirilemez. O tarihten önce abone olursanız çalışma alanınız tam bıraktığınız gibi geri gelir.",
+        "button": "Çalışma alanımı geri getir",
+        "footnote": "Bu, bu çalışma alanı hakkındaki son e-posta."
     },
     "paymentFailed": {
         "heading": "Ödemeniz reddedildi",
         "renewal": {
-            "bodyWithAmount": "{workspace} yenilemesi ({amount}) gerçekleşmedi. Coworker'larınız {pausedAt} itibarıyla durur. Hiçbir şey silinmez.",
-            "body": "{workspace} yenilemesi gerçekleşmedi. Coworker'larınız {pausedAt} itibarıyla durur. Hiçbir şey silinmez."
+            "bodyWithAmount": "Yenileme ödemesi ({workspace}, {amount}) gerçekleşmedi. Coworker'larınız {pausedAt} tarihinde duracak. Hiçbir şey silinmez. Başka bir kartla ödeyin, çalışmaya devam etsinler.",
+            "body": "Yenileme ödemesi ({workspace}) gerçekleşmedi. Coworker'larınız {pausedAt} tarihinde duracak. Hiçbir şey silinmez. Başka bir kartla ödeyin, çalışmaya devam etsinler."
         },
         "first": {
-            "bodyWithAmount": "{workspace} çalışma alanının ilk ödemesi ({amount}) gerçekleşmedi. Coworker'larınız {pausedAt} itibarıyla durur. Hiçbir şey silinmez.",
-            "body": "{workspace} çalışma alanının ilk ödemesi gerçekleşmedi. Coworker'larınız {pausedAt} itibarıyla durur. Hiçbir şey silinmez."
+            "bodyWithAmount": "İlk ödeme ({workspace}, {amount}) gerçekleşmedi. Coworker'larınız {pausedAt} tarihinde duracak. Hiçbir şey silinmez. Başka bir kartla ödeyin, çalışmaya devam etsinler.",
+            "body": "İlk ödeme ({workspace}) gerçekleşmedi. Coworker'larınız {pausedAt} tarihinde duracak. Hiçbir şey silinmez. Başka bir kartla ödeyin, çalışmaya devam etsinler."
         },
-        "button": "Faturayı öde"
+        "button": "Başka bir kartla öde"
     },
     "renewalReminder": {
         "preview": "{brand} planınız {date} tarihinde yenileniyor",
@@ -258,13 +257,6 @@
         "body": "<strong>{workspace}</strong> için plan yenilenmeden önce size hatırlatmamızı istediniz. Plan <strong>{date}</strong> tarihinde yenilenir ve kayıtlı kart o tarihte ücretlendirilir. O tarihe kadar coworker'larınız olduğu gibi çalışmaya devam eder.",
         "button": "Planımı gözden geçir",
         "footnote": "İptal mi etmek istiyorsunuz? {date} tarihinden önce çalışma alanı menünüzdeki Faturalandırma bölümünden iptal edin, kartınız yeniden ücretlendirilmez."
-    },
-    "sandboxIdle": {
-        "preview": "{brand} sandbox'ınızı açmazsanız {date} tarihinde arşivlenecek",
-        "heading": "Sandbox'ınız {date} tarihinde arşivlenecek",
-        "unused": "{brand} sandbox'ınız <strong>{lastActive}</strong> tarihinden beri açılmadı. Bir sandbox sizin için çalışan bir makineyi ayakta tutar, bu yüzden 30 gün kullanılmayan bir sandbox makineyi boşaltmak için arşivlenir.",
-        "openBefore": "Sandbox'ınızı <strong>{date}</strong> tarihinden önce açarsanız hiçbir şey değişmez. O tarihten sonra coworker'ları ve verileri saklanır, ancak geri almak için yeniden etkinleştirmeyi bizden istemeniz gerekir.",
-        "button": "Sandbox'ımı aç"
     },
     "subscriptionEnding": {
         "preview": "{brand} aboneliğiniz {date} tarihinde bitiyor",
@@ -279,27 +271,30 @@
         "heading": "{reason, select, payment_failed {İlk ödemeniz başarısız oldu} other {Denemeniz sona erdi}}",
         "ended": "{reason, select, payment_failed {<strong>{workspace}</strong> için deneme <strong>{date}</strong> tarihinde sona erdi ve kartınızdan ilk tahsilat gerçekleşmedi. Bankanız yalnızca onaylamanızı istiyor olabilir.} other {<strong>{workspace}</strong> için deneme <strong>{date}</strong> tarihinde sona erdi ve coworker'larınız durdu.}}",
         "paused": "{reason, select, payment_failed {Çalışma alanınız <strong>{pausedAt} tarihinde duraklatılır</strong>. Hiçbir şey silinmez: coworker'larınız ve bildikleri her şey <strong>{keptUntil}</strong> tarihine kadar saklanır. Çalışmaya devam etmesi için duraklatılmadan önce faturayı ödeyin veya o tarihten önce istediğiniz zaman abone olun, her şey tam bıraktığınız gibi geri gelir.} other {Çalışma alanınız <strong>{pausedAt} tarihinde duraklatılır</strong>. Hiçbir şey silinmez: coworker'larınız ve bildikleri her şey <strong>{keptUntil}</strong> tarihine kadar saklanır. O tarihten önce istediğiniz zaman abone olun, her şey tam bıraktığınız gibi geri gelir.}}",
-        "button": "{reason, select, payment_failed {Faturayı öde} other {Planımı başlat}}",
+        "button": "{reason, select, payment_failed {Faturayı öde} other {Aboneliğimi etkinleştir}}",
         "footnote": "Zamanı değil mi? Böyle bırakabilirsiniz, başka bir ücret alınmaz. Çalışma alanınız {keptUntil} tarihine kadar saklanır."
     },
     "trialEnding": {
         "preview": "{brand} denemeniz {date} tarihinde bitiyor",
         "heading": "Denemeniz {daysLeft, plural, =1 {bir gün} other {# gün}} içinde bitiyor",
-        "endsOn": "<strong>{workspace}</strong> için deneme <strong>{date}</strong> tarihinde bitiyor. O tarihten itibaren planınız her ay kayıtlı karttan ücretlendirilir. Kayıtlı kart yoksa coworker'larınız durur ve çalışma alanınız deneme bittikten 2 saat sonra duraklatılır.",
+        "endsOn": "<strong>{workspace}</strong> deneme süresi <strong>{date}</strong> tarihinde bitiyor. Coworker'larınızın çalışmaya devam etmesi için aboneliğinizi buradan etkinleştirin: Stripe'ın güvenli sayfasında bir dakika sürer. Etkinleştirmezseniz çalışma alanınız deneme bittikten 2 saat sonra duraklatılır.",
         "nothingDeleted": "Hiçbir şey silinmez: coworker'larınız ve bildikleri her şey {keptUntil} tarihine kadar saklanır; abone olursanız her şey tam bıraktığınız gibi geri gelir.",
-        "button": "Planımı başlat",
-        "footnote": "Devam etmeyi düşünmüyor musunuz? {date} tarihinden önce çalışma alanı menünüzdeki Faturalandırma bölümünden iptal edin, hiçbir ücret alınmaz."
+        "button": "Aboneliğimi etkinleştir",
+        "card": {
+            "heading": "Planınız yarın başlıyor",
+            "chargeWithAmount": "<strong>{workspace}</strong> deneme süreniz <strong>{when}</strong> tarihinde bitiyor. Planınız o zaman başlar: kayıtlı karttan <strong>{amount}</strong> tahsil edilir, sonra her ay.",
+            "charge": "<strong>{workspace}</strong> deneme süreniz <strong>{when}</strong> tarihinde bitiyor. Planınız o zaman başlar ve kayıtlı karttan ödeme alınır, sonra her ay.",
+            "promise": "Söz verdiğimiz gibi, hatırlatmanız bir gün önceden burada. Coworker'larınızın çalışmaya devam etmesi için yapmanız gereken bir şey yok.",
+            "button": "Aboneliğimi yönet",
+            "footnote": "Devam etmeyecek misiniz? {when} tarihinden önce çalışma alanı menünüzdeki Faturalama bölümünden iptal edin, hiçbir ücret alınmaz."
+        }
     },
     "trialFinalNotice": {
-        "previewCard": "{brand} planınız {date} itibarıyla başlıyor",
         "previewNoCard": "{brand} coworker'larınızın çalışmaya devam etmesi için {date} öncesinde bir kart ekleyin",
         "heading": "Denemeniz 2 saat içinde bitiyor",
-        "bodyCard": "<strong>{workspace}</strong> için deneme <strong>{date}</strong> itibarıyla bitiyor. Planınız o anda başlar ve ilk ayınız kayıtlı karttan ücretlendirilir. Coworker'larınız çalışmaya devam eder, yapmanız gereken bir şey yok.",
         "noCard": "<strong>{workspace}</strong> için deneme <strong>{date}</strong> itibarıyla bitiyor ve kayıtlı bir kart yok.",
         "noCardPause": "Plan olmadan coworker'larınız deneme sonunda durur ve çalışma alanınız <strong>{pausedAt} itibarıyla duraklatılır</strong>. Hiçbir şey silinmez: coworker'larınız ve bildikleri her şey {keptUntil} tarihine kadar saklanır; abone olursanız her şey tam bıraktığınız gibi geri gelir.",
-        "buttonCard": "Planımı gözden geçir",
-        "buttonNoCard": "Planımı başlat",
-        "footnoteCard": "Devam etmeyi düşünmüyor musunuz? {date} öncesinde çalışma alanı menünüzdeki Faturalandırma bölümünden iptal edin, kartınız ücretlendirilmez."
+        "buttonNoCard": "Planımı başlat"
     },
     "trialStarted": {
         "preview": "{trialDays} günlük {brand} denemeniz etkin",
@@ -308,7 +303,7 @@
         "included": "{coworkers, plural, one {# coworker} other {# coworker}} ve {credits, plural, one {# kredi} other {# kredi}}",
         "perMonth": "{price}/ay",
         "button": "Çalışma alanını aç",
-        "footnoteCard": "Planınız {date} tarihinde kendiliğinden başlar: eklediğiniz karttan {price} tahsil edilir, ardından her ay. Devam etmeyi düşünmüyor musunuz? {date} tarihinden önce çalışma alanı menünüzdeki Faturalandırma bölümünden iptal edin, hiçbir ücret alınmaz.",
+        "footnoteCard": "Planınız {date} tarihinde kendiliğinden başlar: eklediğiniz karttan {price} tahsil edilir, sonra her ay. İlk tahsilattan bir gün önce size e-posta göndeririz ve çalışma alanı menünüzdeki Faturalama bölümünden tek tıkla iptal edersiniz.",
         "footnoteNoCard": "Deneme için kart gerekmez. {date} sonrasında devam etmek için çalışma alanı menünüzdeki Faturalandırma bölümünden bir kart ekleyin, planınız ayda {price} ile başlar. Kart olmadan coworker'larınız durur ve hiçbir ücret alınmaz."
     },
     "organizationCreditOut": {
@@ -340,24 +335,185 @@
             "heading": "{organization} {date} tarihinde silinecek",
             "body": "Aboneliğiniz sona erdi ve müşteri çalışma alanlarınız arşivlendi. {date} tarihinde kuruluş, çalışma alanları ve arşivleri kalıcı olarak silinir. Saklamak için bundan önce yeniden abone olun.",
             "button": "Yeniden abone ol"
+        },
+        "appsPack": {
+            "heading": "Uygulamalarınız yolda, {organization}",
+            "body": "{organization} artık markası altında kendi uygulamalarına sahip. Kılavuz, açılacak hesapları ve davet edilecek kişileri listeler. Sizin payınıza düşenler bitince uygulamaları biz derler, test eder ve yayınlarız. Her adımın durumunu konsolunuzun Uygulamalar sekmesinden izleyin.",
+            "button": "Kılavuzu aç"
+        },
+        "trialStarted": {
+            "heading": "Ücretsiz denemeniz başladı, {organization}",
+            "body": "{organization}, bir müşteri çalışma alanıyla {days} gün boyunca ücretsiz açık. {date} tarihinde kartınızdan {count, plural, one {# müşteri çalışma alanı} other {# müşteri çalışma alanı}} için aylık {amount} tahsil edilir, vergiler hariç, ardından siz iptal edene kadar her ay. Öncesinde durdurmak için konsolunuzda Faturalandırma bölümünden iptal edin: hiçbir şey tahsil edilmez.",
+            "button": "Konsolunuzu açın"
+        },
+        "trialEnding": {
+            "heading": "Ücretsiz denemeniz yarın bitiyor",
+            "body": "{date} tarihinde kartınızdan {organization} için {count, plural, one {# müşteri çalışma alanı} other {# müşteri çalışma alanı}} karşılığında {amount} tahsil edilir, vergiler hariç, ardından siz iptal edene kadar her ay. Durdurmak için o tarihten önce konsolunuzda Faturalandırma bölümünden iptal edin.",
+            "button": "Faturalandırmayı yönet"
         }
     },
     "machineDisk": {
-        "filling": {
-            "heading": "Makinenizin diski {percent} dolu",
-            "canAdd": "{total} GB’ın {used} GB’ı kullanılıyor. Dolmadan ayda {price} karşılığında {gb} GB ekleyin: disk hemen büyür, hiçbir şey yeniden başlamaz.",
-            "cannotAdd": "{total} GB’ın {used} GB’ı kullanılıyor. Dolmadan önce coworker'larınızın artık ihtiyaç duymadığı dosyaları silin."
-        },
-        "nearlyFull": {
-            "heading": "Makinenizin diski neredeyse dolu",
-            "canAdd": "{total} GB’ın {used} GB’ı kullanılıyor. Dolduğunda coworker'larınız işlerini kaydedemez. Ayda {price} karşılığında {gb} GB ekleyin: disk hemen büyür, hiçbir şey yeniden başlamaz.",
-            "cannotAdd": "{total} GB’ın {used} GB’ı kullanılıyor. Dolduğunda coworker'larınız işlerini kaydedemez. Artık ihtiyaç duymadıkları dosyaları silin."
-        },
-        "addStorage": "Depolama ekle"
+        "heading": "Makinenizin diski {percent} oranında dolu",
+        "usage": "{used} GB / {total} GB kullanımda. Dolduğunda coworker'larınız çalışmalarını artık kaydedemez.",
+        "free": "Yer açmak için coworker'larınızdan birinden artık ihtiyaç duymadığı eski dosyaları silmesini isteyin.",
+        "grow": "Ya da ona daha fazla alan verin, dosyalarınız korunur:",
+        "storageOption": "Ayda {price} karşılığında {gb} GB ek depolama",
+        "machineOption": "{size, select, medium {Orta boy bir makine} large {Büyük boy bir makine} other {Daha büyük bir makine}} ayda {price} daha fazlasına",
+        "openBilling": "Seçenekleri gör"
     },
     "runAlert": {
         "body": "Bu uyarıyı Bildirimler, Uyarılar bölümünde kurdunuz. Değiştirmek veya kapatmak için oraya gidin.",
         "openRuns": "Çalıştırmaları gör",
         "openRequests": "Bekleyenleri gör"
+    },
+    "workspacePaused": {
+        "preview": "Çalışma alanınız duraklatıldı, her şey {keptUntil} tarihine kadar saklanır",
+        "heading": "Çalışma alanınız duraklatıldı",
+        "body": "<strong>{workspace}</strong> için ödeme gerçekleşmedi, bu yüzden coworker'ları duraklatıldı. Hiçbir şey silinmez: coworker'lar ve bildikleri her şey <strong>{keptUntil}</strong> tarihine kadar saklanır. Başka bir kart ekleyin, her şey tek tıkla, bıraktığınız gibi geri gelsin.",
+        "button": "Başka bir kart kullan",
+        "footnote": "Şimdi uygun değil mi? Duraklatılmışken artık ücret alınmaz."
+    },
+    "connectAi": {
+        "preview": "Coworker'larınız kendi yapay zekanızla çalışır, biten kredi olmaz",
+        "heading": "Yapay zeka aboneliğinizi bağlayın (Claude, ChatGPT...)",
+        "body": "Kendi yapay zekanız bağlı değilse <strong>{agentName}</strong> ve diğer coworker'larınız {brand} kredilerinizle çalışır ve krediler bitince durur.",
+        "how": "Claude, ChatGPT veya Grok aboneliğinizi ya da bir API anahtarını bağlayın: 2 dakika sürer ve hiçbir ücret alınmaz.",
+        "button": "Yapay zekamı bağla",
+        "dayOnUs": "Yapay zekanızı bağlamak deneme sürenize bir ücretsiz gün ekler."
+    },
+    "founderNote": {
+        "subject": "Kısa bir soru",
+        "greetingNamed": "Selam {firstName},",
+        "greeting": "Selam,",
+        "intro": "Ben Théo, {brand} kurucu ortağı. Denemeni başlattığın için teşekkürler.",
+        "question": "Tek bir sorum var: {brand} senin için ne yapsın istersin?",
+        "templates": "Henüz bir fikrin yoksa uygulamada \"Templates\" düğmesine tıkla (sol sütun ya da board'undaki Template düğmesi). Olduğu gibi kurabileceğin hazır coworker'lar bulacaksın.",
+        "video": "İlk coworker'ını 5 dakikada nasıl kuracağını görmek için: {url}",
+        "reply": "Bu e-postayı yanıtlaman yeterli, hepsini okuyorum.",
+        "signature": "Théo",
+        "unsubscribe": "Bu e-postalara abonelikten çık: {url}"
+    },
+    "connectTool": {
+        "preview": "Coworker'ınız bilgisayarınız kapalıyken bile kendi araçlarınızda çalışır",
+        "headingNamed": "{tool} aracını çalışma alanınıza bağlayın",
+        "heading": "{agentName} için bir iş aracı bağlayın",
+        "bodyNamed": "{tool} bağlandığında <strong>{agentName}</strong> sizin yerinize onda çalışır: sıralar, yanıtlar ve takip eder, bilgisayarınız kapalıyken bile.",
+        "body": "LinkedIn veya WhatsApp'ı bağlayın; <strong>{agentName}</strong> sizin için müşteri arayabilir ya da mesajlarınızı yanıtlayabilir, bilgisayarınız kapalıyken bile.",
+        "button": "Bir araç bağlayın",
+        "video": "<video>Müşteri erişimi yapan bir coworker'ı nasıl oluşturacağınızı görün</video>.",
+        "dayOnUs": "Bir araç bağlamak ücretsiz denemenize 1 gün daha ekler."
+    },
+    "moreTime": {
+        "preview": "{count} gün daha deneme, tek tıkla",
+        "heading": "Daha fazla zamana mı ihtiyacınız var?",
+        "body": "Son günlerde sık sık geri geldiniz ve <strong>{agentName}</strong> size hâlâ göstereceği çok şey var. Ücretsiz olarak {count, plural, one {# gün} other {# gün}} daha deneme süresi alın.",
+        "button": "{count, plural, one {Denememe # gün ekle} other {Denememe # gün ekle}}",
+        "footnote": "Kartınızdan yalnızca deneme bittiğinde ödeme alınır. O zamana kadar tek tıkla iptal edebilirsiniz."
+    },
+    "cardAbandoned": {
+        "reminder": {
+            "preview": "Coworker'larınız bir adım uzakta",
+            "heading": "{brand} {days} günlük denemeniz sizi bekliyor",
+            "body": "Yanıtlarınız kaydedildi ve çalışma alanınız hazır: {days} günlük denemenizi başlatın, Chief of Staff'ınız ilk coworker'larınızı sizinle birlikte oluştursun.",
+            "button": "Ücretsiz denememi başlat",
+            "footnote": "İlk tahsilattan bir gün önce size e-posta göndeririz, Faturalandırma'dan tek tıkla iptal edersiniz."
+        },
+        "cardless": {
+            "preview": "Kartsız denemek için {days} gün",
+            "heading": "{brand} ürününü {days} gün deneyin, kart gerekmez",
+            "body": "{days} günlük denemenizi şimdi başlatın, kart gerekmez: Chief of Staff'ınız ilk coworker'larınızı sizinle birlikte oluşturur ve hiçbir ücret alınmaz.",
+            "button": "Denememi kartsız başlat",
+            "footnote": "Bağlantı 7 gün geçerlidir ve yalnızca çalışma alanınız içindir. Deneme sonunda coworker'larınızın çalışmaya devam etmesi için bir kart ekleyin."
+        }
+    },
+    "pauseResuming": {
+        "preview": "{brand} çalışma alanınız {date} tarihinde geri dönüyor",
+        "heading": "Çalışma alanınız {daysLeft, plural, =1 {bir gün} other {# gün}} sonra geri dönüyor",
+        "body": "<strong>{workspace}</strong> alanının duraklatması <strong>{date}</strong> tarihinde bitiyor. Coworker'larınız o gün hafızaları ve dosyalarıyla geri döner, planınız da o tarihten itibaren yeniden faturalanır.",
+        "button": "Planımı gözden geçir",
+        "footnote": "Geri dönmeye hazır değil misiniz? {date} tarihinden önce çalışma alanı menünüzdeki Faturalandırma bölümünden iptal edin, kartınızdan tekrar ücret alınmaz."
+    },
+    "switchToYearly": {
+        "preview": "Aynı plan, %{percent} daha ucuz, yılda bir kez faturalanır",
+        "heading": "Yıllık planla %{percent} tasarruf edin",
+        "headingNamed": "{firstName}, yıllık planla %{percent} tasarruf edin",
+        "body": "Son 30 günün <strong>{days, plural, one {# günü} other {# günü}}</strong> boyunca {brand} kullandınız. Yılda bir kez faturalanan aynı plan, aylık ödemeye göre <strong>%{percent} daha ucuz</strong>.",
+        "button": "Yıllığa geç",
+        "footnote": "Yıl, geçiş yaptığınız gün başlar ve bu ayın kullanılmayan kısmı hesabınıza alacak olarak yazılır."
+    },
+    "referral": {
+        "rule": "Arkadaşınız bir ay ücretsiz alır, abone olan her arkadaşınız için siz de bir ay ücretsiz kazanırsınız, en fazla {cap}."
+    },
+    "referralInvite": {
+        "preview": "Bir arkadaşınıza ücretsiz ay hediye etme bağlantınız",
+        "heading": "Bir arkadaşınıza bir ay {brand} hediye edin",
+        "headingNamed": "{firstName}, bir arkadaşınıza bir ay {brand} hediye edin",
+        "body": "Tanıdığınız birinin de coworker'lara ihtiyacı olabilir mi? Ona bağlantınızı gönderin.",
+        "button": "Davetlerinizi görün",
+        "footnote": "Bağlantınızı yalnızca yeni bir hesap kullanabilir. Aylar sonraki faturalarınızdan düşülür."
+    },
+    "usageReview": {
+        "preview": "{months} aydır birlikteyiz, coworker'larınız neler yaptı",
+        "heading": "{months} aylık {brand}",
+        "headingNamed": "{firstName}, {brand} ile {months} ay",
+        "body": "Coworker'larınızın sizin için yaptıkları burada.",
+        "coworkers": "{count, plural, one {# coworker} other {# coworker}}",
+        "runs": "{count, plural, one {# başarılı çalıştırma} other {# başarılı çalıştırma}}",
+        "highlight": {
+            "storage": "Makinenizin diski %{percent} dolu. {gb} GB daha {period, select, year {yılda} other {ayda}} {price} tutar ve her dosya olduğu yerde kalır.",
+            "linkedin": "Bir coworker'a mesajlar, davetler ve profil aramasıyla potansiyel müşteri bulması için LinkedIn hesabı verin, {period, select, year {yılda} other {ayda}} {price}.",
+            "whatsapp": "Bir coworker'a metin, dosya ve sesli notlarla yanıt vermesi için WhatsApp numarası verin, {period, select, year {yılda} other {ayda}} {price}."
+        },
+        "button": {
+            "storage": "Depolama ekle",
+            "linkedin": "LinkedIn Pro ekle",
+            "whatsapp": "WhatsApp Pro ekle",
+            "open": "{brand}'ı aç"
+        },
+        "referralIntro": "Coworker'lara ihtiyacı olabilecek birini tanıyor musunuz?"
+    },
+    "usageDrop": {
+        "preview": "Coworker'larınız bu ay neler yaptı ve denemek için bir tane daha",
+        "heading": "Denemek için bir coworker daha",
+        "headingNamed": "{firstName}, denemek için bir coworker daha",
+        "headingRuns": "{count, plural, one {Bu ay sizin için # çalıştırma} other {Bu ay sizin için # çalıştırma}}",
+        "runs": "Son 30 günde siz diğer işlerle uğraşırken coworker'larınız <strong>{count, plural, one {# çalıştırmayı} other {# çalıştırmayı}}</strong> tamamladı.",
+        "idea": "Bir sonraki için fikir: <strong>{title}</strong>. {line}.",
+        "button": {
+            "idea": "Uygulamada kurun",
+            "open": "{brand}'ı aç"
+        }
+    },
+    "agencyWhiteLabel": {
+        "intro": {
+            "preview": "White label: her müşteri için bir çalışma alanı, markanız altında",
+            "heading": "Coworker'larınız, müşterileriniz için, markanız altında",
+            "headingNamed": "{firstName}, coworker'larınız müşterileriniz için, markanız altında",
+            "body": "White label ile her müşterinizin coworker'larıyla birlikte kendi çalışma alanı olur, sizin adınız ve logonuz altında. 5 müşteri çalışma alanından başlar, ücretsiz denemeyle.",
+            "video": "<video>İzleyin: Kendi markanız altında white label yapay zeka ajanları</video>"
+        },
+        "cancelled": {
+            "preview": "Müşteriler için coworker kuruyorsanız",
+            "heading": "Ayrılmadan önce: kendi markanız altında {brand}",
+            "headingNamed": "{firstName}, ayrılmadan önce: kendi markanız altında {brand}",
+            "body": "Müşterilere yapay zeka satıyorsanız, white label her birine kendi çalışma alanını verir, sizin adınız ve logonuz altında. 5 müşteri çalışma alanından başlar, ücretsiz denemeyle.",
+            "video": "<video>İzleyin: Kendi markanız altında white label yapay zeka ajanları</video>"
+        },
+        "button": "{brand} White Label'ı görün",
+        "footnote": "Önce konuşmak ister misiniz? <call>Görüşme ayarlayın</call>, isteğe bağlıdır."
+    },
+    "trustpilotInvite": {
+        "preview": "Ne düşünürseniz düşünün, Trustpilot'ta iki dakika",
+        "heading": "{brand} sizin için nasıl gidiyor?",
+        "headingNamed": "{firstName}, {brand} sizin için nasıl gidiyor?",
+        "body": "Ne düşünürseniz düşünün, Trustpilot'taki bir yorum sonraki ekiplere ne bekleyeceklerini, bize de neyi düzeltmemiz gerektiğini söyler. İki dakika sürer.",
+        "button": "Yorum yaz",
+        "footnote": "İki dakika sürer ve her yorumu okuyoruz."
+    },
+    "moreTimeLight": {
+        "preview": "Size {count} gün daha ücretsiz deneme",
+        "heading": "Size {count} gün daha ücretsiz deneme",
+        "body": "{brand} platformunun potansiyelini henüz tam olarak keşfetmediğinizi düşünüyoruz. Bu yüzden {brand} platformunu biraz daha denemeniz için size ücretsiz olarak {count} gün daha veriyoruz.",
+        "button": "{count, plural, one {Denememe # gün daha ekle} other {Denememe # gün daha ekle}}"
     }
 }

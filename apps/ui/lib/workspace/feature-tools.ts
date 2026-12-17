@@ -23,6 +23,9 @@ const TOOL_NEEDS: Readonly<Record<string, FeatureNeed>> = {
 
     get_agent: reads,
     update_agent: edits,
+    // The Chief of Staff's update_agent with only the look, or only the capabilities, run by the hub as update_agent.
+    update_agent_look: edits,
+    update_agent_capabilities: edits,
     list_skills: reads,
     get_skill: reads,
     read_skill_file: reads,
@@ -36,6 +39,8 @@ const TOOL_NEEDS: Readonly<Record<string, FeatureNeed>> = {
 
     list_ai_connections: feature('aiProviders'),
     set_default_model: feature('modelPicker'),
+    set_backup_models: feature('aiProviders'),
+    enable_smart_routing_for_all: feature('aiProviders'),
 
     invite_members: feature('inviteMembers'),
 
@@ -91,10 +96,11 @@ const TOOL_NEEDS: Readonly<Record<string, FeatureNeed>> = {
     unpublish_page: feature('publish'),
     unpublish_file: feature('publish'),
     list_published: feature('publish'),
+    show_published: feature('publish'),
 }
 
 // Choosing a model rides along a call that is otherwise allowed: creating a coworker, a routine.
-const MODEL_ARGS = ['model', 'connectionId', 'effort'] as const
+const MODEL_ARGS = ['model', 'connectionId', 'effort', 'backups'] as const
 const TOOLS_WITH_MODEL_ARGS = new Set(['create_agent', 'update_agent', 'upsert_schedule', 'upsert_trigger'])
 
 export function toolFeatureNeeds(tool: string, args: Record<string, unknown> = {}): FeatureNeed[] {
@@ -111,7 +117,8 @@ const CONFIG_FIELDS_OPEN_TO_ALL: ReadonlySet<string> = new Set(['paidDataAlwaysA
 export function agentConfigNeeds(patch: Record<string, unknown>): FeatureNeed[] {
     const fields = Object.keys(patch)
     const needs: FeatureNeed[] = []
-    if (fields.some(field => AGENT_MODEL_FIELDS.has(field))) needs.push(feature('modelPicker'))
+    // Its backup models are the model picker's too, but a coworker's own make-up: they also take `edits`.
+    if (fields.some(field => AGENT_MODEL_FIELDS.has(field) || field === 'backups')) needs.push(feature('modelPicker'))
     if (fields.some(field => !AGENT_MODEL_FIELDS.has(field) && !CONFIG_FIELDS_OPEN_TO_ALL.has(field))) needs.push(edits)
     return needs
 }
@@ -134,7 +141,6 @@ const TAB_NEEDS: Partial<Record<AgentFocusTab, FeatureNeed>> = {
     skills: reads,
     memories: reads,
     tools: reads,
-    setup: reads,
     settings: reads,
     files: feature('computer'),
     published: feature('publish'),

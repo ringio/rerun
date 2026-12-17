@@ -13,11 +13,15 @@ const pendingReads = vi.hoisted(() => new Map<string, Promise<void>>())
 vi.mock('../../connections/codex-plan-limits.js', async () => {
     const { recordCliModels } = await import('../../connections/cli-models.js')
     return {
-        refreshCodexPlanLimits: async (connection: { id: string } | null) => {
-            if (connection) recordCliModels(connection.id, codexCli.models, '0.166.0', false)
+        codexPlanLimits: {
+            refresh: async (connection: { id: string } | null) => {
+                if (connection) recordCliModels(connection.id, codexCli.models, '0.166.0', false)
+            },
+            refreshStale: () => {},
+            pending: (id: string) => pendingReads.get(id),
+            forget: () => {},
+            lastAttemptAt: () => 0,
         },
-        refreshStaleCodexPlanLimits: () => {},
-        pendingCodexPlanLimits: (id: string) => pendingReads.get(id),
     }
 })
 // OpenCode's live catalog, as the test poses it: null until a reading lands, like on a fresh box.
@@ -33,7 +37,21 @@ vi.mock('../../connections/opencode-catalog.js', async importOriginal => {
         liveOpencodeProviderModels: () => (opencodeLive.models ? actual.opencodeProviderModels().filter(model => opencodeLive.models!.includes(model.id)) : null),
     }
 })
-vi.mock('../../connections/opencode-plan-limits.js', () => ({ refreshOpencodePlanLimits: async () => {}, refreshStaleOpencodePlanLimits: () => {}, forgetOpencodePlanLimitsAttempt: () => {}, pendingOpencodePlanLimits: () => undefined }))
+// The organization's catalogue as the hub names it: empty until a test poses a model, which only a
+// fresh read of the hub brings in.
+const hubCatalog = vi.hoisted(() => ({ named: [] as { id: string; label: string; contextWindow: number | null }[], next: [] as { id: string; label: string; contextWindow: number | null }[], refreshed: 0 }))
+vi.mock('../../agents/rerun-upstream.js', () => ({
+    rerunCatalog: async () => hubCatalog.named,
+    knownRerunCatalog: () => hubCatalog.named,
+    rerunCatalogModel: (model: string | null | undefined) => hubCatalog.named.find(entry => entry.id === model),
+    refreshRerunCatalog: async () => {
+        hubCatalog.refreshed += 1
+        hubCatalog.named = hubCatalog.next
+        return hubCatalog.named
+    },
+    answeringModel: async (_provider: string, model: string) => model,
+}))
+vi.mock('../../connections/opencode-plan-limits.js', () => ({ opencodePlanLimits: { refresh: async () => {}, refreshStale: () => {}, forget: () => {}, pending: () => undefined, lastAttemptAt: () => 0 } }))
 const { mkdir, readFile, rm, writeFile } = await import('node:fs/promises')
 const { DEFAULT_CONNECTION_MODELS, RERUN_CONNECTION_ID } = await import('@rerun/contracts')
 const { connectionRoutes } = await import('./connections.js')
@@ -44,6 +62,7 @@ const { ensureRerunConnection } = await import('../../connections/store.js')
 const { unloadConnection } = await import('../../connections/registry.js')
 const { clearBoxDefault, readBoxDefault } = await import('../../connections/default.js')
 const { clearBoxBackups, readBoxBackups } = await import('../../connections/backups.js')
+const { clearBoxRoutes, readBoxRoutes } = await import('../../connections/routes.js')
 const { readSchedule } = await import('../../schedules/loader.js')
 
 type Summary = { id: string; name: string; provider: string; models: string[]; connected: boolean }
@@ -65,7 +84,7 @@ async function createClaude(name = 'Claude Clement'): Promise<Summary> {
     return (await res.json()) as Summary
 }
 
-async function writeAgent(id: string, pair: { connectionId: string | null; provider: string | null; model: string | null }): Promise<void> {
+async function writeAgent(id: string, pair: { connectionId: string | null; provider: string | null; model: string | null; backups?: Array<{ connectionId: string; model: string }> | null }): Promise<void> {
     await mkdir(agentDir(id), { recursive: true })
     await writeFile(configPath(id), JSON.stringify({ name: id, description: '', ...pair, tools: {}, mcpServers: [], selfImprovement: {} }), 'utf8')
 }
@@ -89,6 +108,7 @@ beforeEach(async () => {
     unloadConnection(RERUN_CONNECTION_ID)
     await clearBoxDefault()
     await clearBoxBackups()
+    await clearBoxRoutes()
     await rm(connectionsDir(), { recursive: true, force: true })
     await rm(agentsDir(), { recursive: true, force: true })
     await ensureRerunConnection()
@@ -216,6 +236,21 @@ describe('box default model', () => {
         expect((await put('/default', { connectionId: created.id, model: 'haiku' })).status).toBe(400)
     })
 
+    // A model the organization added a minute ago is not in what the box last heard: it asks again
+    // before refusing, so the workspace's default reaches the box at once.
+    it("asks the hub again for a model of the organization's catalogue it does not know yet", async () => {
+        await ensureRerunConnection()
+        hubCatalog.named = []
+        hubCatalog.next = [{ id: 'kimi', label: 'Kimi', contextWindow: 262_144 }]
+        expect((await put('/default', { connectionId: RERUN_CONNECTION_ID, model: 'kimi' })).status).toBe(200)
+        expect(hubCatalog.refreshed).toBe(1)
+        expect(await readBoxDefault()).toEqual({ connectionId: RERUN_CONNECTION_ID, model: 'kimi' })
+
+        hubCatalog.next = hubCatalog.named
+        expect((await put('/default', { connectionId: RERUN_CONNECTION_ID, model: 'gone' })).status).toBe(400)
+        hubCatalog.named = []
+    })
+
     it('clears the default when the connection holding it is deleted', async () => {
         const created = await createClaude()
         await put('/default', { connectionId: created.id, model: 'opus' })
@@ -243,13 +278,17 @@ describe('box default model', () => {
 
     // The top model of a family is not in every plan: a box adopting it on connect failed its first
     // run with "Fable 5.1 requires usage credits". A plugged subscription starts one step below.
-    it.each([
-        ['claude', 'claude-opus-5-5', { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-secret' }],
-        ['codex', 'gpt-6-sol', { CODEX_OAUTH_TOKEN: 'codex-secret' }],
-    ] as const)('adopts a %s subscription one step below the top tier', async (provider, model, keys) => {
-        const res = await post('/', { name: provider, provider, models: DEFAULT_CONNECTION_MODELS[provider], keys })
+    it('adopts a codex subscription one step below the top tier', async () => {
+        const res = await post('/', { name: 'codex', provider: 'codex', models: DEFAULT_CONNECTION_MODELS.codex, keys: { CODEX_OAUTH_TOKEN: 'codex-secret' } })
         const created = (await res.json()) as Summary
-        expect(await readBoxDefault()).toEqual({ connectionId: created.id, model })
+        expect(await readBoxDefault()).toEqual({ connectionId: created.id, model: 'gpt-6-sol' })
+    })
+
+    // Opus spent a Pro plan's 5-hour limit in minutes for a new customer (RER-988).
+    it('adopts Sonnet 5.5 on a new Claude subscription', async () => {
+        const res = await post('/', { name: 'claude', provider: 'claude', models: DEFAULT_CONNECTION_MODELS.claude, keys: { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-secret' } })
+        const created = (await res.json()) as Summary
+        expect(await readBoxDefault()).toEqual({ connectionId: created.id, model: 'claude-sonnet-5-5' })
     })
 
     // The reading is taken against the credential that just arrived, before the default is written:
@@ -385,7 +424,7 @@ describe('plan limits on the list', () => {
     // the next Claude run ended. The list now reads a Claude plan that has not been read for a while.
     it('catches up with Claude usage spent outside Rerun, with no run in between', async () => {
         const { recordPlanLimits } = await import('../../connections/plan-limits.js')
-        const { pendingClaudePlanLimits } = await import('../../connections/claude-plan-limits.js')
+        const { claudePlanLimits } = await import('../../connections/claude-plan-limits.js')
         const res = await post('/', {
             name: 'Claude signed in',
             provider: 'claude',
@@ -402,7 +441,7 @@ describe('plan limits on the list', () => {
             String(input) === 'https://api.anthropic.com/api/oauth/usage' ? new Response(JSON.stringify({ five_hour: { utilization: 66, resets_at: null } })) : realFetch(input, init)) as typeof fetch
         try {
             expect(await planLimitsOf(claude.id)).toMatchObject({ windows: [{ kind: 'session', usedPercent: 40 }] })
-            await pendingClaudePlanLimits(claude.id)
+            await claudePlanLimits.pending(claude.id)
             expect(await planLimitsOf(claude.id)).toMatchObject({ windows: [{ kind: 'session', usedPercent: 66 }] })
         } finally {
             globalThis.fetch = realFetch
@@ -506,5 +545,67 @@ describe('backup models', () => {
         await put('/backups', { backups: [{ connectionId: first.id, model: 'opus' }, { connectionId: second.id, model: 'sonnet' }], rerunCreditLastResort: true })
         expect((await connectionRoutes.request(`/${first.id}`, { method: 'DELETE' })).status).toBe(200)
         expect(await readBoxBackups()).toEqual({ backups: [{ connectionId: second.id, model: 'sonnet' }], rerunCreditLastResort: true })
+    })
+
+    it("drops a deleted connection from each coworker's own chain, and a chain it empties follows the box again", async () => {
+        const first = await createClaude('First')
+        const second = await createClaude('Second')
+        await writeAgent('mixed', { connectionId: null, provider: null, model: null, backups: [{ connectionId: first.id, model: 'opus' }, { connectionId: second.id, model: 'sonnet' }] })
+        await writeAgent('only', { connectionId: null, provider: null, model: null, backups: [{ connectionId: first.id, model: 'opus' }] })
+        await writeAgent('none', { connectionId: null, provider: null, model: null, backups: [] })
+
+        expect((await connectionRoutes.request(`/${first.id}`, { method: 'DELETE' })).status).toBe(200)
+
+        expect((await readAgent('mixed')).backups).toEqual([{ connectionId: second.id, model: 'sonnet' }])
+        expect((await readAgent('only')).backups).toBeNull()
+        expect((await readAgent('none')).backups).toEqual([])
+    })
+
+    it("checks a coworker's own chain with the rules of the box's", async () => {
+        const created = await createClaude()
+        await writeAgent('own', { connectionId: null, provider: null, model: null })
+        const app = createServer()
+        const patchAgent = (backups: unknown) => app.request('/agents/own', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ backups }) })
+
+        expect((await patchAgent([{ connectionId: RERUN_CONNECTION_ID, model: 'rerun' }])).status).toBe(400)
+        expect((await patchAgent([{ connectionId: created.id, model: 'opus' }, { connectionId: created.id, model: 'opus' }])).status).toBe(400)
+        expect((await patchAgent([{ connectionId: created.id, model: 'haiku' }])).status).toBe(400)
+        expect((await patchAgent([{ connectionId: 'nope', model: 'opus' }])).status).toBe(404)
+        expect((await readAgent('own')).backups).toBeUndefined()
+
+        const saved = (await (await patchAgent([{ connectionId: created.id, model: 'sonnet' }])).json()) as { config: { backups: unknown } }
+        expect(saved.config.backups).toEqual([{ connectionId: created.id, model: 'sonnet' }])
+        expect(((await (await patchAgent(null)).json()) as { config: { backups: unknown } }).config.backups).toBeNull()
+    })
+})
+
+describe('Smart routing routes', () => {
+    const route = (name: string, pick: { connectionId: string; model: string } | null) => ({ id: name.toLowerCase(), name, description: `asks for ${name}`, examples: [], pick, effort: null, template: null })
+
+    it('keeps a route whose connection went away, and still saves the rest of the list', async () => {
+        const created = await createClaude()
+        const gone = route('Code', { connectionId: created.id, model: 'opus' })
+        expect((await put('/routes', { enabled: true, routes: [gone] })).status).toBe(200)
+        expect((await connectionRoutes.request(`/${created.id}`, { method: 'DELETE' })).status).toBe(200)
+
+        expect((await put('/routes', { enabled: false, routes: [gone, route('Summaries', null)] })).status).toBe(200)
+        expect(await readBoxRoutes()).toMatchObject({ enabled: false, routes: [{ name: 'Code' }, { name: 'Summaries' }] })
+        expect((await put('/routes', { enabled: false, routes: [gone, route('Quick', { connectionId: 'nope', model: 'opus' })] })).status).toBe(404)
+        expect((await put('/routes', { enabled: false, routes: [gone, route('Quick', { connectionId: created.id, model: 'sonnet' })] })).status).toBe(404)
+    })
+
+    it("lets a coworker keep the picks it copied from the workspace, and checks the new ones", async () => {
+        const created = await createClaude()
+        const copied = route('Code', { connectionId: created.id, model: 'opus' })
+        await put('/routes', { enabled: true, routes: [copied] })
+        await writeAgent('star', { connectionId: null, provider: null, model: null })
+        const app = createServer()
+        const patchAgent = (routes: unknown) => app.request('/agents/star', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ routes }) })
+        expect((await connectionRoutes.request(`/${created.id}`, { method: 'DELETE' })).status).toBe(200)
+
+        expect((await patchAgent([copied])).status).toBe(200)
+        expect((await patchAgent([copied, route('Summaries', null)])).status).toBe(200)
+        expect((await patchAgent([copied, route('Quick', { connectionId: 'nope', model: 'opus' })])).status).toBe(404)
+        expect((await readAgent('star')).routes).toMatchObject([{ name: 'Code' }, { name: 'Summaries' }])
     })
 })

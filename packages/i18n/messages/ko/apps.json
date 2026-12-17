@@ -17,7 +17,7 @@
     "slots": {
         "footer": "<b>{total, plural, other {슬롯 #개}} 중 {used}개 사용</b>, {description}",
         "subscriberTrial": "첫 슬롯은 {date}까지 무료, 이후 {price}",
-        "workspaceTrial": "체험 중 $0, 이후 요금제와 함께 청구",
+        "workspaceTrial": "체험 중 $0, 이후 Pro 요금제({planPrice})에 개당 {price} 추가",
         "paid": "개당 {price}, 요금제와 함께 청구",
         "lifetime": "개당 {price}, 매달 청구",
         "lifetimeTrial": "체험 중 무료, 이후 개당 {price}",
@@ -30,7 +30,7 @@
         },
         "workspaceTrial": {
             "headline": "체험 중 $0",
-            "detail": "이후 계정당 {price}, 요금제와 함께 청구"
+            "detail": "이후 계정당 {price}, Pro 요금제({planPrice})에 추가"
         },
         "lifetimeTrial": {
             "detail": "이후 계정당 {price}, 매달 청구"
@@ -50,7 +50,7 @@
         },
         "perCoworker": {
             "subscriberTrial": "이후 동료당 {price}, 플랜과 함께 청구",
-            "workspaceTrial": "이후 동료당 {price}, 플랜과 함께 청구",
+            "workspaceTrial": "이후 동료당 {price}, Pro 요금제({planPrice})에 추가",
             "lifetimeTrial": "이후 동료당 {price}, 매월 청구",
             "buySlot": "동료당 {price}"
         }
@@ -58,7 +58,8 @@
     "connectHint": {
         "reconnect": "{label} 계정으로 다시 로그인",
         "subscriberTrial": "{days}일 무료, 이후 {price}",
-        "workspaceTrial": "체험 중 $0, 이후 요금제와 함께 {price}",
+        "workspaceTrial": "체험 중 $0, 이후 {price} + Pro 요금제({planPrice})",
+        "lifetimeTrial": "체험 중 $0, 이후 {price}",
         "default": "동료가 사용할 계정"
     },
     "addSlot": {
@@ -242,5 +243,15 @@
             "codeLabel": "코드 {code}",
             "qrAlt": "WhatsApp 연결용 QR 코드"
         }
+    },
+    "managed": {
+        "slots": "{organization} 제공",
+        "given": "{organization} 제공",
+        "full": "모든 계정이 사용 중입니다",
+        "fullCoworkers": "모든 Slack 슬롯이 사용 중입니다",
+        "askMore": "{organization}에 계정 추가를 요청하세요",
+        "askMoreCoworker": "{organization}에 Slack 슬롯 추가를 요청하세요",
+        "disconnectDescription": "해당 코워커는 {provider} 도구를 즉시 잃습니다. 자리는 다른 계정을 위해 비워집니다.",
+        "disconnectDescriptionCoworker": "바로 Slack에서 나갑니다. 그 자리는 다른 동료를 위해 비어 있게 됩니다."
     }
 }

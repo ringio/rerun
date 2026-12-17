@@ -1,0 +1,588 @@
+{
+    "jobs": {
+        "bookkeeper": "Kế toán",
+        "executiveAssistant": "Trợ lý điều hành",
+        "contentMarketer": "Content marketer",
+        "outreach": "Outreach",
+        "sdr": "SDR",
+        "customerSupport": "Chăm sóc khách hàng",
+        "seoWriter": "Người viết SEO",
+        "cashController": "Kiểm soát dòng tiền",
+        "officeManager": "Quản lý văn phòng",
+        "salesRep": "Nhân viên sales",
+        "socialManager": "Quản lý social",
+        "newsletterWriter": "Người viết newsletter"
+    },
+    "heroSuggestions": {
+        "leads": {
+            "title": "Thu thập lead",
+            "description": "Danh sách lead mới, mỗi sáng.",
+            "name": "Tìm lead",
+            "kickoff": "Mỗi sáng tìm lead mới và thêm vào danh sách của tôi"
+        },
+        "ads": {
+            "title": "Quảng cáo và doanh số",
+            "description": "Cắt gì, mở rộng gì, theo chính số liệu của bạn.",
+            "name": "Theo dõi quảng cáo",
+            "kickoff": "Theo dõi chi phí quảng cáo, doanh số, đánh dấu cái nên cắt"
+        },
+        "inbound": {
+            "title": "Trả lời lead đến",
+            "description": "Lead mới được trả lời khi còn nóng.",
+            "name": "Trả lời lead",
+            "kickoff": "Trả lời lead mới trong vài phút, không phải vài giờ"
+        },
+        "seo": {
+            "title": "Người viết SEO",
+            "description": "Mỗi tuần một bài: nghiên cứu, viết, xuất bản.",
+            "name": "Người viết SEO",
+            "kickoff": "Viết và xuất bản một bài mỗi thứ Hai"
+        }
+    },
+    "boards": {
+        "crew": {
+            "label": "Workspace",
+            "invite": "Mời đồng đội"
+        }
+    },
+    "plan": {
+        "cards": {
+            "model": {
+                "title": "Dùng model của bạn",
+                "body": "Kết nối gói Claude hoặc ChatGPT, khóa API của bạn, hoặc credit Rerun đi kèm."
+            },
+            "team": {
+                "title": "Dành cho đội nhóm",
+                "body": "Mời cả đội miễn phí, không phí phát sinh."
+            },
+            "runs": {
+                "title": "Lên lịch tác vụ và trigger",
+                "body": "Mỗi sáng, mỗi thứ Hai, hoặc khi một ứng dụng gọi."
+            }
+        },
+        "machine": {
+            "connected": "Đã kết nối",
+            "usage": "Đã dùng 23% phiên, đặt lại sau 2 giờ",
+            "subscriptions": "Gói của bạn",
+            "keys": "Khóa API của bạn"
+        },
+        "sources": {
+            "claude": {
+                "name": "Claude Pro hoặc Max",
+                "hint": "Đăng nhập bằng tài khoản Claude của bạn"
+            },
+            "chatgpt": {
+                "name": "ChatGPT Plus hoặc Pro",
+                "hint": "Đăng nhập bằng tài khoản ChatGPT của bạn"
+            },
+            "anthropic": {
+                "name": "Anthropic",
+                "hint": "Model Claude, tính phí theo token"
+            },
+            "openai": {
+                "name": "OpenAI",
+                "hint": "Model GPT, tính phí theo token"
+            },
+            "google": {
+                "name": "Google",
+                "hint": "Model Gemini, tính phí theo token"
+            },
+            "openrouter": {
+                "name": "OpenRouter",
+                "hint": "Mọi model chỉ với một khóa"
+            }
+        },
+        "composer": "Tìm 30 CFO của các công ty logistics ở Dubai.",
+        "members": {
+            "title": "Thành viên",
+            "lead": "Mời đồng đội cùng làm việc trong workspace này.",
+            "field": "Mời qua email",
+            "action": "Mời",
+            "owner": "Chủ sở hữu",
+            "pending": "Đang chờ"
+        },
+        "routines": {
+            "title": "Tác vụ định kỳ",
+            "action": "Mới",
+            "items": {
+                "invoices": {
+                    "name": "Đòi các hóa đơn chưa thanh toán",
+                    "when": "Mỗi ngày làm việc lúc 07:00 · Europe/Paris",
+                    "badge": "sau 34 phút"
+                },
+                "payment": {
+                    "name": "Đánh dấu thanh toán thất bại",
+                    "when": "Khi Stripe gọi webhook",
+                    "badge": "đang lắng nghe"
+                },
+                "drafts": {
+                    "name": "Đăng ba bản nháp hôm nay",
+                    "when": "Mỗi ngày lúc 11:30",
+                    "badge": "11:30"
+                },
+                "welcome": {
+                    "name": "Chào đón khách hàng mới",
+                    "when": "Khi CRM của bạn gọi webhook",
+                    "badge": "đang lắng nghe"
+                },
+                "ranking": {
+                    "name": "Báo cáo xếp hạng hằng tuần",
+                    "when": "Mỗi thứ Sáu lúc 09:00",
+                    "badge": "T6 09:00"
+                },
+                "close": {
+                    "name": "Chốt sổ tháng",
+                    "when": "Vào ngày cuối tháng lúc 18:00",
+                    "badge": "31/10"
+                }
+            }
+        },
+        "schedule": {
+            "repeat": "Lặp lại",
+            "every": "Mỗi ngày làm việc",
+            "hook": "URL webhook",
+            "next": "Lượt chạy tới: hôm nay 07:00",
+            "save": "Lưu"
+        },
+        "bring": {
+            "title": "Dùng AI bạn đã trả tiền",
+            "body": "Cắm gói <chatgpt>ChatGPT</chatgpt>, <claude>Claude</claude> hoặc <opencode>OpenCode</opencode> bạn đang có, khóa API riêng, hoặc credit Rerun đi kèm."
+        }
+    },
+    "steps": {
+        "label": "Bắt đầu thế nào",
+        "title": "Ba bước đơn giản <br></br>để bắt đầu miễn phí.",
+        "items": {
+            "connect": {
+                "title": "Kết nối thứ bạn đã trả tiền",
+                "body": "Tài khoản Claude hoặc ChatGPT, chỉ một lần đăng nhập. Hoặc một khóa, hoặc credit đi kèm gói."
+            },
+            "hire": {
+                "title": "Thuê một coworker",
+                "body": "Chọn coworker dựng sẵn và trả lời vài câu hỏi. Hoặc mô tả công việc trong một câu."
+            },
+            "run": {
+                "title": "Coworker lo việc",
+                "body": "Theo lịch, theo trigger hoặc theo yêu cầu, mọi việc bạn sẽ giao cho đồng nghiệp."
+            }
+        },
+        "rail": {
+            "board": "Bảng",
+            "hire": "Coworker mới",
+            "inbox": "Hộp thư",
+            "brain": "Brain",
+            "providers": "Nhà cung cấp AI"
+        },
+        "connect": {
+            "label": "Nhà cung cấp AI",
+            "description": "Các gói và khóa API coworker của bạn chạy trên đó.",
+            "subscriptions": "Gói của bạn",
+            "keys": "Khóa API của bạn",
+            "ready": "Sẵn sàng",
+            "connect": "Kết nối",
+            "connecting": "Đang kết nối",
+            "sources": {
+                "chatgpt": {
+                    "name": "Gói ChatGPT",
+                    "summary": "Codex, trên gói của chính bạn."
+                },
+                "claude": {
+                    "name": "Gói Claude",
+                    "summary": "Claude Code, trên gói của chính bạn."
+                },
+                "google": {
+                    "name": "Khóa API Google",
+                    "summary": "Model Gemini, tính phí theo token."
+                },
+                "openrouter": {
+                    "name": "Khóa API OpenRouter",
+                    "summary": "Mọi model chỉ với một khóa."
+                },
+                "anthropic": {
+                    "name": "Khóa API Anthropic",
+                    "summary": "Model Claude, tính phí theo token."
+                }
+            }
+        },
+        "hire": {
+            "label": "Coworker mới",
+            "description": "Mô tả công việc, hoặc bắt đầu từ gợi ý có sẵn.",
+            "job": "Đòi mọi hóa đơn chưa thanh toán, và báo cho tôi kết quả vào thứ Hai.",
+            "mark": "vào thứ Hai",
+            "schedule": "mỗi thứ Hai",
+            "title": "Coworker mới của bạn làm gì?",
+            "titleNamed": "{name} làm gì?"
+        },
+        "board": {
+            "box": "Vận hành",
+            "beats": {
+                "chased": "T2 7:00. Đã đòi 3 hóa đơn",
+                "drafted": "Acme đã gửi email. Đã soạn câu trả lời",
+                "closed": "Acme đã thanh toán. Hóa đơn đã đóng",
+                "followUp": "Đã gửi follow-up, như bạn nhờ"
+            }
+        }
+    },
+    "layer": {
+        "eyebrows": {
+            "live": "Workspace của bạn",
+            "gains": "Workspace của bạn",
+            "week": "Một tuần điển hình",
+            "anatomy": "Coworker là gì",
+            "jobs": "Vẫn làm bằng tay",
+            "steps": "Bắt đầu thế nào",
+            "cloud": "Những gì họ đảm nhận"
+        },
+        "gainTitles": {
+            "tidy": {
+                "lead": "Cả công ty của bạn,",
+                "mid": "ngăn nắp."
+            },
+            "organized": {
+                "lead": "Cả công ty của bạn,",
+                "mid": "ngăn nắp.",
+                "tail": "Và tự giữ được như vậy."
+            },
+            "never": {
+                "lead": "Không bao giờ phải tốn",
+                "mid": "thêm một giờ nào",
+                "tail": "để sắp xếp doanh nghiệp của bạn."
+            },
+            "once": {
+                "lead": "Sắp xếp doanh nghiệp",
+                "mid": "một lần.",
+                "tail": "Nó không bao giờ rối lại."
+            },
+            "board": {
+                "lead": "Một",
+                "mid": "doanh nghiệp bạn nhìn thấy được,",
+                "tail": "không phải một thư mục để lục tìm."
+            },
+            "mess": {
+                "lead": "Hai mươi",
+                "mid": "coworker.",
+                "tail": "Không một chút bừa bộn phải dọn theo họ."
+            },
+            "files": {
+                "lead": "Mọi thứ",
+                "mid": "đúng chỗ,",
+                "tail": "và bạn chưa từng phải sắp xếp gì."
+            },
+            "brief": {
+                "lead": "Thiết lập",
+                "mid": "workspace một lần.",
+                "tail": "Không phải giao việc hai lần."
+            },
+            "workspace": {
+                "lead": "Một",
+                "mid": "workspace",
+                "tail": "hiểu doanh nghiệp của bạn."
+            },
+            "concretely": {
+                "lead": "Rerun",
+                "mid": "thực sự",
+                "tail": "mang lại gì cho doanh nghiệp?"
+            },
+            "needs": {
+                "lead": "Rerun",
+                "mid": "là mọi thứ doanh nghiệp",
+                "tail": "của bạn cần."
+            }
+        },
+        "boxes": {
+            "marketing": "Marketing",
+            "sales": "Bán hàng",
+            "finance": "Tài chính",
+            "admin": "Hành chính",
+            "support": "Hỗ trợ"
+        },
+        "says": {
+            "posts": "Sáu bài đăng đã lên lịch tuần này",
+            "founders": "Hôm nay đã gửi email cho 40 founder",
+            "invoices": "Đang đòi 3 hóa đơn trễ hạn",
+            "emails": "Đang phân loại 41 email mới",
+            "demos": "12 buổi demo đã đặt trong tuần này",
+            "inbox": "Hộp thư về không"
+        },
+        "live": {
+            "tablist": "Các bước của workspace",
+            "steps": {
+                "boxes": {
+                    "tab": "Boxes",
+                    "title": "Tổ chức công việc thành các Boxes",
+                    "body": "Marketing, Bán hàng, Tài chính, Hành chính. Mỗi phòng ban, khách hàng hay dự án một Box."
+                },
+                "coworkers": {
+                    "tab": "Coworker",
+                    "title": "Thuê những coworker bạn cần",
+                    "body": "Outreach, kế toán, hỗ trợ: mỗi coworker vào Box của mình, với bộ nhớ và ứng dụng riêng."
+                },
+                "brain": {
+                    "tab": "Brain công ty",
+                    "title": "Một brain cho cả công ty",
+                    "body": "Sản phẩm, thị trường, giọng điệu của bạn. Viết một lần, mọi coworker đọc trước mỗi lượt chạy."
+                },
+                "workspaces": {
+                    "tab": "Workspace",
+                    "title": "Chạy nhiều workspace cùng lúc",
+                    "body": "Một khách hàng, một thương hiệu, một dự án phụ. Mỗi nơi có coworker và máy riêng."
+                }
+            },
+            "brain": "Brain công ty",
+            "workspaces": {
+                "company": "Công ty của bạn",
+                "studio": "Công ty thứ hai của bạn",
+                "spare": "Dự án phụ của bạn"
+            },
+            "plan": "{coworkers, plural, other {# coworker}} · {seats, plural, other {# chỗ ngồi}}",
+            "menu": {
+                "settings": "Cài đặt",
+                "invite": "Mời",
+                "brain": "Brain",
+                "aiProviders": "Nhà cung cấp AI",
+                "apiKeys": "Khóa API và MCP",
+                "pro": "PRO",
+                "billing": "Thanh toán",
+                "newWorkspace": "Workspace mới"
+            }
+        },
+        "brain": {
+            "title": "Brain",
+            "search": "Tìm kiếm",
+            "company": "Công ty",
+            "lead": "Những gì mọi coworker đều đọc.",
+            "pages": {
+                "offering": "Sản phẩm",
+                "market": "Thị trường",
+                "voice": "Giọng điệu",
+                "team": "Đội ngũ",
+                "stack": "Công cụ"
+            },
+            "sources": {
+                "pricingPage": "Trang bảng giá",
+                "webSearch": "Tìm kiếm web",
+                "website": "Trang web"
+            }
+        },
+        "workspaces": {
+            "new": "Workspace mới",
+            "newHint": "Coworker riêng, máy riêng, thành viên riêng"
+        }
+    },
+    "testimonials": {
+        "label": "Khách hàng",
+        "title": "<keep><chip>Coworker</chip> của họ</keep> đã vào việc.",
+        "sub": "Workspace thật, lời của chính họ.",
+        "role": "{role} tại<org>{company}</org>",
+        "carousel": "Đánh giá của khách hàng",
+        "slide": "{index}/{total}",
+        "dots": "Chọn một đánh giá",
+        "dot": "{company}, đánh giá {index}/{total}"
+    },
+    "faq": {
+        "label": "Câu hỏi",
+        "title": "<mark>Câu hỏi</mark> thường gặp.",
+        "sub": "Mọi điều người ta hỏi trước khi thuê coworker đầu tiên. Chưa thấy câu hỏi của bạn? Những người sáng lập ở ngay bên dưới.",
+        "categories": {
+            "general": "Chung",
+            "how": "Cách hoạt động",
+            "features": "Tính năng và cách dùng",
+            "billing": "Gói và thanh toán"
+        },
+        "migrate": {
+            "label": "Chuyển toàn bộ thiết lập sang trong năm phút.",
+            "aria": "Đến từ công cụ khác"
+        },
+        "team": {
+            "role": "Đồng sáng lập",
+            "title": "Vẫn còn câu hỏi? <fade>Hỏi những người sáng lập.</fade>",
+            "sub": "Chúng tôi chỉ có hai người, tự tay xây Rerun. Gửi email, hoặc vào Discord hỏi.",
+            "email": "Gửi email cho người sáng lập",
+            "discord": "Vào Discord"
+        },
+        "items": {
+            "better": {
+                "question": "Vì sao coworker làm việc tốt hơn Claude hay ChatGPT?",
+                "answer": "Vì chatbot dừng ở câu trả lời. Nó viết email, còn bạn vẫn phải mở tab, sao chép, đăng nhập cổng cũ rồi gửi. Coworker có máy tính riêng và các ứng dụng của bạn, nên tự làm hết các bước đó, và tự bắt đầu lúc 7 giờ sáng mà bạn không phải mở gì."
+            },
+            "flows": {
+                "question": "Khác gì Zapier, Make hay n8n?",
+                "answer": "Chúng chạy một quy trình cố định, từng bước, và hỏng khi trang hay email đổi. Coworker làm từ một mục tiêu: nó thích nghi với những gì gặp và cho bạn xem từng bước đã làm."
+            },
+            "start": {
+                "question": "Tôi chưa biết giao gì trước. Bắt đầu từ đâu?",
+                "answer": "Chọn việc bạn lặp lại mỗi tuần và ngại làm: đòi hóa đơn, phân loại hộp thư, báo cáo thứ Hai. Các ví dụ trên trang này là những việc người ta giao trước tiên."
+            },
+            "code": {
+                "question": "Tôi có cần biết lập trình không?",
+                "answer": "Không. Mô tả công việc bằng lời thường, hoặc cài một coworker dựng sẵn. Nó tự viết skill và kết nối các ứng dụng cần thiết."
+            },
+            "readyMade": {
+                "question": "Tôi bắt đầu từ thứ dựng sẵn được không?",
+                "answer": "Được. Thư viện có coworker dựng sẵn cho từng ngành: agency, thương mại điện tử, SaaS, bán hàng, tuyển dụng và hơn nữa. Cài một coworker, trỏ vào ứng dụng của bạn, rồi sửa phần chưa giống cách bạn làm."
+            },
+            "experts": {
+                "question": "Có ai thiết lập coworker giúp tôi không?",
+                "answer": "Có. Các experts của Rerun làm nghề xây và cài coworker, bạn xem danh sách rồi thuê một người. Hai chúng tôi, người xây Rerun, cũng trả lời miễn phí trong Discord.",
+                "link": "experts"
+            },
+            "whiteLabel": {
+                "question": "Tôi điều hành agency. Bán Rerun dưới tên mình được không?",
+                "answer": "Được. Với white label, Rerun chạy dưới tên, logo và tên miền của bạn, mỗi khách hàng một workspace. Viết cho những người sáng lập để thiết lập."
+            },
+            "safe": {
+                "question": "Dữ liệu có an toàn không?",
+                "answer": "Workspace của bạn có máy riêng, tách biệt khỏi mọi khách hàng khác, dữ liệu nằm lại trong đó. Chúng tôi không huấn luyện model bằng nội dung của bạn, và tài khoản của chúng tôi chỉ cho qua những nhà cung cấp model cũng không huấn luyện bằng nội dung đó."
+            },
+            "setup": {
+                "question": "Tôi thực sự phải thiết lập gì?",
+                "answer": "Ba việc, một lần. Kết nối các ứng dụng doanh nghiệp bạn đang dùng, thuê một coworker và giao việc, rồi chọn khi nào nó chạy. Phần còn lại nó lo."
+            },
+            "howLong": {
+                "question": "Bao lâu thì coworker đầu tiên đi làm?",
+                "answer": "Vài phút. Chọn coworker dựng sẵn hoặc mô tả việc bằng lời của bạn, kết nối một hai công cụ, là nó bắt đầu."
+            },
+            "where": {
+                "question": "Coworker của tôi chạy ở đâu?",
+                "answer": "Trên máy riêng của chúng trên cloud, ở châu Âu hoặc Bắc Mỹ, mỗi workspace một máy, tách biệt với mọi người khác. Máy luôn bật, tệp, bộ nhớ và cơ sở dữ liệu nằm lại bên trong."
+            },
+            "selfHost": {
+                "question": "Tôi tự lưu trữ Rerun được không?",
+                "answer": "Được. Rerun là mã nguồn mở theo AGPL-3.0, chạy được trên máy tính hoặc máy chủ của bạn bằng Docker."
+            },
+            "laptop": {
+                "question": "Đóng laptop thì nó có chạy tiếp không?",
+                "answer": "Có. Coworker sống trên máy riêng trên cloud, máy không bao giờ ngủ. Đóng laptop, đi ngủ: lượt chạy 7 giờ sáng vẫn diễn ra, kết quả đã chờ khi bạn quay lại."
+            },
+            "memory": {
+                "question": "Coworker có nhớ doanh nghiệp của tôi giữa các lượt chạy không?",
+                "answer": "Có, và đó là phần lớn giá trị. Nó giữ tệp, ghi chú riêng và những gì đã học về sản phẩm, thị trường, khách hàng của bạn, nên biết Acme trả sau 60 ngày mà bạn không phải nói hai lần. Sáng thứ Hai, chatbot bắt đầu từ số không; coworker của bạn mở tệp nó đã ghi suốt nhiều tuần."
+            },
+            "unwanted": {
+                "question": "Nếu coworker làm điều tôi không muốn thì sao?",
+                "answer": "Nó dừng lại và hỏi trước. Trước mọi việc hệ trọng như chi tiền, email cho khách hay xóa dữ liệu, nó chờ bạn gật đầu. Mọi lượt chạy đều nằm trên bảng, nên không gì xảy ra mà bạn không xem lại được."
+            },
+            "tools": {
+                "question": "Coworker dùng được những công cụ nào?",
+                "answer": "Stripe, HubSpot, Notion, Linear, Google Drive và hơn {connectors} công cụ khác, cùng mọi máy chủ MCP. Coworker tự kết nối những công cụ công việc cần, kể cả công cụ không có trình kết nối: nó mở chúng trên máy tính riêng, như bạn vẫn làm."
+            },
+            "together": {
+                "question": "Coworker làm việc cùng nhau được không?",
+                "answer": "Có. Chúng chuyển việc cho nhau: một coworker tìm lead, coworker kế tiếp viết thư, coworker thứ ba lưu kết quả. Bạn chỉ nhờ một lần, cả chuỗi tự chạy."
+            },
+            "team": {
+                "question": "Cả đội của tôi có dùng được không?",
+                "answer": "Có, thêm bao nhiêu đồng đội cũng không tốn phí. Mọi người dùng chung một bảng, ai cũng trả lời được coworker đang chờ, và bộ nhớ cùng skill ở lại workspace khi có người rời đi."
+            },
+            "watch": {
+                "question": "Xem chúng làm việc trực tiếp được không?",
+                "answer": "Có, đó chính là ý tưởng. Mọi coworker nằm trên một bảng, cập nhật theo thời gian thực, kèm lịch sử đầy đủ từng lượt chạy khi bạn cần chi tiết."
+            },
+            "takeOver": {
+                "question": "Tôi có thể tiếp quản giữa chừng một lượt chạy không?",
+                "answer": "Có. Mở màn hình của nó và cầm lấy chuột: tự đăng nhập, sửa chỗ nó làm sai, rồi trả lại. Nó tiếp tục từ đúng trang đó."
+            },
+            "wrong": {
+                "question": "Làm sao tôi biết khi có sự cố?",
+                "answer": "Nó báo cho bạn. Lượt chạy lỗi, câu hỏi, phê duyệt đang chờ, ứng dụng mất kết nối: coworker đó nổi lên trên bảng và báo bạn qua email hoặc thông báo, tùy kênh bạn chọn."
+            },
+            "stuck": {
+                "question": "Nếu coworker bị kẹt khi tôi vắng mặt thì sao?",
+                "answer": "Nó chờ, và ai trong đội cũng trả lời được. Vài giây sau, nó tiếp tục đúng chỗ đã dừng. Bạn cũng có thể để lại quy tắc để nó tự trả lời, chỉ chờ những quyết định bạn muốn tự đưa ra."
+            },
+            "phone": {
+                "question": "Tôi có dùng Rerun từ điện thoại được không?",
+                "answer": "Có. Rerun có ứng dụng riêng trên App Store (TestFlight tại EU) và Google Play: bảng, cuộc trò chuyện và phê duyệt, thiết kế cho màn hình nhỏ."
+            },
+            "billing": {
+                "question": "Tính phí thế nào? Có theo từng người không?",
+                "answer": "Không bao giờ theo người. {price} mỗi tháng cho coworker không giới hạn, máy riêng và bao nhiêu đồng đội cũng được, không phí thêm. Thứ duy nhất tăng theo bạn là credit Rerun. Credit không chỉ trả cho model chúng tôi lưu trữ: nó còn trả cho các yêu cầu coworker gửi đến hơn {connectors} công cụ."
+            },
+            "subscription": {
+                "question": "Có cần gói đăng ký Claude hoặc ChatGPT không?",
+                "answer": "Không. Mọi gói đều có sẵn credit cho model chúng tôi cung cấp, nên coworker làm việc ngay ngày đầu mà không cần kết nối gì. Kết nối gói Claude hoặc ChatGPT của bạn là để dành cho lúc bạn đã trả tiền cho một gói: các lượt chạy đó không tốn gì phía chúng tôi và không bị tính."
+            },
+            "models": {
+                "question": "Tôi có thể dùng những model AI nào?",
+                "answer": "Claude, ChatGPT, Grok và nhiều model khác, chọn theo từng coworker: model nhanh, rẻ để phân loại hộp thư, model mạnh nhất cho việc không được sai."
+            },
+            "data": {
+                "question": "Email, số điện thoại và dữ liệu khác tốn bao nhiêu?",
+                "answer": "Trừ vào credit Rerun của bạn, và email hay số điện thoại chỉ bị tính khi tìm thấy. Trước mỗi lần tìm, coworker báo chi phí và chờ bạn gật đầu. Không cần đăng ký nhà cung cấp dữ liệu nào."
+            },
+            "social": {
+                "question": "LinkedIn và WhatsApp có đi kèm không?",
+                "answer": "Đây là tiện ích trả phí, bán riêng. Việc làm giàu dữ liệu lead cũng chạy được trên tài khoản Apollo, Clay hoặc Prospeo của bạn."
+            }
+        }
+    },
+    "foreman": {
+        "role": "Chief of Staff của bạn",
+        "title": "Gặp người đồng đội mới bạn sẽ mê.",
+        "powers": {
+            "voice": {
+                "title": "Quản lý coworker bằng giọng nói",
+                "detail": "Giữ <kbd>Space</kbd> và nói điều bạn cần. Nó báo đúng coworker."
+            },
+            "partner": {
+                "title": "Một đối tác chủ động cho doanh nghiệp của bạn",
+                "detail": "Nó hành động trước khi bạn nhờ, trên toàn doanh nghiệp và mọi coworker."
+            },
+            "autopilot": {
+                "title": "Để doanh nghiệp tự chạy",
+                "detail": "Khi bạn vắng, nó quản lý coworker và trả lời họ theo quy tắc của bạn."
+            }
+        },
+        "voice": {
+            "listening": "Đang nghe · thả Space để gửi",
+            "transcribing": "Đang chép lời...",
+            "thinking": "Đang suy nghĩ...",
+            "running": "Đang chạy Message Coworker",
+            "space": "Space",
+            "prompts": {
+                "lastNight": "Đêm qua đã chạy gì?",
+                "failed": "Vì sao lượt chạy đó bị lỗi?",
+                "build": "Tạo cho tôi một coworker mới"
+            },
+            "reply": "Xong ngay! 🙌 Tôi đã nhờ Sales Development Rep lấy lead mới của tuần. Trước trưa sẽ có trong hộp thư của bạn.",
+            "open": "Mở cuộc trò chuyện"
+        },
+        "partner": {
+            "thinking": "Đang suy nghĩ...",
+            "pastDue": "Tuần này có 12 hóa đơn quá hạn.",
+            "offer": "Muốn tôi thuê một Bookkeeper nhắc nợ mỗi thứ Hai không?",
+            "yes": "Có, làm đi.",
+            "running": "Đang chạy Create Coworker",
+            "steps": "{count, plural, other {# bước}}",
+            "done": "Xong! Bookkeeper bắt đầu lúc 9 giờ thứ Hai."
+        },
+        "autopilot": {
+            "name": "Autopilot",
+            "answering": "Đang trả lời {job}...",
+            "leftForYou": "Để lại cho bạn",
+            "answered": "Đã trả lời",
+            "rules": "Trả lời theo quy tắc của bạn",
+            "now": "bây giờ",
+            "waiting": "Đang chờ bạn",
+            "byAutopilot": "Autopilot đã trả lời",
+            "to": "Autopilot · gửi tới {job} của bạn",
+            "asks": {
+                "reminder": {
+                    "topic": "Hóa đơn chưa thanh toán",
+                    "question": "Hôm nay gửi lời nhắc thứ ba cho Acme nhé?",
+                    "answer": "Có, hôm nay. Giữ giọng thân thiện."
+                },
+                "leads": {
+                    "topic": "Lead mới",
+                    "question": "Gửi email cho 12 lead mới ngay nhé?",
+                    "answer": "Có, dùng mẫu tháng Tư."
+                },
+                "verify": {
+                    "topic": "Nghiên cứu lead",
+                    "question": "Trả {amount} để xác minh 50 lead nhé?",
+                    "answer": "Mọi khoản chi đều chờ bạn đồng ý."
+                }
+            }
+        }
+    }
+}

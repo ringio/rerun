@@ -5,8 +5,8 @@ import { archiveConversation, deleteConversation } from '@/api/chat'
 import { useAuth } from '@/auth/AuthProvider'
 import * as Haptics from '@/lib/haptics'
 
-// Archives or deletes the thread on screen from the chat's header. Its page leaves the row once the hub
-// took it, the way closing it does; a refusal says why and leaves it there.
+// Archives or deletes the thread on screen from the chat's header. Its page leaves the row once the
+// hub took it, the way closing it does; a refusal says why and leaves it there.
 export function useConversationArchive({ onGone, reload }: { onGone: (id: string) => void; reload: () => Promise<unknown> }) {
     const t = useTranslations('mobileChat.header')
     const tCommon = useTranslations('mobileCommon')

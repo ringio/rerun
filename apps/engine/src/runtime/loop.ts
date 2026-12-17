@@ -1,80 +1,58 @@
-import { streamText, wrapLanguageModel, type LanguageModelUsage, type ModelMessage, type StreamTextResult, type ToolSet, type UIMessageStreamWriter } from 'ai'
-import { RERUN_CONNECTION_ID, contextTextPart, pendingComputerAccess, screenAppName, providerSwitchEntry, type ContextOccupancy, type MessageAuthor, type ProviderSwitch } from '@rerun/contracts'
+import { streamText, wrapLanguageModel, type ModelMessage, type StreamTextResult, type ToolSet, type UIMessageStreamWriter } from 'ai'
+import { bestEffort, RERUN_CONNECTION_ID, providerSwitchEntry, routeEntry, RUN_ERROR_CODES, type ContextOccupancy, type ProviderSwitch, type RouteChoice, type RunErrorCode } from '@rerun/contracts'
 import { applyCaching, withTailBreakpoint } from '../agents/caching.js'
-import { effortProviderOptions, mergeProviderOptions, reasoningProviderOptions, runEffort } from '../agents/reasoning.js'
-import { compactionThreshold, prepareRunHistory, runContextWindow } from './compaction/compact.js'
-import { estimateTokens } from './compaction/estimate.js'
+import { mergeProviderOptions, requestProviderOptions } from '../agents/reasoning.js'
+import { billedModel, compactionThreshold, runContextWindow } from './compaction/compact.js'
+import { estimateTokens, modelCharsPerToken } from './compaction/estimate.js'
 import { createInRunCompactor } from './compaction/in-run.js'
+import { cancelIdleCompaction, idleCompactionSettled } from './idle-compaction.js'
+import { forgetPageReads } from '../tools/builtin/page-reads.js'
+import type { LastCall } from './compaction/summary-from-cache.js'
+import { wholeWorkspaceState, workspaceStateUpdate } from '../agents/workspace-state.js'
 import { pruneToolOutputs } from './compaction/prune.js'
-import { repairToolPairs, withToolResultsInToolMessages } from './compaction/repair.js'
-import { approvalSummary, canonicalHitlName, findPendingHitl, hitlStepLacksMessage, hitlTurnIsOver, isHitlToolName, secretSummary, takeoverSummary, type PendingHitl } from '../tools/builtin/hitl.js'
-import { CLI_PROVIDERS, resolveModel, type ModelOverride, type ResolvedModel } from '../agents/providers.js'
+import { hitlStepLacksMessage, hitlTurnIsOver } from '../tools/builtin/hitl.js'
+import { resolveModel, type ModelOverride, type ResolvedModel } from '../agents/providers.js'
+import { providerRuntime } from '../agents/provider-registry.js'
 import type { ClaudeCompaction } from '../agents/claude-context.js'
-import { offersQuickReplies, quickRepliesCall, type QuickRepliesCapture } from '../agents/quick-replies-stream.js'
-import { codexThreadToResume, forgetCodexThread, rememberCodexThread } from '../agents/codex-threads.js'
-import { repairBoxDefault, toOverride, type RunModel } from '../agents/availability.js'
-import { hasBackups, limitReached, pickBackup, servedRunModel, switchOpeningTurn } from '../agents/backups.js'
-import { claudeTokenOf, claudeTokenOutlived } from '../connections/claude-token.js'
+import { offersQuickReplies, type QuickRepliesCapture } from '../agents/quick-replies-stream.js'
+import { cliThreadIdOf, forgetCliThread, rememberCliThread, resumeThreadOptions } from '../agents/cli-threads.js'
+import { toOverride, withCarriedEffort, type RunModel } from '../agents/availability.js'
+import { switchedTo, type SwitchReason } from '../agents/backups.js'
+import { routeTurn } from '../agents/routing.js'
+import { claudeTokenOf } from '../connections/claude-token.js'
 import { ensureCliAuth } from '../connections/cli-auth.js'
-import { syncCodexAuth } from '../connections/codex-auth.js'
-import { forgetCredentialRejected, recordCredentialRejected } from '../connections/credential-rejections.js'
-import { recordRefusedModel } from '../connections/cli-models.js'
-import { refreshCodexPlanLimits } from '../connections/codex-plan-limits.js'
-import { armPlanLimitLatch, clearPlanLimitLatch } from '../connections/plan-limits.js'
-import { refreshOpencodePlanLimits } from '../connections/opencode-plan-limits.js'
-import { refreshGrokPlanLimits } from '../connections/grok-plan-limits.js'
-import { refreshClaudePlanLimitsAfterRun } from '../connections/claude-plan-limits.js'
+import { planLimitsReaderOf } from '../connections/plan-limit-readers.js'
 import { behaviourOf } from '../agents/opencode.js'
-import { buildSystemPrompt, calledByBlock, memberInstructionsBlock, nowBlock, recallMemories, recallSection, systemPromptText, privateSetupBlock, relayedBlock, userBlock, userLanguageBlock } from '../agents/systemPrompt.js'
-import { readMemberInstructions } from '../db/repos/members.js'
-import { instructingMember } from '../tools/builtin/member-instructions.js'
 import type { LoadedAgent } from '../agents/types.js'
-import { turnOrder } from '../agents/turn-order.js'
-import { answeringModel } from '../agents/rerun-upstream.js'
-import { listAgentIndex, setAgentStatus } from '../db/repos/agents.js'
-import { appendMessage, deleteMessage, lastMessage, lastMessageId, lastProviderSwitch, listSessionAuthorIds, setMessageToolCalls } from '../db/repos/messages.js'
-import { getLatestCheckpoint } from '../db/repos/checkpoints.js'
+import { appendMessage, deleteMessage, lastMessageId, setMessageToolCalls } from '../db/repos/messages.js'
 import type { MessageRow } from '../db/schema.js'
-import { isSharedConversation, signText } from './message-authors.js'
-import { voiceTextForModel } from './voice-turn.js'
-import { bumpRunStep, cancelRun, failRun, finishRun, setRunContext, setRunStarter, startRun } from '../db/repos/runs.js'
-import { insertRunStep, insertToolCall } from '../db/repos/telemetry.js'
-import { touchSession } from '../db/repos/sessions.js'
+import { bumpRunStep, setRunStarter, startRun } from '../db/repos/runs.js'
+import { clearSessionRoute } from '../db/repos/sessions.js'
 import { settledWithin } from '../lib/abort.js'
 import { logger } from '../lib/logger.js'
-import { newId, nowIso } from '../lib/ids.js'
-import { buildTools } from '../tools/registry.js'
-import { callTargetsOf, withForeman } from '../tools/builtin/call-agent.js'
-import { toolPayloadChars } from '../tools/payload.js'
-import { sentToolNames } from '../tools/held-search.js'
-import { heldCallMiddleware } from '../tools/held-wire.js'
-import { mcpWire } from '../tools/mcp-wire.js'
-import { heldToolsOf, toolWire } from '../tools/tool-search.js'
-import { prepareMcpServer } from '../tools/mcp.js'
-import { serveRelaysOverHttp, withPooledRelays } from '../tools/mcp-relay.js'
-import { guardText } from '../security/guard.js'
-import { MCP_TOOL_CALL_OPTIONS } from '../tools/mcp-pool.js'
-import { HostBreaker } from '../tools/host-breaker.js'
-import { refreshBrand } from '../brand/brand.js'
+import { callSessionFor, callToolsKey, closeCallsOfSession, type CallSession } from './call/call-session.js'
+import { callTimingMiddleware } from './call/call-timing.js'
+import { newId } from '../lib/ids.js'
+import { heldToolsOf } from '../tools/tool-search.js'
 import { starterOf } from './run-starter.js'
-import { offersTeamRequests, runsReadOnly, runsUnattended, type PartialResult, type RunContext, type RunTrigger, type SkillProposalNotice } from './context.js'
-import { partialResultsNote } from './partial-results.js'
-import { diskIsShortNow, MACHINE_BUSY_MESSAGE, machineIsBusy, memoryNoteForTurn, workOomKills } from './resources/monitor.js'
-import { DISK_FULL_MESSAGE, isDiskFullError } from './resources/disk.js'
-import { stoppedTurn } from './stopped-turn.js'
+import { runsReadOnly, type PartialResult, type RunTrigger, type SkillProposalNotice } from './context.js'
+import { workOomKills } from './resources/monitor.js'
 import { streamedTurn } from './streamed-turn.js'
-import { registerRunAbort, setRunCancel, setRunProgress, unregisterRunAbort } from './run-control.js'
-import { runCurator } from './curator.js'
+import { toolLoopGuard } from './tool-loop.js'
+import { registerRunAbort, setRunCancel, setRunProgress } from './run-control.js'
 import { repairToolCall } from './tool-repair.js'
-import { createScreenBudget } from './screen-budget.js'
 import { acrossScreenStretches } from './screen-stretches.js'
 import { stepWithScreenshots } from './screenshots.js'
 import { costMicrosFrom } from './step-cost.js'
-import { authorMetadata, sendNotification, type NotificationKind } from './notify.js'
-import { emitRunTerminal } from './run-events.js'
-import { chatGptWorkspaceError, ClaudeSignInRenewedError, classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, isFetchTimeout, openAiCreditsError, ProviderRefusedError, ProviderStreamCutError, RUN_ERROR_CODES, refusalReason, unreachableEndpointError, type RunErrorCode } from './provider-errors.js'
-import { armBudgetLatch, clearBudgetLatch, RERUN_BUDGET_ERROR_CODE } from './budget-latch.js'
-import { agentMcpServers } from '../vault/runtime.js'
+import { sendNotification } from './notify.js'
+import { forgetLimitResume, type LimitResume } from './limit-resume.js'
+import { classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, ProviderStreamCutError } from './provider-errors.js'
+import { prepareRun } from './run/preparation.js'
+import { settleRun, type Settlement } from './run/settlement.js'
+import type { AttemptState } from './run/state.js'
+import { liveToolCallMiddleware, recordStepTelemetry, recordToolCall, type LiveToolCall } from './run/step-telemetry.js'
+import { stepUsageOf, type TurnUsage } from './run/live-usage.js'
+import { continuationTurn, modelTurnText, turnContext, userTurn } from './run/turn-message.js'
 
 // `awaitingHuman`: the turn ended on a card (a question, an approval) and the work it was for has
 // not happened yet.
@@ -97,39 +75,16 @@ export type AgentRun = {
     // The line the chat shows before this attempt's answer, when it runs on another model than the
     // conversation's last one.
     providerSwitch?: ProviderSwitch
+    // The line the chat shows before this attempt's answer when Smart routing just picked its route.
+    route?: RouteChoice
     contextUsage?: () => ContextOccupancy | undefined
     quickReplies?: () => QuickRepliesCapture | undefined
 }
 
 // What a backup takes over from the attempt that hit the limit: the run's abort controller and
 // session claim, the subscriptions already tried, and the switch lines not yet stored with a message.
-type Handover = { controller: AbortController; tried: Set<string>; to: RunModel; change: ProviderSwitch; unstored: ProviderSwitch[]; steps: number }
-
-const CONTINUE_AFTER_SWITCH = 'The previous model stopped partway through this turn. Continue from where it left off.'
-
-// The turn is already stored and ends the history, unless the model that ran out had started to
-// answer: a turn has to end on the user's side, so a note asks the backup to carry on.
-function continuationTurn(history: ModelMessage[]): ModelMessage[] {
-    if (history.at(-1)?.role === 'user') return history
-    return [...history, { role: 'user', content: [contextTextPart(CONTINUE_AFTER_SWITCH)] }]
-}
-
-function storedTurnText(row: MessageRow): string | undefined {
-    const [first] = JSON.parse(row.contentJson) as Array<{ type?: string; text?: string }>
-    return first?.type === 'text' ? first.text : undefined
-}
-
-// The user's turn is stored before the model is called and stays there when the call fails with
-// nothing said: Retry sends the same text again, which would then reach the model twice. The row is
-// left out of the history and replaced only when the new turn is stored, so a retry that fails while
-// it prepares still leaves the message in the conversation.
-async function unansweredRepeatId(agentId: string, sessionId: string, userText: string, author: MessageAuthor | undefined): Promise<string | undefined> {
-    const last = await lastMessage(agentId, sessionId)
-    if (!last || last.role !== 'user' || storedTurnText(last) !== userText || last.authorId !== (author?.id ?? null)) return undefined
-    const checkpoint = await getLatestCheckpoint(agentId, sessionId)
-    if (checkpoint && last.createdAt <= checkpoint.throughCreatedAt) return undefined
-    return last.id
-}
+// A turn picked back up on its own model after a Claude sign-in renewal has no switch line to show.
+type Handover = { controller: AbortController; tried: Set<string>; triedModels: Set<string>; to: RunModel; change: ProviderSwitch | undefined; afterSignInRenewal: boolean; unstored: ProviderSwitch[]; steps: number; route: RouteChoice | undefined; unstoredRoute: RouteChoice | undefined }
 
 export type { RunTrigger }
 
@@ -137,233 +92,137 @@ export type { RunTrigger }
 // claim all matter more than a clean CLI exit.
 const CLOSE_TIMEOUT_MS = 15_000
 
-function canonicalizeHitlNames(messages: ModelMessage[]): ModelMessage[] {
-    return messages.map(m => {
-        if (!Array.isArray(m.content)) return m
-        let changed = false
-        const content = m.content.map(part => {
-            const p = part as { type?: string; toolName?: string }
-            if ((p.type === 'tool-call' || p.type === 'tool-result') && isHitlToolName(p.toolName) && p.toolName !== canonicalHitlName(p.toolName)) {
-                changed = true
-                return { ...part, toolName: canonicalHitlName(p.toolName) }
-            }
-            return part
-        })
-        return changed ? ({ ...m, content } as ModelMessage) : m
-    })
+export async function runAgent(agent: LoadedAgent, sessionId: string, userText: string, override?: ModelOverride, writer?: UIMessageStreamWriter, runId?: string, trigger: RunTrigger = { source: 'chat' }, resume?: LimitResume): Promise<AgentRun> {
+    return runTurn(agent, sessionId, userText, override, writer, runId, trigger, undefined, resume)
 }
 
-function coerceJsonArray(value: unknown): unknown {
-    if (typeof value !== 'string') return value
-    try {
-        return JSON.parse(value)
-    } catch {
-        return value
-    }
+// Smart routing picks the model of a conversation a person writes in, unless a model was asked for this
+// turn: an automation's own (picked when it was saved), a peer's call, a backup or a resumed turn.
+function routesTurn(trigger: RunTrigger, override: ModelOverride | undefined, handover: Handover | undefined, resume: LimitResume | undefined): boolean {
+    return trigger.source === 'chat' && trigger.calledBy === undefined && !override?.connectionId && !override?.model && !handover && !resume
 }
 
-function questionSummary(input: Record<string, unknown> | undefined): string {
-    const questions = coerceJsonArray(input?.questions) as Array<{ question?: unknown }> | undefined
-    if (Array.isArray(questions) && questions.length > 0) {
-        const first = String(questions[0]?.question ?? 'The coworker has a question')
-        return questions.length > 1 ? `${first} (+${questions.length - 1} more)` : first
-    }
-    return String(input?.question ?? 'The coworker has a question')
-}
-
-function serviceSummary(input: Record<string, unknown> | undefined): string {
-    const services = coerceJsonArray(input?.services) as Array<{ slug?: unknown }> | undefined
-    if (Array.isArray(services) && services.length > 0) {
-        const first = String(services[0]?.slug ?? 'an app')
-        return services.length > 1 ? `Set up ${first} (+${services.length - 1} more)` : `Set up ${first}`
-    }
-    return 'Set up an app'
-}
-
-function computerAccessSummary(input: Record<string, unknown> | undefined): string {
-    const { computer, commands, window } = pendingComputerAccess(input ?? {})
-    if (window) return `Use ${screenAppName(window.app)} on #${computer}`
-    const first = commands[0]
-    if (!first) return `Wants to use #${computer}`
-    const shown = first.length > 80 ? `${first.slice(0, 80)}…` : first
-    return commands.length > 1 ? `Run on #${computer}: ${shown} (+${commands.length - 1} more)` : `Run on #${computer}: ${shown}`
-}
-
-function hitlKind(toolName: string): NotificationKind {
-    if (toolName === 'ask_user') return 'question'
-    // A secret request is a connector to finish setting up, from the user's point of view.
-    if (toolName === 'suggest_service' || toolName === 'request_secret' || toolName === 'request_mcp_sign_in') return 'connector'
-    return 'approval'
-}
-
-function hitlMessage(toolName: string, input: Record<string, unknown> | undefined): string {
-    if (toolName === 'ask_user') return questionSummary(input)
-    if (toolName === 'suggest_service') return serviceSummary(input)
-    if (toolName === 'request_secret') return secretSummary(input)
-    if (toolName === 'request_mcp_sign_in') return `Sign in to ${String(input?.name ?? 'an MCP server')}`
-    if (toolName === 'request_takeover') return takeoverSummary(input)
-    if (toolName === 'request_spend') return typeof input?.purpose === 'string' && input.purpose.trim() ? input.purpose : 'Approve a paid data spend'
-    if (toolName === 'request_computer_access') return computerAccessSummary(input)
-    if (toolName === 'request_computer_link') return typeof input?.reason === 'string' && input.reason.trim() ? `Link your computer: ${input.reason.trim()}` : 'Link your computer'
-    if (toolName === 'request_feature') return typeof input?.title === 'string' && input.title.trim() ? `Send to the Rerun team: ${input.title.trim()}` : 'Send a request to the Rerun team'
-    return approvalSummary(input)
-}
-
-async function emitHitlEvent(agent: LoadedAgent, sessionId: string, runId: string, pending: PendingHitl, author: MessageAuthor | undefined): Promise<void> {
-    const kind = hitlKind(pending.toolName)
-    const input = pending.input as Record<string, unknown> | undefined
-    const message = hitlMessage(pending.toolName, input)
-    await sendNotification({ event: 'agent.notification', kind, agentId: agent.id, sessionId, runId, message, metadata: { toolCallId: pending.toolCallId, toolName: pending.toolName, input: pending.input, ...authorMetadata(author) } }).catch(() => {})
-}
-
-// The proposal never pauses the run, so it is announced after the terminal event: sent first, the
-// run's `done` would put the conversation back to idle right behind it.
-async function emitSkillProposalEvent(agent: LoadedAgent, sessionId: string, runId: string, notice: SkillProposalNotice, author: MessageAuthor | undefined): Promise<void> {
-    const message = notice.mode === 'edit' ? `Wants to update a skill: ${notice.title}` : `Wants to save a new skill: ${notice.title}`
-    await sendNotification({ event: 'agent.notification', kind: 'approval', agentId: agent.id, sessionId, runId, message, metadata: { toolName: 'skill_propose', proposalId: notice.proposalId, ...authorMetadata(author) } }).catch(() => {})
-}
-
-function safeJson(value: unknown): string | null {
-    if (value === undefined) return null
-    try {
-        return JSON.stringify(value)
-    } catch {
-        return null
-    }
-}
-
-type StepLike = {
-    finishReason?: string
-    text?: string
-    usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number; reasoningTokens?: number; cachedInputTokens?: number; inputTokenDetails?: { cacheWriteTokens?: number } }
-    providerMetadata?: unknown
-    toolCalls?: Array<{ toolCallId?: string; toolName: string; input?: unknown }>
-    toolResults?: Array<{ toolCallId?: string; output?: unknown }>
-}
-
-async function recordStepTelemetry(agentId: string, sessionId: string, runId: string, provider: string, model: string, stepNumber: number, durationMs: number, step: StepLike, costMicros: number | null): Promise<void> {
-    const calls = step.toolCalls ?? []
-    const results = step.toolResults ?? []
-    await insertRunStep(agentId, {
-        id: newId(),
-        runId,
-        agentId,
-        sessionId,
-        stepNumber,
-        provider,
-        model,
-        finishReason: step.finishReason ?? null,
-        inputTokens: step.usage?.inputTokens ?? null,
-        outputTokens: step.usage?.outputTokens ?? null,
-        cachedInputTokens: step.usage?.cachedInputTokens ?? null,
-        reasoningTokens: step.usage?.reasoningTokens ?? null,
-        totalTokens: step.usage?.totalTokens ?? null,
-        cacheWriteTokens: step.usage?.inputTokenDetails?.cacheWriteTokens ?? null,
-        costMicros,
-        toolCallCount: calls.length,
-        textLength: step.text?.length ?? 0,
-        durationMs,
-        createdAt: nowIso(),
-    })
-    for (const call of calls) {
-        const result = results.find(r => r.toolCallId === call.toolCallId)
-        await insertToolCall(agentId, {
-            id: newId(),
-            runId,
-            agentId,
-            sessionId,
-            stepNumber,
-            toolCallId: call.toolCallId ?? null,
-            toolName: call.toolName,
-            inputJson: safeJson(call.input),
-            resultJson: result ? safeJson(result.output) : null,
-            isError: result ? 0 : 1,
-            durationMs: null,
-            createdAt: nowIso(),
-        })
-    }
-}
-
-export async function runAgent(agent: LoadedAgent, sessionId: string, userText: string, override?: ModelOverride, writer?: UIMessageStreamWriter, runId?: string, trigger: RunTrigger = { source: 'chat' }): Promise<AgentRun> {
-    return runTurn(agent, sessionId, userText, override, writer, runId, trigger, undefined)
-}
-
-// How a turn ends. Everything terminal about a run is expressed as one of these three and handed to
-// `settle`, which is the single place that writes the row, frees the session and tells the hub.
-type Settlement =
-    | { kind: 'done'; text: string; usage: LanguageModelUsage | undefined; costMicros: number | null; messages: ModelMessage[] }
-    | { kind: 'error'; error: unknown; errorCode?: RunErrorCode | null; messages?: ModelMessage[] }
-    | { kind: 'cancelled' }
-
-async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: string, override: ModelOverride | undefined, writer: UIMessageStreamWriter | undefined, runId: string | undefined, trigger: RunTrigger, handover: Handover | undefined): Promise<AgentRun> {
+async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: string, askedOverride: ModelOverride | undefined, writer: UIMessageStreamWriter | undefined, runId: string | undefined, trigger: RunTrigger, handover: Handover | undefined, resume?: LimitResume): Promise<AgentRun> {
+    // Asked alongside the start of the run: the hub answers in ~210 ms, the run row and its event take
+    // about as long. Never rejects: a run that cannot be routed keeps its coworker's model. A Stop
+    // during the question aborts it (see `registerRunAbort` below).
+    const routing = new AbortController()
+    const routedP = routesTurn(trigger, askedOverride, handover, resume)
+        ? routeTurn({ agent: baseAgent, sessionId, message: userText, signal: routing.signal }).catch(err => {
+              if (!routing.signal.aborted) logger.warn({ err, agent: baseAgent.id, session: sessionId }, 'routing the conversation failed')
+              return null
+          })
+        : Promise.resolve(null)
     // The run row and its abort controller exist before any preparation step can throw: for chat
     // and headless callers the row was already inserted, and a throw in `resolveRunModel` or the
     // tool/MCP setup would otherwise leave it `running` forever with no terminal event for the hub.
     const startedAt = Date.now()
     const run = runId ? { id: runId } : await startRun(baseAgent.id, sessionId)
+    // A backup taking over and a run back from its pause carry on a turn already stored.
+    const continuing = handover !== undefined || resume !== undefined
+    const liftedPause = continuing
+        ? false
+        : await forgetLimitResume(baseAgent.id, sessionId).catch(err => {
+              logger.warn({ err, agent: baseAgent.id, session: sessionId }, 'lifting the paused run failed')
+              return false
+          })
     if (!handover) {
         const starter = starterOf(trigger)
-        await setRunStarter(baseAgent.id, run.id, starter).catch(err => logger.warn({ err: String(err) }, 'run starter not recorded'))
+        await setRunStarter(baseAgent.id, run.id, starter).catch(err => logger.warn({ err }, 'run starter not recorded'))
         // A check-in announces nothing of its own: it speaks through settleCheckin, or not at all.
-        if (trigger.source !== 'checkin') void sendNotification({ event: 'agent.run.started', kind: 'info', agentId: baseAgent.id, sessionId, runId: run.id, message: starter.kind, metadata: { starter }, source: trigger.source }).catch(() => {})
+        const started = trigger.source === 'checkin' ? Promise.resolve() : sendNotification({ event: 'agent.run.started', kind: 'info', agentId: baseAgent.id, sessionId, runId: run.id, message: starter.kind, metadata: { starter, ...(trigger.source === 'schedule' && !resume ? { scheduleSlug: trigger.slug, scheduleName: trigger.name } : {}) }, source: trigger.source }).then(() => {}, () => {})
+        // The hub lifts the pause on this start: it has to land before this run, if it pauses again, says so.
+        if (resume || liftedPause) await started
     }
-    const controller = handover?.controller ?? registerRunAbort(run.id, baseAgent.id, { chain: trigger.source === 'chat' ? trigger.calledBy?.chain : undefined })
+    // Registered before the route is awaited, so a Stop sent while the hub answers finds the run.
+    const controller = handover?.controller ?? registerRunAbort(run.id, baseAgent.id, { chain: trigger.source === 'chat' ? trigger.calledBy?.chain : trigger.source === 'call_end' ? trigger.chain : undefined })
+    // A turn makes the summary of an idle conversation pointless, and waits for one already being
+    // written; a Stop meanwhile already reaches the run.
+    cancelIdleCompaction(baseAgent.id, sessionId)
+    await idleCompactionSettled(baseAgent.id, sessionId)
+    if (controller.signal.aborted) routing.abort()
+    else controller.signal.addEventListener('abort', () => routing.abort(), { once: true })
+    const routed = await routedP
+    // A turn that runs off its route leaves the conversation without one: a route held from before
+    // would otherwise come back mid-conversation, warm cache and all, once Smart routing is on again.
+    if (!routed && !handover && !controller.signal.aborted) bestEffort(clearSessionRoute(baseAgent.id, sessionId), 'clearing the route of the conversation failed', { agent: baseAgent.id, session: sessionId })
+    const override = routed?.override ?? askedOverride
     // Its own signal rather than the run's: a turn handed over to a backup goes on in the same run.
     const attempt = new AbortController()
     const attemptSignal = AbortSignal.any([controller.signal, attempt.signal])
     const author = trigger.source === 'chat' ? trigger.author : undefined
     const readOnly = runsReadOnly(trigger)
     const tried = handover?.tried ?? new Set<string>()
+    const triedModels = handover?.triedModels ?? new Set<string>()
 
     // An effort picked for the turn (a routine's, a trigger's, a chat pick) follows it to a backup,
-    // where `runEffort` brings it down to what that model takes.
-    const onBackup = (to: RunModel): ModelOverride => ({ ...toOverride(to), effort: override?.effort })
+    // where `runEffort` brings it down to what that model takes (see `withCarriedEffort`).
+    const onBackup = (to: RunModel): ModelOverride => withCarriedEffort(toOverride(to), override?.effort)
 
-    let agent = baseAgent
-    let runOverride = handover ? onBackup(handover.to) : override
-    let { connection, provider, model } = handover?.to ?? baseAgent.resolved
-    let providerSwitch: ProviderSwitch | undefined = handover?.change
-    const unstoredSwitches = [...(handover?.unstored ?? []), ...(handover ? [handover.change] : [])]
-    let closeTools = async (): Promise<void> => {}
-    let closeModel = async (): Promise<void> => {}
-    let closeRelays = async (): Promise<void> => {}
-    let appendP: Promise<unknown> = Promise.resolve()
-    let contextUsage: (() => ContextOccupancy | undefined) | undefined
-    let quickReplies: (() => QuickRepliesCapture | undefined) | undefined
-    let cliAuthP: Promise<() => void> | undefined
-    let spawnToken: string | undefined
-    let codexThreadId: string | undefined
-    let steps = handover?.steps ?? 0
+    const opening = handover?.to ?? baseAgent.resolved
+    const state: AttemptState = {
+        agent: baseAgent,
+        runOverride: handover ? onBackup(handover.to) : override,
+        connection: opening.connection,
+        provider: opening.provider,
+        model: opening.model,
+        providerSwitch: handover?.change,
+        unstoredSwitches: [...(handover?.unstored ?? []), ...(handover?.change ? [handover.change] : [])],
+        route: handover ? handover.route : routed?.choice,
+        unstoredRoute: handover ? handover.unstoredRoute : routed?.announce ? routed.choice : undefined,
+        closeTools: async () => {},
+        closeModel: async () => {},
+        closeRelays: async () => {},
+        appendP: Promise.resolve(),
+        inRunSummary: undefined,
+        contextUsage: undefined,
+        quickReplies: undefined,
+        cliAuthP: undefined,
+        spawnToken: undefined,
+        cliThreadId: undefined,
+        compactWhenIdle: undefined,
+        lastContextTokens: 0,
+        steps: handover?.steps ?? 0,
+        writeUnfinishedStep: async () => {},
+        afterSignInRenewal: handover?.afterSignInRenewal ?? false,
+        settled: false,
+    }
     const partialResults: PartialResult[] = []
     const skillProposals: SkillProposalNotice[] = []
     const streamed = streamedTurn()
     setRunProgress(run.id, () => streamed.messages())
     const oomKillsAtStart = workOomKills()
 
+    // The end of a run writes what the user will read back and what says the run is over: a write
+    // that fails there leaves an answer missing or a run `running` until the next boot, so it is
+    // never dropped without a line.
+    const failed =
+        (what: string, level: 'warn' | 'error' = 'warn') =>
+        (err: unknown): undefined => {
+            logger[level]({ err, agent: state.agent.id, run: run.id, session: sessionId }, `${what} failed`)
+            return undefined
+        }
+
     // The CLI process owns the bridged MCP server that calls back into `tools`, so it goes down
     // first. Codex's own token refresh only lands in auth.json once it has exited, hence the sync
     // last. Every teardown path below funnels through this.
     const close = async (): Promise<void> => {
-        await closeModel().catch(err => logger.warn({ err: String(err), agent: agent.id }, 'close model failed'))
-        await closeRelays().catch(err => logger.warn({ err: String(err), agent: agent.id }, 'close mcp relays failed'))
-        await closeTools().catch(err => logger.warn({ err: String(err), agent: agent.id }, 'close tools failed'))
-        if (provider === 'codex') {
-            await syncCodexAuth(connection).catch(() => {})
-            void refreshCodexPlanLimits(connection)
-        }
-        if (provider === 'opencode') void refreshOpencodePlanLimits(connection)
-        if (provider === 'grok') void refreshGrokPlanLimits(connection)
-        if (provider === 'claude') refreshClaudePlanLimitsAfterRun(connection, startedAt)
+        await state.closeModel().catch(err => logger.warn({ err, agent: state.agent.id }, 'close model failed'))
+        await state.closeRelays().catch(err => logger.warn({ err, agent: state.agent.id }, 'close mcp relays failed'))
+        await state.closeTools().catch(err => logger.warn({ err, agent: state.agent.id }, 'close tools failed'))
+        const runtime = providerRuntime(state.provider)
+        if (runtime.syncAuthAfterExit) await runtime.syncAuthAfterExit(state.connection).catch(failed('syncing the codex sign-in'))
+        if (runtime.refreshPlanLimitsAfterRun) runtime.refreshPlanLimitsAfterRun(state.connection, startedAt)
+        else void planLimitsReaderOf(state.provider)?.refresh(state.connection)
     }
 
     const teardown = async (closing: () => Promise<void>): Promise<boolean> => {
         const closedInTime = await settledWithin(closing(), CLOSE_TIMEOUT_MS)
-        if (!closedInTime) logger.warn({ agent: agent.id, run: run.id, provider }, 'run teardown timed out')
+        if (!closedInTime) logger.warn({ agent: state.agent.id, run: run.id, provider: state.provider }, 'run teardown timed out')
         return closedInTime
     }
     const closeSafely = (): Promise<boolean> => teardown(close)
 
-    let settled = false
     let resolveSettled!: (outcome: AttemptOutcome) => void
     const settledPromise = new Promise<AttemptOutcome>(resolve => {
         resolveSettled = resolve
@@ -377,7 +236,7 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
     const storeMessages = async (messages: ModelMessage[]): Promise<MessageRow[]> => {
         const rows: MessageRow[] = []
         for (const message of messages) {
-            const row = await appendMessage(agent.id, sessionId, message).catch(() => undefined)
+            const row = await appendMessage(state.agent.id, sessionId, message).catch(failed(`storing the ${message.role} message`, 'error'))
             if (row) rows.push(row)
         }
         // The turn is in the transcript now: a side question asked before the run lets go of the
@@ -391,25 +250,36 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
     const storeSwitches = async (rows: MessageRow[]): Promise<Map<string, unknown[]>> => {
         const sidecar = new Map<string, unknown[]>()
         const first = rows.find(row => row.role === 'assistant')
-        if (first && unstoredSwitches.length) sidecar.set(first.id, unstoredSwitches.splice(0).map(providerSwitchEntry))
+        const route = first && state.unstoredRoute ? [routeEntry(state.unstoredRoute)] : []
+        if (route.length) state.unstoredRoute = undefined
+        if (first && (route.length || state.unstoredSwitches.length)) sidecar.set(first.id, [...route, ...state.unstoredSwitches.splice(0).map(providerSwitchEntry)])
         return sidecar
     }
     const writeSidecar = async (sidecar: Map<string, unknown[]>): Promise<void> => {
-        for (const [rowId, calls] of sidecar) await setMessageToolCalls(agent.id, rowId, calls).catch(() => {})
+        for (const [rowId, calls] of sidecar) await setMessageToolCalls(state.agent.id, rowId, calls).catch(failed('storing the calls beside a message'))
     }
 
-    // The subscription is out and a backup is free: the run goes on there instead of failing. The
-    // session stays claimed and the run stays open, so nothing can slip in between the two.
-    const handOver = async (to: RunModel): Promise<AttemptOutcome> => {
+    // An app-server still up holds its thread's writer lock: resuming it would be refused.
+    const closeOrForgetThread = async (): Promise<void> => {
+        if (!(await closeSafely()) && providerRuntime(state.provider).keepsThread) forgetCliThread(state.agent.id, sessionId)
+    }
+
+    // The subscription is out, or its model failed on a passing error, and a backup is free: the run
+    // goes on there instead of failing. The session stays claimed and the run stays open, so nothing
+    // can slip in between the two. A turn whose Claude token was renewed under it goes on the same
+    // way, on its own model, with a new CLI.
+    const handOver = async (to: RunModel, { afterSignInRenewal = false, reason = 'limit' as SwitchReason } = {}): Promise<AttemptOutcome> => {
         resolveStored()
-        if (!(await closeSafely()) && provider === 'codex') forgetCodexThread(agent.id, sessionId)
-        void cliAuthP?.then(release => release(), () => {})
-        const from = { connection, provider, model }
-        const change = limitReached(from, to)
-        logger.warn({ agent: agent.id, run: run.id, from: `${connection?.id}:${model}`, to: `${to.connection?.id}:${to.model}` }, 'subscription limit reached, handing the turn to a backup')
+        await closeOrForgetThread()
+        void state.cliAuthP?.then(release => release(), () => {})
+        const from = { connection: state.connection, provider: state.provider, model: state.model }
+        const change = afterSignInRenewal ? undefined : switchedTo(from, to, reason)
+        const handing = { agent: state.agent.id, run: run.id, from: `${state.connection?.id}:${state.model}`, to: `${to.connection?.id}:${to.model}` }
+        if (afterSignInRenewal) logger.warn(handing, 'claude sign-in renewed under the turn, picking it back up')
+        else logger.warn({ ...handing, reason }, reason === 'error' ? 'model failed, handing the turn to a backup' : 'subscription limit reached, handing the turn to a backup')
         let outcome: AttemptOutcome
         try {
-            const next = await runTurn(baseAgent, sessionId, userText, override, writer, run.id, trigger, { controller, tried, to, change, unstored: unstoredSwitches, steps })
+            const next = await runTurn(baseAgent, sessionId, userText, override, writer, run.id, trigger, { controller, tried, triedModels, to, change, afterSignInRenewal, unstored: state.unstoredSwitches, steps: state.steps, route: state.route, unstoredRoute: state.unstoredRoute }, resume)
             outcome = { kind: 'handover', next }
         } catch (err) {
             // The backup's own preparation failed and already closed the run, row and event included.
@@ -419,136 +289,19 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
         return outcome
     }
 
-    const endRun = async (settlement: Settlement): Promise<AttemptOutcome> => {
-        await appendP.catch(() => {})
-
-        let outcome: RunOutcome
-        let pending: PendingHitl | null = null
-        let text: string | undefined
-        let usage: LanguageModelUsage | undefined
-        let costMicros: number | null = null
-
-        if (settlement.kind === 'done') {
-            const messages = canonicalizeHitlNames(settlement.messages)
-            const rows = await storeMessages(messages)
-            const answerRow = rows.findLast(row => row.role === 'assistant')
-            pending = findPendingHitl(messages)
-            const sidecar = await storeSwitches(rows)
-            // A turn that ends on a card ignores the replies: the card already says how to answer.
-            const replies = quickReplies?.()
-            if (replies && answerRow && !pending) sidecar.set(answerRow.id, [...(sidecar.get(answerRow.id) ?? []), quickRepliesCall(replies)])
-            await writeSidecar(sidecar)
-            if (provider === 'rerun') clearBudgetLatch()
-            // A check-in's thread holds its read-only prompt: a reply in the thread it opened starts
-            // a new one, on the chat's brief.
-            if (provider === 'codex') await (readOnly ? Promise.resolve(forgetCodexThread(agent.id, sessionId)) : keepCodexThread()).catch(() => forgetCodexThread(agent.id, sessionId))
-            await finishRun(agent.id, run.id, settlement.usage, steps, settlement.costMicros, contextUsage?.()).catch(() => {})
-            await touchSession(agent.id, sessionId).catch(() => {})
-            text = settlement.text
-            usage = settlement.usage
-            costMicros = settlement.costMicros
-            if (connection) {
-                forgetCredentialRejected(connection.id)
-                clearPlanLimitLatch(connection.id)
-            }
-            outcome = pending ? { kind: 'done', awaitingHuman: true } : { kind: 'done' }
-        } else if (settlement.kind === 'cancelled') {
-            forgetCodexThread(agent.id, sessionId)
-            const stoppedBy = trigger.source === 'chat' && trigger.calledBy !== undefined ? 'the user or the calling coworker' : 'the user'
-            await writeSidecar(await storeSwitches(await storeMessages(stoppedTurn(streamed.messages(), stoppedBy))))
-            if (partialResults.length) await appendMessage(agent.id, sessionId, { role: 'assistant', content: partialResultsNote(partialResults) }).catch(() => {})
-            await cancelRun(agent.id, run.id).catch(() => {})
-            outcome = { kind: 'cancelled' }
-        } else {
-            const renewed = settlement.errorCode === RUN_ERROR_CODES.unauthorized && provider === 'claude' && claudeTokenOutlived(connection, spawnToken)
-            if (renewed) settlement = { ...settlement, error: new ClaudeSignInRenewedError(), errorCode: RUN_ERROR_CODES.authRenewed }
-            if (settlement.errorCode === RUN_ERROR_CODES.refused) settlement = { ...settlement, error: new ProviderRefusedError(refusalReason(settlement.error)) }
-            const unreachable = provider === 'custom' ? unreachableEndpointError(connection?.config.baseUrl, settlement.error) : null
-            if (unreachable) settlement = { ...settlement, error: unreachable }
-            const outOfCredits = settlement.errorCode === RUN_ERROR_CODES.usageLimit ? (openAiCreditsError(provider, settlement.error) ?? chatGptWorkspaceError(provider, settlement.error)) : null
-            if (outOfCredits) settlement = { ...settlement, error: outOfCredits }
-            // A run whose writes failed for want of space says so instead of SQLITE_FULL.
-            if (isDiskFullError(settlement.error) && diskIsShortNow()) settlement = { ...settlement, error: new Error(DISK_FULL_MESSAGE) }
-            // A model that timed out on a loaded machine: the machine made the engine late, not the provider.
-            if (isFetchTimeout(settlement.error) && machineIsBusy()) settlement = { ...settlement, error: new Error(MACHINE_BUSY_MESSAGE) }
-            const errorCode = settlement.errorCode ?? null
-            const errorMessage = errorMessageOf(settlement.error)
-            forgetCodexThread(agent.id, sessionId)
-            logger.error({ err: errorMessage, errorCode, agent: agent.id, run: run.id }, 'run error')
-            if (errorCode === RERUN_BUDGET_ERROR_CODE) armBudgetLatch()
-            if (errorCode === RUN_ERROR_CODES.usageLimit && connection && connection.id !== RERUN_CONNECTION_ID) armPlanLimitLatch(connection.id)
-            // The token is still on file, so the connection would keep reading "Ready" while every
-            // run on it fails. The keyless Rerun connection answers for the hub's key, not the user's.
-            if (errorCode === RUN_ERROR_CODES.unauthorized && connection && connection.id !== RERUN_CONNECTION_ID) recordCredentialRejected(connection.id)
-            // Codex's and Grok's answer to a real request outranks the list they gave: the model is
-            // greyed out from now on, and a box default naming it moves to one the account serves.
-            if (errorCode === RUN_ERROR_CODES.modelNotInPlan && (provider === 'codex' || provider === 'grok') && connection) {
-                const refusedOn = connection
-                recordRefusedModel(refusedOn.id, model)
-                await repairBoxDefault(refusedOn).catch(err => logger.warn({ err: String(err), connection: refusedOn.id }, 'box default repair failed'))
-            }
-            // A turn that failed mid-flight still said things worth keeping; without this the user
-            // loses everything the agent had already produced.
-            await writeSidecar(await storeSwitches(await storeMessages(canonicalizeHitlNames(settlement.messages ?? []))))
-            const backup = errorCode === RUN_ERROR_CODES.usageLimit && connection && !controller.signal.aborted ? await pickBackup(tried) : null
-            if (backup) return handOver(backup)
-            await failRun(agent.id, run.id, errorMessage).catch(() => {})
-            outcome = { kind: 'error', error: errorMessage, errorCode }
-        }
-        const memoryNote = memoryNoteForTurn(provider, oomKillsAtStart)
-        if (memoryNote) await appendMessage(agent.id, sessionId, { role: 'assistant', content: memoryNote }).catch(() => {})
-        resolveStored()
-
-        await setAgentStatus(agent.id, 'idle').catch(() => {})
-        // Codex only writes its rotated token to auth.json once the CLI has exited, so the next run
-        // must not be able to start before this returns. Capped rather than awaited outright: a
-        // teardown that hangs used to be enough to keep the whole conversation busy forever.
-        // An app-server still up holds its thread's writer lock: resuming it would be refused.
-        if (!(await closeSafely()) && provider === 'codex') forgetCodexThread(agent.id, sessionId)
-        void cliAuthP?.then(release => release(), () => {})
-        // Last, not first: freeing the session claim before the transcript is written and before
-        // the provider is down let a second send in on a history missing this turn.
-        unregisterRunAbort(run.id)
-        resolveSettled(outcome)
-
-        if (pending) {
-            // A run waiting on a human stays "awaiting" only because no terminal event is sent.
-            await emitHitlEvent(agent, sessionId, run.id, pending, author)
-        } else {
-            await emitRunTerminal({
-                agentId: agent.id,
-                sessionId,
-                runId: run.id,
-                trigger,
-                kind: outcome.kind === 'error' ? 'error' : 'done',
-                cancelled: outcome.kind === 'cancelled',
-                text,
-                error: outcome.error,
-                errorCode: outcome.errorCode,
-                usage,
-                stepCount: steps,
-                provider,
-                model,
-                costMicros,
-            })
-            const proposed = skillProposals.at(-1)
-            if (outcome.kind === 'done' && proposed) await emitSkillProposalEvent(agent, sessionId, run.id, proposed, author)
-        }
-
-        if (outcome.kind === 'done' && !pending && agent.config.selfImprovement.enabled && userText && !readOnly) {
-            void runCurator(agent, sessionId, userText, text ?? '', runOverride).catch(e => logger.warn({ err: String(e) }, 'curator failed'))
-        }
-
-        return outcome
-    }
+    const endRun = (settlement: Settlement): Promise<AttemptOutcome> =>
+        settleRun({ state, baseAgent, sessionId, run, userText, trigger, author, readOnly, startedAt, override, resume, stepsBefore: handover?.steps ?? 0, controller, tried, triedModels, streamed, partialResults, skillProposals, oomKillsAtStart, failed, storeMessages, storeSwitches, writeSidecar, keepCliThread, closeOrForgetThread, handOver, resolveStored, resolveSettled }, settlement)
 
     // The one and only terminal path of a run. `streamText` gives no guarantee that `onFinish` or
     // `onError` is ever called -- a CLI provider that wedges on an expired token simply stops
     // streaming -- so every way a turn can end funnels here, and the guard makes a second arrival
     // a no-op instead of a duplicate row write and a duplicate hub event.
+    let callSession: CallSession | undefined
     const settle = async (settlement: Settlement): Promise<AttemptOutcome> => {
-        if (settled) return settledPromise
-        settled = true
+        if (state.settled) return settledPromise
+        state.settled = true
+        if (settlement.kind === 'error') callSession?.retire('turn failed')
+        callSession?.unbind(run.id)
         // An error part does not end `streamText`: it would go on calling the model and the tools of a
         // run Stop no longer reaches.
         if (settlement.kind === 'error') attempt.abort()
@@ -556,200 +309,175 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
         return endRun(settlement).finally(resolveStored)
     }
 
-    // A subscription already out sends the turn straight to a backup, and the conversation says so
-    // once; a turn served again by the subscription it had left says it is back.
-    const servedOpening = async (): Promise<RunModel> => {
-        const { served, asked, askedOut } = await servedRunModel(baseAgent, override)
-        if (served !== asked) runOverride = onBackup(served)
-        if (served !== asked || (await hasBackups())) {
-            const last = await lastProviderSwitch(baseAgent.id, sessionId).catch(() => null)
-            providerSwitch = switchOpeningTurn(asked, served, last, askedOut)
-            if (providerSwitch) unstoredSwitches.push(providerSwitch)
-        }
-        return served
-    }
-
     // The thread is only worth resuming once it holds the same turns as the session: the marker is
     // the last message written, so anything appended after this turn sends the next one to a new thread.
-    const keepCodexThread = async (): Promise<void> => {
-        const throughMessageId = codexThreadId ? await lastMessageId(agent.id, sessionId) : undefined
-        if (!codexThreadId || !throughMessageId) return forgetCodexThread(agent.id, sessionId)
-        rememberCodexThread(agent.id, sessionId, { threadId: codexThreadId, connectionId: connection?.id ?? RERUN_CONNECTION_ID, throughMessageId })
+    const keepCliThread = async (): Promise<void> => {
+        const throughMessageId = state.cliThreadId ? await lastMessageId(state.agent.id, sessionId) : undefined
+        if (!state.cliThreadId || !throughMessageId) return forgetCliThread(state.agent.id, sessionId)
+        rememberCliThread(state.agent.id, sessionId, { threadId: state.cliThreadId, connectionId: state.connection?.id ?? RERUN_CONNECTION_ID, throughMessageId })
     }
 
     // Stop has to be able to end a run the provider refuses to end: codex ignores the abort signal
     // until its turn has started, which is exactly the state an expired token leaves it in.
     setRunCancel(run.id, () => {
-        void settle({ kind: 'cancelled' }).catch(err => logger.warn({ err: String(err), agent: agent.id, run: run.id }, 'run cancel failed'))
+        void settle({ kind: 'cancelled' }).catch(err => logger.warn({ err, agent: state.agent.id, run: run.id }, 'run cancel failed'))
         return storedPromise
     })
 
     try {
-        // The recall waits on the hub's embedding: it runs alongside the whole preparation rather
-        // than after it. It never rejects, a failed search only means no memories this turn.
-        // A backup carrying on a turn finds it stored already, recalled memories included.
-        const memoriesP = handover ? Promise.resolve([]) : recallMemories(baseAgent, userText)
-        // An override can name a different box connection than the agent's default, so the run works
-        // off a view of the agent bound to the connection it will actually bill. The connection object
-        // itself stays the shared instance, so a token refreshed here is refreshed for everyone.
-        const resolved = handover ? handover.to : await servedOpening()
-        agent = { ...baseAgent, resolved, runClass: runsUnattended(trigger) ? 'background' : 'interactive' }
-        ;({ connection, provider, model } = resolved)
-        if (connection) tried.add(connection.id)
-        const t0 = Date.now()
-        const [order] = await Promise.all([answeringModel(provider, model).then(answering => turnOrder(provider, answering)), refreshBrand()])
-        const callableAgentIds = trigger.source === 'chat' ? trigger.callableAgentIds : undefined
-        const effort = runEffort(baseAgent, runOverride, provider, model)
-        const ctx: RunContext = { agent, sessionId, logger, provider, model, effort, turnOrder: order, author, writer, abortSignal: attemptSignal, callTargets: [], callableAgentIds, privateSetup: trigger.source === 'chat' ? trigger.privateSetup : undefined, hostBreaker: new HostBreaker(), partialResults, skillProposals, unattended: runsUnattended(trigger), readOnly, called: trigger.source === 'chat' && trigger.calledBy !== undefined, calledBy: trigger.source === 'chat' ? trigger.calledBy : undefined, teamRequests: offersTeamRequests(trigger), screenBudget: createScreenBudget(provider) }
-
-        ctx.runId = run.id
-        const triggerSlug = 'slug' in trigger ? trigger.slug : null
-        void setRunContext(agent.id, run.id, { provider, model, triggerSource: trigger.source, triggerSlug }).catch(() => {})
-
-        const instructing = handover ? undefined : instructingMember(ctx)
-        const memberInstructionsP = instructing
-            ? readMemberInstructions(instructing.id).then(memberInstructionsBlock, err => {
-                  logger.warn({ err: String(err), agent: agent.id }, 'reading the member instructions failed')
-                  return ''
-              })
-            : Promise.resolve('')
-
-        const callTargetsP = agent.config.tools.callAgent ? listAgentIndex().then(idx => callTargetsOf(withForeman(idx), agent.id, callableAgentIds)) : Promise.resolve([])
-        const toolsP = callTargetsP.then(callTargets => {
-            ctx.callTargets = callTargets
-            return buildTools(ctx)
-        })
-        // A check-in hands a CLI none of the servers it would start on its own: only the bridged tools.
-        const preparedP = CLI_PROVIDERS.has(provider) && !readOnly ? Promise.all(agentMcpServers(agent).map(s => prepareMcpServer(agent.id, s, agent.env, agent.hubAgentId))) : Promise.resolve([])
-        // Both CLIs reach their servers through the engine's connections, whose relay cuts and saves a
-        // long result (RER-587: Codex dialing them itself never saved one). Claude takes the relay in
-        // process, Codex over loopback HTTP, which closes with the run even when it ends before the
-        // servers are reached. A call Codex makes on the relay stops with the run.
-        const relayedP = provider === 'claude' || provider === 'codex' ? preparedP.then(servers => withPooledRelays(agent, servers, guardText({ caller: agent, signal: attemptSignal }))) : preparedP
-        const httpRelaysP = provider === 'codex' ? relayedP.then(servers => serveRelaysOverHttp(servers, { ...MCP_TOOL_CALL_OPTIONS, signal: attemptSignal })) : undefined
-        if (httpRelaysP) closeRelays = () => httpRelaysP.then(relays => relays.close(), () => {})
-        const mcpServersP = httpRelaysP ? httpRelaysP.then(relays => relays.servers) : relayedP
-        cliAuthP = ensureCliAuth(provider, connection)
-
-        void setAgentStatus(agent.id, 'busy').catch(err => logger.warn({ err: String(err), agent: agent.id }, 'setAgentStatus busy failed'))
-
-        const system = await buildSystemPrompt(
-            agent,
-            trigger,
-            provider,
-            order,
-            toolsP.then(built => ({ mcp: built.heldBackMcp, tools: built.heldBackTools })),
-        )
-        const systemText = systemPromptText(system)
-
-        const pastAuthorIds = await listSessionAuthorIds(agent.id, sessionId).catch(() => [])
-        const shared = isSharedConversation(author ? [...pastAuthorIds, author.id] : pastAuthorIds)
-
-        // The tools come first: their schemas ride along on every step, so the compaction threshold
-        // has to count them with the history. The tools held back are not sent, so not counted.
-        const built = await toolsP
-        closeTools = built.close
-        const { tools, heldBackMcp, heldBackTools } = built
-        // The same list on every step and every message: a list that moved would move the start of
-        // the prompt, and the provider would read the whole conversation again outside its cache.
-        const sentNames = heldBackMcp || heldBackTools ? sentToolNames(tools, [...(heldBackMcp ?? []), ...heldToolsOf(heldBackTools ?? [])]) : undefined
-        const sentTools = sentNames ? Object.fromEntries(sentNames.map(name => [name, tools[name]])) : tools
-        const toolChars = toolPayloadChars(sentTools)
-        const repeatId =
-            !handover && trigger.source === 'chat'
-                ? await unansweredRepeatId(agent.id, sessionId, userText, author).catch(err => {
-                      logger.warn({ err: String(err), agent: agent.id, session: sessionId }, 'reading the unanswered repeat failed')
-                      return undefined
-                  })
-                : undefined
-        const stored = await prepareRunHistory(ctx, systemText, runOverride, shared, toolChars, repeatId)
-        const history = repairToolPairs(CLI_PROVIDERS.has(provider) ? stored : withToolResultsInToolMessages(stored))
-
-        const [memories, mcpServers] = await Promise.all([memoriesP, mcpServersP, cliAuthP])
-        const recall = recallSection(memories, history)
-
-        // Read before the turn is stored: a resumed thread only gets this turn, so the session must
-        // hold nothing the thread has not seen.
-        const resumeThreadId = provider === 'codex' ? codexThreadToResume(agent.id, sessionId, connection?.id ?? RERUN_CONNECTION_ID, await lastMessageId(agent.id, sessionId)) : undefined
+        // Stopped before it began (during the routing, or a coworker being deleted): closed as cancelled.
+        controller.signal.throwIfAborted()
+        const prepared = await prepareRun(state, { baseAgent, sessionId, runId: run.id, userText, override, trigger, author, writer, handedTo: handover?.to, continuing, readOnly, tried, triedModels, attemptSignal, partialResults, skillProposals, onBackup })
+        const { ctx, effort, system, sentSystem, systemText, stateInSystem, shared, tools, heldBackTools, sentNames, sentTools, toolChars, repeatId, history, recall, mcpServers, resumeThreadId } = prepared
+        state.compactWhenIdle = prepared.compactWhenIdle
+        const { agent, connection, provider, model } = state
+        const runtime = providerRuntime(provider)
 
         // The turn is stored as it is sent, its context part included: the history the next turn
         // replays is then byte for byte the prompt the provider already cached. Two rewrites stay out
         // of the row and are put back on replay: the signature of a shared conversation
         // (`signHistoryMessage`) and the voice marker turned into prose (`voiceMessageForModel`).
-        // A shared conversation already signs each turn with its sender.
-        const suffix = [recall, shared ? '' : userBlock(author?.name), shared ? '' : await memberInstructionsP, relayedBlock(author), calledByBlock(trigger), userLanguageBlock(trigger.source === 'chat' ? trigger.userLanguage : undefined), privateSetupBlock(trigger.source === 'chat' ? trigger.privateSetup : undefined), nowBlock(undefined, agent.config.timezone)].filter(Boolean).join('\n\n')
-        const context = suffix ? [contextTextPart(suffix)] : []
-        if (!handover) {
-            const replaced = repeatId ? deleteMessage(agent.id, repeatId).catch(err => logger.warn({ err: String(err), agent: agent.id, session: sessionId }, 'dropping the unanswered repeat failed')) : Promise.resolve()
-            appendP = replaced.then(() => appendMessage(agent.id, sessionId, { role: 'user', content: [{ type: 'text', text: userText }, ...context] }, author))
-            appendP.catch(err => logger.error({ err: String(err), agent: agent.id }, 'append user message failed'))
+        const stateUpdate = stateInSystem ? '' : workspaceStateUpdate(system.volatile, history)
+        const context = turnContext({ recall, stateUpdate, shared, author, memberInstructions: shared ? '' : await prepared.memberInstructionsP, trigger, timezone: agent.config.timezone, userText, coworker: agent.config.kind !== 'foreman' })
+        if (!continuing) {
+            const replaced = repeatId ? deleteMessage(agent.id, repeatId).catch(err => logger.warn({ err, agent: agent.id, session: sessionId }, 'dropping the unanswered repeat failed')) : Promise.resolve()
+            state.appendP = replaced.then(() => appendMessage(agent.id, sessionId, userTurn(userText, context), author))
+            state.appendP.catch(err => logger.error({ err, agent: agent.id }, 'append user message failed'))
         }
-        ctx.userTurnStored = appendP.catch(() => {})
+        ctx.userTurnStored = state.appendP.catch(() => {})
 
-        const spoken = voiceTextForModel(userText)
-        const turnText = shared ? signText(spoken, author) : spoken
-        const turnMessages: ModelMessage[] = handover ? continuationTurn(history) : [...history, { role: 'user', content: [{ type: 'text', text: turnText }, ...context] }]
+        const turnMessages: ModelMessage[] = continuing ? continuationTurn(history) : [...history, userTurn(modelTurnText(userText, shared, author), context)]
 
-        const cached = applyCaching(provider, { system, messages: turnMessages, sessionId, model })
-        const compactStep = createInRunCompactor(ctx, { system: systemText, toolChars, override: runOverride, initialMessages: cached.messages })
-        logger.debug({ agent: agent.id, provider, prepMs: Date.now() - t0 }, 'run prep done')
+        const cached = applyCaching(provider, { system: sentSystem, messages: turnMessages, sessionId, model, ttl: agent.promptCacheTtl, cacheKey: prepared.cacheKey })
+        const providerOptions = mergeProviderOptions(requestProviderOptions(provider, model, effort, cached.providerOptions), resumeThreadId ? resumeThreadOptions(provider, resumeThreadId) : undefined)
+        // The screenshots go back in on each step, and on Anthropic the breakpoint of the tail moves with it.
+        const sentMessages = (messages: ModelMessage[]): ModelMessage[] => {
+            const shown = stepWithScreenshots(messages, ctx.screenshots, provider, model, connection).messages ?? messages
+            return behaviourOf(provider, model) === 'anthropic' ? withTailBreakpoint(shown, agent.promptCacheTtl) : shown
+        }
+        // Whatever replaced the earlier results (a summary of the run or of the CLI's turn, a new CLI
+        // session) leaves nothing above for a note to point at: a read again comes back whole.
+        const forgetEarlierReads = (): void => {
+            ctx.readLedger?.clear()
+            forgetPageReads(agent.id, sessionId)
+        }
+        // The request of the run's steps, known once the model is open below.
+        const stepCall: { current?: LastCall } = {}
+        const compactStep = createInRunCompactor(ctx, { system: systemText, toolChars, override: state.runOverride, initialMessages: cached.messages, workspaceState: stateInSystem ? undefined : wholeWorkspaceState(system.volatile), onSummary: summary => {
+                state.inRunSummary = summary
+                forgetEarlierReads()
+            },
+            lastCall: () => stepCall.current,
+        })
+        logger.debug({ agent: agent.id, provider, prepMs: Date.now() - prepared.preparedSince }, 'run prep done')
+        const preparedAt = Date.now()
 
-        spawnToken = claudeTokenOf(connection)
+        state.spawnToken = claudeTokenOf(connection)
         let cliCompactionId = newId()
         const onClaudeCompaction = (compaction: ClaudeCompaction): void => {
             if (compaction.status === 'running') cliCompactionId = newId()
             writer?.write({ type: 'data-compaction', id: cliCompactionId, data: compaction })
-            if (compaction.status === 'done') logger.info({ agent: agent.id, session: sessionId, run: run.id, tokensRecovered: compaction.tokensRecovered }, 'context compacted by the CLI')
+            if (compaction.status === 'done') {
+                logger.info({ agent: agent.id, session: sessionId, run: run.id, tokensRecovered: compaction.tokensRecovered }, 'context compacted by the CLI')
+                forgetEarlierReads()
+            }
         }
-        const wires = [...(heldBackMcp ? [mcpWire(heldBackMcp)] : []), ...(heldBackTools ? [toolWire(heldBackTools)] : [])]
-        const heldCalls = wires.length > 0 ? heldCallMiddleware(wires) : null
+        const callTrigger = trigger.source === 'chat' ? trigger.call : undefined
+        if (!callTrigger) closeCallsOfSession(agent.id, sessionId)
+        callSession = callTrigger && !continuing ? callSessionFor(agent.id, callTrigger.id, { sessionId, provider, connection, model, toolsKey: callToolsKey(sentTools, mcpServers.map(server => server.name)) }) : undefined
+        if (callSession) {
+            await callSession.lease()
+            callSession.bind({ tools: sentTools, onCompaction: onClaudeCompaction, runId: run.id, thinkingOff: callTrigger?.thinking === 'off' })
+            // Codex reaches the apps' servers through relays whose addresses its kept server was given.
+            if (provider === 'codex') {
+                if (callSession.adoptRelays(state.closeRelays)) state.closeRelays = async () => {}
+                callSession.codexTurn()
+            }
+        }
+        const call = callSession
+        const timing = callTrigger && trigger.source === 'chat' ? callTimingMiddleware({ runId: run.id, agentId: agent.id, receivedAt: trigger.receivedAt ?? preparedAt, preparedAt, call }) : null
+        const { heldCalls } = prepared
         // A CLI is handed its tools through a bridge: only the ones sent, the rest run through the call tool.
         // The calls are renamed on each session, under the stretches of a CLI: those read a card held back
         // under its own name, and stop on it.
         const openModel = (): ResolvedModel => {
-            const opened = resolveModel(agent, runOverride, sentTools, mcpServers, { system: systemText, screenshots: id => ctx.screenshots?.get(id), sessionId, readOnly, effort, onClaudeCompaction })
-            return heldCalls ? { ...opened, model: wrapLanguageModel({ model: opened.model, middleware: heldCalls }) } : opened
+            const opened = resolveModel(agent, state.runOverride, sentTools, mcpServers, { system: systemText, screenshots: id => ctx.screenshots?.get(id), sessionId, readOnly, effort, onClaudeCompaction, call, runSignal: attemptSignal })
+            const held = heldCalls ? { ...opened, model: wrapLanguageModel({ model: opened.model, middleware: heldCalls }) } : opened
+            return timing ? { ...held, model: wrapLanguageModel({ model: held.model, middleware: timing }) } : held
         }
         const resolvedModel =
-            CLI_PROVIDERS.has(provider) && ctx.screenBudget
+            // A call keeps one CLI for all its turns: it never starts a new one when the screenshots run out.
+            runtime.cli && ctx.screenBudget && !call
                 ? acrossScreenStretches(openModel, {
                       budget: ctx.screenBudget,
                       signal: attemptSignal,
                       teardown,
                       betweenStretches: async () => {
                           logger.info({ agent: agent.id, run: run.id, provider }, 'screenshots of the stretch used up, carrying on in a new session')
-                          if (provider === 'codex') await syncCodexAuth(connection).catch(() => {})
-                          await cliAuthP?.then(release => release())
-                          if (settled) return
-                          cliAuthP = ensureCliAuth(provider, connection)
-                          await cliAuthP
-                          spawnToken = claudeTokenOf(connection)
+                          forgetEarlierReads()
+                          if (runtime.syncAuthAfterExit) await runtime.syncAuthAfterExit(connection).catch(failed('syncing the codex sign-in'))
+                          await state.cliAuthP?.then(release => release())
+                          if (state.settled) return
+                          state.cliAuthP = ensureCliAuth(provider, connection)
+                          await state.cliAuthP
+                          state.spawnToken = claudeTokenOf(connection)
                       },
                       fit: work => {
                           const contextWindow = runContextWindow(model, provider, connection)
                           const whole = [...cached.messages, ...work]
-                          if (!contextWindow || estimateTokens(whole, systemText, toolChars) < compactionThreshold(contextWindow, provider)) return work
+                          if (!contextWindow || estimateTokens(whole, systemText, toolChars, modelCharsPerToken(billedModel(provider, model))) < compactionThreshold(contextWindow, provider, model)) return work
                           return pruneToolOutputs(work, work.length).messages
                       },
                   })
                 : openModel()
-        closeModel = resolvedModel.close
-        contextUsage = resolvedModel.contextUsage
+        state.closeModel = resolvedModel.close
+        stepCall.current = { model: resolvedModel.model, system: cached.system, tools, activeTools: sentNames, providerOptions, messagesOf: sentMessages }
+        state.contextUsage = resolvedModel.contextUsage
         // Cut out of the text whoever wrote it; only a coworker that offers replies gets the buttons.
-        if (offersQuickReplies(agent.config)) quickReplies = resolvedModel.quickReplies
+        if (offersQuickReplies(agent.config)) state.quickReplies = resolvedModel.quickReplies
 
+        const toolLoop = toolLoopGuard(loop => bestEffort(settle({ kind: 'error', error: loop, errorCode: null, messages: streamed.messages() }), 'tool loop stop failed', { agent: agent.id, run: run.id }), { agent: agent.id, run: run.id, provider, model })
         let lastStepAt = Date.now()
         let runCostMicros: number | null = null
+        // A CLI runs its own tools inside one step that lasts the whole turn: each call is written as
+        // its result comes back, or a run read mid-turn shows no step, no tool and no token (RER-1097).
+        const liveToolCalls = new Set<string>()
+        let liveToolWrites = Promise.resolve()
+        const recordLiveToolCall = (call: LiveToolCall): void => {
+            if (liveToolCalls.has(call.toolCallId)) return
+            liveToolCalls.add(call.toolCallId)
+            const stepNumber = state.steps + 1
+            liveToolWrites = liveToolWrites
+                .then(() => recordToolCall({ agentId: agent.id, sessionId, runId: run.id }, stepNumber, call, call))
+                .catch(err => logger.warn({ err, agent: agent.id, run: run.id }, 'recording a tool call mid-turn failed'))
+        }
+        // The usage of a CLI turn so far: its own step is written only once the turn ends (RER-1087).
+        let liveUsage: TurnUsage | undefined
+        let unfinishedStepWritten = false
+        const telemetryOf = (stepNumber: number, durationMs: number, costMicros: number | null) => ({ agentId: agent.id, sessionId, runId: run.id, provider, model, stepNumber, durationMs, costMicros })
+        state.writeUnfinishedStep = async finishReason => {
+            if (!liveUsage) return
+            const usage = stepUsageOf(liveUsage)
+            liveUsage = undefined
+            unfinishedStepWritten = true
+            state.steps += 1
+            await bumpRunStep(agent.id, run.id, state.steps).catch(err => logger.warn({ err, agent: agent.id, run: run.id }, 'bumping the run step failed'))
+            await liveToolWrites
+            const calls = [...liveToolCalls].map(toolCallId => ({ toolCallId, toolName: '' }))
+            await recordStepTelemetry(telemetryOf(state.steps, Date.now() - lastStepAt, null), { finishReason, usage, toolCalls: calls }, liveToolCalls).catch(err => logger.warn({ err, agent: agent.id }, 'record step telemetry failed'))
+        }
         const result = streamText({
-            model: resolvedModel.model,
+            model: runtime.cli ? wrapLanguageModel({ model: resolvedModel.model, middleware: liveToolCallMiddleware(recordLiveToolCall, usage => (liveUsage = usage)) }) : resolvedModel.model,
             system: cached.system,
-            messages: cached.messages,
-            providerOptions: mergeProviderOptions(mergeProviderOptions(mergeProviderOptions(cached.providerOptions, reasoningProviderOptions(provider, model)), effortProviderOptions(provider, effort)), resumeThreadId ? { 'codex-app-server': { threadId: resumeThreadId } } : undefined),
+            // A call's Claude Code already holds the conversation: from its second turn on, only the new
+            // message goes. Codex resumes its thread, which already sends only the new turn.
+            messages: call?.opened && provider === 'claude' ? cached.messages.slice(-1) : cached.messages,
+            providerOptions,
             tools,
             activeTools: sentNames,
             abortSignal: attemptSignal,
             experimental_repairToolCall: repairToolCall,
-            stopWhen: ({ steps }) => hitlTurnIsOver(steps, CLI_PROVIDERS.has(provider)),
+            stopWhen: ({ steps }) => hitlTurnIsOver(steps, runtime.cli),
             // The step that writes the message a bare card is missing gets no tool: `toolChoice`
             // rather than an empty `activeTools`, since Anthropic refuses a transcript holding
             // tool_use blocks when the request defines no tool.
@@ -757,25 +485,35 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
             // summarised step has no screenshot left to show.
             prepareStep: async ({ messages, steps, stepNumber }) => {
                 const base = (await compactStep?.({ messages, steps, stepNumber })) ?? messages
-                const step = stepWithScreenshots(base, ctx.screenshots, provider, model, connection)
-                const shown = step.messages ?? base
-                const sent = behaviourOf(provider, model) === 'anthropic' ? withTailBreakpoint(shown) : shown
+                const sent = sentMessages(base)
                 return {
                     ...(sent !== messages ? { messages: sent } : {}),
-                    ...(!CLI_PROVIDERS.has(provider) && hitlStepLacksMessage(steps) ? { toolChoice: 'none' as const } : {}),
+                    ...(!runtime.cli && hitlStepLacksMessage(steps) ? { toolChoice: 'none' as const } : {}),
                 }
             },
-            onChunk: ({ chunk }) => streamed.add(chunk),
+            onChunk: ({ chunk }) => {
+                streamed.add(chunk)
+                toolLoop.seen(chunk)
+            },
+            experimental_onToolCallFinish: event => toolLoop.onToolCallFinish(event),
             onStepFinish: async step => {
                 streamed.stepFinished(step.response.messages)
-                steps += 1
+                // The empty step the SDK closes after a CLI error, once the end of the run wrote the turn.
+                if (unfinishedStepWritten) return
+                // A CLI that failed in the middle of its turn closes it with no usage: what it reported so far stands for it.
+                const stepUsage = step.usage.inputTokens === undefined && liveUsage ? stepUsageOf(liveUsage) : undefined
+                liveUsage = undefined
+                state.steps += 1
+                state.lastContextTokens = (step.usage.inputTokens ?? 0) + (step.usage.outputTokens ?? 0)
                 const now = Date.now()
                 const durationMs = now - lastStepAt
                 lastStepAt = now
                 const stepCostMicros = costMicrosFrom(step.providerMetadata)
                 if (stepCostMicros !== null) runCostMicros = (runCostMicros ?? 0) + stepCostMicros
-                await bumpRunStep(agent.id, run.id, steps).catch(() => {})
-                await recordStepTelemetry(agent.id, sessionId, run.id, provider, model, steps, durationMs, step, stepCostMicros).catch(err => logger.warn({ err: String(err), agent: agent.id }, 'record step telemetry failed'))
+                await bumpRunStep(agent.id, run.id, state.steps).catch(err => logger.warn({ err, agent: agent.id, run: run.id }, 'bumping the run step failed'))
+                await liveToolWrites
+                const recorded = stepUsage ? { finishReason: step.finishReason, text: step.text, usage: stepUsage, providerMetadata: step.providerMetadata, request: step.request, toolCalls: step.toolCalls, toolResults: step.toolResults } : step
+                await recordStepTelemetry(telemetryOf(state.steps, durationMs, stepCostMicros), recorded, liveToolCalls).catch(err => logger.warn({ err, agent: agent.id }, 'record step telemetry failed'))
             },
             onError: async ({ error }) => {
                 if (controller.signal.aborted) {
@@ -796,9 +534,9 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
                     await settle({ kind: 'cancelled' })
                     return
                 }
-                logger.info({ agent: agent.id, provider, cachedInputTokens: totalUsage.cachedInputTokens, costMicros: runCostMicros, toolsSent: Object.keys(sentTools).length, toolChars, anthropic: providerMetadata?.anthropic }, 'run usage')
-                const threadId = providerMetadata?.['codex-app-server']?.threadId
-                if (typeof threadId === 'string') codexThreadId = threadId
+                logger.info({ agent: agent.id, provider, cachedInputTokens: totalUsage.cachedInputTokens, costMicros: runCostMicros, toolsSent: Object.keys(sentTools).length, heldTools: heldToolsOf(heldBackTools ?? []).length, toolChars, anthropic: providerMetadata?.anthropic }, 'run usage')
+                const threadId = cliThreadIdOf(providerMetadata)
+                if (threadId) state.cliThreadId = threadId
                 // A CLI provider reports a spent subscription or a blown context as a plain finish,
                 // not as an error. Taken at face value it stores an empty turn as a success and the
                 // reason the agent said nothing is lost.
@@ -838,10 +576,10 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
                           messages: streamed.messages(),
                       },
             )
-        })().catch(err => logger.warn({ err: String(err), agent: agent.id, run: run.id }, 'run drain failed'))
+        })().catch(err => logger.warn({ err, agent: agent.id, run: run.id }, 'run drain failed'))
 
         const settledRun = settledPromise.then(outcome => (outcome.kind === 'handover' ? outcome.next.settled : outcome))
-        return { result, runId: run.id, settled: settledRun, attempt: settledPromise, provider, model, providerSwitch, contextUsage, quickReplies }
+        return { result, runId: run.id, settled: settledRun, attempt: settledPromise, provider, model, providerSwitch: state.providerSwitch, route: routed?.announce ? routed.choice : undefined, contextUsage: state.contextUsage, quickReplies: state.quickReplies }
     } catch (err) {
         // Everything past `streamText` is handled by its own callbacks: the `return` above makes
         // this catch unreachable once the stream has started, so a run is closed exactly once.
@@ -849,7 +587,7 @@ async function runTurn(baseAgent: LoadedAgent, sessionId: string, userText: stri
             await settle({ kind: 'cancelled' })
             throw err
         }
-        await settle({ kind: 'error', error: err, errorCode: classifyProviderError(provider, err) })
+        await settle({ kind: 'error', error: err, errorCode: classifyProviderError(state.provider, err) })
         throw err
     }
 }

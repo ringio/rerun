@@ -3,16 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pushNotification } from '@rerun/cloud/email'
 import { EngineRequestError } from '@/lib/engine/client'
 import { getVaultItem } from '@/lib/engine/vault-client'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, tableResolver, writeMethodOf, type FakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 import { sendAccountSignedOutEmail } from './email.service'
 import { loadPresence } from './presence.service'
 import { alertLostVaultEntry, closeVaultAlert } from './vault-alert.service'
 import { findWorkspaceEngine } from './workspace-engine.service'
 
-vi.mock('server-only', () => ({}))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/engine/vault-client', () => ({ getVaultItem: vi.fn() }))
 vi.mock('@rerun/cloud/email', () => ({ pushNotification: vi.fn() }))
 vi.mock('./workspace-engine.service', () => ({ findWorkspaceEngine: vi.fn() }))
@@ -62,7 +61,7 @@ beforeEach(() => {
     incidents = []
     stored = []
     tables = {
-        workspaces: [{ id: WORKSPACE_ID, name: 'Acme', is_sandbox: false }],
+        workspaces: [{ id: WORKSPACE_ID, name: 'Acme' }],
         workspace_members: [member('ada'), member('bob'), member('carl', 'member')],
         users: ['ada', 'bob', 'carl'].map(id => ({ id, email_notification_prefs: { version: 2, email: false }, locale: null })),
         agents: [
@@ -72,7 +71,7 @@ beforeEach(() => {
         ],
     }
     db = database()
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     vi.mocked(findWorkspaceEngine).mockResolvedValue({ instanceId: 'i', conn: { baseUrl: 'http://box', apiKey: null }, managed: true })
     vi.mocked(getVaultItem).mockResolvedValue(entry() as never)
     vi.mocked(loadPresence).mockResolvedValue([])
@@ -119,14 +118,6 @@ describe('alertLostVaultEntry', () => {
 
         expect(sentTo()).toEqual(['bob@acme.io'])
         expect(stored[0]?.recipients).toEqual({ ada: 'workspace', bob: 'workspace' })
-    })
-
-    it('never emails from a sandbox workspace', async () => {
-        tables.workspaces = [{ id: WORKSPACE_ID, name: 'Acme', is_sandbox: true }]
-        await alertLostVaultEntry(WORKSPACE_ID, 'item-1')
-
-        expect(sendAccountSignedOutEmail).not.toHaveBeenCalled()
-        expect(stored).toHaveLength(1)
     })
 
     it('says nothing about an entry deleted since, and never throws', async () => {

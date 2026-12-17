@@ -3,16 +3,20 @@
         "attach": "إرفاق",
         "camera": "الكاميرا",
         "coworkers": "الزملاء",
+        "people": "أعضاء الفريق",
+        "coworkersAndPeople": "الزملاء وأعضاء الفريق",
+        "cantSee": "لا يرى {box}",
         "discardRecording": "حذف التسجيل",
         "files": "الملفات",
         "modelLabel": "النموذج، {model}",
+        "modelUsageLabel": "النموذج، {model}، {usage}",
+        "windowUsed": "{name}: تم استخدام {percent}%",
         "photos": "الصور",
         "recordVoice": "تسجيل رسالة صوتية",
         "removeAttachment": "إزالة {name}",
         "retryRecording": "إعادة محاولة إرسال التسجيل",
         "send": "إرسال",
         "sendRecording": "إرسال التسجيل",
-        "sendTo": "إرسال إلى {name}",
         "skills": "المهارات",
         "stop": "إيقاف",
         "tooLargeBody": "{files}: {megabytes} ميغابايت كحد أقصى.",
@@ -46,9 +50,6 @@
                 "description": "سؤال سريع، ويواصل زميلك عمله"
             }
         },
-        "people": "أعضاء الفريق",
-        "coworkersAndPeople": "الزملاء وأعضاء الفريق",
-        "cantSee": "لا يرى {box}",
         "defaultFor": "افتراضي لـ {name}"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "مسح الخطأ",
         "connectChatGpt": "ربط ChatGPT",
         "connectClaude": "ربط Claude",
-        "creditsBody": "لقد استنفدت رصيد Rerun لهذه الفترة. تدفع بالفعل مقابل Claude أو ChatGPT؟ شغّل زملاءك على تلك الخطة، دون أي تكلفة إضافية هنا.",
-        "creditsTitle": "رصيد Rerun",
+        "creditsBody": "لقد استنفدت رصيد {brand} لهذه الفترة. تدفع بالفعل مقابل Claude أو ChatGPT؟ شغّل زملاءك على تلك الخطة، دون أي تكلفة إضافية هنا.",
+        "creditsTitle": "رصيد {brand}",
         "fallbackTitle": "حدث خطأ ما",
         "reconnect": "إعادة الربط",
         "switchModel": "تغيير النموذج",
@@ -174,31 +176,28 @@
         "archiveConversation": "أرشفة",
         "archiveFailed": "تعذّرت الأرشفة",
         "back": "رجوع",
-        "closeConversation": "إغلاق المحادثة",
-        "conversationCount": "{count, plural, zero {لا محادثات} one {محادثة واحدة} two {محادثتان} few {# محادثات} many {# محادثة} other {# محادثة}}",
-        "conversations": "المحادثات",
         "coworkerDetails": "تفاصيل الزميل",
         "deleteConversation": "حذف",
         "deleteFailed": "تعذّر الحذف",
         "deleteMessage": "ستُحذف رسائلها نهائيًا. أرشفها بدلًا من ذلك للاحتفاظ بها.",
         "deleteTitle": "حذف هذه السلسلة؟",
-        "earlier": "سابقًا",
         "general": "عام",
+        "generalActions": "إجراءات عام",
         "identityLabel": "{name}، {title}",
-        "newChat": "محادثة جديدة",
-        "newConversation": "محادثة جديدة",
         "newThread": "سلسلة جديدة",
         "rename": "إعادة تسمية",
         "renameConversation": "إعادة تسمية المحادثة",
         "renameFailed": "تعذّرت إعادة التسمية",
+        "resetConfirm": "إعادة التعيين",
+        "resetFailed": "تعذّرت إعادة التعيين",
+        "resetGeneral": "إعادة تعيين عام",
+        "resetMessage": "تمسح المحادثة للجميع.",
+        "resetMessageOwn": "تمسح محادثتك.",
+        "resetTitle": "إعادة تعيين عام؟",
         "save": "حفظ",
-        "sections": {
-            "needs-you": "بانتظارك",
-            "new": "غير مقروءة",
-            "running": "قيد التشغيل"
-        },
-        "threadCount": "{count, plural, zero {لا سلاسل} one {سلسلة واحدة} two {سلسلتان} few {# سلاسل} many {# سلسلة} other {# سلسلة}}",
-        "threads": "السلاسل"
+        "threadActions": "إجراءات السلسلة",
+        "threads": "السلاسل",
+        "threadsWaiting": "السلاسل، {count} بانتظارك"
     },
     "markdown": {
         "code": "شيفرة",
@@ -208,16 +207,13 @@
         "image": "صورة"
     },
     "messages": {
-        "askRerun": "{named, select, yes {اسأل {name}} other {اسأل Chief of Staff}}",
         "badResponse": "رد سيئ",
         "compacting": "جارٍ الضغط",
         "copy": "نسخ",
         "goodResponse": "رد جيد",
-        "needsYourAnswer": "بانتظار إجابتك",
         "open": "فتح {name}",
         "photo": "صورة",
         "regenerate": "إعادة الإنشاء",
-        "replyBelow": "ردّ أدناه.",
         "runningTool": "جارٍ تشغيل {tool}",
         "scrollToLatest": "الانتقال إلى أحدث رسالة",
         "sentBy": "أرسلها {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "تم استلام خطاف ويب",
         "jobEnded": "انتهت المهمة على #{computer}",
         "viewReport": "عرض التقرير",
-        "reportOf": "ما أبلغ عنه #{computer}"
+        "reportOf": "ما أبلغ عنه #{computer}",
+        "callFailed": "فشل",
+        "callAnswered": "ردّ",
+        "smartRouting": "التوجيه الذكي",
+        "routeOtherwise": "أي شيء آخر",
+        "routeModelOn": "{model} عبر {connection}",
+        "routeWhy": "لماذا",
+        "routeWhyTitle": "لماذا {route}",
+        "routeBoundary": {
+            "first-message": "قرأ التوجيه الذكي الرسالة الأولى في هذه المحادثة.",
+            "compaction": "أعاد التوجيه الذكي قراءة الرسالة بعد تلخيص هذه المحادثة.",
+            "idle": "أعاد التوجيه الذكي قراءة الرسالة بعد توقف أطول من مدة احتفاظ الذاكرة المؤقتة بالمحادثة."
+        },
+        "routeMatched": "طابقت الرسالة المسار:",
+        "routeMatchedSure": "طابقت الرسالة المسار، بثقة {percent}%:",
+        "routeUnsure": "لم يطابق أي مسار بوضوح، لذا تعمل هذه المحادثة على {model}، النموذج الاحتياطي.",
+        "routeUnavailable": "لم يستجب التوجيه الذكي في الوقت المحدد، لذا تعمل هذه المحادثة على {model}، النموذج الاحتياطي.",
+        "routeStays": "تبقى هذه المحادثة على {model} حتى التوقف أو التلخيص التالي، لتبقى ذاكرتها المؤقتة فعّالة."
     },
     "paidSources": {
         "count": "{count, plural, zero {لا مصادر} one {مصدر واحد} two {مصدران} few {# مصادر} many {# مصدرًا} other {# مصدر}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "أجب {name}",
         "attachFailed": "تعذّر إرفاق الملفات",
+        "attachConnectionLost": "انقطع الاتصال أثناء إرسال الملفات. حاول مرة أخرى باتصال أكثر استقرارًا.",
         "defaultModel": "افتراضي · {model}",
+        "smartRouting": "التوجيه الذكي",
         "loadFailed": "تعذّر علينا تحميل هذه المحادثة.",
         "loading": "جارٍ تحميل المحادثة",
         "openBrowser": "فتح المتصفح",
         "retry": "إعادة المحاولة",
         "stopTaskFailed": "تعذّر إيقاف هذه المهمة",
+        "stopRunFailed": "تعذّر إيقاف هذا التشغيل",
         "takeControl": "تولّي التحكم"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "فتح في المتصفح",
         "copyLink": "نسخ الرابط",
         "backToChat": "العودة إلى المحادثة",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "رد على هذا المقطع…",
@@ -365,10 +381,12 @@
         "showSource": "الانتقال إلى الرسالة المقتبسة"
     },
     "messageActions": {
+        "reply": "رد",
         "edit": "تعديل",
         "regenerate": "إعادة الإنشاء",
         "copy": "نسخ",
         "copyLink": "نسخ الرابط",
+        "fork": "تفريع",
         "delete": "حذف",
         "cancel": "إلغاء",
         "editing": "تعديل الرسالة",
@@ -381,5 +399,56 @@
         "engineOutdated": "حدّث جهاز مساحة العمل هذه لتعديل الرسائل.",
         "notReady": "لا يزال حفظ هذه الرسالة جاريًا. أعد المحاولة بعد قليل.",
         "failed": "تعذّر تغيير الرسالة. أعد المحاولة."
+    },
+    "fork": {
+        "forkedNew": "تم التفريع إلى سلسلة جديدة",
+        "open": "فتح",
+        "dismiss": "حسنًا",
+        "forkedFrom": "متفرّع من",
+        "failed": "تعذّر تفريع الرسالة."
+    },
+    "limitPause": {
+        "resumesAt": "يستأنف عند {time}",
+        "resumesOn": "يستأنف في {date}، {time}",
+        "resuming": "يُستأنف الآن"
+    },
+    "threadsSheet": {
+        "close": "إغلاق",
+        "emptyDescription": "تُفتح سلسلة عندما تبدأ واحدة، أو عندما تُسند مهمة روتينية أو زميل آخر عملًا إلى هذا الزميل.",
+        "emptyTitle": "لا سلاسل بعد",
+        "places": {
+            "needsYou": "بانتظارك",
+            "chats": "الدردشات",
+            "fromCoworkers": "من الزملاء"
+        },
+        "placesLabel": "أماكن السلاسل",
+        "emptyNeeds": "لا شيء ينتظرك",
+        "emptyPlace": "لا سلاسل هنا بعد",
+        "showOlder": "عرض السلاسل الأقدم",
+        "title": "السلاسل"
+    },
+    "call": {
+        "call": "اتصال",
+        "noMachine": "تحتاج المكالمات إلى جهاز مساحة العمل",
+        "calling": "جارٍ الاتصال…",
+        "listening": "يستمع",
+        "thinking": "يفكر…",
+        "speaking": "يتحدث",
+        "muted": "تم كتم الصوت",
+        "mute": "كتم الصوت",
+        "unmute": "إلغاء الكتم",
+        "end": "إنهاء المكالمة",
+        "showCaptions": "إظهار الترجمة",
+        "hideCaptions": "إخفاء الترجمة",
+        "interrupt": "مقاطعة",
+        "microphoneBlocked": "اسمح بالميكروفون والتعرف على الكلام في الإعدادات",
+        "recognitionFailed": "توقف التعرف على الكلام",
+        "stillAnswering": "ما زال يجيب. قلها مرة أخرى.",
+        "sendFailed": "تعذر الإرسال. قلها مرة أخرى.",
+        "ack1": "أها.",
+        "ack2": "طبعًا، دعني أرى.",
+        "ack3": "همم، لحظة.",
+        "ack4": "حسنًا، سأتحقق.",
+        "hangingWords": "و, لكن, لذلك, أو, لأن, أن, إن, في, من, إلى, على, مع, يعني, إيه"
     }
 }

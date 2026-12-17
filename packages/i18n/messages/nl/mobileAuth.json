@@ -55,6 +55,9 @@
             "not_required": "Je telefoonnummer is al geverifieerd.",
             "too_soon": "Er is al een code onderweg. Wacht even voordat je een nieuwe aanvraagt.",
             "too_many": "Te veel codes aangevraagd voor dit nummer. Probeer het later opnieuw.",
+            "tooManyCodesWait": "Te veel codes aangevraagd voor dit nummer. Probeer het over {wait} opnieuw of log op een andere manier in.",
+            "too_many_tries": "Te veel pogingen voor dit nummer. Wacht een paar minuten of ga terug en log op een andere manier in.",
+            "tooManyTriesWait": "Te veel pogingen voor dit nummer. Wacht maximaal {wait} of ga terug en log op een andere manier in.",
             "invalid_number": "Voer een geldig mobiel nummer in.",
             "unsupported_country": "We kunnen nog geen codes naar dit land sturen. Gebruik e-mail of Google.",
             "undeliverable": "We konden geen code op dit nummer afleveren. Probeer het andere kanaal, of gebruik e-mail of Google.",
@@ -84,8 +87,8 @@
     },
     "consent": {
         "title": "Je coworkers draaien op AI",
-        "body": "Om je taken uit te voeren, stuurt Rerun je berichten, foto's, spraakberichten, bestanden en website naar AI-providers: OpenAI, Anthropic en Google via OpenRouter, en elke provider die je zelf koppelt.",
-        "noTraining": "De providers van Rerun trainen niet op je gegevens.",
+        "body": "Om je taken uit te voeren, stuurt {brand} je berichten, foto's, spraakberichten, bestanden en website naar AI-providers: OpenAI, Anthropic en Google via OpenRouter, en elke provider die je zelf koppelt.",
+        "noTraining": "De providers van {brand} trainen niet op je gegevens.",
         "privacy": "Privacybeleid",
         "notNow": "Niet nu",
         "agree": "Akkoord en doorgaan"

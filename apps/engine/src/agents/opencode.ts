@@ -1,14 +1,16 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
+import { formatResetTime } from '../lib/reset-time.js'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { LanguageModelMiddleware, wrapLanguageModel } from 'ai'
-import { CONNECTION_TOKEN_KEY, grokSeesImages, OPENCODE_CREDITS_USED_UP, OPENCODE_GO_LIMIT, OPENCODE_SESSION_HEADER, isFreeOpencodeModel, type OpencodeModel, type OpencodeWire, type PlanLimitWindow, type Provider } from '@rerun/contracts'
+import { CONNECTION_TOKEN_KEY, antigravitySeesImages, grokSeesImages, OPENCODE_CREDITS_USED_UP, OPENCODE_GO_LIMIT, OPENCODE_SESSION_HEADER, isFreeOpencodeModel, type OpencodeModel, type OpencodeWire, type PlanLimitWindow, type Provider } from '@rerun/contracts'
 import { forceOpencodeCatalogRefresh, opencodeModel } from '../connections/opencode-catalog.js'
-import { refreshOpencodePlanLimits } from '../connections/opencode-plan-limits.js'
+import { opencodePlanLimits } from '../connections/opencode-plan-limits.js'
 import { spentPlanWindow } from '../connections/plan-limits.js'
 import type { LoadedConnection } from '../connections/types.js'
 import { opencodeUserAgent } from '../runtime/build-info.js'
 import { refusalMessageOf, refusalResponse } from '../lib/refusal-body.js'
+import { chatReasoningReplayFetch, chatReasoningReplayMiddleware, MISSING_REASONING } from './chat-reasoning-replay.js'
 import { googleToolSchemaMiddleware } from './google-tool-schema.js'
 import { openrouterStreamRetryMiddleware } from './openrouter-stream-retry.js'
 import { opencodeChatReasoningMiddleware } from './opencode-stream.js'
@@ -28,8 +30,14 @@ export function opencodeBehaviour(model: string): OpencodeBehaviour | undefined 
 }
 
 // The behaviours that speak the OpenAI chat format: a tool message is text only, and the model is
-// never sent its reasoning back.
+// sent its reasoning back only when `sendsReasoningBack` says so.
 export const CHAT_FORMAT_PROVIDERS: ReadonlySet<Provider> = new Set(['rerun', 'openrouter', 'custom'])
+
+// OpenCode's chat models get their reasoning back in `reasoning_content`, as OpenCode's own client
+// sends it: some refuse an earlier turn without it (RER-769).
+export function sendsReasoningBack(provider: Provider, model: string): boolean {
+    return provider === 'opencode' && opencodeModel(model)?.wire === 'chat'
+}
 
 // The provider a model behaves like: itself, for OpenCode the one its wire format belongs to, and
 // for Grok OpenAI's, whose Responses API its subscription's proxy speaks.
@@ -46,6 +54,7 @@ export function behaviourOf(provider: Provider, model: string): Provider {
 export function modelSeesImages(provider: Provider, model: string, connection?: LoadedConnection | null): boolean {
     if (provider === 'custom') return connection?.config.vision === true
     if (provider === 'grok') return grokSeesImages(model)
+    if (provider === 'antigravity') return antigravitySeesImages(model)
     if (provider !== 'opencode') return true
     return opencodeModel(model)?.images ?? true
 }
@@ -65,12 +74,11 @@ export function opencodeVisionModel(connection: LoadedConnection | null): string
 // tool call in the middle of its argument.
 const MAX_OUTPUT_TOKENS_CEILING = 32_000
 
-const RESET_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short' })
 
 const WINDOW_NAME: Record<PlanLimitWindow['kind'], string> = { session: '5-hour', weekly: 'weekly', monthly: 'monthly', model: 'model' }
 
 function goLimitMessage(window: PlanLimitWindow): string {
-    const reset = window.resetsAt ? ` · resets ${RESET_FORMAT.format(new Date(window.resetsAt))}` : ''
+    const reset = window.resetsAt ? ` · resets ${formatResetTime(new Date(window.resetsAt))}` : ''
     return `${OPENCODE_GO_LIMIT}: ${WINDOW_NAME[window.kind]} window${reset}`
 }
 
@@ -87,7 +95,7 @@ async function rewrittenRefusal(status: number, original: string, { connection, 
     }
     // A 429 is a plain rate limit until the account's usage, read again now, says a window is spent.
     if (status === 429 && model.plan === 'go' && connection) {
-        await refreshOpencodePlanLimits(connection)
+        await opencodePlanLimits.refresh(connection)
         const spent = spentPlanWindow(connection.id)
         return spent ? goLimitMessage(spent) : null
     }
@@ -122,12 +130,12 @@ const maxOutputTokensMiddleware = (outputLimit: number): LanguageModelMiddleware
 
 // Without it the SDK points back at earlier items by reference (`item_reference`), which only
 // OpenAI's own store can resolve.
-const responsesStoreOffMiddleware: LanguageModelMiddleware = {
+export const responsesStoreOffMiddleware: LanguageModelMiddleware = {
     specificationVersion: 'v3',
     transformParams: async ({ params }) => ({ ...params, providerOptions: { ...params.providerOptions, openai: { ...params.providerOptions?.openai, store: false } } }),
 }
 
-type LanguageModelV3 = Parameters<typeof wrapLanguageModel>[0]['model']
+export type LanguageModelV3 = Parameters<typeof wrapLanguageModel>[0]['model']
 
 export type OpencodeLanguageModel = { model: LanguageModelV3; entry: OpencodeModel; middleware: LanguageModelMiddleware[] }
 
@@ -155,7 +163,7 @@ export function opencodeLanguageModel(connection: LoadedConnection | null, model
         case 'responses':
             return { model: createOpenAI(options).responses(entry.upstreamId), entry, middleware: [responsesStoreOffMiddleware] }
         case 'chat':
-            return { model: createOpenAI(options).chat(entry.upstreamId), entry, middleware: [openrouterStreamRetryMiddleware, opencodeChatReasoningMiddleware] }
+            return { model: createOpenAI({ ...options, fetch: chatReasoningReplayFetch(options.fetch, entry.reasoning ? MISSING_REASONING : undefined) }).chat(entry.upstreamId), entry, middleware: [chatReasoningReplayMiddleware, openrouterStreamRetryMiddleware, opencodeChatReasoningMiddleware] }
         case 'google':
             return { model: createGoogleGenerativeAI(options)(entry.upstreamId), entry, middleware: [googleToolSchemaMiddleware] }
     }

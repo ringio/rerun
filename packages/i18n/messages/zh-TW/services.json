@@ -137,6 +137,10 @@
                 "title": "無法連線至伺服器。",
                 "detail": "{host} 沒有回應。"
             },
+            "blocked": {
+                "title": "{name} 封鎖了 {brand}。",
+                "detail": "它的機器人防護拒絕了 {brand} 的伺服器。請其擁有者放行，或在已連結的電腦上執行它。"
+            },
             "outage": {
                 "title": "{name} 沒有回應。",
                 "detail": "已保留金鑰，請一分鐘後再試。"
@@ -192,7 +196,7 @@
         "fromVault": "已在 Vault 中",
         "useAccount": "使用 {label}",
         "connectNew": "新帳號",
-        "otherAccountHint": "請先在此瀏覽器登出 {name}，再選擇其他帳號。",
+        "otherAccountHint": "請先在瀏覽器中登出 {name}，或在 {name} 詢問時選擇另一個帳號。",
         "computer": {
             "divider": "或者免費使用",
             "or": "或",

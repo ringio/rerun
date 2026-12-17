@@ -1,15 +1,17 @@
-import { FORMER_MEMBER, QUOTE_FROM_USER, appendAttachmentsRef, authorShortName, prependQuote, generalWindowOf, generalWindowStart, feedsToExtend, authorIdOf, mergeQueued, queuedPreview, runUsesScreen, scrollCueOf, screenSite, shouldFlush, shouldKeepQueue, buildAttachmentsRef, findPendingAlert, findPendingHitl, findUnknownPendingCall, needsHuman, paidDataSourcesByTurn, pendingTakeover, quickRepliesOf, quickReplyDraft, type AgentModels, type AgentView, type SessionStatus } from '@rerun/contracts'
+import { FORMER_MEMBER, QUOTE_FROM_USER, approvalApproverId, appendAttachmentsRef, authorShortName, prependQuote, generalWindowOf, generalWindowStart, feedsToExtend, authorIdOf, runUsesScreen, scrollCueOf, screenSite, buildAttachmentsRef, findPendingAlert, findPendingHitl, findUnknownPendingCall, needsHuman, paidDataSourcesByTurn, pendingTakeover, quickRepliesOf, quickReplyDraft, type AgentModels, type AgentView, type PendingAlert, type SessionStatus, classifyChatError } from '@rerun/contracts'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Alert, ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewInstance } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown, LayoutAnimationConfig, SlideOutDown } from 'react-native-reanimated'
+import { Alert, ScrollView, StyleSheet, View } from 'react-native'
+import Animated, { FadeInDown, LayoutAnimationConfig } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslations } from 'use-intl'
 
 import { acknowledgeAlert, cancelSubRun } from '@/api/chat'
+import type { Caller } from '@/api/client'
 import { modelChip } from '@/api/models'
 import { transcribeRecording, uploadChatFile, uploadVoiceRecording } from '@/api/uploads'
 import { useAuth } from '@/auth/AuthProvider'
+import { useCaller } from '@/auth/useCaller'
 import { setPendingDesktopOpen } from '@/desktop/pending-open'
 import * as Haptics from '@/lib/haptics'
 import { LIFTS_BY_SLIDING, useKeyboardHeight, useKeyboardLift, useRaiseAtRest } from '@/lib/keyboard-height'
@@ -19,76 +21,67 @@ import { noteRender } from '@/perf/renders'
 import { endTiming } from '@/perf/timing'
 import type { ChatEndpoints } from '@/chat/endpoints'
 import type { FileOwner } from '@/api/files'
-import { placeOf, rememberPlace } from '@/chat/reading-place'
+import { useConversationDraft, useKeepDraft } from '@/chat/useConversationDraft'
+import { useAcknowledgeSeenError } from '@/chat/useAcknowledgeSeenError'
 import { useCoworkerChat } from '@/chat/useCoworkerChat'
 import { useMessageActions } from '@/chat/useMessageActions'
 import { useMessageTimes } from '@/chat/useMessageTimes'
 import { useMessageFeedback } from '@/chat/useMessageFeedback'
+import { useQueueFlush } from '@/chat/useQueueFlush'
 import { useQueuedMessage } from '@/chat/useQueuedMessage'
 import { useSideQuestion } from '@/chat/useSideQuestion'
+import { useRoutineOffer } from '@/chat/useRoutineOffer'
 import { useSkillProposals } from '@/chat/useSkillProposals'
 import { cachedBoard } from '@/data/local-cache'
 import { useMentionComputers } from '@/data/useMentionComputers'
 import { useCoworkerSkills } from '@/data/useCoworkerSkills'
 import { useMentionMembers } from '@/data/useMentionMembers'
-import { useInbox } from '@/data/InboxProvider'
-import { foremanLabel, useForemanName } from '@/data/useForemanName'
+import { foremanLabel, useChiefOfStaff, useForemanName } from '@/data/useForemanName'
+import { useCoworkerApprover } from '@/data/useCoworkerAccess'
 import { useMemberProfiles } from '@/data/useMemberProfiles'
 import { useWorkspaceAgents } from '@/data/useWorkspaceAgents'
 import { CHAT_COLUMN_MAX_WIDTH } from '@/components/layout/split'
 import { AppText } from '@/components/ui/AppText'
 import { moodOf } from '@/components/ui/CoworkerAvatar'
 import { PillButton } from '@/components/ui/PillButton'
-import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
 
-import { uploadAttachments, type ComposerAttachment } from './attachments'
-import { PinnedSkillProposal } from './cards/SkillProposalRow'
+import { attachFailureMessage, uploadAttachments, type ComposerAttachment } from './attachments'
 import { CHAT_HEADER_HEIGHT } from './ChatHeader'
 import { Composer, type ComposerHandle } from './Composer'
-import { EditingBanner } from './EditingBanner'
+import { useChatMachineGate } from './MachineComposerNotice'
 import { ErrorCard, errorCardActions } from './ErrorCard'
+import { LimitPauseDivider } from './LimitPauseDivider'
+import { ConversationFooter } from './ConversationFooter'
 import { ConversationSkeleton } from './ConversationSkeleton'
 import { CoworkerEmptyState, ForemanEmptyState } from './EmptyStates'
 import type { StartedBy } from './origins/StartedByBanner'
 import type { VoiceSender } from './useVoiceMessage'
-import { AlertWidget } from './hitl/AlertWidget'
 import { HitlBlock, UnknownCallBlock } from './hitl/HitlBlock'
 import { LinkAuthorScope } from './link-origin'
 import { PendingHitlPill } from './hitl/PendingHitlPill'
-import { QueuedMessagePill } from './QueuedMessagePill'
 import { RISE_IN, ScrollToEndButton, SINK_OUT } from './ScrollToEndButton'
-import { replacesComposer } from './hitl/registry'
+import { replacesComposer, type AwaitedApprover } from './hitl/registry'
 import { HITL_WIDGETS } from './hitl/widgets'
 import { foremanMention, mentionAgentsOf, type MentionPeople, type MentionTrigger } from './mentions'
-import { SideQuestionCard, SideQuestionStrip } from './SideQuestionCard'
 import { runPhase, stepGroupShowsActivity } from './run-phase'
 import { RunStatus } from './RunStatus'
 import { ChatScreen } from './screen/ChatScreen'
-import { seenInThread } from './screen/seen-in-thread'
 import { FloatingScreen, ScreenMirror } from './screen/FloatingScreen'
-import { useAgentScreen } from './screen/useAgentScreen'
+import { useScreenInThread } from './screen/useScreenInThread'
 import { useTakeoverRequest } from './screen/useTakeoverRequest'
-import { Suggestions } from './Suggestions'
 import type { GeneralThreadFeed } from './threads/useGeneralThreads'
 import { Transcript } from './Transcript'
-import { QuoteBanner, QuoteReplyContext, useQuoteReply, type QuoteSide } from './QuoteReply'
+import { QuoteReplyContext, useQuoteReply, type QuoteSide } from './QuoteReply'
 import { useTranscriptWindow } from './transcript-window'
-import { useKeyboardShown } from './useKeyboardShown'
+import { transcriptScrollProps } from './transcript-scroll'
+import { useReadAbove } from './useReadAbove'
+import { BLUR_ABOVE_FOOTER, useThreadScroll } from './useThreadScroll'
 
-// The transcript scrolls under the suggestions and the composer, going out of focus this far above
-// them; scrolled to the end, the last message rests just above that band, sharp.
-export const BLUR_ABOVE_FOOTER = 32
 // The Chief of Staff has no skill of its own: `/` is not one of its symbols.
 const FOREMAN_MENTION_TRIGGERS: readonly MentionTrigger[] = ['@', '#']
-// How far above the end the thread still counts as at the bottom, and keeps following what comes.
-const AT_BOTTOM = 24
-// Under the fade at the top of the thread a block is not really seen, even when it is on screen.
-const SEEN_BAND = 24
 // A stretch of earlier messages drawn above the one on screen leaves it where it was.
 const KEEP_PLACE_ABOVE = { minIndexForVisible: 0 }
-// The transcript a conversation opens on settles at its end first; the scroll to a message comes after.
-const FOCUS_AFTER_MS = 350
 
 export type ChatCoworker = { id: string; kind: 'coworker' | 'foreman'; name: string; role: string; status: AgentView['agent']['status'] }
 
@@ -102,13 +95,15 @@ type ConversationPaneProps = {
     // What the hub says the conversation waits on. A call the app cannot name is one to answer only
     // when the session waits on a human; a notification is pinned until read.
     status: SessionStatus | null
+    // When the run, paused on a spent plan with no backup to take over, carries on by itself.
+    limitResumesAt?: string | null
     // The version of the conversation in a list the hub just sent: a transcript kept at it is current.
     updatedAt?: string | null
     onStatusChange: () => void
+    // A run that ends moves the plan's limits: the rings of the model chip follow, as on the web.
+    onRunFinished?: () => void
     // Where the conversation opens on the web, which draws every block.
     webUrl: string
-    // False on the pager's neighbouring pages, mounted but off screen.
-    onScreen?: boolean
     // The coworker that opened this conversation on this one, when it was not a person.
     startedBy?: StartedBy | null
     // Sent once the conversation's history is in, the text someone asked from the search.
@@ -135,19 +130,26 @@ export function ConversationPane(props: ConversationPaneProps) {
     )
 }
 
-function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSessionCreated, models, status, updatedAt = null, onStatusChange, webUrl, onScreen = true, startedBy = null, initialMessage, canAttach = true, threadFeed, onOpenThread, aboveComposer, focusMessageId }: ConversationPaneProps) {
+function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSessionCreated, models, status, limitResumesAt = null, updatedAt = null, onStatusChange, onRunFinished, webUrl, startedBy = null, initialMessage, canAttach = true, threadFeed, onOpenThread, aboveComposer, focusMessageId }: ConversationPaneProps) {
     noteRender('ConversationPane')
-    const { session, me } = useAuth()
-    const caller = session && me ? { accessToken: session.access_token, workspaceId: me.workspace.id } : null
+    const { me } = useAuth()
+    const caller = useCaller()
     const insets = useSafeAreaInsets()
     const t = useTranslations('mobileChat.pane')
     const tc = useTranslations('mobileCommon.errors')
     const tComposer = useTranslations('mobileChat.composer')
     const tQuote = useTranslations('mobileChat.quote')
     const tSide = useTranslations('mobileChat.side')
-    const scroll = useRef<ScrollViewInstance>(null)
-    // The transcript a conversation opens on is shown already at its end; only what comes after scrolls.
-    const shownTranscript = useRef(false)
+    // Covered by another screen (a thread pushed on its General, a sheet, the coworker's screen opened
+    // full size), the conversation is off screen: it lets go of the live screen, as the web hides its
+    // thumbnail, marks nothing as seen, and reads its transcript again on the way back if it moved.
+    const [focused, setFocused] = useState(true)
+    useFocusEffect(
+        useCallback(() => {
+            setFocused(true)
+            return () => setFocused(false)
+        }, [])
+    )
     const [endpoints] = useState(makeEndpoints)
     // A message the engine refused while a run held the conversation waits behind it, as on the web:
     // first in line when it came from the queue, behind what already waits when it was typed. And
@@ -158,7 +160,7 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
         endpoints,
         initialSessionId,
         knownUpdatedAt: updatedAt,
-        onScreen,
+        onScreen: focused,
         seekId: focusMessageId,
         onSessionCreated,
         onRefused: (text, behindRunId) => queueRef.current?.enqueue(text, behindRunId, { front: queuedSendRef.current }),
@@ -169,65 +171,29 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
     const queue = useQueuedMessage(`${coworker.id}-${chat.sessionId ?? 'new'}`)
     const side = useSideQuestion(caller, { kind: coworker.kind, agentId: coworker.id }, chat.sessionId)
     const proposals = useSkillProposals(coworker.kind === 'coworker' ? chat.sessionId : null, chat.busy)
+    const routineOffer = useRoutineOffer(chat.sessionId, chat.busy)
     // A decision lifts the wait the proposal raised on the session, as on the web.
     const statusChanged = useStableCallback(onStatusChange)
+    const runFinished = useStableCallback(() => onRunFinished?.())
+    const wasBusy = useRef(chat.busy)
+    useEffect(() => {
+        if (wasBusy.current && !chat.busy && !chat.error) runFinished()
+        wasBusy.current = chat.busy
+    }, [chat.busy, chat.error, runFinished])
     const { proposals: proposalsById, pinned: pinnedProposals, pinnedIds, pendingId: pendingProposalId, decide: decideProposal } = proposals
     const skillProposals = useMemo(() => ({ proposals: proposalsById, pinned: pinnedProposals, pinnedIds, pendingId: pendingProposalId, decide: (proposalId: string, decision: 'accept' | 'dismiss') => decideProposal(proposalId, decision).then(statusChanged) }), [proposalsById, pinnedProposals, pinnedIds, pendingProposalId, decideProposal, statusChanged])
     const feedback = useMessageFeedback(chat.sessionId, coworker.kind === 'foreman' ? 'foreman' : 'agent')
     queueRef.current = queue
-    const queued = queue.queue[0] ?? null
-    const [stopping, setStopping] = useState(false)
-    const [draft, setDraft] = useState('')
+    const [draft, setDraft, keptDraft] = useConversationDraft(me?.workspace.id, coworker.id, chat.sessionId ?? (threadFeed ? 'general' : 'new'))
     const composer = useRef<ComposerHandle>(null)
+    const machine = useChatMachineGate()
     const [attachments, setAttachments] = useState<ComposerAttachment[]>([])
     const [uploading, setUploading] = useState(false)
-    // Where the end of the thread stands below the screen, kept as the two answers the cue reads: every
-    // scroll event would otherwise draw the pane again.
-    const belowFold = useRef(0)
-    const [fold, setFold] = useState({ nearEnd: true, pastBlock: false })
-    // The web's stick-to-bottom: the thread follows what arrives only while the person sits at its
-    // end. Scrolling up lets go; scrolling back down, sending or the arrow takes it again. Only the
-    // person's own scrolling decides, never the scrolls the pane makes itself.
-    // A conversation left above its end earlier in this launch opens where it was left.
-    const [returningTo] = useState(() => (initialSessionId ? placeOf(initialSessionId) : null))
-    const restoring = useRef(returningTo)
-    const stuck = useRef(returningTo === null)
-    const [following, setFollowing] = useState(returningTo === null)
-    const stick = (value: boolean) => {
-        if (stuck.current === value) return
-        stuck.current = value
-        setFollowing(value)
-    }
-    const touching = useRef(false)
-    const metrics = useRef({ content: 0, viewport: 0 })
-    const focusRef = useRef<ViewInstance>(null)
-    const focusedOnce = useRef(false)
-    const [blockHeight, setBlockHeight] = useState(0)
-    const placeFold = (below: number, block: number) => {
-        belowFold.current = below
-        const nearEnd = below <= AT_BOTTOM
-        const pastBlock = block > 0 && below > block
-        if (nearEnd !== fold.nearEnd || pastBlock !== fold.pastBlock) setFold({ nearEnd, pastBlock })
-    }
-    const measureBlock = (height: number) => {
-        setBlockHeight(height)
-        placeFold(belowFold.current, height)
-    }
-    const [scrollTop, setScrollTop] = useState(0)
-    const scrollOffset = useRef(0)
-    const [viewport, setViewport] = useState(0)
-    const [threadTop, setThreadTop] = useState(0)
-    const [screenBox, setScreenBox] = useState<{ y: number; height: number } | null>(null)
-    // The full screen opened over the conversation drives the coworker's screen: the thread lets go
-    // of its own connection meanwhile, as the web hides its thumbnail.
-    const [focused, setFocused] = useState(true)
-    useFocusEffect(
-        useCallback(() => {
-            setFocused(true)
-            return () => setFocused(false)
-        }, [])
-    )
+    // A tap lands before the re-render that marks the files as on their way: the ref holds them back at once.
+    const uploadingRef = useRef(false)
     const [footerHeight, setFooterHeight] = useState(0)
+    const thread = useThreadScroll({ initialSessionId, sessionId: chat.sessionId, history: chat.history, messageCount: chat.messages.length, focusMessageId, topInset: insets.top, footerHeight })
+    const { scroll, stick } = thread
 
     const keyboard = useKeyboardHeight()
     const keyboardRaise = useRaiseAtRest(insets.bottom)
@@ -261,6 +227,10 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
     const ownerKey = JSON.stringify(endpoints.fileOwner(chat.sessionId))
     const fileOwner = useMemo(() => JSON.parse(ownerKey) as FileOwner, [ownerKey])
     const transcriptWindow = useTranscriptWindow(shownMessages)
+    const above = useReadAbove(chat.sessionId, () => {
+        if (transcriptWindow.hasEarlier) transcriptWindow.showEarlier()
+        else if (chat.olderLeft || threadFeed?.olderLeft) readOlder()
+    })
     const [dismissedCallId, setDismissedCallId] = useState<string | null>(null)
     // A live call never reads `idle` (it goes `working`, then `awaiting_*`): an idle session is one whose
     // block was closed, and it stays closed across a reload, as on the web.
@@ -268,15 +238,30 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
     // teammate: what acts on the run waits for the hub's own copy.
     const settled = chat.fresh && !chat.busy && !chat.error
     const pending = !settled || status === 'idle' ? null : findPendingHitl(chat.messages, dismissedCallId)
-    const composerReplaced = replacesComposer(pending, HITL_WIDGETS)
+    // An approval addressed to another member is theirs alone: the card reads as a line, and nothing
+    // sent here under it would be taken (the engine refuses it), so the composer stays, held. Only a
+    // card naming the approver the coworker has now counts, the engine frees the others; until that
+    // setting is known the card is drawn neither way.
+    const approverId = pending?.kind === 'approval' ? approvalApproverId(pending.input) : null
+    const addressedElsewhere = approverId !== null && approverId !== me?.user.id
+    const coworkerApprover = useCoworkerApprover(coworker.id, addressedElsewhere)
+    const approverProfile = useMemberProfiles(addressedElsewhere ? [approverId] : [])(approverId ?? '')
+    const awaitedApprover: AwaitedApprover = !addressedElsewhere ? null : coworkerApprover === undefined ? 'resolving' : coworkerApprover?.id !== approverId ? null : approverProfile && approverProfile !== FORMER_MEMBER ? approverProfile : { id: approverId, name: coworkerApprover.name }
+    const composerReplaced = !awaitedApprover && replacesComposer(pending, HITL_WIDGETS)
     // A request to the Rerun team is sent from its card: the composer under it stays the plain one.
     const answersBlock = pending !== null && pending.kind !== 'feature'
     // Scrolled up past the whole block: the cue says what waits down the thread, as on the web.
-    const blockOutOfSight = pending !== null && blockHeight > 0 && fold.pastBlock
+    const blockOutOfSight = pending !== null && thread.blockHeight > 0 && thread.pastBlock
     const [acknowledged, setAcknowledged] = useState<string | null>(null)
     const waitingOnHuman = status !== null && status !== 'error' && needsHuman(status)
     const pendingAlert = status === 'awaiting_ack' && settled ? findPendingAlert(chat.messages) : null
     const alert = pendingAlert && (pendingAlert.toolCallId ?? pendingAlert.message) !== acknowledged ? pendingAlert : null
+    const acknowledgeShownAlert = async (shown: PendingAlert) => {
+        if (!caller || !chat.sessionId) return
+        await acknowledgeAlert(caller, chat.sessionId)
+        setAcknowledged(shown.toolCallId ?? shown.message)
+        onStatusChange()
+    }
     const unknownCall = pending || alert || !settled || !waitingOnHuman ? null : findUnknownPendingCall(chat.messages)
     const replies = !settled || pending || unknownCall || lastAssistant < 0 || lastAssistant !== chat.messages.length - 1 ? [] : quickRepliesOf(chat.messages[lastAssistant])
     // A General with no message yet but threads already opened shows them, not the empty state, as on the web.
@@ -290,37 +275,20 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
     const paidSourcesByTurn = useMemo(() => paidDataSourcesByTurn(chat.messages), [chat.messages])
     // The live screen stands in for the run's status while the run works on it.
     const screenShown = chat.history === 'ready' && ((chat.busy && runOnScreen) || !!takeoverPending)
-    const screen = useAgentScreen(coworker.id, screenShown && onScreen && focused)
-    const screenUnavailable = screen.status === 'error' || screen.status === 'disconnected'
-    const screenInThread = screenShown && (!screenUnavailable || !!takeoverPending)
-    const visibleTop = scrollTop + raisedAtRest + insets.top + CHAT_HEADER_HEIGHT + SEEN_BAND
-    const visibleBottom = scrollTop + viewport - footerHeight
-    const screenSeen = !screenBox || seenInThread({ top: threadTop + screenBox.y, bottom: threadTop + screenBox.y + screenBox.height }, { top: visibleTop, bottom: visibleBottom })
-    const floatingShown = screenInThread && screen.status === 'live' && !screenSeen && focused
-    const { mirror } = screen
-    useEffect(() => mirror(floatingShown), [mirror, floatingShown])
+    const liveScreen = useScreenInThread({ agentId: coworker.id, shown: screenShown, takeover: !!takeoverPending, focused, raisedAtRest, topInset: insets.top, footerHeight })
+    const { screen } = liveScreen
     const phase = runPhase(chat.status, chat.messages.at(-1))
 
-    // Photos go to the coworker's folder first; the message then names their paths, as on the web, and
-    // shows them from the phone until the transcript comes back.
     const sessionId = chat.sessionId
     useEffect(() => {
-        if (onScreen && chat.fresh) endTiming('chat fresh', `${chat.messages.length} messages`)
-    }, [onScreen, chat.fresh, chat.messages.length])
+        if (focused && chat.fresh) endTiming('chat fresh', `${chat.messages.length} messages`)
+    }, [focused, chat.fresh, chat.messages.length])
     useEffect(() => {
-        if (!onScreen) return
+        if (!focused) return
         setConversationOnScreen(sessionId)
         return () => setConversationOnScreen(null)
-    }, [sessionId, onScreen])
+    }, [sessionId, focused])
 
-    // A field in a waiting block sits above the composer: once the keyboard is up, the block's own
-    // buttons are scrolled back into view.
-    useKeyboardShown(() => stuck.current && scroll.current?.scrollToEnd({ animated: true }))
-
-    const followEnd = () => {
-        stick(true)
-        scroll.current?.scrollToEnd({ animated: true })
-    }
     // While a run holds the conversation, what the person sends waits behind it and leaves on its
     // own once the run ends, the web's queue.
     const send = (text: string, files?: Parameters<typeof chat.send>[1]) => {
@@ -340,58 +308,12 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
         router.push({ pathname: '/desktop', params: { agent: coworker.id } })
     }
 
-    // A queue found waiting when the conversation opened only keeps waiting while a run still holds
-    // it; otherwise it goes back to the composer as one draft rather than leaving days later on its
-    // own. Judged once, before anything of it may leave: kept, it then leaves one message per run. A
-    // draft already written keeps the queue on screen, for the person to decide.
-    const restoredKey = queue.restoredIds.join(' ')
-    const restoredQueue = queue.queue.some(item => queue.restoredIds.includes(item.id))
-    const restoredJudged = useRef<{ key: string; kept: boolean } | null>(null)
-    useEffect(() => {
-        if (!restoredQueue || restoredJudged.current?.key === restoredKey || !chat.fresh || chat.busy || status === 'working') return
-        if (shouldKeepQueue(queue.queue, chat.activeRunId())) {
-            restoredJudged.current = { key: restoredKey, kept: true }
-            return
-        }
-        if (draft.trim()) return
-        restoredJudged.current = { key: restoredKey, kept: false }
-        setDraft(queuedPreview(mergeQueued(queue.queue)).text)
-        queue.clear()
-    }, [restoredQueue, restoredKey, draft, chat, status, queue])
-
-    const canFlush = shouldFlush({ queued, busy: chat.busy || stopping, uploading, status: chat.status, hasError: !!chat.error })
-    // The message this render already handed over: until the send has turned the status, the next
-    // one in line would otherwise leave right behind it.
-    const flushing = useRef<string | null>(null)
-    useEffect(() => {
-        if (chat.status !== 'ready') flushing.current = null
-    }, [chat.status])
-    useEffect(() => {
-        if (!canFlush || !queued || flushing.current) return
-        if (restoredQueue && !(restoredJudged.current?.key === restoredKey && restoredJudged.current.kept)) return
-        flushing.current = queued.id
-        stick(true)
-        queuedSendRef.current = true
-        chat.send(queued.text, undefined, { queued: true })
-        queue.remove(queued.id)
-    }, [canFlush, queued, restoredQueue, restoredKey, queue, chat])
-
-    // Once the transcript is laid out, the message a mention points to comes under the header, and the
-    // thread stops following its end until the person scrolls back down.
-    useEffect(() => {
-        if (!focusMessageId || focusedOnce.current || chat.history !== 'ready') return
-        const timer = setTimeout(() => {
-            const target = focusRef.current
-            const content = scroll.current?.getInnerViewRef()
-            if (!target || !content) return
-            focusedOnce.current = true
-            target.measureLayout(content, (_x: number, y: number) => {
-                stick(false)
-                scroll.current?.scrollTo({ y: Math.max(0, y - insets.top - CHAT_HEADER_HEIGHT - spacing.lg), animated: true })
-            })
-        }, FOCUS_AFTER_MS)
-        return () => clearTimeout(timer)
-    }, [focusMessageId, chat.history, chat.messages.length, insets.top])
+    // A run the hub could not stop goes on on the machine: the chat follows it again and says so.
+    const stopRun = async () => {
+        if (!(await chat.stop())) Alert.alert(t('stopRunFailed'), tc('tryAgainShortly'))
+    }
+    const followQueued = useStableCallback(() => stick(true))
+    const { queued, stopping, sendNow: sendQueuedNow } = useQueueFlush({ queue, chat, status, draft, setDraft, uploading, queuedSendRef, onFlush: followQueued, stopRun })
 
     const askedRef = useRef(false)
     useEffect(() => {
@@ -400,29 +322,7 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
         send(initialMessage)
     })
 
-    const sendQueuedNow = async (id: string) => {
-        // A queue found at load and not judged yet (another run held the conversation, or a draft
-        // was written) is the person's to send: the tap decides, or the stop would leave nothing behind it.
-        if (restoredQueue) restoredJudged.current = { key: restoredKey, kept: true }
-        queue.promote(id)
-        setStopping(true)
-        await chat.stop()
-        setStopping(false)
-    }
-
-    // The web's `bringBlockIn`: a block taller than the room left between the header and the footer
-    // comes in by its top, so its first line is read before its buttons.
-    const jumpToPending = () => {
-        const top = insets.top + CHAT_HEADER_HEIGHT + spacing.sm
-        const room = metrics.current.viewport - top - footerHeight
-        if (blockHeight <= room) return followEnd()
-        stick(false)
-        const blockBottom = metrics.current.content - footerHeight - BLUR_ABOVE_FOOTER
-        scroll.current?.scrollTo({ y: Math.max(0, blockBottom - blockHeight - top), animated: true })
-    }
-    // Following the end counts as being there, as on the web: the stream outruns the scroll for a
-    // moment on every chunk, and the arrow must not blink through it.
-    const cue = scrollCueOf({ pending: pending !== null, pendingInView: !blockOutOfSight, atBottom: following || fold.nearEnd })
+    const cue = scrollCueOf({ pending: pending !== null, pendingInView: !blockOutOfSight, atBottom: thread.atBottom })
 
     // A reply that announces a value the user still has to type is finished in the composer, as on the web.
     const pickReply = (reply: string) => {
@@ -432,10 +332,19 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
         composer.current?.focus()
     }
 
+    // Photos go to the coworker's folder first; the message then names their paths, as on the web, and
+    // shows them from the phone until the transcript comes back.
+    const sendWithAttachments = async (caller: Caller, text: string) => {
+        const { paths, files } = await uploadAttachments(caller, coworker.id, attachments)
+        setAttachments([])
+        setQuote(null)
+        send(prependQuote(appendAttachmentsRef(text, buildAttachmentsRef(paths)), quote), files)
+    }
+
     const submit = async (text: string) => {
         const message = text.trim()
         if (messageActions.editingId) {
-            if (message && (await messageActions.sendEdit(message))) setDraft('')
+            if (message && (await messageActions.sendEdit(message))) setDraft(keptDraft?.read() ?? '')
             return
         }
         if (side.mode) {
@@ -446,6 +355,7 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
             return
         }
         if (!message && attachments.length === 0 && !quote) return
+        if (uploadingRef.current) return
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
         if (caller) askForPushOnce(caller).catch(() => {})
         if (attachments.length === 0 || !caller) {
@@ -454,61 +364,85 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
             send(prependQuote(message, quote))
             return
         }
+        uploadingRef.current = true
         setUploading(true)
         try {
-            const { paths, files } = await uploadAttachments(caller, coworker.id, attachments)
+            await sendWithAttachments(caller, message)
             setDraft('')
-            setAttachments([])
-            setQuote(null)
-            send(prependQuote(appendAttachmentsRef(message, buildAttachmentsRef(paths)), quote), files)
-        } catch {
-            Alert.alert(t('attachFailed'), tc('tryAgainShortly'))
+        } catch (error) {
+            Alert.alert(t('attachFailed'), attachFailureMessage(error))
         } finally {
+            uploadingRef.current = false
             setUploading(false)
         }
     }
 
     // A voice message carries the attachments picked before it, their marker after its own, as on the web.
-    // A throw keeps the recording for a retry.
-    const voice: VoiceSender | undefined = caller
-        ? {
-              upload: uri => uploadVoiceRecording(caller, endpoints.fileOwner(chat.sessionId), uri),
-              transcribe: uri => transcribeRecording(caller, uri),
-              send: async text => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                  askForPushOnce(caller).catch(() => {})
-                  if (attachments.length === 0) {
-                      setQuote(null)
-                      send(prependQuote(text, quote))
-                      return
-                  }
-                  const { paths, files } = await uploadAttachments(caller, coworker.id, attachments)
-                  setAttachments([])
-                  setQuote(null)
-                  send(prependQuote(appendAttachmentsRef(text, buildAttachmentsRef(paths)), quote), files)
-              },
-          }
-        : undefined
+    // A throw keeps the recording for a retry. On the side it is a dictation: no audio kept, only the question.
+    const voice: VoiceSender | undefined = !caller
+        ? undefined
+        : side.mode
+          ? { transcribe: uri => transcribeRecording(caller, uri), send: async text => side.ask(text) }
+          : {
+                upload: uri => uploadVoiceRecording(caller, endpoints.fileOwner(chat.sessionId), uri),
+                transcribe: uri => transcribeRecording(caller, uri),
+                send: async text => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                    askForPushOnce(caller).catch(() => {})
+                    if (attachments.length === 0) {
+                        setQuote(null)
+                        send(prependQuote(text, quote))
+                        return
+                    }
+                    await sendWithAttachments(caller, text)
+                },
+            }
 
-    const model = modelChip(models, label => t('defaultModel', { model: label }))
+    const model = modelChip(models, label => t('defaultModel', { model: label }), t('smartRouting'))
 
     const skills = useCoworkerSkills(isForeman ? null : coworker.id)
     const mentionComputers = useMentionComputers()
     const workspaceAgents = useWorkspaceAgents()
     const boxes = me ? (cachedBoard(me.workspace.id).read()?.boxes ?? []) : []
-    const foremanName = useForemanName()
+    const [foremanName, chiefOfStaff] = [useForemanName(), useChiefOfStaff()]
     const coworkerMentions = workspaceAgents ? mentionAgentsOf(workspaceAgents, boxes, isForeman ? null : coworker.id) : null
-    const mentionAgents = coworkerMentions && !isForeman ? [foremanMention(foremanLabel(foremanName)), ...coworkerMentions] : coworkerMentions
+    const mentionAgents = coworkerMentions && !isForeman && chiefOfStaff ? [foremanMention(foremanLabel(foremanName)), ...coworkerMentions] : coworkerMentions
     const mentionMembers = useMentionMembers(isForeman ? null : coworker.id)
     const coworkerBoxId = workspaceAgents?.find(agent => agent.id === coworker.id)?.spaceId
     const selfId = me?.user.id ?? null
     const mentionPeople: MentionPeople | null = mentionMembers.some(member => member.id !== selfId) ? { members: mentionMembers, boxName: boxes.find(box => box.id === coworkerBoxId)?.name ?? '', selfId } : null
     const errorActions = errorCardActions(coworker.id, models, 'chat')
+    // The failure of the run this screen followed, or else the one the newest run stopped on before it was opened.
+    const shownError = chat.error?.message ?? chat.replayedError ?? null
+    useAcknowledgeSeenError({ caller, sessionId: chat.sessionId, status, shown: chat.fresh && !chat.busy && chat.history === 'ready' && shownError !== null, focused, onAcknowledged: statusChanged })
+    // Paused on its plan: the line stands for the limit, whether the chat saw the run stop or opened afterwards.
+    const limitPaused = !!limitResumesAt && !chat.busy && (shownError === null || classifyChatError(shownError) === 'usage_limit')
+    // The pause lifted: the engine carries the run on, which the chat follows instead of the limit. A
+    // pause that ended on the limit after all leaves the conversation in error, and the card stays.
+    const pausedUntil = useRef(limitResumesAt)
+    const followResumedRun = useEffectEvent(() => {
+        chat.clearError()
+        chat.retry()
+    })
+    useEffect(() => {
+        const wasPaused = pausedUntil.current
+        pausedUntil.current = limitResumesAt
+        if (wasPaused && !limitResumesAt && status !== 'error') followResumedRun()
+    }, [limitResumesAt, status])
     const openModel = errorActions.onSwitchModel
     const stopTask = useStableCallback((taskId: string) => {
         const runId = chat.activeRunId()
         if (caller && runId) cancelSubRun(caller, coworker.id, runId, taskId).catch(() => Alert.alert(t('stopTaskFailed'), tc('tryAgainShortly')))
     })
+    // A passage of the person is theirs; one of another member of a shared conversation is named.
+    const quotedAuthorOf = (side: QuoteSide, messageId: string) => {
+        if (side === 'assistant') return coworker.name
+        const message = chat.messages.find(item => item.id === messageId)
+        const authorId = message ? authorIdOf(message) : undefined
+        if (!authorId || authorId === me?.user.id) return QUOTE_FROM_USER
+        return authorShortName(authorOf(authorId) ?? FORMER_MEMBER)
+    }
+    const { quote, setQuote, showSource: showQuoteSource, replyTo, context: quoteReply } = useQuoteReply({ enabled: !isForeman, sessionId: chat.sessionId, authorOf: quotedAuthorOf, scroll, scrollOffset: thread.scrollOffset, onLeaveEnd: () => stick(false), focusComposer: () => composer.current?.focus() })
     const messageActions = useMessageActions({
         chat,
         caller,
@@ -519,34 +453,32 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
             setDraft(text)
             composer.current?.focus()
         },
+        replyTo,
+        onOpenThread: openThread,
+        foreman: isForeman,
     })
     const cancelEdit = () => {
         messageActions.cancelEdit()
-        setDraft('')
+        setDraft(keptDraft?.read() ?? '')
     }
+    useKeepDraft(keptDraft, draft, messageActions.editingId !== null)
     // A coworker's reply asked again replaces it in the engine; the Chief of Staff's route only appends.
     const regenerate = useStableCallback(() => {
         const lastReply = chat.messages.findLast(message => message.role === 'assistant')
         if (isForeman || !lastReply) return void chat.regenerate()
         void messageActions.regenerateReply(lastReply.id)
     })
-    // A passage of the person is theirs; one of another member of a shared conversation is named.
-    const quotedAuthorOf = (side: QuoteSide, messageId: string) => {
-        if (side === 'assistant') return coworker.name
-        const message = chat.messages.find(item => item.id === messageId)
-        const authorId = message ? authorIdOf(message) : undefined
-        if (!authorId || authorId === me?.user.id) return QUOTE_FROM_USER
-        return authorShortName(authorOf(authorId) ?? FORMER_MEMBER)
-    }
-    const { quote, setQuote, showSource: showQuoteSource, context: quoteReply } = useQuoteReply({ enabled: !isForeman, authorOf: quotedAuthorOf, scroll, scrollOffset, onLeaveEnd: () => stick(false), focusComposer: () => composer.current?.focus() })
-    // A quote belongs to the conversation it was taken in.
-    const [quoteSession, setQuoteSession] = useState(chat.sessionId)
-    if (quoteSession !== chat.sessionId) {
-        setQuoteSession(chat.sessionId)
-        setQuote(null)
-    }
-    const transcript = { messages: shownMessages, busy: chat.busy, agentId: isForeman ? null : coworker.id, coworkerName: coworker.name, fileOwner, hiddenCallId: alert?.toolCallId ?? null, skillProposals, onStopTask: stopTask, onRegenerate: pending ? undefined : regenerate, ratingOf: feedback.ratingOf, onRate: feedback.rate, paidSourcesByTurn, authorOf, startedBy: banner, threadRows, onOpenThread: openThread, onMessageActions: isForeman ? undefined : messageActions.open, focusMessageId, focusRef }
+    // The names of the connections a route line names, keyed on the names alone: the models are read again
+    // after every run, their plan usage moving, and a new object here would draw every message again.
+    const connectionNamesKey = models?.groups.map(group => `${group.connectionId}\u0000${group.label}`).join('\u0001') ?? ''
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the names matter, and the key holds them all
+    const connectionNames = useMemo(() => new Map(models?.groups.map(group => [group.connectionId, group.label])), [connectionNamesKey])
+    const transcript = { messages: shownMessages, busy: chat.busy, agentId: isForeman ? null : coworker.id, coworkerName: coworker.name, connectionNames, fileOwner, hiddenCallId: alert?.toolCallId ?? null, skillProposals, onStopTask: stopTask, onRegenerate: pending ? undefined : regenerate, ratingOf: feedback.ratingOf, onRate: feedback.rate, paidSourcesByTurn, authorOf, startedBy: banner, threadRows, onOpenThread: openThread, onMessageActions: messageActions.open, focusMessageId, focusRef: thread.focusRef }
     const placeholder = answersBlock || unknownCall ? t('answerPlaceholder', { name: coworker.name }) : side.mode ? tSide('placeholder', { name: coworker.name }) : quote ? tQuote('placeholder') : tComposer(isForeman ? 'placeholderNoSkill' : 'placeholder')
+
+    const timeChatOpen = () => {
+        if (focused && chat.history === 'ready') endTiming('chat open', `${chat.messages.length} messages, ${chat.fresh ? 'from the hub' : 'kept on the phone'}`)
+    }
 
     return (
         <QuoteReplyContext value={quoteReply}>
@@ -562,47 +494,7 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
                         keyboardShouldPersistTaps="handled"
                         scrollEventThrottle={64}
                         maintainVisibleContentPosition={KEEP_PLACE_ABOVE}
-                        onScroll={({ nativeEvent: { contentSize, contentOffset, layoutMeasurement } }) => {
-                            scrollOffset.current = contentOffset.y
-                            const below = Math.max(0, contentSize.height - contentOffset.y - layoutMeasurement.height - BLUR_ABOVE_FOOTER)
-                            metrics.current = { content: contentSize.height, viewport: layoutMeasurement.height }
-                            placeFold(below, blockHeight)
-                            // A screen from the top of what is drawn, the stretch before it comes in above.
-                            // Past what the phone holds, the turns before it are read from the hub, then drawn the same way.
-                            if (contentOffset.y < layoutMeasurement.height) {
-                                if (transcriptWindow.hasEarlier) transcriptWindow.showEarlier()
-                                else if (chat.olderLeft || threadFeed?.olderLeft) readOlder()
-                            }
-                            if (screenInThread) {
-                                setScrollTop(contentOffset.y)
-                                setViewport(layoutMeasurement.height)
-                            }
-                            if (touching.current) stick(below <= AT_BOTTOM)
-                            if (chat.sessionId) rememberPlace(chat.sessionId, stuck.current ? null : below)
-                        }}
-                        onScrollBeginDrag={() => {
-                            touching.current = true
-                        }}
-                        onScrollEndDrag={({ nativeEvent: { velocity } }) => {
-                            if (!velocity?.y) touching.current = false
-                        }}
-                        onMomentumScrollEnd={() => {
-                            touching.current = false
-                        }}
-                        onLayout={event => {
-                            metrics.current = { ...metrics.current, viewport: event.nativeEvent.layout.height }
-                            setViewport(event.nativeEvent.layout.height)
-                        }}
-                        onContentSizeChange={(_, height) => {
-                            if (onScreen && chat.history === 'ready') endTiming('chat open', `${chat.messages.length} messages, ${chat.fresh ? 'from the hub' : 'kept on the phone'}`)
-                            metrics.current = { ...metrics.current, content: height }
-                            if (stuck.current) scroll.current?.scrollToEnd({ animated: shownTranscript.current })
-                            else if (restoring.current !== null && chat.history === 'ready' && metrics.current.viewport > 0) {
-                                scroll.current?.scrollTo({ y: Math.max(0, height - metrics.current.viewport - BLUR_ABOVE_FOOTER - restoring.current), animated: false })
-                                restoring.current = null
-                            }
-                            if (chat.history === 'ready') shownTranscript.current = true
-                        }}
+                        {...transcriptScrollProps({ thread, above, liveScreen, readsAbove: chat.history === 'ready' && !loadingOlder, onContentSize: timeChatOpen })}
                         contentContainerStyle={{ flexGrow: 1, justifyContent: empty ? 'center' : 'flex-end', width: '100%', maxWidth: CHAT_COLUMN_MAX_WIDTH, alignSelf: 'center', paddingTop: insets.top + CHAT_HEADER_HEIGHT + spacing.lg, paddingBottom: footerHeight + BLUR_ABOVE_FOOTER, paddingHorizontal: spacing.xl - 4 }}
                     >
                         {chat.history === 'loading' && <ConversationSkeleton />}
@@ -629,124 +521,73 @@ function ConversationPaneBody({ coworker, makeEndpoints, initialSessionId, onSes
                                         <Transcript {...transcript} from={range.from} to={range.to} />
                                     </View>
                                 ))}
-                                <View key="recent" style={{ gap: spacing.xl }} onLayout={event => setThreadTop(event.nativeEvent.layout.y)}>
+                                <View key="recent" style={{ gap: spacing.xl }} onLayout={event => liveScreen.onThreadTop(event.nativeEvent.layout.y)}>
                                     {transcriptWindow.recent ? <Transcript {...transcript} from={transcriptWindow.recent.from} to={transcriptWindow.recent.to} /> : threadRows.leading.length > 0 && <Transcript {...transcript} from={0} to={0} />}
                                     {pending && !takeoverPending && (
-                                        <Animated.View key={pending.toolCallId} entering={FadeInDown.duration(280)} onLayout={event => measureBlock(event.nativeEvent.layout.height)}>
+                                        <Animated.View key={pending.toolCallId} entering={FadeInDown.duration(280)} onLayout={event => thread.measureBlock(event.nativeEvent.layout.height)}>
                                             <HitlBlock
                                                 pending={pending}
                                                 conversation={{ sessionId: chat.sessionId, scope: isForeman ? 'foreman' : 'agent' }}
                                                 agentId={coworker.id}
                                                 coworkerName={coworker.name}
                                                 webUrl={webUrl}
+                                                awaitedApprover={awaitedApprover}
                                                 upload={canAttach && caller ? attachment => uploadChatFile(caller, coworker.id, attachment.uri, attachment.name) : undefined}
                                                 transcribe={caller ? uri => transcribeRecording(caller, uri) : undefined}
                                                 onAnswer={text => send(text)}
                                                 onDismiss={() => {
                                                     setDismissedCallId(pending.toolCallId)
-                                                    chat.stop()
+                                                    void stopRun()
                                                 }}
                                             />
                                         </Animated.View>
                                     )}
-                                    {screenInThread && (
+                                    {liveScreen.inThread && (
                                         <Animated.View
                                             entering={FadeInDown.duration(280)}
                                             onLayout={event => {
                                                 const { y, height } = event.nativeEvent.layout
-                                                setScreenBox({ y, height })
-                                                if (takeoverPending) measureBlock(height)
+                                                liveScreen.onBox({ y, height })
+                                                if (takeoverPending) thread.measureBlock(height)
                                             }}
                                         >
                                             <ChatScreen status={screen.status} uri={screen.uri} onMessage={screen.onMessage} attachWebView={screen.attachWebView} site={screenSite(chat.messages, takeoverPending ? (pendingTakeover(takeoverPending.input).url ?? null) : null)} takeover={takeover} onTakeControl={takeControl} />
                                         </Animated.View>
                                     )}
                                     {unknownCall && <UnknownCallBlock call={unknownCall} coworkerName={coworker.name} webUrl={webUrl} />}
-                                    {chat.error && <ErrorCard message={chat.error.message} onRetry={chat.regenerate} {...errorActions} />}
-                                    {chat.busy && !screenInThread && !stepGroupShowsActivity(chat.messages.at(-1)) && <RunStatus coworker={coworker} phase={phase} />}
+                                    {limitPaused ? <LimitPauseDivider message={shownError ?? undefined} resumesAt={limitResumesAt!} onSwitchModel={errorActions.onSwitchModel} /> : shownError !== null && <ErrorCard message={shownError} onRetry={chat.regenerate} {...errorActions} />}
+                                    {chat.busy && !liveScreen.inThread && !stepGroupShowsActivity(chat.messages.at(-1)) && <RunStatus coworker={coworker} phase={phase} />}
                                 </View>
                             </LayoutAnimationConfig>
                         )}
                     </ScrollView>
-                    {floatingShown && (
+                    {liveScreen.floating && (
                         <FloatingScreen top={insets.top + CHAT_HEADER_HEIGHT + spacing.xs} label={takeover ? t('openBrowser') : t('takeControl')} onTakeControl={takeControl}>
                             <ScreenMirror frames={screen.frames} />
                         </FloatingScreen>
                     )}
                     {cue === 'pill' && pending && (
                         <Animated.View key="pill" entering={RISE_IN} exiting={SINK_OUT} style={{ position: 'absolute', bottom: footerHeight + spacing.md, left: spacing.lg, right: spacing.lg, alignItems: 'center' }} pointerEvents="box-none">
-                            <PendingHitlPill kind={pending.kind} input={pending.input} onJump={jumpToPending} />
+                            <PendingHitlPill kind={pending.kind} input={pending.input} onJump={thread.jumpToBlock} />
                         </Animated.View>
                     )}
                     {cue === 'arrow' && !chat.error && chat.history === 'ready' && (
                         <Animated.View key="arrow" entering={RISE_IN} exiting={SINK_OUT} style={{ position: 'absolute', bottom: footerHeight + spacing.md, left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none">
-                            <ScrollToEndButton onPress={followEnd} />
+                            <ScrollToEndButton onPress={thread.followEnd} />
                         </Animated.View>
                     )}
 
-                    <View onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={{ gap: spacing.md, width: '100%', maxWidth: CHAT_COLUMN_MAX_WIDTH, alignSelf: 'center', paddingTop: composerReplaced && !alert ? 0 : spacing.sm }}>
-                        {alert && (
-                            <Animated.View entering={FadeInDown.duration(280)} exiting={FadeOutDown.duration(280)} style={{ paddingHorizontal: spacing.md }}>
-                                <AlertWidget
-                                    message={alert.message}
-                                    onAcknowledge={async () => {
-                                        if (!caller || !chat.sessionId) return
-                                        await acknowledgeAlert(caller, chat.sessionId)
-                                        setAcknowledged(alert.toolCallId ?? alert.message)
-                                        onStatusChange()
-                                    }}
-                                />
-                            </Animated.View>
-                        )}
-                        {skillProposals.pinned.map(proposal => (
-                            <Animated.View key={proposal.id} entering={FadeInDown.duration(280)} exiting={FadeOutDown.duration(280)} style={{ paddingHorizontal: spacing.md }}>
-                                <PinnedSkillProposal proposal={proposal} pending={skillProposals.pendingId === proposal.id} onDecide={skillProposals.decide} />
-                            </Animated.View>
-                        ))}
-                        {aboveComposer}
-                        {replies.length > 0 && !draft && !queued && <Suggestions items={replies} onPick={pickReply} />}
-                        {side.current && (
-                            <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(200)} style={{ paddingHorizontal: spacing.md }}>
-                                <SideQuestionCard side={side.current} name={coworker.name} onClose={side.close} />
-                            </Animated.View>
-                        )}
-                        {queued && (
-                            <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(200)} style={{ paddingHorizontal: spacing.md }}>
-                                <QueuedMessagePill items={queue.queue} busy={chat.busy} pending={stopping} onSendNow={sendQueuedNow} onRemove={queue.remove} onClear={queue.clear} />
-                            </Animated.View>
-                        )}
-                        {/* The composer's glass goes blank under a parent below full opacity, and when it is laid while
-                            moving: it comes back in place once a block is answered, and only leaves with a slide. */}
-                        {messageActions.editingId && <EditingBanner onCancel={cancelEdit} />}
-                        {quote && !messageActions.editingId && !composerReplaced && <QuoteBanner quote={quote} onShowSource={() => showQuoteSource(quote)} onRemove={() => setQuote(null)} />}
-                        {side.mode && !composerReplaced && (
-                            <Animated.View entering={FadeInDown.duration(200)} exiting={FadeOutDown.duration(200)} style={{ paddingHorizontal: spacing.md }}>
-                                <SideQuestionStrip name={coworker.name} onExit={side.exit} />
-                            </Animated.View>
-                        )}
-                        <MentionsReadOnScreen sessionId={chat.sessionId} shown={onScreen && chat.history === 'ready'} />
-                        {!composerReplaced && (
-                            <Animated.View exiting={SlideOutDown.duration(280)} style={{ paddingHorizontal: spacing.md }}>
-                                <Composer ref={composer} value={draft} onChangeText={setDraft} attachments={attachments} onAttachmentsChange={setAttachments} skills={skills} mentionAgents={mentionAgents} mentionComputers={mentionComputers} mentionPeople={mentionPeople} triggers={isForeman ? FOREMAN_MENTION_TRIGGERS : undefined} onSend={() => submit(draft)} onStop={chat.stop} running={chat.busy || uploading} placeholder={placeholder} model={model} onOpenModel={openModel} modelOf={{ agentId: coworker.id, name: coworker.name }} canAttach={canAttach && !answersBlock} voice={voice} autoFocus={!initialSessionId && onScreen} onScreen={onScreen} side={messageActions.editingId ? undefined : side} />
-                            </Animated.View>
-                        )}
-                    </View>
+                    <ConversationFooter
+                        onHeight={setFooterHeight} coworkerName={coworker.name} composerReplaced={composerReplaced} alert={alert} onAcknowledgeAlert={acknowledgeShownAlert}
+                        skillProposals={skillProposals} routineOffer={routineOffer} aboveComposer={aboveComposer} machineNotice={machine.notice} replies={draft || queued ? [] : replies} onPickReply={pickReply}
+                        side={side} queue={queue} queued={!!queued} busy={chat.busy} stopping={stopping} onSendQueuedNow={sendQueuedNow}
+                        editing={!!messageActions.editingId} onCancelEdit={cancelEdit} quote={quote} onShowQuoteSource={showQuoteSource} onRemoveQuote={() => setQuote(null)}
+                        sessionId={chat.sessionId} mentionsShown={focused && chat.history === 'ready'}
+                        composer={<Composer ref={composer} value={draft} onChangeText={setDraft} attachments={attachments} onAttachmentsChange={setAttachments} skills={skills} mentionAgents={mentionAgents} mentionComputers={mentionComputers} mentionPeople={mentionPeople} triggers={isForeman ? FOREMAN_MENTION_TRIGGERS : undefined} onSend={() => submit(draft)} onStop={stopRun} running={chat.busy} sending={uploading} placeholder={placeholder} model={model} onOpenModel={openModel} modelOf={{ agentId: coworker.id, name: coworker.name }} canAttach={canAttach && !answersBlock} voice={voice} autoFocus={!initialSessionId} side={messageActions.editingId ? undefined : side} sendDisabled={machine.sendBlocked || awaitedApprover !== null} />}
+                    />
                 </View>
             </Animated.View>
         </QuoteReplyContext>
     )
 }
 
-// A teammate's mention leaves the inbox once its conversation is on screen. Never on a read of the
-// transcript: the Home preloads conversations nobody opened. Apart, so the inbox changing redraws
-// nothing of the conversation.
-function MentionsReadOnScreen({ sessionId, shown }: { sessionId: string | null; shown: boolean }) {
-    const inbox = useInbox()
-    const waiting = inbox.state === 'ready' && sessionId ? inbox.items.filter(item => item.status === 'mentioned' && item.sessionId === sessionId) : []
-    const waitingKey = waiting.map(item => item.id).join(',')
-    const markRead = useEffectEvent(() => inbox.markRead(waiting))
-    useEffect(() => {
-        if (shown && waitingKey) markRead()
-    }, [shown, waitingKey])
-    return null
-}

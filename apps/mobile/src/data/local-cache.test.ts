@@ -1,7 +1,7 @@
-import type { Me } from '@rerun/contracts'
+import { MESSAGE_PAGE_TURNS, type Me } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 
-import { cachedBoard, cachedForeman, cachedMe, clearLocalCache, loadCoworkerDetail, loadTranscript, loadTranscriptPage, readCoworkerDetails, readCoworkerScreen, readTranscript, sameTranscript, saveCoworkerScreen, saveTranscript } from './local-cache'
+import { cachedBoard, cachedDraft, cachedForeman, cachedMe, clearLocalCache, loadCoworkerDetail, loadTranscript, loadTranscriptPage, readCoworkerDetails, readCoworkerScreen, readTranscript, sameTranscript, saveCoworkerScreen, saveTranscript } from './local-cache'
 
 // The cache folder as a map of file name to its text, written in order.
 const mockDisk = new Map<string, { text: string; writtenAt: number }>()
@@ -61,12 +61,23 @@ describe('chat cache', () => {
         expect(readTranscript(8, 's1')).toBeNull()
     })
 
-    it('keeps only the end of a long transcript', () => {
-        saveTranscript(7, 's1', Array.from({ length: 250 }, (_, index) => message(`m${index}`)))
+    it('keeps only the last turns of a long transcript, as a page of them reads it', () => {
+        const reply = (id: string): UIMessage => ({ id, role: 'assistant', parts: [{ type: 'text', text: id }] })
+        saveTranscript(7, 's1', Array.from({ length: 60 }, (_, index) => [message(`u${index}`), reply(`a${index}`), reply(`b${index}`)]).flat())
+
+        const kept = readTranscript(7, 's1')
+        expect(kept?.messages).toHaveLength(MESSAGE_PAGE_TURNS * 3)
+        expect(kept?.messages[0].id).toBe(`u${60 - MESSAGE_PAGE_TURNS}`)
+        expect(kept?.olderLeft).toBe(true)
+    })
+
+    it('keeps no more than the end of a turn that never ends', () => {
+        const reply = (id: string): UIMessage => ({ id, role: 'assistant', parts: [{ type: 'text', text: id }] })
+        saveTranscript(7, 's1', [message('u0'), ...Array.from({ length: 250 }, (_, index) => reply(`a${index}`))])
 
         const kept = readTranscript(7, 's1')
         expect(kept?.messages).toHaveLength(200)
-        expect(kept?.messages[0].id).toBe('m50')
+        expect(kept?.messages[0].id).toBe('a50')
     })
 
     it('lets the least recently opened conversations go first', () => {
@@ -223,6 +234,33 @@ describe('chat cache', () => {
 
         expect(readCoworkerDetails(7, 'agent-1')).toMatchObject({ routines: [], boxes: [] })
         expect(readCoworkerDetails(7, 'agent-2')).toEqual({})
+    })
+
+    it('writes a draft once the typing pauses, with its last text', () => {
+        const draft = cachedDraft(7, 'pulse-s1')
+        const writesBefore = mockClock
+        draft.save('H')
+        draft.save('He')
+        draft.save('Hello')
+        expect(draft.read()).toBe('Hello')
+
+        jest.advanceTimersByTime(299)
+        expect(mockDisk.has('draft-7-pulse-s1.json')).toBe(false)
+        jest.advanceTimersByTime(1)
+        expect(JSON.parse(mockDisk.get('draft-7-pulse-s1.json')?.text ?? '{}').value).toBe('Hello')
+        expect(mockClock - writesBefore).toBe(1)
+    })
+
+    it('forgets a draft, the file on the phone and the write still on its way', () => {
+        const draft = cachedDraft(7, 'pulse-s1')
+        draft.save('Sent already')
+        flushWrites()
+        draft.save('Sent already, and more')
+        draft.forget()
+        flushWrites()
+
+        expect(draft.read()).toBeNull()
+        expect(mockDisk.has('draft-7-pulse-s1.json')).toBe(false)
     })
 
     it('tells a transcript that changed from one that did not', () => {

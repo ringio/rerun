@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createOpenAI } from '@ai-sdk/openai'
 import { APICallError, generateText, LoadAPIKeyError, RetryError } from 'ai'
-import { classifyChatError, describeSubscriptionLimit } from '@rerun/contracts'
-import { chatGptWorkspaceError, classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, isFetchTimeout, openAiCreditsError, ProviderRefusedError, refusalReason, RUN_ERROR_CODES, STREAM_CUT_RAW_REASON, unreachableEndpointError, upstreamReason } from './provider-errors.js'
-import { RERUN_BUDGET_ERROR_CODE } from './budget-latch.js'
+import { classifyChatError, describeSubscriptionLimit, RERUN_BUDGET_ERROR_CODE, RUN_ERROR_CODES } from '@rerun/contracts'
+import { chatGptWorkspaceError, classifyFinishReason, classifyProviderError, errorMessageOf, isFailedFinish, isFetchTimeout, isPassingFailure, openAiCreditsError, ProviderRefusedError, refusalReason, STREAM_CUT_RAW_REASON, unreachableEndpointError, upstreamReason } from './provider-errors.js'
 
 const apiError = (init: { statusCode?: number; message?: string; data?: unknown; isRetryable?: boolean; responseBody?: string }) =>
     new APICallError({
@@ -111,6 +110,13 @@ describe('classifyProviderError', () => {
         expect(classifyProviderError('codex', apiError({ data: { exitCode: 401 } }))).toBe(RUN_ERROR_CODES.unauthorized)
         expect(classifyProviderError('claude', new Error('Failed to authenticate. API Error: 401 Invalid bearer token'))).toBe(RUN_ERROR_CODES.unauthorized)
         expect(classifyProviderError('openrouter', new Error('No auth credentials found'))).toBe(RUN_ERROR_CODES.unauthorized)
+        // The Codex CLI words a ChatGPT sign-in it cannot renew four ways (RER-788).
+        for (const reason of ['because your refresh token was already used', 'because your refresh token has expired', 'because your refresh token was revoked', '']) {
+            expect(classifyProviderError('codex', new Error(`Your access token could not be refreshed${reason ? ` ${reason}` : ''}. Please log out and sign in again.`))).toBe(RUN_ERROR_CODES.unauthorized)
+        }
+        // A ChatGPT workspace whose plan ended (RER-1137).
+        const deactivated = 'unexpected status 402 Payment Required: Payment Required, url: https://chatgpt.com/backend-api/codex/responses, cf-ray: a69c042a493234ac-FRA, auth error: 402, auth error code: deactivated_workspace'
+        expect(classifyProviderError('codex', new Error(deactivated))).toBe(RUN_ERROR_CODES.unauthorized)
     })
 
     it('matches an overloaded upstream', () => {
@@ -139,7 +145,29 @@ describe('classifyProviderError', () => {
     })
 
     it('leaves an unrecognised failure unclassified', () => {
-        expect(classifyProviderError('openai', new Error('ECONNRESET'))).toBeNull()
+        expect(classifyProviderError('openai', new Error('Unexpected token in the tool input'))).toBeNull()
+    })
+
+    // RER-1252: the failures a backup takes the turn over from, where an API key never reports a limit.
+    it('reads a server error, a timeout and a cut connection as a provider that failed the turn', () => {
+        for (const statusCode of [500, 502, 504]) expect(classifyProviderError('openrouter', apiError({ statusCode, message: 'Bad gateway' }))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openrouter', afterRetries(apiError({ statusCode: 502, message: 'Bad gateway', isRetryable: true })))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openai', apiError({ statusCode: 503, message: 'The server is overloaded', isRetryable: true }))).toBe(RUN_ERROR_CODES.overloaded)
+        // A gateway that wraps the upstream reason in a 5xx of its own: the reason wins.
+        expect(classifyProviderError('custom', apiError({ statusCode: 502, message: 'prompt is too long: 210000 tokens > 200000 maximum' }))).toBe(RUN_ERROR_CODES.contextWindow)
+        expect(classifyProviderError('custom', afterRetries(apiError({ statusCode: 500, message: 'Upstream answered: unauthorized', isRetryable: true })))).toBe(RUN_ERROR_CODES.unauthorized)
+        expect(classifyProviderError('custom', new TypeError('terminated', { cause: new Error('other side closed') }))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openai', apiError({ message: 'Cannot connect to API: fetch failed', isRetryable: true }))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openai', new Error('read ECONNRESET'))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openai', new Error('Cannot connect to API: Headers Timeout Error'))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('custom', apiError({ message: 'Cannot connect to API: connect ECONNREFUSED 10.0.0.2:11434' }))).toBe(RUN_ERROR_CODES.unavailable)
+        expect(classifyProviderError('openai', apiError({ statusCode: 401 }))).toBe(RUN_ERROR_CODES.unauthorized)
+        expect(classifyProviderError('openai', apiError({ statusCode: 400 }))).toBe(RUN_ERROR_CODES.refused)
+    })
+
+    it('moves to a backup on a passing failure only', () => {
+        for (const code of [RUN_ERROR_CODES.overloaded, RUN_ERROR_CODES.streamIncomplete, RUN_ERROR_CODES.unavailable]) expect(isPassingFailure(code)).toBe(true)
+        for (const code of [RUN_ERROR_CODES.usageLimit, RUN_ERROR_CODES.refused, RUN_ERROR_CODES.contextWindow, RUN_ERROR_CODES.unauthorized, RUN_ERROR_CODES.modelNotInPlan, RUN_ERROR_CODES.turnFailed, RERUN_BUDGET_ERROR_CODE, null] as const) expect(isPassingFailure(code)).toBe(false)
     })
 
     it('reads a 400 as a refusal, unless its reason says otherwise', () => {
@@ -147,6 +175,11 @@ describe('classifyProviderError', () => {
         expect(classifyProviderError('openai', apiError({ statusCode: 400 }))).toBe(RUN_ERROR_CODES.refused)
         expect(classifyProviderError('rerun', openRouterRefusal(JSON.stringify({ message: 'prompt is too long: 210000 tokens > 200000 maximum' })))).toBe(RUN_ERROR_CODES.contextWindow)
         expect(classifyProviderError('google', apiError({ statusCode: 400, message: 'Invalid API key' }))).toBe(RUN_ERROR_CODES.unauthorized)
+    })
+
+    // Codex's app-server refuses a turn over 1,048,576 characters, here a 5 MB memory recalled into it (RER-983).
+    it('reads Codex refusing an oversized turn as a full context', () => {
+        expect(classifyProviderError('codex', new Error('JSON-RPC error -32602: Input exceeds the maximum length of 1048576 characters.'))).toBe(RUN_ERROR_CODES.contextWindow)
     })
 
     it('reads an error event of the OpenAI Responses stream', () => {
@@ -209,6 +242,43 @@ describe('classifyProviderError', () => {
     it('keeps a Gemini quota 429 as a rate limit', () => {
         const rateLimited = apiError({ statusCode: 429, message: 'You exceeded your current quota, please check your plan and billing details.', isRetryable: true })
         expect(classifyProviderError('google', rateLimited)).toBe(RUN_ERROR_CODES.overloaded)
+    })
+
+    // Google's 429s as a customer's box received them (RER-1158): the lines under the sentence say
+    // which quota ran out. A model with a limit of 0 is out of the free tier and never comes back.
+    it('waits for no window on a Google account its owner has to verify, and asks no sign-in again', () => {
+        const error = new Error('Google needs to verify this account · https://accounts.google.com/signin/continue?sarp=1')
+        expect(classifyProviderError('antigravity', error)).toBeNull()
+        expect(classifyChatError(error.message)).toBe('usage_limit')
+    })
+
+    it('reads a spent Google AI plan as a usage limit, and a model outside it as one it does not include', () => {
+        expect(classifyProviderError('antigravity', new Error('Google AI plan limit reached · resets in 2h'))).toBe(RUN_ERROR_CODES.usageLimit)
+        expect(classifyProviderError('antigravity', new Error('Google AI plan does not include `agy/claude-opus-5-5`'))).toBe(RUN_ERROR_CODES.modelNotInPlan)
+    })
+
+    describe('Google quota lines', () => {
+        const head = 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. '
+        const perMinute = `${head}\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 250000, model: gemini-3.5-flash-lite, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 16.049627195s.`
+        const perDay = `${head}\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.6-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 25m50.372990791s.`
+        const noFreeTier = `${head}\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_input_token_count, limit: 0, model: gemini-4-carbon, description: Generate content input tokens per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-carbon, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 20m53.732797536s.`
+        const refused = (message: string) => afterRetries(apiError({ statusCode: 429, message, isRetryable: true }))
+
+        it('reads the per-minute limit as a rate limit', () => {
+            expect(classifyProviderError('google', refused(perMinute))).toBe(RUN_ERROR_CODES.overloaded)
+        })
+
+        it('keeps the per-day limit a usage limit', () => {
+            expect(classifyProviderError('google', refused(perDay))).toBe(RUN_ERROR_CODES.usageLimit)
+        })
+
+        it('reads a model with no free-tier quota as one the key does not include', () => {
+            expect(classifyProviderError('google', refused(noFreeTier))).toBe(RUN_ERROR_CODES.modelNotInPlan)
+        })
+
+        it('reads a model with no paid quota as one the key does not include too', () => {
+            expect(classifyProviderError('google', refused(noFreeTier.replaceAll('_free_tier_', '_paid_tier_')))).toBe(RUN_ERROR_CODES.modelNotInPlan)
+        })
     })
 })
 

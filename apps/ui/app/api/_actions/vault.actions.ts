@@ -1,10 +1,11 @@
 'use server'
 
-import type { VaultItemHealth, VaultItemSummary } from '@rerun/contracts'
+import type { CoworkerVault, VaultCoworker, VaultItemHealth, VaultItemSummary, VaultListing } from '@rerun/contracts'
 
-import { addTestedVaultMcp, addVaultSecret, addVaultService, reconfigureVaultService, vaultCatalog, vaultPopularApps, type AddVaultMcpInput, type AddVaultSecretInput, type AddVaultServiceInput, type VaultAddResult, type VaultCatalogApp } from '@/app/api/_services/vault-install.service'
+import { addTestedVaultMcp, addVaultSecret, addVaultService, editVaultMcp, reconfigureVaultService, vaultCatalog, vaultPopularApps, type AddVaultSecretInput, type AddVaultServiceInput } from '@/app/api/_services/vault-install.service'
+import type { AddVaultMcpInput, EditVaultMcpInput, VaultAddResult, VaultCatalogApp, VaultPaidAccount } from '@/lib/vault/types'
 import { requireLightSessionActor } from '@/app/api/_auth/access'
-import { attachVaultPaidAccount, detachVaultPaidAccount, vaultPaidAccounts, type VaultPaidAccount } from '@/app/api/_services/vault-apps.service'
+import { attachVaultPaidAccount, detachVaultPaidAccount, vaultPaidAccounts } from '@/app/api/_services/vault-apps.service'
 import { isAppSlug } from '@/lib/apps/types'
 import {
     attachVaultEntry,
@@ -13,14 +14,12 @@ import {
     listVault,
     markVaultEntryAuthorized,
     renameVaultEntry,
+    setVaultEntryCoworkers,
     shareVaultEntry,
     testVaultEntry,
     vaultEntryUsage,
     vaultSignedOutCount,
     coworkerVault,
-    type CoworkerVault,
-    type VaultCoworker,
-    type VaultListing,
 } from '@/app/api/_services/vault.service'
 import { failureOf, type ActionFailure } from '@/lib/i18n/action-error'
 import type { ConnectionTest } from '@/lib/services/connection-test'
@@ -61,6 +60,11 @@ export async function detachVaultEntryAction(itemId: string, agentId: string): P
     return attempt(() => detachVaultEntry(itemId, agentId))
 }
 
+export async function setVaultEntryCoworkersAction(itemId: string, agentIds: string[], on: boolean): Promise<Result<VaultItemSummary | null>> {
+    await requireFeatureContext('vault')
+    return attempt(() => setVaultEntryCoworkers(itemId, agentIds, on))
+}
+
 export async function shareVaultEntryAction(itemId: string, sharedWithAll: boolean): Promise<Result<VaultItemSummary>> {
     await requireFeatureContext('vault')
     return attempt(() => shareVaultEntry(itemId, sharedWithAll))
@@ -94,16 +98,16 @@ export async function markVaultEntryAuthorizedAction(itemId: string): Promise<Re
 export async function vaultCatalogAction(query?: string): Promise<Result<VaultCatalogApp[]>> {
     await requireFeatureContext('vault')
     return attempt(async () => {
-        await requireLightSessionActor()
-        return vaultCatalog(query)
+        const actor = await requireLightSessionActor()
+        return vaultCatalog(actor.workspaceId, query)
     })
 }
 
 export async function vaultPopularAppsAction(): Promise<Result<VaultCatalogApp[]>> {
     await requireFeatureContext('vault')
     return attempt(async () => {
-        await requireLightSessionActor()
-        return vaultPopularApps()
+        const actor = await requireLightSessionActor()
+        return vaultPopularApps(actor.workspaceId)
     })
 }
 
@@ -128,6 +132,11 @@ export async function addVaultSecretAction(input: AddVaultSecretInput): Promise<
 export async function addVaultMcpAction(input: AddVaultMcpInput): Promise<Result<{ item: VaultItemSummary; test: ConnectionTest | null }>> {
     await requireFeatureContext('vault')
     return attempt(() => addTestedVaultMcp(input))
+}
+
+export async function editVaultMcpAction(itemId: string, input: EditVaultMcpInput): Promise<Result<{ item: VaultItemSummary; test: ConnectionTest | null }>> {
+    await requireFeatureContext('vault')
+    return attempt(() => editVaultMcp(itemId, input))
 }
 
 export async function vaultPaidAccountsAction(): Promise<Result<VaultPaidAccount[]>> {

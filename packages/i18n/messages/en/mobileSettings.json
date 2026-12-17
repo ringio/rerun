@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "Preferences",
-        "close": "Close",
         "yourAccount": "Your account",
         "workspace": "Workspace",
         "aiProviders": "AI providers",
@@ -9,15 +8,18 @@
         "appearanceSystem": "System",
         "appearanceLight": "Light",
         "appearanceDark": "Dark",
+        "holidayTheme": "Holiday theme",
         "coworkers": "Coworkers",
         "groupRecent": "Recent",
         "groupByBox": "By box",
         "openLinksIn": "Open links in",
         "linksBrowser": "Browser",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "Language",
         "notifications": "Notifications",
         "pushOff": "Push off",
+        "storage": "Storage",
+        "computers": "Computers",
         "support": "Support",
         "contactSupport": "Contact support",
         "privacy": "Privacy Policy",
@@ -27,7 +29,8 @@
         "environment": "Environment",
         "signOut": "Sign out",
         "deleteAccount": "Delete account",
-        "server": "Server"
+        "server": "Server",
+        "voice": "Call voice"
     },
     "notifications": {
         "title": "Notifications",
@@ -39,7 +42,9 @@
             "off": "Off",
             "turnOn": "Turn on",
             "openSettings": "{platform, select, android {Open Android settings} other {Open iOS Settings}}",
-            "footnote": "{platform, select, android {Nothing below reaches this phone until push is on.} other {Nothing below reaches this iPhone until push is on.}}"
+            "footnote": "{platform, select, android {Nothing below reaches this phone until push is on.} other {Nothing below reaches this iPhone until push is on.}}",
+            "workspaceOn": "{platform, select, android {This phone rings for {workspace}. Each of your workspaces has its own switch.} other {This iPhone rings for {workspace}. Each of your workspaces has its own switch.}}",
+            "workspaceOff": "{platform, select, android {Nothing from {workspace} reaches this phone until push is on here.} other {Nothing from {workspace} reaches this iPhone until push is on here.}}"
         },
         "channels": {
             "messages": {
@@ -136,7 +141,7 @@
             "deny": "Declined. {agent} will not do it.",
             "reply": "Sent. {agent} is on it.",
             "failed": "Not sent: {reason}",
-            "signedOut": "Open Rerun to sign in again.",
+            "signedOut": "Open {brand} to sign in again.",
             "fallbackAgent": "Your coworker"
         }
     },
@@ -156,6 +161,124 @@
         "notifications.receipts.approve": "Notification shown after the person approved from the lock screen. {agent} is the coworker name.",
         "notifications.receipts.failed": "{reason} is the reason the hub gave, already translated.",
         "preferences.linksBrowser": "Option of the \"Open links in\" setting: links open in the phone's own web browser (Safari, Chrome).",
-        "preferences.linksRerun": "Option of the \"Open links in\" setting: links open inside the Rerun app. Rerun is the product name, keep it."
+        "preferences.linksRerun": "Option of the \"Open links in\" setting: links open inside the app. Keep {brand}: it becomes the product name.",
+        "storage.grew": "Under a size: how much it grew over the last 7 days. {size} is already formatted, such as \"1.2 GB\".",
+        "storage.otherCoworkers": "One line for the coworkers of the Boxes the person cannot see: their names stay hidden.",
+        "computers.endsIn": "On a button: how long a coworker keeps its own approval mode. {count} is a number, {unit} is minute, hour or day.",
+        "voice.preview": "Sentence said out loud by the voice {name} when the user taps it to hear it, as a coworker picking up a phone call would.",
+        "voice.phone": "The phone's own built-in text-to-speech voice, used instead of the hub's voices."
+    },
+    "storage": {
+        "title": "Storage",
+        "of": "of {total}",
+        "free": "{percent} · {free} free",
+        "measured": "Measured {ago}",
+        "measuring": "Measuring the disk…",
+        "tabs": {
+            "overview": "Overview",
+            "files": "Largest files"
+        },
+        "freeNow": "Free {size} now",
+        "overview": "What fills the disk",
+        "kinds": {
+            "coworker": "Coworkers",
+            "shared": "Shared files",
+            "brain": "Brain",
+            "uploads": "Chat uploads",
+            "caches": "Caches",
+            "logs": "Logs",
+            "system": "System"
+        },
+        "hints": {
+            "coworker": "Their files, databases, memory and skills",
+            "shared": "The shared folder and database",
+            "brain": "Company pages and shared skills",
+            "uploads": "Files sent in the chats",
+            "caches": "Install downloads, fetched again when needed",
+            "logs": "What the engine and the commands wrote",
+            "system": "Needed to run the machine"
+        },
+        "parts": {
+            "files": "Files",
+            "database": "Database",
+            "memory": "Memory",
+            "skills": "Skills",
+            "browser": "Browser"
+        },
+        "otherCoworkers": "Other coworkers",
+        "grew": "+{size} this week",
+        "empty": "Nothing large here",
+        "clear": "Clear",
+        "delete": "Delete",
+        "cancel": "Cancel",
+        "confirm": {
+            "deleteTitle": "Delete {name}?",
+            "deleteBody": "This frees {size}. It cannot be undone.",
+            "deleteFolderBody": "The folder and everything in it go, freeing {size}. It cannot be undone.",
+            "clearTitle": "Clear {name}?",
+            "clearBody": "This frees {size}. Coworkers download what they need again on their next install.",
+            "clearLogsBody": "This frees {size}. The logs of the last hours stay."
+        },
+        "freeAdminOnly": "Only an admin of the workspace can free space.",
+        "freeFailed": "Could not free this space. Try again in a moment.",
+        "error": {
+            "noEngine": {
+                "title": "No machine yet",
+                "description": "Storage shows up once the workspace's machine runs its first coworker."
+            },
+            "unreachable": {
+                "title": "Storage is not available right now",
+                "description": "The workspace's machine did not answer. Try again in a moment."
+            },
+            "outdated": {
+                "title": "Storage needs a newer machine",
+                "description": "The workspace's machine runs an older version. Storage shows up once it is updated."
+            }
+        }
+    },
+    "computers": {
+        "title": "Computers",
+        "loadFailed": "Couldn't load the computers",
+        "empty": "No computer linked",
+        "perCoworker": "Per coworker",
+        "everyoneElse": "Every other coworker follows {mode}",
+        "add": "Add a coworker",
+        "modeOf": "Approval mode of {name}",
+        "durationOf": "How long {name} keeps its mode",
+        "remove": "Back to the computer's mode",
+        "modes": {
+            "ask": {
+                "label": "Ask every time",
+                "description": "Every command waits for a yes"
+            },
+            "remember": {
+                "label": "Ask, then remember",
+                "description": "Always allow a program once you trust it"
+            },
+            "full": {
+                "label": "Full access",
+                "description": "Runs without asking, except sensitive folders"
+            }
+        },
+        "durations": {
+            "none": "No end date",
+            "hour": "For 1 hour",
+            "tonight": "Until tonight",
+            "week": "For 7 days"
+        },
+        "noEnd": "No end date",
+        "endsIn": "{unit, select, minute {Ends in {count} min} hour {Ends in {count}h} other {Ends in {count}d}}",
+        "ended": "Ended",
+        "exclusions": "Always asks",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "Stop asking for {label}",
+        "managersOnly": "Only an admin or the person who linked it can change this",
+        "needsEngine": "Available once the workspace's machine answers"
+    },
+    "voice": {
+        "title": "Call voice",
+        "phone": "Phone voice",
+        "preview": "Hi, it's {name}. What can I do for you?",
+        "previewPhone": "Hi, this is your phone's voice. What can I do for you?"
     }
 }

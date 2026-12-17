@@ -25,8 +25,6 @@
         "newBox.createNamed": "Submit button once the Box has a name. {name} is the name typed.",
         "newBox.placeholderName": "Example Box name (a department) shown in the empty name field.",
         "deleteAgent.typeToConfirm": "{name} is the coworker's name, wrapped in <b> to stand out. The user must type it.",
-        "importAgent.pasteIn": "Label above the prompt to paste. {source} is the agent product it comes from (OpenClaw, Grok, Other).",
-        "importAgent.otherSource": "Choice of the import source: any other AI agent.",
         "agentShare.sentBy": "{name} is the person who shared the coworker.",
         "createTemplate.helperWithSlug": "Under the title field: characters typed / limit, then the public path of the template.",
         "createTemplate.titlePlaceholder": "Example title of a template: an outbound sales development rep.",
@@ -265,10 +263,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "One last step",
-        "subtitle": "Add your phone number."
-    },
     "boxAccess": {
         "title": "Access to {box}",
         "description": "Access applies to every coworker in this Box",
@@ -381,12 +375,24 @@
         "nameTooLong": "Keep it under {max} characters"
     },
     "newAgent": {
-        "title": "New coworker",
-        "description": "Describe the job, or start from a suggestion or a template.",
         "headingNamed": "What should {name} do?",
         "heading": "What should your new coworker do?",
         "suggestionsForBox": "Or start from one picked for {boxName}",
         "model": "Model: {model}"
+    },
+    "newCoworker": {
+        "title": "New coworker",
+        "description": "Give it a name, a look and a Box. Then it asks you about the job in its chat.",
+        "nameLabel": "Name",
+        "namePlaceholder": "Ada",
+        "next": "Next",
+        "back": "Back",
+        "create": "Chat with {name}",
+        "stage": {
+            "name": "What's my name?",
+            "look": "How do I look?",
+            "box": "Where do I work?"
+        }
     },
     "renameAgent": {
         "title": "Rename coworker",
@@ -401,17 +407,6 @@
         "description": "This will permanently delete the coworker and its data on the engine. This action cannot be undone.",
         "typeToConfirm": "Type <b>{name}</b> to confirm.",
         "confirm": "Delete"
-    },
-    "importAgent": {
-        "title": "Import a coworker",
-        "description": "Your agent moves itself here, with its skills, tasks and memory.",
-        "connectorUrl": "Connector URL",
-        "copyConnectorUrl": "Copy the connector URL",
-        "pasteIn": "Paste in {source}",
-        "expires": "Expires in 24 hours.",
-        "copyPrompt": "Copy the prompt",
-        "otherSource": "Other",
-        "grokConnectorStep": "Add the URL in grok.com/connectors as a custom connector, then paste the prompt."
     },
     "agentShare": {
         "unavailable": "This share link is no longer available",
@@ -428,7 +423,6 @@
         "description": "Review what this template installs, then place its coworkers on your board."
     },
     "createTemplate": {
-        "defaultDescription": "Draft a template from your sandbox. The Rerun team reviews it before it goes live.",
         "title": "New template",
         "doneLabel": "Open template",
         "titleField": "Title",
@@ -438,15 +432,8 @@
         "titleRequired": "A title is required",
         "continue": "Continue"
     },
-    "expertProfile": {
-        "title": "Your public profile",
-        "submit": "Save & publish",
-        "submitting": "Saving…",
-        "saved": "Your public profile has been updated."
-    },
     "apiKeys": {
         "title": "API keys",
-        "description": "Connect Claude Code or any MCP client to this workspace.",
         "connectSection": "Connect a client",
         "keysSection": "Keys",
         "docsLink": "API keys",
@@ -510,7 +497,6 @@
     },
     "webhooks": {
         "title": "Webhooks",
-        "description": "Send run and approval events to your own tools.",
         "adminOnly": "Only an admin can manage webhooks",
         "endpointsSection": "Endpoints",
         "emptyTitle": "No webhook yet",
@@ -709,17 +695,6 @@
         "confirm": "Purge"
     },
     "notifications": {
-        "title": "Notifications",
-        "tabs": {
-            "coworkers": "Coworkers",
-            "alerts": "Alerts",
-            "account": "Account"
-        },
-        "descriptions": {
-            "coworkers": "What is worth interrupting you for. Saved as you go.",
-            "alerts": "Hear when runs fail or approvals pile up.",
-            "account": "Choose which account emails you receive."
-        },
         "pickCoworker": "Choose a coworker"
     },
     "notificationPermission": {
@@ -748,12 +723,14 @@
         "actions": {
             "controlCenter": "Open the control center",
             "askRerun": "{named, select, yes {Ask {name}, outside a chat} other {Ask your Chief of Staff, outside a chat}}",
+            "askRerunAnywhere": "{named, select, yes {Ask {name}, from anywhere} other {Ask your Chief of Staff, from anywhere}}",
             "holdToTalk": "{named, select, yes {Hold to talk to {name}} other {Hold to talk to your Chief of Staff}}",
             "searchInPage": "Search in the page",
             "newConversation": "New conversation",
             "closeTab": "Close active tab",
             "sendMessage": "Send message",
             "newLine": "New line",
+            "sendNow": "Send now, stopping the current run",
             "selectMessage": "Select a message",
             "editMessage": "Edit the selected message",
             "regenerateReply": "Regenerate the selected reply",
@@ -828,33 +805,6 @@
         "signedInAs": "Signed in as <b>{email}</b>",
         "signOut": "Sign out"
     },
-    "sandboxReactivation": {
-        "title": "Request reactivation",
-        "description": "Your sandbox comes back once we have approved your request.",
-        "asideTitle": "Why was my sandbox archived?",
-        "points": {
-            "archived": {
-                "label": "Archived after 30 days unused",
-                "description": "A sandbox keeps a machine running, so one nobody opens gives it back."
-            },
-            "kept": {
-                "label": "Nothing was thrown away",
-                "description": "Your coworkers, their memory and their files are saved with the archive."
-            },
-            "reviewed": {
-                "label": "We review every request",
-                "description": "Tell us what you are building and we bring your sandbox back."
-            },
-            "restored": {
-                "label": "Back exactly as you left it",
-                "description": "Once approved, the restore takes a couple of minutes."
-            }
-        },
-        "noteLabel": "What do you plan to build?",
-        "noteHint": "A sentence or two is enough.",
-        "submit": "Send request",
-        "failed": "Could not send your request. Please try again."
-    },
     "paidApp": {
         "slotAdded": "Slot added to your plan.",
         "slotAddedTrial": "Slot added, {price} during your trial.",
@@ -905,30 +855,50 @@
             "unlistedTitle": "A number not listed above",
             "unlistedHint": "Customers, suppliers, anyone new",
             "everyone": "Every coworker on it",
-            "nobody": "Nobody, ignore it"
+            "nobody": "Nobody, ignore it",
+            "coworkers": "Coworkers",
+            "reach": "Sees {seen} of {total} chats",
+            "readOnly": "Read only",
+            "coworkersHint": "What each one reads, and if it answers",
+            "sendersHint": "Their messages wake the chosen coworker",
+            "anyoneElseHint": "Every other number that writes"
+        },
+        "access": {
+            "seesOf": "Sees {count} of {total} chats",
+            "hideAll": "Hide all",
+            "showAll": "Show all",
+            "hide": "Hide {name}",
+            "show": "Show {name}",
+            "keyword": "Keyword",
+            "removeKeyword": "Remove {word}",
+            "anyWord": "Any word",
+            "anyType": "Any type",
+            "type": {
+                "text": "Text",
+                "voice": "Voice",
+                "document": "Document",
+                "image": "Image"
+            },
+            "canReply": "Can reply",
+            "wakesOn": "Wakes up on",
+            "wakesOnHint": "Only the messages that match",
+            "chats": "Chats it reads",
+            "chatsHint": "A hidden chat stays private",
+            "replies": "Replies",
+            "repliesHint": "Off, it only reads",
+            "group": "Group",
+            "noChats": "No chats yet"
         }
     },
     "subscriptionOffer": {
-        "title": "Run your coworkers on your Claude or ChatGPT plan",
-        "titleWithoutClaude": "Run your coworkers on your ChatGPT plan or an API key",
-        "back": "Back",
         "connect": "Connect",
         "or": "or",
         "useApiKey": "Use an API key",
         "plans": {
             "claude": "Claude Pro or Max",
             "codex": "ChatGPT Plus or Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "I'd rather stay on {brand} credits",
-            "selfHosted": "I'd rather stay on OpenRouter"
-        },
-        "offer": {
-            "title": "{brand} works better with your Claude or ChatGPT subscription",
-            "description": "Connect it and your coworkers run on the plan you already pay for.",
-            "titleWithoutClaude": "Your coworkers run on your own AI",
-            "descriptionWithoutClaude": "Connect your ChatGPT plan or an API key, and your coworkers run on it."
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -954,29 +924,10 @@
                 "accounting": "Accounting"
             }
         },
-        "plan": {
-            "title": "Connect your {name} plan",
-            "linked": "Your coworkers run on {name}",
-            "switching": "Your coworkers switch to {name}"
-        },
-        "key": {
-            "title": "Use an API key",
-            "detail": "Your coworkers run on your key, billed per token by its provider.",
-            "opencodeTitle": "Connect OpenCode",
-            "opencodeDetail": "Paste your OpenCode key: the Go models run on your plan, the Console ones on your credits.",
-            "field": "API key",
-            "placeholder": "Paste your key",
-            "add": "Add key",
-            "connecting": "Connecting…",
-            "failed": "Failed to add the key",
-            "somethingWentWrong": "Something went wrong. Please try again."
-        },
-        "connected": {
-            "title": "{name} is connected",
-            "planDetail": "Your coworkers now run on your {name} plan.",
-            "opencodeDetail": "Your coworkers now run on your OpenCode Go plan.",
-            "keyDetail": "Your coworkers now run on this key.",
-            "done": "Done"
+        "nudge": {
+            "title": "Give your coworkers your own AI",
+            "description": "Connect the AI plan you already pay for: your coworkers get stronger models and stop spending your {brand} credits.",
+            "later": "Later"
         }
     },
     "boxPicker": {
@@ -1135,5 +1086,11 @@
             "vaultAccessChanged": "Changed who can use {target}",
             "soulChanged": "Edited the soul of {target}"
         }
+    },
+    "phonePrompt": {
+        "title": "Get help on WhatsApp during your trial",
+        "description": "We send you a few tips on WhatsApp to get the most out of your trial, and the link to the mobile app.",
+        "later": "Later",
+        "descriptionUnblock": "Your coworker messages you on WhatsApp when it's missing something to get going, like your AI or a tool to connect."
     }
 }

@@ -7,6 +7,7 @@
     "list": {
         "label": "Coworker",
         "search": "Suche",
+        "templates": "Vorlagen",
         "empty": "Noch keine Coworker",
         "newBox": "Neue Box",
         "emptyBox": "Keine Coworker",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "Mehr zu {name}",
         "newConversation": "Neue Unterhaltung",
-        "allConversations": "Alle Unterhaltungen",
         "card": "Coworker-Karte",
         "pin": "Oben anheften",
-        "unpin": "Lösen"
+        "unpin": "Lösen",
+        "clearError": "Fehler ausblenden"
     },
     "chat": {
         "allConversations": "Alle Unterhaltungen",
@@ -34,6 +35,12 @@
         "asleep": "Schläft",
         "asleepAbout": "Schläft · {about}",
         "you": "Du: {message}"
+    },
+    "state": {
+        "waiting": "Du bist dran",
+        "waitingOn": "Du bist dran · {detail}",
+        "done": "Fertig",
+        "doneWith": "Fertig · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "Jetzt einchecken",
         "started": "Check-in läuft. Er schreibt dir nur, wenn es etwas zu sagen gibt.",
         "empty": "Noch kein Check-in",
+        "clear": "Leeren",
+        "clearTitle": "Letzte Check-ins leeren?",
+        "clearDescription": "Sie verschwinden aus dieser Liste, und die nächsten Check-ins wissen nicht mehr, was diese dir schon gesagt haben. Ihre Threads in Allgemein bleiben.",
+        "nothingToClear": "Nichts zu leeren",
+        "clearUnsupported": "Aktualisiere die Maschine, um Check-ins zu leeren",
+        "cleared": "Check-ins geleert",
         "reasons": {
             "pulse": "Täglicher Blick, nichts zu melden",
             "promise": "Wie versprochen zurück, nichts Neues",
@@ -70,5 +83,30 @@
         "failed": "Check-in nicht abgeschlossen",
         "running": "Check-in läuft",
         "stopped": "Check-in gestoppt"
+    },
+    "glance": {
+        "kind": {
+            "question": "Frage",
+            "approval": "Freigabe",
+            "connector": "App zu verbinden",
+            "headsUp": "Hinweis",
+            "error": "Fehler",
+            "mention": "Erwähnung",
+            "done": "Fertig",
+            "waiting": "Wartet auf dich"
+        },
+        "action": {
+            "approve": "Freigeben",
+            "decline": "Ablehnen",
+            "markRead": "Als gelesen markieren"
+        },
+        "openChat": "Chat öffnen",
+        "working": "Arbeitet · {detail}",
+        "last": "Zuletzt · {detail}",
+        "asleep": "Schläft",
+        "paused": "Pausiert",
+        "nothing": "Nichts wartet auf dich",
+        "replyTo": "{name} antworten…",
+        "send": "Senden"
     }
 }

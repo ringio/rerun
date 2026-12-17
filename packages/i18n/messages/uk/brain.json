@@ -1,8 +1,4 @@
 {
-    "unavailable": {
-        "title": "На цій машині ще немає Brain",
-        "description": "Ваша машина працює на версії {brand}, старшій за Brain. Він зʼявиться тут, щойно машину оновлять."
-    },
     "crumbs": {
         "brain": "Brain",
         "company": "Компанія",
@@ -174,12 +170,10 @@
         "noTableMatches": "Немає відповідних таблиць",
         "proposals": "Пропозиції",
         "published": "Опубліковане",
-        "company": "Компанія",
         "notOnBox": "На цій машині ще немає",
         "newPage": "Нова сторінка",
         "newPageIn": "Нова сторінка в {name}",
         "products": "Продукти",
-        "database": "База даних",
         "noTables": "Таблиць ще немає",
         "emptyFolder": "Порожня папка",
         "noFiles": "Файлів ще немає",
@@ -192,7 +186,19 @@
         "skills": "Навички",
         "shareSkill": "Поділитися навичкою колеги",
         "newSkill": "Нова навичка",
-        "noSkills": "Навичок ще немає"
+        "noSkills": "Навичок ще немає",
+        "tabs": {
+            "label": "Що показати",
+            "pages": "Сторінки",
+            "skills": "Навички",
+            "files": "Файли",
+            "data": "Дані"
+        },
+        "sharedOutside": "Поширене назовні",
+        "skillsHint": "Кожен колега може ними користуватися",
+        "filesHint": "Спільна папка",
+        "dataHint": "Таблиці спільної бази даних",
+        "closeSearch": "Закрити пошук"
     },
     "workspace": {
         "unreachableFallback": "Не вдалося звʼязатися з машиною цього робочого простору.",
@@ -241,7 +247,7 @@
     },
     "authors": {
         "seed": "{brand}, з вашого сайту",
-        "foreman": "Chief of Staff"
+        "routine": "{coworker} · {routine}"
     },
     "filing": {
         "box": "Box",
@@ -260,6 +266,7 @@
         "readFirstBy": "Першими читають",
         "noCoworkers": "У цьому Box ще немає колег",
         "empty": "У цьому Box ще нічого немає",
+        "newPage": "Нова сторінка",
         "import": "Імпорт"
     },
     "import": {
@@ -290,6 +297,7 @@
         "emptyTitle": "У Brain ще немає навичок",
         "emptyDescription": "Напишіть навичку тут або поділіться тією, що вже є в колеги.",
         "usedBy": "Хто використовує",
+        "canEdit": "Може редагувати",
         "addedBy": "Додав",
         "files": "Файли",
         "edit": "Змінити",
@@ -321,6 +329,7 @@
             "wholeWorkspace": "Увесь робочий простір",
             "edit": "Змінити",
             "search": "Шукати Box або колегу",
+            "searchCoworker": "Шукати колегу",
             "empty": "Нічого не знайдено.",
             "boxes": "Boxes",
             "coworkers": "Колеги",
@@ -329,6 +338,10 @@
             "remove": "Прибрати {name}",
             "summary": "{boxCount, plural, =0 {} =1 {{boxName}} other {# Boxes}}{both, select, yes { · } other {}}{coworkerCount, plural, =0 {} =1 {{coworkerName}} one {# колега} few {# колеги} many {# колег} other {# колеги}}",
             "nobody": "Поки нікого"
+        },
+        "editors": {
+            "peopleOnly": "Лише люди",
+            "adminOnly": "Лише адміністратор обирає, які колеги можуть її редагувати"
         },
         "shareDialog": {
             "title": "Поділитися навичкою {name} у Brain",

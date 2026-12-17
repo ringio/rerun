@@ -1,10 +1,6 @@
-import type { Conversation } from '@rerun/contracts'
+import { isRunOf, needsHuman, routineRefOf, threadOriginOf, type Conversation, type RoutineRef, type SessionStatus, type ThreadOrigin, type ThreadRoutine } from '@rerun/contracts'
 
 export type ThreadItem = Pick<Conversation, 'title' | 'status' | 'source' | 'automationName' | 'outcome' | 'originAgentName'> & { id: string; createdAt: string; firstMessage?: string | null }
-
-// General opens on its newest threads, as many as the web reads in a page (`THREAD_PAGE_SIZE`); the
-// older ones are read as the person scrolls up to them.
-export const GENERAL_THREAD_PAGE = 30
 
 /**
  * The threads General hangs between its messages, as the web lists them: the coworker's
@@ -25,4 +21,45 @@ export function generalThreadsOf(conversations: readonly Conversation[]): Thread
 export function withOlderThreads(held: readonly ThreadItem[], older: readonly ThreadItem[]): ThreadItem[] {
     const known = new Set(held.map(thread => thread.id))
     return [...held, ...older.filter(thread => !known.has(thread.id))]
+}
+
+export type ThreadState = 'live' | 'needs' | 'error' | 'done'
+
+export function threadStateOf(status: SessionStatus): ThreadState {
+    if (status === 'working') return 'live'
+    if (status === 'error') return 'error'
+    if (needsHuman(status)) return 'needs'
+    return 'done'
+}
+
+function waitsOnPerson(thread: ThreadItem): boolean {
+    const state = threadStateOf(thread.status)
+    return state === 'needs' || state === 'error'
+}
+
+// What waits on the person: a question, an approval, a failure.
+export const waitingThreads = (threads: readonly ThreadItem[]) => threads.filter(waitsOnPerson)
+
+export const waitingThreadCount = (threads: readonly ThreadItem[]) => waitingThreads(threads).length
+
+// The threads of one place of the Threads sheet: those one kind of event started, or the runs of one
+// routine. An empty filter keeps them all.
+export type ThreadFilter = { origin?: ThreadOrigin; routine?: RoutineRef }
+
+export const threadsIn = (threads: readonly ThreadItem[], filter: ThreadFilter) => threads.filter(thread => (!filter.origin || threadOriginOf(thread.source) === filter.origin) && (!filter.routine || isRunOf(thread, filter.routine)))
+
+export type HeldRoutine = Omit<ThreadRoutine, 'runs'>
+
+// The places the threads a list holds show by themselves, for when the hub could not count them (a hub
+// older than the places, no network): whether another coworker opened any, and each routine from its
+// newest run. No counts: the list may not hold every thread.
+export function placesHeld(threads: readonly ThreadItem[]): { fromCoworkers: boolean; routines: HeldRoutine[] } {
+    const routines = new Map<string, HeldRoutine>()
+    for (const thread of threads) {
+        if (thread.source !== 'schedule' && thread.source !== 'trigger') continue
+        const ref = routineRefOf(thread)
+        const key = `${ref.byTitle}:${ref.name}`
+        if (!routines.has(key)) routines.set(key, { ...ref, source: thread.source, lastFailed: thread.outcome === 'failed' })
+    }
+    return { fromCoworkers: threads.some(thread => threadOriginOf(thread.source) === 'coworker'), routines: [...routines.values()] }
 }

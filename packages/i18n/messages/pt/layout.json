@@ -1,9 +1,6 @@
 {
     "loading": "Carregando...",
-    "theme": "Tema",
-    "language": "Idioma",
     "signIn": "Entrar",
-    "purchaseCancelled": "Compra cancelada",
     "help": {
         "label": "Ajuda",
         "contactSupport": "Falar com o suporte"
@@ -16,7 +13,9 @@
         "shortcuts": "Atalhos",
         "installApp": "Instalar o app",
         "desktopApp": "Baixar o app para desktop",
-        "hireExpert": "Contratar um expert"
+        "hireExpert": "Contratar um expert",
+        "mobileApp": "Baixar o app para celular",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "Reiniciar a máquina",
@@ -47,30 +46,15 @@
         "resize": "Redimensionar painel"
     },
     "paused": {
-        "title": "Workspace pausado.",
         "paymentFailed": "Pagamento recusado, workspace pausado.",
-        "saved": "Seus coworkers e os dados deles estão salvos.",
         "savedUntil": "Seus coworkers e os dados deles estão salvos até {date}.",
         "updatePayment": "Atualizar pagamento",
-        "subscribe": "Assinar para restaurar"
-    },
-    "sandboxArchived": {
-        "title": "Sandbox arquivada após 30 dias sem uso.",
-        "requested": "Reativação solicitada.",
-        "declined": "Reativação recusada.",
-        "declinedHint": "Fale com a gente se achar que é um erro.",
-        "savedUntil": "Seus coworkers e os dados deles estão salvos até {date}.",
-        "expired": "Os dados salvos expiraram, uma reativação começa com uma sandbox vazia.",
-        "requestedReason": "Estamos analisando seu pedido",
-        "request": "Pedir reativação"
+        "pausedUntil": "Pausado até {date}. Seus coworkers e os arquivos deles ficam guardados, e nada é cobrado até lá."
     },
     "restoring": {
-        "title": "Restaurando seu workspace…",
-        "waitingApproved": "Reativação aprovada, você é o primeiro da fila.",
         "waitingPaid": "Pagamento recebido, você é o primeiro da fila.",
         "waitingHint": "Ele volta sozinho em poucos minutos.",
         "failed": "Sua restauração precisa de uma verificação do nosso lado.",
-        "failedApproved": "Fomos alertados e estamos trazendo sua sandbox de volta manualmente.",
         "failedPaid": "Pagamento recebido. Fomos alertados e estamos trazendo seu workspace de volta manualmente.",
         "steps": {
             "machine": "Máquina atribuída",
@@ -81,8 +65,8 @@
     },
     "workspaceMenu": {
         "defaultName": "Workspace",
+        "rename": "Renomear o workspace",
         "summary": {
-            "sandbox": "Sandbox de expert",
             "seats": "{count, plural, one {# assento} other {# assentos}}",
             "unlimitedSeats": "assentos ilimitados",
             "limits": "{agents} coworkers · {seats}",
@@ -95,11 +79,11 @@
             "settings": "Só um admin pode alterar as configurações do workspace",
             "servers": "Só um admin pode gerenciar os servidores",
             "billing": "Só um admin pode gerenciar a cobrança",
-            "auditLog": "Só um admin pode ler o registro de auditoria",
-            "webhooks": "Só um admin pode gerenciar os webhooks"
+            "auditLog": "Só um admin pode ler o registro de auditoria"
         },
         "needsPlan": "Disponível assim que seu teste grátis começar",
         "apiKeys": "Chaves de API e MCP",
+        "webhooks": "Webhooks",
         "settings": "Configurações",
         "members": "Membros",
         "brain": "Brain",
@@ -108,26 +92,14 @@
         "vault": "Vault",
         "vaultSignedOut": "Um app do Vault está desconectado",
         "computers": "Computadores",
-        "usage": "Consumo",
-        "auditLog": "Registro de auditoria",
         "servers": "Servidores",
-        "billing": "Cobrança",
-        "newWorkspace": "Novo workspace",
-        "templates": "Templates",
-        "myTemplates": "Meus templates",
-        "newTemplate": "Novo template",
-        "expert": "Expert",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "Preparando a sandbox…",
-        "publicProfile": "Perfil público",
-        "admin": "Admin",
-        "adminPanel": "Painel de admin",
-        "notifications": "Notificações",
-        "account": "Conta",
-        "signOut": "Sair",
         "inviteFriends": "Convidar amigos",
         "freeMonth": "Mês grátis",
-        "webhooks": "Webhooks"
+        "newWorkspace": "Novo workspace",
+        "admin": "Admin",
+        "adminPanel": "Painel de admin",
+        "account": "Conta",
+        "signOut": "Sair"
     },
     "update": {
         "reload": "Recarregar",
@@ -143,6 +115,7 @@
     "controlCenter": {
         "title": "Central de controle",
         "description": "{named, select, yes {Vá direto para um agente, uma configuração ou uma conversa, ou pergunte a {name}.} other {Vá direto para um agente, uma configuração ou uma conversa, ou pergunte ao seu Chief of Staff.}}",
+        "descriptionWithoutAssistant": "Vá para um coworker, uma configuração ou uma conversa.",
         "back": "Voltar",
         "askRerun": "{named, select, yes {Pergunte a {name}} other {Pergunte ao seu Chief of Staff}}",
         "quotedQuery": "“{query}”",
@@ -214,13 +187,13 @@
             "billing": "Cobrança",
             "ai_providers": "Provedores de IA",
             "api_keys": "Chaves de API e MCP",
+            "webhooks": "Webhooks",
             "company_brain": "Brain da empresa",
             "shared_files": "Arquivos compartilhados",
             "account": "Conta",
             "notifications": "Notificações",
             "shortcuts": "Atalhos de teclado",
-            "whats_new": "Novidades",
-            "webhooks": "Webhooks"
+            "whats_new": "Novidades"
         },
         "sources": {
             "all": "Tudo",
@@ -264,6 +237,7 @@
         },
         "addStorage": "Adicionar {gb} GB · {price}/mês",
         "dismiss": "Dispensar o aviso de disco",
+        "seeWhat": "Ver o que o enche",
         "cleaned": "A máquina já esvaziou {size} GB de caches sozinha."
     },
     "machineHealth": {
@@ -282,5 +256,167 @@
         },
         "upgrade": "Máquina maior",
         "noUpgrade": "Peça uma máquina maior a um admin do workspace."
+    },
+    "machineRecap": {
+        "summary": "<strong>Máquina saturada por {duration}</strong><extra> nas últimas 24 h{count, plural, =0 {} one { · # tarefa falhou} other { · # tarefas falharam}}</extra>",
+        "action": "Mudar para {size}",
+        "dismiss": "Fechar"
+    },
+    "mobileApp": {
+        "title": "Baixar o app para celular",
+        "description": "Seus coworkers, no seu celular",
+        "scan": "Escaneie com a câmera do celular",
+        "qrLabel": "QR code para baixar o app para celular",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "Baixar o app para celular",
+        "cornerTitle": "Baixar o app",
+        "scanShort": "Escaneie com o celular",
+        "action": "Baixar o app",
+        "dismiss": "Agora não"
+    },
+    "discordCard": {
+        "title": "Junte-se a nós no Discord",
+        "description": "A comunidade {brand}",
+        "join": "Entrar",
+        "dismiss": "Agora não"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "Vídeos curtos para tirar mais dos seus coworkers.",
+        "openOnSite": "Abrir a Academy",
+        "play": "Reproduzir {title}",
+        "meta": "{topic} · {duration}",
+        "next": "A seguir",
+        "readGuide": "Ler o guia",
+        "empty": "Ainda não há vídeos.",
+        "loadFailed": "Não foi possível carregar a Academy."
+    },
+    "settings": {
+        "title": "Configurações",
+        "description": "Seu workspace e sua conta, em um só lugar.",
+        "scopes": {
+            "workspace": "Workspace",
+            "account": "Minha conta"
+        },
+        "entries": {
+            "general": {
+                "label": "Geral",
+                "description": "Nome, logo, idioma e fuso horário."
+            },
+            "members": {
+                "label": "Membros",
+                "description": "Quem está no workspace e a função de cada um."
+            },
+            "billing": {
+                "label": "Cobrança",
+                "description": "Plano, crédito e faturas."
+            },
+            "usage": {
+                "label": "Consumo",
+                "description": "O que os coworkers gastaram, dia a dia."
+            },
+            "storage": {
+                "label": "Armazenamento",
+                "description": "O que ocupa o disco da máquina."
+            },
+            "developers": {
+                "label": "API e MCP",
+                "description": "Chaves de API, MCP e webhooks."
+            },
+            "apiKeys": {
+                "label": "Chaves de API",
+                "title": "Chaves de API e MCP",
+                "description": "Chaves e servidor MCP para suas ferramentas."
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "title": "Webhooks",
+                "description": "Eventos enviados para seus próprios endpoints."
+            },
+            "auditLog": {
+                "label": "Registro de auditoria",
+                "description": "Quem mudou o quê e quando."
+            },
+            "profile": {
+                "label": "Perfil",
+                "description": "Sua foto, seu nome e como você entra."
+            },
+            "security": {
+                "label": "Segurança",
+                "description": "Verificação em duas etapas, chaves de acesso e sessões."
+            },
+            "emails": {
+                "label": "E-mails",
+                "description": "Escolha quais e-mails da conta você recebe."
+            },
+            "notifications": {
+                "label": "Notificações",
+                "description": "O que chega até você e onde."
+            },
+            "coworkerNotifications": {
+                "label": "Coworkers",
+                "title": "Notificações de coworkers",
+                "description": "O que vale a pena interromper você. Salvo automaticamente."
+            },
+            "alerts": {
+                "label": "Alertas",
+                "title": "Alertas de execução",
+                "description": "Saiba quando execuções falharem ou aprovações se acumularem."
+            },
+            "preferences": {
+                "label": "Preferências",
+                "description": "Idioma, tema e tamanho do texto."
+            }
+        },
+        "signOut": "Sair",
+        "dangerZone": "Zona de perigo",
+        "sections": {
+            "signIn": "Login",
+            "display": "Exibição",
+            "desktop": "App para desktop"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "Backup noturno em andamento",
+            "description": "Seus coworkers dormem enquanto os dados são salvos."
+        },
+        "updating": {
+            "title": "Atualizando sua máquina",
+            "description": "Seus coworkers recebem o motor mais recente."
+        },
+        "restarting": {
+            "title": "Reiniciando sua máquina",
+            "description": "Seus coworkers acordam em instantes."
+        },
+        "archived": {
+            "title": "Sua máquina está arquivada",
+            "description": "Seus coworkers e os dados deles estão seguros. Reative-a para acordá-los."
+        },
+        "restoring": {
+            "title": "Reativando sua máquina",
+            "description": "Seus dados voltam e depois seus coworkers acordam."
+        },
+        "back": {
+            "title": "Sua máquina voltou",
+            "description": "Seus coworkers estão acordados de novo."
+        },
+        "eta": "Volta em cerca de {minutes, plural, one {# minuto} other {# minutos}}",
+        "etaSoon": "Volta em instantes",
+        "etaUnknown": "Volta em alguns minutos",
+        "reactivate": "Reativar",
+        "tile": {
+            "backup": "Dormindo durante o backup",
+            "updating": "Dormindo durante a atualização",
+            "restarting": "Acordando após a reinicialização",
+            "archived": "Arquivado com a máquina",
+            "restoring": "Acordando"
+        },
+        "modelWaiting": "Aguardando a máquina",
+        "composer": "Você poderá enviar sua mensagem quando a máquina voltar."
     }
 }

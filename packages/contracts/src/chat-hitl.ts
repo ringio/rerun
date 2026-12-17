@@ -4,9 +4,11 @@
 import { z } from 'zod'
 
 import { appendAttachmentsRef, attachmentDisplayName, buildAttachmentsRef, parseAttachments } from './chat-attachments.js'
-import { stripBridgePrefix, toolNameOf } from './chat-tool-name.js'
+import { isToolPart, stripBridgePrefix, toolNameOf } from './chat-tool-name.js'
 import type { TakeoverResult } from './desktop.js'
 import { readSpendQuote } from './paid-data.js'
+import { pendingSecretVault } from './chat-hitl-vault.js'
+import { coerceJsonArray } from './json-input.js'
 
 export type QuestionOption = { label: string; description?: string }
 
@@ -27,17 +29,6 @@ export type SecretRequestItem = {
     label: string
     help?: string
     docsUrl?: string
-}
-
-// Where the Chief of Staff's form sends the values instead of its own variables: a new secret of the
-// Vault, a custom MCP server whose headers they fill, or the keys of an entry already there.
-export type SecretVaultTarget = {
-    entryId?: string
-    name?: string
-    agentIds?: string[]
-    sharedWithAll?: boolean
-    // `prefix`: a word the header carries before the value typed, like Bearer.
-    mcpServer?: { url: string; headers: { header: string; key: string; prefix?: string }[] }
 }
 
 // `computer`: the site the agent can open on its own computer instead, signed in to the user's account.
@@ -122,15 +113,6 @@ export const HITL_CANCELLED = {
     feature: '[User chose not to send the request to the Rerun team]',
     computerLink: '[User chose not to link a computer for now]',
 } as const
-
-function coerceJsonArray(value: unknown): unknown {
-    if (typeof value !== 'string') return value
-    try {
-        return JSON.parse(value)
-    } catch {
-        return value
-    }
-}
 
 const HITL_INPUT_KEYS: Record<HitlKind, string[]> = {
     // The singular keys are the legacy shapes persisted before these tools took batches.
@@ -217,7 +199,7 @@ export function withHitlVersion<T>(toolName: string | undefined, input: T): T {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return input
     const record = input as Record<string, unknown>
     if (kind === 'service') return hitlVersionOf(record) >= SERVICE_TARGET_VERSION || !pendingServiceTarget(record) ? input : ({ ...record, v: SERVICE_TARGET_VERSION } as T)
-    if (kind === 'computer') return hitlVersionOf(record) >= COMPUTER_SCREEN_VERSION || !screenWindowNameOf(record.screen) ? input : ({ ...record, v: COMPUTER_SCREEN_VERSION } as T)
+    if (kind === 'computer') return hitlVersionOf(record) >= COMPUTER_SCREEN_VERSION || !pendingComputerAccess(record).window ? input : ({ ...record, v: COMPUTER_SCREEN_VERSION } as T)
     if (kind === 'secret') return hitlVersionOf(record) >= SECRET_VAULT_VERSION || !pendingSecretVault(record) ? input : ({ ...record, v: SECRET_VAULT_VERSION } as T)
     if (hitlVersionOf(record) >= QUESTION_OPTIONS_VERSION || !questionsCarryOptionObjects(record)) return input
     return { ...record, v: QUESTION_OPTIONS_VERSION } as T
@@ -276,38 +258,6 @@ export function pendingSecrets(input: Record<string, unknown>): SecretRequestIte
             }
         })
         .filter(item => item.key.length > 0)
-}
-
-const SECRET_KEY = /^[A-Z][A-Z0-9_]*$/
-
-export function pendingSecretVault(input: Record<string, unknown>): SecretVaultTarget | null {
-    const raw = coerceJsonArray(input.vault)
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-    const vault = raw as Record<string, unknown>
-    const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-    const agentIds = coerceJsonArray(vault.agentIds)
-    const server = (coerceJsonArray(vault.mcpServer) ?? null) as Record<string, unknown> | null
-    const headers = server && typeof server === 'object' ? coerceJsonArray(server.headers) : null
-    const mcpServer =
-        server && typeof server === 'object' && text(server.url) && Array.isArray(headers)
-            ? {
-                  url: text(server.url) as string,
-                  headers: headers.flatMap(value => {
-                      const item = (value ?? {}) as { header?: unknown; key?: unknown; prefix?: unknown }
-                      const header = text(item.header)
-                      const key = text(item.key)
-                      const prefix = text(item.prefix)
-                      return header && key && SECRET_KEY.test(key) ? [{ header, key, ...(prefix ? { prefix } : {}) }] : []
-                  }),
-              }
-            : undefined
-    return {
-        ...(text(vault.entryId) ? { entryId: text(vault.entryId) } : {}),
-        ...(text(vault.name) ? { name: text(vault.name) } : {}),
-        ...(Array.isArray(agentIds) ? { agentIds: agentIds.filter((id): id is string => typeof id === 'string' && id.length > 0) } : {}),
-        ...(typeof vault.sharedWithAll === 'boolean' ? { sharedWithAll: vault.sharedWithAll } : {}),
-        ...(mcpServer?.headers.length ? { mcpServer } : {}),
-    }
 }
 
 export function pendingServices(input: Record<string, unknown>): ServiceSuggestionItem[] {
@@ -413,8 +363,7 @@ export function findPendingHitl(messages: readonly { role: string; parts: readon
     if (!last || last.role !== 'assistant') return null
     for (let index = last.parts.length - 1; index >= 0; index--) {
         const part = last.parts[index] as HitlPart
-        const toolName = part.toolName ?? (part.type.startsWith('tool-') ? part.type.slice('tool-'.length) : '')
-        const kind = hitlKindOf(toolName)
+        const kind = hitlKindOf(toolNameOf(part))
         if (!kind || !part.toolCallId) continue
         // A call rejected by input validation keeps its payload in `rawInput`, the AI SDK moving it
         // out of `input`. Recover it so the form still holds the real questions, and skip the call
@@ -424,8 +373,9 @@ export function findPendingHitl(messages: readonly { role: string; parts: readon
         if (part.toolCallId === dismissedCallId) return null
         // A spend the hub could not price never reached the user: the coworker read the error instead.
         if (kind === 'spend' && !readSpendQuote(part.output)) return null
-        // Nor did a sign-in the engine refused, for a server of the Vault: it happens in the Vault.
-        if (kind === 'mcp' && part.state === 'output-error') return null
+        // Nor did any card the engine refused (a sign-in of the Vault, a computer that cannot be asked,
+        // apps for a coworker it does not know), as the engine itself reads it: nobody waits on it.
+        if (part.state === 'output-error') return null
         return { kind, toolCallId: part.toolCallId, input, output: part.output }
     }
     return null
@@ -451,9 +401,8 @@ export function findUnknownPendingCall(messages: readonly { role: string; parts:
     if (!last || last.role !== 'assistant') return null
     for (let index = last.parts.length - 1; index >= 0; index--) {
         const part = last.parts[index] as HitlPart & { state?: string }
-        const isCall = part.type === 'dynamic-tool' || part.type.startsWith('tool-')
-        if (!isCall) continue
-        const toolName = stripBridgePrefix(part.toolName ?? part.type.slice('tool-'.length))
+        if (!isToolPart(part)) continue
+        const toolName = toolNameOf(part)
         if (!part.toolCallId || hitlKindOf(toolName) || part.output !== undefined || part.state === 'output-available' || part.state === 'output-error') return null
         return { toolCallId: part.toolCallId, toolName, input: (part.input ?? part.rawInput ?? {}) as Record<string, unknown> }
     }
@@ -591,34 +540,22 @@ export function screenWindowNameOf(value: unknown): ScreenWindowName | null {
     return { app: app.trim(), title: typeof window === 'string' && window.trim() ? window.trim() : null }
 }
 
+// A card asks for the screen alone: a window named next to commands or paths is left aside, since a
+// model that fills every optional field names one it never meant to ask for (RER-767).
 export function pendingComputerAccess(input: Record<string, unknown>): ComputerAccessRequest {
-    const window = screenWindowNameOf(input.screen)
+    const commands = stringList(input.commands)
+    const paths = stringList(input.paths)
+    const screenAlone = commands.length === 0 && paths.length === 0
+    const window = screenAlone ? screenWindowNameOf(input.screen) : null
     return {
         computer: computerHandleOf(input.computer) || 'computer',
         reason: typeof input.reason === 'string' ? input.reason : '',
-        commands: stringList(input.commands),
+        commands,
         cwd: typeof input.cwd === 'string' && input.cwd.trim() ? input.cwd.trim() : null,
-        paths: stringList(input.paths),
-        screen: input.screen === true || window !== null,
+        paths,
+        screen: screenAlone && (input.screen === true || window !== null),
         window,
     }
-}
-
-// What the engine adds to the card it delivered: the computer it named, what "Always allow" would
-// keep there: a program or a folder (null where the owner's rules are not kept, a command that hides
-// what it runs, or a place where secrets live), and for the screen the window it found open.
-export type ComputerAlways = { rule: 'program' | 'folder'; value: string; interpreter: boolean }
-// `window.id` is the window the computer listed: the session opens on that one, not on whichever
-// window of the app is in front once the person said yes.
-export type ComputerCardFacts = { computerId: string | null; always: ComputerAlways | null; window: { id: string | null; app: string; title: string } | null }
-
-export function computerCardFacts(output: unknown): ComputerCardFacts {
-    const card = (output as { card?: { computerId?: unknown; always?: { rule?: unknown; value?: unknown; program?: unknown; interpreter?: unknown } | null; window?: { id?: unknown; app?: unknown; title?: unknown } | null } } | null)?.card
-    const always = card?.always
-    const rule = always?.rule === 'folder' ? 'folder' : 'program'
-    const value = typeof always?.value === 'string' && always.value ? always.value : null
-    const window = typeof card?.window?.app === 'string' && card.window.app ? { id: typeof card.window.id === 'string' && card.window.id ? card.window.id : null, app: card.window.app, title: typeof card.window.title === 'string' ? card.window.title : '' } : null
-    return { computerId: typeof card?.computerId === 'string' ? card.computerId : null, always: value ? { rule, value, interpreter: always?.interpreter === true } : null, window }
 }
 
 const COMPUTER_APPROVED_NEXT = 'Go on: run exactly what you asked for, nothing else, and ask again for anything new.'

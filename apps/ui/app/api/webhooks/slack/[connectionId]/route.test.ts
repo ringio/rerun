@@ -1,22 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { after } from 'next/server'
 import { handleSlackEvent } from '@/app/api/_services/slack-inbound.service'
-import { claimDelivery, claimNewDelivery, markDeliveryProcessed, releaseDelivery } from '@/lib/apps/inbound'
+import { claimDelivery, claimNewDelivery, markDeliveryProcessed, releaseDelivery } from '@/lib/apps/webhook-deliveries'
 import { slackSignature } from '@/lib/apps/slack/signature'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { POST } from './route'
 
 vi.mock('next/server', () => ({ after: vi.fn() }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/slack-inbound.service', () => ({ handleSlackEvent: vi.fn() }))
-vi.mock('@/lib/apps/inbound', () => ({ claimDelivery: vi.fn(async () => true), claimNewDelivery: vi.fn(async () => false), markDeliveryProcessed: vi.fn(), releaseDelivery: vi.fn() }))
+vi.mock('@/lib/apps/webhook-deliveries', () => ({ claimDelivery: vi.fn(async () => true), claimNewDelivery: vi.fn(async () => false), markDeliveryProcessed: vi.fn(), releaseDelivery: vi.fn() }))
 
 const CONNECTION_ID = '0b6c1f8e-1111-4222-8333-444455556666'
 const SECRET = 'signing-secret'
 
 function row(overrides: object = {}) {
-    vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(() => ({ data: { id: CONNECTION_ID, workspace_id: 7, status: 'connected', provider_webhook_secret: SECRET, ...overrides } })).client)
+    withServiceRole(fakeSupabase(() => ({ data: { id: CONNECTION_ID, workspace_id: 7, status: 'connected', provider_webhook_secret: SECRET, ...overrides } })))
 }
 
 function request(body: object, { secret = SECRET, age = 0, retry = '' } = {}) {

@@ -1,3 +1,5 @@
+import { loadRecommendCandidates, type TemplateCandidate } from '@/lib/templates/recommend'
+import { errorMessage } from '@rerun/contracts'
 import { logger, queue, schedules, task } from '@trigger.dev/sdk/v3'
 import { pickLifecycleEmail, type LifecycleCandidate } from '@/ee/lib/lifecycle/decide'
 import { loadLifecycleContext } from '@/ee/lib/lifecycle/discovery'
@@ -19,6 +21,8 @@ async function sweep(payload: SweepPayload) {
     const now = new Date()
 
     const context = await loadLifecycleContext(supabase, now, payload.userIds)
+    let catalogue: Promise<TemplateCandidate[]> | null = null
+    const templates = () => (catalogue ??= loadRecommendCandidates(supabase))
     const tally: Partial<Record<LifecycleSequenceKey, number>> = {}
     const skipped: string[] = []
     let sent = 0
@@ -44,9 +48,10 @@ async function sweep(payload: SweepPayload) {
                 workspace: context.workspaces.get(candidate.workspaceId),
                 agentName: agentNameFor(context.agentNames, candidate),
                 now,
+                templates,
             })
         } catch (err) {
-            result = { sent: false, reason: err instanceof Error ? err.message : String(err) }
+            result = { sent: false, reason: errorMessage(err) }
         }
 
         if (result.sent) sent++

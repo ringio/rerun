@@ -1,10 +1,6 @@
 {
     "price": {
-        "free": "Безкоштовно",
-        "monthly": "{amount}/міс.",
-        "useForFree": "Використати безкоштовно",
-        "hire": "{count, plural, one {Найняти # колегу · {price}} few {Найняти # колег · {price}} many {Найняти # колег · {price}} other {Найняти # колеги · {price}}}",
-        "hireCard": "Найняти · {price}"
+        "useForFree": "Взяти безкоштовно"
     },
     "categories": {
         "agencies": "Агенції",
@@ -13,13 +9,13 @@
         "sales": "Продажі",
         "recruiting": "Рекрутинг",
         "real-estate": "Нерухомість",
-        "legal": "Право та комплаєнс",
+        "legal": "Право й комплаєнс",
         "creators": "Автори контенту",
         "productivity": "Продуктивність",
         "other": "Інше"
     },
     "connectors": {
-        "none": "Застосунки не потрібні",
+        "none": "Без застосунків",
         "label": "Застосунки: {apps}"
     }
 }

@@ -1,3 +1,4 @@
+import { LAST_WORKSPACE_COOKIE } from '@/lib/workspace/host-workspace'
 import { SESSION_HINT_COOKIE, SESSION_HINT_MAX_AGE, SESSION_HINT_VALUE } from '@rerun/contracts'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     selectMaybeSingle: vi.fn(),
     joinOrganization: vi.fn(),
     reachesBeyond: vi.fn(),
+    reportSignupConversion: vi.fn(),
+    forgetRefusedAdClick: vi.fn(),
 }))
 
 // The JWT the request carries says what the auth server would: same refresh, same user.
@@ -47,8 +50,19 @@ vi.mock('./serviceRole', () => ({ createServiceRoleClient: () => ({ from: () => 
 
 vi.mock('./supabase-helpers', () => ({ selectMaybeSingle: mocks.selectMaybeSingle }))
 vi.mock('@rerun/cloud/organizations.server', () => ({ joinOrganization: mocks.joinOrganization, reachesBeyondOrganization: mocks.reachesBeyond }))
+vi.mock('@/app/api/_services/user-provisioning.service', async importOriginal => {
+    const real = await importOriginal<typeof import('@/app/api/_services/user-provisioning.service')>()
+    return { provisionUser: vi.fn(real.provisionUser) }
+})
+vi.mock('@/lib/ads/server-conversions', () => ({
+    requestAdContext: () => ({ fbp: null, fbc: null, clientIp: null, userAgent: null }),
+    reportSignupConversion: mocks.reportSignupConversion,
+    forgetRefusedAdClick: mocks.forgetRefusedAdClick,
+}))
+vi.mock('next/server', async importOriginal => ({ ...(await importOriginal<typeof import('next/server')>()), after: (task: () => unknown) => task() }))
 
-const { arrivesByInvite, isPublicPath, provisioningNeeded, updateSession } = await import('./middleware')
+const { isPublicPath, provisioningNeeded, updateSession } = await import('./middleware')
+const { provisionUser } = await import('@/app/api/_services/user-provisioning.service')
 
 const DOCUMENT = { 'sec-fetch-dest': 'document' }
 // What a navigation looks like from a browser older than Sec-Fetch-Dest (Safari before 16.4).
@@ -68,6 +82,8 @@ describe('updateSession', () => {
         mocks.level.mockReset().mockResolvedValue({ data: { currentLevel: 'aal1' } })
         mocks.refreshSession.mockReset().mockResolvedValue({ data: {}, error: null })
         mocks.updateUserById.mockReset().mockResolvedValue({ data: {}, error: null })
+        mocks.reportSignupConversion.mockReset()
+        mocks.forgetRefusedAdClick.mockReset()
         getClaims.mockClear()
         mocks.selectMaybeSingle.mockReset().mockResolvedValue({ data: { id: 'user-1', workspace_id: 'workspace-1', signed_up_at: '2026-01-01T00:00:00Z' }, error: null })
     })
@@ -111,6 +127,24 @@ describe('updateSession', () => {
             expect(mocks.selectMaybeSingle).toHaveBeenCalledTimes(1)
             expect(response.cookies.get('rerun-provisioned')?.value).toBe('user-1.1')
             expect(response.cookies.get('rerun-provisioned')?.httpOnly).toBe(true)
+        })
+
+        it("tells the ads of an account born on this request under the address the visitor typed, not the one Next listens on", async () => {
+            mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false, email: 'ada@example.com' } } })
+            vi.mocked(provisionUser).mockResolvedValueOnce({ signedUp: true, created: true })
+
+            await updateSession(new NextRequest('http://localhost:3000/board?tab=1', { method: 'POST', headers: { host: 'app.rerun.build' } }))
+
+            expect(mocks.reportSignupConversion).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ eventId: 'reg_user-1', contentName: 'self_serve' }), 'https://app.rerun.build/board?tab=1')
+        })
+
+        it('forgets the ad click of a signed-in person on a page load', async () => {
+            mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false } } })
+
+            const request = new NextRequest('https://app.rerun.build/board', { headers: { ...DOCUMENT, cookie: 'rerun-provisioned=user-1.1; rerun-consent=v1:denied:1' } })
+            await updateSession(request)
+
+            expect(mocks.forgetRefusedAdClick).toHaveBeenCalledWith(request.cookies, 'user-1')
         })
 
         it('leaves no cookie when the provisioning read failed, so the next request tries again', async () => {
@@ -209,12 +243,14 @@ describe('updateSession', () => {
         expect(response.headers.get('location')).toBeNull()
     })
 
-    it('lets a signed-in user reach the consent an MCP client sends them to', async () => {
+    it('lets a signed-in user reach the consents an MCP client sends them to, a workspace\'s or an organization\'s', async () => {
         mocks.getUser.mockImplementation(signedInUserRefreshing([]))
 
         const response = await updateSession(new NextRequest('https://app.rerun.build/auth/mcp?client_id=abc&state=xyz', { headers: DOCUMENT }))
 
         expect(response.headers.get('location')).toBeNull()
+        const organization = await updateSession(new NextRequest('https://app.rerun.build/auth/mcp/organization?client_id=abc&state=xyz', { headers: DOCUMENT }))
+        expect(organization.headers.get('location')).toBeNull()
     })
 
     describe('session hint', () => {
@@ -294,6 +330,27 @@ describe('updateSession', () => {
         })
     })
 
+    describe("the workspace last opened on an organization's address", () => {
+        const remembered = { ...DOCUMENT, cookie: `${LAST_WORKSPACE_COOKIE}=7` }
+
+        it('is forgotten once the session is gone, however it ended', async () => {
+            mocks.getUser.mockResolvedValue({ data: { user: null } })
+
+            const response = await updateSession(new NextRequest('https://app.nordlys.test/auth', { headers: remembered }))
+
+            expect(response.cookies.get(LAST_WORKSPACE_COOKIE)?.maxAge).toBe(0)
+            expect(response.cookies.get(LAST_WORKSPACE_COOKIE)?.domain).toBeUndefined()
+        })
+
+        it('stays while signed in', async () => {
+            mocks.getUser.mockResolvedValue({ data: { user: { id: 'user-1', is_anonymous: false } } })
+
+            const response = await updateSession(new NextRequest('https://app.nordlys.test/board', { headers: remembered }))
+
+            expect(response.cookies.get(LAST_WORKSPACE_COOKIE)).toBeUndefined()
+        })
+    })
+
     describe('leftover anonymous session', () => {
         beforeEach(() => mocks.getUser.mockResolvedValue({ data: { user: { id: 'anon-1', is_anonymous: true } } }))
 
@@ -353,7 +410,7 @@ describe('updateSession', () => {
         })
 
         it('opens the pages that bring someone to the sign-in, or let them leave', async () => {
-            for (const path of ['/auth', '/auth/confirm?token_hash=x', '/invite/abc', '/creator/join', '/creator/join/abc', '/redeem', '/unsubscribe?token=x']) {
+            for (const path of ['/auth', '/auth/confirm?token_hash=x', '/invite/abc', '/redeem', '/offer/claim?session_id=cs_test_1', '/unsubscribe?token=x']) {
                 const response = await updateSession(new NextRequest(`https://app.rerun.build${path}`, { headers: DOCUMENT }))
                 expect(response.headers.get('location'), path).toBeNull()
             }
@@ -401,12 +458,17 @@ describe('isPublicPath', () => {
         expect(isPublicPath('/auth/callback')).toBe(true)
         expect(isPublicPath('/invite/abc')).toBe(true)
         expect(isPublicPath('/organization/invite/abc')).toBe(true)
+        expect(isPublicPath('/go/token.signature')).toBe(true)
+        expect(isPublicPath('/get-app')).toBe(true)
+        expect(isPublicPath('/gold')).toBe(false)
         expect(isPublicPath('/organization')).toBe(false)
         expect(isPublicPath('/organization/team')).toBe(false)
         expect(isPublicPath('/')).toBe(false)
         expect(isPublicPath('/welcome')).toBe(false)
         expect(isPublicPath('/authors')).toBe(false)
         expect(isPublicPath('/redeemed')).toBe(false)
+        expect(isPublicPath('/offer/claim')).toBe(true)
+        expect(isPublicPath('/offers')).toBe(false)
     })
 })
 
@@ -421,24 +483,6 @@ describe('provisioningNeeded', () => {
     it('runs again for an account whose signup is not stamped yet', () => {
         expect(provisioningNeeded('user-1.0', account)).toBe(true)
         expect(provisioningNeeded('user-1.1', account)).toBe(false)
-    })
-})
-
-describe('arrivesByInvite', () => {
-    const request = (path: string, cookie?: string) => new NextRequest(`https://app.rerun.build${path}`, { headers: cookie ? { cookie } : undefined })
-
-    it('recognises the invite cookie on its way through /auth', () => {
-        expect(arrivesByInvite(request('/', 'pending_invite=/invite/abc'))).toBe(true)
-    })
-
-    it('recognises the landing on an invite once the callback has cleared the cookie', () => {
-        expect(arrivesByInvite(request('/invite/abc'))).toBe(true)
-        expect(arrivesByInvite(request('/organization/invite/abc'))).toBe(true)
-        expect(arrivesByInvite(request('/creator/join/abc'))).toBe(true)
-    })
-
-    it('leaves a plain signup alone', () => {
-        expect(arrivesByInvite(request('/'))).toBe(false)
     })
 })
 

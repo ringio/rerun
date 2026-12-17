@@ -7,7 +7,6 @@ import { TemplateUseCasePanel } from '@/components/templates/TemplateUseCasePane
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useIsAdmin } from '@/hooks/useIsAdmin'
-import { useLibraryCreators } from '@/hooks/useLibraryCreators'
 import { useLibraryTemplates } from '@/hooks/useLibraryTemplates'
 import { TooltipLabeled } from '@/components/ui/tooltip'
 import { ChevronLeftIcon, PanelRightCloseIcon } from '@/lib/icons'
@@ -50,7 +49,6 @@ export function TemplateLibraryDialog({
     const reduceMotion = usePrefersReducedMotion()
 
     const templates = useLibraryTemplates(open)
-    const directory = useLibraryCreators(open)
     const [selection, setSelection] = useState<LibrarySelection>(null)
     // Under sm the two columns become one track the width of two screens that slides between the
     // gallery and the detail. `view` is its own state rather than something derived from
@@ -62,7 +60,6 @@ export function TemplateLibraryDialog({
     // Bumped on every open so the browser comes back on Discover with an empty search, rather than
     // on wherever the last visit left it.
     const [openCount, setOpenCount] = useState(0)
-    const [now, setNow] = useState(() => new Date())
 
     // Resolved against the full list, not the filtered one, so a filter change does not drop
     // the panel out from under the selection.
@@ -98,7 +95,6 @@ export function TemplateLibraryDialog({
             setSelection(initialSlug ? { slug: initialSlug, useCaseId: null } : null)
             setView(initialSlug ? 'detail' : 'list')
             setOpenCount(count => count + 1)
-            setNow(new Date())
         }
     }
 
@@ -129,8 +125,8 @@ export function TemplateLibraryDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            {/* Le gutter large n'arrive qu'à partir de lg : sous 1024px le détail garde ses 420px
-                fixes, et chaque rem pris sur les côtés est pris à la colonne des cartes. */}
+            {/* The wide gutter only comes from lg: under 1024px the detail keeps its fixed 420px, and
+                every rem taken from the sides is taken from the cards column. */}
             <DialogContent
                 className="gap-0 overflow-hidden p-0 max-sm:h-dvh sm:max-w-[min(96rem,calc(100%-2rem))] lg:max-w-[min(96rem,calc(100%-8rem))]"
                 onEscapeKeyDown={event => {
@@ -164,9 +160,9 @@ export function TemplateLibraryDialog({
                 >
                     {/* inert rather than hidden: the panel off screen keeps its scroll position and
                         its form state, it just has to leave the tab order while it is out there. */}
-                    {/* Le `p-0` passé au DialogContent supprime le padding bas safe-area de la
-                        sheet : la colonne qui touche le bord bas le reprend elle-même, comme le
-                        fait le footer de la colonne détail. */}
+                    {/* The `p-0` passed to DialogContent removes the sheet's safe-area bottom padding: the
+                        column touching the bottom edge takes it back itself, as the detail column's
+                        footer does. */}
                     <div
                         ref={listRef}
                         tabIndex={-1}
@@ -176,10 +172,8 @@ export function TemplateLibraryDialog({
                         <TemplateLibraryBrowser
                             key={openCount}
                             templates={templates}
-                            directory={directory}
                             isAdmin={isAdmin}
                             signals={signals}
-                            now={now}
                             selectedSlug={selection && !selection.useCaseId ? selection.slug : null}
                             selectedUseCaseId={selection?.useCaseId ?? null}
                             onSelectTemplate={selectTemplate}
@@ -220,13 +214,13 @@ export function TemplateLibraryDialog({
                                 {shown?.useCase ? (
                                     <TemplateUseCasePanel
                                         useCase={shown.useCase}
-                                        showStatus={isAdmin || shown.template.isMine}
+                                        showStatus={isAdmin}
                                         onSelectUseCase={selectUseCase}
                                         onSelectCoworker={() => selectTemplate(shown.template.slug)}
                                         onImported={() => onOpenChange(false)}
                                     />
                                 ) : shown ? (
-                                    <TemplateDetailPanel template={shown.template} showStatus={isAdmin || shown.template.isMine} onImported={() => onOpenChange(false)} onSelectUseCase={selectUseCase} />
+                                    <TemplateDetailPanel template={shown.template} showStatus={isAdmin} onImported={() => onOpenChange(false)} onSelectUseCase={selectUseCase} />
                                 ) : (
                                     <TemplateDetailPanelSkeleton />
                                 )}

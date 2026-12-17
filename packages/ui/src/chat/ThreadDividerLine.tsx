@@ -30,11 +30,12 @@ function WaveLine({ side, flowing }: { side: 'left' | 'right'; flowing: boolean 
     )
 }
 
-export function ThreadDividerLine({ icon, flowing = false, children }: { icon: ReactNode; flowing?: boolean; children: ReactNode }) {
+// `wrap` lets a line too long for the width break between its items, each one kept whole, instead of overflowing.
+export function ThreadDividerLine({ icon, flowing = false, wrap = false, children }: { icon: ReactNode; flowing?: boolean; wrap?: boolean; children: ReactNode }) {
     return (
         <div className="flex w-full items-center gap-3 py-1 text-xs text-muted-foreground">
             <WaveLine side="left" flowing={flowing} />
-            <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+            <span className={cn('flex min-w-0 items-center gap-1.5 whitespace-nowrap', wrap && 'flex-wrap justify-center gap-y-0.5')}>
                 {icon}
                 {children}
             </span>
@@ -47,9 +48,9 @@ export function ThreadDividerDot() {
     return <span aria-hidden>·</span>
 }
 
-export function ThreadDividerLink({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function ThreadDividerLink({ onClick, disabled = false, children }: { onClick: () => void; disabled?: boolean; children: ReactNode }) {
     return (
-        <button type="button" className="underline-offset-2 transition-colors hover:text-foreground hover:underline" onClick={onClick}>
+        <button type="button" disabled={disabled} className="underline-offset-2 transition-colors enabled:hover:text-foreground enabled:hover:underline disabled:pointer-events-none disabled:opacity-60" onClick={onClick}>
             {children}
         </button>
     )

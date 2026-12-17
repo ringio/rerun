@@ -3,16 +3,20 @@
         "attach": "Anexar",
         "camera": "Câmera",
         "coworkers": "Coworkers",
+        "people": "Pessoas",
+        "coworkersAndPeople": "Coworkers e pessoas",
+        "cantSee": "Não vê {box}",
         "discardRecording": "Descartar gravação",
         "files": "Arquivos",
         "modelLabel": "Modelo, {model}",
+        "modelUsageLabel": "Modelo, {model}, {usage}",
+        "windowUsed": "{name}: {percent}% usado",
         "photos": "Fotos",
         "recordVoice": "Gravar uma mensagem de voz",
         "removeAttachment": "Remover {name}",
         "retryRecording": "Tentar enviar a gravação de novo",
         "send": "Enviar",
         "sendRecording": "Enviar a gravação",
-        "sendTo": "Enviar para {name}",
         "skills": "Skills",
         "stop": "Parar",
         "tooLargeBody": "{files}: no máximo {megabytes} MB.",
@@ -46,9 +50,6 @@
                 "description": "Pergunta rápida, seu coworker continua trabalhando"
             }
         },
-        "people": "Pessoas",
-        "coworkersAndPeople": "Coworkers e pessoas",
-        "cantSee": "Não vê {box}",
         "defaultFor": "Padrão para {name}"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "Limpar o erro",
         "connectChatGpt": "Conectar ChatGPT",
         "connectClaude": "Conectar Claude",
-        "creditsBody": "Você usou todos os seus créditos Rerun deste período. Já paga pelo Claude ou ChatGPT? Rode seus coworkers nesse plano, sem custo extra aqui.",
-        "creditsTitle": "Créditos Rerun",
+        "creditsBody": "Você usou todos os seus créditos {brand} deste período. Já paga pelo Claude ou ChatGPT? Rode seus coworkers nesse plano, sem custo extra aqui.",
+        "creditsTitle": "Créditos {brand}",
         "fallbackTitle": "Algo deu errado",
         "reconnect": "Reconectar",
         "switchModel": "Trocar de modelo",
@@ -174,31 +176,28 @@
         "archiveConversation": "Arquivar",
         "archiveFailed": "Não foi possível arquivar",
         "back": "Voltar",
-        "closeConversation": "Fechar conversa",
-        "conversationCount": "{count, plural, one {# conversa} other {# conversas}}",
-        "conversations": "Conversas",
         "coworkerDetails": "Detalhes do coworker",
         "deleteConversation": "Excluir",
         "deleteFailed": "Não foi possível excluir",
         "deleteMessage": "As mensagens dele somem para sempre. Arquive-o em vez disso para mantê-las.",
         "deleteTitle": "Excluir este tópico?",
-        "earlier": "Anteriores",
         "general": "Geral",
+        "generalActions": "Ações de Geral",
         "identityLabel": "{name}, {title}",
-        "newChat": "Novo chat",
-        "newConversation": "Nova conversa",
         "newThread": "Novo tópico",
         "rename": "Renomear",
         "renameConversation": "Renomear conversa",
         "renameFailed": "Não foi possível renomear",
+        "resetConfirm": "Redefinir",
+        "resetFailed": "Não foi possível redefinir",
+        "resetGeneral": "Redefinir Geral",
+        "resetMessage": "Apaga a conversa para todos.",
+        "resetMessageOwn": "Apaga a sua conversa.",
+        "resetTitle": "Redefinir Geral?",
         "save": "Salvar",
-        "sections": {
-            "needs-you": "Precisa de você",
-            "new": "Não lidas",
-            "running": "Em execução"
-        },
-        "threadCount": "{count, plural, one {# tópico} other {# tópicos}}",
-        "threads": "Tópicos"
+        "threadActions": "Ações do tópico",
+        "threads": "Tópicos",
+        "threadsWaiting": "Tópicos, {count} aguardando você"
     },
     "markdown": {
         "code": "código",
@@ -208,16 +207,13 @@
         "image": "Imagem"
     },
     "messages": {
-        "askRerun": "{named, select, yes {Pergunte a {name}} other {Pergunte ao seu Chief of Staff}}",
         "badResponse": "Resposta ruim",
         "compacting": "Compactando",
         "copy": "Copiar",
         "goodResponse": "Boa resposta",
-        "needsYourAnswer": "Precisa da sua resposta",
         "open": "Abrir {name}",
         "photo": "Foto",
         "regenerate": "Gerar de novo",
-        "replyBelow": "Responda abaixo.",
         "runningTool": "Executando {tool}",
         "scrollToLatest": "Ir para a última mensagem",
         "sentBy": "Enviado por {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "Webhook recebido",
         "jobEnded": "Tarefa concluída em #{computer}",
         "viewReport": "Ver relatório",
-        "reportOf": "O que #{computer} informou"
+        "reportOf": "O que #{computer} informou",
+        "callFailed": "Falhou",
+        "callAnswered": "Respondeu",
+        "smartRouting": "Roteamento inteligente",
+        "routeOtherwise": "Todo o resto",
+        "routeModelOn": "{model} em {connection}",
+        "routeWhy": "Por quê",
+        "routeWhyTitle": "Por que {route}",
+        "routeBoundary": {
+            "first-message": "O roteamento inteligente leu a primeira mensagem desta conversa.",
+            "compaction": "O roteamento inteligente releu a mensagem depois que esta conversa foi resumida.",
+            "idle": "O roteamento inteligente releu a mensagem após uma pausa maior que a duração do cache."
+        },
+        "routeMatched": "A mensagem corresponde à rota:",
+        "routeMatchedSure": "A mensagem corresponde à rota, com {percent}% de certeza:",
+        "routeUnsure": "Nenhuma rota correspondeu com clareza, então esta conversa usa o {model}, seu modelo de reserva.",
+        "routeUnavailable": "O roteamento inteligente não respondeu a tempo, então esta conversa usa o {model}, seu modelo de reserva.",
+        "routeStays": "Esta conversa fica no {model} até a próxima pausa ou resumo, para que o cache continue funcionando."
     },
     "paidSources": {
         "count": "{count, plural, one {# fonte} other {# fontes}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "Responder a {name}",
         "attachFailed": "Não foi possível anexar os arquivos",
+        "attachConnectionLost": "A conexão caiu enquanto os arquivos eram enviados. Tente de novo com uma conexão mais estável.",
         "defaultModel": "Padrão · {model}",
+        "smartRouting": "Roteamento inteligente",
         "loadFailed": "Não conseguimos carregar esta conversa.",
         "loading": "Carregando a conversa",
         "openBrowser": "Abrir navegador",
         "retry": "Tentar de novo",
         "stopTaskFailed": "Não foi possível parar esta tarefa",
+        "stopRunFailed": "Não foi possível parar esta execução",
         "takeControl": "Assumir o controle"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "Abrir no navegador",
         "copyLink": "Copiar link",
         "backToChat": "Voltar à conversa",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "Responda a este trecho…",
@@ -365,10 +381,12 @@
         "showSource": "Ir para a mensagem citada"
     },
     "messageActions": {
+        "reply": "Responder",
         "edit": "Editar",
         "regenerate": "Regenerar",
         "copy": "Copiar",
         "copyLink": "Copiar link",
+        "fork": "Bifurcar",
         "delete": "Excluir",
         "cancel": "Cancelar",
         "editing": "Editando a mensagem",
@@ -381,5 +399,56 @@
         "engineOutdated": "Atualize a máquina deste workspace para editar mensagens.",
         "notReady": "Esta mensagem ainda está sendo salva. Tente de novo em instantes.",
         "failed": "Não foi possível alterar a mensagem. Tente de novo."
+    },
+    "fork": {
+        "forkedNew": "Bifurcado para um novo tópico",
+        "open": "Abrir",
+        "dismiss": "OK",
+        "forkedFrom": "Bifurcado de",
+        "failed": "Não foi possível bifurcar a mensagem."
+    },
+    "limitPause": {
+        "resumesAt": "retoma às {time}",
+        "resumesOn": "retoma em {date}, {time}",
+        "resuming": "retomando agora"
+    },
+    "threadsSheet": {
+        "close": "Fechar",
+        "emptyDescription": "Um tópico abre quando você inicia um, ou quando uma rotina ou outro coworker passa algum trabalho para este.",
+        "emptyTitle": "Nenhum tópico ainda",
+        "places": {
+            "needsYou": "Precisa de você",
+            "chats": "Chats",
+            "fromCoworkers": "De coworkers"
+        },
+        "placesLabel": "Locais dos tópicos",
+        "emptyNeeds": "Nada espera por você",
+        "emptyPlace": "Nenhum tópico aqui ainda",
+        "showOlder": "Mostrar tópicos mais antigos",
+        "title": "Tópicos"
+    },
+    "call": {
+        "call": "Ligar",
+        "noMachine": "As ligações precisam da máquina do workspace",
+        "calling": "Ligando…",
+        "listening": "Ouvindo",
+        "thinking": "Pensando…",
+        "speaking": "Falando",
+        "muted": "Microfone desativado",
+        "mute": "Silenciar",
+        "unmute": "Ativar microfone",
+        "end": "Encerrar chamada",
+        "showCaptions": "Mostrar legendas",
+        "hideCaptions": "Ocultar legendas",
+        "interrupt": "Interromper",
+        "microphoneBlocked": "Permita o microfone e o reconhecimento de voz nos Ajustes",
+        "recognitionFailed": "O reconhecimento de voz parou",
+        "stillAnswering": "Ainda respondendo. Fale de novo.",
+        "sendFailed": "Não foi possível enviar. Fale de novo.",
+        "ack1": "Han-han.",
+        "ack2": "Claro, deixa eu ver.",
+        "ack3": "Hmm, um segundo.",
+        "ack4": "Certo, vou verificar.",
+        "hangingWords": "e, mas, então, ou, porque, que, o, a, um, de, com, é, hã"
     }
 }

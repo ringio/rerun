@@ -4,8 +4,10 @@ import { Image, PixelRatio, Platform, View } from 'react-native'
 import type Svg from 'react-native-svg'
 
 import { AgentBuddy } from '@/components/buddy/AgentBuddy'
+import { FestiveProvider } from '@/components/festive/festive'
 import type { HomeCoworker } from '@/components/home/board'
 import { useAnsweredStickerIcons } from '@/data/sticker-icons'
+import { useBrandName } from '@/data/useBrand'
 import { translatorFor } from '@/i18n/translator'
 
 import CrewWidget from './CrewWidget'
@@ -88,7 +90,12 @@ function FacePicture({ face, onDone }: { face: Face; onDone: (uri: string) => vo
         }, FACE_SETTLE_MS)
         return () => clearTimeout(timer)
     }, [face, onDone])
-    return <AgentBuddy agentId={face.id} mood={MOOD_OF[face.state]} size={FACE_SIZE} animated={false} svgRef={svg} />
+    // A face stays on the home screen long after the season: never in a Santa hat.
+    return (
+        <FestiveProvider dressed={false}>
+            <AgentBuddy agentId={face.id} mood={MOOD_OF[face.state]} size={FACE_SIZE} animated={false} svgRef={svg} />
+        </FestiveProvider>
+    )
 }
 
 function deleteStaleFaces() {
@@ -105,7 +112,8 @@ function deleteStaleFaces() {
 // The widgets show what the Home shows: each time its coworkers change, the widgets get the same crew,
 // once the faces they need are on disk. Mounted with the Home, which reads the board for the whole app.
 export function WidgetSync({ coworkers }: { coworkers: HomeCoworker[] }) {
-    const props = useMemo(() => crewWidgetPropsOf(coworkers, translatorFor('mobileHome'), facesDirectory), [coworkers])
+    const brandName = useBrandName()
+    const props = useMemo(() => crewWidgetPropsOf(coworkers, translatorFor('mobileHome'), facesDirectory, brandName), [coworkers, brandName])
     const [tried, setTried] = useState<ReadonlySet<string>>(() => new Set())
     // The faces of each coworker's state first, sent as soon as they are drawn; then the resting face the Live
     // Activity closes on, drawn ahead because it can end from a push in the background, where nothing draws.

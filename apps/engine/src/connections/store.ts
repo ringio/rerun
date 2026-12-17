@@ -5,6 +5,10 @@ import {
     RERUN_MODEL,
     DEFAULT_CONNECTION_MODELS,
     connectionConfigSchema,
+    CUSTOM_HEADER_KEY_PREFIX,
+    customHeaderProblem,
+    customHeaderValueProblem,
+    isCustomHeaderKey,
     type ConnectionConfig,
     type CreateConnectionInput,
     type UpdateConnectionInput,
@@ -19,12 +23,12 @@ import { connectionExists, loadConnectionFromDisk } from './loader.js'
 import { withConnectionLock } from './lock.js'
 import { forgetCliModels } from './cli-models.js'
 import { forgetPlanLimits } from './plan-limits.js'
-import { forgetOpencodePlanLimitsAttempt } from './opencode-plan-limits.js'
-import { forgetClaudePlanLimitsAttempt } from './claude-plan-limits.js'
+import { forgetPlanLimitAttempts } from './plan-limit-readers.js'
 import { forgetCustomCatalog } from './custom-catalog.js'
 import { forgetGrokTokenState, revokeGrokTokens } from './grok-token.js'
-import { forgetGrokPlanLimitsAttempt } from './grok-plan-limits.js'
 import { forgetGrokModelsAttempt } from './grok-models.js'
+import { forgetAgyAccount } from './agy-account.js'
+import { runConnectionDeleting } from './connection-hooks.js'
 import { getConnection, reloadConnection, unloadConnection } from './registry.js'
 import type { LoadedConnection } from './types.js'
 import { productText } from '../brand/brand.js'
@@ -42,6 +46,16 @@ function assertCustomHasBaseUrl(config: ConnectionConfig): void {
     if (config.provider === 'custom' && !config.baseUrl) throw badRequest('A custom connection needs a base URL')
 }
 
+// A header fetch refuses would fail every run of the connection, long after it was saved.
+function assertSendableHeaders(keys: Record<string, string>): void {
+    for (const [key, value] of Object.entries(keys)) {
+        if (!isCustomHeaderKey(key)) continue
+        const name = key.slice(CUSTOM_HEADER_KEY_PREFIX.length)
+        const problem = customHeaderProblem(name) ?? customHeaderValueProblem(value)
+        if (problem) throw badRequest(`The header ${JSON.stringify(name)} cannot be sent (${problem}).`)
+    }
+}
+
 export async function createConnection(input: CreateConnectionInput, id = newId()): Promise<LoadedConnection> {
     const config = connectionConfigSchema.parse({
         name: input.name,
@@ -51,9 +65,11 @@ export async function createConnection(input: CreateConnectionInput, id = newId(
         extraModels: input.extraModels,
         contextWindow: input.contextWindow,
         vision: input.vision,
+        wire: input.wire,
         createdAt: nowIso(),
     })
     assertCustomHasBaseUrl(config)
+    assertSendableHeaders(input.keys)
     // Refused keys must fail before the folder exists, or the box lists a connection nobody created.
     serializeEnv(input.keys)
     await mkdir(connectionDir(id), { recursive: true, mode: 0o700 })
@@ -79,6 +95,7 @@ export async function patchConnection(id: string, patch: UpdateConnectionInput):
 
 export async function updateConnectionKeys(id: string, { set, remove }: UpdateConnectionKeysInput): Promise<string[]> {
     if (id === RERUN_CONNECTION_ID) throw badRequest(productText('The Rerun connection is keyless'))
+    assertSendableHeaders(set)
     return withConnectionLock(id, async () => {
         const path = connectionEnvPath(id)
         const next = await readEnvFile(path)
@@ -88,13 +105,12 @@ export async function updateConnectionKeys(id: string, { set, remove }: UpdateCo
         // New keys can be another account altogether, and its plan stands somewhere else.
         forgetPlanLimits(id)
         forgetCliModels(id)
-        forgetOpencodePlanLimitsAttempt(id)
-        forgetClaudePlanLimitsAttempt(id)
+        forgetPlanLimitAttempts(id)
         forgetCustomCatalog(id)
         forgetCredentialRejected(id)
         forgetGrokTokenState(id)
-        forgetGrokPlanLimitsAttempt(id)
         forgetGrokModelsAttempt(id)
+        forgetAgyAccount(id)
         await reloadConnection(id)
         return Object.keys(next).sort()
     })
@@ -117,6 +133,7 @@ async function grokSignInOf(id: string): Promise<Record<string, string> | null> 
 // xAI out of reach must not hold the delete, nor the answer to whoever asked for it.
 export async function deleteConnection(id: string): Promise<void> {
     assertConnectionDeletable(id)
+    await runConnectionDeleting(id)
     const grokSignIn = await withConnectionLock(id, async () => {
         const signIn = await grokSignInOf(id)
         await rm(connectionDir(id), { recursive: true, force: true })
@@ -126,13 +143,12 @@ export async function deleteConnection(id: string): Promise<void> {
     unloadConnection(id)
     forgetPlanLimits(id)
     forgetCliModels(id)
-    forgetOpencodePlanLimitsAttempt(id)
-    forgetClaudePlanLimitsAttempt(id)
+    forgetPlanLimitAttempts(id)
     forgetCustomCatalog(id)
     forgetCredentialRejected(id)
     forgetGrokTokenState(id)
-    forgetGrokPlanLimitsAttempt(id)
     forgetGrokModelsAttempt(id)
+    forgetAgyAccount(id)
 }
 
 // The keyless connection every box carries. Provisioned on boot rather than special-cased at read

@@ -10,26 +10,37 @@ import type { Database } from '@/app/api/database.types'
 import { brandAppUrl } from '@/lib/brand/urls'
 import { workspaceBrand } from '@/lib/brand/workspace'
 import type { SendEmailResult } from '@/lib/email/client'
+import { pausedArchiveExpiry } from '@/lib/archive/latest'
 import { ARCHIVE_RETENTION_DAYS } from '@/lib/archive/retention'
 import {
     sendAgentIdleEmail,
     sendAgentRecommendationsEmail,
     sendArchiveExpiringEmail,
     sendAutomateAgentEmail,
-    sendCreatorPitchEmail,
+    sendConnectAiEmail,
+    sendConnectToolEmail,
+    sendMoreTimeEmail,
+    sendCardAbandonedEmail,
+    sendFounderNoteEmail,
     sendOnboardingResumeEmail,
+    sendPauseResumingEmail,
     sendRenewalReminderEmail,
     sendSubscriptionEndingEmail,
     sendTeamInviteEmail,
     sendTrialEndedEmail,
     sendTrialEndingEmail,
     sendTrialFinalNoticeEmail,
+    sendWorkspacePausedEmail,
 } from '@/ee/lib/email/lifecycle-emails'
+import { actionLinkUrl } from '@/ee/lib/billing/action-link'
+import { loadMoreTimeFacts, MORE_TIME_DAYS, moreTimeTier } from '@/ee/lib/billing/more-time'
 import { PLAN_CURRENCY } from '@/ee/lib/billing/plans'
 import { stripe } from '@/ee/lib/billing/stripe'
-import { formatAmount, type Brand } from '@rerun/contracts'
+import { formatAmount, isWhiteLabel, type Brand } from '@rerun/contracts'
+import { FOUNDER_SENDER } from '@rerun/cloud/senders'
 import { isRetriableFailure } from '@/lib/email/throttle'
 import { buildUnsubscribeUrl } from '@/lib/email/unsubscribeToken'
+import { isTeamAddress } from '@/lib/notifications/marketing-audience'
 import { BANNER_WARM_BACKGROUND_MS, emailBoardBanner } from '@/lib/email/board-banner'
 import { emailDateLabel, emailTimeLabel } from '@/lib/email/date-labels'
 import { recipientLocale } from '@/lib/i18n/recipient-locale'
@@ -38,14 +49,22 @@ import type { Locale } from '@rerun/i18n'
 import type { TeamStatus } from '@/lib/og/team-board'
 import { BOX_DELETION_GRACE_MS, paymentFailedPauseAt } from '@/ee/lib/billing/grace'
 import { warmTemplateEmailCards } from '@/lib/templates/email-card'
-import { loadRecommendCandidates, recommendTemplates } from '@/lib/templates/recommend'
+import { loadRecommendCandidates, recommendTemplates, type TemplateCandidate } from '@/lib/templates/recommend'
 import type { LifecycleCandidate, LifecycleSnapshot } from './decide'
 import { loadRecipient, type LifecycleRecipient } from './recipient'
 import { LIFECYCLE_SEQUENCES } from './sequences'
+import { buildCustomerEmail } from './send-customers'
 import { recordLifecycleEmail } from './store'
+import { DAYS_PER_STEP, REWARDED_STEPS, rewardsOf, type RewardedStepId } from '@/lib/onboarding/getting-started'
+import { firstWorkTool } from '@/lib/onboarding/work-tools'
+import { grantableTrialDays } from '@/lib/onboarding/trial-extension'
 import type { UserRow, WorkspaceRow } from './discovery'
 
 type Client = SupabaseClient<Database>
+
+// The Rerun Academy videos the trial's emails link: building a first coworker, an outreach one.
+const ACADEMY_FIRST_COWORKER_URL = 'https://www.youtube.com/watch?v=4xhNC4LXwNw'
+const ACADEMY_OUTREACH_COWORKER_URL = 'https://www.youtube.com/watch?v=QjsCTyKBfSk'
 
 export type DeliverInput = {
     candidate: LifecycleCandidate
@@ -54,6 +73,8 @@ export type DeliverInput = {
     workspace: WorkspaceRow | undefined
     agentName: string | null
     now: Date
+    // The template catalogue, shared by a sweep; read on its own when absent.
+    templates?: () => Promise<TemplateCandidate[]>
 }
 
 export type DeliverResult = { sent: true } | { sent: false; reason: string }
@@ -72,18 +93,18 @@ function keptUntilLabel(pausedAt: Date, locale: Locale): string {
     return emailDateLabel(new Date(pausedAt.getTime() + ARCHIVE_RETENTION_DAYS * 24 * 60 * 60_000), locale)
 }
 
-// Asked of Stripe at send time: nothing in the database says which kind of trial this is. A failed
-// lookup answers `false`, whose copy ("add a card or the workspace is paused") is still true, only
-// alarming, for someone who does have one.
-async function trialHasCard(customerId: string | null): Promise<boolean> {
+// Whether the trial's first charge has a card to go on. Unknown (null) when Stripe could not be read:
+// the email is left for the next sweep rather than telling someone with a card that their workspace
+// will be paused, or someone without one that they will be charged.
+async function trialHasCard(customerId: string | null): Promise<boolean | null> {
     if (!customerId) return false
     try {
         const [customer, subscriptions] = await Promise.all([stripe.customers.retrieve(customerId), stripe.subscriptions.list({ customer: customerId, status: 'trialing', limit: 5 })])
         const customerCard = !customer.deleted && !!customer.invoice_settings?.default_payment_method
         return customerCard || subscriptions.data.some(subscription => !!subscription.default_payment_method)
     } catch (err) {
-        console.error('[lifecycle] could not read the payment method, sending the no-card notice', customerId, err)
-        return false
+        console.error('[lifecycle] could not read the payment method, trying again on the next sweep', customerId, err)
+        return null
     }
 }
 
@@ -111,12 +132,6 @@ async function renewalAmountLabel(subscriptionId: string | null): Promise<string
         console.error('[lifecycle] could not preview the renewal invoice', subscriptionId, err)
         return undefined
     }
-}
-
-function periodLabel(from: Date, now: Date, t: EmailTranslator): string {
-    const days = Math.max(1, Math.round((now.getTime() - from.getTime()) / (24 * 60 * 60_000)))
-    if (days <= 7) return t('automateAgent.periods.lastWeek')
-    return t('automateAgent.periods.lastTwoWeeks')
 }
 
 function unsubscribeFor(candidate: LifecycleCandidate, appUrl: string): string | null {
@@ -148,8 +163,23 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
     const banner = (status: TeamStatus) => emailBoardBanner(supabase, candidate.workspaceId, status, BANNER_WARM_BACKGROUND_MS, brand)
 
     switch (candidate.sequenceKey) {
-        case 'onboarding_resume':
-            return { send: () => sendOnboardingResumeEmail(to, { firstName: recipient.firstName, resumeUrl: appUrl }) }
+        case 'onboarding_resume': {
+            const step = snapshot.onboardingStep === 'trial' || !snapshot.onboardingStep ? undefined : snapshot.onboardingStep
+            return { send: () => sendOnboardingResumeEmail(to, { firstName: recipient.firstName, step, resumeUrl: appUrl, videoUrl: ACADEMY_FIRST_COWORKER_URL }) }
+        }
+
+        case 'card_abandoned_1h':
+        case 'card_abandoned_24h': {
+            if (snapshot.trialStartedAt || snapshot.trialEndsAt || snapshot.subscriptionEntitled || snapshot.onboardingStep !== 'trial') return { skip: 'past the card screen' }
+            if (isWhiteLabel(brand)) return { skip: 'nothing sold under this brand' }
+            const reminder = candidate.sequenceKey === 'card_abandoned_1h'
+            const actionUrl = reminder ? appUrl : actionLinkUrl(appUrl, 'trial', candidate.userId, candidate.workspaceId, now)
+            return { send: () => sendCardAbandonedEmail(to, { variant: reminder ? 'reminder' : 'cardless', actionUrl }) }
+        }
+
+        case 'founder_note':
+            if (!FOUNDER_SENDER || isWhiteLabel(brand)) return { skip: 'no founder writes here' }
+            return { send: () => sendFounderNoteEmail(to, { firstName: recipient.firstName, videoUrl: ACADEMY_FIRST_COWORKER_URL }) }
 
         case 'agent_recommendations': {
             const answers = (workspace?.onboarding_answers ?? null) as Parameters<typeof recommendTemplates>[1]
@@ -183,31 +213,50 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             return { send: () => sendAgentIdleEmail(to, { agentName: agent.name, createdLabel: relativeLabel(agent.at, now, t), agentUrl, boardUrl }) }
         }
 
-        case 'team_invite': {
+        case 'connect_tool': {
+            if (snapshot.stepsDone.has('work_tool')) return { skip: 'a work tool is connected' }
             const boardUrl = await banner('working')
-            return { send: () => sendTeamInviteEmail(to, { workspaceName: workspace?.name ?? t('common.yourWorkspace'), agentName: agentName ?? t('teamInvite.fallbackAgent'), inviteUrl: `${appUrl}/?members=1`, boardUrl }) }
-        }
-
-        case 'automate_agent': {
-            const agent = snapshot.habitAgents.find(entry => entry.id === candidate.agentId)
-            if (!agent) return { skip: 'coworker no longer runs by hand' }
-            const boardUrl = await banner({ [agent.id]: 'working' })
             return {
                 send: () =>
-                    sendAutomateAgentEmail(to, {
-                        agentName: agent.name,
-                        manualRuns: agent.runs ?? 2,
-                        periodLabel: periodLabel(agent.at, now, t),
-                        scheduleUrl: agentUrl,
+                    sendConnectToolEmail(to, {
+                        agentName: snapshot.firstAgent?.name ?? t('teamInvite.fallbackAgent'),
+                        toolName: firstWorkTool(workspace?.onboarding_answers) ?? undefined,
+                        connectUrl: `${appUrl}/?panel=vault`,
+                        videoUrl: ACADEMY_OUTREACH_COWORKER_URL,
+                        dayOnUs: trialDayOnUs(snapshot, workspace, 'work_tool'),
                         boardUrl,
                     }),
             }
+        }
+
+        case 'team_invite': {
+            if (snapshot.stepsDone.has('invite') || snapshot.memberCount > 1) return { skip: 'the team is in' }
+            const boardUrl = await banner('working')
+            return {
+                send: () =>
+                    sendTeamInviteEmail(to, {
+                        workspaceName: workspace?.name ?? t('common.yourWorkspace'),
+                        agentName: snapshot.firstAgent?.name ?? t('teamInvite.fallbackAgent'),
+                        inviteUrl: `${appUrl}/?members=1`,
+                        dayOnUs: trialDayOnUs(snapshot, workspace, 'invite'),
+                        boardUrl,
+                    }),
+            }
+        }
+
+        case 'automate_agent': {
+            if (!candidate.agentId || !agentName) return { skip: 'no coworker' }
+            const boardUrl = await banner({ [candidate.agentId]: 'working' })
+            return { send: () => sendAutomateAgentEmail(to, { agentName, scheduleUrl: `${agentUrl}&tab=scheduled`, boardUrl }) }
         }
 
         case 'trial_ended': {
             if (!snapshot.trialEndsAt) return { skip: 'no trial' }
             const reason = snapshot.trialPaymentFailed ? 'payment_failed' : 'no_card'
             const invoiceUrl = reason === 'payment_failed' ? await openInvoiceUrl(workspace?.stripe_customer_id ?? null) : null
+            // A trial without a card is often a phone's, which sells nothing: the link pays on the web,
+            // for this workspace, without signing in first.
+            const payUrl = invoiceUrl ?? (reason === 'no_card' ? actionLinkUrl(appUrl, 'checkout', candidate.userId, candidate.workspaceId, now) : billingUrl)
             // Each counted the way the teardown counts it, so the time in the email is the time
             // that will be honoured: a day from the declined charge of a trial that never paid, or two
             // hours from this send and not from the trial's end date, even if this email is going out late.
@@ -225,7 +274,7 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
                         // Left out entirely for a workspace that produced nothing: three zeros make
                         // a worse case for coming back than saying nothing.
                         summary: snapshot.successfulRuns > 0 ? { agents: snapshot.agentCount, runs: snapshot.successfulRuns } : undefined,
-                        billingUrl: invoiceUrl ?? billingUrl,
+                        billingUrl: payUrl,
                         boardUrl,
                     }),
             }
@@ -236,6 +285,10 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             if (snapshot.trialEndsAt <= now) return { skip: 'trial already over' }
             const trialEndsAt = snapshot.trialEndsAt
             const hasCard = await trialHasCard(workspace?.stripe_customer_id ?? null)
+            if (hasCard === null) return { skip: 'payment method unknown' }
+            // Two hours before the charge, someone with a card has nothing left to do: only a trial
+            // without one hears from it.
+            if (hasCard) return { skip: 'card on file' }
             // `trial_ended` goes out on the first sweep after the deadline and the grace runs from
             // that send, so this is the earliest the workspace can be paused.
             const pausedAt = new Date(trialEndsAt.getTime() + BOX_DELETION_GRACE_MS)
@@ -243,12 +296,13 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             return {
                 send: () =>
                     sendTrialFinalNoticeEmail(to, {
-                        hasCard,
                         workspaceName: workspace?.name ?? null,
                         trialEndsLabel: timeLabel(trialEndsAt),
                         pausedLabel: timeLabel(pausedAt),
                         keptUntilLabel: keptUntilLabel(pausedAt, locale),
-                        billingUrl,
+                        // Only a trial without a card hears from it, often a phone's: the link pays
+                        // on the web without signing in first, like the email of the day before.
+                        billingUrl: actionLinkUrl(appUrl, 'checkout', candidate.userId, candidate.workspaceId, now),
                         boardUrl,
                     }),
             }
@@ -258,6 +312,10 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             if (!snapshot.trialEndsAt) return { skip: 'no trial' }
             if (snapshot.trialEndsAt <= now) return { skip: 'trial already over' }
             const trialEndsAt = snapshot.trialEndsAt
+            // With a card this is the reminder the card screen promises: the first charge, its time and its amount.
+            const hasCard = await trialHasCard(workspace?.stripe_customer_id ?? null)
+            if (hasCard === null) return { skip: 'payment method unknown' }
+            const amountLabel = hasCard ? await renewalAmountLabel(workspace?.stripe_subscription_id ?? null) : undefined
             const boardUrl = await banner('working')
             return {
                 send: () =>
@@ -266,7 +324,10 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
                         trialEndsLabel: dateLabel(trialEndsAt),
                         daysLeft: daysUntil(trialEndsAt, now),
                         keptUntilLabel: keptUntilLabel(new Date(trialEndsAt.getTime() + BOX_DELETION_GRACE_MS), locale),
-                        billingUrl,
+                        billingUrl: hasCard ? billingUrl : actionLinkUrl(appUrl, 'checkout', candidate.userId, candidate.workspaceId, now),
+                        hasCard,
+                        chargeLabel: timeLabel(trialEndsAt),
+                        amountLabel,
                         boardUrl,
                     }),
             }
@@ -279,6 +340,8 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             // one thing worth re-checking, and it makes the whole email false.
             if (!snapshot.subscriptionCancelAt) return { skip: 'cancellation withdrawn' }
             const endsAt = snapshot.subscriptionCancelAt
+            // Cancelled during its pause, the workspace is already archived: kept until that archive expires.
+            const archiveExpiry = snapshot.pauseStartsAt && snapshot.pauseStartsAt <= now ? await pausedArchiveExpiry(supabase, candidate.workspaceId) : null
             const boardUrl = await banner('working')
             return {
                 send: () =>
@@ -291,7 +354,7 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
                         // sees at a glance.
                         daysLeft: daysUntil(endsAt, now),
                         // A paid account is archived as soon as its subscription is over.
-                        keptUntilLabel: keptUntilLabel(endsAt, locale),
+                        keptUntilLabel: archiveExpiry ? emailDateLabel(archiveExpiry, locale) : keptUntilLabel(endsAt, locale),
                         billingUrl,
                         boardUrl,
                     }),
@@ -315,10 +378,93 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             }
         }
 
+        case 'more_time': {
+            const facts = await loadMoreTimeFacts(supabase, candidate.workspaceId, candidate.userId)
+            const tier = facts && moreTimeTier(facts, now)
+            if (!tier) return { skip: 'offer no longer applies' }
+            // The getting-started row can outlive a card removed since; the email promises no charge until the end.
+            if ((await trialHasCard(workspace?.stripe_customer_id ?? null)) !== true) return { skip: 'no card on the trial' }
+            const boardUrl = await banner('working')
+            return {
+                send: () =>
+                    sendMoreTimeEmail(to, {
+                        light: tier === 'light',
+                        agentName: snapshot.firstAgent?.name ?? t('teamInvite.fallbackAgent'),
+                        days: MORE_TIME_DAYS,
+                        claimUrl: actionLinkUrl(appUrl, 'more_time', candidate.userId, candidate.workspaceId, now),
+                        boardUrl,
+                    }),
+            }
+        }
+
+        case 'connect_ai': {
+            if (snapshot.stepsDone.has('ai_provider')) return { skip: 'AI already plugged in' }
+            const boardUrl = await banner('idle')
+            return {
+                send: () =>
+                    sendConnectAiEmail(to, {
+                        agentName: snapshot.firstAgent?.name ?? t('teamInvite.fallbackAgent'),
+                        connectUrl: `${appUrl}/?panel=ai_providers`,
+                        dayOnUs: trialDayOnUs(snapshot, workspace, 'ai_provider'),
+                        boardUrl,
+                    }),
+            }
+        }
+
+        case 'workspace_paused': {
+            if (!snapshot.boxesArchivedAt) return { skip: 'not paused' }
+            const pausedAt = snapshot.boxesArchivedAt
+            const boardUrl = await banner('offline')
+            return {
+                send: () =>
+                    sendWorkspacePausedEmail(to, {
+                        workspaceName: workspace?.name ?? null,
+                        pausedLabel: dateLabel(pausedAt),
+                        keptUntilLabel: keptUntilLabel(pausedAt, locale),
+                        billingUrl,
+                        boardUrl,
+                    }),
+            }
+        }
+
+        case 'switch_to_yearly':
+        case 'referral_invite':
+        case 'usage_review_3m':
+        case 'usage_review_6m':
+        case 'usage_review_9m':
+        case 'usage_review_12m':
+        case 'usage_drop':
+        case 'agency_white_label':
+        case 'agency_cancelled':
+        case 'trustpilot_invite':
+            return buildCustomerEmail(supabase, candidate.sequenceKey, { snapshot, workspace, now, recipient, to, appUrl, billingUrl, brand, banner, templates: input.templates ?? (() => loadRecommendCandidates(supabase)) })
+
+        case 'pause_resuming_3d': {
+            // Read again from the row: a pause resumed early or a cancellation since makes the email false.
+            if (!workspace?.pause_ends_at || !workspace.pause_starts_at) return { skip: 'no longer paused' }
+            if (snapshot.subscriptionCancelAt || !snapshot.subscriptionPaid) return { skip: 'not coming back' }
+            const backAt = new Date(workspace.pause_ends_at)
+            if (backAt <= now) return { skip: 'pause already over' }
+            const amountLabel = await renewalAmountLabel(workspace.stripe_subscription_id)
+            const boardUrl = await banner('offline')
+            return {
+                send: () =>
+                    sendPauseResumingEmail(to, {
+                        workspaceName: workspace.name,
+                        backLabel: dateLabel(backAt),
+                        daysLeft: daysUntil(backAt, now),
+                        amountLabel,
+                        billingUrl,
+                        boardUrl,
+                    }),
+            }
+        }
+
         case 'renewal_reminder_7d': {
             // The plan may have been cancelled or lapsed since the request: a reminder about a
             // renewal that will not happen is the one thing this email must never say.
             if (!snapshot.subscriptionPaid || snapshot.subscriptionCancelAt) return { skip: 'no longer renewing' }
+            if (workspace?.pause_ends_at && Date.parse(workspace.pause_ends_at) > now.getTime()) return { skip: 'paused' }
             if (!workspace?.current_period_end) return { skip: 'no renewal date' }
             const renewsAt = new Date(workspace.current_period_end)
             if (renewsAt <= now) return { skip: 'renewal already passed' }
@@ -337,14 +483,16 @@ async function build(supabase: Client, input: DeliverInput, recipient: Lifecycle
             }
         }
 
-        case 'creator_pitch':
-            return { send: () => sendCreatorPitchEmail(to, { firstName: recipient.firstName, agentName, creatorUrl: `${appUrl}/creator` }) }
-
         case 'trial_started':
         case 'payment_failed':
-        case 'sandbox_idle_warning':
             return { skip: 'sent inline, never from the sweeper' }
     }
+}
+
+// Whether doing this step still adds a trial day, as the checklist says it.
+function trialDayOnUs(snapshot: LifecycleSnapshot, workspace: WorkspaceRow | undefined, step: RewardedStepId): boolean {
+    const trial = { startedAt: workspace?.trial_started_at ? new Date(workspace.trial_started_at) : null, endsAt: workspace?.trial_ends_at ? new Date(workspace.trial_ends_at) : null }
+    return rewardsOf(snapshot.stepsDone, { running: workspace?.subscription_status === 'trialing', room: grantableTrialDays(trial, REWARDED_STEPS.length * DAYS_PER_STEP) })[step] === 'available'
 }
 
 // The survey stores whatever the analysis settled on, which is usually a full URL but can be the
@@ -365,6 +513,8 @@ function hostnameOf(url: string | undefined): string | null {
 export async function deliverLifecycleEmail(supabase: Client, input: DeliverInput): Promise<DeliverResult> {
     const recipient = await loadRecipient(supabase, input.candidate.userId)
     if (!recipient) return { sent: false, reason: 'no address' }
+    // Nothing is recorded: the address is read again on the next sweep, as for one with no address.
+    if (input.candidate.category !== 'billing' && isTeamAddress(recipient.email)) return { sent: false, reason: 'team account' }
 
     const locale = await recipientLocale(supabase, input.candidate.userId, input.candidate.workspaceId)
     const brand = await workspaceBrand(input.candidate.workspaceId)
@@ -389,7 +539,7 @@ export async function deliverLifecycleEmail(supabase: Client, input: DeliverInpu
         recipient.email,
         'lifecycle_email_sent',
         { sequence: input.candidate.sequenceKey, category: LIFECYCLE_SEQUENCES[input.candidate.sequenceKey].category },
-        { uuid: result.id ? deterministicUuid(`lifecycle_email_sent:${result.id}`) : undefined },
+        { uuid: result.id ? deterministicUuid(`lifecycle_email_sent:${result.id}`) : undefined, workspaceId: input.candidate.workspaceId },
     ).catch(err => console.error('[lifecycle] analytics capture failed', err))
 
     // The email is out, but without its row the next sweep picks the same candidate and sends it again.

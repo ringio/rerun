@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeSupabase, type FakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 const mocks = vi.hoisted(() => ({
     getAdminEmail: vi.fn(),
     getServerSession: vi.fn(),
     assertSpaceAccess: vi.fn(),
-    hasTemplateEntitlement: vi.fn(),
-    templateAccessByWorkspace: vi.fn(),
     installTemplate: vi.fn(),
 }))
 
@@ -19,25 +18,22 @@ vi.mock('@/lib/auth/admin', () => ({
 }))
 vi.mock('@/app/api/_auth/access', () => ({ assertSpaceAccess: mocks.assertSpaceAccess }))
 vi.mock('@/supabase/session/getServerSession', () => ({ getServerSession: mocks.getServerSession, getSessionWorkspace: mocks.getServerSession }))
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/server', () => ({ createClient: vi.fn() }))
-vi.mock('@/lib/templates/entitlement', () => ({ hasTemplateEntitlement: mocks.hasTemplateEntitlement, templateAccessByWorkspace: mocks.templateAccessByWorkspace }))
 vi.mock('@/lib/templates/install', () => ({ installTemplate: mocks.installTemplate }))
-vi.mock('@/lib/templates/library', () => ({ LIBRARY_COLUMNS: ['id', 'slug', 'status', 'creator_id'], toLibraryTemplates: (rows: { slug: string }[]) => rows.map(row => ({ slug: row.slug })) }))
+vi.mock('@/lib/templates/library', () => ({ LIBRARY_COLUMNS: ['id', 'slug', 'status'], toLibraryTemplates: (rows: { slug: string }[]) => rows.map(row => ({ slug: row.slug })) }))
 
-const { createServiceRoleClient } = await import('@/supabase/serviceRole')
 const { getSharedTemplateAction, installTemplateAction } = await import('./template.actions')
 
 const WORKSPACE_ID = 7
 const SPACE_ID = '11111111-1111-4111-8111-111111111111'
-const AUTHOR = 'user-author'
 const STRANGER = 'user-stranger'
 const ACTOR = { kind: 'user', userId: STRANGER, workspaceId: WORKSPACE_ID, role: 'member', boxScope: 'all' }
 
-type Template = { id: string; slug: string; status: string; creator_id: string; pricing_model: string }
+type Template = { id: string; slug: string; status: string }
 
 function template(overrides: Partial<Template> = {}): Template {
-    return { id: 'template-1', slug: 'crm', status: 'published', creator_id: AUTHOR, pricing_model: 'free', ...overrides }
+    return { id: 'template-1', slug: 'crm', status: 'published', ...overrides }
 }
 
 function database(row: Template | null, subscriptionStatus: string | null = 'active'): FakeSupabase {
@@ -46,7 +42,7 @@ function database(row: Template | null, subscriptionStatus: string | null = 'act
         if (table === 'workspaces') return { data: { subscription_status: subscriptionStatus } }
         return undefined
     })
-    vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+    withServiceRole(db)
     return db
 }
 
@@ -58,31 +54,21 @@ beforeEach(() => {
     vi.clearAllMocks()
     mocks.getAdminEmail.mockResolvedValue(null)
     mocks.assertSpaceAccess.mockResolvedValue({ actor: ACTOR, access: 'manage' })
-    mocks.hasTemplateEntitlement.mockResolvedValue(true)
-    mocks.templateAccessByWorkspace.mockResolvedValue(new Map())
     mocks.installTemplate.mockResolvedValue({ imported: 1, inactive: 0, agentIds: ['agent-1'], failed: [], warnings: [] })
     signedInAs(STRANGER)
 })
 
 describe('installTemplateAction', () => {
-    it('refuses a draft to a member who is neither its author nor an admin', async () => {
+    it('refuses a draft to a member who is not an admin', async () => {
         database(template({ status: 'draft' }))
 
         await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toEqual({ ok: false, error: 'Unauthorized' })
         expect(mocks.installTemplate).not.toHaveBeenCalled()
     })
 
-    it('lets the author install their own draft', async () => {
-        signedInAs(AUTHOR)
-        database(template({ status: 'draft' }), null)
-
-        await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toMatchObject({ ok: true, imported: 1 })
-        expect(mocks.installTemplate).toHaveBeenCalledWith(expect.anything(), 'crm', { workspaceId: WORKSPACE_ID, spaceId: SPACE_ID, actor: ACTOR, positions: undefined })
-    })
-
-    it('lets an admin install a template still in review', async () => {
+    it('lets an admin install a draft', async () => {
         mocks.getAdminEmail.mockResolvedValue('admin@rerun.build')
-        database(template({ status: 'in_review' }))
+        database(template({ status: 'draft' }))
 
         await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toMatchObject({ ok: true })
     })
@@ -100,13 +86,12 @@ describe('installTemplateAction', () => {
         await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toMatchObject({ ok: true })
     })
 
-    it('refuses a paid template the workspace has not bought', async () => {
-        database(template({ pricing_model: 'one_time' }))
-        mocks.hasTemplateEntitlement.mockResolvedValue(false)
+    it('answers no tile for a template the workspace already has, wherever its coworkers sit', async () => {
+        const db = database(template())
+        mocks.installTemplate.mockResolvedValue({ imported: 0, inactive: 0, agentIds: ['agent-in-a-restricted-box'], failed: [], warnings: [], alreadyInstalled: true })
 
-        await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toEqual({ ok: false, error: 'This template requires a purchase.', code: 'templateNeedsPurchase' })
-        expect(mocks.hasTemplateEntitlement).toHaveBeenCalledWith(expect.anything(), WORKSPACE_ID, expect.objectContaining({ id: 'template-1', pricing_model: 'one_time' }), STRANGER)
-        expect(mocks.installTemplate).not.toHaveBeenCalled()
+        await expect(installTemplateAction({ slug: 'crm', spaceId: SPACE_ID })).resolves.toMatchObject({ ok: true, alreadyInstalled: true, agents: [] })
+        expect(db.chainsOn('agents')).toHaveLength(0)
     })
 
     it('refuses a Box of another workspace before reading the template', async () => {
@@ -141,12 +126,6 @@ describe('getSharedTemplateAction', () => {
         await expect(getSharedTemplateAction('crm')).resolves.toBeNull()
     })
 
-    it('answers null to a stranger for a template in review', async () => {
-        database(template({ status: 'in_review' }))
-
-        await expect(getSharedTemplateAction('crm')).resolves.toBeNull()
-    })
-
     it('answers null to an anonymous visitor for a draft slug', async () => {
         signedInAs(null)
         database(template({ status: 'draft' }))
@@ -156,13 +135,6 @@ describe('getSharedTemplateAction', () => {
 
     it('opens an unlisted template to anyone holding its link', async () => {
         database(template({ status: 'unlisted' }))
-
-        await expect(getSharedTemplateAction('crm')).resolves.toEqual({ slug: 'crm' })
-    })
-
-    it('lets the author preview their own draft', async () => {
-        signedInAs(AUTHOR)
-        database(template({ status: 'draft' }))
 
         await expect(getSharedTemplateAction('crm')).resolves.toEqual({ slug: 'crm' })
     })

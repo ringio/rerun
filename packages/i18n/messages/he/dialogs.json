@@ -173,10 +173,6 @@
             }
         }
     },
-    "phoneVerification": {
-        "title": "עוד שלב אחד",
-        "subtitle": "להוסיף את מספר הטלפון שלך."
-    },
     "boxAccess": {
         "title": "גישה אל {box}",
         "description": "הגישה חלה על כל העמיתים ב-Box הזה",
@@ -289,12 +285,24 @@
         "nameTooLong": "עד {max} תווים"
     },
     "newAgent": {
-        "title": "עמית חדש",
-        "description": "לתאר את התפקיד, או להתחיל מהצעה או מתבנית.",
         "headingNamed": "מה {name} צריך לעשות?",
         "heading": "מה העמית החדש שלך צריך לעשות?",
         "suggestionsForBox": "או להתחיל מאחד שנבחר עבור {boxName}",
         "model": "מודל: {model}"
+    },
+    "newCoworker": {
+        "title": "עמית חדש",
+        "description": "אפשר לתת לו שם, מראה ו-Box. אחר כך הוא ישאל על העבודה בצ'אט שלו.",
+        "nameLabel": "שם",
+        "namePlaceholder": "Ada",
+        "next": "הבא",
+        "back": "חזרה",
+        "create": "צ'אט עם {name}",
+        "stage": {
+            "name": "איך קוראים לי?",
+            "look": "איך אני נראה?",
+            "box": "איפה אני עובד?"
+        }
     },
     "renameAgent": {
         "title": "לשנות את שם העמית",
@@ -309,17 +317,6 @@
         "description": "פעולה זו תמחק לצמיתות את העמית ואת הנתונים שלו במנוע. אי אפשר לבטל את הפעולה.",
         "typeToConfirm": "יש להקליד <b>{name}</b> לאישור.",
         "confirm": "למחוק"
-    },
-    "importAgent": {
-        "title": "לייבא עמית",
-        "description": "הסוכן שלך עובר לכאן בעצמו, עם המיומנויות, המשימות והזיכרון שלו.",
-        "connectorUrl": "כתובת המחבר",
-        "copyConnectorUrl": "להעתיק את כתובת המחבר",
-        "pasteIn": "להדביק ב-{source}",
-        "expires": "תוקף של 24 שעות.",
-        "copyPrompt": "להעתיק את הפרומפט",
-        "otherSource": "אחר",
-        "grokConnectorStep": "להוסיף את הכתובת ב-grok.com/connectors כמחבר מותאם אישית, ואז להדביק את הפרומפט."
     },
     "agentShare": {
         "unavailable": "קישור השיתוף הזה כבר לא זמין",
@@ -336,7 +333,6 @@
         "description": "לבדוק מה התבנית הזו מתקינה, ואז למקם את העמיתים שלה על הלוח שלך."
     },
     "createTemplate": {
-        "defaultDescription": "ליצור טיוטת תבנית מה-Sandbox שלך. צוות Rerun בודק אותה לפני שהיא עולה לאוויר.",
         "title": "תבנית חדשה",
         "doneLabel": "לפתוח את התבנית",
         "titleField": "כותרת",
@@ -346,15 +342,8 @@
         "titleRequired": "חובה להזין כותרת",
         "continue": "להמשיך"
     },
-    "expertProfile": {
-        "title": "הפרופיל הציבורי שלך",
-        "submit": "לשמור ולפרסם",
-        "submitting": "שומר…",
-        "saved": "הפרופיל הציבורי שלך עודכן."
-    },
     "apiKeys": {
         "title": "מפתחות API",
-        "description": "לחבר את Claude Code או כל לקוח MCP לסביבת העבודה הזו.",
         "connectSection": "לחבר לקוח",
         "keysSection": "מפתחות",
         "docsLink": "מפתחות API",
@@ -418,7 +407,6 @@
     },
     "webhooks": {
         "title": "וובהוקים",
-        "description": "לשלוח אירועי הרצה ואישור לכלים שלך.",
         "adminOnly": "רק מנהל יכול לנהל וובהוקים",
         "endpointsSection": "נקודות קצה",
         "emptyTitle": "עדיין אין וובהוק",
@@ -617,17 +605,6 @@
         "confirm": "לרוקן"
     },
     "notifications": {
-        "title": "התראות",
-        "tabs": {
-            "coworkers": "עמיתים",
-            "alerts": "התרעות",
-            "account": "חשבון"
-        },
-        "descriptions": {
-            "coworkers": "על מה שווה להפריע לך. נשמר תוך כדי.",
-            "alerts": "לדעת מתי הרצות נכשלות או אישורים מצטברים.",
-            "account": "לבחור אילו אימיילים של החשבון לקבל."
-        },
         "pickCoworker": "לבחור עמית"
     },
     "notificationPermission": {
@@ -656,12 +633,14 @@
         "actions": {
             "controlCenter": "לפתוח את מרכז הבקרה",
             "askRerun": "{named, select, yes {לשאול את {name}, מחוץ לצ׳אט} other {לשאול את ה-Chief of Staff שלך, מחוץ לצ׳אט}}",
+            "askRerunAnywhere": "{named, select, yes {לשאול את {name}, מכל מקום} other {לשאול את ה-Chief of Staff שלך, מכל מקום}}",
             "holdToTalk": "{named, select, yes {ללחוץ ממושכות כדי לדבר עם {name}} other {ללחוץ ממושכות כדי לדבר עם ה-Chief of Staff שלך}}",
             "searchInPage": "לחפש בדף",
             "newConversation": "שיחה חדשה",
             "closeTab": "לסגור את הלשונית הפעילה",
             "sendMessage": "לשלוח הודעה",
             "newLine": "שורה חדשה",
+            "sendNow": "שליחה עכשיו, עוצרת את ההרצה הנוכחית",
             "selectMessage": "לבחור הודעה",
             "editMessage": "לערוך את ההודעה שנבחרה",
             "regenerateReply": "ליצור מחדש את התשובה שנבחרה",
@@ -736,33 +715,6 @@
         "signedInAs": "מחובר בתור <b>{email}</b>",
         "signOut": "להתנתק"
     },
-    "sandboxReactivation": {
-        "title": "לבקש הפעלה מחדש",
-        "description": "ה-Sandbox שלך יחזור ברגע שנאשר את הבקשה.",
-        "asideTitle": "למה ה-Sandbox שלי הועבר לארכיון?",
-        "points": {
-            "archived": {
-                "label": "הועבר לארכיון אחרי 30 ימים ללא שימוש",
-                "description": "Sandbox מחזיק מכונה פועלת, ולכן Sandbox שאף אחד לא פותח מחזיר אותה."
-            },
-            "kept": {
-                "label": "שום דבר לא נזרק",
-                "description": "העמיתים שלך, הזיכרון שלהם והקבצים שלהם נשמרים עם הארכיון."
-            },
-            "reviewed": {
-                "label": "אנחנו בודקים כל בקשה",
-                "description": "ספר לנו מה אתה בונה ונחזיר את ה-Sandbox שלך."
-            },
-            "restored": {
-                "label": "חוזר בדיוק כפי שהשארת אותו",
-                "description": "אחרי האישור, השחזור לוקח כמה דקות."
-            }
-        },
-        "noteLabel": "מה אתה מתכנן לבנות?",
-        "noteHint": "משפט או שניים מספיקים.",
-        "submit": "לשלוח בקשה",
-        "failed": "לא ניתן לשלוח את הבקשה שלך. כדאי לנסות שוב."
-    },
     "paidApp": {
         "slotAdded": "המקום נוסף למינוי שלך.",
         "slotAddedTrial": "המקום נוסף, {price} במהלך תקופת הניסיון.",
@@ -813,30 +765,50 @@
             "unlistedTitle": "מספר שלא מופיע ברשימה למעלה",
             "unlistedHint": "לקוחות, ספקים, כל מי שחדש",
             "everyone": "כל העמיתים במספר הזה",
-            "nobody": "אף אחד, להתעלם"
+            "nobody": "אף אחד, להתעלם",
+            "coworkers": "עמיתים",
+            "reach": "רואה {seen} מתוך {total} שיחות",
+            "readOnly": "קריאה בלבד",
+            "coworkersHint": "מה כל אחד קורא, והאם הוא עונה",
+            "sendersHint": "ההודעות שלהם מעירות את העמית שנבחר",
+            "anyoneElseHint": "כל מספר אחר שכותב"
+        },
+        "access": {
+            "seesOf": "רואה {count} מתוך {total} שיחות",
+            "hideAll": "הסתר הכול",
+            "showAll": "הצג הכול",
+            "hide": "להסתיר את {name}",
+            "show": "להציג את {name}",
+            "keyword": "מילת מפתח",
+            "removeKeyword": "להסיר את {word}",
+            "anyWord": "כל מילה",
+            "anyType": "כל סוג",
+            "type": {
+                "text": "טקסט",
+                "voice": "קול",
+                "document": "מסמך",
+                "image": "תמונה"
+            },
+            "canReply": "יכול לענות",
+            "wakesOn": "מה מעיר אותו",
+            "wakesOnHint": "רק ההודעות שתואמות",
+            "chats": "שיחות שהוא קורא",
+            "chatsHint": "שיחה מוסתרת נשארת פרטית",
+            "replies": "עונה",
+            "repliesHint": "כשכבוי, הוא רק קורא",
+            "group": "קבוצה",
+            "noChats": "אין עדיין שיחות"
         }
     },
     "subscriptionOffer": {
-        "title": "להריץ את העמיתים שלך על מינוי Claude או ChatGPT",
-        "titleWithoutClaude": "להריץ את העמיתים שלך על מינוי ChatGPT או מפתח API",
-        "back": "חזרה",
         "connect": "לחבר",
         "or": "או",
         "useApiKey": "להשתמש במפתח API",
         "plans": {
             "claude": "Claude Pro או Max",
             "codex": "ChatGPT Plus או Pro",
-            "grok": "SuperGrok"
-        },
-        "decline": {
-            "cloud": "אני מעדיף להישאר עם הקרדיטים של {brand}",
-            "selfHosted": "אני מעדיף להישאר עם OpenRouter"
-        },
-        "offer": {
-            "title": "{brand} עובדת טוב יותר עם מינוי Claude או ChatGPT שלך",
-            "description": "מחברים אותו, והעמיתים שלך פועלים על המינוי שאתה כבר משלם עליו.",
-            "titleWithoutClaude": "העמיתים שלך פועלים על ה-AI שלך",
-            "descriptionWithoutClaude": "מחברים את מינוי ה-ChatGPT שלך או מפתח API, והעמיתים שלך פועלים עליו."
+            "grok": "SuperGrok",
+            "antigravity": "Google AI"
         },
         "arguments": {
             "ownPlan": {
@@ -862,29 +834,10 @@
                 "accounting": "הנהלת חשבונות"
             }
         },
-        "plan": {
-            "title": "לחבר את מינוי ה-{name} שלך",
-            "linked": "העמיתים שלך פועלים על {name}",
-            "switching": "העמיתים שלך עוברים ל-{name}"
-        },
-        "key": {
-            "title": "להשתמש במפתח API",
-            "detail": "העמיתים שלך פועלים על המפתח שלך, בחיוב לפי טוקן אצל הספק שלו.",
-            "opencodeTitle": "לחבר את OpenCode",
-            "opencodeDetail": "להדביק את מפתח ה-OpenCode שלך: מודלי Go פועלים על המינוי שלך, ומודלי Console על הקרדיטים שלך.",
-            "field": "מפתח API",
-            "placeholder": "להדביק את המפתח שלך",
-            "add": "להוסיף מפתח",
-            "connecting": "מתחבר…",
-            "failed": "הוספת המפתח נכשלה",
-            "somethingWentWrong": "משהו השתבש. כדאי לנסות שוב."
-        },
-        "connected": {
-            "title": "{name} מחובר",
-            "planDetail": "העמיתים שלך פועלים עכשיו על מינוי ה-{name} שלך.",
-            "opencodeDetail": "העמיתים שלך פועלים עכשיו על מינוי ה-OpenCode Go שלך.",
-            "keyDetail": "העמיתים שלך פועלים עכשיו על המפתח הזה.",
-            "done": "סיום"
+        "nudge": {
+            "title": "תנו לעמיתים שלכם את ה-AI שלכם",
+            "description": "מחברים את תוכנית ה-AI שאתם כבר משלמים עליה: העמיתים שלכם עובדים עם מודלים חזקים יותר ומפסיקים לצרוך את הקרדיטים של {brand}.",
+            "later": "אחר כך"
         }
     },
     "boxPicker": {
@@ -1043,5 +996,11 @@
             "vaultAccessChanged": "שינה מי יכול להשתמש ב-{target}",
             "soulChanged": "ערך את הנשמה של {target}"
         }
+    },
+    "phonePrompt": {
+        "title": "קבל עזרה ב-WhatsApp במהלך הניסיון",
+        "description": "אנחנו שולחים לך כמה טיפים ב-WhatsApp כדי להפיק את המרב מהניסיון, ואת הקישור לאפליקציית המובייל.",
+        "later": "אחר כך",
+        "descriptionUnblock": "העמית שלך שולח לך הודעה ב-WhatsApp כשחסר לו משהו כדי להתחיל, כמו ה-AI שלך או כלי לחבר."
     }
 }

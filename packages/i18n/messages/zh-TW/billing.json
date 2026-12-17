@@ -25,8 +25,6 @@
             "creditsLeft": "剩餘 {credits}"
         },
         "referrals": {
-            "title": "推薦朋友",
-            "pitch": "朋友透過您的連結訂閱時，你們雙方都能免費獲得一個月。",
             "linkLabel": "您的推薦連結",
             "copy": "複製",
             "copied": "已複製",
@@ -34,11 +32,9 @@
             "freeMonths": "免費月數",
             "monthsOf": "{earned} / {cap}",
             "progressLabel": "已獲得 {earned} / {cap} 個免費月",
-            "firstPayment": "於您首次付款時折抵",
             "friends": "朋友",
             "empty": "透過您的連結註冊的朋友會顯示在這裡。",
             "more": "還有 {count} 位",
-            "loadFailed": "無法載入您的推薦紀錄。",
             "status": {
                 "subscribed": "+1 個月",
                 "trial": "試用中",
@@ -87,15 +83,6 @@
             "addedTitle": "已新增點數",
             "addedBody": "{count, plural, other {# 點數}}已加入您的工作區。點數永不過期，您的同事會從中斷處繼續工作。",
             "title": "購買 {brand} 點數",
-            "eachPack": "每個點數包以 {price} 一次付清，可新增 {count, plural, other {# 點數}}，永不過期。",
-            "packs": "{count, plural, other {# 個點數包}}",
-            "packCredits": "{count, plural, other {# 點數}}，永不過期",
-            "lessAria": "減少一個點數包",
-            "moreAria": "增加一個點數包",
-            "dueBeforeTax": "今日應付，未稅",
-            "buy": "購買點數",
-            "payOnStripe": "在 Stripe 付款",
-            "chargedOnce": "從這張信用卡扣款一次。",
             "checkoutFootnote": "您會在安全的 Stripe 頁面付款，然後回到這裡。"
         }
     },
@@ -217,20 +204,6 @@
             "finalizing": "正在完成訂閱"
         }
     },
-    "templatePurchase": {
-        "title": "感謝您的購買",
-        "waiting": "正在完成您的購買，只需片刻。",
-        "timeout": "您的付款已完成，但顯示時間比平常久，請稍後重新整理。",
-        "fallbackTitle": "您的範本",
-        "readyOne": "您已擁有「{title}」。準備好放置它的同事了嗎？",
-        "readyMany": "您已擁有「{title}」。準備好放置它的 {count} 位同事了嗎？",
-        "needsPlan": "您已擁有「{title}」。需要有效的 {brand} 方案才能安裝。",
-        "finalizing": "正在完成購買",
-        "close": "關閉",
-        "placeOne": "放置它的同事",
-        "placeMany": "放置 {count} 位同事",
-        "subscribe": "訂閱"
-    },
     "checkout": {
         "trialEndFallback": "您的試用結束時",
         "badge": {
@@ -277,7 +250,7 @@
                 "title": "開始您的免費試用",
                 "subtitle": "需要信用卡，今天 $0。除非您事先取消，否則將於 {date} 收取 {price}。",
                 "cta": "開始免費試用",
-                "footnote": "今天 $0。在 {date} 前取消即不會收費。"
+                "footnote": "今天 0 美元。首次扣款日 {date} 的前一天我們會寄信給您，您可一鍵取消。"
             },
             "trialCardless": {
                 "title": "升級至 Pro",
@@ -544,7 +517,7 @@
             "sunkPaidDescription": "無論如何，在 {date} 前都屬於您。未使用的點數也會隨之失效。",
             "reasonTitle": "您為什麼要離開？",
             "reasonDescription": "請用您自己的話說明，這能告訴我們該優先改善什麼。",
-            "offerDescription": "您的方案和同事都會完全維持原樣。",
+            "offerDescription": "休眠期間不會扣款，也不會遺失任何內容。",
             "farewellTitle": "您的同事將於 {date} 停止工作",
             "farewellDescription": "排程將停止觸發，您的工作區也會暫停。",
             "claimedTitle": "感謝您留下來",
@@ -552,12 +525,15 @@
             "remindedTitle": "我們會在 {date} 提醒您",
             "remindedDescription": "在此之前一切不變，您的同事會繼續工作。",
             "cancelledTitle": "已確認取消",
-            "cancelledDescription": "您將不會再被收費。您的同事會工作到 {date}。"
+            "cancelledDescription": "您將不會再被收費。您的同事會工作到 {date}。",
+            "offerTrialDescription": "您的試用和同事都保持原樣。",
+            "pausedTitle": "您的工作區將休息一下",
+            "pausedDescription": "暫停期間不會扣款。"
         },
         "offerTitle": {
-            "too_expensive": "與其失去您，我們寧願降價",
-            "unused": "再給它一個月",
-            "too_complex": "再花一個月完成設定",
+            "too_expensive": "休息一下，而不是付費",
+            "unused": "暫停到您需要時再用",
+            "too_complex": "先暫停，之後再回來",
             "low_quality": "很抱歉讓您失望了",
             "missing_features": "我們每週都會推出新功能",
             "switched_service": "在您改用其他服務之前",
@@ -591,22 +567,20 @@
             "runsSoFar": "{count, plural, other {目前已執行 <figure>#</figure> 次}}",
             "runsThisWeek": "{count, plural, other {本週執行 <figure>#</figure> 次}}"
         },
-        "offerCard": {
-            "billedOn": "於 {date}"
-        },
         "offer": {
-            "trialHalf": {
-                "headline": "首月 5 折",
-                "terms": "之後自 {fullFrom} 起每月 {full}。我們會在 {endsOn} 前寄電子郵件給您，在此之前您仍可免費取消。",
-                "claim": "領取 5 折優惠",
-                "claimed": "您的第一張帳單為 {price}，於 {endsOn} 收取，之後每月 {full}。"
+            "trialDays": {
+                "headline": "{count, plural, other {多 # 天試用}}",
+                "terms": "您的試用現在於 {date} 結束，而不是 {endsOn}。在此之前不會扣款，您仍可一鍵取消。",
+                "claim": "{count, plural, other {再領取 # 天}}",
+                "claimedTitle": "{count, plural, other {已增加 # 天}}",
+                "claimed": "您的試用現在於 {date} 結束。我們會提前一天寄信給您。"
             },
-            "nextMonth": {
-                "headline": "下個月只要 $1",
-                "terms": "之後自 {fullFrom} 起每月 {full}。",
-                "termsWithAddons": "您的加購項目維持每月 {addons}。之後自 {fullFrom} 起每月 {full}。",
-                "claim": "下個月只要 $1",
-                "claimed": "您的下一張帳單為 {price}。自 {fullFrom} 起恢復為每月 {full}。"
+            "pause": {
+                "headline": "暫停，而不是離開",
+                "terms": "暫停期間不會扣款。您的工作區運行到 {startsOn}，然後進入休眠，同事和他們的檔案都會保留，暫停結束後自動恢復。",
+                "claim": "{count, plural, other {暫停 # 個月，{date} 恢復}}",
+                "claimedTitle": "已暫停至 {date}",
+                "claimed": "您的工作區運行到 {startsOn}，然後休眠到 {date}，屆時恢復計費。在此之前不會扣款，您也可以在看板上提前恢復。"
             }
         },
         "sunk": {
@@ -646,6 +620,20 @@
             "noThanks": "不用了，謝謝",
             "cancelTrial": "取消試用",
             "cancelSubscription": "取消訂閱"
+        },
+        "trialOfferTitle": {
+            "too_expensive": "AI 可以用您自己的",
+            "unused": "再多幾天，好好試試",
+            "too_complex": "再多幾天，把它設定好",
+            "low_quality": "很抱歉讓您失望了",
+            "missing_features": "我們每週都會推出新功能",
+            "switched_service": "在您改用其他服務之前",
+            "other": "在您離開之前"
+        },
+        "ownAi": {
+            "title": "方案之外，沒有 AI 帳單",
+            "description": "接入您的 Claude 或 ChatGPT 訂閱，或一組 API 金鑰：您的同事用它運作，所以除了方案費用，AI 不會再讓您多花一分錢。",
+            "button": "接入我的 AI"
         }
     },
     "usage": {
@@ -985,6 +973,7 @@
                 "endsTitle": "您的方案將於 {date} 結束。",
                 "trialEndsTitle": "您的試用將於 {date} 結束。",
                 "endsBody": "之後工作區會暫停，並保留 {days} 天。",
+                "pauseTitle": "{start} 至 {end} 暫停",
                 "resumePro": "恢復 Pro",
                 "resumeTrial": "恢復試用",
                 "trialResumedTitle": "試用已恢復",
@@ -1027,11 +1016,10 @@
             "machine": {
                 "title": "機器",
                 "change": "變更規格",
-                "startPro": "立即開始 Pro",
-                "trialReason": "機器規格隨 Pro 提供。立即開始 Pro 即可選擇。",
                 "locked": {
                     "pastDue": "請先支付遭拒的款項。",
-                    "canceling": "恢復 Pro 後即可變更機器。"
+                    "canceling": "恢復 Pro 後即可變更機器。",
+                    "paused": "恢復 Pro 後即可變更機器。"
                 },
                 "from": "{date} 起改為{size}",
                 "usage": {
@@ -1098,7 +1086,8 @@
             "yourRenewal": "您的續訂日",
             "locked": {
                 "pastDue": "請先支付遭拒的款項，再變更計費方式。",
-                "canceling": "請先恢復 Pro，再變更計費方式。"
+                "canceling": "請先恢復 Pro，再變更計費方式。",
+                "paused": "請先恢復 Pro，再變更計費方式。"
             },
             "success": {
                 "proTitle": "歡迎使用 Pro",
@@ -1118,16 +1107,7 @@
             "thisMonthResets": "本月，{date} 重設",
             "monthOf": "{left} / {total}",
             "fromPacks": "來自點數包，永不過期",
-            "packs": "點數包",
-            "packLine": "{count, plural, other {# 點數}}，{price}，一次付清",
-            "lessAria": "減少一個點數包",
-            "moreAria": "增加一個點數包",
-            "addsCredits": "+<n></n> {count, plural, other {點數}}",
             "seeUsage": "查看用量",
-            "pay": "支付 <amount></amount>",
-            "payOnStripe": "在 Stripe 付款",
-            "chargedOnce": "只扣款一次，點數會立即入帳。",
-            "checkoutFootnote": "您會在安全的 Stripe 頁面付款，然後回到這裡。",
             "acceptTerms": "請先接受條款",
             "trialLeft": "剩餘試用點數，共 {trial}。Pro 每月再增加 {monthly}。",
             "packsAfterTrial": "Pro 開始後即可購買點數包。",
@@ -1140,7 +1120,10 @@
                 "title": "{count, plural, other {已新增 # 點數}}",
                 "body": "您現在有 {count, plural, other {# 點數}}。",
                 "chargedTo": "已從 {card} 扣款"
-            }
+            },
+            "popular": "最受歡迎",
+            "creditsWord": "{count, plural, other {點數}}",
+            "payAmount": "支付 {amount}"
         },
         "usage": {
             "lastDays": "{count, plural, other {最近 # 天}} · {credits} 點數",
@@ -1172,7 +1155,8 @@
             "yourRenewal": "您的續訂日",
             "locked": {
                 "pastDue": "請先支付遭拒的款項，再變更名額。",
-                "canceling": "請先恢復 Pro，再變更名額。"
+                "canceling": "請先恢復 Pro，再變更名額。",
+                "paused": "請先恢復 Pro，再變更名額。"
             },
             "success": {
                 "title": "名額已更新",
@@ -1220,10 +1204,6 @@
             "empty": "尚無發票。",
             "emptyTrial": "尚無發票。第一張會在 Pro 開始時開立。"
         },
-        "referral": {
-            "monthsEarned": "已獲得的免費月數",
-            "takenOff": "會從您下一張 Pro 帳單中折抵。"
-        },
         "cancel": {
             "periodEnd": "本期結束時",
             "trial": {
@@ -1269,12 +1249,11 @@
             "more": "增加一個儲存包",
             "max": "最多 {count} 個儲存包。"
         },
-        "trialReason": "機器規格隨 Pro 提供。立即開始 Pro 即可選擇。",
         "lifetimeTrialReason": "您的應用程式試用仍在進行中。結束後再選擇機器規格。",
-        "startPro": "立即開始 Pro",
         "locked": {
             "pastDue": "請先支付遭拒的款項。",
-            "canceling": "恢復 Pro 後即可變更機器。"
+            "canceling": "恢復 Pro 後即可變更機器。",
+            "paused": "恢復 Pro 後即可變更機器。"
         },
         "yourRenewal": "您的續訂日",
         "tooFull": "您的機器已使用 {used} GB，超過 {size} GB。",
@@ -1282,8 +1261,6 @@
         "nothingToday": "今天無須付款。",
         "rows": {
             "storage": "儲存空間",
-            "memory": "記憶體",
-            "processor": "處理器",
             "change": "{from} → {to} {unit}",
             "dueToday": "今日應付",
             "until": "至 {date}",
@@ -1293,7 +1270,6 @@
             "perMonth": "每月 {amount}"
         },
         "notes": {
-            "restart": "沒有同事在執行時，您的機器會重新啟動一次，不到一分鐘。檔案、同事和對話都維持原樣。",
             "diskLive": "磁碟直接擴充，不需重新啟動。",
             "partLater": "您減少的部分會保留到 {date}。",
             "move": "{date} 您的工作區會搬到該規格的新機器：離線幾分鐘，所有內容都會一起搬過去。",
@@ -1301,14 +1277,17 @@
             "resizing": "正在調整您的機器規格，幾分鐘後就會就緒。",
             "diskUsed": "磁碟已使用 {used} / {total} GB。更大的機器能放更多檔案，並同時執行更多同事。",
             "lifetimeCheckout": "從今天起，每月與應用程式名額一起計費。",
-            "lifetimeProrated": "今天按本月剩餘時間計費，之後每月與應用程式名額一起計費。"
+            "lifetimeProrated": "今天按本月剩餘時間計費，之後每月與應用程式名額一起計費。",
+            "restartShort": "您的機器會重新啟動一次，不到一分鐘。檔案、同事和聊天都會保留。"
         },
         "cta": {
             "upgrade": "升級 · 支付 <amount></amount>",
             "upgradePlain": "升級",
             "keep": "維持{size}",
             "switchOn": "{date} 切換",
-            "subscribe": "訂閱 · 每月 {amount}"
+            "subscribe": "訂閱 · 每月 {amount}",
+            "startPro": "啟用 Pro · 支付 <amount></amount>",
+            "startProPlain": "啟用 Pro"
         },
         "success": {
             "upTitle": "{size}機器即將就緒",
@@ -1316,8 +1295,67 @@
             "keptTitle": "已維持{size}機器",
             "keptBody": "您的帳單不會有任何變動。",
             "downTitle": "{date} 起改為{size}機器",
-            "downBody": "在此之前，您仍可使用較大的機器。"
+            "downBody": "在此之前，您仍可使用較大的機器。",
+            "proTitle": "Pro 已啟用，{size}機器即將就緒"
         },
-        "lifetimeTitle": "機器"
+        "lifetimeTitle": "機器",
+        "trial": {
+            "body": "選擇更大的規格即可今天啟用 Pro，費用一併扣款。"
+        },
+        "total": {
+            "then": "之後 <amount></amount>",
+            "startsProBadge": "今天啟用 Pro"
+        },
+        "payment": {
+            "needed": "請先新增付款方式。",
+            "add": "新增付款方式",
+            "change": "更換"
+        }
+    },
+    "actionLink": {
+        "pageTitle": "您的工作區",
+        "yourWorkspace": "您的工作區",
+        "openApp": "開啟 {brand}",
+        "invalid": {
+            "title": "此連結已失效",
+            "subtitle": "連結已過期，或是寄給其他帳號的。請開啟應用程式，從上次中斷的地方繼續。"
+        },
+        "checkout": {
+            "title": "讓您的同事持續運作",
+            "subtitle": "在 Stripe 的安全頁面為 {workspace} 新增信用卡。您的方案會維持原樣繼續運作。",
+            "button": "繼續付款",
+            "doneTitle": "您的方案已啟用",
+            "doneSubtitle": "無需操作：您的同事會持續運作。"
+        },
+        "trial": {
+            "title": "開始您的免費試用",
+            "subtitle": "立即開始 {workspace} 的試用，無需信用卡。",
+            "button": "開始我的免費試用",
+            "doneTitle": "您的試用已開始",
+            "doneSubtitle": "開啟應用程式即可查看您的同事。"
+        },
+        "more_time": {
+            "title": "再領取 3 天試用",
+            "subtitle": "您常常回到 {workspace}：您的試用增加 3 天，免費。試用結束時才會從信用卡扣款。",
+            "button": "為我的試用增加 3 天",
+            "doneTitle": "您的 3 天額外試用已新增",
+            "doneSubtitle": "您的試用延長了 3 天。開啟應用程式，繼續和您的同事一起工作。",
+            "subtitleLight": "您的 {workspace} 試用再增加 3 天，免費。試用結束時才會從信用卡扣款。"
+        }
+    },
+    "moreTime": {
+        "title": "需要更多時間？",
+        "description": "{count, plural, other {您的試用將在不到一天內結束。免費再領取 # 天。}}",
+        "claim": "{count, plural, other {增加 # 天}}",
+        "notNow": "稍後再說",
+        "addedTitle": "{count, plural, other {已增加 # 天}}",
+        "addedDescription": "您的試用現在於 {date} 結束。",
+        "close": "關閉",
+        "failed": "無法新增天數"
+    },
+    "pause": {
+        "resumeNow": "立即恢復",
+        "resumed": "您的工作區正在恢復",
+        "resumeFailed": "無法恢復您的工作區"
     }
 }

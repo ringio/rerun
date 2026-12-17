@@ -3,8 +3,10 @@ import { FOREMAN_AGENT_ID, FOREMAN_HUB_TOKEN_HEADER } from '@rerun/contracts'
 
 import { isAiStatusHubTool, readRerunCredit } from '@/app/api/_services/ai-status-hub.service'
 import { withAuditCall } from '@/app/api/_services/audit.service'
+import { dispatchBoardHubTool, isBoardHubTool } from '@/app/api/_services/board-hub.service'
+import { dispatchCreateAgentHubTool, isCreateAgentHubTool } from '@/app/api/_services/create-agent-hub.service'
 import { dispatchForemanHubTool } from '@/app/api/_services/foreman-hub.service'
-import { dispatchHubTool } from '@/app/api/_services/services.service'
+import { dispatchHubTool } from '@/app/api/_services/hub-dispatch.service'
 import { dispatchTeamHubTool, isTeamHubTool } from '@/app/api/_services/team-hub.service'
 import { dispatchThreadHubTool, isThreadHubTool } from '@/app/api/_services/thread-hub.service'
 import { authenticateEngineToken } from '@/app/api/_services/workspace-engine.service'
@@ -12,6 +14,8 @@ import { brandText } from '@/lib/brand/text'
 import { workspaceBrand } from '@/lib/brand/workspace'
 import { FOREMAN_READ_TOOL_NAMES } from '@/lib/foreman/engine-brief'
 import { foremanHubTokenRequired, verifyForemanHubToken } from '@/lib/foreman/hub-token'
+import { workspaceHasChiefOfStaff } from '@/lib/foreman/availability.server'
+import { minuteWindow, tooManyCalls } from '@/lib/rate-limit/window'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMaybeSingle } from '@/supabase/supabase-helpers'
 
@@ -26,8 +30,15 @@ export const dynamic = 'force-dynamic'
 // itself exactly as a coworker of the box does, so these need no token. That is what lets a routine
 // or a webhook run of the foreman, which carries no brief and so no token, still reach them, as the
 // workspace. A turn whose token names a member still acts with that member's access. Its published
-// files belong to its agent row, as a coworker's to its own.
-const FOREMAN_COWORKER_HUB_TOOLS = new Set(['team_status', 'team_list_schedules', 'team_list_triggers', 'team_list_runs', 'team_get_run', 'rerun_credit', 'service_search', 'service_details', 'service_install', 'service_list_installed', 'service_uninstall', 'trigger_url', 'publish_file', 'unpublish_file', 'list_published'])
+// files belong to its agent row, as a coworker's to its own, and it writes from its own address.
+const FOREMAN_COWORKER_HUB_TOOLS = new Set(['team_status', 'team_list_schedules', 'team_list_triggers', 'team_list_runs', 'team_get_run', 'rerun_credit', 'service_search', 'service_details', 'service_install', 'service_list_installed', 'service_uninstall', 'trigger_url', 'publish_file', 'unpublish_file', 'list_published', 'show_published', 'email_send'])
+
+// A coworker's run calls a tool every few seconds at most: past these, it is a loop, and it is held
+// back before it loads the hub for everyone. Counted per coworker first, so one that loops does not
+// spend the calls of the others, then for the workspace, whose key any coworker could send under
+// another name.
+const coworkerCalls = minuteWindow(600, key => console.warn('[hub] a coworker is over its calls of the minute', { coworker: key }))
+const workspaceCalls = minuteWindow(1200, key => console.warn('[hub] a workspace is over its calls of the minute', { workspaceId: key }))
 
 export async function POST(req: Request): Promise<Response> {
     const header = req.headers.get('authorization') ?? ''
@@ -52,6 +63,10 @@ export async function POST(req: Request): Promise<Response> {
     const args = (body.args ?? {}) as Record<string, unknown>
     if (!tool) return new Response('Missing tool', { status: 400 })
 
+    const retryAfter = coworkerCalls.retryAfterSeconds(`${engine.workspaceId}:${engineAgentId.slice(0, 80)}`) ?? workspaceCalls.retryAfterSeconds(String(engine.workspaceId))
+    // Answered like a tool that failed: the coworker reads why and waits.
+    if (retryAfter !== null) return Response.json({ error: tooManyCalls(retryAfter) })
+
     // The Chief of Staff is known by its fixed id: it speaks for the whole workspace the engine key names.
     const isForeman = engineAgentId === FOREMAN_AGENT_ID
     const asCoworker = isForeman && FOREMAN_COWORKER_HUB_TOOLS.has(tool)
@@ -61,6 +76,7 @@ export async function POST(req: Request): Promise<Response> {
     let actor: Actor = workspaceActor(engine.workspaceId)
     // A check-in's token: only the tools that read pass, whoever it speaks for.
     let readOnly = false
+    if (isForeman && !(await workspaceHasChiefOfStaff(engine.workspaceId))) return new Response('This workspace has no Chief of Staff', { status: 404 })
     if (isForeman) {
         const foremanToken = req.headers.get(FOREMAN_HUB_TOKEN_HEADER)
         if (foremanToken) {
@@ -92,11 +108,15 @@ export async function POST(req: Request): Promise<Response> {
                 ? dispatchForemanHubTool(actor, tool, args)
                 : isTeamHubTool(tool)
                   ? dispatchTeamHubTool(callerAgentId, engine.workspaceId, tool, args, actor)
-                  : isThreadHubTool(tool)
-                    ? dispatchThreadHubTool(callerAgentId, engine.workspaceId, tool, args)
-                    : isAiStatusHubTool(tool)
-                      ? readRerunCredit(engine.workspaceId)
-                      : dispatchHubTool(callerAgentId, tool, args, engine.workspaceId, actor),
+                  : !isForeman && isCreateAgentHubTool(tool)
+                    ? dispatchCreateAgentHubTool(callerAgentId, engine.workspaceId, tool, args)
+                    : !isForeman && isBoardHubTool(tool)
+                      ? dispatchBoardHubTool(callerAgentId, engine.workspaceId, tool, args)
+                      : isThreadHubTool(tool)
+                        ? dispatchThreadHubTool(callerAgentId, engine.workspaceId, tool, args)
+                        : isAiStatusHubTool(tool)
+                          ? readRerunCredit(engine.workspaceId)
+                          : dispatchHubTool(callerAgentId, tool, args, engine.workspaceId, actor),
         )
         return Response.json(out)
     } catch (err) {

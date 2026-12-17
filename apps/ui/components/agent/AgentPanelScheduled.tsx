@@ -1,7 +1,7 @@
 'use client'
 
 import { useErrorText } from '@/hooks/useErrorText'
-import { createScheduleAction, deleteScheduleAction, getScheduleAction, listAgentRoutinesAction, listScheduleRunsAction, listTaskOutcomesAction, parseScheduleAction, supportsScriptRoutinesAction, testScheduleAction, updateScheduleAction, type WorkspaceRoutine } from '@/app/api/_actions/agent.actions'
+import { createScheduleAction, deleteScheduleAction, getScheduleAction, listAgentRoutinesAction, listScheduleRunsAction, listTaskOutcomesAction, parseScheduleAction, supportsScriptRoutinesAction, testScheduleAction, updateScheduleAction, type WorkspaceRoutine } from '@/app/api/_actions/agent-routines.actions'
 import { adoptRunSession, RunHistoryList } from '@/components/agent/AgentRunHistory'
 import { PanelDeleteButton, PanelEditorBody, PanelEditorFooter, PanelEditorHeader, PanelEditorShell } from '@/components/ui/panel-editor'
 import { RunModelField, useRunModel } from '@/components/agent/RunModelField'
@@ -20,6 +20,7 @@ import { TooltipDisabledReason } from '@/components/ui/tooltip'
 import { useCanManageAgent } from '@/hooks/useBoxAccess'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { useBoxManageReason } from '@/hooks/useBoxManageReason'
+import { usePanelFocusRequest } from '@/hooks/usePanelFocusRequest'
 import type { EngineRun, EngineSchedule } from '@/lib/engine/types'
 import { humanCron, routineFrequency } from '@/lib/schedules/cron'
 import { outcomeKey, type TaskOutcome } from '@/lib/schedules/outcomes'
@@ -39,7 +40,7 @@ import { ModeLink, newScriptDraft, ScriptFields, ScriptGlyph, ScriptLastRunCard,
 import { useMentionComputers } from '@/components/computers/useMentionComputers'
 import { formatDate } from '@rerun/i18n/format'
 import { useLocale, useTranslations } from 'next-intl'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 type AgentPanelScheduledProps = {
     agentId: string
@@ -61,23 +62,9 @@ export function AgentPanelScheduled({ agentId, agentName, onOpenSession, focusSl
     const list = useRoutines({ load: loadRoutines, agentId, onRunStarted: (routine, sessionId, runId) => onOpenSession(sessionId, routine.name, runId) })
     const schedulesRefreshKey = useBoardStore(s => s.schedulesRefreshKey)
     const { computers } = useMentionComputers()
-    const tScript = useTranslations('agent.agentPanelScheduled.script')
+    const tPlace = useTranslations('computers.computerSelect')
 
-    // A routine opened from elsewhere lands on its editor, on the render that carries the request.
-    const requestedFocus = focusSlug ?? null
-    const [openedFocus, setOpenedFocus] = useState<string | null>(null)
-    if (requestedFocus !== openedFocus) {
-        setOpenedFocus(requestedFocus)
-        if (requestedFocus) setView({ mode: 'edit', slug: requestedFocus })
-    }
-    // In a ref: the callback may come inline, and in the deps it would clear the request each render.
-    const consumeFocusRef = useRef(onFocusConsumed)
-    useEffect(() => {
-        consumeFocusRef.current = onFocusConsumed
-    })
-    useEffect(() => {
-        if (requestedFocus) consumeFocusRef.current?.()
-    }, [requestedFocus])
+    usePanelFocusRequest(focusSlug, onFocusConsumed, slug => setView({ mode: 'edit', slug }))
 
     useEffect(() => {
         let cancelled = false
@@ -138,10 +125,10 @@ export function AgentPanelScheduled({ agentId, agentName, onOpenSession, focusSl
     const openEditor = (routine: WorkspaceRoutine) => setView({ mode: 'edit', slug: routine.slug })
     const placeOf = (routine: WorkspaceRoutine) => {
         if (routine.kind !== 'script') return undefined
-        if (!routine.runsOn) return tScript('workspaceMachine')
+        if (!routine.runsOn) return tPlace('workspaceMachine')
         // Unread, the list would call every computer unlinked.
         if (!computers) return undefined
-        return computers.find(computer => computer.id === routine.runsOn)?.name ?? tScript('unlinkedComputer')
+        return computers.find(computer => computer.id === routine.runsOn)?.name ?? tPlace('unlinkedComputer')
     }
     const routines = list.routines.map(routine => ({ ...routine, place: placeOf(routine) }))
     const newButton = (
@@ -311,7 +298,7 @@ function ScheduleEditor({ agentId, agentName, slug, onDone, onBack, onShowHistor
     const tErrors = useTranslations('errors')
     const errorText = useErrorText()
     const isEdit = !!slug
-    const { pick, setPick, availableGroups, providerFor, agentModel } = useRunModel(agentId)
+    const { pick, setPick, availableGroups, providerFor, agentModel, smartRoutingAvailable } = useRunModel(agentId)
     const canManage = useCanManageAgent(agentId)
     const manageReason = canManage ? undefined : boxManageReason
     const [loading, setLoading] = useState(isEdit)
@@ -370,7 +357,7 @@ function ScheduleEditor({ agentId, agentName, slug, onDone, onBack, onShowHistor
                     setTimezone(s.timezone ?? '')
                     setEnabled(s.enabled ?? true)
                     setSavedEnabled(s.enabled ?? true)
-                    setPick({ connectionId: s.connectionId ?? null, model: s.model })
+                    setPick({ connectionId: s.connectionId ?? null, model: s.model, smartRoute: s.smartRoute })
                     setKind(s.kind)
                     if (s.kind === 'script') {
                         setCommand(s.body ?? '')
@@ -390,7 +377,7 @@ function ScheduleEditor({ agentId, agentName, slug, onDone, onBack, onShowHistor
                 ? { cron: cron.trim(), runAt: undefined, everyWeeks: weeks.everyWeeks ?? 1, weeksFrom: weeks.weeksFrom }
                 : { runAt: runAtLocal ? localInputToIso(runAtLocal) : '', cron: undefined }
         // A script runs no model: it carries its command and its settings instead.
-        const run = kind === 'script' ? { kind, script, body: command, connectionId: null, provider: null, model: null } : { kind, script: null, body, connectionId: pick.connectionId, provider: providerFor(pick), model: pick.model }
+        const run = kind === 'script' ? { kind, script, body: command, connectionId: null, provider: null, model: null } : { kind, script: null, body, connectionId: pick.connectionId, provider: providerFor(pick), model: pick.model, smartRouting: !!pick.smartRoute }
         const result = isEdit
             ? await updateScheduleAction(agentId, slug!, { name: canRename ? name.trim() : undefined, description, timezone: timezone.trim() || undefined, enabled, ...run, ...scheduling })
             : await createScheduleAction(agentId, { name, description, timezone: timezone.trim() || undefined, ...run, ...scheduling })
@@ -494,7 +481,7 @@ function ScheduleEditor({ agentId, agentName, slug, onDone, onBack, onShowHistor
                     </>
                 ) : (
                     <>
-                        <RunModelField id="schedule-model" value={pick} onChange={setPick} availableGroups={availableGroups} agentModel={agentModel} disabled={!canManage} helperText={t('modelHelper')} />
+                        <RunModelField id="schedule-model" value={pick} onChange={setPick} availableGroups={availableGroups} agentModel={agentModel} disabled={!canManage} helperText={t('modelHelper')} smartRoutingAvailable={smartRoutingAvailable} />
 
                         {isEdit && (
                             <Field orientation="row" label={t('enabled')}>

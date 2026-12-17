@@ -15,6 +15,11 @@
             "anyone": "Her işletme",
             "title": "Ekibiniz buna göre değişir.",
             "line": "Bir ajans müşteri bulan biriyle, bir mağaza satışlarını okuyan biriyle, bir hukuk bürosu sözleşmeleri inceleyen biriyle başlar. Hepsini sonradan değiştirebilirsiniz."
+        },
+        "forClients": {
+            "label": "Bunu müşteriler için mi yapıyorsunuz?",
+            "yes": "Evet",
+            "no": "Hayır"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "Ekibinizi nasıl görmek istersiniz?",
         "description": "Birini seçin, istediğiniz zaman değiştirebilirsiniz.",
+        "popular": "En popüler",
         "options": {
             "simple": {
                 "line": "Coworker'larınız bir listede, sohbet yanında."
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "Yapay zeka planınız",
             "title": "Yapay zeka aboneliğinizi bağlayın.",
-            "line": "Coworker'larınız zaten ödediğiniz Claude, ChatGPT, SuperGrok veya OpenCode planıyla çalışır. Token başına ödemeyi mi tercih edersiniz? Anthropic, OpenAI, Google veya OpenRouter anahtarınızı ya da kendi barındırdığınız bir modeli kullanın."
+            "line": "Coworker'larınız zaten ödediğiniz Claude, ChatGPT, SuperGrok, Google AI veya OpenCode planıyla çalışır. Token başına ödemeyi mi tercih edersiniz? Anthropic, OpenAI, Google veya OpenRouter anahtarınızı ya da kendi barındırdığınız bir modeli kullanın."
         },
         "create": {
             "tab": "Coworker'lar",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>{count}+ kullanıcı</b> işi için {brand}'a güveniyor"
+    },
+    "tools": {
+        "title": "Hangi araçları kullanıyorsunuz?",
+        "optional": "İsteğe bağlı, kullanmadıklarınızın işaretini kaldırın"
     }
 }

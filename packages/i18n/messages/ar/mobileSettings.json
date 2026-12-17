@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "التفضيلات",
-        "close": "إغلاق",
         "yourAccount": "حسابك",
         "workspace": "مساحة العمل",
         "aiProviders": "مزودو الذكاء الاصطناعي",
@@ -9,15 +8,18 @@
         "appearanceSystem": "النظام",
         "appearanceLight": "فاتح",
         "appearanceDark": "داكن",
+        "holidayTheme": "سمة الأعياد",
         "coworkers": "الزملاء",
         "groupRecent": "الأحدث",
         "groupByBox": "حسب Box",
         "openLinksIn": "فتح الروابط في",
         "linksBrowser": "المتصفح",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "اللغة",
         "notifications": "الإشعارات",
         "pushOff": "الإشعارات متوقفة",
+        "storage": "التخزين",
+        "computers": "الأجهزة",
         "support": "الدعم",
         "contactSupport": "التواصل مع الدعم",
         "privacy": "سياسة الخصوصية",
@@ -27,7 +29,8 @@
         "environment": "البيئة",
         "signOut": "تسجيل الخروج",
         "deleteAccount": "حذف الحساب",
-        "server": "الخادم"
+        "server": "الخادم",
+        "voice": "صوت المكالمة"
     },
     "notifications": {
         "title": "الإشعارات",
@@ -39,7 +42,9 @@
             "off": "متوقفة",
             "turnOn": "تفعيل",
             "openSettings": "{platform, select, android {فتح إعدادات Android} other {فتح إعدادات iOS}}",
-            "footnote": "{platform, select, android {لن يصل أي مما يلي إلى هذا الهاتف حتى تفعّل الإشعارات الفورية.} other {لن يصل أي مما يلي إلى هذا الـ iPhone حتى تفعّل الإشعارات الفورية.}}"
+            "footnote": "{platform, select, android {لن يصل أي مما يلي إلى هذا الهاتف حتى تفعّل الإشعارات الفورية.} other {لن يصل أي مما يلي إلى هذا الـ iPhone حتى تفعّل الإشعارات الفورية.}}",
+            "workspaceOn": "{platform, select, android {يتلقى هذا الهاتف إشعارات {workspace}. لكل مساحة عمل لديك مفتاحها الخاص.} other {يتلقى هذا الـ iPhone إشعارات {workspace}. لكل مساحة عمل لديك مفتاحها الخاص.}}",
+            "workspaceOff": "{platform, select, android {لن يصل أي شيء من {workspace} إلى هذا الهاتف حتى تفعّل الإشعارات الفورية هنا.} other {لن يصل أي شيء من {workspace} إلى هذا الـ iPhone حتى تفعّل الإشعارات الفورية هنا.}}"
         },
         "channels": {
             "messages": {
@@ -136,8 +141,121 @@
             "deny": "تم الرفض. لن يقوم {agent} بذلك.",
             "reply": "تم الإرسال. {agent} يعمل على ذلك.",
             "failed": "لم يُرسل: {reason}",
-            "signedOut": "افتح Rerun لتسجيل الدخول مجددًا.",
+            "signedOut": "افتح {brand} لتسجيل الدخول مجددًا.",
             "fallbackAgent": "زميلك"
         }
+    },
+    "storage": {
+        "title": "التخزين",
+        "of": "من {total}",
+        "free": "{percent} · {free} متاحة",
+        "measured": "تم القياس {ago}",
+        "measuring": "جارٍ قياس القرص…",
+        "tabs": {
+            "overview": "نظرة عامة",
+            "files": "أكبر الملفات"
+        },
+        "freeNow": "تحرير {size} الآن",
+        "overview": "ما يملأ القرص",
+        "kinds": {
+            "coworker": "الزملاء",
+            "shared": "الملفات المشتركة",
+            "brain": "Brain",
+            "uploads": "مرفقات المحادثات",
+            "caches": "الذاكرة المؤقتة",
+            "logs": "السجلات",
+            "system": "النظام"
+        },
+        "hints": {
+            "coworker": "ملفاتهم وقواعد بياناتهم وذاكرتهم ومهاراتهم",
+            "shared": "المجلد وقاعدة البيانات المشتركان",
+            "brain": "صفحات الشركة والمهارات المشتركة",
+            "uploads": "الملفات المرسلة في المحادثات",
+            "caches": "تنزيلات التثبيت، يُعاد جلبها عند الحاجة",
+            "logs": "ما كتبه المحرك والأوامر",
+            "system": "ضروري لتشغيل الجهاز"
+        },
+        "parts": {
+            "files": "الملفات",
+            "database": "قاعدة البيانات",
+            "memory": "الذاكرة",
+            "skills": "المهارات",
+            "browser": "المتصفح"
+        },
+        "otherCoworkers": "زملاء آخرون",
+        "grew": "+{size} هذا الأسبوع",
+        "empty": "لا شيء كبير هنا",
+        "clear": "مسح",
+        "delete": "حذف",
+        "cancel": "إلغاء",
+        "confirm": {
+            "deleteTitle": "حذف {name}؟",
+            "deleteBody": "يحرر هذا {size}. لا يمكن التراجع عنه.",
+            "deleteFolderBody": "سيُحذف المجلد وكل ما فيه، ما يحرر {size}. لا يمكن التراجع عن ذلك.",
+            "clearTitle": "مسح {name}؟",
+            "clearBody": "يحرر هذا {size}. يعيد الزملاء تنزيل ما يحتاجون إليه عند التثبيت التالي.",
+            "clearLogsBody": "يحرر هذا {size}. تبقى سجلات الساعات الأخيرة."
+        },
+        "freeAdminOnly": "لا يمكن إلا لمسؤول مساحة العمل تحرير المساحة.",
+        "freeFailed": "تعذّر تحرير هذه المساحة. أعد المحاولة بعد قليل.",
+        "error": {
+            "noEngine": {
+                "title": "لا يوجد جهاز بعد",
+                "description": "يظهر التخزين بعد أن يشغّل جهاز مساحة العمل أول زميل له."
+            },
+            "unreachable": {
+                "title": "التخزين غير متاح الآن",
+                "description": "لم يستجب جهاز مساحة العمل. أعد المحاولة بعد قليل."
+            },
+            "outdated": {
+                "title": "يتطلب التخزين جهازًا أحدث",
+                "description": "يعمل جهاز مساحة العمل بإصدار أقدم. يظهر التخزين بعد تحديثه."
+            }
+        }
+    },
+    "computers": {
+        "title": "الأجهزة",
+        "loadFailed": "تعذّر تحميل الأجهزة",
+        "empty": "لا يوجد جهاز مرتبط",
+        "perCoworker": "لكل زميل",
+        "everyoneElse": "كل زميل آخر يتبع {mode}",
+        "add": "إضافة زميل",
+        "modeOf": "وضع الموافقة لـ {name}",
+        "durationOf": "مدة احتفاظ {name} بوضعه",
+        "remove": "العودة إلى وضع الجهاز",
+        "modes": {
+            "ask": {
+                "label": "السؤال في كل مرة",
+                "description": "ينتظر كل أمر موافقتك"
+            },
+            "remember": {
+                "label": "السؤال ثم التذكّر",
+                "description": "السماح دائمًا لبرنامج بعد أن تثق به"
+            },
+            "full": {
+                "label": "وصول كامل",
+                "description": "يعمل دون سؤال، باستثناء المجلدات الحساسة"
+            }
+        },
+        "durations": {
+            "none": "بلا تاريخ انتهاء",
+            "hour": "لمدة ساعة",
+            "tonight": "حتى الليلة",
+            "week": "لمدة 7 أيام"
+        },
+        "noEnd": "بلا تاريخ انتهاء",
+        "endsIn": "{unit, select, minute {ينتهي خلال {count} د} hour {ينتهي خلال {count} س} other {ينتهي خلال {count} ي}}",
+        "ended": "انتهى",
+        "exclusions": "يسأل دائمًا",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "إيقاف السؤال عن {label}",
+        "managersOnly": "لا يمكن تغيير هذا إلا للمسؤول أو للشخص الذي ربطه",
+        "needsEngine": "متاح عندما يستجيب جهاز مساحة العمل"
+    },
+    "voice": {
+        "title": "صوت المكالمة",
+        "phone": "صوت الهاتف",
+        "preview": "مرحبًا، أنا {name}. كيف يمكنني مساعدتك؟",
+        "previewPhone": "مرحبًا، أنا صوت هاتفك. كيف يمكنني مساعدتك؟"
     }
 }

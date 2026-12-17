@@ -1,8 +1,9 @@
 import { type ToolSet } from 'ai'
 import { makeFsTools } from './fsTools.js'
+import { imagesForModel } from './vision.js'
 import { sharedDir } from '../../config/paths.js'
 import { agentSpaceId } from '../../brain/boxes.js'
-import { recordFileCreated } from '../../brain/files.js'
+import { fileAuthorOf, recordFileCreated } from '../../brain/files.js'
 import { logger } from '../../lib/logger.js'
 import type { RunContext } from '../../runtime/context.js'
 
@@ -16,14 +17,21 @@ export function withinSharedSpace(path: string): string {
     return stripped === '' ? '.' : stripped
 }
 
-// A file a coworker writes into the shared folder is filed in the Brain as its own, under its Box.
+// A file a coworker writes into the shared folder is filed in the Brain as its own (its routine's,
+// in a routine), under its Box.
 // The write already landed, so a filing that fails is logged rather than reported as a failed call.
 export function sharedTools(ctx: RunContext): ToolSet {
     const onWrite = (path: string) =>
         agentSpaceId(ctx.agent.id)
-            .then(spaceId => recordFileCreated(path, `agent:${ctx.agent.config.name}`, spaceId))
+            .then(spaceId => recordFileCreated(path, fileAuthorOf(ctx.agent.config.name, ctx.routine), spaceId))
             .catch(err => logger.warn({ err, path }, 'shared file not filed in the brain'))
-    const tools = makeFsTools({ prefix: 'shared', label: 'shared space every coworker can read and write (paths are relative to it; a leading "shared/" names the same place)', rootDir: sharedDir(), onWrite })
+    const tools = makeFsTools({
+        prefix: 'shared',
+        label: 'shared space every coworker can read and write (paths are relative to it; a leading "shared/" names the same place)',
+        rootDir: sharedDir(),
+        onWrite,
+        images: imagesForModel(ctx),
+    })
     return Object.fromEntries(
         Object.entries(tools).map(([name, t]) => [
             name,

@@ -1,11 +1,10 @@
 {
     "_context": {
-        "theme": "Row of the workspace menu holding the light/dark/system theme switch.",
-        "language": "Row of the workspace menu opening the list of languages the app can speak.",
         "signIn": "Button for an anonymous visitor to sign in.",
+        "mobileApp.appStore": "Button opening the app's page on Apple's store: the store's own name, usually left as is.",
+        "mobileApp.playStore": "Button opening the app's page on Google's store: the store's own name, usually left as is.",
         "power.menuItem": "Admin menu item: restart the machine (server) the workspace runs on.",
         "paused.savedUntil": "{date} is a short date (\"Nov 12\").",
-        "sandboxArchived.savedUntil": "{date} is a short date (\"Nov 12\").",
         "restoring.steps.machine": "Step of a workspace restore, done.",
         "restoring.steps.machineActive": "Same step, in progress.",
         "workspaceMenu.summary.trial": "{limits} is the summary.limits text.",
@@ -46,13 +45,15 @@
         "controlCenter.hit.brainSkill": "Where a word was found: a skill of the Brain (the workspace's shared knowledge base). Keep SKILL.md as is.",
         "controlCenter.hit.file": "Where a word was found in a file. {owner} is a coworker's name or the 'shared' text, {folder} a folder path (\"marketing/\"), {line} a line number.",
         "controlCenter.hit.table": "Where a word was found in a database table. {owner} is a coworker's name, {table} the table name, {row} the row number.",
-        "controlCenter.hit.conversation": "Beside a conversation found by its title. {agent} is the coworker's name, {when} how long ago (\"2d ago\")."
+        "controlCenter.hit.conversation": "Beside a conversation found by its title. {agent} is the coworker's name, {when} how long ago (\"2d ago\").",
+        "machineRecap.summary": "One-line reminder at the top of the app: the machine of the workspace was saturated this long in total over the last 24 hours, then how many tasks of the coworkers failed meanwhile (nothing when none). {duration} is a duration such as \"7h 26m\". <strong> is the bold part, <extra> the part hidden on a narrow screen.",
+        "machineRecap.action": "Button for an admin: opens billing on the next machine size. {size} is the name of that size (Medium, Large).",
+        "machineRecap.dismiss": "Accessibility label of the cross that puts the reminder away.",
+        "settings.scopes.account": "Group of the settings dialog that holds the personal settings of the signed-in person, as opposed to the workspace.",
+        "controlCenter.descriptionWithoutAssistant": "Read by screen readers when the control center opens, in a workspace run by an organization, which has no Chief of Staff to ask."
     },
     "loading": "Loading...",
-    "theme": "Theme",
-    "language": "Language",
     "signIn": "Sign in",
-    "purchaseCancelled": "Purchase cancelled",
     "help": {
         "label": "Help",
         "contactSupport": "Contact support"
@@ -65,7 +66,9 @@
         "shortcuts": "Shortcuts",
         "installApp": "Install app",
         "desktopApp": "Get the desktop app",
-        "hireExpert": "Hire an expert"
+        "hireExpert": "Hire an expert",
+        "mobileApp": "Get the mobile app",
+        "academy": "{brand} Academy"
     },
     "power": {
         "menuItem": "Restart machine",
@@ -96,30 +99,15 @@
         "resize": "Resize panel"
     },
     "paused": {
-        "title": "Workspace paused.",
         "paymentFailed": "Payment failed, workspace paused.",
-        "saved": "Your coworkers and their data are saved.",
         "savedUntil": "Your coworkers and their data are saved until {date}.",
         "updatePayment": "Update payment",
-        "subscribe": "Subscribe to restore"
-    },
-    "sandboxArchived": {
-        "title": "Sandbox archived after 30 days unused.",
-        "requested": "Reactivation requested.",
-        "declined": "Reactivation declined.",
-        "declinedHint": "Contact us if you think this is a mistake.",
-        "savedUntil": "Your coworkers and their data are saved until {date}.",
-        "expired": "Its saved data has expired, a reactivation starts from an empty sandbox.",
-        "requestedReason": "We are reviewing your request",
-        "request": "Request reactivation"
+        "pausedUntil": "Paused until {date}. Your coworkers and their files are kept, and nothing is charged until then."
     },
     "restoring": {
-        "title": "Restoring your workspace…",
-        "waitingApproved": "Reactivation approved, you're first in line.",
         "waitingPaid": "Payment received, you're first in line.",
         "waitingHint": "It comes back on its own within minutes.",
         "failed": "Your restore needs a check on our side.",
-        "failedApproved": "We've been alerted and are bringing your sandbox back by hand.",
         "failedPaid": "Payment received. We've been alerted and are bringing your workspace back by hand.",
         "steps": {
             "machine": "Machine assigned",
@@ -130,8 +118,8 @@
     },
     "workspaceMenu": {
         "defaultName": "Workspace",
+        "rename": "Rename workspace",
         "summary": {
-            "sandbox": "Expert sandbox",
             "seats": "{count, plural, one {# seat} other {# seats}}",
             "unlimitedSeats": "unlimited seats",
             "limits": "{agents} coworkers · {seats}",
@@ -141,7 +129,6 @@
         },
         "adminOnly": {
             "apiKeys": "Only an admin can manage API keys",
-            "webhooks": "Only an admin can manage webhooks",
             "settings": "Only an admin can change the workspace settings",
             "servers": "Only an admin can manage servers",
             "billing": "Only an admin can manage billing",
@@ -158,23 +145,12 @@
         "vault": "Vault",
         "vaultSignedOut": "An app of the Vault is signed out",
         "computers": "Computers",
-        "usage": "Usage",
-        "auditLog": "Audit log",
         "servers": "Servers",
-        "billing": "Billing",
         "inviteFriends": "Invite friends",
         "freeMonth": "Free month",
         "newWorkspace": "New workspace",
-        "templates": "Templates",
-        "myTemplates": "My templates",
-        "newTemplate": "New template",
-        "expert": "Expert",
-        "sandbox": "Sandbox",
-        "preparingSandbox": "Preparing sandbox…",
-        "publicProfile": "Public profile",
         "admin": "Admin",
         "adminPanel": "Admin panel",
-        "notifications": "Notifications",
         "account": "Account",
         "signOut": "Sign out"
     },
@@ -192,6 +168,7 @@
     "controlCenter": {
         "title": "Control center",
         "description": "{named, select, yes {Jump to an agent, a setting or a conversation, or ask {name}.} other {Jump to an agent, a setting or a conversation, or ask your Chief of Staff.}}",
+        "descriptionWithoutAssistant": "Jump to a coworker, a setting or a conversation.",
         "back": "Back",
         "askRerun": "{named, select, yes {Ask {name}} other {Ask your Chief of Staff}}",
         "quotedQuery": "“{query}”",
@@ -313,6 +290,7 @@
         },
         "addStorage": "Add {gb} GB · {price}/mo",
         "dismiss": "Dismiss the disk warning",
+        "seeWhat": "See what fills it",
         "cleaned": "The machine already emptied {size} GB of caches on its own."
     },
     "machineHealth": {
@@ -331,5 +309,167 @@
         },
         "upgrade": "Larger machine",
         "noUpgrade": "Ask an admin of the workspace for a larger machine."
+    },
+    "machineRecap": {
+        "summary": "<strong>Machine full {duration}</strong><extra> in the last 24 h{count, plural, =0 {} one { · # task failed} other { · # tasks failed}}</extra>",
+        "action": "Switch to {size}",
+        "dismiss": "Dismiss"
+    },
+    "mobileApp": {
+        "title": "Get the mobile app",
+        "description": "Your coworkers, on your phone",
+        "scan": "Scan with your phone's camera",
+        "qrLabel": "QR code to download the mobile app",
+        "appStore": "App Store",
+        "testFlight": "TestFlight",
+        "playStore": "Google Play"
+    },
+    "mobileAppNudge": {
+        "menuTitle": "Get the mobile app",
+        "cornerTitle": "Download the app",
+        "scanShort": "Scan with your phone",
+        "action": "Get the app",
+        "dismiss": "Not now"
+    },
+    "discordCard": {
+        "title": "Join us on Discord",
+        "description": "The {brand} community",
+        "join": "Join",
+        "dismiss": "Not now"
+    },
+    "academy": {
+        "title": "{brand} Academy",
+        "description": "Short videos to get more out of your coworkers.",
+        "openOnSite": "Open the Academy",
+        "play": "Play {title}",
+        "meta": "{topic} · {duration}",
+        "next": "Up next",
+        "readGuide": "Read the guide",
+        "empty": "No videos yet.",
+        "loadFailed": "Couldn't load the Academy."
+    },
+    "settings": {
+        "title": "Settings",
+        "description": "Your workspace and your account, in one place.",
+        "scopes": {
+            "workspace": "Workspace",
+            "account": "My account"
+        },
+        "entries": {
+            "general": {
+                "label": "General",
+                "description": "Name, logo, language and time zone."
+            },
+            "members": {
+                "label": "Members",
+                "description": "Who is in the workspace, and their role."
+            },
+            "billing": {
+                "label": "Billing",
+                "description": "Plan, credit and invoices."
+            },
+            "usage": {
+                "label": "Usage",
+                "description": "What the coworkers spent, day by day."
+            },
+            "storage": {
+                "label": "Storage",
+                "description": "What takes up the machine's disk."
+            },
+            "developers": {
+                "label": "API & MCP",
+                "description": "API keys, MCP and webhooks."
+            },
+            "apiKeys": {
+                "label": "API keys",
+                "title": "API keys & MCP",
+                "description": "Keys and the MCP server for your tools."
+            },
+            "webhooks": {
+                "label": "Webhooks",
+                "title": "Webhooks",
+                "description": "Events sent to your own endpoints."
+            },
+            "auditLog": {
+                "label": "Audit log",
+                "description": "Who changed what, and when."
+            },
+            "profile": {
+                "label": "Profile",
+                "description": "Your photo, your name and how you sign in."
+            },
+            "security": {
+                "label": "Security",
+                "description": "Two-step verification, passkeys and sessions."
+            },
+            "emails": {
+                "label": "Emails",
+                "description": "Choose which account emails you receive."
+            },
+            "notifications": {
+                "label": "Notifications",
+                "description": "What reaches you, and where."
+            },
+            "coworkerNotifications": {
+                "label": "Coworkers",
+                "title": "Coworker notifications",
+                "description": "What is worth interrupting you for. Saved as you go."
+            },
+            "alerts": {
+                "label": "Alerts",
+                "title": "Run alerts",
+                "description": "Hear when runs fail or approvals pile up."
+            },
+            "preferences": {
+                "label": "Preferences",
+                "description": "Language, theme and text size."
+            }
+        },
+        "signOut": "Sign out",
+        "dangerZone": "Danger zone",
+        "sections": {
+            "signIn": "Sign-in",
+            "display": "Display",
+            "desktop": "Desktop app"
+        }
+    },
+    "machineState": {
+        "backup": {
+            "title": "Nightly backup in progress",
+            "description": "Your coworkers sleep while their data is saved."
+        },
+        "updating": {
+            "title": "Updating your machine",
+            "description": "Your coworkers get the latest engine."
+        },
+        "restarting": {
+            "title": "Restarting your machine",
+            "description": "Your coworkers wake up in a moment."
+        },
+        "archived": {
+            "title": "Your machine is archived",
+            "description": "Your coworkers and their data are kept safe. Reactivate it to wake them up."
+        },
+        "restoring": {
+            "title": "Reactivating your machine",
+            "description": "Your data comes back, then your coworkers wake up."
+        },
+        "back": {
+            "title": "Your machine is back",
+            "description": "Your coworkers are awake again."
+        },
+        "eta": "Back in about {minutes, plural, one {# minute} other {# minutes}}",
+        "etaSoon": "Back in a moment",
+        "etaUnknown": "Back within minutes",
+        "reactivate": "Reactivate",
+        "tile": {
+            "backup": "Asleep during the backup",
+            "updating": "Asleep during the update",
+            "restarting": "Waking up after the restart",
+            "archived": "Archived with the machine",
+            "restoring": "Waking up"
+        },
+        "modelWaiting": "Waiting for the machine",
+        "composer": "You can send your message once the machine is back."
     }
 }

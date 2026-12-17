@@ -1,0 +1,66 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { vi } from 'vitest'
+
+process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-prompt-prefix-'))
+process.env.RERUN_API_KEY = ''
+process.env.RERUN_LOG_LEVEL = 'fatal'
+
+const { calls } = vi.hoisted(() => ({ calls: [] as Array<{ prompt: unknown }> }))
+
+vi.mock('./notify.js', async importOriginal => ({ ...(await importOriginal<typeof import('./notify.js')>()), sendNotification: async () => ({ delivered: true }) }))
+vi.mock('./curator.js', () => ({ curate: async () => {} }))
+vi.mock('../tools/registry.js', () => ({ buildTools: async () => ({ tools: {}, close: async () => {} }) }))
+
+vi.mock('../agents/providers.js', async importOriginal => (await import('./__fixtures__/text-model.js')).providersWithTextModel(await importOriginal<object>(), options => void calls.push({ prompt: options.prompt }), () => `answer ${calls.length}`))
+
+const { beforeAll, describe, expect, it } = await import('vitest')
+const { mkdir } = await import('node:fs/promises')
+const { migrate } = await import('../db/migrate.js')
+const { agentConfigSchema } = await import('../agents/types.js')
+const { writeAgentConfig } = await import('../agents/config-write.js')
+const { agentDir } = await import('../config/paths.js')
+const { getAgent } = await import('../agents/registry.js')
+const { createSession } = await import('../db/repos/sessions.js')
+const { writeMemory } = await import('../memory/store.js')
+const { runAgent } = await import('./loop.js')
+const { withoutCacheMarkers } = await import('./__fixtures__/cache-markers.js')
+
+const id = 'prefixagent'
+
+
+describe('the prefix a provider caches', () => {
+    beforeAll(async () => {
+        await migrate()
+        await mkdir(agentDir(id), { recursive: true })
+        await writeAgentConfig(id, agentConfigSchema.parse({ name: 'prefix', selfImprovement: { enabled: false } }))
+    })
+
+    // A memory, a table or a skill written between two turns must not change what the provider
+    // already cached: every byte of the first request opens the second one, so the second pays only
+    // for what is new. The state of the workspace rides in the turns (`workspace-state.ts`).
+    it('opens the next turn with every byte of the previous request, even after a memory is written', async () => {
+        const session = await createSession(id, 'first')
+        const first = await runAgent(await getAgent(id), session.id, 'Hello, what can you do?')
+        await first.settled
+        await writeMemory(await getAgent(id), 'The client is a bakery chain called Pain de Mer.')
+        const second = await runAgent(await getAgent(id), session.id, 'Tell me more.')
+        await second.settled
+
+        const [before, after] = calls.map(call => withoutCacheMarkers(call.prompt) as unknown[])
+        expect(after.slice(0, before.length)).toEqual(before)
+    })
+
+    // A routine opens a session of its own and is its only run: its state stays in the instructions,
+    // which the next run of the coworker reads back from the cache.
+    it('keeps the state of the workspace in the instructions of a routine run', async () => {
+        const session = await createSession(id, 'digest')
+        calls.length = 0
+        const run = await runAgent(await getAgent(id), session.id, 'Write the digest.', undefined, undefined, undefined, { source: 'schedule', slug: 'digest', name: 'Digest' })
+        await run.settled
+        const prompt = calls[0]!.prompt as Array<{ role: string; content: unknown }>
+        expect(JSON.stringify(prompt.filter(message => message.role === 'system'))).toContain('<memory_index>')
+        expect(JSON.stringify(prompt.filter(message => message.role === 'user'))).not.toContain('<workspace_state>')
+    })
+})

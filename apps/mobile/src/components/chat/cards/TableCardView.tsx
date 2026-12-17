@@ -1,11 +1,12 @@
-import { cellText, formatText, isNumericFormat, isTruthyCell, type TableCard } from '@rerun/contracts'
+import { cardToneOf, cellText, formatText, humanizeTableName, isNumericFormat, isTruthyCell, type TableCard } from '@rerun/contracts'
 import { formatNumber } from '@rerun/i18n/format'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useLocale, useTranslations } from 'use-intl'
 
 import { mediaUrl } from '@/api/files'
 import { HorizontalScroll } from '@/components/chat/HorizontalScroll'
+import { openCoworkerTable } from '@/components/coworker/CoworkerTable'
 import { AppText } from '@/components/ui/AppText'
 import { Badge } from '@/components/ui/Badge'
 import { Icon } from '@/components/ui/Icon'
@@ -13,11 +14,8 @@ import { useTheme } from '@/theme/theme'
 import { spacing } from '@/theme/tokens'
 
 import { AuthedImage, CardFrame } from './CardParts'
-import { toneOf } from './cards'
 
 const COLUMN_WIDTH = 132
-
-const titleOf = (table: string) => table.replace(/[_-]+/g, ' ').replace(/^\w/, letter => letter.toUpperCase())
 
 function Cell({ value, format, tones, agentId }: { value: unknown; format?: string; tones?: Record<string, string>; agentId: string }) {
     const theme = useTheme()
@@ -29,7 +27,7 @@ function Cell({ value, format, tones, agentId }: { value: unknown; format?: stri
         )
     }
     if (format === 'boolean') return <Icon name={isTruthyCell(value) ? 'check' : 'minus'} size={12} bold color={isTruthyCell(value) ? theme.foreground : theme.mutedForeground} />
-    if (format === 'tag') return <Badge size="xs" label={cellText(value)} tone={toneOf(cellText(value), tones)} />
+    if (format === 'tag') return <Badge size="xs" label={cellText(value)} tone={cardToneOf(cellText(value), tones)} />
     if (format === 'image') return <AuthedImage url={mediaUrl(value, agentId)} style={{ width: 24, height: 24, borderRadius: 4 }} />
     if (format === 'rating') return <AppText variant="footnote">{'★'.repeat(Math.max(0, Math.min(5, Math.round(Number(value)))))}</AppText>
     if (format === 'progress') {
@@ -59,7 +57,7 @@ function ListRows({ card, agentId }: { card: TableCard; agentId: string }) {
                                 <AppText variant="callout" medium numberOfLines={1} style={{ flexShrink: 1 }}>
                                     {title}
                                 </AppText>
-                                {fields.badge && row[fields.badge] != null && <Badge size="xs" label={cellText(row[fields.badge])} tone={toneOf(cellText(row[fields.badge]), card.tones)} />}
+                                {fields.badge && row[fields.badge] != null && <Badge size="xs" label={cellText(row[fields.badge])} tone={cardToneOf(cellText(row[fields.badge]), card.tones)} />}
                             </View>
                             {fields.subtitle && (
                                 <AppText variant="footnote" tone="muted" numberOfLines={1}>
@@ -119,12 +117,19 @@ function Grid({ card, agentId }: { card: TableCard; agentId: string }) {
 // list; a plain table keeps its columns and scrolls sideways.
 export function TableCardView({ card, agentId }: { card: TableCard; agentId: string }) {
     const t = useTranslations('mobileCards.table')
+    const theme = useTheme()
     const locale = useLocale()
     const asList = card.layout !== undefined && card.layout !== 'table' && Boolean(card.fields?.title)
     const meta = card.rows.length < card.total ? t('partial', { shown: card.rows.length, total: card.total }) : formatNumber(card.total, locale)
     return (
-        <CardFrame symbol="table" title={titleOf(card.table)} meta={meta}>
+        <CardFrame symbol="table" title={humanizeTableName(card.table)} meta={meta}>
             {asList ? <ListRows card={card} agentId={agentId} /> : <Grid card={card} agentId={agentId} />}
+            <Pressable onPress={() => openCoworkerTable(agentId, card)} accessibilityRole="button" accessibilityLabel={t('openTable', { table: humanizeTableName(card.table) })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: theme.border, backgroundColor: pressed ? theme.muted : 'transparent' })}>
+                <AppText variant="footnote" medium>
+                    {t('open')}
+                </AppText>
+                <Icon name="chevron-right" size={11} bold color={theme.mutedForeground} />
+            </Pressable>
         </CardFrame>
     )
 }

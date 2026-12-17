@@ -1,6 +1,6 @@
 import type { AuthorTurn } from './chat-author.js'
+import { DAY_MS } from './durations.js'
 
-const DAY_MS = 24 * 60 * 60 * 1000
 export const TIME_BREAK_GAP_MS = 60 * 60 * 1000
 
 export function calendarDaysBetween(earlier: Date, later: Date): number {
@@ -33,5 +33,27 @@ export function splitTurnsAtBreaks<M extends { id: string }>(turns: readonly Aut
             else pieces.push({ key: pieces.length === 0 ? turn.key : item.message.id, authorId: turn.authorId, relayed: turn.relayed, items: [item] })
         }
         return pieces
+    })
+}
+
+export type TimedMessage = { id: string; metadata?: unknown }
+
+export function messageCreatedAt(message: TimedMessage | undefined): string | undefined {
+    const createdAt = (message?.metadata as { createdAt?: unknown } | undefined)?.createdAt
+    return typeof createdAt === 'string' ? createdAt : undefined
+}
+
+/**
+ * When each message was written. The history carries the engine's time; a message sent or streamed
+ * since the conversation was read has none until it is read back, so it is dated the moment it first
+ * showed up, kept in `firstSeen` across renders.
+ */
+export function messageTimesOf(messages: readonly TimedMessage[], firstSeen: Map<string, string>, now: () => string = () => new Date().toISOString()): string[] {
+    return messages.map(message => {
+        const createdAt = messageCreatedAt(message)
+        if (createdAt) return createdAt
+        const seen = firstSeen.get(message.id) ?? now()
+        firstSeen.set(message.id, seen)
+        return seen
     })
 }

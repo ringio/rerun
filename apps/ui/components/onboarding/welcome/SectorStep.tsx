@@ -1,14 +1,18 @@
 'use client'
 
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Segmented } from '@/components/ui/segmented'
 import { BookOpenIcon, CameraIcon, ChevronDownIcon, CodeIcon, GraduationCapIcon, HammerIcon, HandshakeIcon, HeartIcon, HeartPulseIcon, HomeIcon, MegaphoneIcon, PencilIcon, ScaleIcon, SearchIcon, ShoppingBagIcon, TrendingUpIcon, UserIcon, UserRoundIcon, UserSearchIcon, UtensilsCrossed, WalletIcon } from '@/lib/icons'
-import { FIRST_SECTORS, SECTORS, searchSectors, sectorById, type SectorId } from '@/lib/onboarding/sectors'
+import { FIRST_SECTORS, isAgencySector, SECTORS, searchSectors, sectorById, type SectorId } from '@/lib/onboarding/sectors'
 import { cn } from '@/lib/utils'
 import { useTranslations } from 'next-intl'
 import { useState, type ComponentType } from 'react'
 import { ChoiceTile } from './ChoiceTile'
 import { StepFrame } from './StepFrame'
+import { WorkToolsPicker } from './WorkToolsPicker'
+import type { WorkToolSlug } from '@/lib/onboarding/work-tools'
 
 const SECTOR_ICONS: Record<SectorId, ComponentType<{ className?: string }>> = {
     freelance: UserRoundIcon,
@@ -37,7 +41,27 @@ export type SectorAnswer = { sector: SectorId | null; label: string }
 // A search on top, the answers most people give under it, "See more" for the rest. The search reads
 // the words people use for each line of work, and whatever is typed can be kept as the answer, so
 // nobody is left without one.
-export function SectorStep({ answer, onChange, onSubmit, saving, error }: { answer: SectorAnswer; onChange: (answer: SectorAnswer) => void; onSubmit: () => void; saving: boolean; error: string | null }) {
+export function SectorStep({
+    answer,
+    onChange,
+    tools,
+    onToolsChange,
+    forClients,
+    onForClientsChange,
+    onSubmit,
+    saving,
+    error,
+}: {
+    answer: SectorAnswer
+    onChange: (answer: SectorAnswer) => void
+    tools: readonly WorkToolSlug[]
+    onToolsChange: (tools: WorkToolSlug[]) => void
+    forClients: boolean | null
+    onForClientsChange: (forClients: boolean) => void
+    onSubmit: () => void
+    saving: boolean
+    error: string | null
+}) {
     const t = useTranslations('onboarding')
     const [query, setQuery] = useState('')
     const [more, setMore] = useState(false)
@@ -87,7 +111,31 @@ export function SectorStep({ answer, onChange, onSubmit, saving, error }: { answ
                         </Button>
                     </div>
                 )}
+
+                {isAgencySector(answer.sector) && !answer.label && <ForClients value={forClients} onChange={onForClientsChange} />}
+
+                <WorkToolsPicker tools={tools} onChange={onToolsChange} />
             </form>
         </StepFrame>
+    )
+}
+
+// An agency, a freelance, a consultancy or a SaaS may build for clients: the white label is for
+// those who do. Optional, like the tools under it.
+function ForClients({ value, onChange }: { value: boolean | null; onChange: (forClients: boolean) => void }) {
+    const t = useTranslations('onboarding.sector.forClients')
+    return (
+        <Field label={t('label')} orientation="row">
+            <Segmented
+                variant="compact"
+                options={[
+                    { value: 'yes', label: t('yes') },
+                    { value: 'no', label: t('no') },
+                ]}
+                value={value === null ? null : value ? 'yes' : 'no'}
+                onChange={choice => onChange(choice === 'yes')}
+                label={t('label')}
+            />
+        </Field>
     )
 }

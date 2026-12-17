@@ -38,6 +38,21 @@ describe('phone helpers', () => {
         expect(countryByCode('DE', 'nl').name).toBe('Duitsland')
         expect(countryByCode('BE', 'nl').name).toBe('België')
         expect(countryByCode('AC', 'nl').name).toBe('Ascension')
+        expect(countryByCode('DE', 'vi').name).toBe('Đức')
+        expect(countryByCode('US', 'vi').name).toBe('Mỹ')
+        expect(countryByCode('AC', 'vi').name).toBe('Đảo Ascension')
+        expect(countryByCode('DE', 'ja').name).toBe('ドイツ')
+        expect(countryByCode('AC', 'ja').name).toBe('アセンション島')
+        expect(countryByCode('DE', 'it').name).toBe('Germania')
+        expect(countryByCode('TW', 'it').name).toBe('Taiwan')
+        expect(countryByCode('AC', 'it').name).toBe('Isola di Ascensione')
+        expect(countryByCode('MM', 'it').name).toBe('Myanmar')
+        expect(countryByCode('US', 'it').name).toBe('Stati Uniti')
+        expect(countryByCode('DE', 'ru').name).toBe('Германия')
+        expect(countryByCode('TW', 'ru').name).toBe('Тайвань')
+        expect(countryByCode('AC', 'ru').name).toBe('Остров Вознесения')
+        expect(countryByCode('RU', 'ru').name).toBe('Россия')
+        expect(countryByCode('KR', 'ru').name).toBe('Южная Корея')
     })
 
     it('names the countries in Traditional characters, the Taiwan way, for zh-TW', () => {
@@ -55,6 +70,13 @@ describe('phone helpers', () => {
         expect(countryByCode('CD', 'pt').name).toBe('República Democrática do Congo')
         expect(searchCountries('estôn', 'pt').map(country => country.code)).toContain('EE')
         expect(searchCountries('irão', 'pt')).toHaveLength(0)
+    })
+
+    it('names the countries in Japanese the way people type them, not by their official long names', () => {
+        expect(countryByCode('CN', 'ja').name).toBe('中国')
+        expect(countryByCode('SZ', 'ja').name).toBe('エスワティニ')
+        expect(searchCountries('韓国', 'ja').map(country => country.code)).toContain('KR')
+        expect(searchCountries('北朝鮮', 'ja').map(country => country.code)).toContain('KP')
     })
 
     it('finds a country by name, by calling code or by its code', () => {

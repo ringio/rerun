@@ -55,6 +55,9 @@
             "not_required": "Your phone number is already verified.",
             "too_soon": "A code is already on its way. Wait a moment before asking for a new one.",
             "too_many": "Too many codes requested for this number. Try again later.",
+            "tooManyCodesWait": "Too many codes requested for this number. Try again in {wait}, or sign in another way.",
+            "too_many_tries": "Too many tries for this number. Wait a few minutes, or go back and sign in another way.",
+            "tooManyTriesWait": "Too many tries for this number. Wait up to {wait}, or go back and sign in another way.",
             "invalid_number": "Enter a valid mobile number.",
             "unsupported_country": "We can't send codes to this country yet. Use email or Google instead.",
             "undeliverable": "We couldn't deliver a code to this number. Try the other channel, or use email or Google.",
@@ -84,8 +87,8 @@
     },
     "consent": {
         "title": "Your coworkers run on AI",
-        "body": "To do your tasks, Rerun sends your messages, photos, voice messages, files and website to AI providers: OpenAI, Anthropic and Google through OpenRouter, and any provider you connect yourself.",
-        "noTraining": "Rerun's providers don't train on your data.",
+        "body": "To do your tasks, {brand} sends your messages, photos, voice messages, files and website to AI providers: OpenAI, Anthropic and Google through OpenRouter, and any provider you connect yourself.",
+        "noTraining": "{brand}'s providers don't train on your data.",
         "privacy": "Privacy Policy",
         "notNow": "Not now",
         "agree": "Agree and continue"

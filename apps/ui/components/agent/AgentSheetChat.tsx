@@ -1,12 +1,15 @@
 'use client'
 
 import type { ThreadFeed } from '@/hooks/useAgentThreads'
+import type { GeneralReset } from '@/components/agent/sheet/ResetGeneralDialog'
 import { AgentChat } from '@/components/chat/AgentChat'
 import type { MentionAgent, MentionPeople } from '@/components/chat/MentionAutocomplete'
 import { useAgentSkillSummaries } from '@/hooks/useAgentSkillSummaries'
 import { useForemanName } from '@/hooks/useForemanName'
 import { useMentionMembers } from '@/hooks/useMentionMembers'
+import { usePageAttention } from '@/hooks/usePageAttention'
 import { NEW_THREAD_TITLE } from '@/hooks/useSessionTabs'
+import { ERROR_STATUS } from '@/lib/board/attention'
 import { useBoardStore } from '@/stores/board.store'
 import { useSession } from '@/supabase/session/SessionProvider'
 import { createClient } from '@/supabase/client'
@@ -16,10 +19,13 @@ import { AgentBuddy } from '@rerun/ui/iso-grid'
 import { Stripes } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useHasChiefOfStaff } from '@/components/foreman/useHasChiefOfStaff'
 
 type AgentSheetChatProps = {
     uid: string
     active: boolean
+    // Active and in front of the person: a coworker's panel stays mounted, hidden, once another is opened.
+    onScreen: boolean
     agentId: string
     sessionId: string | null
     sessionPending?: boolean
@@ -36,11 +42,13 @@ type AgentSheetChatProps = {
     kind?: 'general'
     title?: string
     threadFeed?: ThreadFeed
+    // General once it has a row: its context gauge offers to start it over.
+    generalReset?: GeneralReset
     onOpenThread?: (sessionId: string, title: string) => void
     aboveComposer?: ReactNode
 }
 
-export function AgentSheetChat({ uid, active, agentId, sessionId, sessionPending, onSessionCreated, initialRunId, arrival, focusMessageId, setup, onSetupSkipped, onOpenInstall, onRunFinished, onNewConversation, kind, title, threadFeed, onOpenThread, aboveComposer }: AgentSheetChatProps) {
+export function AgentSheetChat({ uid, active, onScreen, agentId, sessionId, sessionPending, onSessionCreated, initialRunId, arrival, focusMessageId, setup, onSetupSkipped, onOpenInstall, onRunFinished, onNewConversation, kind, title, threadFeed, generalReset, onOpenThread, aboveComposer }: AgentSheetChatProps) {
     const t = useTranslations('agent')
     const boardAgents = useBoardStore(s => s.agents)
     const spaces = useBoardStore(s => s.spaces)
@@ -49,7 +57,8 @@ export function AgentSheetChat({ uid, active, agentId, sessionId, sessionPending
     // Every agent of the workspace answers to `call_agent`, whichever Box it sits in. Its own Box
     // opens the list, and only the others carry a Box name, so a single-Box workspace sees none.
     // The Chief of Staff answers too, under its fixed id: the engine does not know the name the
-    // workspace gave it, so the mention is `@foreman`.
+    // workspace gave it, so the mention is `@foreman`. An organization's workspace has one only once the organization gave it.
+    const chiefOfStaff = useHasChiefOfStaff()
     const mentionAgents = useMemo<MentionAgent[]>(() => {
         const self = boardAgents.find(a => a.id === agentId)
         if (!self) return []
@@ -64,8 +73,8 @@ export function AgentSheetChat({ uid, active, agentId, sessionId, sessionPending
         const coworkers = boardAgents
             .filter(a => a.id !== agentId && !a.disabledAt)
             .map(a => ({ id: a.id, name: a.name, handle: a.handle, hint: a.spaceId === self.spaceId ? undefined : (boxNames.get(a.spaceId) ?? undefined), preferred: a.spaceId === self.spaceId }))
-        return [foreman, ...coworkers]
-    }, [boardAgents, spaces, agentId, tForeman, foremanName])
+        return chiefOfStaff ? [foreman, ...coworkers] : coworkers
+    }, [boardAgents, spaces, agentId, tForeman, foremanName, chiefOfStaff])
 
     const mentionSkills = useAgentSkillSummaries(agentId)
 
@@ -91,11 +100,18 @@ export function AgentSheetChat({ uid, active, agentId, sessionId, sessionPending
     const onSessionInsert = useBoardStore(s => s._onSessionInsert)
     const setSessionStatus = useBoardStore(s => s.setSessionStatus)
 
-    // Deux booléens plutôt que le tableau : un onglet monté en arrière-plan ne se re-rend pas parce
-    // qu'une session d'un autre agent a bougé.
+    // Two booleans rather than the array: a tab mounted in the background does not re-render
+    // because another agent's session moved.
     const sessionWorking = useBoardStore(s => s.sessions.some(entry => entry.id === sessionId && entry.status === 'working'))
     const alertPending = useBoardStore(s => s.sessions.some(entry => entry.id === sessionId && entry.status === 'awaiting_ack'))
     const sessionIdle = useBoardStore(s => s.sessions.some(entry => entry.id === sessionId && entry.status === 'idle'))
+    const errorPending = useBoardStore(s => s.sessions.some(entry => entry.id === sessionId && entry.status === 'error'))
+    // The chat replays the error of the run that failed: once someone has it in front of them, the coworker's mark has said what it had to (RER-884).
+    const pageFocused = usePageAttention() === 'focused'
+    const seen = onScreen && pageFocused
+    useEffect(() => {
+        if (seen && errorPending && sessionId) useBoardStore.getState().markSessionsHandled([sessionId], ERROR_STATUS)
+    }, [seen, errorPending, sessionId])
 
     const body = useMemo(() => ({ source: 'builder' as const, ...(kind === 'general' && { kind }) }), [kind])
     const agentName = boardAgents.find(a => a.id === agentId)?.name ?? t('panelsShared.yourCoworker')
@@ -140,6 +156,7 @@ export function AgentSheetChat({ uid, active, agentId, sessionId, sessionPending
             onSessionInserted={onSessionInsert}
             onSessionStatusChange={setSessionStatus}
             threadFeed={threadFeed}
+            generalReset={generalReset}
             onOpenThread={onOpenThread}
             composerPlaceholder={composerPlaceholder}
             aboveComposer={aboveComposer}

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ memberActor: vi.fn(), visibleAgentIds: vi.fn(), openForemanRoutineThread: vi.fn(), pushNotification: vi.fn(), selectMaybeSingle: vi.fn() }))
+const mocks = vi.hoisted(() => ({ memberActor: vi.fn(), visibleAgentIds: vi.fn(), openForemanRoutineThread: vi.fn(), pushNotification: vi.fn(), selectMaybeSingle: vi.fn(), readMembersNotificationPrefs: vi.fn() }))
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/app/api/_auth/access', () => ({ memberActor: mocks.memberActor, visibleAgentIds: mocks.visibleAgentIds }))
 vi.mock('@/lib/foreman/conversation', () => ({ openForemanRoutineThread: mocks.openForemanRoutineThread }))
 vi.mock('./conversation', () => ({ openForemanRoutineThread: mocks.openForemanRoutineThread }))
 vi.mock('@rerun/cloud/email', () => ({ pushNotification: mocks.pushNotification }))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => ({}) }))
 vi.mock('@/supabase/supabase-helpers', () => ({ selectMaybeSingle: mocks.selectMaybeSingle }))
+vi.mock('@/app/api/_services/notification-prefs.service', () => ({ readMembersNotificationPrefs: mocks.readMembersNotificationPrefs }))
 
 const { checkinReaderOf, isCheckinAnnouncement, openCheckinThread } = await import('./checkin-thread')
 
@@ -21,7 +21,8 @@ beforeEach(() => {
     mocks.memberActor.mockResolvedValue(ana)
     mocks.visibleAgentIds.mockResolvedValue('all')
     mocks.openForemanRoutineThread.mockResolvedValue({ id: 'thread-1', userId: 'ana' })
-    mocks.selectMaybeSingle.mockImplementation(async (_client: unknown, table: string) => (table === 'users' ? { data: { email_notification_prefs: null } } : { data: { answers: { foreman: { name: 'Max' } } } }))
+    mocks.selectMaybeSingle.mockImplementation(async () => ({ data: { answers: { foreman: { name: 'Max' } } } }))
+    mocks.readMembersNotificationPrefs.mockResolvedValue([{ id: 'ana', prefs: null }])
 })
 
 describe('isCheckinAnnouncement', () => {
@@ -53,26 +54,25 @@ describe('checkinReaderOf', () => {
 
 describe('openCheckinThread', () => {
     it("opens the thread waiting to be read and pushes it under the Chief of Staff's name, linked to the thread", async () => {
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' }, memberId: 'ana', aboutAgentIds: ['agent-invoices'] }), { push: true })
-        expect(mocks.openForemanRoutineThread).toHaveBeenCalledWith(7, 'engine-9', 'Invoices keep failing', { userId: 'ana', status: 'awaiting_ack' })
+        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' }, memberId: 'ana', aboutAgentIds: ['agent-invoices'] }))
+        expect(mocks.openForemanRoutineThread).toHaveBeenCalledWith(7, 'engine-9', 'Invoices keep failing', { userId: 'ana', status: 'awaiting_ack', routine: 'Check-in' })
         expect(mocks.pushNotification).toHaveBeenCalledWith({}, expect.objectContaining({ workspaceId: 7, agentId: 'foreman', agentName: 'Max', conversationId: 'thread-1', recipients: { ana: 'workspace' }, notification: expect.objectContaining({ kind: 'info', message: 'Your invoices coworker failed three nights in a row.' }) }))
     })
 
     it('hands a member it cannot verify over to whoever reads the routines', async () => {
         mocks.memberActor.mockResolvedValue(null)
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' }, memberId: 'ghost' }), { push: true })
-        expect(mocks.openForemanRoutineThread).toHaveBeenCalledWith(7, 'engine-9', 'Invoices keep failing', { userId: null, status: 'awaiting_ack' })
+        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' }, memberId: 'ghost' }))
+        expect(mocks.openForemanRoutineThread).toHaveBeenCalledWith(7, 'engine-9', 'Invoices keep failing', { userId: null, status: 'awaiting_ack', routine: 'Check-in' })
     })
 
-    it('pushes nothing to someone who muted it or asked for nothing, nor twice for one check-in, nor from a sandbox', async () => {
-        mocks.selectMaybeSingle.mockImplementation(async (_client: unknown, table: string) => (table === 'users' ? { data: { email_notification_prefs: { version: 2, scope: 'nothing' } } } : { data: null }))
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }), { push: true })
-        mocks.selectMaybeSingle.mockImplementation(async (_client: unknown, table: string) => (table === 'users' ? { data: { email_notification_prefs: { version: 2, coworkers: { foreman: { mode: 'muted', follow: false } } } } } : { data: null }))
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }), { push: true })
+    it('pushes nothing to someone who muted it or asked for nothing, nor twice for one check-in', async () => {
+        mocks.readMembersNotificationPrefs.mockResolvedValue([{ id: 'ana', prefs: { version: 2, scope: 'nothing' } }])
+        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }))
+        expect(mocks.readMembersNotificationPrefs).toHaveBeenCalledWith({}, 7, ['ana'])
+        mocks.readMembersNotificationPrefs.mockResolvedValue([{ id: 'ana', prefs: { version: 2, coworkers: { foreman: { mode: 'muted', follow: false } } } }])
+        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }))
         mocks.openForemanRoutineThread.mockResolvedValue(null)
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }), { push: true })
-        mocks.openForemanRoutineThread.mockResolvedValue({ id: 'thread-2', userId: 'ana' })
-        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }), { push: false })
+        await openCheckinThread(7, payload({ checkin: { reason: 'pulse' } }))
         expect(mocks.pushNotification).not.toHaveBeenCalled()
     })
 })

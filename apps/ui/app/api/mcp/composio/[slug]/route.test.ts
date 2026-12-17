@@ -7,18 +7,19 @@ import { fetchRawFile } from '@/lib/engine/client'
 import { readRegistry, type RegistryEntry, upsertRegistryEntry } from '@/lib/services/registry'
 import type { EngineConnection } from '@/lib/engine/types'
 import { serviceManifestSchema } from '@/lib/services/manifest'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { POST } from './route'
 import { getVaultItem, patchVaultItem } from '@/lib/engine/vault-client'
 import { alertLostVaultEntry } from '@/app/api/_services/vault-alert.service'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_services/services.service', () => ({ loadManifest: vi.fn() }))
 vi.mock('@/app/api/_services/workspace-engine.service', () => ({ authenticateEngineToken: vi.fn(), getWorkspaceConnection: vi.fn() }))
 vi.mock('@/lib/services/registry', () => ({ readRegistry: vi.fn(), upsertRegistryEntry: vi.fn() }))
 vi.mock('@/lib/engine/vault-client', () => ({ getVaultItem: vi.fn(), patchVaultItem: vi.fn(async () => ({})) }))
 vi.mock('@/app/api/_services/vault-alert.service', () => ({ alertLostVaultEntry: vi.fn(async () => {}) }))
+vi.mock('@/lib/brand/workspace', () => ({ workspaceBrand: vi.fn(async () => ({ organizationId: null, name: 'Rerun' })) }))
 vi.mock('next/server', () => ({ after: (task: () => unknown) => void task() }))
 vi.mock('@/lib/composio/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/composio/client')>()), executeTool: vi.fn(), listToolkitTools: vi.fn(), uploadComposioFile: vi.fn(), getConnectedAccount: vi.fn(), getAuthConfigScopes: vi.fn(), deleteConnectedAccount: vi.fn(async () => {}) }))
 vi.mock('@/lib/engine/client', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/engine/client')>()), fetchRawFile: vi.fn() }))
@@ -76,8 +77,8 @@ describe('POST /api/mcp/composio/[slug]', () => {
         vi.clearAllMocks()
         vi.spyOn(console, 'warn').mockImplementation(() => {})
         db = fakeSupabase(resolve)
-        vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
-        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === BOX_KEY ? { workspaceId: WORKSPACE_ID, isSandbox: false } : null))
+        withServiceRole(db)
+        vi.mocked(authenticateEngineToken).mockImplementation(async token => (token === BOX_KEY ? { workspaceId: WORKSPACE_ID } : null))
         vi.mocked(loadManifest).mockResolvedValue(manifest)
         vi.mocked(executeTool).mockResolvedValue({ successful: true, data: { id: 'msg-1' }, error: null })
     })
@@ -155,13 +156,13 @@ describe('POST /api/mcp/composio/[slug]', () => {
         const response = await POST(request(toolCall('GMAIL_SEND_EMAIL')), context())
 
         expect(await response.json()).toMatchObject({ result: { structuredContent: { id: 'msg-1' } } })
-        expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), { to: 'a@b.c' })
+        expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), { to: 'a@b.c' })
     })
 
     it('runs the tool as the Composio user of the instance named by x-rerun-instance', async () => {
         await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-instance': 'k3x9ab' }), context())
 
-        expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own', 'k3x9ab'), { to: 'a@b.c' })
+        expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own', 'k3x9ab'), { to: 'a@b.c' })
         expect(composioUserId('agent-own', 'k3x9ab')).toBe(`${composioUserId('agent-own')}_k3x9ab`)
     })
 
@@ -170,6 +171,162 @@ describe('POST /api/mcp/composio/[slug]', () => {
 
         expect(response.status).toBe(400)
         expect(executeTool).not.toHaveBeenCalled()
+    })
+
+    describe('an email sent from a chosen address', () => {
+        const SEND_AS = { sendAs: [{ sendAsEmail: 'hello@sprout.test', isPrimary: true }, { sendAsEmail: 'orders@sprout.test', verificationStatus: 'accepted' }] }
+
+        function sendFrom(from: string) {
+            return { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'GMAIL_SEND_EMAIL', arguments: { recipient_email: 'a@b.c', from_email: from } } }
+        }
+
+        beforeEach(() => {
+            vi.mocked(executeTool).mockImplementation(async (_project, tool) => (tool === 'GMAIL_LIST_SEND_AS' ? { successful: true, data: SEND_AS, error: null } : { successful: true, data: { id: 'msg-1' }, error: null }))
+        })
+
+        it('sends from a verified alias of the account', async () => {
+            const response = await POST(request(sendFrom('orders@sprout.test')), context())
+
+            expect(await response.json()).toMatchObject({ result: { structuredContent: { id: 'msg-1' } } })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_LIST_SEND_AS', composioUserId('agent-own'), { user_id: 'me' })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), { recipient_email: 'a@b.c', from_email: 'orders@sprout.test' })
+        })
+
+        it('refuses an address the account cannot send as, and sends nothing', async () => {
+            const response = await POST(request(sendFrom('press@sprout.test')), context())
+
+            const body = await response.json()
+            expect(body.result.isError).toBe(true)
+            expect(JSON.parse(body.result.content[0].text).error).toContain('Send from one of: hello@sprout.test, orders@sprout.test.')
+            expect(executeTool).not.toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', expect.anything(), expect.anything())
+        })
+
+        it('answers a listing that fails as the send itself would have failed', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: 'Rate limit reached' })
+
+            const response = await POST(request(sendFrom('orders@sprout.test')), context())
+
+            expect(JSON.parse((await response.json()).result.content[0].text)).toEqual({ error: 'Rate limit reached' })
+            expect(executeTool).toHaveBeenCalledTimes(1)
+        })
+
+        it('lists nothing for an email sent from the default address', async () => {
+            await POST(request(toolCall('GMAIL_SEND_EMAIL')), context())
+
+            expect(executeTool).toHaveBeenCalledTimes(1)
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), { to: 'a@b.c' })
+        })
+    })
+
+    it.each([
+        [{ http_error: '429 Client Error: Too Many Requests for url: https://oauth.reddit.com/search.json?q=Aftershock', message: '', status_code: 429 }, 'Gmail is rate limiting requests (HTTP 429). Wait a few minutes, then retry with fewer calls at once.'],
+        [{ status_code: 500, http_error: '500 Server Error for url: https://api.example.com/v1/items?key=secret' }, 'Gmail answered HTTP 500: 500 Server Error for url: https://api.example.com'],
+        [{ status_code: 404, http_error: '404 Client Error: Not Found for url: https://api.telegram.org/bot123:SECRET/sendMessage' }, 'Gmail answered HTTP 404: 404 Client Error: Not Found for url: https://api.telegram.org'],
+    ])('names the HTTP status Composio leaves out of an empty error (RER-959): %j', async (data, error) => {
+        vi.mocked(executeTool).mockResolvedValue({ successful: false, error: '', data })
+        const body = await (await POST(request(toolCall('GMAIL_LIST_THREADS')), context())).json()
+        expect(body.result.isError).toBe(true)
+        expect(JSON.parse(body.result.content[0].text)).toEqual({ error })
+    })
+
+    // Composio sends the Customer ID typed when Google Ads was connected as the login-customer-id of every
+    // call, so a connection reads that account and its sub-accounts only (RER-1165).
+    describe('a Google Ads account the connection does not reach', () => {
+        const googleAds = serviceManifestSchema.parse({
+            slug: 'google-ads',
+            name: 'Google Ads',
+            authMethods: [{ id: 'composio', kind: 'composio', composio: { toolkit: 'googleads', authConfigId: 'ac_1', allowedTools: ['GOOGLEADS_SEARCH_GAQL'] } }],
+        })
+        const googleError = (errorCode: Record<string, string>, message: string) =>
+            JSON.stringify({ error: { code: 403, message: 'The caller does not have permission', status: 'PERMISSION_DENIED', details: [{ '@type': 'type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure', errors: [{ errorCode, message }] }] } })
+        const managerRefusal = googleError(
+            { authorizationError: 'USER_PERMISSION_DENIED' },
+            "User doesn't have permission to access customer. Note: If you're accessing a client customer, the manager's customer id must be set in the 'login-customer-id' header.",
+        )
+        const search = (args: Record<string, unknown>) => ({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'GOOGLEADS_SEARCH_GAQL', arguments: args } })
+
+        async function errorOf(body: unknown, toolkitManifest = googleAds): Promise<string> {
+            vi.mocked(loadManifest).mockResolvedValue(toolkitManifest)
+            const result = (await (await POST(request(body), context(toolkitManifest.slug))).json()).result
+            expect(result.isError).toBe(true)
+            return JSON.parse(result.content[0].text).error
+        }
+
+        it('tells the coworker to have Google Ads reconnected with the manager account ID', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: managerRefusal })
+
+            const error = await errorOf(search({ customer_id: '7994573397', query: 'SELECT customer.id FROM customer' }))
+
+            expect(error).toContain('Google Ads refused account 7994573397')
+            expect(error).toContain('only when this Google login opens it directly')
+            expect(error).toContain("enter the manager (MCC) account's ID as Customer ID")
+            expect(error).toContain('Never ask them to add a login to each client account')
+            expect(error).not.toContain('login-customer-id')
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+            expect(patchVaultItem).not.toHaveBeenCalled()
+        })
+
+        it('points at the account entered at connection when the call targeted no customer_id', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: managerRefusal })
+
+            expect(await errorOf(search({ query: 'SELECT customer.id FROM customer' }))).toContain('Google Ads refused the account entered as Customer ID')
+        })
+
+        it('keeps any other Google Ads refusal as Google wrote it', async () => {
+            const notEnabled = googleError({ authorizationError: 'CUSTOMER_NOT_ENABLED' }, "The customer account can't be accessed because it is not yet enabled or has been deactivated.")
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: notEnabled })
+
+            expect(await errorOf(search({ customer_id: '7409338888' }))).toBe(notEnabled)
+        })
+
+        it('keeps the same refusal from another app as it came', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: managerRefusal })
+
+            expect(await errorOf(toolCall('GMAIL_LIST_THREADS'), manifest)).toBe(managerRefusal)
+        })
+    })
+
+    describe('the conversion actions of Google Ads', () => {
+        const googleAds = serviceManifestSchema.parse({
+            slug: 'google-ads',
+            name: 'Google Ads',
+            authMethods: [{ id: 'composio', kind: 'composio', composio: { toolkit: 'googleads', authConfigId: 'ac_1', allowedTools: ['GOOGLEADS_SEARCH_GAQL', 'GOOGLEADS_MUTATE_CONVERSION_ACTIONS'] } }],
+        })
+        const mutate = (operations: unknown[]) => ({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'GOOGLEADS_MUTATE_CONVERSION_ACTIONS', arguments: { customer_id: '7994573397', operations } } })
+
+        beforeEach(() => vi.mocked(loadManifest).mockResolvedValue(googleAds))
+
+        it('tells every coworker, with the tool, to ask before changing one and never to create one', async () => {
+            vi.mocked(listToolkitTools).mockResolvedValue([
+                { slug: 'GOOGLEADS_SEARCH_GAQL', name: 'Search', description: 'Run one page of a GAQL search.', inputParameters: {} },
+                { slug: 'GOOGLEADS_MUTATE_CONVERSION_ACTIONS', name: 'Mutate', description: 'Create, update, or remove conversion actions.', inputParameters: {} },
+            ])
+
+            const body = await (await POST(request({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), context('google-ads'))).json()
+
+            const [search, conversions] = body.result.tools
+            expect(search.description).toBe('Run one page of a GAQL search.')
+            expect(conversions.description).toMatch(/^Create, update, or remove conversion actions\. /)
+            expect(conversions.description).toContain('never create one')
+            expect(conversions.description).toContain('call request_approval with one approval per action')
+            expect(conversions.description).toContain('confirm it a second time')
+        })
+
+        it('refuses to create a conversion action before Google Ads is called', async () => {
+            const result = (await (await POST(request(mutate([{ update: { resource_name: 'customers/7994573397/conversionActions/1', primary_for_goal: false } }, { create: { name: 'Lead' } }])), context('google-ads'))).json()).result
+
+            expect(result.isError).toBe(true)
+            expect(JSON.parse(result.content[0].text).error).toContain('Nothing was created')
+            expect(executeTool).not.toHaveBeenCalled()
+        })
+
+        it('changes an existing conversion action', async () => {
+            const operations = [{ update: { resource_name: 'customers/7994573397/conversionActions/1', primary_for_goal: false }, update_mask: 'primary_for_goal' }]
+
+            await POST(request(mutate(operations)), context('google-ads'))
+
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GOOGLEADS_MUTATE_CONVERSION_ACTIONS', composioUserId('agent-own'), { customer_id: '7994573397', operations })
+        })
     })
 
     describe('a Composio account that is not connected', () => {
@@ -201,6 +358,43 @@ describe('POST /api/mcp/composio/[slug]', () => {
             expect(text).toBe('Gmail is not connected yet. Call suggest_service with slug "gmail" so the user gets a Connect card, then end your turn.')
             expect(upsertRegistryEntry).not.toHaveBeenCalled()
             expect(console.warn).toHaveBeenCalledWith('[composio:gmail] tools/call GMAIL_LIST_THREADS: not connected (never):', NO_ACCOUNT)
+        })
+
+        it('leaves an active entry alone when only the provider says "expired", Composio giving no error', async () => {
+            registryWith({ status: 'active', composio: { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_1' } })
+            vi.mocked(executeTool).mockResolvedValue({ successful: false, error: '', data: { status_code: 410, message: 'The invite link has expired' } })
+
+            const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))
+
+            expect(text).toBe('Gmail answered HTTP 410: The invite link has expired')
+            expect(upsertRegistryEntry).not.toHaveBeenCalled()
+        })
+
+        // A process that found the account in the unbranded project, before it was signed in again in
+        // Rerun's: the account is not lost, the call only has to be made again.
+        it('asks the project afresh before calling an account lost', async () => {
+            vi.stubEnv('COMPOSIO_API_KEY', 'rerun-key')
+            vi.stubEnv('COMPOSIO_WHITE_LABEL_API_KEY', 'neutral-key')
+            let holder = 'neutral-key'
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async (_url: string, init?: RequestInit) => Response.json({ items: (init?.headers as Record<string, string>)['x-api-key'] === holder ? [{ id: 'ca' }] : [] })),
+            )
+            vi.mocked(executeTool).mockImplementation(async () => {
+                holder = 'rerun-key'
+                return { successful: false, data: null, error: NO_ACCOUNT }
+            })
+            registryWith({ status: 'active', composio: { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_1' } })
+            try {
+                const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))
+
+                expect(text).toBe('Gmail was just reconnected. Call the tool again.')
+                expect(vi.mocked(executeTool).mock.calls[0][0]).toBe('white_label')
+                expect(upsertRegistryEntry).not.toHaveBeenCalled()
+            } finally {
+                vi.unstubAllEnvs()
+                vi.unstubAllGlobals()
+            }
         })
 
         it('tells the agent a connected account was lost and sends the entry back to needs_auth', async () => {
@@ -281,8 +475,8 @@ describe('POST /api/mcp/composio/[slug]', () => {
             const text = await errorText(await POST(request(toolCall('GMAIL_LIST_THREADS')), context()))
 
             expect(text).toBe('Gmail is connected without every permission it needs. Call suggest_service with slug "gmail" so the user gets a Connect card, tell them to tick every box on Google\'s screen, then end your turn.')
-            expect(getConnectedAccount).toHaveBeenCalledWith('ca_partial')
-            expect(deleteConnectedAccount).toHaveBeenCalledWith('ca_partial')
+            expect(getConnectedAccount).toHaveBeenCalledWith('rerun', 'ca_partial')
+            expect(deleteConnectedAccount).toHaveBeenCalledWith('rerun', 'ca_partial')
             expect(upsertRegistryEntry).toHaveBeenCalledWith(conn, 'engine-own', 'gmail', { ...entry, status: 'needs_auth', composio: { toolkit: 'gmail', serverName: 'gmail' } })
         })
 
@@ -355,7 +549,7 @@ describe('POST /api/mcp/composio/[slug]', () => {
         it('serves the foreman through an entry it holds, and only through one', async () => {
             vi.mocked(getVaultItem).mockResolvedValue(entry({ agentIds: ['foreman'] }) as never)
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1', 'x-rerun-agent': 'foreman' }), context())
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
 
             vi.mocked(executeTool).mockClear()
             const bare = await (await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-agent': 'foreman' }), context())).json()
@@ -369,14 +563,14 @@ describe('POST /api/mcp/composio/[slug]', () => {
         it("acts as the entry's own Composio account", async () => {
             vi.mocked(getVaultItem).mockResolvedValue(entry() as never)
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
             expect(composioVaultOwnUserId(WORKSPACE_ID, 'item-1')).toContain(`_vault_${WORKSPACE_ID}_`)
         })
 
         it('keeps the account a migrated entry was connected with, when its coworker is of the workspace', async () => {
             vi.mocked(getVaultItem).mockResolvedValue(entry({ composio: { toolkit: 'gmail', serverName: 'gmail', userId: composioUserId(MIGRATED_COWORKER) } }) as never)
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId(MIGRATED_COWORKER), { to: 'a@b.c' })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId(MIGRATED_COWORKER), { to: 'a@b.c' })
         })
 
         it.each([
@@ -387,7 +581,7 @@ describe('POST /api/mcp/composio/[slug]', () => {
             vi.mocked(getVaultItem).mockResolvedValue(entry({ composio: { toolkit: 'gmail', serverName: 'gmail', userId } }) as never)
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
             expect(executeTool).toHaveBeenCalledTimes(1)
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioVaultOwnUserId(WORKSPACE_ID, 'item-1'), { to: 'a@b.c' })
         })
 
         it('serves a coworker holding the entry through everyone, and refuses one that does not hold it', async () => {
@@ -419,7 +613,7 @@ describe('POST /api/mcp/composio/[slug]', () => {
             expect(upsertRegistryEntry).not.toHaveBeenCalled()
         })
 
-        it('tells the admins only once, and never from a sandbox nor when the box kept the entry signed in', async () => {
+        it('tells the admins only once, and never when the box kept the entry signed in', async () => {
             vi.mocked(executeTool).mockResolvedValue({ successful: false, data: null, error: 'No connected account found' })
             vi.mocked(getVaultItem).mockResolvedValue(entry({ status: 'needs_auth' }) as never)
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
@@ -428,11 +622,6 @@ describe('POST /api/mcp/composio/[slug]', () => {
             vi.mocked(getVaultItem).mockResolvedValue(entry() as never)
             vi.mocked(patchVaultItem).mockRejectedValueOnce(new Error('box unreachable'))
             await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
-            expect(alertLostVaultEntry).not.toHaveBeenCalled()
-
-            vi.mocked(authenticateEngineToken).mockResolvedValue({ workspaceId: WORKSPACE_ID, isSandbox: true })
-            await POST(request(toolCall('GMAIL_SEND_EMAIL'), { 'x-rerun-vault-item': 'item-1' }), context())
-            expect(patchVaultItem).toHaveBeenLastCalledWith(expect.anything(), 'item-1', { status: 'needs_auth' })
             expect(alertLostVaultEntry).not.toHaveBeenCalled()
         })
     })
@@ -476,8 +665,8 @@ describe('POST /api/mcp/composio/[slug]', () => {
 
             expect(await response.json()).toMatchObject({ result: { structuredContent: { id: 'msg-1' } } })
             expect(fetchRawFile).toHaveBeenCalledWith(conn, '/agents/engine-own/files', 'verified-kit/kit.pdf')
-            expect(uploadComposioFile).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', 'gmail', { name: 'kit.pdf', mimetype: 'application/pdf', bytes: expect.any(Uint8Array) })
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), {
+            expect(uploadComposioFile).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', 'gmail', { name: 'kit.pdf', mimetype: 'application/pdf', bytes: expect.any(Uint8Array) })
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), {
                 recipient_email: 'press@hotel.test',
                 attachment: { name: 'kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' },
             })
@@ -487,7 +676,7 @@ describe('POST /api/mcp/composio/[slug]', () => {
             await POST(send(['/home/rerun/rerun/shared/content/media-kit.pdf']), context())
 
             expect(fetchRawFile).toHaveBeenCalledWith(conn, '/shared/files', 'content/media-kit.pdf')
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: [{ name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' }] }))
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: [{ name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' }] }))
         })
 
         it('finds a relative path in the shared space when the coworker workspace has no such file', async () => {
@@ -499,7 +688,7 @@ describe('POST /api/mcp/composio/[slug]', () => {
                 ['/agents/engine-own/files', 'content/media-kit.pdf'],
                 ['/shared/files', 'content/media-kit.pdf'],
             ])
-            expect(executeTool).toHaveBeenCalledWith('GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: { name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' } }))
+            expect(executeTool).toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', composioUserId('agent-own'), expect.objectContaining({ attachment: { name: 'media-kit.pdf', mimetype: 'application/pdf', s3key: 'project/files/kit.pdf' } }))
         })
 
         it('says which file is missing once both places are looked at, and sends nothing', async () => {
@@ -521,6 +710,17 @@ describe('POST /api/mcp/composio/[slug]', () => {
             expect(text).toBe('trip.mp4 is over 25 MB, too large to attach.')
             expect(uploadComposioFile).not.toHaveBeenCalled()
             expect(executeTool).not.toHaveBeenCalled()
+        })
+
+        it('refuses a sender the account cannot send as before reading any attachment', async () => {
+            vi.mocked(executeTool).mockResolvedValue({ successful: true, data: { sendAs: [{ sendAsEmail: 'hello@hotel.test', isPrimary: true }] }, error: null })
+
+            const text = await errorText(await POST(request({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'GMAIL_SEND_EMAIL', arguments: { recipient_email: 'press@hotel.test', from_email: 'press@elsewhere.test', attachment: 'verified-kit/kit.pdf' } } }), context()))
+
+            expect(text).toContain('"press@elsewhere.test" is not a verified')
+            expect(fetchRawFile).not.toHaveBeenCalled()
+            expect(uploadComposioFile).not.toHaveBeenCalled()
+            expect(executeTool).not.toHaveBeenCalledWith('rerun', 'GMAIL_SEND_EMAIL', expect.anything(), expect.anything())
         })
 
         it('refuses the workspace of another coworker without reading it', async () => {

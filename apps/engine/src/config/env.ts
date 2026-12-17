@@ -12,12 +12,18 @@ const schema = z.object({
     // Absolute path to the Codex CLI. Set it when the binary is not on the service user's PATH,
     // or to keep the provider's bundled @openai/codex in node_modules/.bin from shadowing it.
     RERUN_CODEX_PATH: z.string().optional(),
+    // Absolute path to the Antigravity CLI (\`agy\`). Unset, the engine downloads the version it pins on
+    // the first Google AI plan connected, under the data dir.
+    RERUN_AGY_PATH: z.string().optional(),
     // `on` opens the desktop of the agents on this box ahead of the release, `off` keeps it shut after.
     RERUN_DESKTOP: z.string().optional(),
     // `on` accepts linked computers on this box ahead of the release, `off` refuses them after.
     RERUN_REMOTE_COMPUTERS: z.string().optional(),
     // `off` stops every check-in of the Chief of Staff on this box, whatever its own switch says.
     RERUN_FOREMAN_CHECKINS: z.string().optional(),
+    // How long a conversation stays idle before it is summarised on the edge of its cache (54 minutes
+    // by default): the token bench and a test shorten it.
+    RERUN_IDLE_COMPACTION_DELAY_SEC: z.coerce.number().positive().optional().catch(undefined),
 })
 
 export type Env = z.infer<typeof schema>

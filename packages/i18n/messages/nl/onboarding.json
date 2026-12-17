@@ -15,6 +15,11 @@
             "anyone": "Elk bedrijf",
             "title": "Je team past zich aan.",
             "line": "Een bureau begint met iemand die klanten zoekt, een winkel met iemand die de verkoop leest, een advocatenkantoor met iemand die contracten nakijkt. Je kunt ze later allemaal aanpassen."
+        },
+        "forClients": {
+            "label": "Doe je dit voor klanten?",
+            "yes": "Ja",
+            "no": "Nee"
         }
     },
     "sectors": {
@@ -144,6 +149,7 @@
     "view": {
         "title": "Hoe wil je je team zien?",
         "description": "Kies er een, je kunt altijd wisselen.",
+        "popular": "Populairst",
         "options": {
             "simple": {
                 "line": "Je coworkers in een lijst, de chat ernaast."
@@ -222,7 +228,7 @@
         "connect": {
             "tab": "Je AI-abonnement",
             "title": "Koppel je AI-abonnement.",
-            "line": "Je coworkers draaien op het Claude-, ChatGPT-, SuperGrok- of OpenCode-abonnement waar je al voor betaalt. Liever per token betalen? Gebruik een sleutel van Anthropic, OpenAI, Google of OpenRouter, of een model dat je zelf host."
+            "line": "Je coworkers draaien op het Claude-, ChatGPT-, SuperGrok-, Google AI- of OpenCode-abonnement waar je al voor betaalt. Liever per token betalen? Gebruik een sleutel van Anthropic, OpenAI, Google of OpenRouter, of een model dat je zelf host."
         },
         "create": {
             "tab": "Coworkers",
@@ -272,5 +278,9 @@
     },
     "trust": {
         "users": "<b>{count}+ gebruikers</b> vertrouwen {brand} voor hun bedrijf"
+    },
+    "tools": {
+        "title": "Welke tools gebruik je?",
+        "optional": "Optioneel, vink uit wat je niet gebruikt"
     }
 }

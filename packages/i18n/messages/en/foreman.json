@@ -13,7 +13,6 @@
         "routines.options": "Accessible label of the menu button of a routine. {name} is the routine's name.",
         "routines.started": "{name} is the routine's name.",
         "gettingStarted.pillLabel": "Accessible label of the checklist pill.",
-        "gettingStarted.reward.lockedDescription": "{total} is the number of steps of the checklist, {remaining} how many are left.",
         "teamPulse.working": "{count} coworkers are running right now.",
         "teamEmptyState.buildPrompt": "Prefilled in the composer: the start of the user's own sentence to the assistant, completed by them. Keep the trailing space.",
         "gettingStarted.prompts": "Messages sent to the assistant in the user's name when they click a step of the getting started checklist. First person, the user speaking.",
@@ -22,9 +21,7 @@
         "threads.untitled": "Title of a thread the person just opened with New conversation, before they wrote anything in it.",
         "header.conversations": "Tooltip and label of the clock button that lists every conversation with the Chief of Staff.",
         "history.title": "Title of the list of every conversation with the Chief of Staff: General and its threads.",
-        "history.clear": "Menu item on General, the person's main conversation with the Chief of Staff: deletes every message of it for good. Its threads stay.",
-        "history.clearConfirm.description": "Shown before clearing General. {named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
-        "history.clearBusy": "Tooltip on the disabled Clear item while the Chief of Staff is still answering in General.",
+        "history.resetBusy": "Tooltip on the disabled Reset General item while the Chief of Staff is still answering in General.",
         "pill.ask": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
         "teamEmptyState.greeting": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used.",
         "teamEmptyState.greetingNamed": "{named} is yes once the workspace gave its Chief of Staff (the workspace's AI assistant) a name of its own, {name}; otherwise the default wording is used."
@@ -47,19 +44,9 @@
     },
     "history": {
         "title": "Conversations",
-        "close": "Close",
-        "empty": "No thread yet.",
         "moreForGeneral": "More for General",
-        "clear": "Clear conversation",
-        "clearEmpty": "Nothing to clear yet",
-        "clearBusy": "Wait until the answer is finished",
-        "clearOutdated": "Update the machine of this workspace to clear General.",
-        "cleared": "General cleared",
-        "clearConfirm": {
-            "title": "Clear General?",
-            "description": "Every message of General is deleted for good, for you and for {named, select, yes {{name}} other {the Chief of Staff}}. Your threads stay.",
-            "confirm": "Clear"
-        }
+        "resetEmpty": "Nothing to reset yet",
+        "resetBusy": "Wait until the answer is finished"
     },
     "resize": "Resize chat",
     "dock": {
@@ -110,48 +97,45 @@
     "gettingStarted": {
         "title": "Getting started",
         "hide": "Hide",
+        "skip": "Skip",
+        "skipLabel": "Skip {step}",
         "pillLabel": "Getting started: {done} of {total} done",
         "steps": {
             "phone": {
                 "title": "Verify your phone number",
-                "description": "Secure your account and hear from your coworkers on WhatsApp or SMS."
+                "description": "We send you a few tips on WhatsApp to get the most out of your trial, and the link to the mobile app.",
+                "descriptionUnblock": "Your coworker messages you on WhatsApp when it's missing something to get going, like your AI or a tool to connect."
             },
-            "first_agent": {
-                "title": "Create your first coworker",
-                "description": "A teammate that works while you are away."
+            "mobile_app": {
+                "title": "Install the mobile app",
+                "description": "Your coworkers in your pocket, and their requests in your notifications."
             },
             "ai_provider": {
                 "title": "Plug in your AI subscription",
-                "description": "Claude, ChatGPT, SuperGrok or your own API key."
+                "description": "Claude, ChatGPT, SuperGrok, Google AI or your own API key."
+            },
+            "work_tool": {
+                "title": "Connect a work tool to your coworker",
+                "description": "LinkedIn, WhatsApp, Gmail… so it works where you work.",
+                "titleNamed": "Connect {tool} to your coworker"
             },
             "invite": {
                 "title": "Invite a teammate",
                 "description": "Share your coworkers with the people you work with."
-            },
-            "schedule": {
-                "title": "Schedule a recurring task",
-                "description": "Put one of your coworkers on autopilot."
-            },
-            "payment_method": {
-                "title": "Add a payment method",
-                "description": "Keep your coworkers running when your trial ends. Nothing is charged today."
             }
         },
-        "reward": {
-            "grantedTitle": "{days} days added to your trial",
-            "grantedDescription": "Your workspace is all set. Enjoy the extra time.",
-            "claimingTitle": "Adding {days} days to your trial",
-            "claimingDescription": "One moment.",
-            "doneTitle": "Your workspace is all set",
-            "doneDescription": "Your coworkers can run on their own now.",
-            "lockedTitle": "Get {days} more free trial days",
-            "lockedDescription": "Complete the {total} steps above. {remaining} to go."
-        },
         "prompts": {
-            "first_agent": "Help me create my first coworker",
-            "ai_provider": "Help me connect my Claude, ChatGPT or SuperGrok subscription, or an API key",
+            "ai_provider": "Help me connect my Claude, ChatGPT, SuperGrok or Google AI subscription, or an API key",
             "invite": "Help me invite a teammate to my workspace",
-            "schedule": "Schedule a recurring task for one of my coworkers"
+            "work_tool": "Help me connect a work tool to my coworker, like LinkedIn, WhatsApp or Gmail"
+        },
+        "day": {
+            "available": "+{days, plural, one {# day} other {# days}} on us",
+            "granted": "{days, plural, one {# day} other {# days}} added"
+        },
+        "done": {
+            "title": "Your workspace is all set",
+            "description": "Your coworkers can run on their own now."
         }
     },
     "agentTabs": {
@@ -169,7 +153,6 @@
         "tools": "Capabilities",
         "monitoring": "Monitoring",
         "logs": "Logs",
-        "setup": "Install",
         "settings": "Settings"
     },
     "teamPulse": {

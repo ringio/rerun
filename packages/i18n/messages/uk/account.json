@@ -1,35 +1,4 @@
 {
-    "title": "Акаунт",
-    "tabs": {
-        "profile": {
-            "label": "Профіль",
-            "description": "Ваше фото й імʼя, як їх бачать колеги по команді."
-        },
-        "signIn": {
-            "label": "Вхід",
-            "description": "Способи входу в цей акаунт."
-        },
-        "security": {
-            "label": "Безпека",
-            "description": "Двоетапна перевірка, ключі доступу й де ви ввійшли."
-        },
-        "language": {
-            "label": "Мова",
-            "description": "Мова, якою {brand} спілкується з вами."
-        },
-        "display": {
-            "label": "Відображення",
-            "description": "Як {brand} виглядає на цьому пристрої."
-        },
-        "desktop": {
-            "label": "Застосунок для ПК",
-            "description": "Як застосунок Rerun поводиться на цьому компʼютері."
-        },
-        "delete": {
-            "label": "Видалити акаунт",
-            "description": "Остаточно закрити акаунт {brand}."
-        }
-    },
     "language": {
         "field": "Мова",
         "automatic": "Автоматично",
@@ -45,7 +14,9 @@
         "large": "Великий",
         "reduceMotion": "Менше анімації",
         "reduceMotionHint": "Лише на цьому пристрої",
-        "reduceMotionSystem": "Ваша система вже зменшує анімацію"
+        "reduceMotionSystem": "Ваша система вже зменшує анімацію",
+        "holidayTheme": "Святкова тема",
+        "holidayThemeHint": "Шапки Санти й сніг, до 6 січня"
     },
     "profile": {
         "photo": "Фото",

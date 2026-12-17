@@ -1,44 +1,34 @@
-import { needsHuman, type SessionStatus } from '@rerun/contracts'
-import { useId } from 'react'
+import { memo, useId } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Defs, LinearGradient, Mask, Path, Pattern, Rect, Stop } from 'react-native-svg'
 import { useTranslations } from 'use-intl'
 
+import { minutesSince } from '@/components/home/board'
 import { AppText } from '@/components/ui/AppText'
 import { Badge, TONES } from '@/components/ui/Badge'
 import { Icon } from '@/components/ui/Icon'
 import { useTimeAgo } from '@/lib/time'
+import { noteRender } from '@/perf/renders'
 import { useTheme } from '@/theme/theme'
 import { brand, fonts, radius, spacing, withAlpha } from '@/theme/tokens'
 
-import type { ThreadItem } from './general-threads'
+import { threadStateOf, type ThreadItem } from './general-threads'
 
-export type ThreadState = 'live' | 'needs' | 'error' | 'done'
-
-export function threadStateOf(status: SessionStatus): ThreadState {
-    if (status === 'working') return 'live'
-    if (status === 'error') return 'error'
-    if (needsHuman(status)) return 'needs'
-    return 'done'
-}
-
-const STATE_BADGE_TONE = { needs: 'orange', error: 'red' } as const
+export const STATE_BADGE_TONE = { needs: 'orange', error: 'red' } as const
 
 const ROW_HEIGHT = 40
 const CONNECTOR_INSET = 14
 
-const isAutomated = (thread: ThreadItem) => thread.source === 'schedule' || thread.source === 'trigger'
+export const isAutomated = (thread: ThreadItem) => thread.source === 'schedule' || thread.source === 'trigger'
 
 // What stands in for the opening message when the hub never saw one: a run the engine started, a
 // coworker's request, or a thread older than the column that keeps it.
-function genericOpener(thread: ThreadItem, t: ReturnType<typeof useTranslations<'mobileChat.threadBranch.opener'>>): string {
+export function genericOpener(thread: ThreadItem, t: ReturnType<typeof useTranslations<'mobileChat.threadBranch.opener'>>): string {
     if (thread.source === 'schedule') return t('schedule', { name: thread.automationName ?? thread.title })
     if (thread.source === 'trigger') return t('trigger', { name: thread.automationName ?? thread.title })
     if (thread.source === 'agent' || thread.source === 'delegate') return thread.originAgentName ? t('askedBy', { name: thread.originAgentName }) : t('askedByUnknown')
     return t('started')
 }
-
-const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
 
 // The web's `Stripes fade="right"` turned half a turn: the hatch is strongest at the chevron and
 // fades toward the title.
@@ -64,12 +54,20 @@ function Hatch() {
     )
 }
 
+type ThreadBranchProps = { thread: ThreadItem; onOpen: (threadId: string) => void }
+
+// The list of conversations is read again at every run of the coworker, with new objects for the same
+// threads: a row redraws when what it shows changes, not when the list or the messages around it do.
+const sameThread = (previous: ThreadBranchProps, next: ThreadBranchProps) =>
+    previous.onOpen === next.onOpen && (Object.keys(next.thread) as (keyof ThreadItem)[]).every(key => previous.thread[key] === next.thread[key]) && Object.keys(previous.thread).length === Object.keys(next.thread).length
+
 /**
  * A thread in General, as the web's `ThreadBranch`: the message it opened with in a small bubble,
  * and under it the thread's row, joined by a curve whose tone says where the thread stands. The row
  * is hatched rather than filled, so it never reads as one more bubble; a tap opens the thread.
  */
-export function ThreadBranch({ thread, onOpen }: { thread: ThreadItem; onOpen: () => void }) {
+export const ThreadBranch = memo(function ThreadBranch({ thread, onOpen }: ThreadBranchProps) {
+    noteRender('ThreadBranch')
     const theme = useTheme()
     const t = useTranslations('mobileChat.threadBranch')
     const tOpener = useTranslations('mobileChat.threadBranch.opener')
@@ -90,7 +88,7 @@ export function ThreadBranch({ thread, onOpen }: { thread: ThreadItem; onOpen: (
             <View style={{ paddingLeft: CONNECTOR_INSET * 2 }}>
                 <View pointerEvents="none" style={{ position: 'absolute', top: -spacing.sm, left: CONNECTOR_INSET, width: 12, height: spacing.sm + ROW_HEIGHT / 2, borderLeftWidth: 1, borderBottomWidth: 1, borderBottomLeftRadius: 6, borderColor: branchTone }} />
                 <Pressable
-                    onPress={onOpen}
+                    onPress={() => onOpen(thread.id)}
                     accessibilityRole="button"
                     accessibilityLabel={t('open', { title: thread.title })}
                     style={({ pressed }) => ({ alignSelf: 'flex-start', maxWidth: '100%', height: ROW_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.sm + 2, borderWidth: 1, borderColor: theme.border, overflow: 'hidden', opacity: pressed ? 0.6 : 1 })}>
@@ -106,11 +104,11 @@ export function ThreadBranch({ thread, onOpen }: { thread: ThreadItem; onOpen: (
                         </View>
                     )}
                     <AppText variant="caption" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>
-                        {timeAgo(minutesSince(thread.createdAt))}
+                        {timeAgo(minutesSince(thread.createdAt) ?? 0)}
                     </AppText>
                     <Icon name="chevron-right" size={11} bold color={theme.mutedForeground} />
                 </Pressable>
             </View>
         </View>
     )
-}
+}, sameThread)

@@ -2,6 +2,9 @@
 
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '../../../cn'
+import { useFestive } from '../../../festive/festive'
+import { CoworkerPortrait } from '../../../inbox/CoworkerPortrait'
+import { useCoworkerPortraits } from '../../../inbox/coworker-portraits'
 import { useBuddyBlinks } from '../../hooks/useBuddyBlinks'
 import { usePrefersReducedMotion } from '../../../motion'
 import { hashUnit } from '../../iso'
@@ -30,6 +33,7 @@ function smallLook(agentId: string, look: BuddyLook): BuddyLook {
 
 const MARGIN = 2
 const MOTION: Partial<Record<BuddyMood, 'bob' | 'shudder'>> = { working: 'bob', error: 'shudder' }
+const MIRRORED: CSSProperties = { transform: 'scaleX(-1)', willChange: 'transform' }
 
 type AgentBuddyProps = {
     agentId: string
@@ -52,12 +56,24 @@ type AgentBuddyProps = {
     closesEyesAtRest?: boolean
     // Sits on the bottom corner its face is turned away from.
     badge?: ReactNode
+    // Its initials in a white label workspace, for a coworker its workspace does not list (a template's).
+    name?: string
     className?: string
 }
 
-export function AgentBuddy({ agentId, look: shownLook, mood = 'idle', size, animated = true, alive = false, facing = 'left', closesEyesAtRest = false, badge, className }: AgentBuddyProps) {
+// In a white label workspace a coworker wears its picture or its initials, never Rerun's buddy.
+export function AgentBuddy(props: AgentBuddyProps) {
+    const portraits = useCoworkerPortraits()
+    if (!portraits) return <BuddyFigure {...props} />
+    const known = portraits.coworkers.get(props.agentId)
+    return <CoworkerPortrait name={known?.name ?? props.name ?? ''} imageUrl={known?.imageUrl} mood={props.mood} size={props.size} animated={props.animated} badge={props.badge} className={props.className} />
+}
+
+function BuddyFigure({ agentId, look: shownLook, mood = 'idle', size, animated = true, alive = false, facing = 'left', closesEyesAtRest = false, badge, className }: AgentBuddyProps) {
     const worn = useBuddyLookOf(agentId)
     const look = shownLook ?? worn
+    // The hat would cover the sticker printed on the top.
+    const santaHat = useFestive() && !look.sticker
     const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
     const reducedMotion = usePrefersReducedMotion()
     useBuddyBlinks()
@@ -88,8 +104,10 @@ export function AgentBuddy({ agentId, look: shownLook, mood = 'idle', size, anim
                 } as CSSProperties
             }
         >
-            <svg viewBox={viewBox} width="100%" height="100%" style={{ overflow: 'visible', transform: facing === 'right' ? 'scaleX(-1)' : undefined }}>
-                <BuddyArt uid={uid} id={agentId} mood={mood} look={small ? smallLook(agentId, look) : look} geometry={geometry} lit={!small} faceScale={small ? SMALL_FACE_SCALE : 1} detail={size / side} closesEyesAtRest={closesEyesAtRest} sticker={size >= STICKER_MIN_SIZE ? look.sticker : undefined} stickerMirrored={facing === 'right'} />
+            {/* Chrome paints a material's lighting filters black in an SVG it mirrors while painting: on a layer of
+                its own, the buddy is painted facing left and the compositor mirrors it. */}
+            <svg viewBox={viewBox} width="100%" height="100%" style={{ overflow: 'visible', ...(facing === 'right' && MIRRORED) }}>
+                <BuddyArt uid={uid} id={agentId} mood={mood} look={small ? smallLook(agentId, look) : look} geometry={geometry} lit={!small} faceScale={small ? SMALL_FACE_SCALE : 1} detail={size / side} closesEyesAtRest={closesEyesAtRest} sticker={size >= STICKER_MIN_SIZE ? look.sticker : undefined} stickerMirrored={facing === 'right'} santaHat={santaHat} />
             </svg>
             {badge && <span className={cn('absolute -bottom-1 flex', facing === 'right' ? '-left-1' : '-right-1')}>{badge}</span>}
         </span>

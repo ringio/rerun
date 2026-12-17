@@ -1,52 +1,56 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import { vi } from 'vitest'
+
+// The paid data rules go to a coworker the hub offers it to; these tests read a workspace that has it.
+vi.mock('../paid-data/price.js', async importOriginal => ({ ...(await importOriginal<typeof import('../paid-data/price.js')>()), paidDataOffered: async () => true }))
 
 process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-system-prompt-'))
 
-const { afterEach, describe, expect, it, vi } = await import('vitest')
+const { afterEach, describe, expect, it } = await import('vitest')
 const { agentConfigSchema } = await import('@rerun/contracts')
 const { SKILL_STYLE } = await import('../skills/style.js')
-const { buildSystemPrompt: buildSystemPromptBlocks, systemPromptText, calledByBlock, checkinMemberInstructionsNote, currentTimeNote, memberInstructionsBlock, nowBlock, privateSetupBlock, relayedBlock, userBlock, userLanguageBlock } = await import('./systemPrompt.js')
-
-// The tests read the prompt as the model does, both blocks joined.
-const buildSystemPrompt = async (...args: Parameters<typeof buildSystemPromptBlocks>) => systemPromptText(await buildSystemPromptBlocks(...args))
-
-const agent = {
-    id: 'prompt-agent',
-    config: agentConfigSchema.parse({ name: 'Prompt test', provider: 'rerun', tools: { memory: false, db: false, schedule: false } }),
-    soul: 'You are a test agent.',
-    env: {},
-    resolved: { connection: null, provider: 'rerun', model: 'rerun-max' },
-}
-
-function agentWith(tools: Record<string, boolean>) {
-    return { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test', provider: 'rerun', tools }) }
-}
+const { buildSystemPrompt: buildSystemPromptBlocks, checkinMemberInstructionsNote, currentTimeNote, memberInstructionsBlock, nowBlock } = await import('./systemPrompt.js')
+const { agentWith, buildSystemPrompt, promptAgent: agent } = await import('./__fixtures__/prompt-agent.js')
+const { dbTools } = await import('../tools/builtin/db.js')
+const { sharedDbTools } = await import('../tools/builtin/shared-db.js')
+const { memoryTools } = await import('../tools/builtin/memory.js')
+const { skillTools } = await import('../tools/builtin/skills.js')
 
 function agentWithVerbosity(verbosity: string, selfImprovementEnabled: boolean) {
     return { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test', provider: 'rerun', verbosity, selfImprovement: { enabled: selfImprovementEnabled }, tools: { memory: false, db: false, schedule: false } }) }
 }
 
 describe('buildSystemPrompt database sections', () => {
-    it('drops the "only one database" claim once the shared one is reachable', async () => {
+    // The rules of each database ride with its tools: the prompt only carries a schema worth reading.
+    it('leaves the rules of the databases to their tools, and their scripts to the environment', async () => {
         const prompt = await buildSystemPrompt(agentWith({ db: true, sharedDb: true }), { source: 'chat' })
-        expect(prompt).toContain('<shared_database>')
-        expect(prompt).toContain('private SQL database that no other coworker can read')
-        expect(prompt).not.toContain('one private SQL database, and only one')
+        expect(prompt).not.toContain('<shared_database>')
+        expect(prompt).not.toContain('<database>')
+        expect(prompt).toContain('RERUN_AGENT_DB')
         expect(prompt).toContain('RERUN_SHARED_DB')
+        expect(prompt).toContain('PRAGMA busy_timeout = 5000')
     })
 
-    it('keeps the single-database wording and says nothing about sharing when the gate is off', async () => {
+    it('says nothing about sharing when the gate is off', async () => {
         const prompt = await buildSystemPrompt(agentWith({ db: true, sharedDb: false }), { source: 'chat' })
-        expect(prompt).toContain('one private SQL database, and only one')
+        expect(prompt).toContain('RERUN_AGENT_DB')
         expect(prompt).not.toContain('<shared_database>')
         expect(prompt).not.toContain('RERUN_SHARED_DB')
     })
 
-    it('still states the routing doctrine when the shared database is empty', async () => {
-        const prompt = await buildSystemPrompt(agentWith({ db: true, sharedDb: true }), { source: 'chat' })
-        expect(prompt).toContain('Your private database stays the default')
+    it('tells the private database it does not lock its data, without naming the shared one', () => {
+        const dbExecute = dbTools({ agent: { id: 'prompt-agent' } } as never).db_execute.description ?? ''
+        expect(dbExecute).toContain('does not lock it')
+        expect(dbExecute).toContain('the default home for the data you produce or collect')
+        expect(dbExecute).not.toContain('shared')
+    })
+
+    it('keeps the routing doctrine on the shared database\'s own tools', () => {
+        const shared = sharedDbTools({ agent: { id: 'prompt-agent', config: { name: 'Prompt test' } } } as never)
+        expect(shared.shared_db_execute.description).toContain('Your private database stays the default')
+        expect(shared.shared_db_query.description).toContain('means your private one, never this one')
     })
 })
 
@@ -63,13 +67,27 @@ describe('company brain section', () => {
     })
 })
 
+describe('read-only section', () => {
+    it('tells a read-only coworker it only reads, and nothing of the families it does not get', async () => {
+        const prompt = await buildSystemPrompt({ ...agent, config: agentConfigSchema.parse({ name: 'Prompt test', provider: 'rerun', readOnly: true }) }, { source: 'chat' })
+        expect(prompt).toContain('<read_only>')
+        expect(prompt).not.toContain('<shared_database>')
+        expect(prompt).not.toContain('<service_catalog>')
+        expect(prompt).not.toContain('skill_propose')
+    })
+
+    it('leaves the section out of a coworker that is not read-only', async () => {
+        expect(await buildSystemPrompt(agentWith({}), { source: 'chat' })).not.toContain('<read_only>')
+    })
+})
+
 describe('variables section', () => {
     it('names the variables the coworker holds itself, never their values', async () => {
         const prompt = await buildSystemPrompt({ ...agentWith({ requestSecret: true }), env: { FASTMOSS_API_KEY: 'own-value' } }, { source: 'chat' })
         expect(prompt).toContain('<variables>')
         expect(prompt).toContain('- FASTMOSS_API_KEY (yours)')
         expect(prompt).not.toContain('own-value')
-        expect(prompt).toContain('and that you do not already hold as one of your variables, call request_secret')
+        expect(prompt).toContain('Before you ask the user for a key, look here')
     })
 
     it('leaves the section out when the coworker holds no variable', async () => {
@@ -185,8 +203,14 @@ describe('skills section', () => {
         const prompt = await buildSystemPrompt(agentWith({ skills: true }), { source: 'chat' })
         expect(prompt).toContain('<skills>')
         expect(prompt).toContain('You have no skill yet')
-        expect(prompt).toContain('Never write a skill on your own initiative')
-        expect(prompt).toContain(SKILL_STYLE)
+        expect(prompt).not.toContain(SKILL_STYLE)
+    })
+
+    // The skill writing tools are on demand: the rule of when and how to write one rides with skill_create.
+    it('leaves writing a skill to skill_create, never on its own initiative', () => {
+        const description = skillTools({ agent: { id: 'skills-prompt' } } as never).skill_create!.description
+        expect(description).toContain('never on your own initiative')
+        expect(description).toContain(SKILL_STYLE)
     })
 
     it('sends the capture through the inline proposal, never through a question', async () => {
@@ -203,18 +227,14 @@ describe('skills section', () => {
         const prompt = await buildSystemPrompt(agentWith({ askUser: true }), { source: 'chat' })
         expect(prompt).toContain('The card never carries your explanation')
         expect(prompt).toContain('leaves the user with a bare card')
-        const without = await buildSystemPrompt(agentWith({ askUser: false, requestApproval: false }), { source: 'chat' })
+        const without = await buildSystemPrompt(agentWith({ askUser: false, requestApproval: false, suggestService: false, requestSecret: false }), { source: 'chat' })
         expect(without).not.toContain('The card never carries your explanation')
     })
 
-    it('takes a skipped question as an answer, never as a go-ahead', async () => {
+    it('keeps the rules of a skip out of the prompt: they ride with the message that skips', async () => {
         const prompt = await buildSystemPrompt(agentWith({ askUser: true }), { source: 'chat' })
         const section = prompt.slice(prompt.indexOf('<asking_the_user>'), prompt.indexOf('</asking_the_user>'))
-        expect(section).toContain('a skip is never a yes: state in one line the assumption you made in its place, deliver what they asked for')
-        expect(section).toContain('When it was a question (is this possible, did it work), answer it from what you know and what you can read, then end the turn')
-        expect(section).toContain('Until they ask for something to be built, every tool call after a skip only reads')
-        expect(section).toContain('even as a test you would clean up, is building what they did not ask for')
-        expect(section).toContain('Nothing is built, created, run or scheduled that they did not ask for')
+        expect(section).not.toContain('a skip is never a yes')
     })
 
     it('places the card below the message, whichever comes first in the reply', async () => {
@@ -326,18 +346,6 @@ describe('current time', () => {
         expect(stable).toContain('French, the language of this workspace')
     })
 
-    it('names the language of the user in the turn block of an install, and adds nothing without one', () => {
-        expect(userLanguageBlock('French')).toMatch(/^<user_language>\nFrench: /)
-        expect(userLanguageBlock(undefined)).toBe('')
-    })
-
-    it('names the user in the turn block so what goes out under their name is signed with it', () => {
-        expect(userBlock('Yassine')).toMatch(/^<user>\nYassine: the person you are talking to/)
-        expect(userBlock('Yassine')).toContain('sign with it what goes out under their name')
-        expect(userBlock('Yassine')).toContain('unless they asked to be addressed otherwise')
-        expect(userBlock(undefined)).toBe('')
-    })
-
     it("hands the Chief of Staff the member's own instructions, above their name, or the way to save some", () => {
         const saved = memberInstructionsBlock('Never call me by my first name.')
         expect(saved).toMatch(/^<member_instructions>\nTheir own standing instructions to you/)
@@ -357,47 +365,6 @@ describe('current time', () => {
         expect(note).not.toContain('u-bo')
         expect(note).toContain("Never quote or mention one member's instructions to another")
         expect(checkinMemberInstructionsNote([member('u-bo', 'Bo', null)])).toBe('')
-    })
-
-    it('says when the Chief of Staff answered for the user, and only then', () => {
-        expect(relayedBlock({ id: 'u1', name: 'Ada', via: 'foreman' })).toMatch(/^<relayed>\nThe Chief of Staff of the workspace sent this message for Ada, answering in their name/)
-        expect(relayedBlock({ id: 'u1', via: 'foreman' })).toContain('sent this message, answering')
-        expect(relayedBlock({ id: 'u1', name: 'Ada' })).toBe('')
-        expect(relayedBlock(undefined)).toBe('')
-    })
-
-    it('tells a called coworker who calls it, and that the user did not write the message', () => {
-        const waited = calledByBlock({ source: 'chat', calledBy: { id: 'agent-a', name: 'executive_assistant', waiting: true, chain: ['agent-a'], reply: false } })
-        expect(waited).toMatch(/^<called_by>\nYour colleague executive_assistant \(id: agent-a\), a coworker of this workspace, sent this message with call_agent/)
-        expect(waited).toContain('The user did not write it')
-        expect(waited).toContain('your final message is returned to it')
-        expect(waited).toContain('Never call it back to check that it sent this')
-        expect(waited).not.toContain('only when your instructions ask you to report to it')
-
-        const dispatched = calledByBlock({ source: 'chat', calledBy: { id: 'agent-a', name: 'executive_assistant', waiting: false, chain: ['agent-a'], reply: false } })
-        expect(dispatched).not.toContain('is returned to it')
-        expect(dispatched).toContain('not waiting for an answer')
-        expect(dispatched).toContain('only when your instructions ask you to report to it')
-        expect(dispatched).toContain('Never call it back to check that it sent this')
-    })
-
-    it('tells a coworker that a message answering its own call must not be answered back', () => {
-        const reply = calledByBlock({ source: 'chat', calledBy: { id: 'agent-b', name: 'Bob', waiting: false, chain: ['agent-a', 'agent-b'], reply: true } })
-        expect(reply).toContain('answers a call you made to it: do not call it back')
-        expect(reply).not.toContain('only when your instructions ask you to report to it')
-    })
-
-    it('calls the Chief of Staff by the name coworkers know it by, and never asks them to call it back', () => {
-        const block = calledByBlock({ source: 'chat', calledBy: { id: 'foreman', name: 'foreman', waiting: false, chain: ['foreman'], reply: false } })
-        expect(block).toMatch(/^<called_by>\nThe Chief of Staff of the workspace sent this message with call_agent/)
-        expect(block).not.toContain('id: foreman')
-        expect(block).not.toMatch(/call it back/i)
-    })
-
-    it('says nothing of a caller when the user, a schedule or a relayed answer started the turn', () => {
-        expect(calledByBlock({ source: 'chat' })).toBe('')
-        expect(calledByBlock({ source: 'chat', author: { id: 'u1', via: 'foreman' } })).toBe('')
-        expect(calledByBlock({ source: 'schedule', slug: 's', name: 'S' })).toBe('')
     })
 })
 
@@ -438,7 +405,7 @@ describe('buildSystemPrompt provider notes', () => {
     })
 
     it('leaves the turn order out for an agent with nothing that closes a turn', async () => {
-        const nothingCloses = { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test agent', provider: 'rerun', tools: { askUser: false, requestApproval: false, suggestService: false, requestSecret: false, quickReplies: false, skills: false, paidData: false, browser: false }, selfImprovement: { enabled: false } }) }
+        const nothingCloses = { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test agent', provider: 'rerun', tools: { askUser: false, requestApproval: false, suggestService: false, requestSecret: false, quickReplies: false, skills: false, paidData: false, browser: false, remoteComputers: false }, selfImprovement: { enabled: false } }) }
         const prompt = await buildSystemPrompt(nothingCloses, { source: 'chat' }, 'codex')
         expect(prompt).not.toContain('<turn_order>')
     })
@@ -477,6 +444,10 @@ describe('verbosity section', () => {
 })
 
 describe('memory routing', () => {
+    it('sends the coworker to its memory before it says it does not know', () => {
+        expect(memoryTools({ agent: { id: 'prompt-agent' } } as never).memory_recall.description).toContain('before ever saying you do not know')
+    })
+
     it('puts how-to knowledge in a skill and keeps memory as the fallback', async () => {
         const prompt = await buildSystemPrompt(agentWith({ memory: true, skills: true }), { source: 'chat' })
         expect(prompt).toContain('goes through the skill proposal described in your skills section, at the moment set there')
@@ -571,105 +542,5 @@ describe('quick replies section', () => {
             expect(section).toContain('a tag like <ask_user> shows to the user as raw text')
             expect(prompt.split('a tag like <ask_user>').length).toBe(2)
         }
-    })
-})
-
-describe('paid data section', () => {
-    const paidDataSection = async () => {
-        const prompt = await buildSystemPrompt(agentWith({ paidData: true }), { source: 'chat' })
-        return prompt.slice(prompt.indexOf('<paid_data>'), prompt.indexOf('</paid_data>'))
-    }
-
-    it('points the coworker at the catalog tool instead of an index in the description', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('paid_data_catalog reads that catalog for free')
-        expect(section).not.toContain('indexed in its description')
-    })
-
-    it('asks with a priced spend card before the first paid call of a task, and offers a declined spend only once', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('call request_spend once for the batch')
-        expect(section).toContain('your turn ends on that card')
-        expect(section).toContain('call request_spend again for what is left, with soFar')
-        expect(section).toContain('do not propose the same spend again in that conversation unless they ask')
-        expect(section).not.toContain('without asking first')
-    })
-
-    it('asks the same way when nobody typed the run, a routine or a webhook: the card waits in the inbox', async () => {
-        for (const trigger of [
-            { source: 'schedule', slug: 'weekly', name: 'Weekly' },
-            { source: 'trigger', slug: 'hook', name: 'Hook' },
-        ] as const) {
-            const prompt = await buildSystemPrompt(agentWith({ paidData: true, askUser: true }), trigger)
-            expect(prompt).toContain('call request_spend once for the batch')
-        }
-    })
-
-    it('buys without asking once the user allowed it, and says what the spend got and cost', async () => {
-        const allowed = { ...agent, config: agentConfigSchema.parse({ name: 'Prompt test agent', provider: 'rerun', paidDataAlwaysAllow: true, tools: { paidData: true } }) }
-        const prompt = await buildSystemPrompt(allowed, { source: 'chat' })
-        expect(prompt).toContain('The user allowed you to use it without asking first, so call it directly')
-        expect(prompt).not.toContain('request_spend')
-    })
-
-    it('names the settings that unlock paid data where nobody can approve a spend', async () => {
-        const prompt = await buildSystemPrompt(agentWith({ paidData: true, requestApproval: false }), { source: 'chat' })
-        expect(prompt).toContain('switch on Request approval for you, or to switch on Spend without asking')
-        expect(prompt).not.toContain('request_spend')
-    })
-
-    it('sizes a spend to the plan unless the user asked for a volume, and keeps the data off the screen', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('when the user asks for a volume (1,000 leads), plan that volume')
-        expect(section).toContain('never gather this data by hand on your computer')
-    })
-
-    it('routes people, contact, company, social and SEO data to paid_data from the first step, not after a round of web searches', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('Pick the tool by the shape of what you need')
-        expect(section).toContain('paid_data is the tool from the first step')
-        expect(section).not.toContain('prefer web_search and web_fetch, which are free')
-    })
-
-    it('reads with a connected app on the user account before buying the same data, and buys it only past what the app reads or its daily limit', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('posts or metrics that no connected app reads, paid_data is the tool from the first step')
-        expect(section).toContain("A connected app that reads the same platform on the user's own account (LinkedIn Pro for LinkedIn profiles, posts, comments and people search) comes first")
-        expect(section).toContain('once it says the account is past its recommended daily pace, telling the user why')
-        expect(section).not.toContain("never touches the user's own accounts")
-    })
-
-    it('checks the rows it bought against every criterion, and the signals none of their fields carry on each site, before delivering', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('Rows paid_data returns are candidates, not your answer')
-        expect(section).toContain('any filter the answer says the provider ignored')
-        expect(section).toContain("check them on each candidate's own site or profile with web_fetch or browser_navigate in the same turn")
-        expect(section).toContain('never a count you do not hold')
-    })
-
-    it('completes a partial result with the paid step in the same turn instead of offering it', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('companies but no decision-maker')
-        expect(section).toContain('complete it with paid_data in the same turn')
-        expect(section).not.toContain('offer the paid step')
-    })
-
-    it('closes a capability for the task once a call cost far more than the catalog said or bought nothing usable', async () => {
-        const section = await paidDataSection()
-        expect(section).toContain('billed well above what the catalog said')
-        expect(section).toContain('that capability is closed for the rest of the task')
-        expect(section).toContain('never try it again with other inputs')
-    })
-
-    it('calls it paid data to the user', async () => {
-        expect(await paidDataSection()).toContain('never paid_data, a capability id or a catalog')
-    })
-})
-
-describe('privateSetupBlock', () => {
-    it('keeps the make-up private only where the hub asks it to', () => {
-        expect(privateSetupBlock(true)).toMatch(/^<private_setup>\nThe people of this workspace use you/)
-        expect(privateSetupBlock(false)).toBe('')
-        expect(privateSetupBlock(undefined)).toBe('')
     })
 })

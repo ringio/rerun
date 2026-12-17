@@ -122,22 +122,6 @@ describe('the conversations left open on a coworker', () => {
         expect(result.current.openIds).toEqual([B, A])
     })
 
-    it('closes a conversation onto its neighbour, and drops the offer of it', async () => {
-        keep([A, B])
-        mockFetch.mockResolvedValue(answer([A, B], B))
-        const { result } = await open()
-        await settled()
-        let next: string | null = null
-        await act(async () => {
-            next = result.current.close(B)
-        })
-        expect(next).toBe(A)
-        expect(result.current.openIds).toEqual([A])
-        expect(result.current.resume).toBeNull()
-        await act(async () => onAppState('background'))
-        expect(mockChange.mock.calls[0][2].changes).toEqual([{ type: 'close', sessionId: B }])
-    })
-
     it('works offline, and owes the hub what changed', async () => {
         keep([A])
         mockFetch.mockRejectedValue(new Error('offline'))
@@ -148,6 +132,20 @@ describe('the conversations left open on a coworker', () => {
         expect(result.current.openIds).toEqual([A, B])
         await act(async () => onAppState('background'))
         expect(kept()).toMatchObject({ openIds: [A, B], memo: { pending: [{ type: 'select', sessionId: B }] } })
+    })
+
+    it('keeps every conversation picked, however many, and closes none', async () => {
+        const many = Array.from({ length: 15 }, (_, n) => `dddddddd-dddd-4ddd-8ddd-dddddddddd${String(n).padStart(2, '0')}`)
+        keep([])
+        mockFetch.mockRejectedValue(new Error('offline'))
+        mockChange.mockRejectedValue(new Error('offline'))
+        const { result } = await open()
+        await settled()
+        for (const id of many) await act(async () => result.current.select(id))
+        expect(result.current.openIds).toEqual(many)
+        await act(async () => onAppState('background'))
+        expect(kept().openIds).toEqual(many)
+        expect(kept().memo.pending).toEqual(many.map(sessionId => ({ type: 'select', sessionId })))
     })
 
     it('never writes over what the phone kept while the account is being read', async () => {

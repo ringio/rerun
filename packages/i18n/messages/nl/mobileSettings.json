@@ -1,7 +1,6 @@
 {
     "preferences": {
         "title": "Voorkeuren",
-        "close": "Sluiten",
         "yourAccount": "Je account",
         "workspace": "Workspace",
         "aiProviders": "AI-providers",
@@ -9,15 +8,18 @@
         "appearanceSystem": "Systeem",
         "appearanceLight": "Licht",
         "appearanceDark": "Donker",
+        "holidayTheme": "Feestdagenthema",
         "coworkers": "Coworkers",
         "groupRecent": "Recent",
         "groupByBox": "Per Box",
         "openLinksIn": "Links openen in",
         "linksBrowser": "Browser",
-        "linksRerun": "Rerun",
+        "linksRerun": "{brand}",
         "language": "Taal",
         "notifications": "Meldingen",
         "pushOff": "Push uit",
+        "storage": "Opslag",
+        "computers": "Computers",
         "support": "Support",
         "contactSupport": "Contact met support",
         "privacy": "Privacybeleid",
@@ -27,7 +29,8 @@
         "environment": "Omgeving",
         "signOut": "Uitloggen",
         "deleteAccount": "Account verwijderen",
-        "server": "Server"
+        "server": "Server",
+        "voice": "Gespreksstem"
     },
     "notifications": {
         "title": "Meldingen",
@@ -39,7 +42,9 @@
             "off": "Uit",
             "turnOn": "Aanzetten",
             "openSettings": "{platform, select, android {Android-instellingen openen} other {iOS-instellingen openen}}",
-            "footnote": "{platform, select, android {Niets hieronder bereikt deze telefoon zolang push uit staat.} other {Niets hieronder bereikt deze iPhone zolang push uit staat.}}"
+            "footnote": "{platform, select, android {Niets hieronder bereikt deze telefoon zolang push uit staat.} other {Niets hieronder bereikt deze iPhone zolang push uit staat.}}",
+            "workspaceOn": "{platform, select, android {Deze telefoon krijgt meldingen van {workspace}. Elke workspace heeft een eigen schakelaar.} other {Deze iPhone krijgt meldingen van {workspace}. Elke workspace heeft een eigen schakelaar.}}",
+            "workspaceOff": "{platform, select, android {Niets uit {workspace} bereikt deze telefoon zolang push hier uit staat.} other {Niets uit {workspace} bereikt deze iPhone zolang push hier uit staat.}}"
         },
         "channels": {
             "messages": {
@@ -136,8 +141,121 @@
             "deny": "Geweigerd. {agent} doet het niet.",
             "reply": "Verstuurd. {agent} is ermee bezig.",
             "failed": "Niet verstuurd: {reason}",
-            "signedOut": "Open Rerun om opnieuw in te loggen.",
+            "signedOut": "Open {brand} om opnieuw in te loggen.",
             "fallbackAgent": "Je coworker"
         }
+    },
+    "storage": {
+        "title": "Opslag",
+        "of": "van {total}",
+        "free": "{percent} · {free} vrij",
+        "measured": "Gemeten {ago}",
+        "measuring": "Schijf wordt gemeten…",
+        "tabs": {
+            "overview": "Overzicht",
+            "files": "Grootste bestanden"
+        },
+        "freeNow": "Nu {size} vrijmaken",
+        "overview": "Wat de schijf vult",
+        "kinds": {
+            "coworker": "Coworkers",
+            "shared": "Gedeelde bestanden",
+            "brain": "Brain",
+            "uploads": "Chat-uploads",
+            "caches": "Caches",
+            "logs": "Logs",
+            "system": "Systeem"
+        },
+        "hints": {
+            "coworker": "Hun bestanden, databases, geheugen en skills",
+            "shared": "De gedeelde map en database",
+            "brain": "Bedrijfspagina's en gedeelde skills",
+            "uploads": "Bestanden die in de chats zijn verstuurd",
+            "caches": "Installatiedownloads, opnieuw opgehaald als dat nodig is",
+            "logs": "Wat de engine en de opdrachten schreven",
+            "system": "Nodig om de machine te laten draaien"
+        },
+        "parts": {
+            "files": "Bestanden",
+            "database": "Database",
+            "memory": "Geheugen",
+            "skills": "Skills",
+            "browser": "Browser"
+        },
+        "otherCoworkers": "Andere coworkers",
+        "grew": "+{size} deze week",
+        "empty": "Niets groots hier",
+        "clear": "Leegmaken",
+        "delete": "Verwijderen",
+        "cancel": "Annuleren",
+        "confirm": {
+            "deleteTitle": "{name} verwijderen?",
+            "deleteBody": "Dit maakt {size} vrij. Dit kan niet ongedaan worden gemaakt.",
+            "deleteFolderBody": "De map en alles erin verdwijnen, wat {size} vrijmaakt. Dit kan niet ongedaan worden gemaakt.",
+            "clearTitle": "{name} leegmaken?",
+            "clearBody": "Dit maakt {size} vrij. Coworkers downloaden wat ze nodig hebben opnieuw bij hun volgende installatie.",
+            "clearLogsBody": "Dit maakt {size} vrij. De logs van de laatste uren blijven."
+        },
+        "freeAdminOnly": "Alleen een admin van de workspace kan ruimte vrijmaken.",
+        "freeFailed": "Kon deze ruimte niet vrijmaken. Probeer het zo opnieuw.",
+        "error": {
+            "noEngine": {
+                "title": "Nog geen machine",
+                "description": "Opslag verschijnt zodra de machine van de workspace zijn eerste coworker draait."
+            },
+            "unreachable": {
+                "title": "Opslag is nu niet beschikbaar",
+                "description": "De machine van de workspace antwoordde niet. Probeer het zo opnieuw."
+            },
+            "outdated": {
+                "title": "Opslag heeft een nieuwere machine nodig",
+                "description": "De machine van de workspace draait een oudere versie. Opslag verschijnt zodra hij is bijgewerkt."
+            }
+        }
+    },
+    "computers": {
+        "title": "Computers",
+        "loadFailed": "Computers laden mislukt",
+        "empty": "Geen computer gekoppeld",
+        "perCoworker": "Per coworker",
+        "everyoneElse": "Elke andere coworker volgt {mode}",
+        "add": "Coworker toevoegen",
+        "modeOf": "Goedkeuringsmodus van {name}",
+        "durationOf": "Hoe lang {name} de modus houdt",
+        "remove": "Terug naar de modus van de computer",
+        "modes": {
+            "ask": {
+                "label": "Elke keer vragen",
+                "description": "Elk commando wacht op een ja"
+            },
+            "remember": {
+                "label": "Vragen, dan onthouden",
+                "description": "Sta een programma altijd toe zodra je het vertrouwt"
+            },
+            "full": {
+                "label": "Volledige toegang",
+                "description": "Draait zonder te vragen, behalve gevoelige mappen"
+            }
+        },
+        "durations": {
+            "none": "Geen einddatum",
+            "hour": "1 uur lang",
+            "tonight": "Tot vanavond",
+            "week": "7 dagen lang"
+        },
+        "noEnd": "Geen einddatum",
+        "endsIn": "{unit, select, minute {Eindigt over {count} min} hour {Eindigt over {count} u} other {Eindigt over {count} d}}",
+        "ended": "Afgelopen",
+        "exclusions": "Vraagt altijd",
+        "exclusionPlaceholder": "git push, ~/.ssh…",
+        "stopAsking": "Niet meer vragen voor {label}",
+        "managersOnly": "Alleen een admin of degene die hem koppelde kan dit wijzigen",
+        "needsEngine": "Beschikbaar zodra de machine van de workspace reageert"
+    },
+    "voice": {
+        "title": "Gespreksstem",
+        "phone": "Telefoonstem",
+        "preview": "Hoi, met {name}. Wat kan ik voor je doen?",
+        "previewPhone": "Hoi, dit is de stem van je telefoon. Wat kan ik voor je doen?"
     }
 }

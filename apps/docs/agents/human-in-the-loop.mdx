@@ -50,13 +50,24 @@ When a coworker uses any of these, it **stops its turn**. A card appears in the 
 
 A coworker asks one thing at a time, batching everything into a single card, so you are never facing three stacked cards. Closing a card without answering tells the coworker you skipped it: it is told to carry on with what you asked for, and not to take a skip as a go-ahead for anything else.
 
+## Who approves
+
+By default, whoever is in the conversation answers the coworker's approvals. To have one member approve everything a coworker asks, for instance the workspace owner while an assistant does the chatting, pick that member in **Approved by**, under **Request approval** in the coworker's [capabilities](/agents/configure#who-approves). Then:
+
+- The coworker addresses every approval card to that member, and says in the chat who has to approve.
+- The card reaches that member alone: their **Needs you**, toast, push notification and email. Nobody else is notified.
+- Anyone else in the conversation sees one line instead of the card: the action, **Waiting for** and the member's name, and an **Approve** button they cannot press. Until the member answers, the conversation takes no other message: whatever someone else wrote there would read as the answer. **Mark as read** leaves the card in the member's **Needs you**.
+- Only the member's answer resumes the run, wherever it comes from: the chat, the inbox, a push, Slack or your Chief of Staff answering in their name.
+
+If the member leaves the workspace or no longer reaches the coworker's Box, the setting is cleared as soon as the conversation is opened or answered, and the card goes back to whoever is in the conversation. Questions, credentials and the other pauses still go to the person in the chat.
+
 **Always allow** on a spend approval switches on **Spend without asking** for that coworker: it stops asking before paid data, which lets its scheduled runs and delegated tasks spend while you are away. Turn it back off in **Settings** > **Capabilities**.
 
-Each pause comes from a [capability](/agents/configure#capabilities): **Ask you questions**, **Request approval**, **SuggestService**, **Ask for a credential**, **Improve itself** for the MCP sign-in, **Browser** for the takeover, **Use linked computers** for a computer access or a computer to link, and **Leads, data & media** with **Request approval** for the spend. Turn the capability off and the coworker cannot pause that way. The request to the Rerun team is not a capability: every coworker and the Chief of Staff have it on Rerun Cloud, and a self-hosted install, with no team at the other end, never shows it.
+Each pause comes from a [capability](/agents/configure#capabilities): **Ask you questions**, **Request approval**, **SuggestService**, **Ask for a credential**, **Improve itself** for the MCP sign-in, **Use a browser** for the takeover, **Use linked computers** for a computer access or a computer to link, and **Leads, data & media** with **Request approval** for the spend. Turn the capability off and the coworker cannot pause that way. The request to the Rerun team is not a capability: every coworker and the Chief of Staff have it on Rerun Cloud, and a self-hosted install, with no team at the other end, never shows it.
 
 ## The secret guarantee
 
-When a coworker needs an API key, it never asks for it in the chat. It opens a masked form, and the value goes straight into the coworker's variables, on your workspace's machine. It is never sent to the model.
+When a coworker needs an API key, it never asks for it in the chat. It opens a masked form, and the value goes straight into the coworker's variables, on your workspace's machine. It is never sent to the model. You can replace or delete it later in **Settings** > **General** > **Variables**, see [Its variables](/agents/apps#its-variables).
 
 The [Chief of Staff](/chief-of-staff)'s form can send the value to the [Vault](/vault) instead, when you ask it to keep a key there: the value goes straight to the Vault entry, with your rights, and the Chief of Staff only learns which entry holds it.
 
@@ -72,7 +83,11 @@ Separate from the pauses, a coworker can tell you something and keep working. Th
 
 A notification is one of these kinds: `info`, something to look at, sent by the coworker's **Notify** capability; `done` and `error`, when a run finishes or fails; and `question`, `approval` and `connector`, raised by the pauses above.
 
-Everything waiting for you is collected in the coworker's **Threads**, under **Needs you**, and in the workspace inbox.
+Everything waiting for you is collected in the coworker's **Threads**, under **Needs you**, and in the workspace inbox. A request answered in one place leaves the others on its own: answer it in the conversation, in another tab or from your phone, or let a teammate answer it, and its card in the inbox closes, without a reload.
+
+### Glance at a coworker
+
+Keep the pointer on a coworker for a moment, on the board or in the [Classic view](/concepts#classic-view), and a card opens above it or beside it with what it waits on: its requests first, then an error or a heads-up, a mention, and the finished runs you have not opened, the newest first. Each card shows its kind, the conversation and when. Answer a single question or approve or decline a single approval right there; mark an error, a mention or a finished run as read. The dots at the bottom, or the arrow keys, go from one card to the next, and **Open chat** opens the conversation of the card shown. On the board, a coworker with nothing waiting shows what it is doing or did last; in the Classic view, it opens no card, its line already says it. The card closes once the pointer leaves the coworker and the card. The Chief of Staff has the same card in the Classic view. A touch screen has no hover: a tap opens the coworker as before.
 
 ## Mentions from a teammate
 
@@ -92,7 +107,7 @@ Your [Chief of Staff](/chief-of-staff#answer-your-inbox) can also answer them fo
 
 ## Choose what reaches you
 
-Open the workspace menu and click **Notifications**. The settings are yours, not the workspace's.
+Open the workspace pill, then **Settings**, then **Notifications** > **Coworkers**. The settings are yours, not the workspace's, and each of your workspaces has its own: choosing **Nothing** in one leaves the others as they are. A workspace you never changed them in follows the settings you had before. **Account emails** are the same in every workspace: they live under **My account** > **Emails**.
 
 **Notify me about** sets the rule for every coworker:
 
@@ -100,7 +115,7 @@ Open the workspace menu and click **Notifications**. The settings are yours, not
 | --- | --- |
 | **Everything** | Every run in the workspace, whoever started it |
 | **My runs and what I follow** | Runs you start, conversations you are in, coworkers you follow. Recommended, and the default |
-| **Only when I am needed** | Questions, approvals and errors in your runs, and mentions. A finished run stays quiet, and out of your inbox and the count on the app icon |
+| **Only when I am needed** | Questions, approvals and errors in your runs, and mentions. A finished run stays quiet, and out of your inbox, the count on the app icon and the number on each coworker |
 | **Nothing** | You check the inbox yourself |
 
 **Per coworker** overrides that rule for one coworker: **Default** follows your setting, **All activity** sends you every run of it, **Muted** sends nothing (the board still shows it). A teammate's mention reaches you even from a muted coworker: only **Nothing** keeps it quiet, and it still waits in your inbox. Set it here with **Add**, or from the bell on the coworker card, which also offers **Follow its scheduled tasks** so they reach you like your own runs. A single scheduled task or trigger has its own **Notify me** switch in its editor.
@@ -112,11 +127,11 @@ A coworker called for you, by the Chief of Staff or by a coworker you asked, eve
 - **Toast in the app**: pops up above your inbox while Rerun is open.
 - **Browser notifications**: once you allow notifications in your browser, a question, an approval, an error and whatever else your rule lets through show as a system notification, even with every Rerun tab closed. Click it to open the conversation. While a Rerun tab of that workspace is on screen, the toast shows instead (Safari shows both). They work in Chrome, Edge and Firefox while the browser runs (on Android even with it closed), and in Safari on a Mac. On an iPhone or iPad, add Rerun to your Home Screen from Safari's Share menu first, then allow notifications from it. They follow the same limits as the phone app's push notifications. Signing out of Rerun stops them in that browser.
 - **Sound**: only when a coworker needs you, a teammate mentions you, or something breaks.
-- **Email**: when a coworker asks a question, needs an approval or an app, or breaks while you are away. A mention is never emailed. Off until you turn it on. One email per incident, never more than 3 a day. A run that goes well is never emailed.
+- **Email**: when a coworker asks a question, needs an approval or an app while you are away. A mention is never emailed, nor a coworker that breaks: its failures show in the app, and in the [alerts](#alerts) you set. Off until you turn it on. One email per incident, never more than 3 a day. A run that goes well is never emailed.
 
 ### Alerts
 
-The **Alerts** tab tells you when things pile up rather than at each event: runs that keep failing, a routine that does not succeed, requests left waiting. Each alert is yours, in the workspace you set it in, and counts only the coworkers of the [Boxes](/concepts) you can see. The Chief of Staff is not counted.
+**Notifications** > **Alerts** tells you when things pile up rather than at each event: runs that keep failing, a routine that does not succeed, requests left waiting. Each alert is yours, in the workspace you set it in, and counts only the coworkers of the [Boxes](/concepts) you can see. The Chief of Staff is not counted.
 
 Click **New alert** and pick one of three kinds, or one of the suggestions when you have none yet. The alert opens as a sentence: click a value to change it. Changes are saved as you go. You can set up to 20 alerts per workspace.
 
@@ -130,7 +145,7 @@ Click **New alert** and pick one of three kinds, or one of the suggestions when 
 
 Under the sentence, **Would have gone off N times in the last 7 days** replays the alert on your coworkers' last week. In the list, each alert says how many times it **Went off this week**, and its switch turns it off without deleting it. The bin at the top of an alert deletes it, after a confirmation. Clicking an alert that went off opens the last failure or the oldest request it is about.
 
-**Account emails** turns **Trial & billing** and **Product updates** on or off. **Trial & billing** includes the alerts sent to admins when something stops coworkers: an AI account that is signed out or a key its provider refuses (one email per account, until it works again), an app or MCP server of the [Vault](/vault#when-a-connection-stops-working) that stopped working (one email per entry, until it works again), Rerun credits that run out, and the disk of the machine once it is 80% full, then 95% full (one email each time the disk crosses the line). They are sent even when **Email** is off. A declined payment is always emailed to admins.
+**Account emails**, under **My account** > **Emails** in **Settings**, turns **Trial & billing** and **Product updates** on or off. **Trial & billing** includes the alerts sent to admins when something stops coworkers: an AI account that is signed out or a key its provider refuses (one email per account, until it works again), an app or MCP server of the [Vault](/vault#when-a-connection-stops-working) that stopped working (one email per entry, until it works again), Rerun credits that run out, and the disk of the machine once it is 90% full (one email a month at most, with how to free space and, on a plan that can buy them, the extra storage and the bigger machines with their prices). They are sent even when **Email** is off. A declined payment is always emailed to admins.
 
 The [desktop app](/desktop-app) shows notifications from your system, and the [iPhone and Android app](/iphone-app) sends push notifications. An approval, a spend or a question can be [answered from the push](/iphone-app#what-you-can-do) without opening the app.
 

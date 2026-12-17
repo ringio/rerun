@@ -1,30 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { heldCallMiddleware } from './held-wire.js'
+import { wireOf } from './__fixtures__/wire.js'
 
 const wire = heldCallMiddleware([
     { callTool: 'mcp_call', names: ['linear_list_issues'] },
     { callTool: 'tool_call', names: ['trigger_create', 'request_mcp_sign_in'] },
 ])
 
-async function received(parts: unknown[]): Promise<unknown[]> {
-    const doStream = async () => ({
-        stream: new ReadableStream({
-            start(controller) {
-                for (const part of parts) controller.enqueue(part)
-                controller.close()
-            },
-        }),
-    })
-    const { stream } = await (wire.wrapStream as unknown as (options: { doStream: typeof doStream }) => Promise<{ stream: ReadableStream<unknown> }>)({ doStream })
-    const out: unknown[] = []
-    for await (const part of stream as unknown as AsyncIterable<unknown>) out.push(part)
-    return out
-}
-
-async function sent(prompt: unknown[]): Promise<unknown[]> {
-    const transform = wire.transformParams as unknown as (options: { params: { prompt: unknown[] } }) => Promise<{ prompt: unknown[] }>
-    return (await transform({ params: { prompt } })).prompt
-}
+const { received, sent } = wireOf(wire)
 
 const call = (toolName: string, input: unknown, toolCallId = 'c1') => ({ type: 'tool-call', toolCallId, toolName, input: JSON.stringify(input) })
 
@@ -64,6 +47,19 @@ describe('heldCallMiddleware over two call tools', () => {
             { type: 'tool-result', toolCallId: 'c1', toolName: 'mcp__rerun__trigger_create', result: { ok: true } },
             { type: 'tool-result', toolCallId: 'c9', toolName: 'mcp__rerun__fs_read', result: 'text' },
         ])
+    })
+
+    // RER-852: `arguments` is required, so a model may fill it with `{}` and lay the real ones beside `tool`.
+    it('takes the arguments laid beside the tool when the arguments object is empty', async () => {
+        expect(await received([call('tool_call', { tool: 'trigger_create', arguments: {}, slug: 'stripe' })])).toEqual([{ type: 'tool-call', toolCallId: 'c1', toolName: 'trigger_create', input: '{"slug":"stripe"}' }])
+    })
+
+    it('takes the arguments laid beside the tool when the arguments come as empty JSON text', async () => {
+        expect(await received([call('tool_call', { tool: 'trigger_create', arguments: '{}', slug: 'stripe' })])).toEqual([{ type: 'tool-call', toolCallId: 'c1', toolName: 'trigger_create', input: '{"slug":"stripe"}' }])
+    })
+
+    it('keeps the arguments object over what lies beside it when it is filled', async () => {
+        expect(await received([call('tool_call', { tool: 'trigger_create', arguments: { slug: 'a' }, slug: 'b' })])).toEqual([{ type: 'tool-call', toolCallId: 'c1', toolName: 'trigger_create', input: '{"slug":"a"}' }])
     })
 
     it('leaves under the call tool a call of a CLI that names no tool held back, with its result', async () => {

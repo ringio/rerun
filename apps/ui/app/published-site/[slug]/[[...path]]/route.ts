@@ -3,6 +3,7 @@ import { workspaceBrand } from '@/lib/brand/workspace'
 import { callerIp } from '@/lib/auth/caller-ip'
 import { isInlineSafeContentType, siteContentType, withUtf8Charset } from '@/lib/files/content-type'
 import { cookieTtlMs, openAccessTicket } from '@/lib/published/access-ticket'
+import { escapeHtml } from '@/lib/escape-html'
 import { injectBadge } from '@/lib/published/badge'
 import { answerDataRequest } from '@/lib/published/data-api'
 import { injectDataClient } from '@/lib/published/data-client'
@@ -10,21 +11,23 @@ import { parseDataGrants } from '@/lib/published/data-grants'
 import { claimPasswordTry, normalizedEmail, sendAccessCode, verifyAccessCode } from '@/lib/published/codes'
 import {
     accessCookieHeader,
-    clearAccessCookieHeader,
+    clearAccessCookieHeaders,
+    FRAMED_PARAM,
+    frameAncestorsPolicy,
     GATE_EMAIL_PARAM,
     GATE_ERROR_PARAM,
     isHtmlContentType,
     isSecureRequest,
     loadPublished,
     loadWorkspaceBrand,
-    mayOpen,
+    mayOpenWithCookies,
     previewImageUrl,
-    readAccessCookie,
     safeNextPath,
     type GateError,
     type PublishedEntry,
 } from '@/lib/published/gate'
-import { extractPublishedSlug, publishedSiteOrigin, rendersAsPage } from '@/lib/published/host'
+import { localPublishHost, rendersAsPage } from '@/lib/published/host'
+import { publishedSlugOfHost } from '@/lib/brand/site'
 import { requestHost } from '@/lib/request-host'
 import { injectPreviewMeta } from '@/lib/published/meta'
 import { publishedOgImage } from '@/lib/published/og-image'
@@ -61,27 +64,29 @@ function isStreamedMedia(contentType: string): boolean {
     return contentType.startsWith('video/') || contentType.startsWith('audio/')
 }
 
-function originOf(slug: string, request: Request): string {
-    return publishedSiteOrigin(slug) ?? new URL(request.url).origin
+// The proxy only lets a page through on its own host (publishedHost), so the host asked is the page's.
+function originOf(request: Request): string {
+    const host = requestHost(request.headers)
+    return host ? `${isSecureRequest(request) ? 'https' : 'http'}://${host}` : new URL(request.url).origin
 }
 
-function seeOther(location: string, cookie?: string): Response {
+function seeOther(location: string, ...cookies: string[]): Response {
     const headers = new Headers({ ...BASE_HEADERS, Location: location, 'Cache-Control': 'no-store' })
-    if (cookie) headers.append('Set-Cookie', cookie)
+    for (const cookie of cookies) headers.append('Set-Cookie', cookie)
     return new Response(null, { status: 303, headers })
 }
 
-function backToGate(slug: string, request: Request, next: string, params: { error?: GateError; email?: string }): Response {
-    const url = new URL(next, originOf(slug, request))
+function backToGate(request: Request, next: string, params: { error?: GateError; email?: string }): Response {
+    const url = new URL(next, originOf(request))
     if (params.error) url.searchParams.set(GATE_ERROR_PARAM, params.error)
     if (params.email) url.searchParams.set(GATE_EMAIL_PARAM, params.email)
     return seeOther(url.toString())
 }
 
-function intoPage(slug: string, request: Request, next: string, entry: PublishedEntry, grant: 'member' | 'password' | 'invite' | 'shot', sub: string): Response {
+function intoPage(request: Request, next: string, entry: PublishedEntry, grant: 'member' | 'password' | 'invite' | 'shot', sub: string): Response {
     const secure = isSecureRequest(request)
     const cookie = accessCookieHeader(entry, grant, sub, secure, Math.floor(cookieTtlMs(grant) / 1000))
-    return seeOther(new URL(next, originOf(slug, request)).toString(), cookie)
+    return seeOther(new URL(next, originOf(request)).toString(), cookie)
 }
 
 async function signedUrl(key: string): Promise<string | null> {
@@ -123,23 +128,31 @@ async function previewMetaFor(entry: PublishedEntry, request: Request) {
     return {
         title: entry.title ?? t('untitled'),
         description: agent?.name ? t('publishedBy', { agent: agent.name, workspace: brand.name }) : t('publishedByUnknown', { workspace: brand.name }),
-        image: previewImageUrl(entry, originOf(entry.slug, request)),
-        url: `${originOf(entry.slug, request)}/`,
+        image: previewImageUrl(entry, originOf(request)),
+        url: `${originOf(request)}/`,
     }
+}
+
+// Passed on as Storage sends it: a file loaded whole for each request is memory the app's server
+// shares with everything else it runs, 25 MB at a time for the largest ones.
+async function streamObject(key: string, headers: Record<string, string>): Promise<Response> {
+    const { data: stream } = await createServiceRoleClient().storage.from(PUBLISHED_BUCKET).download(key).asStream()
+    if (!stream) return notFound()
+    return new Response(stream, { headers })
 }
 
 async function serveObject(entry: PublishedEntry, request: Request, key: string, contentType: string): Promise<Response> {
     if (isStreamedMedia(contentType)) return streamMedia(entry, request, key, contentType)
 
-    const { data: blob } = await createServiceRoleClient().storage.from(PUBLISHED_BUCKET).download(key)
-    if (!blob) return notFound()
-
     const html = isHtmlContentType(contentType)
     // A page answers fresh every time: who may open it can change from one request to the next.
     const cacheControl = html ? 'private, no-cache' : entry.access === 'public' ? 'public, max-age=300' : 'private, max-age=300'
     const headers = { ...BASE_HEADERS, 'Content-Type': contentType, 'Cache-Control': cacheControl }
-    if (!html) return new Response(blob.stream(), { headers })
+    if (!html) return streamObject(key, headers)
 
+    // A page is read whole: the badge, the data client and the preview are written into it.
+    const { data: blob } = await createServiceRoleClient().storage.from(PUBLISHED_BUCKET).download(key)
+    if (!blob) return notFound()
     const source = await blob.text()
     let page = isWhiteLabel(await workspaceBrand(entry.workspace_id)) ? source : injectBadge(source, entry.slug)
     if (parseDataGrants(entry.data_tables).length > 0) page = injectDataClient(page)
@@ -177,19 +190,16 @@ async function serveRaw(entry: PublishedEntry, request: Request): Promise<Respon
 
     if (!download && isStreamedMedia(contentType)) return streamMedia(entry, request, entry.storage_key, contentType)
 
-    const { data: blob } = await createServiceRoleClient().storage.from(PUBLISHED_BUCKET).download(entry.storage_key)
-    if (!blob) return notFound()
     // Served from the page's own origin, so a file a browser would run scripts in (HTML, SVG) only
     // ever comes down as an attachment, never as a document of this host.
     const attachment = download || !isInlineSafeContentType(contentType)
     const headers: Record<string, string> = {
         ...BASE_HEADERS,
         'Content-Type': attachment ? 'application/octet-stream' : contentType,
-        'Content-Length': String(blob.size),
         'Cache-Control': entry.access === 'public' ? 'public, max-age=300' : 'private, max-age=300',
     }
     if (attachment) headers['Content-Disposition'] = contentDisposition(name)
-    return new Response(blob.stream(), { headers })
+    return streamObject(entry.storage_key, headers)
 }
 
 async function thumbnailDataUrl(key: string | null): Promise<string | null> {
@@ -237,14 +247,35 @@ async function serveOgImage(entry: PublishedEntry): Promise<Response> {
     return new Response(image.body, { status: 200, headers })
 }
 
+// Shown inside the app, the page takes its cookie on a page of its own rather than on a redirect:
+// Safari drops a partitioned cookie set in the middle of a chain of cross-site redirects. A ticket
+// refused there gets the same page and no cookie, never a redirect: desktop builds shipped before
+// the fix of RER-948 hand a frame's redirect to the system's browser, and the chat reloads its
+// frames with tickets long run out.
+async function intoFramedPage(entry: PublishedEntry, request: Request, next: string, cookie: string | null): Promise<Response> {
+    const location = new URL(next, originOf(request)).toString()
+    const headers = new Headers({ ...BASE_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+    if (cookie) headers.append('Set-Cookie', cookie)
+    const framing = await frameAncestorsPolicy(entry)
+    if (framing) headers.set('Content-Security-Policy', framing)
+    const target = escapeHtml(location)
+    return new Response(`<!doctype html><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">${escapeHtml(entry.title ?? entry.slug)}</a>`, { headers })
+}
+
 // A member's round trip through the app, or the capture service, lands here with a ticket minted a
 // minute ago for this link and this access version, and leaves with the cookie.
-function redeemTicket(entry: PublishedEntry, request: Request): Response {
+async function redeemTicket(entry: PublishedEntry, request: Request): Promise<Response> {
     const url = new URL(request.url)
     const next = safeNextPath(url.searchParams.get('next'))
     const ticket = openAccessTicket(url.searchParams.get('ticket'), entry.slug)
-    if (!ticket || ticket.v !== entry.access_version) return seeOther(new URL(next, originOf(entry.slug, request)).toString())
-    return intoPage(entry.slug, request, next, entry, ticket.grant, ticket.sub)
+    const framed = url.searchParams.get(FRAMED_PARAM) === '1'
+    if (!ticket || ticket.v !== entry.access_version) return framed ? intoFramedPage(entry, request, next, null) : seeOther(new URL(next, originOf(request)).toString())
+    const secureContext = isSecureRequest(request) || localPublishHost() !== null
+    if (framed && ticket.grant === 'member' && secureContext) {
+        const cookie = accessCookieHeader(entry, ticket.grant, ticket.sub, isSecureRequest(request), Math.floor(cookieTtlMs(ticket.grant) / 1000), true)
+        return intoFramedPage(entry, request, next, cookie)
+    }
+    return intoPage(request, next, entry, ticket.grant, ticket.sub)
 }
 
 async function formOf(request: Request): Promise<FormData | null> {
@@ -258,36 +289,36 @@ async function formOf(request: Request): Promise<FormData | null> {
 async function checkPassword(entry: PublishedEntry, request: Request): Promise<Response> {
     const form = await formOf(request)
     const next = safeNextPath(form?.get('next')?.toString())
-    if (entry.access !== 'password') return seeOther(new URL(next, originOf(entry.slug, request)).toString())
-    if (!(await claimPasswordTry(entry.slug, callerIp(request.headers)))) return backToGate(entry.slug, request, next, { error: 'limited' })
+    if (entry.access !== 'password') return seeOther(new URL(next, originOf(request)).toString())
+    if (!(await claimPasswordTry(entry.slug, callerIp(request.headers)))) return backToGate(request, next, { error: 'limited' })
     const password = form?.get('password')?.toString() ?? ''
-    if (!(await verifyPassword(password, entry.password_hash))) return backToGate(entry.slug, request, next, { error: 'password' })
-    return intoPage(entry.slug, request, next, entry, 'password', 'password')
+    if (!(await verifyPassword(password, entry.password_hash))) return backToGate(request, next, { error: 'password' })
+    return intoPage(request, next, entry, 'password', 'password')
 }
 
 async function sendCode(entry: PublishedEntry, request: Request): Promise<Response> {
     const form = await formOf(request)
     const next = safeNextPath(form?.get('next')?.toString())
     const email = normalizedEmail(form?.get('email')?.toString())
-    if (!email) return backToGate(entry.slug, request, next, { error: 'email' })
+    if (!email) return backToGate(request, next, { error: 'email' })
     const outcome = await sendAccessCode(entry, email, callerIp(request.headers))
-    return backToGate(entry.slug, request, next, { email, error: outcome === 'limited' ? 'limited' : undefined })
+    return backToGate(request, next, { email, error: outcome === 'limited' ? 'limited' : undefined })
 }
 
 async function checkCode(entry: PublishedEntry, request: Request): Promise<Response> {
     const form = await formOf(request)
     const next = safeNextPath(form?.get('next')?.toString())
     const email = normalizedEmail(form?.get('email')?.toString())
-    if (!email) return backToGate(entry.slug, request, next, { error: 'email' })
+    if (!email) return backToGate(request, next, { error: 'email' })
     const outcome = await verifyAccessCode(entry, email, form?.get('code')?.toString() ?? '', callerIp(request.headers))
-    if (outcome !== 'ok') return backToGate(entry.slug, request, next, { email, error: outcome === 'limited' ? 'limited' : 'code' })
-    return intoPage(entry.slug, request, next, entry, 'invite', email)
+    if (outcome !== 'ok') return backToGate(request, next, { email, error: outcome === 'limited' ? 'limited' : 'code' })
+    return intoPage(request, next, entry, 'invite', email)
 }
 
 // Reachable on the app host by its internal path too, where agent HTML must never run.
 async function resolve(request: Request, { params }: Params): Promise<{ entry: PublishedEntry | null; slug: string; path: string[] } | null> {
     const { slug, path = [] } = await params
-    if (extractPublishedSlug(requestHost(request.headers)) !== slug) return null
+    if ((await publishedSlugOfHost(requestHost(request.headers))) !== slug) return null
     return { entry: await loadPublished(slug), slug, path }
 }
 
@@ -300,13 +331,13 @@ function isDataPath(path: string[]): boolean {
 }
 
 function mayOpenRequest(entry: PublishedEntry, request: Request): boolean {
-    return mayOpen(entry, readAccessCookie(request.headers.get('cookie'), isSecureRequest(request)))
+    return mayOpenWithCookies(entry, request.headers.get('cookie'), isSecureRequest(request))
 }
 
 // Only a page or a site runs the script that reads its tables: any other file has no data to serve.
 async function answerData(entry: PublishedEntry, request: Request, path: string[]): Promise<Response> {
     if (!rendersAsPage(entry.kind, entry.content_type) || !mayOpenRequest(entry, request)) return notFound()
-    return answerDataRequest(entry, request, path.slice(2), originOf(entry.slug, request))
+    return answerDataRequest(entry, request, path.slice(2), originOf(request))
 }
 
 export async function GET(request: Request, context: Params): Promise<Response> {
@@ -315,7 +346,7 @@ export async function GET(request: Request, context: Params): Promise<Response> 
     const { entry, path } = target
     const action = reserved(path)
 
-    if (action === 'logout') return seeOther(new URL('/', originOf(target.slug, request)).toString(), clearAccessCookieHeader(isSecureRequest(request)))
+    if (action === 'logout') return seeOther(new URL('/', originOf(request)).toString(), ...clearAccessCookieHeaders(isSecureRequest(request)))
     if (!entry) return notFound()
     if (action === 'og.png') return serveOgImage(entry)
     if (action === 'auth') return redeemTicket(entry, request)

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ selectMaybeSingle: vi.fn(), update: vi.fn() }))
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: () => ({ from: () => ({ update: mocks.update }) }) }))
 vi.mock('@/supabase/supabase-helpers', () => ({ selectMaybeSingle: mocks.selectMaybeSingle }))
 
@@ -18,12 +17,12 @@ function rows({ member, agent, prefs = { version: 2, coworkers: {} } }: { member
     })
 }
 
-const followedIds = () => mocks.update.mock.calls.flatMap(([patch]) => Object.entries((patch as { email_notification_prefs: { coworkers: Record<string, { follow?: boolean }> } }).email_notification_prefs.coworkers).flatMap(([id, rule]) => (rule.follow ? [id] : [])))
+const followedIds = () => mocks.update.mock.calls.flatMap(([patch]) => Object.entries((patch as { notification_prefs: { coworkers: Record<string, { follow?: boolean }> } }).notification_prefs.coworkers).flatMap(([id, rule]) => (rule.follow ? [id] : [])))
 const scheduleBy = (agentId: string, authorId: string) => ({ event: 'agent.schedule.created' as const, agentId, metadata: { scheduleSlug: 'weekly', authorId } })
 
 beforeEach(() => {
     vi.clearAllMocks()
-    mocks.update.mockReturnValue({ eq: async () => ({ error: null }) })
+    mocks.update.mockReturnValue({ eq: () => ({ eq: async () => ({ error: null }) }) })
 })
 
 describe('followAuthorOfCreatedTask', () => {

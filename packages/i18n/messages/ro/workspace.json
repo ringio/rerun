@@ -8,8 +8,7 @@
         "adminOnly": "Doar un administrator poate modifica setările spațiului de lucru",
         "nameRequired": "Numele este obligatoriu",
         "nameTooLong": "Folosiți mai puțin de {max} caractere",
-        "title": "Setările spațiului de lucru",
-        "description": "Numele și logoul spațiului de lucru, așa cum le văd echipa și invitațiile dumneavoastră.",
+        "saved": "Setările spațiului de lucru au fost salvate.",
         "uploadLogo": "Încărcați un logo",
         "name": "Nume",
         "namePlaceholder": "ex. Acme SRL",
@@ -38,9 +37,7 @@
         "paused": "Abonați-vă mai întâi pentru a restabili spațiul de lucru",
         "restoring": "Disponibil după restabilirea spațiului de lucru",
         "paymentFailed": "Actualizați mai întâi plata pentru a restabili spațiul de lucru",
-        "sandboxArchived": "Disponibil după reactivarea sandboxului",
-        "sandboxNone": "Sandboxul de expert nu are așa ceva",
         "adminsOnly": "Doar administratorii",
-        "sandboxSingleBox": "Un sandbox are un singur Box"
+        "pausedUntil": "Pus pe pauză până pe {date}"
     }
 }

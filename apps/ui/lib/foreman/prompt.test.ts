@@ -1,8 +1,6 @@
 import { RERUN_BRAND } from '@rerun/contracts'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-
-vi.mock('server-only', () => ({}))
 
 const { firstCoworkersOffer, foremanEngineInstructions } = await import('./prompt')
 import type { ForemanPlan, ForemanState } from './phase'
@@ -60,6 +58,16 @@ describe('foremanEngineInstructions', () => {
         const instructions = foremanEngineInstructions(stateWith({ foreman: { plan: { ...PLAN, items: [{ kind: 'agent', name: 'Closer', role: 'Answers demo requests' }] } } }))
         expect(instructions).toContain('The first coworker they agreed on during onboarding: Closer, Answers demo requests.')
         expect(instructions).not.toContain('when they changed it')
+    })
+
+    // The rules of the Vault ride with its tools, held on demand: vault.entryId of request_secret on the
+    // engine, open_vault and list_vault in the brief (engine-brief.test.ts). A box older than that still
+    // reads them here.
+    it('leaves the rules of the Vault to its tools (RER-989)', () => {
+        const prompt = foremanEngineInstructions(stateWith({}), { vault: true, toolRules: true })
+        expect(prompt).not.toContain('list_vault')
+        expect(prompt).not.toContain('Change credentials')
+        expect(foremanEngineInstructions(stateWith({}), { vault: true })).toContain('call open_vault on its entry and tell the user to click Change credentials there')
     })
 
     it('says nothing of a plan for a workspace that never had one, or whose plan was a template', () => {
@@ -142,6 +150,11 @@ describe('foremanEngineInstructions on the turn the welcome page leaves owed', (
         expect(firstCoworkersOffer({ industry: 'saas' })).toContain('write each option in the language of the conversation')
     })
 
+    it('puts first the coworkers that work in the tools they ticked at sign-up', () => {
+        expect(firstCoworkersOffer({ industry: 'sales', tools: ['linkedin', 'hubspot'] })).toContain('They told you they use LinkedIn, HubSpot: put first the coworkers that work in those tools.')
+        expect(firstCoworkersOffer({ industry: 'sales' })).not.toContain('They told you they use')
+    })
+
     it('says nothing of a greeting on every other turn', () => {
         expect(foremanEngineInstructions(welcomed)).not.toContain('[[foreman:start]]')
     })
@@ -168,13 +181,13 @@ describe('foremanEngineInstructions and its name', () => {
 
 describe('foremanEngineInstructions and the getting-started checklist', () => {
     it('leads an admin to the next step of a checklist still under way', () => {
-        const text = foremanEngineInstructions(stateWith({ gettingStarted: { phone: null, first_agent: true, ai_provider: false, invite: false, schedule: false, payment_method: false } }))
+        const text = foremanEngineInstructions(stateWith({ gettingStarted: { ai_provider: false, work_tool: false, invite: false, phone: null, mobile_app: null }, firstCoworker: true }))
         expect(text).toContain('The next step: plug in their own AI subscription')
     })
 
     it('leads past the AI subscription once they said "Not now" to the plan card', () => {
-        const text = foremanEngineInstructions(stateWith({ foreman: { subscriptionOffer: { declined: ['first_coworker'] } }, gettingStarted: { phone: null, first_agent: true, ai_provider: false, invite: false, schedule: false, payment_method: false } }), { planCard: true })
-        expect(text).toContain('The next step: invite a teammate')
+        const text = foremanEngineInstructions(stateWith({ foreman: { subscriptionOffer: { declined: ['first_coworker'] } }, gettingStarted: { ai_provider: false, work_tool: false, invite: false, phone: null, mobile_app: null }, firstCoworker: true }), { planCard: true })
+        expect(text).toContain('The next step: connect a work tool to one of their coworkers')
         expect(text).not.toContain('offer_subscription')
     })
 
@@ -186,7 +199,7 @@ describe('foremanEngineInstructions and the getting-started checklist', () => {
 
     it('names the brand of an organization in the checklist and the relaunch, never Rerun', () => {
         const brand = { ...RERUN_BRAND, organizationId: 'org-nordlys', name: 'Nordlys' }
-        const text = foremanEngineInstructions(stateWith({ brand, subscriptionRelaunch: true, gettingStarted: { phone: null, first_agent: false, ai_provider: false, invite: false, schedule: false, payment_method: false } }), { planCard: true })
+        const text = foremanEngineInstructions(stateWith({ brand, subscriptionRelaunch: true, gettingStarted: { ai_provider: false, work_tool: false, invite: false, phone: null, mobile_app: null } }), { planCard: true })
         expect(text).toContain('their Nordlys credit')
         expect(text).not.toContain('Rerun credit')
     })

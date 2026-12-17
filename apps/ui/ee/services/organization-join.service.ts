@@ -5,12 +5,13 @@ import type { Locale } from '@rerun/i18n'
 
 import { takeInvitation, type PendingInvitation } from '@/app/api/_services/invitation.service'
 import { provisionUser } from '@/app/api/_services/user-provisioning.service'
-import type { Database, Json } from '@/app/api/database.types'
+import type { Database } from '@/app/api/database.types'
 import { acceptTeamInvitation, isInTeam } from '@/ee/services/organization-team.service'
 import { accountEmails } from '@/lib/auth/account-emails'
 import { DEFAULT_NOTIFICATION_PREFS } from '@/lib/notifications/prefs'
 import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { selectMany, selectMaybeSingle } from '@/supabase/supabase-helpers'
+import { toJson } from '@rerun/db/json'
 
 type Client = SupabaseClient<Database>
 type UserInsert = Database['public']['Tables']['users']['Insert']
@@ -104,7 +105,7 @@ async function waitForMembership(supabase: Client, userId: string, workspaceId: 
 async function insertAccount(supabase: Client, userId: string, workspaceId: number): Promise<string | null> {
     const { error } = await supabase
         .from('users')
-        .insert<UserInsert>({ id: userId, workspace_id: workspaceId, email_notification_prefs: DEFAULT_NOTIFICATION_PREFS as unknown as Json, signed_up_at: new Date().toISOString() })
+        .insert<UserInsert>({ id: userId, workspace_id: workspaceId, email_notification_prefs: toJson(DEFAULT_NOTIFICATION_PREFS), signed_up_at: new Date().toISOString() })
     return !error || error.code === UNIQUE_VIOLATION ? null : error.message
 }
 
@@ -112,7 +113,7 @@ async function insertAccount(supabase: Client, userId: string, workspaceId: numb
 // one, and an account has to have a workspace: one of its own, without credit, that an organization's
 // address never shows. Another request of the same sign-in may have written it first.
 async function openTeamAccount(supabase: Client, user: User, locale: Locale): Promise<boolean> {
-    if (await provisionUser(supabase, user, { phoneStep: false, locale, ownWorkspace: 'bare' })) return true
+    if (await provisionUser(supabase, user, { locale, ownWorkspace: 'bare' })) return true
     const { data } = await selectMaybeSingle(supabase, 'users', ['id'] as const, { id: user.id })
     return !!data
 }

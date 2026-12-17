@@ -66,9 +66,19 @@ A call to an app that has gone 60 seconds without answering or reporting progres
 
 A coworker attaches or uploads a file of its own workspace or of the shared space through the apps connected with Composio: an email attachment in Gmail or Outlook, a file uploaded to Google Drive, OneDrive or SharePoint, a photo or a video for Instagram, LinkedIn or YouTube, a subtitle file (SRT) added to a YouTube video. It names the file by its path, relative or absolute: a relative path is looked for in its workspace first, then in the shared space. Rerun hands the file to the service for that one call, without ever making it public. A file can weigh up to 25 MB; Gmail itself stops at 20 MB for all the attachments of one email.
 
+On [WhatsApp Pro](#paid-apps), a coworker sends a file of its workspace or of the shared space the same way, named by its path: the contact receives it as an attachment of the message, a PDF as a document. The file is never made public and no member has to approve a link: Rerun lends it to WhatsApp through a private link that expires after an hour. A file can weigh up to 100 MB, and a message carries up to 10 files.
+
+## Gmail sending addresses
+
+Connected to Gmail, a coworker lists the addresses your account can send from: the main address and the aliases set up in Gmail's settings, under **Accounts**, **Send mail as**. It sends a new email from any of them that Gmail has verified; an address that is not verified, or not listed, is refused and nothing is sent. Replies, forwards and drafts always leave from your default address. Ask the coworker to answer from the alias a message reached, or to let you review the answer first, and it writes the reply as a draft in its conversation and tells you which alias to pick in the **From** field before you send it; otherwise it replies as usual and tells you the reply left from your default address. This works on a connection made before the feature too, with no need to reconnect.
+
 ## Outlook shared mailboxes
 
 Connected to Outlook, a coworker also reads, sends from and files the mail of a shared mailbox, or of a colleague's mailbox, that your account was granted in Exchange (Full Access to read, Send As or Send on Behalf to send). Name the mailbox by its address in your request (`support@acme.com`). Your Microsoft 365 admin may have to approve the shared mailbox permissions the first time you connect. An Outlook connection made before November 24, 2026 does not carry them: click the Outlook tile in the coworker's **Apps** tab, then **Reconnect**, to sign in again.
+
+## Outlook folders and subfolders
+
+Connected to Outlook, a coworker reaches every folder of the mailbox, however deep: it lists the subfolders of a folder, reads the mail of a nested folder, files a message into it and creates a subfolder. Name the folder by its path in your request (`Inbox/Marketing/Leads`); the coworker walks down to it one level at a time. It never deletes a folder. This works on a connection made before the feature too, with no need to reconnect.
 
 ## How an app authenticates
 
@@ -98,9 +108,11 @@ An app connected with an **API key** whose server is online is tested as soon as
 | **Server** | The app's server answers |
 | **Tools** | The server accepts the key and lists its tools. The form shows how many |
 
-**Connected** shows only once the three steps pass, with the number of tools: the coworker uses them from its next turn. When a step fails, the form stops there, outlines the key and says why: **This key looks masked**, **Buffer refused this key** when the server answers 401, **Missing permission** (403) or any other reason the server gave. Nothing is saved as connected: fix the key, then click **Connect** again. When the app's server does not answer within 15 seconds, or answers that it is down or busy (a 5xx error, 408 or 429), the status reads **Not tested** and the step **No answer**: the key is kept, since it may well be right. Click **Try again** a minute later, or **Close**: the app stays connected with that key.
+**Connected** shows only once the three steps pass, with the number of tools: the coworker uses them from its next turn. When a step fails, the form stops there, outlines the key and says why: **This key looks masked**, **Buffer refused this key** when the server answers 401 to the key it was sent, **Missing permission** (403) or any other reason the server gave. A server whose bot protection (Cloudflare) turns Rerun's servers away fails at the **Server** step instead, on **… blocks Rerun**: the key is not at fault, the server's owner has to let Rerun through. Nothing is saved as connected: fix the key, then click **Connect** again. When the app's server does not answer within 15 seconds, or answers that it is down or busy (a 5xx error, 408 or 429), the status reads **Not tested** and the step **No answer**: the key is kept, since it may well be right. Click **Try again** a minute later, or **Close**: the app stays connected with that key.
 
 Shopify connected with a **Client ID and secret** is checked before it is saved, from a coworker's Apps tab as from the [Vault](/vault): Rerun asks your store for a token with them. When your Dev Dashboard app is not installed on that store, when the store is not in the same Shopify organization as the app, when Shopify does not recognize or refuses the Client ID and secret, or when no store answers at that `.myshopify.com` domain, the form says so and nothing is saved. Install the app on the store (**Install app** in the Dev Dashboard), then save again.
+
+A coworker with Shopify can also ship your orders: a whole order or only some of its lines, with the carrier, the tracking number and the tracking link, and the shipping email to your customer when you ask for it. Shopify lets it do so only with the fulfillment order scopes: `read_merchant_managed_fulfillment_orders` and `write_merchant_managed_fulfillment_orders`, plus `read_third_party_fulfillment_orders` and `write_third_party_fulfillment_orders` for orders handed to a fulfillment service such as Amazon MCF. A store connected before December 2026 needs two steps: add those scopes to your app, in the Dev Dashboard (**Versions**, then **Release**) or, for an app made before 2026 connected with its access token, in your Shopify admin (**Settings → Apps → Develop apps**, your app, **Configuration**), then save Shopify's settings again in Rerun, its Client ID and secret (or access token) typed in once more, from the [Vault](/vault) or the coworker's **Apps** tab.
 
 ## Statuses
 
@@ -122,7 +134,7 @@ A coworker with an app in `needs_auth` or `needs_config` tells you so rather tha
 
 Google lists each permission an app asks for with its own box on its sign-in screen. Tick every one: a Google app signed in with a box left unticked is not connected, and the sign-in window asks you to connect again. An app already connected with a box left unticked goes back to `needs_auth` the first time one of its tools is refused, and the coworker offers you a **Connect** card to sign in again.
 
-An MCP server of your own shows a live status instead: **Connected** with its number of tools, **Sign-in needed**, or **Unreachable**. Its menu offers **Connect** when it waits on a sign-in, **Edit** and **Remove**.
+An MCP server of your own shows a live status instead: **Connected** with its number of tools, **Sign-in needed**, or **Unreachable**. Its menu offers **Connect** when it waits on a sign-in, **Edit** and **Remove**. Some servers (Google's among them) list their tools to anyone and only ask for a sign-in when a tool is called: such a server shows **Connected** until one of its tools refuses a call, then **Sign-in needed**. **Connect** then signs it in only if its authorization server lets Rerun register a client, see [Missing an app](#missing-an-app).
 
 ## Paid apps
 
@@ -134,7 +146,7 @@ On Rerun Cloud, three apps are sold by the slot rather than included:
 | **WhatsApp Pro** | Your coworkers answer from your WhatsApp number, with text, files and voice notes. A new message wakes the coworker up. It keeps to a recommended daily pace and never writes to strangers |
 | **Slack Pro** | A coworker joins your Slack as an app of its own, under its name: anyone can mention it or send it a DM, it answers in the thread and asks its approvals with buttons. Each coworker in Slack takes one slot. See [Slack Pro](/agents/slack) |
 
-Each connected account takes one paid slot on your plan: see [Paid apps](/billing#paid-apps) for the price and the trial rules. Only an admin can manage paid apps.
+They are listed under **Apps** in the workspace menu, before you connect any account: click one to see what it does and connect your first account. Each connected account takes one paid slot on your plan: see [Paid apps](/billing#paid-apps) for the price and the trial rules. Only an admin can manage paid apps. In a workspace run by an agency, the agency gives the WhatsApp Pro, LinkedIn Pro and Slack Pro slots the workspace may use: when they are all in use, ask it for another (see [Pro apps](/organizations#pro-apps)).
 
 - **LinkedIn Pro** signs in with your LinkedIn email and password, or with the `li_at` session cookie for an account you open with Google or Apple. LinkedIn may ask you to approve the sign-in on your phone or to type a code. Rerun never stores your password or your cookie.
 - **WhatsApp Pro** joins your number as a linked device, the way WhatsApp Web does: scan a QR code with the phone, or type a code in WhatsApp. Your phone keeps working as usual.
@@ -143,7 +155,7 @@ Each account has a recommended daily pace, for example 25 invitations and 100 pr
 
 When WhatsApp only drops the connection of a number for a moment, nothing changes on your side: the coworker is told to try again a few minutes later. When LinkedIn or WhatsApp signs an account out, the workspace gets a notice, its admins an email, and the account reads **Signed out**. If the cut was only a passing outage and the account comes back on its own, Rerun puts it back to **Connected** within the hour, with no sign-in from you. If it still reads **Signed out** after that, reconnect it under **Apps** in the workspace menu.
 
-An account is connected once for the workspace. Once it is, its app shows under **Apps** in the workspace menu, where you add a slot, reconnect or disconnect it. A LinkedIn profile or a WhatsApp number is connected to one workspace at a time: to move it to another workspace, disconnect it under **Apps** in the first one, then connect it in the new one. A paid app is attached coworker by coworker: in the **Apps** of each coworker that should use it, click the app's tile, then **Account**, and tick its accounts under **Acts as**. When every account a coworker acts with is signed out, its tile reads **Needs sign-in** and **Connect** opens the same list, the account marked **Needs attention**: reconnect it under **Apps** in the workspace menu. Each ticked account has its own **Wake this coworker when**, where you choose which events start a run. A number or a profile you disconnect and then connect again in the same workspace within 7 days goes back to the coworkers that used it and still have the app, with their **Wake this coworker when** choices and, on WhatsApp, who answers which sender. An account already connected costs nothing more, whatever the number of coworkers that use it. To remove the last account of a coworker, uninstall the app from it. With several accounts, the coworker names the one it acts with at every step: when you have not said which one, nothing is sent and it asks you. See [Automations](/agents/automations#wake-on-a-reply).
+An account is connected once for the workspace. Its app, under **Apps** in the workspace menu, is where you add a slot, reconnect or disconnect it. A LinkedIn profile or a WhatsApp number is connected to one workspace at a time: to move it to another workspace, disconnect it under **Apps** in the first one, then connect it in the new one. A paid app is attached coworker by coworker: in the **Apps** of each coworker that should use it, click the app's tile, then **Account**, and tick its accounts under **Acts as**. When every account a coworker acts with is signed out, its tile reads **Needs sign-in** and **Connect** opens the same list, the account marked **Needs attention**: reconnect it under **Apps** in the workspace menu. Each ticked account has its own **Wake this coworker when**, where you choose which events start a run. A number or a profile you disconnect and then connect again in the same workspace within 7 days goes back to the coworkers that used it and still have the app, with their **Wake this coworker when** choices and, on WhatsApp, who answers which sender and what each coworker reads. An account already connected costs nothing more, whatever the number of coworkers that use it. To remove the last account of a coworker, uninstall the app from it. With several accounts, the coworker names the one it acts with at every step: when you have not said which one, nothing is sent and it asks you. See [Automations](/agents/automations#wake-on-a-reply).
 
 ### One WhatsApp number for the team
 
@@ -154,6 +166,16 @@ A number the whole team writes to can send each person to their own coworker. Un
 - **Nobody, ignore it**: no coworker wakes.
 
 A coworker you pick there gets WhatsApp Pro if it did not have it, the number, and its **A message arrives** turned on. If you turn that off on the coworker later, its senders wake nobody. Taking the number off a coworker removes its senders from the list, and **Anyone else** goes back to **Every coworker on it** if it was that coworker. A group message that does not say who wrote counts as **Anyone else**. Only an admin can change who answers.
+
+#### What each coworker reads
+
+**Coworkers**, at the top of **Who answers**, lists the coworkers that hold the number, the Chief of Staff included, with how many of its chats each one reads and a lock when it only reads. Click one to open its page. Every change is saved as you make it.
+
+- **Wakes up on**: keywords, and the kinds of message (**Text**, **Voice**, **Document**, **Image**). With none, every message wakes it. A keyword matches whatever the case and the accents, in the text of a message, its caption, or the transcript of a voice note. A video, a sticker or a location wakes it only when no kind is picked.
+- **Chats it reads**: the chats of the number as WhatsApp lists them, the most recent first. Click a chat to hide it from the coworker, or to show it again: it keeps every other chat, older and new ones included. To give it only a few chats, click **Hide all** next to the count, then click the chats it should read: a new chat then stays closed to it until you show it, and **Show all** gives every chat back. A hidden chat never wakes it, its tools do not list it, and opening it, reading its history or writing in it is refused. The last message of a chat no coworker reads is not shown here either.
+- **Replies**: turn it off and the coworker only reads. It can no longer send, forward, react, edit or delete a message, post a Status, or change a chat or a group: it tells you instead.
+
+A chat given to a coworker after **Hide all** also sends its messages to it: a message wakes the coworker of its sender when that sender is listed, else the coworkers given the chat it was written in, else **Anyone else**. Hiding a chat from a coworker changes nobody's messages but its own. A coworker that does not wake on messages is given chats only to read them. These settings stay with the number when you disconnect it and connect it again within 7 days.
 
 A self-hosted install does not offer paid apps.
 
@@ -168,9 +190,20 @@ That holds everywhere:
 - A key you add to the [Vault](/vault#add-a-secret) as a **Secret** is read by its coworkers under its variable name, and never shown again.
 - Capturing a coworker into a [template](/templates/create) ships the variable names, never the values.
 
+On the machine itself, a coworker with the shell reads them like any file there: see [What members share](/teams#what-members-share).
+
 <Warning>
   Never paste an API key, a password or a token into the chat. The conversation is stored and sent to the model. If a coworker ever asks you to, refuse and use the masked form instead.
 </Warning>
+
+### Its variables
+
+**Settings** > **General** > **Variables** lists every key the coworker keeps on the machine: those it asked for through the masked form, those you set on one of its MCP servers and those an app wrote. Only the names show, never the values. Under each name, **Used by** names the apps and servers that read it, and **Not used by any app** marks a key nothing reads yet, such as one the coworker asked for to call an API from a script.
+
+- **Replace** (the pencil) opens a masked field: paste the new value and press **Save**. It overwrites the value on the machine.
+- **Delete** (the bin) erases the value from the machine, after you confirm. Whatever reads it stops working until it is set again.
+
+A key an app wrote when you connected it is greyed out too: change it from the **Apps** tab, so the app and its key stay in step. Only a member who manages the coworker can replace or delete a key; the others see the list with both buttons greyed out. Keys of the [Vault](/vault) are not listed here: manage them in the Vault. Deleting a coworker deletes its folder on the machine, and every one of its variables with it.
 
 ## Missing an app
 
@@ -178,9 +211,9 @@ Two ways forward.
 
 **Ask for it.** Under the library, click **Request an app**. Requests go to the Rerun team and the library grows from them.
 
-**Add the MCP server yourself.** Open the coworker card, then **Apps**, then the **MCP** tab, and click **New**. Register any Model Context Protocol server: HTTP, SSE or a local command, with its own arguments, headers or environment variables. A server that signs in by OAuth shows **Connect** next to its name once saved: click it to sign in. Its tools are merged as `<name>_<tool>`. To share a server between coworkers, add it to the [Vault](/vault#add-an-mcp-server) instead. Anything with an MCP server works with Rerun today, app or not.
+**Add the MCP server yourself.** Open the coworker card, then **Apps**, then the **MCP** tab, and click **New**. Register any Model Context Protocol server: HTTP, SSE or a local command, with its own arguments, headers or environment variables. A command runs on the workspace machine, or on one of your [linked computers](/computers#an-mcp-server-on-the-computer) when you pick it in **Runs on**, for a server that drives an app installed there. Its tools are merged as `<name>_<tool>`. In a workspace with the Vault, the server is saved there, lent to this coworker, so another coworker can get it from the Vault without typing it again; a server that signs in by OAuth then opens its entry in the Vault to sign in. See [From a coworker](/vault#from-a-coworker) for the servers that stay with the coworker. Otherwise a server that signs in by OAuth shows **Connect** next to its name once saved: click it to sign in. Anything with an MCP server works with Rerun today, app or not.
 
-**Sign in to a server of your own.** For an OAuth sign-in, the server has to be reachable on the public internet, and its authorization server has to support PKCE and register clients on its own: Dynamic Client Registration, or Client ID Metadata Documents. In Supabase Auth, that is **Allow Dynamic OAuth Apps**.
+**Sign in to a server of your own.** For an OAuth sign-in, the server has to be reachable on the public internet, and its authorization server has to support PKCE and register clients on its own: Dynamic Client Registration, or Client ID Metadata Documents. In Supabase Auth, that is **Allow Dynamic OAuth Apps**. A server whose authorization server registers no client signs in with an OAuth app you create with the provider: add the server to the Vault with its client ID and secret, in the **OAuth app** tab of [Add an MCP server](/vault#add-an-mcp-server).
 
 The sign-in runs on Rerun's servers, not on your workspace's machine. A server reachable only on a private network (a Tailscale tailnet, a VPN, your home network) can't sign in, even when the machine reaches it: **Connect** says the server can't be found on the public internet, or is on a private network. Give the server a public address first, with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) or [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) for example.
 
@@ -194,7 +227,7 @@ Rerun asks for the scopes the protected-resource document lists (`scopes_support
 
 Rerun accepts the authorization, token and registration endpoints the server publishes, on its own domain or on another one (Fathom's sign-in page is on `fathom.video` for `api.fathom.ai`), as long as they are on the public internet: an endpoint on a private address is refused. Rerun names the server to the authorization server by its address (the OAuth `resource` parameter), on the sign-in and again each time it renews the token. When the `resource` of its protected-resource document is on the same domain and names the address you entered, or a parent path of it (`https://mcp.example.com/` for `https://mcp.example.com/mcp`), Rerun uses the one in the document.
 
-Some servers only register the apps on their own list, like Claude or ChatGPT. ThriveDesk and Taskade work this way. For these, **Connect** says the server doesn't let Rerun sign in, and offers to ask a coworker: a chat opens and asks it to use the app in the browser of [its own computer](/agents/configure#its-computer), where you sign in once when it asks. In the Vault, it asks the one coworker that uses the server, or the Chief of Staff. If the server gives you a token in its settings, you can also add it with that token in the `Authorization` header, as `Bearer <token>` unless the server's docs say otherwise. Any other refusal shows the reason the server gave.
+Some servers only register the apps on their own list, like Claude or ChatGPT. ThriveDesk and Taskade work this way. For these, **Connect** says the server doesn't let Rerun sign in, and offers to ask a coworker: a chat opens and asks it to use the app in the browser of [its own computer](/agents/configure#its-computer), where you sign in once when it asks. In the Vault, it asks the one coworker that uses the server, or the Chief of Staff. If the server gives you a token or an API key in its settings, add it in the [Vault](/vault#add-an-mcp-server) with that key in its **API key** field, sent as a Bearer token or in the address: Rerun then never tries the sign-in. Any other refusal shows the reason the server gave.
 
 **Paste its JSON config.** Most servers give their setup as a JSON block for Claude Desktop, Cursor, Claude Code or VS Code. Under **Command** (or **URL**), click **Paste a JSON config** and paste it, or paste it straight into **Name**, **Command** or **URL**. The form fills in at once for you to check:
 

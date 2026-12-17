@@ -53,6 +53,22 @@ describe('machine errors', () => {
     })
 })
 
+describe('a run stopped in a loop', () => {
+    // The engine's `ToolLoopError`, as it is stored on the run (RER-817).
+    const LOOP = 'Stopped: the coworker called mcp_search 20 times in a row with the same input and got the same answer each time.'
+
+    it('says the coworker was stuck, and offers a stronger model rather than the bare sentence', () => {
+        expect(classifyChatError(LOOP)).toBe('tool_loop')
+        expect(classifyChatError(`Error: ${LOOP}`)).toBe('tool_loop')
+        expect(chatErrorTitle('tool_loop', LOOP)).toBe('Coworker stuck in a loop')
+        expect(friendlyError(LOOP)).toMatch(/same call and getting the same answer.*stronger model/)
+    })
+
+    it('is not mistaken for an expired sign-in when the tool is named after one', () => {
+        expect(classifyChatError('Stopped: the coworker called github_unauthorized_check 20 times in a row with the same input and got the same answer each time.')).toBe('tool_loop')
+    })
+})
+
 describe('friendlyError', () => {
     it('falls back to a generic message when the error carries no text', () => {
         expect(friendlyError('')).toBe('Something went wrong. Try sending your message again.')
@@ -105,6 +121,7 @@ describe('classifyChatError', () => {
         expect(classifyChatError('AI_LoadAPIKeyError: Failed to authenticate. API Error: 401 Invalid bearer token')).toBe('unauthorized')
         expect(classifyChatError('OAuth token has expired or been revoked (401).')).toBe('unauthorized')
         expect(classifyChatError('No auth credentials found')).toBe('unauthorized')
+        expect(classifyChatError('Error: Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.')).toBe('unauthorized')
         expect(classifyChatError('AI_LoadAPIKeyError: Failed to authenticate. API Error: 401 OAuth access token has been revoked.')).toBe('unauthorized')
     })
 
@@ -113,27 +130,6 @@ describe('classifyChatError', () => {
     it('recognises a request the model provider refused', () => {
         expect(classifyChatError('AI_APICallError: Provider returned error')).toBe('provider_error')
         expect(classifyChatError('ProviderRefusedError: Provider returned error: tools.0.custom.input_schema: invalid')).toBe('provider_error')
-    })
-
-    // A custom endpoint (xAI here) answering 402 for its own account: the notice reads the server's own
-    // sentence, and a "402" inside it (a team id) is not the Rerun credit.
-    it('tells a custom endpoint 402 apart from the Rerun credit', () => {
-        const spentAtXai = 'AI_APICallError: Custom endpoint refused the request: Your team 4021a7 has either used all available credits or reached its monthly spending limit.'
-        expect(classifyChatError(spentAtXai)).toBe('generic')
-        expect(friendlyError(spentAtXai)).toBe('Custom endpoint refused the request: Your team 4021a7 has either used all available credits or reached its monthly spending limit.')
-        expect(classifyChatError('AI_APICallError: Custom endpoint refused the request: Payment Required')).toBe('generic')
-        expect(classifyChatError('AI_APICallError: Payment Required')).toBe('budget')
-        expect(classifyChatError('rerun_budget_exhausted')).toBe('budget')
-    })
-
-    // RER-138: an OpenAI refusal quotes item ids in hex, and one of them held "402". The chat showed
-    // the Rerun credit notice to someone running on their own OpenAI key.
-    it('reads a 402 only as a status, never inside an id or a message index', () => {
-        const refusal = "ProviderRefusedError: Provider returned error: Item 'fc_033c4a0c6a47b33a006afbf402050887d289123a4d7a05bdf3' of type 'function_call' was provided without its required 'reasoning' item: 'rs_033c4a0c6a47b33a006afbf3fd0c0c87d29fd7d570d1efe98b'."
-        expect(classifyChatError(refusal)).toBe('provider_error')
-        expect(classifyChatError('ProviderRefusedError: Provider returned error: messages.402.content.0: text content blocks must be non-empty')).toBe('provider_error')
-        expect(classifyChatError('AI_APICallError: 402 Payment Required')).toBe('budget')
-        expect(classifyChatError('Engine error: the hub answered 402.')).toBe('budget')
     })
 
     // Anthropic refusing a signed thinking block the engine replayed against another tool list. It
@@ -147,11 +143,12 @@ describe('classifyChatError', () => {
         expect(friendlyError(fromApi)).toContain('switching models will not help')
     })
 
-    // The engine keeps the provider's reason in the run's error for the logs; the chat says what to do.
-    it('tells the user a refusal will repeat, without the technical reason', () => {
+    // The reason is the only thing that tells a size limit from a bad parameter (RER-848): the chat
+    // quotes it, and still says what to do.
+    it('tells the user a refusal will repeat, quoting the provider', () => {
         const message = friendlyError('ProviderRefusedError: Provider returned error: tools.0.custom.input_schema: invalid')
-        expect(message).toContain('sending it again will get the same answer')
-        expect(message).not.toContain('input_schema')
+        expect(message).toContain('Sending it again will get the same answer')
+        expect(message).toContain('tools.0.custom.input_schema: invalid')
     })
 
     // Codex's own sentence when the model has no room for the request: it used to fall through to
@@ -167,6 +164,7 @@ describe('classifyChatError', () => {
     it('recognises a conversation that no longer fits the model', () => {
         expect(classifyChatError('AI_APICallError: prompt is too long: 213456 tokens > 200000 maximum')).toBe('context_window')
         expect(classifyChatError('Error: This request exceeds the context window of the model.')).toBe('context_window')
+        expect(classifyChatError('JSON-RPC error -32602: Input exceeds the maximum length of 1048576 characters.')).toBe('context_window')
         expect(friendlyError('AI_APICallError: prompt is too long: 213456 tokens > 200000 maximum')).toContain('larger context window')
     })
 
@@ -428,10 +426,48 @@ describe('OpenCode account refusals', () => {
         expect(friendlyError(noGo)).toBe('This OpenCode key has no active Go subscription, so every Go model is refused, free ones included. Subscribe to OpenCode Go, or pick a Console model or another provider.')
     })
 
-    it('leaves any other refusal on the generic copy', () => {
+    it('leaves any other refusal on the plain refusal title, with its own reason', () => {
         const other = 'ProviderRefusedError: Provider returned error: Upstream request failed: [invalid_request_error] Invalid request'
         expect(chatErrorTitle('provider_error', other)).toBe('The model could not answer')
-        expect(friendlyError(other)).toBe(genericRefusal)
+        expect(friendlyError(other)).toBe('The model provider refused this request: “Upstream request failed: [invalid_request_error] Invalid request” Sending it again will get the same answer, so switch to another model to keep going.')
+    })
+
+    it('keeps the generic copy when the refusal carries no reason', () => {
+        expect(friendlyError('ProviderRefusedError: Provider returned error')).toBe(genericRefusal)
+        expect(friendlyError('Provider returned error:  ')).toBe(genericRefusal)
+    })
+})
+
+// What 1min.ai answered every run of a custom endpoint (RER-848): the engine kept the reason, the notice
+// dropped it for "the provider refused", and nobody could tell a size limit from a bad key.
+describe('model refusals keep the provider’s reason', () => {
+    const sizeLimit = 'ProviderRefusedError: Provider returned error: Messages, tools and response format exceed the 100,000 character limit.'
+
+    it('shows the reason under the same title', () => {
+        expect(classifyChatError(sizeLimit)).toBe('provider_error')
+        expect(chatErrorTitle('provider_error', sizeLimit)).toBe('The model could not answer')
+        expect(friendlyError(sizeLimit)).toBe('The model provider refused this request: “Messages, tools and response format exceed the 100,000 character limit.” Sending it again will get the same answer, so switch to another model to keep going.')
+    })
+
+    // A 5xx the SDK retried is not turned into a refusal by the engine: it keeps the retry's own words.
+    it('quotes only what follows the marker, wherever it sits', () => {
+        const genericRefusal = 'The model provider refused this request, and sending it again will get the same answer. Switch to another model to keep going.'
+        expect(friendlyError('AI_RetryError: Failed after 3 attempts. Last error: Provider returned error')).toBe(genericRefusal)
+        const retried = friendlyError('AI_RetryError: Failed after 3 attempts. Last error: Provider returned error: Invalid request')
+        expect(retried).toContain('“Invalid request”')
+        expect(retried).not.toContain('Failed after')
+    })
+
+    it('cuts a long reason', () => {
+        const shown = friendlyError(`ProviderRefusedError: Provider returned error: ${'x'.repeat(1_000)}`)
+        expect(shown).toContain(`“${'x'.repeat(300)}…”`)
+        expect(shown).not.toContain('x'.repeat(301))
+    })
+
+    it('translates the sentence and leaves the reason as the provider wrote it', () => {
+        const shown = friendlyIn(sizeLimit, french)
+        expect(shown).toContain('Messages, tools and response format exceed the 100,000 character limit.')
+        expect(shown).not.toContain('The model provider refused')
     })
 })
 

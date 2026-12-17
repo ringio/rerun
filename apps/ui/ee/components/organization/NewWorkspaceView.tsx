@@ -1,7 +1,9 @@
 'use client'
 
+import type { WorkspaceRegion } from '@rerun/cloud/engines'
 import { formatAmount, PLAN_CURRENCY, whiteLabelMonthlyCents, type Brand } from '@rerun/contracts'
 import { formatNumber } from '@rerun/i18n/format'
+import { useTimeZone } from '@rerun/ui/new-agent'
 import { ScrollFade } from '@rerun/ui/primitives'
 import { useLocale, useTranslations } from 'next-intl'
 import Link from 'next/link'
@@ -29,11 +31,13 @@ import { LOGO_ACCEPT, LOGO_MAX_BYTES } from '@/lib/workspace/logo-input'
 import { Browser, ScaledFrame } from './Browser'
 import { SeatsDialog } from './SeatsDialog'
 import { isEmail, wholeCredits } from './input'
+import { closestRegion, RegionField } from './RegionField'
 import { SquareLogo } from './SquareLogo'
+import { TemplateChecklist, type PickableTemplate } from './TemplatePicker'
 import type { ConsoleResult, WriteBlock } from './types'
 import { useBlockReason } from './useBlockReason'
 
-export type NewWorkspace = { name: string; adminEmail: string; logo: File | null; starting: StartingCredit | null }
+export type NewWorkspace = { name: string; adminEmail: string; logo: File | null; starting: StartingCredit | null; templateIds: string[]; region: string | null }
 
 export type AddPlace = { seats: number; floor: number; onQuote: (seats: number) => Promise<ConsoleResult<{ quote: SeatsQuote }>>; onChange: (seats: number) => Promise<ConsoleResult> }
 
@@ -47,13 +51,19 @@ type NewWorkspaceViewProps = {
     email: string
     reserveMicros: number
     limitReached: number | null
+    // On its free trial: the maximum is the trial's, lifted by paying.
+    trialing?: boolean
     // At the maximum, for an organization that pays on its own: one more place, bought from here.
     addPlace?: AddPlace | null
     block: WriteBlock | null
+    // The agency's templates, installed in it once it is set up.
+    templates?: PickableTemplate[]
+    // Rerun Cloud's regions; none on a self-hosted install, which has one machine.
+    regions?: WorkspaceRegion[]
     onCreate: (workspace: NewWorkspace) => Promise<ConsoleResult<CreatedWorkspace>>
 }
 
-export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limitReached, addPlace = null, block, onCreate }: NewWorkspaceViewProps) {
+export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limitReached, trialing = false, addPlace = null, block, templates = [], regions = [], onCreate }: NewWorkspaceViewProps) {
     const t = useTranslations('organization.create')
     const tWorkspaces = useTranslations('organization.workspaces')
     const errorText = useErrorText()
@@ -65,6 +75,10 @@ export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limi
     const [logo, setLogo] = useState<{ file: File; url: string } | null>(null)
     const [logoTooLarge, setLogoTooLarge] = useState(false)
     const [picked, setPicked] = useState<number | null>(null)
+    const [templateIds, setTemplateIds] = useState<string[]>([])
+    const [pickedRegion, setRegion] = useState<string | null>(null)
+    const timeZone = useTimeZone()
+    const region = pickedRegion ?? closestRegion(regions, timeZone)
     const [requestId] = useState(() => randomUuid())
     const [error, setError] = useState<string | null>(null)
     const [creating, setCreating] = useState(false)
@@ -79,7 +93,8 @@ export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limi
     const adminEmail = email.trim().toLowerCase()
     const nameTooLong = name.trim().length > WORKSPACE_NAME_MAX
     const ready = !!name.trim() && !nameTooLong && isEmail(adminEmail)
-    const reason = blockReason ?? (limitReached === null ? undefined : tWorkspaces('limitReached', { max: limitReached }))
+    const regionsFull = regions.length > 0 && !regions.some(each => each.available)
+    const reason = blockReason ?? (limitReached === null ? (regionsFull ? t('regionsFull') : undefined) : tWorkspaces(trialing ? 'limitReachedTrial' : 'limitReached', { max: limitReached }))
 
     const pickLogo = (file: File) => {
         const tooLarge = file.size > LOGO_MAX_BYTES
@@ -93,7 +108,7 @@ export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limi
         creatingNow.current = true
         setCreating(true)
         setError(null)
-        const result = await onCreate({ name: name.trim(), adminEmail, logo: logo?.file ?? null, starting: credits > 0 ? { credits, requestId } : null })
+        const result = await onCreate({ name: name.trim(), adminEmail, logo: logo?.file ?? null, starting: credits > 0 ? { credits, requestId } : null, templateIds, region })
         creatingNow.current = false
         setCreating(false)
         if (result.ok) setCreated(result)
@@ -157,6 +172,12 @@ export function NewWorkspaceView({ brand, email: invitation, reserveMicros, limi
                                 <Field label={t('email')} htmlFor="new-workspace-email" error={emailLeft && email && !isEmail(adminEmail) ? t('emailInvalid') : undefined}>
                                     <Input id="new-workspace-email" type="email" required placeholder={t('emailPlaceholder')} value={email} onBlur={() => setEmailLeft(true)} onChange={event => setEmail(event.target.value)} />
                                 </Field>
+                                {regions.length > 0 && <RegionField regions={regions} value={region} onChange={setRegion} />}
+                                {templates.length > 0 && (
+                                    <Field label={t('templates')} optional helperText={t('templatesHint')}>
+                                        <TemplateChecklist templates={templates} picked={templateIds} onChange={setTemplateIds} />
+                                    </Field>
+                                )}
                                 <StartingCreditField credits={credits} reserve={reserve} onPick={setPicked} />
                                 {error && <p className="text-sm text-destructive">{error}</p>}
                             </form>

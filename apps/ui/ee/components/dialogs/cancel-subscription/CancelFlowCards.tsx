@@ -3,7 +3,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ClockIcon } from '@/lib/icons'
 import { cn } from '@/lib/utils'
-import { BorderBeam, TextShimmer } from '@rerun/ui'
+import { TextShimmer } from '@rerun/ui'
 import { Icon, PANEL_CARD, Stripes } from '@rerun/ui/primitives'
 import { useTranslations } from 'next-intl'
 import type { ComponentType, ReactNode, SVGProps } from 'react'
@@ -87,26 +87,10 @@ export function SunkCard({ value, caption, stats, loading }: { value: string; ca
     )
 }
 
-export function OfferCard({ headline, priceLabel, fullPriceLabel, billedOnLabel, terms }: { headline: string; priceLabel: string; fullPriceLabel: string; billedOnLabel: string; terms: string }) {
-    const t = useTranslations('billing')
-    return (
-        <div className={cn('relative flex flex-col gap-3 rounded-xl p-5', PANEL_CARD)}>
-            <BorderBeam pattern="arcs" tone="brand" animated glow width={1} duration={7} outset={1} />
-            <span className="text-sm font-medium text-foreground">{headline}</span>
-            <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-semibold tracking-tight text-brand-text tabular-nums">{priceLabel}</span>
-                <span className="text-sm text-muted-foreground line-through">{fullPriceLabel}</span>
-                <span className="text-sm text-muted-foreground">{t('cancel.offerCard.billedOn', { date: billedOnLabel })}</span>
-            </div>
-            <p className="text-xs text-muted-foreground">{terms}</p>
-        </div>
-    )
-}
-
-export function CancelNote({ icon, title, description }: { icon: IconType; title: string; description: string }) {
+export function CancelNote({ icon, leading, title, description }: { title: string; description: string } & ({ icon: IconType; leading?: never } | { icon?: never; leading: ReactNode })) {
     return (
         <Alert stripes className="grid-cols-[auto_1fr] gap-x-3 gap-y-0">
-            <Icon icon={icon} size="sm" className="row-span-2 self-center" />
+            {icon ? <Icon icon={icon} size="sm" className="row-span-2 self-center" /> : <span className="row-span-2 flex size-8 items-center justify-center self-center">{leading}</span>}
             <AlertTitle className="col-start-2 leading-tight">{title}</AlertTitle>
             <AlertDescription className="col-start-2 leading-snug">{description}</AlertDescription>
         </Alert>

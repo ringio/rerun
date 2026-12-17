@@ -7,6 +7,7 @@
     "list": {
         "label": "עמיתים",
         "search": "חיפוש",
+        "templates": "תבניות",
         "empty": "עדיין אין עמיתים",
         "newBox": "Box חדש",
         "emptyBox": "אין עמיתים",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "עוד עבור {name}",
         "newConversation": "שיחה חדשה",
-        "allConversations": "כל השיחות",
         "card": "כרטיס העמית",
         "pin": "להצמיד למעלה",
-        "unpin": "לבטל הצמדה"
+        "unpin": "לבטל הצמדה",
+        "clearError": "ניקוי השגיאה"
     },
     "chat": {
         "allConversations": "כל השיחות",
@@ -34,6 +35,12 @@
         "asleep": "ישן",
         "asleepAbout": "ישן · {about}",
         "you": "אתה: {message}"
+    },
+    "state": {
+        "waiting": "תורך",
+        "waitingOn": "תורך · {detail}",
+        "done": "סיים",
+        "doneWith": "סיים · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "לבדוק עכשיו",
         "started": "בודק. הוא יכתוב לך רק אם יש מה לומר.",
         "empty": "עדיין אין בדיקות",
+        "clear": "ניקוי",
+        "clearTitle": "לנקות את הבדיקות האחרונות?",
+        "clearDescription": "הן יוסרו מהרשימה הזו, והבדיקות הבאות כבר לא יידעו מה הבדיקות האלה כבר אמרו לך. השיחות שלהן בכללי נשארות.",
+        "nothingToClear": "אין מה לנקות",
+        "clearUnsupported": "יש לעדכן את המכונה כדי לנקות בדיקות",
+        "cleared": "הבדיקות נוקו",
         "reasons": {
             "pulse": "בדיקה יומית, אין מה לומר",
             "promise": "חזר כפי שהבטיח, אין חדש",
@@ -70,5 +83,30 @@
         "failed": "הבדיקה לא הסתיימה",
         "running": "בודק",
         "stopped": "הבדיקה הופסקה"
+    },
+    "glance": {
+        "kind": {
+            "question": "שאלה",
+            "approval": "אישור",
+            "connector": "אפליקציה לחיבור",
+            "headsUp": "עדכון",
+            "error": "שגיאה",
+            "mention": "אזכור",
+            "done": "הסתיים",
+            "waiting": "ממתין לך"
+        },
+        "action": {
+            "approve": "לאשר",
+            "decline": "דחייה",
+            "markRead": "לסמן כנקרא"
+        },
+        "openChat": "פתיחת הצ׳אט",
+        "working": "עובד · {detail}",
+        "last": "אחרון · {detail}",
+        "asleep": "ישן",
+        "paused": "מושהה",
+        "nothing": "שום דבר לא ממתין לך",
+        "replyTo": "תשובה ל{name}…",
+        "send": "לשלוח"
     }
 }

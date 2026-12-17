@@ -1,11 +1,11 @@
 import { workspaceActor } from '@/app/api/_auth/access'
 import { MAX_TEXT_WRITE_CHARS } from '@rerun/contracts'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { agentFilesBase, chat as engineChat, createMemory, getAgent, getRun, importSkill, listConnections, listRuns, listSchedules, listSkills, listTriggers, patchAgent, uploadFile, writeFileText } from '@/lib/engine/client'
 import { followCoworkerInSlack } from '@/lib/apps/slack/profile'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 
 import type { ServiceManifest } from '@/lib/services/manifest'
 import type { InstalledService } from '@/lib/services/types'
@@ -20,22 +20,26 @@ import { deleteBox, renameBox } from './box.service'
 import { dispatchKnowledgeTool } from './mcp-knowledge.service'
 import { allocateServiceInstance, listInstalledServices, loadManifest, uninstallService } from './services.service'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/lib/apps/slack/profile', () => ({ followCoworkerInSlack: vi.fn(async () => {}) }))
 vi.mock('@/lib/engine/client')
 vi.mock('./workspace-engine.service', () => ({ findWorkspaceEngine: vi.fn(), getConnectionForAgent: vi.fn(), getWorkspaceConnection: vi.fn() }))
 vi.mock('./agent.service', () => ({ changeAgentHandle: vi.fn(), createAgent: vi.fn(), deleteAgent: vi.fn(), moveAgentToBox: vi.fn(), renameAgent: vi.fn() }))
 vi.mock('./agent-setup.service', () => ({ declareService: vi.fn(), installServiceSlugs: vi.fn() }))
 vi.mock('./chat.service', () => ({ ensureSessionRow: vi.fn(), resolveAgentTarget: vi.fn() }))
-vi.mock('./services.service', () => ({
-    allocateServiceInstance: vi.fn(),
-    listCatalogServices: vi.fn(),
-    listInstalledServices: vi.fn(),
-    loadManifest: vi.fn(),
-    searchCatalogServices: vi.fn(),
-    toAuthMethodSummaries: vi.fn(() => []),
-    uninstallService: vi.fn(),
-}))
+vi.mock('./services.service', () => {
+    const loadManifest = vi.fn()
+    return {
+        allocateServiceInstance: vi.fn(),
+        listCatalogServices: vi.fn(),
+        listInstalledServices: vi.fn(),
+        loadManifest,
+        loadWorkspaceManifest: (slug: string) => loadManifest(slug),
+        searchCatalogServices: vi.fn(),
+        toAuthMethodSummaries: vi.fn(() => []),
+        uninstallService: vi.fn(),
+    }
+})
 vi.mock('./mcp-knowledge.service', () => ({ dispatchKnowledgeTool: vi.fn() }))
 vi.mock('./box.service', () => ({ deleteBox: vi.fn(), renameBox: vi.fn() }))
 vi.mock('@/lib/foreman/box-tools', () => ({ dispatchBoxTool: vi.fn() }))
@@ -90,7 +94,7 @@ describe('dispatchAccountTool', () => {
     beforeEach(() => {
         vi.clearAllMocks()
         db = fakeSupabase(resolveRow)
-        vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+        withServiceRole(db)
     })
 
     describe('send_message', () => {
@@ -303,6 +307,49 @@ describe('dispatchAccountTool', () => {
         })
     })
 
+    // RER-816: Claude's hosted connectors drop a tool call at 240 s, the Chief of Staff's hub call at 180 s.
+    // A run of 310 s held the answer past them, so the caller never got the run id of a message the
+    // Chief of Staff had carried out in full.
+    describe('send_message within the shortest tool call timeout of its callers', () => {
+        const CALLER_TIMEOUT_MS = 180_000
+        const RUN_MS = 310_000
+        const member = { kind: 'user', userId: 'u-member', workspaceId: WORKSPACE_ID, role: 'admin', boxScope: 'all' } as const
+
+        beforeEach(() => {
+            vi.useFakeTimers()
+            const startedAt = Date.now()
+            vi.mocked(getRun).mockImplementation(async (_conn, _agent, runId) => ({ id: runId, sessionId: 'enginesession123', status: Date.now() - startedAt >= RUN_MS ? 'done' : 'running', output: null }) as never)
+            vi.mocked(resolveAgentTarget).mockResolvedValue({ conn: { baseUrl: 'https://engine.test', apiKey: null }, engineAgentId: 'eng-own' } as never)
+            vi.mocked(engineChat).mockResolvedValue(new Response(null, { status: 200, headers: { 'x-run-id': 'run-1', 'x-session-id': 'enginesession123' } }))
+            vi.mocked(ensureSessionRow).mockResolvedValue(null)
+            vi.mocked(sendForemanTurnAsMember).mockResolvedValue({ target: { conn: { baseUrl: 'https://engine.test', apiKey: null }, engineAgentId: 'foreman' }, runId: 'run-cos', conversationId: 'conv-1' } as never)
+        })
+
+        afterEach(() => {
+            vi.useRealTimers()
+        })
+
+        async function answerWithinCallerTimeout(args: Record<string, unknown>, actor: Parameters<typeof dispatchAccountTool>[0]) {
+            let answer: unknown
+            const call = dispatchAccountTool(actor, 'send_message', args).then(out => {
+                answer = out
+            })
+            await vi.advanceTimersByTimeAsync(CALLER_TIMEOUT_MS - 1)
+            const answeredInTime = answer
+            await vi.runAllTimersAsync()
+            await call
+            return answeredInTime
+        }
+
+        it('answers the Chief of Staff run id and its status before the client gives up, whatever wait was asked', async () => {
+            await expect(answerWithinCallerTimeout({ agentId: 'foreman', message: 'weekly cleanup', waitSeconds: 600 }, member)).resolves.toMatchObject({ runId: 'run-cos', status: 'running', conversationId: 'conv-1', note: expect.stringContaining('get_run') })
+        })
+
+        it("answers a coworker's run id and its status before the client gives up, whatever wait was asked", async () => {
+            await expect(answerWithinCallerTimeout({ agentId: 'agent-own', message: 'weekly cleanup', waitSeconds: 600 }, workspaceActor(WORKSPACE_ID))).resolves.toMatchObject({ runId: 'run-1', status: 'running', sessionId: 'enginesession123', note: expect.stringContaining('get_run') })
+        })
+    })
+
     // RER-662: the Chief of Staff and the paths of the machine name a coworker by its engine id.
     describe('a coworker named by its engine id', () => {
         const conn = { baseUrl: 'https://engine.test', apiKey: null }
@@ -417,7 +464,7 @@ describe('dispatchAccountTool', () => {
 
         it('names a part get_agent could not read instead of passing it off as empty', async () => {
             vi.mocked(getAgent).mockResolvedValue({ config: { name: 'scout', displayName: 'Scout', setup: { required: false, completedAt: null }, mcpServers: [] }, soul: 'You are Scout.' } as never)
-            vi.mocked(listConnections).mockResolvedValue({ connections: [] } as never)
+            vi.mocked(listConnections).mockResolvedValue({ connections: [], backups: { backups: [], rerunCreditLastResort: false } } as never)
             vi.mocked(listSkills).mockResolvedValue([])
             vi.mocked(listTriggers).mockResolvedValue([])
             vi.mocked(listInstalledServices).mockResolvedValue({ services: [] } as never)
@@ -514,7 +561,7 @@ describe('Boxes and the Chief of Staff on the account server', () => {
 
     beforeEach(() => {
         vi.clearAllMocks()
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(resolveRow).client)
+        withServiceRole(fakeSupabase(resolveRow))
     })
 
     it('creates Boxes as the member behind the key, naming each by the spaceId the other tools take', async () => {
@@ -547,7 +594,7 @@ describe('Boxes and the Chief of Staff on the account server', () => {
             { id: 'agent-photo', space_id: 'box-own', look: { ...look, sticker: { kind: 'image', src: `data:image/png;base64,${'A'.repeat(20000)}` } } },
             { id: 'agent-fox', space_id: 'box-own', look: fox },
         ]
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'agents' ? { data: rows } : undefined)).client)
+        withServiceRole(fakeSupabase(table => (table === 'agents' ? { data: rows } : undefined)))
 
         const { agents } = (await dispatchAccountTool(workspaceActor(WORKSPACE_ID), 'list_agents', {})) as { agents: { look: unknown }[] }
         expect(agents.map(agent => agent.look)).toEqual([{ ...look, sticker: { kind: 'image' } }, fox])

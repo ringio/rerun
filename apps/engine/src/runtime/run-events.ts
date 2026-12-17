@@ -1,9 +1,9 @@
 import { sendNotification, type NotificationEvent, type NotificationKind } from './notify.js'
-import type { RunErrorCode } from './provider-errors.js'
 import type { RunTrigger } from './context.js'
 import { settleCheckin } from '../checkins/settle.js'
 import { parseCheckinLog } from '../checkins/log.js'
-import type { ScriptNotify } from '@rerun/contracts'
+import type { RunErrorCode, ScriptNotify } from '@rerun/contracts'
+import { logger } from '../lib/logger.js'
 
 const FINAL_TEXT_MAX = 2000
 
@@ -28,6 +28,9 @@ export type RunTerminal = {
     costMicros?: number | null
     // The run of a script routine, which has no session and no model.
     script?: { exitCode: number | null; timedOut: boolean; notify: ScriptNotify }
+    // A run that stopped on a spent subscription and carries on by itself at `resumesAt`. It still
+    // ends as an error, which is what a hub that does not read the pause shows.
+    paused?: { resumesAt: string }
 }
 
 // A stored run only keeps the trigger's slug, not its display name; the slug is the best label
@@ -69,7 +72,7 @@ export async function emitRunTerminal(terminal: RunTerminal): Promise<void> {
     const { trigger } = terminal
     const metadata: Record<string, unknown> = {
         source: trigger.source,
-        status: terminal.cancelled ? 'cancelled' : terminal.kind,
+        status: terminal.cancelled ? 'cancelled' : terminal.paused ? 'paused' : terminal.kind,
         stepCount: terminal.stepCount,
         usage: terminal.usage ?? null,
         provider: terminal.provider ?? null,
@@ -90,6 +93,7 @@ export async function emitRunTerminal(terminal: RunTerminal): Promise<void> {
     if (trigger.source === 'chat' && trigger.author) metadata.authorId = trigger.author.id
     if (terminal.error) metadata.error = terminal.error
     if (terminal.errorCode) metadata.errorCode = terminal.errorCode
+    if (terminal.paused) metadata.resumesAt = terminal.paused.resumesAt
     if (terminal.script) {
         metadata.script = true
         metadata.exitCode = terminal.script.exitCode
@@ -104,5 +108,5 @@ export async function emitRunTerminal(terminal: RunTerminal): Promise<void> {
     // so an interactive run stays null.
     // A run woken by the end of a job on a computer goes on a conversation someone had: it reads as one.
     const source = routine ? trigger.source : null
-    await sendNotification({ event, kind: terminal.kind, agentId: terminal.agentId, sessionId: terminal.sessionId || null, runId: terminal.runId, message, source, metadata }).catch(() => {})
+    await sendNotification({ event, kind: terminal.kind, agentId: terminal.agentId, sessionId: terminal.sessionId || null, runId: terminal.runId, message, source, metadata }).catch(err => logger.warn({ err, agent: terminal.agentId, run: terminal.runId }, 'run notification failed'))
 }

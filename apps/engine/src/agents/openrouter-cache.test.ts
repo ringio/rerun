@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ANTHROPIC_CACHE_CONTROL, withAnthropicCacheBreakpoints } from '@rerun/contracts'
 import { cacheBreakpointsFetch } from './openrouter-cache.js'
 
-const sentBody = async (body: unknown) => {
+const sentBody = async (body: unknown): Promise<any> => {
     let sent: string | undefined
     const inner = async (_input: unknown, init?: RequestInit) => {
         sent = init?.body as string
@@ -69,6 +69,13 @@ describe('cacheBreakpointsFetch', () => {
         expect(sent?.messages).toEqual(withAnthropicCacheBreakpoints(chat).messages)
         expect(sent?.cache_control).toEqual(ANTHROPIC_CACHE_CONTROL)
         expect(sent?.provider).toEqual({ order: ['anthropic'] })
+    })
+
+    it('marks the tail for five minutes when the run asks for it, the system blocks still for an hour', async () => {
+        const res = cacheBreakpointsFetch(async (_input, init) => new Response(init?.body as string), '5m')
+        const sent = JSON.parse(await (await res('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', body: JSON.stringify(chat) })).text()) as { cache_control: unknown; messages: unknown }
+        expect(sent.cache_control).toEqual({ type: 'ephemeral', ttl: '5m' })
+        expect(sent.messages).toEqual(withAnthropicCacheBreakpoints(chat, '5m').messages)
     })
 
     it('keeps a provider preference the body already carries', async () => {

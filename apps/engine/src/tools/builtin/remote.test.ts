@@ -106,7 +106,9 @@ describe('remote_exec', () => {
     it('never sends what raises privileges or wipes a disk, approved or not', async () => {
         const computer = await connect()
         granted.commands.add('studio-pc:sudo rm -rf /tmp/x')
-        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo rm -rf /tmp/x' })).toMatch(/^Not run: it asks for administrator rights/)
+        granted.commands.add('studio-pc:doas ls')
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo rm -rf /tmp/x' })).toMatch(/^Not run: it runs sudo, which this computer allows only once its owner switches on Admin commands in This computer/)
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'doas ls' })).toMatch(/^Not run: it asks for administrator rights/)
         expect(computer.requests).toEqual([])
     })
 
@@ -182,7 +184,25 @@ describe('the rules of the computer', () => {
         expect(await run('remote_exec', { computer: '#studio-pc', command: 'ffmpeg -version' })).toMatchObject({ status: 'needs_approval' })
         await upsertComputer(studio, { mode: 'full' })
         expect(await run('remote_exec', { computer: '#studio-pc', command: 'bash -c "make"' })).toMatch(/^#studio-pc · exit 0/)
-        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo make install' })).toMatch(/^Not run: it asks for administrator rights/)
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo make install' })).toMatch(/^Not run: it runs sudo/)
+        expect(computer.requests).toHaveLength(1)
+    })
+
+    it('asks for a sudo command each time where the owner switched on Admin commands, and runs it once approved', async () => {
+        const computer = await connect({ handlers, capabilities: ['shell', 'files', 'jobs', 'admin'] })
+        const answer = (await run('remote_exec', { computer: '#studio-pc', command: 'sudo apt update' })) as { status: string; instruction: string }
+        expect(answer).toMatchObject({ status: 'needs_approval' })
+        expect(answer.instruction).toContain('asks every time')
+        expect(computer.requests).toEqual([])
+        granted.commands.add('studio-pc:sudo apt update')
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo apt update' })).toBe('#studio-pc · exit 0 · 1.2 s\nran sudo apt update\n')
+        expect(computer.requests.map(request => request.params.command)).toEqual(['sudo apt update'])
+    })
+
+    it('runs a sudo command without a card on "full access" where the owner switched on Admin commands', async () => {
+        await upsertComputer(studio, { mode: 'full' })
+        const computer = await connect({ handlers, capabilities: ['shell', 'files', 'jobs', 'admin'] })
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'sudo systemctl restart nginx' })).toMatch(/^#studio-pc · exit 0/)
         expect(computer.requests).toHaveLength(1)
     })
 
@@ -197,8 +217,37 @@ describe('the rules of the computer', () => {
     })
 })
 
+describe('"Always asks" for a coworker with a mode of its own', () => {
+    const handlers = { 'exec.run': ({ command }: Record<string, unknown>) => ran(String(command)) }
+    const own = (mode: 'remember' | 'full', askAlways: string[]) => upsertComputer(studio, { mode: 'ask', coworkers: [{ agentId: 'a1', mode, expiresAt: null }], askAlways })
+
+    it('asks for a command run in one of its folders, in full access, until a yes covers it', async () => {
+        await own('full', ['/Volumes/Clients'])
+        const computer = await connect({ handlers })
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'ls', cwd: '/Volumes/Clients/acme' })).toMatchObject({ status: 'needs_approval' })
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'ls', cwd: '/Volumes/Rushes' })).toMatch(/^#studio-pc · exit 0/)
+        granted.commands.add('studio-pc:ls')
+        expect(await run('remote_exec', { computer: '#studio-pc', command: 'ls', cwd: '/Volumes/Clients/acme' })).toMatch(/^#studio-pc · exit 0/)
+        expect(computer.requests).toHaveLength(2)
+    })
+
+    it('shows the card for a command in one of its folders, rather than saying it needs none', async () => {
+        await own('full', ['/Volumes/Clients'])
+        await connect()
+        expect(((await run('request_computer_access', { computer: '#studio-pc', reason: 'x', commands: ['ls'], cwd: '/Volumes/Clients' })) as { status: string }).status).toBe('delivered')
+    })
+
+    it('offers no "always" for what it holds back', async () => {
+        await own('remember', ['git', '/Volumes/Clients'])
+        await connect()
+        expect(((await run('request_computer_access', { computer: '#studio-pc', reason: 'x', commands: ['git push'] })) as { card: unknown }).card).toEqual({ computerId: 'c1', always: null })
+        expect(((await run('request_computer_access', { computer: '#studio-pc', reason: 'x', paths: ['/Volumes/Clients/acme/a.pdf'] })) as { card: unknown }).card).toEqual({ computerId: 'c1', always: null })
+        expect(((await run('request_computer_access', { computer: '#studio-pc', reason: 'x', commands: ['ffmpeg -version'] })) as { card: unknown }).card).toEqual({ computerId: 'c1', always: { rule: 'program', value: 'ffmpeg', interpreter: false } })
+    })
+})
+
 describe('request_computer_access', () => {
-    it('is a card: it hands back the delivery note and what "Always allow" would keep there', async () => {
+    it('is a card:it hands back the delivery note and what "Always allow" would keep there', async () => {
         await connect()
         const result = (await run('request_computer_access', { computer: '#studio-pc', reason: 'Encode', commands: ['ffmpeg -i a.mov a.mp4'] })) as { status: string; card: unknown }
         expect(result.status).toBe('delivered')

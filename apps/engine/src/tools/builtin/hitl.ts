@@ -1,22 +1,19 @@
-import { FOREMAN_AGENT_ID } from '@rerun/contracts'
+import { isRecord, isUuid } from '@rerun/contracts'
 import { tool, type ModelMessage, type ToolSet } from 'ai'
 import { z } from 'zod'
-import { agentExists } from '../../agents/loader.js'
 import { productText } from '../../brand/brand.js'
+import { decodeJsonString } from '../../lib/json.js'
 import type { RunContext } from '../../runtime/context.js'
 import { cardCallTiming, type TurnOrder } from '../../agents/turn-order.js'
 import type { AgentConfig } from '../../agents/types.js'
 import { desktopAvailable } from '../../desktop/session.js'
 import { vaultServerNote } from '../../vault/runtime.js'
+import { catalogAppSignInNote } from '../mcp-index.js'
 import { publicHttpUrl } from '../url.js'
 
 export const HITL_TOOL_NAMES = ['ask_user', 'request_approval', 'suggest_service', 'request_secret', 'request_mcp_sign_in', 'request_takeover', 'request_spend', 'request_computer_access', 'request_computer_link', 'request_feature'] as const
 export type HitlToolName = (typeof HITL_TOOL_NAMES)[number]
 export const HITL_TOOL_SET = new Set<string>(HITL_TOOL_NAMES)
-
-// It closes a turn beside its message or its card: a row in the chat, nothing for the model to
-// read. So it neither turns the message before it into narration nor hides a card.
-export const TRAILING_TOOL_SET = new Set<string>(['skill_propose'])
 
 // Both CLI providers surface Rerun's builtin tools through the bridged `rerun` MCP server, which
 // namespaces them. Claude Code always prefixes `mcp__`; Codex only does when `prefix_mcp_tool_names`
@@ -52,20 +49,22 @@ function rejectedToolCallIds(messages: ModelMessage[]): Set<string> {
     return ids
 }
 
-// A HITL call whose input the model got wrong never reached the user, so the run is not waiting on
-// anyone: treating it as pending would pin an unanswerable form above the composer.
+// The last card of the turn, past whatever the model called after it: a CLI runs its whole turn as
+// one step, so nothing stops it at the card (RER-772). A card before the last user message was
+// answered. A HITL call whose input the model got wrong never reached the user, so the run is not
+// waiting on anyone: treating it as pending would pin an unanswerable form above the composer. It
+// also ends the search: the chat pins the last card of the turn, so a card behind it never shows.
 export function findPendingHitl(messages: ModelMessage[]): PendingHitl | null {
     const rejected = rejectedToolCallIds(messages)
     for (let i = messages.length - 1; i >= 0; i--) {
         const m = messages[i]
+        if (m.role === 'user') return null
         if (!Array.isArray(m.content)) continue
         for (let j = m.content.length - 1; j >= 0; j--) {
             const p = m.content[j] as { type?: string; toolCallId?: string; toolName?: string; input?: unknown }
-            if (p?.type !== 'tool-call' || TRAILING_TOOL_SET.has(canonicalBridgeName(p.toolName))) continue
-            if (isHitlToolName(p.toolName) && p.toolCallId && !rejected.has(p.toolCallId)) {
-                return { toolCallId: p.toolCallId, toolName: canonicalHitlName(p.toolName), input: p.input }
-            }
-            return null
+            if (p?.type !== 'tool-call' || !isHitlToolName(p.toolName) || !p.toolCallId) continue
+            if (rejected.has(p.toolCallId)) return null
+            return { toolCallId: p.toolCallId, toolName: canonicalHitlName(p.toolName), input: p.input }
         }
     }
     return null
@@ -117,12 +116,12 @@ export function hitlAck(order: TurnOrder): typeof HITL_ACK | typeof HITL_ACK_CAL
 }
 
 // `refusal` names why the card would be of no use: thrown, so no card shows and the turn goes on.
-function hitlTool<S extends z.ZodTypeAny>(order: TurnOrder, description: string, inputSchema: S, refusal?: (input: z.output<S>) => string | null) {
+function hitlTool<S extends z.ZodTypeAny>(order: TurnOrder, description: string, inputSchema: S, refusal?: (input: z.output<S>) => string | null | Promise<string | null>) {
     return tool({
         description: `${description} ${cardCallTiming(order)}`,
         inputSchema,
         execute: async (input: z.output<S>) => {
-            const refused = refusal?.(input)
+            const refused = await refusal?.(input)
             if (refused) throw new Error(refused)
             return hitlAck(order)
         },
@@ -130,14 +129,7 @@ function hitlTool<S extends z.ZodTypeAny>(order: TurnOrder, description: string,
 }
 
 export function jsonTolerantArray<S extends z.ZodTypeAny>(schema: S) {
-    return z.preprocess(v => {
-        if (typeof v !== 'string') return v
-        try {
-            return JSON.parse(v)
-        } catch {
-            return v
-        }
-    }, schema)
+    return z.preprocess(decodeJsonString, schema)
 }
 
 // Several models serialise an omitted optional field as an explicit `null`, which `.optional()`
@@ -147,15 +139,7 @@ function nullTolerantOptional<S extends z.ZodTypeAny>(schema: S) {
 }
 
 export function approvalSummary(input: Record<string, unknown> | undefined): string {
-    const approvals = (() => {
-        const value = input?.approvals
-        if (typeof value !== 'string') return value
-        try {
-            return JSON.parse(value)
-        } catch {
-            return value
-        }
-    })() as Array<{ action?: unknown }> | undefined
+    const approvals = decodeJsonString(input?.approvals) as Array<{ action?: unknown }> | undefined
 
     if (Array.isArray(approvals) && approvals.length > 0) {
         const first = String(approvals[0]?.action ?? 'The coworker requests approval')
@@ -167,15 +151,7 @@ export function approvalSummary(input: Record<string, unknown> | undefined): str
 }
 
 export function secretSummary(input: Record<string, unknown> | undefined): string {
-    const secrets = (() => {
-        const value = input?.secrets
-        if (typeof value !== 'string') return value
-        try {
-            return JSON.parse(value)
-        } catch {
-            return value
-        }
-    })() as Array<{ key?: unknown; label?: unknown }> | undefined
+    const secrets = decodeJsonString(input?.secrets) as Array<{ key?: unknown; label?: unknown }> | undefined
 
     if (Array.isArray(secrets) && secrets.length > 0) {
         const first = String(secrets[0]?.label ?? secrets[0]?.key ?? 'a credential')
@@ -199,15 +175,18 @@ export function offersTakeover(config: AgentConfig): boolean {
 // prompt: the description keeps the shape of a call, not the whole doctrine, since it rides along
 // on every step.
 const askUserDescription = (cards: boolean) =>
-    `Ask the user one or more questions at once, then END YOUR TURN until they reply. Use it only when you cannot proceed without their input. Anything they are asked to review or choose among (a hook, slides, images) must be in the turn that asks, in full, even when you showed it earlier or are asking again: its text in your message${cards ? ', its files in a card_file call made before this one' : ''}. Put every open question in the questions array, not across several turns. A question offers short options as buttons, or none for a free-text answer: options only when concrete choices help, never for a value only the user knows (a URL, a name, a number). Set multiple: true when the options combine. The user can always type a custom answer, attach files (they arrive as workspace paths) or skip a question. Keep each question to one short line and each option to a few words: longer explanations go in your message.`
+    `Ask the user every question you cannot proceed without, in one form, then END YOUR TURN until they reply.${cards ? ' Files they review or choose among go in a card_file call made before this one.' : ''} Options are short buttons, none for a value only the user knows; they can always type their own answer, attach files (they arrive as workspace paths) or skip.`
 
 const questionOption = z.union([
     z.string().min(1),
     z.object({
         label: z.string().min(1),
-        description: nullTolerantOptional(z.string().min(1)).describe('One line on what picking it implies, only when the label does not say it.'),
+        description: nullTolerantOptional(z.string().min(1)).describe('Only when the label does not say what picking it implies.'),
     }),
 ])
+
+// The former name of options, left out of the schema sent: a model that still writes it gets its buttons.
+const withOptionsFromSuggestions = (question: unknown) => (isRecord(question) && question.options == null && question.suggestions != null ? { ...question, options: question.suggestions } : question)
 
 export function askUserTool(ctx: RunContext): ToolSet {
     return {
@@ -218,49 +197,61 @@ export function askUserTool(ctx: RunContext): ToolSet {
                 questions: jsonTolerantArray(
                     z
                         .array(
-                            z.object({
-                                question: z.string().min(1).describe('The question alone, one short line: no greeting, lead-in or context, those go in your message.'),
-                                header: nullTolerantOptional(z.string().min(1)).describe('One or two words shown above the question, e.g. "Format".'),
-                                options: nullTolerantOptional(z.array(questionOption).min(2)).describe('Omit for a free-text question. Otherwise at least two short labels shown as buttons, six or fewer unless the set is genuinely enumerated (every channel, every account). Never a catch-all like "Other" or "All of the above": the free field already covers it, and every option is a real answer to the question.'),
-                                multiple: nullTolerantOptional(z.boolean()).describe('Set true when the user may tick several options at once; ignored without options. Defaults to false.'),
-                                suggestions: nullTolerantOptional(z.array(z.string().min(1)).min(2)).describe('Deprecated alias of options.'),
-                            }),
+                            z.preprocess(
+                                withOptionsFromSuggestions,
+                                z.object({
+                                    question: z.string().min(1).describe('The question alone, one short line.'),
+                                    header: nullTolerantOptional(z.string().min(1)).describe('One or two words above it, e.g. "Format".'),
+                                    options: nullTolerantOptional(z.array(questionOption).min(2)).describe('Omit for free text. Two or more real answers, six or fewer unless enumerated; never "Other".'),
+                                    multiple: nullTolerantOptional(z.boolean()).describe('True when several options may be ticked.'),
+                                }),
+                            ),
                         )
                         .min(1),
-                ).describe('Every question you need answered now, in one form.'),
+                ).describe('Every question you need answered now.'),
             }),
         ),
     }
 }
 
-export function requestApprovalTool(ctx: Pick<RunContext, 'turnOrder'>): ToolSet {
+const APPROVAL_DESCRIPTION = 'Ask for explicit approval before one or more consequential or irreversible actions, then END YOUR TURN until the user decides each one. Every approval needed now goes in one call, without filler. Perform only the approved actions, and never work around a declined one. A standing go-ahead the user gave for this kind of action is that approval: no card for what it covers.'
+
+const approvalItems = jsonTolerantArray(
+    z
+        .array(
+            z.object({
+                action: z.string().min(1).describe('One action, in one short line.'),
+                detail: nullTolerantOptional(z.string()).describe('Its concrete specifics: a command, a diff, a target.'),
+            }),
+        )
+        .min(1)
+        .max(20),
+).describe('Every approval needed now.')
+
+// With an approver set, every card goes to that one member, whoever is in the chat: the hub shows it to
+// them alone and refuses anyone else's answer. The card names them through `approverId`.
+export function requestApprovalTool(ctx: Pick<RunContext, 'turnOrder'> & { agent?: Pick<RunContext['agent'], 'config'> }): ToolSet {
+    const approver = ctx.agent?.config.approver ?? null
+    if (!approver) return { request_approval: hitlTool(ctx.turnOrder, APPROVAL_DESCRIPTION, z.object({ approvals: approvalItems })) }
     return {
         request_approval: hitlTool(
             ctx.turnOrder,
-            'Request explicit approval before performing one or more consequential or irreversible actions, then END YOUR TURN until the user approves or declines each one. Group every approval you genuinely need right now into a single approvals array instead of asking one at a time, but never pad the batch with unnecessary actions or split one action artificially. Keep every card short: action is one concise line and detail holds only the concrete specifics — put any longer explanation in your message, not here. The user replies once with all decisions. Perform only approved actions. A standing go-ahead the user already gave for this kind of action ("join them all, no need to ask me") is that approval: do not call this tool for actions it covers. You must NOT perform a declined action or attempt any workaround to achieve the same result.',
+            `${APPROVAL_DESCRIPTION} Only ${approver.name} answers your approvals, whoever you are talking with: set approverId to "${approver.id}", and say in your message that ${approver.name} has to approve. An approval from anyone else in the chat is not one.`,
             z.object({
-                approvals: jsonTolerantArray(
-                    z
-                        .array(
-                            z.object({
-                                action: z.string().min(1).describe('A clear description of one action you want to take, kept to one short line. Any longer reasoning goes in your message, not here.'),
-                                detail: nullTolerantOptional(z.string()).describe('Optional extra detail shown for this action (e.g. a command, a diff, a target). Keep it to the concrete specifics, not a long explanation.'),
-                            }),
-                        )
-                        .min(1)
-                        .max(20),
-                ).describe('Every approval currently needed, grouped into one relevant batch. Include no filler and do not split one action into artificial sub-actions.'),
+                approvals: approvalItems,
+                approverId: nullTolerantOptional(z.string()).describe(`Always "${approver.id}" (${approver.name}).`),
             }),
+            parsed => (parsed.approverId === approver.id ? null : `Your approvals are answered by ${approver.name} only: call request_approval again with approverId "${approver.id}".`),
         ),
     }
 }
 
 // `computer`: the agent has a computer of its own, so a card may offer a site on it beside the app.
-export function suggestServiceTool(ctx: Pick<RunContext, 'turnOrder' | 'callableAgentIds'> & { agent?: Pick<RunContext['agent'], 'config'> }, computer = false): ToolSet {
+export function suggestServiceTool(ctx: Pick<RunContext, 'turnOrder'> & { agent?: Pick<RunContext['agent'], 'config'> }, computer = false): ToolSet {
     const foreman = ctx.agent?.config.kind === 'foreman'
     const service = z.object({
-        slug: z.string().min(1).describe('Exact catalog slug from rerun_hub_service_search / rerun_hub_service_details.'),
-        reason: nullTolerantOptional(z.string().max(300)).describe('One short line telling the user why this app helps with their request. The card truncates it to a single line, so keep it to a brief phrase; put any longer explanation in your message.'),
+        slug: z.string().min(1).describe('Exact catalog slug.'),
+        reason: nullTolerantOptional(z.string().max(300)).describe('Why this app helps, in a few words: the card shows one line.'),
     })
     const withComputer = service.extend({
         computer: nullTolerantOptional(z.object({ site: z.string().min(1).max(60).describe('The site as the user knows it, e.g. "WhatsApp Web", "LinkedIn".') })).describe(
@@ -271,29 +262,31 @@ export function suggestServiceTool(ctx: Pick<RunContext, 'turnOrder' | 'callable
     const input = foreman
         ? z.object({
               services,
-              agentId: nullTolerantOptional(z.string().min(1)).describe('The id of the coworker these apps are for, when they are for one of them rather than for you: the card connects them to that coworker. Leave out the computer field then: it offers your computer, not theirs.'),
+              agentId: nullTolerantOptional(z.string().min(1)).describe(
+                  "The id get_team_status or list_agents gives for the coworker that will use these apps rather than you (WhatsApp Pro, LinkedIn Pro for its outreach): the card connects them to it, a paid app's account picked there, never through attach_connector or open_connector_setup. Leave out the computer field then, and say nothing of your computer: it offers yours, not theirs.",
+              ),
           })
         : z.object({ services })
     return {
         suggest_service: hitlTool(
             ctx.turnOrder,
-            'Suggest one or more catalog apps for the user to set up, then END YOUR TURN. Call it at the moment an action needs the app, after showing the user what you prepared, not as a first step. The UI shows a setup card per app where the user enters keys, signs in (OAuth), picks an account of a paid app, or skips. Use this — NOT rerun_hub_service_install — whenever a service needs credentials or a sign-in: never ask the user to paste secrets in the chat. Get exact slugs from rerun_hub_service_search / rerun_hub_service_details first.',
+            'Suggest one or more catalog apps for the user to set up, then END YOUR TURN: a setup card per app where they enter keys, sign in (OAuth), pick an account of a paid app, or skip. Use it, never rerun_hub_service_install, for an app that needs credentials or a sign-in, with exact slugs from rerun_hub_service_search; never ask for a secret in the chat. Result first: prepare everything you can without the app and show it, then suggest the app at the step that needs it, naming what it unlocks ("to send these 10 emails"); up front only when the work cannot start without the user\'s own data in it (their inbox, CRM, analytics). When it is not connected or skipped, deliver through the closest thing you have (a mailto: or wa.me link filled in, text to copy, a CSV, a published page) and suggest it again only when a later action needs it.',
             input,
             parsed => {
                 const agentId = 'agentId' in parsed && typeof parsed.agentId === 'string' ? parsed.agentId : null
                 if (!agentId) return null
-                if (!coworkerInReach(agentId, ctx.callableAgentIds)) return `No coworker this member can reach has the id "${agentId}": read the ids with get_team_status and call suggest_service again with the right one, or leave agentId out for an app of your own.`
+                if (!namesACoworker(agentId)) return `"${agentId}" is not a coworker's id: name the coworker by the id get_team_status or list_agents gives (a UUID), not its engine id, and call suggest_service again with it, or leave agentId out for an app of your own.`
                 return parsed.services.some(item => 'computer' in item && item.computer) ? 'A card for a coworker (agentId) offers its apps only: call suggest_service again without the computer field, and do not offer your computer in your message.' : null
             },
         ),
     }
 }
 
-// The card connects the apps to that coworker as the member in front of it: an id the model made up,
-// or one in a Box they cannot open, would only load a card where every app reads as unknown.
-function coworkerInReach(agentId: string, callableAgentIds: string[] | undefined): boolean {
-    if (agentId === FOREMAN_AGENT_ID || !agentExists(agentId)) return false
-    return !callableAgentIds || callableAgentIds.includes(agentId)
+// The card is read by the hub, which knows a coworker by its row id (what get_team_status, list_agents
+// and list_vault give) and checks there that the member in front of it reaches that coworker. An engine
+// id would load a card the hub cannot find.
+function namesACoworker(agentId: string): boolean {
+    return isUuid(agentId)
 }
 
 const SECRET_KEY = z.string().regex(/^[A-Z][A-Z0-9_]*$/)
@@ -302,42 +295,57 @@ const SECRET_KEY = z.string().regex(/^[A-Z][A-Z0-9_]*$/)
 // there with the rights of the person who typed them, and a coworker never gets to choose that.
 const secretVaultSchema = z
     .object({
-        entryId: nullTolerantOptional(z.string().min(1)).describe('To replace the key of an entry already in the Vault, a secret or a custom MCP server (from list_vault): its keys are overwritten for every coworker that holds it. Leave out to add a new entry.'),
-        name: nullTolerantOptional(z.string().min(1).max(60)).describe('For a new entry: what people read, like "OpenAI key".'),
-        agentIds: nullTolerantOptional(jsonTolerantArray(z.array(z.string()).max(50))).describe('For a new entry: the coworkers to lend it to, from list_vault.'),
-        sharedWithAll: nullTolerantOptional(z.boolean()).describe('For a new entry: true to give it to every coworker. Admins only.'),
+        entryId: nullTolerantOptional(z.string().min(1)).describe(
+            "To replace the keys of a secret or a custom MCP server of the Vault (list_vault), for every coworker holding it. Never an app account's: that is open_vault on its entry, Change credentials. Leave out for a new entry.",
+        ),
+        name: nullTolerantOptional(z.string().min(1).max(60)).describe('New entry: its name, e.g. "OpenAI key".'),
+        agentIds: nullTolerantOptional(jsonTolerantArray(z.array(z.string()).max(50))).describe('New entry: the coworkers to lend it to.'),
+        sharedWithAll: nullTolerantOptional(z.boolean()).describe('New entry: true for every coworker (admins only).'),
         mcpServer: nullTolerantOptional(
             z.object({
-                url: z.string().url().describe('The https address of the custom MCP server.'),
-                headers: jsonTolerantArray(
-                    z
-                        .array(
-                            z.object({
-                                header: z.string().min(1).describe('The header the server reads, like Authorization.'),
-                                key: SECRET_KEY.describe('The key in secrets its value comes from. Every key of secrets fills one header.'),
-                                prefix: nullTolerantOptional(z.string().min(1).max(20)).describe('A word the header carries before the value typed, like Bearer for "Authorization: Bearer <token>". The user then pastes only the token.'),
-                            }),
-                        )
-                        .min(1)
-                        .max(8),
-                ),
+                url: z.string().url().describe('Its https address.'),
+                headers: nullTolerantOptional(
+                    jsonTolerantArray(
+                        z
+                            .array(
+                                z.object({
+                                    header: z.string().min(1).describe('e.g. Authorization'),
+                                    key: SECRET_KEY.describe('The key of secrets that fills it.'),
+                                    prefix: nullTolerantOptional(z.string().min(1).max(20)).describe('A word before the value, e.g. Bearer.'),
+                                }),
+                            )
+                            .max(8),
+                    ),
+                ).describe('The headers that carry a key; a Bearer token is Authorization with prefix Bearer.'),
+                params: nullTolerantOptional(
+                    jsonTolerantArray(
+                        z
+                            .array(
+                                z.object({
+                                    param: z.string().min(1).max(60).describe('e.g. api_key'),
+                                    key: SECRET_KEY.describe('The key of secrets that fills it.'),
+                                }),
+                            )
+                            .max(8),
+                    ),
+                ).describe('Only for a key read in the address: the url stays without it, the Vault adds it.'),
             }),
-        ).describe('For a new custom MCP server that needs a key in a header: the entry is that server, its headers filled from the form.'),
+        ).describe('A new custom MCP server whose key goes in its headers or params.'),
     })
     .describe("Send the values to the workspace's Vault rather than to your own variables.")
 
-// A value no header reads would be typed for nothing, and a header with no field would reach the
-// server empty.
-function headersMatchSecrets(input: { secrets: { key: string }[]; vault?: unknown }): boolean {
-    const headers = (input.vault as z.infer<typeof secretVaultSchema> | null | undefined)?.mcpServer?.headers
-    if (!headers) return true
+// A value no header or param reads would be typed for nothing, and a header or param with no field
+// would reach the server empty.
+function vaultKeysMatchSecrets(input: { secrets: { key: string }[]; vault?: unknown }): boolean {
+    const server = (input.vault as z.infer<typeof secretVaultSchema> | null | undefined)?.mcpServer
+    if (!server) return true
     const keys = input.secrets.map(secret => secret.key)
-    const headerKeys = headers.map(header => header.key)
-    return new Set(headerKeys).size === headerKeys.length && headerKeys.length === keys.length && keys.every(key => headerKeys.includes(key))
+    const filled = [...(server.headers ?? []), ...(server.params ?? [])].map(place => place.key)
+    return filled.length > 0 && new Set(filled).size === filled.length && filled.length === keys.length && keys.every(key => filled.includes(key))
 }
 
 const FOREMAN_VAULT_SECRET_NOTE =
-    "With vault set, the values go to the workspace's Vault instead, with the rights of the person who types them: a new secret named vault.name, lent to vault.agentIds or to every coworker, a custom MCP server when vault.mcpServer is set, or the keys of an existing entry replaced when vault.entryId is set. That is how a key the user asks to keep in the Vault, or to give to coworkers, is added without it entering the chat."
+    "With vault set, the values go to the workspace's Vault instead, with the rights of the person who types them: a new secret (vault.name), a custom MCP server (vault.mcpServer), or the keys of an entry replaced (vault.entryId). That is how a key for the Vault or for coworkers is added."
 
 export function requestSecretTool(ctx: Pick<RunContext, 'turnOrder'> & { agent?: Pick<RunContext['agent'], 'config'> }): ToolSet {
     const foreman = ctx.agent?.config.kind === 'foreman'
@@ -345,8 +353,8 @@ export function requestSecretTool(ctx: Pick<RunContext, 'turnOrder'> & { agent?:
     return {
         request_secret: hitlTool(
             ctx.turnOrder,
-            productText(`Ask the user for one or more credentials (API key, token, password) through a secure masked form, then END YOUR TURN. NEVER ask anyone to paste a secret into the chat: the conversation is stored and sent to the model, this form is not. Each value the user enters is written straight into your coworker variables on the engine and is NEVER shown to you: you only get back the names of the variables that were filled. Reference a filled variable as \${KEY} in an MCP server config (headers, url, env, args) or in a shell command; that placeholder is resolved at run time. Use suggest_service instead when the service exists in the Rerun catalog; use this tool for anything else that needs a key. Group every credential you need for the same setup into a single call.${foreman ? ` ${FOREMAN_VAULT_SECRET_NOTE}` : ''}`),
-            foreman ? secretInput.refine(headersMatchSecrets, 'vault.mcpServer.headers must name every key of secrets, each once, and nothing else.') : secretInput,
+            productText(`Ask the user for one or more credentials (API key, token, password) through a masked form, then END YOUR TURN; never ask for a secret in the chat, and never repeat a value that reaches you anyway. The values go into your coworker variables, never shown to you: you get back the names filled, and reference one as \${KEY} in an MCP server config (headers, url, env, args) or a shell command. For a service of the Rerun catalog, use suggest_service instead. Group every credential of one setup in one call.${foreman ? ` ${FOREMAN_VAULT_SECRET_NOTE}` : ''}`),
+            foreman ? secretInput.refine(vaultKeysMatchSecrets, 'vault.mcpServer.headers and vault.mcpServer.params must name every key of secrets, each once, and nothing else.') : secretInput,
         ),
     }
 }
@@ -357,16 +365,16 @@ function secretInputSchema(foreman: boolean) {
             z
                 .array(
                     z.object({
-                        key: SECRET_KEY.describe('The environment variable name the value is stored under, SCREAMING_SNAKE_CASE (e.g. LINEAR_API_KEY). This is the name you later reference as ${KEY}.'),
-                        label: z.string().min(1).describe('Short human label for the field, a few words (e.g. "Linear API key"). Not a sentence.'),
-                        help: nullTolerantOptional(z.string().max(300)).describe('Optional single short line telling the user where to find this value. Any longer explanation goes in your message.'),
-                        docsUrl: nullTolerantOptional(z.string().url()).describe('Optional link to the page where the user can create or copy this credential.'),
+                        key: SECRET_KEY.describe('The variable it is stored under, e.g. LINEAR_API_KEY, referenced as ${KEY}.'),
+                        label: z.string().min(1).describe('A few words, e.g. "Linear API key".'),
+                        help: nullTolerantOptional(z.string().max(300)).describe('One short line on where to find it.'),
+                        docsUrl: nullTolerantOptional(z.string().url()).describe('The page where it is created.'),
                     }),
                 )
                 .min(1)
                 .max(8),
-        ).describe('Every credential needed for this setup, requested together in one form.'),
-        reason: nullTolerantOptional(z.string().max(300)).describe('One short line shown above the form explaining what these credentials are for.'),
+        ).describe('Every credential of this setup.'),
+        reason: nullTolerantOptional(z.string().max(300)).describe('One short line above the form: what they are for.'),
         ...(foreman ? { vault: nullTolerantOptional(secretVaultSchema) } : {}),
     })
 }
@@ -382,7 +390,7 @@ export function mcpSignInTool(ctx: Pick<RunContext, 'turnOrder' | 'agent'>): Too
                 name: z.string().min(1).describe('The exact name of the server.'),
                 reason: nullTolerantOptional(z.string().max(300)).describe('One short line shown on the card telling the user what signing in unlocks.'),
             }),
-            ({ name }) => vaultServerNote(name, ctx.agent),
+            async ({ name }) => vaultServerNote(name, ctx.agent) ?? (await catalogAppSignInNote(ctx.agent, name)),
         ),
     }
 }
@@ -406,7 +414,7 @@ export function requestFeatureTool(ctx: Pick<RunContext, 'turnOrder'>): ToolSet 
 }
 
 export const REQUEST_COMPUTER_LINK_DESCRIPTION =
-    "Ask the user to link their own computer to the workspace, then END YOUR TURN. None is linked yet, so their files and programs are out of your reach. The card links the computer they read it on in one click from the Rerun desktop app, or offers to install the app. Only when the work truly needs their computer (files that live there, a program installed there), never for what your own tools already do, and never send them to the settings instead. Each new program still asks for their approval once linked. Offer it once per conversation: when they skip it, go on without it. When the reply says it is linked, go on with the work through your remote_ tools."
+    'Ask the user to link their own computer to the workspace, then END YOUR TURN; none is linked yet. The card links the computer they read it on from the Rerun desktop app in one click, or offers to install the app. Only when the work truly needs their computer (files or a program that live there), never for what your own tools do, and never send them to the settings instead. Offer it once per conversation and go on without it if they skip; once linked, work through your remote_ tools, each new program asking their approval.'
 
 export function requestComputerLinkTool(ctx: Pick<RunContext, 'turnOrder'>): ToolSet {
     return {

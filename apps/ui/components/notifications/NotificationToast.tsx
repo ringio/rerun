@@ -2,15 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { BorderBeam, type BorderBeamProps, TextShimmer } from '@rerun/ui'
 import { BuddyPip } from '@rerun/ui/inbox'
 import { AgentBuddy } from '@rerun/ui/iso-grid'
-import { cjk } from '@streamdown/cjk'
-import { code } from '@streamdown/code'
-import { math } from '@streamdown/math'
-import { mermaid } from '@streamdown/mermaid'
+import { useStreamdownPlugins } from '@/components/ai-elements/streamdown-plugins'
 import { Streamdown } from 'streamdown'
 import { ArrowRight, XIcon, type LucideIcon } from '@/lib/icons'
 import { useTranslations } from 'next-intl'
-
-const streamdownPlugins = { cjk, code, math, mermaid }
 
 interface NotificationToastProps {
     title: string
@@ -24,6 +19,7 @@ interface NotificationToastProps {
 }
 
 export function NotificationToast({ title, message, agentId, Icon, iconColor, beamTone, onDismiss, onOpen }: NotificationToastProps) {
+    const { plugins, key } = useStreamdownPlugins(message)
     const t = useTranslations('notifications.toast')
     const messageRef = useRef<HTMLDivElement>(null)
     const [isOverflowing, setIsOverflowing] = useState(false)
@@ -33,8 +29,8 @@ export function NotificationToast({ title, message, agentId, Icon, iconColor, be
     }, [message])
 
     return (
-        // `select-none` : sonner abandonne le geste de swipe dès qu'une sélection de texte existe,
-        // et un drag sur le markdown en démarre une, ce qui rendait ce toast impossible à balayer.
+        // `select-none`: sonner abandons the swipe gesture as soon as a text selection exists, and a
+        // drag on the markdown starts one, which made this toast impossible to swipe.
         <div className="group relative flex w-full select-none items-start gap-3 overflow-hidden rounded-[var(--radius)] border border-border bg-popover px-4 py-3 shadow-lg max-sm:gap-2.5 max-sm:px-3 max-sm:py-2">
             <BorderBeam animated pattern="arcs" tone={beamTone} glow width={1} duration={7} />
             <button
@@ -59,7 +55,9 @@ export function NotificationToast({ title, message, agentId, Icon, iconColor, be
                         ref={messageRef}
                         className="mt-0.5 max-h-32 overflow-hidden break-words text-sm text-foreground/80 max-sm:max-h-10 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_p]:my-0 [&_pre]:my-1"
                     >
-                        <Streamdown plugins={streamdownPlugins}>{message}</Streamdown>
+                        <Streamdown key={key} plugins={plugins}>
+                            {message}
+                        </Streamdown>
                     </div>
                     {isOverflowing && (
                         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-popover to-transparent" />

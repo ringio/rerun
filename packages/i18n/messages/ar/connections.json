@@ -41,6 +41,10 @@
             "grok": {
                 "title": "SuperGrok",
                 "hint": "سجّل الدخول بحساب xAI الخاص بك"
+            },
+            "antigravity": {
+                "title": "Google AI Pro أو Ultra",
+                "hint": "سجّل الدخول بحساب Google"
             }
         },
         "summary": "{kind} · {count, plural, zero {لا نماذج} one {نموذج واحد} two {نموذجان} few {# نماذج} many {# نموذجًا} other {# نموذج}}",
@@ -55,6 +59,7 @@
         "windows": {
             "session": "الجلسة",
             "fiveHour": "5 ساعات",
+            "groupFiveHour": "{label} كل 5 ساعات",
             "weekly": "أسبوعي",
             "monthly": "شهري",
             "modelWeekly": "{label} أسبوعي",
@@ -76,7 +81,8 @@
             "opencodeRetired": "لم يعد OpenCode يوفّره",
             "codexOutdated": "Codex CLI قديم على هذا الـ Box",
             "notInChatgptPlan": "غير متاح في اشتراك ChatGPT",
-            "notInGrokPlan": "غير مشمول في اشتراك Grok الخاص بك"
+            "notInGrokPlan": "غير مشمول في اشتراك Grok الخاص بك",
+            "notInGooglePlan": "غير مشمول في خطة Google AI الخاصة بك"
         },
         "pricePerMillion": "{input} إدخال · {output} إخراج /مليون",
         "guide": {
@@ -126,20 +132,24 @@
         "helper": "أرسل الطلبات إلى موجّه خاص بك متوافق مع OpenRouter",
         "inputLabel": "عنوان URL الأساسي لـ OpenRouter"
     },
+    "openaiBaseUrl": {
+        "label": "نقطة نهاية إقليمية",
+        "helper": "لمشروع يفرض موقع تخزين البيانات، مثل eu.api.openai.com لأوروبا",
+        "inputLabel": "عنوان URL الأساسي لـ OpenAI"
+    },
     "planLimits": {
         "title": "استخدام الاشتراك",
         "empty": "يظهر الاستخدام هنا بعد التشغيل التالي على هذا الاشتراك.",
         "updatedJustNow": "حُدّث للتو",
         "updatedAgo": "حُدّث منذ {age}",
         "used": "استُخدم {percent}",
-        "usedWithReset": "استُخدم {percent}، {reset}"
+        "usedWithReset": "استُخدم {percent}، {reset}",
+        "resetsToday": "يُعاد الضبط في {time}",
+        "resetsOn": "يُعاد الضبط {day} في {time}"
     },
     "meter": {
         "planLimit": "المستخدم من حد {name}",
         "monthlyCredits": "الرصيد الشهري المستخدم"
-    },
-    "providerPicker": {
-        "added": "مضاف"
     },
     "status": {
         "paused": "متوقف مؤقتًا",
@@ -176,7 +186,9 @@
         "codeExpired": "انتهت صلاحية الرمز، ابدأ من جديد",
         "deleteFailed": "تعذّر حذف الاتصال",
         "defaultFailed": "تعذّر تغيير النموذج الافتراضي",
-        "backupsFailed": "تعذّر حفظ النماذج الاحتياطية"
+        "backupsFailed": "تعذّر حفظ النماذج الاحتياطية",
+        "routesFailed": "تعذّر حفظ المسارات",
+        "smartRoutingForAllFailed": "تعذّر نقل الزملاء إلى التوجيه الذكي"
     },
     "addProvider": {
         "addKey": "أضف مفتاحًا"
@@ -217,11 +229,14 @@
         "lockDefault": "هذا هو النموذج الافتراضي. اختر افتراضيًا آخر أولًا.",
         "lockLast": "يحتاج الزملاء إلى نموذج واحد على الأقل من هذا المصدر.",
         "lockCustom": "نموذج مخصص. أزله أدناه.",
-        "available": "يمكن لزملائك استخدامها",
-        "count": "{on} من {total}",
         "availableEmpty": "اسحب نموذجًا إلى هنا ليستخدمه الزملاء.",
         "hidden": "متوقفة",
-        "hiddenEmpty": "اسحب نموذجًا إلى هنا لإبعاد الزملاء عنه."
+        "hiddenEmpty": "اسحب نموذجًا إلى هنا لإبعاد الزملاء عنه.",
+        "picker": {
+            "title": "في منتقي النماذج",
+            "hint": "يرى الزملاء النماذج بهذا الترتيب."
+        },
+        "hiddenHint": "لا يمكن للزملاء اختيار هذه النماذج."
     },
     "opencode": {
         "goTitle": "مضمَّن في OpenCode Go",
@@ -257,16 +272,9 @@
         "adminOnly": "يمكن للمسؤول فقط تغيير مزوّدي الذكاء الاصطناعي",
         "groups": {
             "default": "النموذج الافتراضي",
+            "routes": "المسارات",
             "backups": "الاحتياطية",
-            "included": "مضمَّن",
-            "plans": "اشتراكاتك",
-            "keys": "مفاتيح API الخاصة بك",
-            "noPlan": "اشتراكاتك ومفاتيح API الخاصة بك"
-        },
-        "pitch": {
-            "plans": "هل تستخدم {tools} بالفعل؟ يمكن لزملائك العمل على اشتراكك.",
-            "keysWithCustom": "ادفع لمزوّدك مباشرة، لكل رمز، أو شغّل نموذجك الخاص.",
-            "keys": "ادفع لمزوّدك مباشرة، لكل رمز."
+            "lastResort": "الملاذ الأخير"
         },
         "default": {
             "via": "عبر {source}. يعمل عليه الزملاء الذين ليس لهم نموذج خاص.",
@@ -282,8 +290,99 @@
             "noOtherModel": "لا يوجد نموذج آخر جاهز. أضف اشتراكًا أو مفتاح API أولًا.",
             "change": "غيّر"
         },
+        "routes": {
+            "auto": "التوجيه الذكي",
+            "otherwise": "أي شيء آخر",
+            "followsDefault": "النموذج الافتراضي ({model})",
+            "add": "إضافة مسار",
+            "full": "الحد الأقصى {max} من المسارات",
+            "notReady": "{source} غير جاهز: يعمل هذا المسار على النموذج الافتراضي",
+            "remove": "حذف المسار",
+            "done": "تم",
+            "removeExample": "إزالة «{example}»",
+            "pickTemplate": "ما نوع المهمة؟",
+            "custom": {
+                "name": "مسار مخصص",
+                "description": "صِف نوع المهمة الخاص بك"
+            },
+            "templates": {
+                "quick": {
+                    "name": "أسئلة سريعة",
+                    "description": "تطرح سؤالًا قصيرًا عن معلومة أو تطلب تعريفًا أو بحثًا سريعًا",
+                    "example1": "كم الساعة في طوكيو؟",
+                    "example2": "ماذا يعني EBITDA؟"
+                },
+                "rewrite": {
+                    "name": "إعادة الصياغة والترجمة",
+                    "description": "تطلب إعادة صياغة نص تتضمنه أو اختصاره أو تدقيقه أو ترجمته أو تنسيقه",
+                    "example1": "اجعل هذه الرسالة أقصر",
+                    "example2": "ترجم هذا إلى الإسبانية"
+                },
+                "summaries": {
+                    "name": "الملخصات",
+                    "description": "تطلب تلخيص رسالة بريد أو مستند أو صفحة ويب أو سلسلة رسائل",
+                    "example1": "لخّص هذه السلسلة",
+                    "example2": "ماذا يقول ملف PDF هذا؟"
+                },
+                "digests": {
+                    "name": "ملخصات دورية",
+                    "description": "تطلب ملخصًا دوريًا أو تحديثًا للحالة، كما يفعل الروتين",
+                    "example1": "ملخص يومي للعملاء المحتملين الجدد",
+                    "example2": "الحالة الأسبوعية للتذاكر المفتوحة"
+                },
+                "inbox": {
+                    "name": "فرز البريد الوارد",
+                    "description": "تطلب فرز رسائل البريد أو الرسائل الواردة أو تصنيفها أو أرشفتها، دون مراسلة أحد",
+                    "example1": "رتّب رسائلي غير المقروءة",
+                    "example2": "أرشف النشرات الإخبارية"
+                },
+                "code": {
+                    "name": "البرمجة",
+                    "description": "تطلب كتابة شيفرة أو سكربت أو مراجعته أو تصحيح أخطائه",
+                    "example1": "أصلح الاختبار الفاشل في هذا المستودع",
+                    "example2": "اكتب سكربتًا يعيد تسمية هذه الملفات"
+                },
+                "planning": {
+                    "name": "التخطيط والاستراتيجية",
+                    "description": "تطلب خطة أو استراتيجية أو قرارًا يوازن بين الخيارات",
+                    "example1": "خطط لإطلاق عرضنا الجديد",
+                    "example2": "هل يجب أن نرفع أسعارنا؟"
+                },
+                "analysis": {
+                    "name": "تحليل معمّق",
+                    "description": "تطلب تحليل بيانات أو أرقام أو مستندات على عدة خطوات واستخلاص النتائج",
+                    "example1": "لماذا انخفضت المبيعات الشهر الماضي؟",
+                    "example2": "قارن بين هذه العقود الثلاثة"
+                },
+                "clients": {
+                    "name": "رسائل العملاء",
+                    "description": "تطلب كتابة شيء سيقرؤه عميل أو عميل محتمل",
+                    "example1": "رد على شكوى هذا العميل",
+                    "example2": "اكتب عرضًا لهذا العميل المحتمل"
+                }
+            },
+            "whenPlaceholder": "تطرح سؤالًا قصيرًا أو تطلب بحثًا أو ملخصًا",
+            "thenRun": "التشغيل على",
+            "exampleAdd": "مثال",
+            "examplesFull": "حتى {max} أمثلة",
+            "name": "اسم المسار",
+            "when": "إذا كانت الرسالة الأولى…",
+            "toggle": "التوجيه التلقائي",
+            "autoLead": "يرسل كل محادثة إلى النموذج المناسب",
+            "forAll": "استخدامه لكل الزملاء",
+            "forAllNoRoute": "أضف مسارًا أولًا",
+            "forAllTitle": "التوجيه الذكي لكل الزملاء؟",
+            "forAllDescription": "يحتفظ كل زميل بنموذجه كنموذج احتياطي.",
+            "forAllConfirm": "استخدامه للجميع",
+            "forAllDone": "{count, plural, zero {لا زملاء} one {زميل واحد} two {زميلان} few {# زملاء} many {# زميلًا} other {# زميل}} على التوجيه الذكي الآن",
+            "forAllAlready": "كل الزملاء على التوجيه الذكي بالفعل",
+            "forAllFailed": "{count, plural, zero {لا زملاء} one {زميل واحد} two {زميلان} few {# زملاء} many {# زميلًا} other {# زميل}} لم ينتقل إلى التوجيه الذكي: {names}",
+            "groupLight": "أخف · {model}",
+            "groupStrong": "أقوى · {model}"
+        },
         "backups": {
             "add": "أضف احتياطيًا",
+            "addHint": "يتولى المهمة عندما ينفد أحد الاشتراكات",
             "rank": "{rank, selectordinal, other {رقم #}} · عبر {source}",
             "rankNotReady": "{rank, selectordinal, other {رقم #}} · {source} غير جاهز، تم تخطيه",
             "moveUp": "انقل {model} للأعلى",
@@ -297,7 +396,21 @@
             }
         },
         "addSubscription": "أضف اشتراكًا",
-        "addApiKey": "أضف مفتاح API"
+        "addApiKey": "أضف مفتاح API",
+        "sections": {
+            "models": {
+                "label": "التوجيه",
+                "description": "أي نموذج يعمل وما الذي يتولى بعده"
+            },
+            "plans": {
+                "label": "الاشتراكات",
+                "description": "شغّل عملك على اشتراك تدفع ثمنه بالفعل"
+            },
+            "keys": {
+                "label": "مفاتيح API",
+                "description": "ادفع لمزوّدك مباشرة، لكل رمز"
+            }
+        }
     },
     "chatgpt": {
         "allowStep": "اسمح بتسجيل الدخول بالرمز في ChatGPT",
@@ -364,7 +477,6 @@
         "done": "تم",
         "helper": "يظهر في منتقي النماذج لدى كل زميل."
     },
-    "letsGo": "هيا بنا",
     "custom": {
         "server": "الخادم",
         "other": "آخر",
@@ -378,16 +490,34 @@
         "contextWindowHelper": "بالرموز، للنماذج التي لا يحدد الخادم حجمها",
         "vision": "النماذج ترى الصور",
         "visionHelper": "تحتاجها لقطات الشاشة والكمبيوتر",
+        "responsesApi": "استخدام Responses API",
+        "responsesApiHelper": "لكل النماذج. التي تحتاجها تنتقل إليها تلقائيًا",
         "probe": {
             "unreachableCloud": "تعذّر الوصول إلى {host}. يجب أن يكون عنوانًا عامًا يستجيب.",
             "unreachableLocal": "تعذّر الوصول إلى {host}. تحقق من أن الخادم يعمل ويمكن للمحرك الوصول إليه.",
             "unauthorized": "رفض الخادم هذا المفتاح. تحقق من نسخه بالكامل.",
-            "forbiddenNoKey": "رفض الخادم الطلب بدون مفتاح ({status}). خلف نفق، يحتاج Ollama إلى --http-host-header localhost:11434 على النفق، أو الصق المفتاح الذي يتوقعه الخادم.",
+            "unauthorizedHeaders": "رفض الخادم الطلب ({status}). تحقق من نسخ المفتاح والترويسات بالكامل.",
+            "cloudflareAccess": "رفض Cloudflare Access الطلب. أضف رمز الخدمة الخاص به كترويسات: CF-Access-Client-Id و CF-Access-Client-Secret.",
+            "forbiddenNoKey": "رفض الخادم الطلب بدون مفتاح ({status}). خلف نفق، يحتاج Ollama إلى --http-host-header localhost:11434 على النفق. خلف Cloudflare Access، أضف رمز الخدمة الخاص به كترويسات. وإلا فالصق المفتاح الذي يتوقعه الخادم.",
             "notListed": "لا يدرج هذا الخادم نماذجه. اكتب معرّف النموذج المراد تشغيله.",
             "refused": "رفض الخادم {model}: {detail}",
             "refusedPlain": "رفض الخادم {model}.",
             "refusedUnnamedDetail": "رفض الخادم هذا النموذج: {detail}",
             "refusedUnnamed": "رفض الخادم هذا النموذج."
+        },
+        "headers": {
+            "add": "إضافة ترويسات",
+            "addOne": "إضافة ترويسة",
+            "title": "الترويسات",
+            "helper": "تُرسل مع كل طلب، مثل رمز خدمة Cloudflare Access",
+            "name": "الترويسة",
+            "value": "القيمة",
+            "saved": "تم الحفظ، اكتب للاستبدال",
+            "saveFailed": "تعذّر حفظ الترويسة.",
+            "invalid": "تحقق من الترويسة {name}: تحتاج إلى قيمة من أحرف لاتينية عادية، واسم من أحرف وأرقام وشرطات، مستخدم مرة واحدة وغير Authorization أو Host أو Content-Type.",
+            "removeTitle": "إزالة الترويسة {name}؟",
+            "removeDescription": "ستتوقف الطلبات إلى الخادم عن إرسالها. سيرفضها الخادم إذا كان يحتاج إليها.",
+            "remove": "إزالة"
         }
     },
     "grok": {
@@ -407,6 +537,37 @@
             "expired": "انتهت صلاحية هذا الرمز.",
             "retry": "لنحاول مرة أخرى.",
             "grabCode": "احصل على رمز أولًا."
+        }
+    },
+    "antigravity": {
+        "remarks": {
+            "idle": "سأنتظر هنا.",
+            "waiting": "الصق ما أعطتك إياه Google.",
+            "checking": "جارٍ التحقق",
+            "expired": "انتهت صلاحية هذا الرابط.",
+            "connected": "تم كل شيء!"
+        },
+        "signInStep": "سجّل الدخول إلى Google",
+        "opening": "يُفتح Google في علامة تبويب جديدة",
+        "open": "سجّل الدخول عبر Google",
+        "openAgain": "افتح Google مجددًا",
+        "newLink": "احصل على رابط جديد",
+        "pasteStep": "الصق الرمز",
+        "checkingCode": "جارٍ التحقق من الرمز…",
+        "codeAccepted": "قُبل الرمز",
+        "codePlaceholder": "الرمز من Google",
+        "paste": "الصق",
+        "pasteHint": "الصقه في الحقل بـ ⌘V أو Ctrl+V.",
+        "freeTier": "ضمن الحصة المجانية من Antigravity. يأتي Google AI Pro وUltra مع حساب Google شخصي."
+    },
+    "foundPlans": {
+        "onComputer": "مسجّل الدخول على هذا الكمبيوتر",
+        "connect": "ربط",
+        "later": "ليس الآن",
+        "pair": {
+            "title": "استخدام {plan} في {brand}؟",
+            "titleMany": "استخدام خطط الذكاء الاصطناعي في {brand}؟",
+            "linked": "خطة الذكاء الاصطناعي مرتبطة بـ {brand}"
         }
     }
 }

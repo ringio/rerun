@@ -8,14 +8,14 @@ import { alertLostVaultEntry } from '@/app/api/_services/vault-alert.service'
 import { pushNotification, sendNotificationEmail } from '@rerun/cloud/email'
 import { loadPresence } from '@/app/api/_services/presence.service'
 import { captureServer } from '@rerun/analytics/server'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { generateRunTitle } from '@/lib/ai/generate-run-title'
 import { fakeSupabase, writeMethodOf, type FakeSupabase, type SupabaseCall } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { POST } from './route'
 import { forgetMachine } from '@/lib/engine/engine-memory'
 
 vi.mock('@trigger.dev/sdk/v3', async () => (await import('@/test/trigger-sdk')).triggerSdkMock())
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@rerun/analytics/server', () => ({ captureServer: vi.fn(), deterministicUuid: vi.fn((seed: string) => seed) }))
 vi.mock('@/app/api/_services/workspace-owner.service', () => ({ resolveWorkspaceOwner: vi.fn().mockResolvedValue(null), resolveWorkspaceMemberEmail: vi.fn().mockResolvedValue(null) }))
 vi.mock('@rerun/cloud/billing.server', () => ({ extendTrial: vi.fn(), subscriptionHasCard: vi.fn() }))
@@ -36,7 +36,6 @@ vi.mock('@/lib/engine/client', () => ({ listConnections: vi.fn(), listSchedules:
 const BOX_KEY = 'box-key-of-workspace-7'
 const WORKSPACE_ID = 7
 const OTHER_WORKSPACE_ID = 99
-let sandbox = true
 
 type AgentRow = { id: string; name: string; space_id: string | null; kind: 'coworker' | 'foreman'; workspace_id: number; engine_agent_id: string }
 
@@ -54,6 +53,10 @@ const MEMBERS = ['user-1', 'user-2']
 let session: { id: string; source: string; title?: string; automation_name?: string | null; owner_user_id?: string | null } | null = null
 let participants: string[] = []
 let prefsOf: Record<string, unknown> = {}
+// A member's own settings in this workspace, over the account's.
+let memberPrefsOf: Record<string, unknown> = {}
+// The read of the members' own settings answers an error.
+let memberPrefsReadFails = false
 let incidentOpens = true
 let resolvedUsers: string[] = []
 // The emails of the day, the one about to leave included.
@@ -64,7 +67,7 @@ let blockedDomain = false
 function resolve(table: string, calls: readonly SupabaseCall[]) {
     if (table === 'engine_pool') {
         if (eqValue(calls, 'engine_api_key') !== BOX_KEY) return { data: null }
-        return { data: { claimed_by_workspace_id: WORKSPACE_ID, workspace: { id: WORKSPACE_ID, is_sandbox: sandbox } } }
+        return { data: { claimed_by_workspace_id: WORKSPACE_ID, workspace: { id: WORKSPACE_ID } } }
     }
     if (table === 'agents') {
         // A coworker by its engine id in its workspace, the Chief of Staff by its kind there, or any row by its id.
@@ -79,9 +82,11 @@ function resolve(table: string, calls: readonly SupabaseCall[]) {
     if (table === 'sessions' && !writeMethodOf(calls)) return { data: session }
     if (table === 'session_participants') return { data: participants.map(user_id => ({ user_id })) }
     if (table === 'workspace_members') {
+        const columns = String(calls.find(call => call.method === 'select')?.args[0] ?? '')
+        if (memberPrefsReadFails && columns.includes('notification_prefs') && !columns.includes('role')) return { data: null, error: { message: 'timeout' } }
         const asked = eqValue(calls, 'user_id')
-        if (asked) return { data: MEMBERS.includes(asked as string) ? { user_id: asked } : null }
-        return { data: MEMBERS.map(user_id => ({ user_id, role: 'member', box_scope: 'all' })) }
+        if (asked) return { data: MEMBERS.includes(asked as string) ? { user_id: asked, notification_prefs: memberPrefsOf[asked as string] ?? null } : null }
+        return { data: MEMBERS.map(user_id => ({ user_id, role: 'member', box_scope: 'all', notification_prefs: memberPrefsOf[user_id] ?? null })) }
     }
     if (table === 'spaces') return { data: { workspace_id: WORKSPACE_ID, visibility: 'workspace' } }
     if (table === 'space_members') return { data: [] }
@@ -117,10 +122,11 @@ describe('POST /api/webhooks/engine', () => {
         vi.clearAllMocks()
         // The workspace an engine key names is kept for a moment: each test starts without it.
         forgetMachine(WORKSPACE_ID)
-        sandbox = true
         session = null
         participants = []
         prefsOf = Object.fromEntries(MEMBERS.map(id => [id, { version: 2, email: true }]))
+        memberPrefsOf = {}
+        memberPrefsReadFails = false
         incidentOpens = true
         resolvedUsers = []
         sentToday = 1
@@ -128,7 +134,7 @@ describe('POST /api/webhooks/engine', () => {
         blockedDomain = false
         db = fakeSupabase(resolve)
         Object.assign(db.client, { auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@acme.io`, ...authUser } } }) } } })
-        vi.mocked(createServiceRoleClient).mockReturnValue(db.client)
+        withServiceRole(db)
         vi.mocked(sendNotificationEmail).mockResolvedValue({ ok: true, id: 'email-1' })
     })
 
@@ -169,7 +175,8 @@ describe('POST /api/webhooks/engine', () => {
             const response = await POST(request({ event: 'agent.schedule.created', agentId: 'engine-own', metadata: { scheduleSlug: 'weekly', authorId: 'user-2' } }))
 
             expect(response.status).toBe(202)
-            expect(db.writes('users')).toEqual([expect.objectContaining({ payload: { email_notification_prefs: expect.objectContaining({ coworkers: { 'agent-own': { mode: 'default', follow: true } } }) } })])
+            expect(db.writes('workspace_members')).toEqual([expect.objectContaining({ payload: { notification_prefs: expect.objectContaining({ coworkers: { 'agent-own': { mode: 'default', follow: true } } }) } })])
+            expect(db.writes('users')).toEqual([])
         })
 
         it('never overrides a member who stopped following, nor follows for someone outside the workspace', async () => {
@@ -177,6 +184,7 @@ describe('POST /api/webhooks/engine', () => {
             await POST(request({ event: 'agent.trigger.created', agentId: 'engine-own', metadata: { triggerSlug: 'lead', authorId: 'user-2' } }))
             await POST(request({ event: 'agent.trigger.created', agentId: 'engine-own', metadata: { triggerSlug: 'lead', authorId: 'stranger' } }))
 
+            expect(db.writes('workspace_members')).toEqual([])
             expect(db.writes('users')).toEqual([])
         })
 
@@ -198,13 +206,7 @@ describe('POST /api/webhooks/engine', () => {
             expect(db.writes('notifications')).toEqual([])
         })
 
-        it('tells the admins once the machine has its answer, never in a sandbox', async () => {
-            await POST(request({ event: 'box.vault.signed_out', kind: 'connector', agentId: null, message: 'Linear', metadata: { itemId: 'item-1' } }))
-            await afterResponse()
-            expect(alertLostVaultEntry).not.toHaveBeenCalled()
-
-            sandbox = false
-            forgetMachine(WORKSPACE_ID)
+        it('tells the admins once the machine has its answer', async () => {
             await POST(request({ event: 'box.vault.signed_out', kind: 'connector', agentId: null, message: 'Linear', metadata: { itemId: 'item-1' } }))
             await afterResponse()
 
@@ -303,7 +305,6 @@ describe('POST /api/webhooks/engine', () => {
 
         // A workspace of several members used to credit every run to its owner.
         it('credits a finished chat run to the member who sent the message', async () => {
-            sandbox = false
             vi.mocked(resolveWorkspaceMemberEmail).mockResolvedValueOnce('member@rerun.test')
 
             await POST(request(notification({ event: 'agent.message.completed', kind: 'done', metadata: { authorId: 'user-2' } })))
@@ -313,7 +314,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('falls back to the owner when the engine names no author', async () => {
-            sandbox = false
             vi.mocked(resolveWorkspaceOwner).mockResolvedValueOnce({ userId: 'user-1', email: 'owner@rerun.test' })
 
             await POST(request(notification({ event: 'agent.message.completed', kind: 'done', metadata: {} })))
@@ -332,18 +332,30 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('hands a scheduled task nobody follows to the owner, who keeps it', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'schedule' }
             vi.mocked(resolveWorkspaceOwner).mockResolvedValue({ userId: 'user-1', email: 'owner@rerun.test' })
 
             await POST(request(notification({ event: 'agent.schedule.completed', kind: 'error', source: 'schedule', metadata: { scheduleSlug: 'weekly' } })))
 
             expect(db.writes('notifications')).toEqual([expect.objectContaining({ payload: expect.objectContaining({ recipients: { 'user-1': 'followed' } }) })])
-            expect(db.writes('users')).toEqual([expect.objectContaining({ payload: { email_notification_prefs: expect.objectContaining({ coworkers: { 'agent-own': { mode: 'default', follow: true } } }) } })])
+            expect(db.writes('workspace_members')).toEqual([expect.objectContaining({ payload: { notification_prefs: expect.objectContaining({ coworkers: { 'agent-own': { mode: 'default', follow: true } } }) } })])
+        })
+
+        // A failed read must neither send the account's settings in place of this workspace's, nor write them over its settings there.
+        it('keeps the notification and writes no settings when the members\' settings cannot be read', async () => {
+            session = { id: 'session-1', source: 'schedule' }
+            vi.mocked(resolveWorkspaceOwner).mockResolvedValue({ userId: 'user-1', email: 'owner@rerun.test' })
+            memberPrefsReadFails = true
+
+            const response = await POST(request(notification({ event: 'agent.schedule.completed', kind: 'error', source: 'schedule', metadata: { scheduleSlug: 'weekly' } })))
+
+            expect(response.status).toBe(202)
+            expect(db.writes('notifications')).toEqual([expect.objectContaining({ payload: expect.objectContaining({ recipients: {} }) })])
+            expect(db.writes('workspace_members')).toEqual([])
+            expect(db.writes('users')).toEqual([])
         })
 
         it('emails a member who is away once per incident, saying why', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
 
@@ -357,7 +369,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('drops the incident when its email never left, so the next failure can try again', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
             vi.mocked(sendNotificationEmail).mockResolvedValue({ ok: false, error: 'boom' })
@@ -371,7 +382,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('keeps the incident open once its email left', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
 
@@ -382,7 +392,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('emails nobody who has the app open', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
             vi.mocked(loadPresence).mockResolvedValueOnce([{ user_id: 'user-2', last_seen_at: new Date().toISOString() }])
@@ -442,7 +451,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('closes the incidents of a schedule that works again, and emails nobody about it', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'schedule' }
             resolvedUsers = ['user-1']
 
@@ -452,8 +460,20 @@ describe('POST /api/webhooks/engine', () => {
             expect(sendNotificationEmail).not.toHaveBeenCalled()
         })
 
+        // RER-939: the settings chosen in another workspace used to decide for this one.
+        it('follows the settings the member chose in this workspace, not the account’s', async () => {
+            session = { id: 'session-1', source: 'dashboard' }
+            participants = ['user-2']
+            prefsOf['user-2'] = { version: 2, email: true, scope: 'everything' }
+            memberPrefsOf['user-2'] = { version: 2, email: true, scope: 'nothing' }
+
+            await POST(request(notification({ kind: 'question' })))
+
+            expect(db.writes('notifications')).toHaveLength(1)
+            expect(sendNotificationEmail).not.toHaveBeenCalled()
+        })
+
         it('emails nobody who did not turn Email on', async () => {
-            sandbox = false
             prefsOf = { 'user-1': null, 'user-2': { version: 2, scope: 'mine' } }
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
@@ -466,7 +486,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('stops at three emails a day for one person, and leaves the incident open to another day', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
             sentToday = 4
@@ -479,7 +498,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('sends the third email of the day', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
             sentToday = 3
@@ -495,7 +513,6 @@ describe('POST /api/webhooks/engine', () => {
             ['a banned account', { banned_until: '2999-01-01T00:00:00Z' }],
             ['an address that can receive nothing', { email: 'someone@example.com' }],
         ])('never writes to %s', async (_who, user) => {
-            sandbox = false
             authUser = user
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
@@ -506,7 +523,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('never writes to an address on a domain blocked for abuse', async () => {
-            sandbox = false
             blockedDomain = true
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
@@ -517,7 +533,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('keeps a proposed skill out of the mailbox: it holds no run', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
 
@@ -527,7 +542,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('names the app a coworker waits for, and says why in its own words', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'dashboard' }
             participants = ['user-2']
 
@@ -536,19 +550,17 @@ describe('POST /api/webhooks/engine', () => {
             expect(sendNotificationEmail).toHaveBeenCalledWith(expect.objectContaining({ app: 'Gmail', message: 'I need Gmail to sort the support inbox.' }))
         })
 
-        it('tells a broken run in the words of the inbox', async () => {
-            sandbox = false
+        it('keeps a broken run in the inbox, without an email', async () => {
             session = { id: 'session-1', source: 'schedule' }
             prefsOf['user-2'] = { version: 2, email: true, coworkers: { 'agent-own': { mode: 'default', follow: true } } }
 
             await POST(request(notification({ event: 'agent.schedule.completed', kind: 'error', source: 'schedule', message: 'Schedule "weekly" failed: boom', metadata: { scheduleSlug: 'weekly', error: 'The Google Sheets token expired.' } })))
 
-            expect(sendNotificationEmail).toHaveBeenCalledTimes(1)
-            expect(sendNotificationEmail).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error', message: 'The Google Sheets token expired.' }))
+            expect(db.writes('notifications')).toEqual([expect.objectContaining({ payload: expect.objectContaining({ kind: 'error' }) })])
+            expect(sendNotificationEmail).not.toHaveBeenCalled()
         })
 
         it('leaves a run its account turned away to the alert of the account', async () => {
-            sandbox = false
             session = { id: 'session-1', source: 'schedule' }
             prefsOf['user-2'] = { version: 2, email: true, coworkers: { 'agent-own': { mode: 'default', follow: true } } }
 
@@ -559,10 +571,7 @@ describe('POST /api/webhooks/engine', () => {
             expect(alertSignedOutAccounts).toHaveBeenCalledWith(WORKSPACE_ID, 'claude')
         })
 
-        it('alerts about no account for a run that broke on something else, nor in a sandbox', async () => {
-            await POST(request(notification({ event: 'agent.schedule.completed', kind: 'error', source: 'schedule', metadata: { scheduleSlug: 'weekly', errorCode: 'provider_unauthorized' } })))
-            sandbox = false
-            forgetMachine(WORKSPACE_ID)
+        it('alerts about no account for a run that broke on something else', async () => {
             await POST(request(notification({ event: 'agent.schedule.completed', kind: 'error', source: 'schedule', metadata: { scheduleSlug: 'weekly', errorCode: 'provider_overloaded' } })))
             await afterResponse()
 
@@ -570,7 +579,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('closes the alert of the account a run went through on', async () => {
-            sandbox = false
             await POST(request(notification({ event: 'agent.message.completed', kind: 'done', metadata: { provider: 'claude' } })))
             await afterResponse()
 
@@ -584,15 +592,7 @@ describe('POST /api/webhooks/engine', () => {
             ['that broke', { event: 'agent.message.completed', kind: 'error', metadata: { provider: 'claude' } }],
             ['that asks a question', { kind: 'question', metadata: { provider: 'claude' } }],
         ])('closes no alert for a run %s', async (_, overrides) => {
-            sandbox = false
             await POST(request(notification(overrides)))
-            await afterResponse()
-
-            expect(closeReconnectedAccounts).not.toHaveBeenCalled()
-        })
-
-        it('closes no alert in a sandbox', async () => {
-            await POST(request(notification({ event: 'agent.message.completed', kind: 'done', metadata: { provider: 'claude' } })))
             await afterResponse()
 
             expect(closeReconnectedAccounts).not.toHaveBeenCalled()
@@ -613,7 +613,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('stores a heads-up of the Chief of Staff for the member whose thread it ran in, and pushes it under its name', async () => {
-            sandbox = false
             session = { id: 'thread-1', source: 'dashboard', owner_user_id: 'user-2' }
 
             const response = await POST(request(notification({ agentId: FOREMAN_AGENT_ID, message: 'Your weekly digest is ready' })))
@@ -625,7 +624,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('tells only the member who holds the thread that the Chief of Staff is waiting on them, with buttons', async () => {
-            sandbox = false
             session = { id: 'thread-1', source: 'dashboard', owner_user_id: 'user-2' }
             participants = ['user-1']
 
@@ -637,7 +635,6 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('tells nobody about a run of the Chief of Staff whose thread the hub does not know', async () => {
-            sandbox = false
             session = null
 
             await POST(request(notification({ agentId: FOREMAN_AGENT_ID, kind: 'error' })))
@@ -648,15 +645,39 @@ describe('POST /api/webhooks/engine', () => {
         })
 
         it('marks the thread of a finished run of the Chief of Staff, and never counts it as a run of the team', async () => {
-            sandbox = false
             session = { id: 'thread-1', source: 'dashboard', owner_user_id: 'user-2' }
 
             const response = await POST(request(notification({ agentId: FOREMAN_AGENT_ID, event: 'agent.message.completed', kind: 'done', metadata: { authorId: 'user-2' } })))
 
             expect(response.status).toBe(202)
             const update = db.writes('sessions').find(write => write.method === 'update')
-            expect(update?.payload).toEqual({ status: 'idle' })
+            expect(update?.payload).toEqual({ status: 'idle', limit_resumes_at: null })
             expect(captureServer).not.toHaveBeenCalled()
+        })
+    })
+
+    describe('a run paused on its plan', () => {
+        const paused = { event: 'agent.message.completed', kind: 'error', message: 'Message failed: You have hit your usage limit', metadata: { status: 'paused', errorCode: 'provider_usage_limit', resumesAt: '2026-12-04T16:40:00.000Z', provider: 'codex' } }
+
+        it('leaves the conversation idle until the hour it carries on at, and tells nobody of a failure', async () => {
+
+            const response = await POST(request(notification(paused)))
+            await afterResponse()
+
+            expect(response.status).toBe(202)
+            expect(db.writes('sessions').find(write => write.method === 'update')?.payload).toEqual({ status: 'idle', limit_resumes_at: '2026-12-04T16:40:00.000Z' })
+            expect(db.chainsOn('notifications').flat().find(call => call.method === 'insert')).toBeUndefined()
+            expect(sendNotificationEmail).not.toHaveBeenCalled()
+            expect(captureServer).not.toHaveBeenCalled()
+        })
+
+        it('works again once a run of the conversation starts, and only on a paused conversation', async () => {
+            const response = await POST(request({ event: 'agent.run.started', kind: 'info', agentId: 'engine-own', sessionId: 'engine-session', runId: 'run-2', message: 'schedule', source: 'chat', timestamp: '2026-12-04T16:40:30.000Z' }))
+
+            expect(response.status).toBe(202)
+            const lift = db.chainsOn('sessions').find(chain => chain.some(call => call.method === 'update'))
+            expect(lift?.find(call => call.method === 'update')?.args[0]).toEqual({ status: 'working', limit_resumes_at: null })
+            expect(lift).toEqual(expect.arrayContaining([expect.objectContaining({ method: 'eq', args: ['agent_id', 'agent-own'] }), expect.objectContaining({ method: 'eq', args: ['engine_session_id', 'engine-session'] }), expect.objectContaining({ method: 'not', args: ['limit_resumes_at', 'is', null] })]))
         })
     })
 })

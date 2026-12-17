@@ -1,8 +1,5 @@
 export { renderEmail } from "./render";
 
-export { default as RunFailed } from "../emails/run-failed";
-export type { RunFailedProps } from "../emails/run-failed";
-
 export { default as BudgetExhausted } from "../emails/budget-exhausted";
 export type { BudgetExhaustedProps } from "../emails/budget-exhausted";
 
@@ -12,7 +9,7 @@ export type { OrganizationCreditOutProps } from "../emails/organization-credit-o
 export { default as OrganizationBilling, organizationBillingSubject } from "../emails/organization-billing";
 export type { OrganizationBillingKind, OrganizationBillingProps } from "../emails/organization-billing";
 export { default as MachineDisk } from "../emails/machine-disk";
-export type { MachineDiskProps } from "../emails/machine-disk";
+export type { MachineDiskGrowth, MachineDiskProps } from "../emails/machine-disk";
 export { default as RunAlert } from "../emails/run-alert";
 export type { RunAlertProps } from "../emails/run-alert";
 
@@ -36,15 +33,23 @@ export type { PublishedAccessCodeProps } from "../emails/published-access-code";
 
 export { default as LifetimeCode } from "../emails/lifetime-code";
 export type { LifetimeCodeProps } from "../emails/lifetime-code";
+export { default as PartnerOffer } from "../emails/partner-offer";
+export type { PartnerOfferProps } from "../emails/partner-offer";
 
-export { default as CreatorInvite } from "../emails/creator-invite";
-export type {
-  CreatorInviteProps,
-  CreatorInviteContext,
-} from "../emails/creator-invite";
+export { founderNote } from "../emails/founder-note";
+export type { FounderNoteInput } from "../emails/founder-note";
+
+export { default as ConnectAi } from "../emails/connect-ai";
+export { default as ConnectTool } from "../emails/connect-tool";
+export type { ConnectToolProps } from "../emails/connect-tool";
+export { default as MoreTime } from "../emails/more-time";
+export { default as CardAbandoned } from "../emails/card-abandoned";
+export type { CardAbandonedProps } from "../emails/card-abandoned";
+export type { MoreTimeProps } from "../emails/more-time";
+export type { ConnectAiProps } from "../emails/connect-ai";
 
 export { default as OnboardingResume } from "../emails/onboarding-resume";
-export type { OnboardingResumeProps } from "../emails/onboarding-resume";
+export type { OnboardingResumeProps, OnboardingResumeStep } from "../emails/onboarding-resume";
 
 export { default as AgentRecommendations } from "../emails/agent-recommendations";
 export type {
@@ -81,14 +86,34 @@ export type { SubscriptionEndingProps } from "../emails/subscription-ending";
 
 export { default as ArchiveExpiring } from "../emails/archive-expiring";
 export type { ArchiveExpiringProps } from "../emails/archive-expiring";
-export { default as SandboxIdle } from "../emails/sandbox-idle";
-export type { SandboxIdleProps } from "../emails/sandbox-idle";
+
+export { default as WorkspacePaused } from "../emails/workspace-paused";
+export type { WorkspacePausedProps } from "../emails/workspace-paused";
 
 export { default as RenewalReminder } from "../emails/renewal-reminder";
 export type { RenewalReminderProps } from "../emails/renewal-reminder";
 
-export { default as CreatorPitch } from "../emails/creator-pitch";
-export type { CreatorPitchProps } from "../emails/creator-pitch";
+export { default as PauseResuming } from "../emails/pause-resuming";
+export type { PauseResumingProps } from "../emails/pause-resuming";
+
+export { default as SwitchToYearly } from "../emails/switch-to-yearly";
+export type { SwitchToYearlyProps } from "../emails/switch-to-yearly";
+
+export { default as ReferralInvite } from "../emails/referral-invite";
+export type { ReferralInviteProps } from "../emails/referral-invite";
+
+export { default as UsageReview } from "../emails/usage-review";
+export type { UsageHighlight, UsageReviewProps } from "../emails/usage-review";
+
+export { default as UsageDrop } from "../emails/usage-drop";
+export type { UsageDropProps } from "../emails/usage-drop";
+
+export { default as AgencyWhiteLabel } from "../emails/agency-white-label";
+export type { AgencyWhiteLabelProps, AgencyWhiteLabelVariant } from "../emails/agency-white-label";
+
+export { default as TrustpilotInvite } from "../emails/trustpilot-invite";
+export type { TrustpilotInviteProps } from "../emails/trustpilot-invite";
+
 
 export { EMAIL_PREVIEWS, findEmailPreview } from "./previews";
 export type { EmailPreview } from "./previews";

@@ -8,8 +8,7 @@
         "adminOnly": "只有管理员可以更改工作区设置",
         "nameRequired": "名称为必填项",
         "nameTooLong": "请保持在 {max} 个字符以内",
-        "title": "工作区设置",
-        "description": "您的工作区名称和标志，团队成员和邀请中都会显示。",
+        "saved": "工作区设置已保存。",
         "uploadLogo": "上传标志",
         "name": "名称",
         "namePlaceholder": "例如：Acme 公司",
@@ -38,9 +37,7 @@
         "paused": "请先订阅以恢复您的工作区",
         "restoring": "工作区恢复后即可使用",
         "paymentFailed": "请先更新付款信息以恢复您的工作区",
-        "sandboxArchived": "沙盒重新激活后即可使用",
-        "sandboxNone": "专家沙盒没有自己的此项内容",
         "adminsOnly": "仅限管理员",
-        "sandboxSingleBox": "沙盒只有一个 Box"
+        "pausedUntil": "已暂停至 {date}"
     }
 }

@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl'
 import { Fragment, useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react'
 
 import type { ControlRow, ControlSection, SourceChip } from './types'
+import { useHasChiefOfStaff } from '@/components/foreman/useHasChiefOfStaff'
 
 type ControlCenterPanelProps = {
     query: string
@@ -79,6 +80,7 @@ function measureOrbAnchor(): OrbAnchor | null {
 export function ControlCenterView({ open, onOpenChange, anchorToOrb = false, ...panel }: ControlCenterPanelProps & { open: boolean; onOpenChange: (open: boolean) => void; anchorToOrb?: boolean }) {
     const t = useTranslations('layout.controlCenter')
     const foremanName = useForemanName()
+    const chiefOfStaff = useHasChiefOfStaff()
     const [anchor, setAnchor] = useState<OrbAnchor | null>(null)
     const [wasOpen, setWasOpen] = useState(false)
     if (wasOpen !== open) {
@@ -89,7 +91,7 @@ export function ControlCenterView({ open, onOpenChange, anchorToOrb = false, ...
     const header = (
         <DialogHeader className="sr-only">
             <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('description', foremanName)}</DialogDescription>
+            <DialogDescription>{chiefOfStaff ? t('description', foremanName) : t('descriptionWithoutAssistant')}</DialogDescription>
         </DialogHeader>
     )
 

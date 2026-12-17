@@ -13,11 +13,11 @@ import { useTranslations } from 'next-intl'
 import { type ComponentProps, type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
 
 /**
- * À partir de `md`, un panneau qui glisse depuis la droite du board. En dessous, une sheet qui monte
- * du bas comme celle du Foreman : tirée par sa poignée ou son en-tête d'un cran à l'autre ou jusqu'à
- * la fermeture (voir `useSheetResize`), le board reste vivant au-dessus du cran moyen. Le rail n'y existe pas :
- * `mobileBar` s'ancre tout en haut, sous la poignée, et `mobileHeader` remplace `header` juste dessous.
- * Sans en-tête, seule la poignée tire la sheet.
+ * From `md`, a panel that slides in from the right of the board. Below, a sheet that rises from the
+ * bottom like the Foreman's: pulled by its handle or header from one detent to another or to
+ * closing (see `useSheetResize`), the board stays alive above the medium detent. The rail does not
+ * exist there: `mobileBar` anchors at the very top, under the handle, and `mobileHeader` replaces
+ * `header` right below. Without a header, only the handle pulls the sheet.
  */
 export function SidePanel({
     isOpen,
@@ -84,7 +84,7 @@ export function SidePanel({
             >
                 <span className="h-1 w-8 rounded-full bg-muted-foreground/25" />
             </button>
-            {/* clip-path, not overflow alone: the top veil's backdrop-filter bleeds square past rounded corners. */}
+            {/* clip-path, not overflow alone: the scrim's backdrop-filter bleeds square past rounded corners. */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[inherit] md:flex-row md:[clip-path:inset(0_round_13px)]">
                 <div className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col bg-background">
                     <div onPointerDown={onPointerDown} className="max-md:touch-none">

@@ -1,4 +1,4 @@
-import { agentConversationsOverviewSchema, lastEngineUserId, withTail, agentViewSchema, aiConnectionsViewSchema, boardAgentSchema, boxSchema, coworkerFilesSchema, foremanSurfaceSchema, inboxSchema, installedServiceSchema, memberProfileSchema, meSchema, notificationPrefsSchema, routineViewSchema, workspaceSummarySchema, type AgentModels, type AgentView, type AiConnectionsView, type Box, type Conversation, type CoworkerFiles, type ForemanSurface, type Inbox, type InstalledServiceView, type Me, type MemberProfile, type NotificationPrefs, type RoutineView, type WorkspaceSummary } from '@rerun/contracts'
+import { agentConversationsOverviewSchema, lastEngineUserId, lastTurns, MESSAGE_PAGE_TURNS, withTail, agentViewSchema, aiConnectionsViewSchema, boardAgentSchema, boxSchema, coworkerFilesSchema, foremanSurfaceSchema, inboxSchema, installedServiceSchema, memberProfileSchema, meSchema, notificationPrefsSchema, routineViewSchema, workspaceSummarySchema, type AgentModels, type AgentView, type AiConnectionsView, type Box, type Conversation, type CoworkerFiles, type ForemanSurface, type Inbox, type InstalledServiceView, type Me, type MemberProfile, type NotificationPrefs, type RoutineView, type WorkspaceSummary } from '@rerun/contracts'
 import type { UIMessage } from 'ai'
 import { Directory, File, Paths } from 'expo-file-system'
 
@@ -67,31 +67,51 @@ function prune(family: string) {
         .forEach(file => file.delete())
 }
 
-// On the device after the frame: a long transcript takes a moment to write.
-function write(key: string, value: unknown) {
+const pendingWrites = new Map<string, ReturnType<typeof setTimeout>>()
+
+// On the device after the frame: a long transcript takes a moment to write. Only the last value of a
+// key reaches the disk, `settleMs` after it was given: a value written at each keystroke waits for a pause.
+function write(key: string, value: unknown, settleMs = 0) {
     remember(key, value)
     const writtenFor = generation
-    setTimeout(() => {
-        if (writtenFor !== generation) return
-        try {
-            folder().create({ intermediates: true, idempotent: true })
-            fileOf(key).write(JSON.stringify({ v: VERSION, value }))
-            prune(familyOf(key))
-        } catch {}
-    }, 0)
+    clearTimeout(pendingWrites.get(key))
+    pendingWrites.set(
+        key,
+        setTimeout(() => {
+            pendingWrites.delete(key)
+            if (writtenFor !== generation) return
+            try {
+                folder().create({ intermediates: true, idempotent: true })
+                fileOf(key).write(JSON.stringify({ v: VERSION, value }))
+                prune(familyOf(key))
+            } catch {}
+        }, settleMs)
+    )
+}
+
+function forget(key: string) {
+    clearTimeout(pendingWrites.get(key))
+    pendingWrites.delete(key)
+    remember(key, MISSING)
+    try {
+        const file = fileOf(key)
+        if (file.exists) file.delete()
+    } catch {}
 }
 
 export type CacheEntry<T> = {
     read: () => T | null
     save: (value: T) => void
+    forget: () => void
     // The hub's answer, kept unless the person signed out while it was on its way, or `keep` declines it.
     load: (fetch: () => Promise<T>, keep?: (value: T) => boolean) => Promise<T>
 }
 
-function entry<T>(key: string, parse: (value: unknown) => T): CacheEntry<T> {
+function entry<T>(key: string, parse: (value: unknown) => T, { settleMs = 0 }: { settleMs?: number } = {}): CacheEntry<T> {
     return {
         read: () => read(key, parse),
-        save: value => write(key, value),
+        save: value => write(key, value, settleMs),
+        forget: () => forget(key),
         load: (fetch, keep) => {
             const askedFor = generation
             return fetch().then(value => {
@@ -135,9 +155,22 @@ export const cachedMembers = (workspaceId: number): CacheEntry<MembersRead> =>
         return { members: memberProfileSchema.array().parse(members), readAt }
     })
 
-export const cachedNotificationPrefs = (userId: string): CacheEntry<NotificationPrefs> => entry(`notifs-${userId}`, value => notificationPrefsSchema.parse(value))
+export const cachedNotificationPrefs = (userId: string, workspaceId: number): CacheEntry<NotificationPrefs> => entry(`notifs-${userId}-${workspaceId}`, value => notificationPrefsSchema.parse(value))
 
 export const cachedAiConnections = (workspaceId: number): CacheEntry<AiConnectionsView> => entry(`ai-${workspaceId}`, value => aiConnectionsViewSchema.parse(value))
+
+const DRAFT_SETTLE_MS = 300
+
+// What the composer of a conversation held when the person left it, as the web keeps it.
+export const cachedDraft = (workspaceId: number, conversation: string): CacheEntry<string> =>
+    entry(
+        `draft-${workspaceId}-${conversation}`,
+        value => {
+            if (typeof value !== 'string') throw new Error('not a draft')
+            return value
+        },
+        { settleMs: DRAFT_SETTLE_MS }
+    )
 
 // `name`: what the workspace calls its Chief of Staff, absent from what an older app kept.
 export type ForemanRead = { surface: ForemanSurface; last: { sessionId: string; title: string | null } | null; name?: string | null }
@@ -200,10 +233,13 @@ export function readTranscript(workspaceId: number, sessionId: string): KeptTran
 
 type TranscriptVersion = { etag?: string | null; updatedAt: string | null; olderLeft?: boolean | null }
 
-// Cut to its last messages, a transcript is no longer the one its ETag names, and has turns above it.
+// A conversation opens again on what a page holds, however far back it was read: its last turns, and
+// no more than `MESSAGE_LIMIT` messages for a turn that never ends. Cut, a transcript is no longer
+// the one its ETag names, and has turns above it.
 export function saveTranscript(workspaceId: number, sessionId: string, messages: UIMessage[], version: TranscriptVersion = { etag: null, updatedAt: null }) {
-    const cut = messages.length > MESSAGE_LIMIT
-    write(transcriptKey(workspaceId, sessionId), { messages: messages.slice(-MESSAGE_LIMIT), etag: cut ? null : (version.etag ?? null), updatedAt: version.updatedAt, olderLeft: cut ? true : (version.olderLeft ?? null) })
+    const kept = lastTurns(messages, MESSAGE_PAGE_TURNS).slice(-MESSAGE_LIMIT)
+    const cut = kept.length < messages.length
+    write(transcriptKey(workspaceId, sessionId), { messages: kept, etag: cut ? null : (version.etag ?? null), updatedAt: version.updatedAt, olderLeft: cut ? true : (version.olderLeft ?? null) })
 }
 
 // `replaced`: the read started the conversation over (its last turns), rather than going on from what
@@ -282,6 +318,8 @@ export function clearLocalCache() {
     generation += 1
     memory.clear()
     inFlight.clear()
+    pendingWrites.forEach(timer => clearTimeout(timer))
+    pendingWrites.clear()
     try {
         const cache = folder()
         if (cache.exists) cache.delete()

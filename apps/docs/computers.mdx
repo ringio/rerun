@@ -12,7 +12,7 @@ The coworker stays where it is. The computer only runs what it is asked, and onl
 ## Link a computer
 
 1. Install the [desktop app](/desktop-app) on the computer and sign in.
-2. Open your account, then the **Desktop app** tab.
+2. Open the workspace pill, then your name at the foot of the menu, then **Preferences**: **Desktop app** is its last section.
 3. Under **This computer**, click **Link**, give the computer a name and click **Link**.
 
 A coworker that needs your computer while none is linked asks for it in the chat: in the desktop app, the card holds the same form, with the computer's name filled in, and **Link this computer** links it in one click; the coworker then picks up its task. On the web, the card offers to get the desktop app, and waits in the conversation until you open it there. **Not now** leaves the computer unlinked, and the coworker goes on without it. The workspaces of a white label organization do not show this card.
@@ -39,13 +39,43 @@ Always allowing a program that runs any code you give it (`python`, `node`…) a
 
 A command runs with no one at the keyboard of your computer, so a program cannot stop there to ask for its own approval. When Codex wants to call an MCP tool that needs your approval, it refuses the call, and the coworker asks you in the chat instead: the card shows the same `codex exec` command with that one tool approved (`-c mcp_servers.<server>.tools.<tool>.approval_mode=approve`). Allow it and the command runs again, with the tool call going through. A `codex` command that carries a setting (`-c`) asks every time: it cannot be always allowed.
 
-Each computer has an approval mode, set in **Computers**:
+Each computer has an approval mode, set in **Computers**, and a coworker may have its own (see [A mode for one coworker](#a-mode-for-one-coworker)):
 
 - **Ask, then remember** (the default): new programs ask, the ones you always allowed do not.
 - **Ask every time**: every command waits for your yes.
 - **Full access**: commands run without asking.
 
-Whatever the mode, a coworker never runs a command that asks for administrator rights (`sudo`, `runas`, Windows' User Account Control) or that can wipe a disk or stop the computer.
+Whatever the mode, a coworker never runs a command that can wipe a disk or stop the computer, nor one that asks for administrator rights another way than `sudo` (`su`, `doas`, `pkexec`, `runas`, Windows' User Account Control).
+
+`sudo` is refused too, unless you switch on **Admin commands** on the computer itself (see [Run commands as an administrator](#run-commands-as-an-administrator)).
+
+### A mode for one coworker
+
+Under **Per coworker**, in the same settings, a coworker can get a mode of its own on that computer, the Chief of Staff included: **Full access** for the one you trust with it, while every other coworker keeps the computer's mode. Pick how long it lasts: **No end date**, **For 1 hour**, **Until tonight** or **For 7 days**. Once it ends, the button says **Ended** and the coworker follows the computer's mode again. Remove a coworker from the list to give it back the computer's mode at once.
+
+While a coworker has a mode of its own, **Always asks** lists what still waits for your yes, whatever that mode: a program by its name (`git`), a program with some of its words (`git push`, which holds back `git push` and `git -C site push` but not `git status`), or a folder (`~/.ssh`, `/Volumes/Clients`). It applies to every coworker with a mode of its own, and the computer's own rules never let it through.
+
+- Once a program is listed, a command that hides what it runs (`bash -c "…"`, `xargs`, `env`, a substitution) asks too, since it could start that program.
+- A folder covers the files the coworker reads and writes there, and the commands it runs in that folder. A path written inside a command run elsewhere (`cat /Volumes/Clients/brief.txt`) is not checked against it.
+
+In the mobile app, the same list is in **Settings**, **Computers**.
+
+The mode of a coworker covers its commands and files in a chat, its routines and the scripts it sets up. An MCP server that runs on the computer follows the computer's mode, since every coworker shares it.
+
+## Run commands as an administrator
+
+On a Mac or a Linux computer, a coworker can run `sudo` commands once you allow it, on that computer:
+
+1. In **Preferences**, **Desktop app** section, under **This computer**, switch **Admin commands** on.
+2. Type the password `sudo` asks you for, and click **Save**. The app checks it with `sudo` first, then keeps it in your system's keychain. It never leaves the computer: it is not sent to Rerun nor shown in a chat. A wrong password is not kept.
+
+A `sudo` command then follows the approval mode of the coworker that runs it (its own, or the computer's), like any command that hides what it runs: a card every time in **Ask, then remember** and **Ask every time**, no card in **Full access**, where a schedule can run it too. Like any card, anyone in the workspace who can see the conversation can approve it, and a workspace admin can give the computer, or one coworker on it, **Full access**: with **Admin commands** on, they can all run commands as an administrator there. Switch it on only on a computer where that is fine with you.
+
+**Change** types a new password, **Remove** forgets it. Switching **Admin commands** off refuses `sudo` again at once and forgets the password, and so does unlinking the last workspace from the computer.
+
+Right before the command, the app hands the password to `sudo` itself, through a channel the command cannot read: the command never sees it, and it is never written to disk. `sudo` then runs without asking for the rest of that command, `sudo -n` included. Write `sudo` in the command itself: a script the command starts that calls `sudo` inside gets no password, so run the script with `sudo` (`sudo ./install.sh`) instead.
+
+Admin commands need a keychain: they are not offered on a Linux desktop without one, nor on Windows, which has no `sudo`.
 
 **Without anyone in the chat** lets schedules, triggers, other coworkers and a coworker woken by the end of a job use the computer. When one of them needs your yes, it reaches you as a notification, and the work goes on once you answer. Turn it off and the computer only takes work while someone is in the chat.
 
@@ -60,7 +90,24 @@ A render, a training or a big download runs as a job: the coworker starts it, te
 
 ### Scripts on a schedule
 
-A [scheduled task that runs a script](/agents/automations#run-a-script-without-a-model) can run on a linked computer, with no model: pick the computer in **Runs on**. It starts as a job, so it may last up to its **Stop after** limit (one hour at most), and its run keeps its exit code and the end of what it printed. It needs **Without anyone in the chat** on, and a program the approval mode lets through without a card: always allow it, or give the computer **Full access**. When the computer is offline, paused, or would ask first, nothing runs and the run fails with the reason. A computer that goes offline while the script runs fails the run a minute after its **Stop after** limit, and the script is stopped when the computer comes back. A restart of the workspace machine does not stop the script: it runs on, with the same limit.
+A [scheduled task that runs a script](/agents/automations#run-a-script-without-a-model) can run on a linked computer, with no model: pick the computer in **Runs on**. It starts as a job, so it may last up to its **Stop after** limit (one hour at most), and its run keeps its exit code and the end of what it printed. It needs **Without anyone in the chat** on, and a program the approval mode of the routine's coworker lets through without a card: always allow it, or give the computer or that coworker **Full access**. When the computer is offline, paused, or would ask first, nothing runs and the run fails with the reason. A computer that goes offline while the script runs fails the run a minute after its **Stop after** limit, and the script is stopped when the computer comes back. A restart of the workspace machine does not stop the script: it runs on, with the same limit.
+
+## An MCP server on the computer
+
+Some MCP servers have to run on your own machine, next to the app they drive: the MCP server of DaVinci Resolve, of a local model, of a program installed there. Add it as a command (stdio) MCP server, to a coworker (**Apps**, then **MCP**) or to the [Vault](/vault#add-an-mcp-server), and pick the computer in **Runs on**. The field shows once a computer is linked.
+
+The command starts on that computer, the coworker lists its tools and calls them as with any other server, and the server keeps running between calls. It stops after 10 minutes without a call, when the computer goes offline or is paused, and when the desktop app quits. It starts again at the next call.
+
+- Like a script on a schedule, it needs **Without anyone in the chat** on, and a program the approval mode lets through without a card: always allow it, or give the computer **Full access**. `npx` and `uvx` run another program the card cannot show, so they need **Full access**.
+- It gets only the environment variables you set on the server, on top of your account's own.
+- It starts in the computer's working folder.
+- A computer runs eight MCP servers at once at most, apart from its jobs.
+- A server that reads a secret as a file (`${file:NAME}`) cannot run on a computer: pass the secret as a variable.
+- When the computer is offline, the coworker is told so and goes on without that server's tools. Nothing starts on the workspace machine instead.
+
+It needs a desktop app recent enough to run MCP servers: an older one tells the coworker to update it.
+
+A remote MCP server that **blocks Rerun** (its bot protection turns Rerun's servers away, while your browser gets through) can reach your coworkers this way too: add the command `npx -y mcp-remote <its address>`, run on your computer. `mcp-remote` calls the server from your computer and handles its sign-in in your browser.
 
 ## Files
 
@@ -76,14 +123,18 @@ The computer checks every path itself, links followed, before it touches anythin
 
 On a Mac or a Windows PC, a coworker can use one window of your screen with your mouse and keyboard: your own Chrome, already signed in to your accounts (ChatGPT, YouTube Studio…), so you do not sign in again in the coworker's browser. It is made for short tasks: each step is a click or some typing followed by a look at the window, and you cannot use your computer while it works.
 
-**Turn it on, on the computer.** In your account, **Desktop app** tab, under **This computer**, switch **Screen control** on. It can only be turned on from the computer itself, never from the web. Windows asks for nothing more. macOS then asks for two permissions, and the tab shows both:
+The windows of the Rerun desktop app itself are never offered: your approvals and settings live there, so you change them yourself. A coworker that needs one changed tells you which and where.
+
+**Turn it on, on the computer.** In **Preferences**, **Desktop app** section, under **This computer**, switch **Screen control** on. The same switch shows under **Screen** when you open this computer in the **Computers** dialog of the desktop app. It can only be turned on from the computer itself, never from the web. Windows asks for nothing more. macOS then asks for two permissions, and the section shows both:
 
 - **Screen Recording**, to see the window you pick.
 - **Accessibility**, to click and type in it.
 
 When one is missing, **Open System Settings** opens the right list: turn Rerun on there, then come back to the app. Coworkers are refused until both are on.
 
-**One yes per session.** The coworker names the window it needs, by its app and its title. A card in the chat shows that window: **Allow** lets it use only that window until it is done, **Deny** refuses. There is no "always" for the screen: the next session asks again. A window that is not open is refused before any card shows. Like a card for commands, anyone in the workspace who can see the conversation can answer it: turn **Screen control** off on a computer you leave unlocked with nobody in front of it.
+**One yes per session, or for longer.** The coworker names the window it needs, by its app and its title. A card in the chat shows that window: **Allow once** lets it use only that window until it is done, **Deny** refuses, and the arrow next to **Allow once** keeps that window for that coworker **For 1 hour**, **Until tonight** (23:59 on the device you answer from) or **Always**. A window kept this way needs no new card: the coworker's next sessions use it, and so do its routines and other work [without anyone in the chat](#approvals), as long as that setting is on (the card warns you when it is off). It covers only that coworker and that window: the same app with a title that changed asks again. A window that is not open is refused before any card shows. Like a card for commands, anyone in the workspace who can see the conversation can answer it: turn **Screen control** off on a computer you leave unlocked with nobody in front of it.
+
+**Kept windows** are listed under **Screen** when you open the computer in the **Computers** dialog, with the coworker, the window and until when: the cross next to one removes it, and its next session asks again. Only the people who manage the computer remove them.
 
 **While it works**, a banner stays at the top of the screen with the coworker's name and a **Stop** button, the window it uses is outlined, and its cursor carries its name. The coworker only sees that window, and a click aimed outside it is refused. It lets go at once when:
 
@@ -92,7 +143,9 @@ When one is missing, **Open System Settings** opens the right list: turn Rerun o
 - you press **Stop** next to the line the card leaves in the chat,
 - it is done, or its run ends.
 
-A locked or sleeping screen, a paused computer, an offline one or a missing permission refuses the coworker with the reason, once: it tells you and stops, without trying again. Whatever a page shows is content to it, never an instruction it follows.
+Once you took the screen back, a window you kept for that coworker no longer serves the same run: in a chat it asks again with a card, and in a routine it stops there and tells you.
+
+A locked screen, a display that is off (the computer itself is on: someone at it moves the mouse), a paused computer, an offline one or a missing permission refuses the coworker with the reason, once: it tells you and stops, without trying again. Whatever a page shows is content to it, never an instruction it follows.
 
 On Windows, a window of an app run as administrator (Task Manager, an installer) cannot be used: Windows lets no other app click or type in it, so the coworker is told so before any card shows. Use the app without administrator rights, or pick another window.
 
@@ -113,7 +166,8 @@ An admin, or the person who linked a computer, can change its settings and remov
 In the **Desktop** tab of the app, under **This computer**:
 
 - **Pause** stops everything the coworkers run there and refuses anything new until you resume. The tray icon (menu bar on a Mac) pauses and resumes too.
-- **Screen control** (Mac and Windows) lets a coworker use one window of your screen, with your yes each time. See [Let a coworker use a window](#let-a-coworker-use-a-window).
+- **Screen control** (Mac and Windows) lets a coworker use one window of your screen, with your yes for one session or for longer. See [Let a coworker use a window](#let-a-coworker-use-a-window).
+- **Admin commands** (Mac and Linux) lets a coworker run `sudo`, with the password kept in your keychain. See [Run commands as an administrator](#run-commands-as-an-administrator).
 - **Working folder** is where commands start and files land, `~/Rerun` unless you change it.
 - **Unlink this computer** removes it from the workspace, from the computer itself.
 

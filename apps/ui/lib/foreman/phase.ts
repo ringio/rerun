@@ -30,7 +30,7 @@ export type ForemanPlanItem =
 
 // A division of the company, which becomes a Box on the board. Kept beside the items rather than
 // derived from them, because the divisions that hold no agent yet are the whole point: they are what
-// shows someone their company can be laid out here, while the trial only runs three agents.
+// shows someone their company can be laid out here, while the trial only runs four agents.
 export type ForemanPlanBox = { name: string; role?: string }
 
 export type ForemanPlan = { title: string; items: ForemanPlanItem[]; boxes?: ForemanPlanBox[] }
@@ -143,6 +143,8 @@ export type ForemanState = {
     // The getting-started checklist as it stands, read for an admin of a running workspace while the
     // list is still shown: what the Chief of Staff leads them through, one step at a time.
     gettingStarted?: GettingStartedProgress | null
+    // The workspace has had a coworker: the plan card that follows the first one is behind it.
+    firstCoworker?: boolean
     // The Rerun credit fell under its low share after the person said "Not now" to the plan card, and
     // the one relaunch has not been handed over yet.
     subscriptionRelaunch?: boolean

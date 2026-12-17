@@ -9,13 +9,13 @@
         "brand": "Marka",
         "domains": "Alan adları",
         "api": "API",
-        "back": "Uygulamaya dön",
         "reserve": "{amount} <hint>rezervde</hint>",
-        "account": "Hesabınız",
         "switch": "{name}, çalışma alanını değiştir",
         "alerts": "{count, plural, one {# sizi bekliyor} other {# sizi bekliyor}}",
         "billing": "Faturalandırma",
-        "offer": "White label"
+        "offer": "White label",
+        "templates": "Şablonlar",
+        "apps": "Uygulamalar"
     },
     "suspended": {
         "title": "Bu kuruluş askıya alındı",
@@ -45,6 +45,7 @@
         "count": "{count} / {max}",
         "new": "Yeni çalışma alanı",
         "limitReached": "{max, plural, one {Kuruluşunuz # çalışma alanıyla sınırlı} other {Kuruluşunuz # çalışma alanıyla sınırlı}}",
+        "limitReachedTrial": "Ücretsiz deneme {max, plural, one {# çalışma alanı} other {# çalışma alanı}} içerir. Diğerlerini açmak için Faturalandırma bölümünden şimdi ödeyin.",
         "search": "Çalışma alanı ara",
         "noMatch": "“{query}” ile eşleşen çalışma alanı yok",
         "showMore": "Daha fazla göster",
@@ -83,7 +84,12 @@
             "description": "Şimdi bir tane ekleyin: bugün orantılı olarak tahsil edilir ve her çalışma alanı yeni toplamın fiyatını alır.",
             "add": "Aylık {amount} daha fazlasına bir çalışma alanı ekle"
         },
-        "noCreditHint": "Yok: coworker'ları kendi Claude veya ChatGPT'leriyle çalışır."
+        "noCreditHint": "Yok: coworker'ları kendi Claude veya ChatGPT'leriyle çalışır.",
+        "templates": "Şablonlar",
+        "templatesHint": "Çalışma alanı kurulduktan sonra yüklenir. Her biri bir kopyadır.",
+        "region": "Bölge",
+        "regionFull": "Şu anda burada boş makine yok",
+        "regionsFull": "Şu anda hiçbir bölgede boş makine yok"
     },
     "detail": {
         "open": "Aç",
@@ -100,7 +106,8 @@
         "noCredit": "Henüz kredi yok",
         "unspent": "Henüz harcanmadı",
         "daysLeft": "{days, plural, =0 {Bir günden az kaldı} one {Yaklaşık # gün kaldı} other {Yaklaşık # gün kaldı}}",
-        "ownAi": "Kredi verilmedi: coworker'ları kendi yapay zekâlarıyla çalışır."
+        "ownAi": "Kredi verilmedi: coworker'ları kendi yapay zekâlarıyla çalışır.",
+        "installTemplate": "Şablon yükle"
     },
     "people": {
         "you": "Siz",
@@ -166,7 +173,36 @@
             "confirm": "Yeniden başlat"
         },
         "restarting": "Makine yeniden başlıyor",
-        "summary": "{state}, disk %{percent}"
+        "summary": "{state}, disk %{percent}",
+        "size": {
+            "title": "Makine boyutu",
+            "description": "Çalışma alanı {name} bu makinede çalışır: bellek, işlemciler ve disk.",
+            "rows": {
+                "organization": "Kuruluşunuzun ödediği",
+                "machine": "Makine"
+            },
+            "cost": {
+                "more": "Bugünden itibaren ayda {amount} fazla",
+                "less": "Bir sonraki faturadan itibaren ayda {amount} daha az"
+            },
+            "grows": "Bir kez, bir dakikadan kısa sürede yeniden başlar",
+            "shrinks": "Yeni bir makineye taşınır, birkaç dakika çevrimdışı kalır",
+            "keeps": "Dosyalar, coworker'lar ve sohbetler yerinde kalır.",
+            "move": "{size} boyutuna geçin",
+            "tooFull": "Makinede {used} GB veri var, {disk} GB için fazla.",
+            "resizing": "Boyutu değiştiriliyor, birkaç dakika içinde hazır",
+            "changeSize": "Boyutu değiştir"
+        },
+        "perf": {
+            "title": "Makine",
+            "now": "Şu anda",
+            "day": "Son 24 saat",
+            "overloaded": "Son 24 saatte {duration} boyunca aşırı yüklü{count, plural, =0 {} one { · # görev başarısız oldu} other { · # görev başarısız oldu}}",
+            "calm": "Son 24 saatte aşırı yüklenme yok",
+            "notRunning": "Rakamlar makine çalışınca görünür",
+            "ago": "24 saat önce",
+            "nowTick": "Şimdi"
+        }
     },
     "danger": {
         "archive": "Arşivle",
@@ -322,6 +358,33 @@
             "dark": "Koyu",
             "handle": "Açık ve koyu tema arasındaki ayrımı kaydır",
             "handleValue": "%{light} açık, %{dark} koyu"
+        },
+        "images": {
+            "title": "Coworker görselleri",
+            "hint": "Müşterileriniz her coworker için bunlardan birini seçer. Kare görseller en iyi sonucu verir: görselleri kırpar ve yeniden boyutlandırırız.",
+            "add": "Görsel ekle",
+            "drop": "Eklemek için görselleri bırakın",
+            "emptyTitle": "Henüz görsel yok",
+            "emptyHint": "PNG, JPEG veya WebP dosyalarını buraya bırakın ya da seçmek için tıklayın.",
+            "name": "Görsel adı",
+            "namePlaceholder": "Ad",
+            "remove": "{name} öğesini kaldır",
+            "chiefOfStaff": "Chief of Staff",
+            "chiefOfStaffName": "Chief of Staff",
+            "chiefOfStaffHint": "Bunu verdiğiniz çalışma alanlarında gösterilir.",
+            "chiefOfStaffInitials": "Görsel yoksa baş harflerini gösterir.",
+            "upload": "Yükle",
+            "replace": "Değiştir",
+            "useInitials": "Baş harfleri kullan",
+            "problems": {
+                "type": "{name} bir PNG, JPEG veya WebP görseli değil.",
+                "tooLarge": "{name} {max} MB sınırını aşıyor."
+            }
+        },
+        "themeLink": {
+            "title": "Tema",
+            "description": "Uygulamanın her rengi, yazı tipi ve köşesi, açık ve koyu modda.",
+            "open": "Temayı düzenle"
         }
     },
     "domains": {
@@ -341,6 +404,8 @@
         },
         "checkedAt": "Son kontrol: {time}",
         "check": "Şimdi kontrol et",
+        "copyPrompt": "Prompt'u kopyala",
+        "prompt": "{domain} için bu DNS kayıtlarını, DNS'inin yönetildiği yere ekleyin. Her birini tam yazıldığı gibi oluşturun, TTL Auto. Cloudflare'de her kaydı DNS only yapın, asla Proxied yapmayın. Bölgeyle bitmeyen bir ad, o bölgeye göredir.\n\n{records}\n\nArdından her adın kendi değerini döndürdüğünü kontrol edin (dig +short TYPE NAME) ve hepsi döndürdüğünde bana haber verin.",
         "remove": "Kaldır",
         "removeConfirm": {
             "title": "{hostname} kaldırılsın mı?",
@@ -373,6 +438,22 @@
             "seen": "Buraya işaret ettiğini görüyoruz",
             "https": "HTTPS üzerinden açılıyor"
         },
+        "pages": {
+            "title": "Yayınlanan sayfalar",
+            "add": "Alan adınızı kullanın",
+            "address": "sayfaniz.{hostname}",
+            "shared": "Ortak alan adı",
+            "own": "Alan adınız",
+            "removeDescription": "Sayfalar ortak alan adına geri döner. Alan adınız altındaki bağlantıları çalışmaz olur.",
+            "dialog": {
+                "title": "Sayfaları alan adınız altında yayınlayın",
+                "description": "Müşterilerinizin yayınladığı her sayfa, bu alan adı altında kendi adresini alır.",
+                "domain": "Alan adı",
+                "invalid": "pages. ile başlayan bir alan adı girin, örneğin pages.acme.com",
+                "apex": "Bir alt alan adı kullanın, örneğin pages.{hostname}",
+                "submit": "Alan adı ekle"
+            }
+        },
         "email": {
             "title": "E-postalar",
             "add": "Alan adınızı kullanın",
@@ -394,6 +475,30 @@
                 "domain": "Alan adı",
                 "invalid": "mail.acme.com gibi bir alan adı girin",
                 "apex": "Bir alt alan adı kullanın, örneğin mail.{hostname}",
+                "submit": "Alan adı ekle"
+            }
+        },
+        "coworkerEmail": {
+            "title": "Coworker adresleri",
+            "add": "Alan adınızı kullanın",
+            "shared": "Ortak alan adı",
+            "own": "Alan adınız",
+            "unavailable": "Kendi alan adlarınız burada kullanılamıyor.",
+            "moving": "{domain} alan adına geçiliyor",
+            "steps": {
+                "verified": "Coworker'larınızın adresleri @{domain} ile biter"
+            },
+            "removeDescription": "Coworker'larınız ortak alan adına geri döner.",
+            "problems": {
+                "records": "Kayıtlar henüz yok ya da doğru değil. Kontrol edip tekrar deneyin.",
+                "removed": "Bu alan adı artık ayarlı değil. Kaldırıp yeniden ekleyin."
+            },
+            "dialog": {
+                "title": "Alan adınızda coworker adresleri",
+                "description": "Coworker'larınız bunun üzerinden e-posta alır ve gönderir.",
+                "domain": "Alan adı",
+                "invalid": "agents.acme.com gibi bir alan adı girin",
+                "apex": "Bir alt alan adı kullanın, örneğin agents.{hostname}",
                 "submit": "Alan adı ekle"
             }
         }
@@ -512,6 +617,16 @@
             "team": "Ekibinizi davet edin"
         }
     },
+    "agentSetup": {
+        "title": "Kurulumu ajanına bırak",
+        "description": "Claude, ChatGPT, Cursor",
+        "copy": "Prompt'u kopyala",
+        "copied": "Kopyalandı",
+        "copyFailed": "Kopyalanamadı",
+        "show": "Prompt'u göster",
+        "hide": "Prompt'u gizle",
+        "prompt": "Beyaz etiket kuruluşum {name} için kurulumu, kuruluş API'si üzerinden yap.\n\nÖnce bağlan. Kendin bağlanamıyorsan, bunlardan hangisini yapmam gerektiğini söyle:\n- Claude, ChatGPT veya Cursor'da: {mcpUrl} URL'siyle özel bir bağlayıcı ekle ve istendiğinde oturum aç.\n- Claude Code'da: {command}\n- Codex'te: {codex}\n- Başka bir yerde: MCP sunucusu {mcpUrl} veya REST API {restUrl}, Authorization: Bearer {key} başlığıyla. Başvuru: {docs}\n\nSonra bana ajansımın web sitesini sor, oku, yalnızca sitede olmayanları sor ve şunları kur:\n1. Marka: ad, logo, renk ve tema, destek e-postası, koşullar, gizlilik, dokümantasyon ve faturalandırma bağlantıları.\n2. Uygulamanın, sayfaların ve e-postaların alan adları. Eklenecek her DNS kaydını bana ver.\n3. Ekip: adını verdiğim kişileri davet et.\n4. Uygun şablonlarla ilk müşteri çalışma alanı.\n\nSonunda neleri kurduğunu göster."
+    },
     "setup": {
         "title": "Yayına alma",
         "progress": "{done} / {total}",
@@ -531,7 +646,10 @@
     "preview": {
         "titles": {
             "app": "Uygulamanın önizlemesi",
-            "auth": "Giriş sayfasının önizlemesi"
+            "auth": "Giriş sayfasının önizlemesi",
+            "components": "Uygulama bileşenlerinin önizlemesi",
+            "dialog": "Bir iletişim kutusunun önizlemesi",
+            "phone": "Mobil uygulama önizlemesi"
         },
         "admin": "Yönetici",
         "search": "Ara",
@@ -557,7 +675,60 @@
             "echo": "CRM eşitlemesi",
             "vega": "Bu hafta dört yeni müşteri adayı."
         },
-        "signIn": "{name} hesabınızda oturum açın"
+        "signIn": "{name} hesabınızda oturum açın",
+        "components": {
+            "title": "Haftalık rapor",
+            "subtitle": "Uygulamanın her parçası, sizin temanızla.",
+            "buttons": "Düğmeler",
+            "primary": "Yeni coworker",
+            "secondary": "İkincil",
+            "outline": "Çerçeveli",
+            "ghost": "Hayalet",
+            "destructive": "Sil",
+            "disabled": "Devre dışı",
+            "fields": "Alanlar",
+            "fieldLabel": "Şirket adı",
+            "fieldHint": "Müşterileriniz onu böyle görür.",
+            "fieldValue": "Northwind",
+            "fieldError": "E-posta",
+            "fieldErrorText": "Geçerli bir e-posta adresi girin",
+            "choices": "Seçenekler",
+            "day": "Gün",
+            "week": "Hafta",
+            "month": "Ay",
+            "toggle": "Günlük özet",
+            "checkbox": "Bana bir kopya gönder",
+            "tabAll": "Tümü",
+            "tabMine": "Benim",
+            "cards": "Kartlar",
+            "cardTitle": "Aylık kapanış",
+            "cardBody": "Ledger 214 işlemi mutabık kıldı.",
+            "credit": "Kullanılan kredi",
+            "statuses": "Durumlar",
+            "done": "Tamamlandı",
+            "working": "Çalışıyor",
+            "needsYou": "Sizi bekliyor",
+            "failed": "Başarısız",
+            "badge": "Yeni",
+            "brandText": "Marka metni",
+            "text": "Metin",
+            "body": "Nova yanıtı hazırladı ve onayınızı bekliyor.",
+            "muted": "3 dakika önce güncellendi",
+            "code": "npm run report",
+            "alertInfo": "Engine bekleniyor",
+            "alertWarning": "Şu an yavaş",
+            "alertError": "Gmail bağlantısı kesildi",
+            "alerts": "Uyarılar"
+        },
+        "dialog": {
+            "title": "Bir ekip arkadaşını davet edin",
+            "description": "Çalışma alanına katılması için bir e-posta alır.",
+            "email": "E-posta",
+            "role": "Rol",
+            "member": "Üye",
+            "admin": "Yönetici",
+            "send": "Davet gönder"
+        }
     },
     "start": {
         "title": "White label",
@@ -567,29 +738,27 @@
         "name": "Kuruluş adı",
         "namePlaceholder": "Nordlys Studio",
         "nameInvalid": "1 ile {max} karakter arasında, '{' '}' < > # veya | olmadan yazın.",
-        "slug": "Adres",
-        "slugHelper": "Kendi alan adını daha sonra bağlayabilirsin.",
-        "slugStates": {
-            "available": "Uygun",
-            "taken": "Zaten alınmış",
-            "reserved": "Bu adres ayrılmış",
-            "invalid": "3 ile 40 arasında küçük harf, rakam ve tek tireler"
-        },
         "workspaces": "Müşteri çalışma alanları",
         "workspacesValue": "{count, plural, one {# çalışma alanı} other {# çalışma alanı}}",
         "fewer": "Bir çalışma alanı daha az",
         "more": "Bir çalışma alanı daha fazla",
         "moreThanMax": "{max} üzerinde mi gerekiyor? <call>Ekibimizle konuş</call>.",
         "terms": "İşletmem adına <terms>Hizmet Şartları</terms>'nı ve <partner>White Label Ortak Şartları</partner>'nı kabul ediyorum.",
-        "submit": "Ödemeye geç",
+        "submitTrial": "Ücretsiz denememi başlat",
+        "cancelAnytime": "İstediğiniz zaman iptal",
+        "noChargeToday": "Bugün ücret alınmaz",
+        "subscribe": "Abone ol",
+        "next": "Devam et",
+        "back": "Geri",
+        "edit": "Düzenle",
+        "payment": "Ödeme",
+        "email": "Fatura e-postası",
+        "chargeLine": "{date} tarihine kadar ücretsiz, ardından ayda <amount></amount>.",
+        "chargeNow": "Bugün <amount></amount>, ardından her ay.",
         "missing": {
             "name": "Kuruluşunuza bir ad verin",
-            "slug": "Uygun bir adres seçin",
-            "terms": "Şartları kabul edin"
-        },
-        "canceled": {
-            "title": "Ödeme iptal edildi",
-            "description": "Hiçbir şey tahsil edilmedi. Seçimleriniz burada duruyor."
+            "terms": "Şartları kabul edin",
+            "email": "Bir fatura e-postası girin"
         },
         "signedInAs": "{email} olarak giriş yapıldı",
         "summary": {
@@ -600,7 +769,9 @@
             "saved": "Ayda <amount></amount> tasarruf edersin",
             "line": "{count, plural, one {<n></n> çalışma alanı} other {<n></n> çalışma alanı}} × <price></price>",
             "total": "Aylık toplam",
+            "dueToday": "Bugün ödenecek",
             "terms": "ABD doları cinsinden aylık faturalandırılır, vergiler hariç. İlk ay bugün tahsil edilir, istediğin zaman iptal et.",
+            "trialTerms": "{count, plural, one {# müşteri çalışma alanı} other {# müşteri çalışma alanı}} ile {days} gün ücretsiz, kart gerekli. Ardından {date} tarihinden itibaren ABD doları cinsinden aylık faturalandırılır, vergiler hariç. Öncesinde iptal ederseniz hiçbir şey tahsil edilmez.",
             "included": {
                 "brand": "Logonuz, renginiz ve kendi alan adınız",
                 "clients": "Her müşteri için bir çalışma alanı ve özel bir makine",
@@ -612,23 +783,40 @@
             "title": "Zaten {name} yönetiyorsunuz",
             "description": "Konsolundan büyütün: daha fazla çalışma alanı, müşterileriniz için kredi, markanız ve ekibiniz.",
             "open": "Konsolu aç"
+        },
+        "brand": {
+            "title": "Kendinize göre",
+            "logo": "Logo",
+            "logoUpload": "Logonuzu ekleyin",
+            "custom": "Başka renk",
+            "surface": "Ekran"
+        },
+        "steps": {
+            "details": "Ajans",
+            "brand": "Marka",
+            "trial": "Ücretsiz deneme"
         }
     },
     "startDone": {
         "title": "Kuruluşunuz açılıyor",
-        "pending": "Ödemeniz alındı. Kuruluşunuz birkaç saniye içinde açılacak.",
+        "pending": "Her şey hazır. Kuruluşunuz birkaç saniye içinde açılacak.",
         "slow": {
             "title": "Bu her zamankinden uzun sürüyor",
-            "description": "Ödemeniz güvende ve kuruluşunuz kendiliğinden açılacak. Hazır olduğunda size e-posta göndeririz ya da <contact>bize yazın</contact>."
+            "description": "Hiçbir şey kaybolmaz ve kuruluşunuz kendiliğinden açılacak. Hazır olduğunda size e-posta göndeririz ya da <contact>bize yazın</contact>."
         },
         "failed": {
             "title": "Kuruluşunuzu şu an kontrol edemiyoruz",
-            "description": "Ödemeniz güvende. Biraz sonra bu sayfayı yenileyin ya da <contact>bize yazın</contact>."
+            "description": "Hiçbir şey kaybolmaz. Biraz sonra bu sayfayı yenileyin ya da <contact>bize yazın</contact>."
         },
         "canceled": {
             "title": "Ödeme iptal edildi",
             "description": "Hiçbir şey tahsil edilmedi.",
             "back": "Forma dön"
+        },
+        "trialUsed": {
+            "title": "Bu kart zaten ücretsiz denemede kullanıldı",
+            "description": "Hiçbir şey tahsil edilmedi ve hiçbir kuruluş açılmadı. Aynı kartla abone olabilirsiniz, ilk ay bugün ödenir.",
+            "back": "Abone ol"
         }
     },
     "billing": {
@@ -637,6 +825,7 @@
         "payment": "Ödeme",
         "status": {
             "active": "Etkin",
+            "trialing": "Ücretsiz deneme",
             "past_due": "Ödeme bekleniyor",
             "canceling": "İptal edildi",
             "ended": "Sona erdi"
@@ -646,7 +835,15 @@
         "change": "Değiştir",
         "monthly": "Aylık {amount}",
         "perWorkspace": "Çalışma alanı başına {amount}, vergiler hariç",
+        "perWorkspaceAndApps": "Çalışma alanı başına {workspace} ve Pro uygulamalar için {apps}, vergiler hariç",
+        "perWorkspaceAndMachines": "Çalışma alanı başına {workspace} ve daha büyük makineler için {machines}, vergiler hariç",
+        "perWorkspaceAppsAndMachines": "Çalışma alanı başına {workspace}, Pro uygulamalar için {apps} ve daha büyük makineler için {machines}, vergiler hariç",
         "renews": "{date} tarihinde yenilenir",
+        "trialEnds": "{date} tarihine kadar ücretsiz deneme",
+        "trialHint": "O zamana kadar bir müşteri çalışma alanı. Seçtiğiniz çalışma alanları, öncesinde Kart ve faturalar bölümünden iptal etmezseniz o gün faturalandırılır.",
+        "cancelingTrialHint": "Hiçbir şey tahsil edilmez. Müşteri çalışma alanınız o gün durur, 30 gün sonra silinir.",
+        "payNowLead": "Denemenin bitmesini beklemeden {count, plural, one {# müşteri çalışma alanınızı} other {# müşteri çalışma alanınızı}} bugün açın.",
+        "payNow": "Şimdi öde",
         "pastDue": "Son ödemeniz başarısız oldu",
         "endsOn": "{date} tarihinde sona erer",
         "deletedOn": "{date} tarihinde silinir",
@@ -670,6 +867,11 @@
         }
     },
     "seats": {
+        "trial": {
+            "title": "Şimdi öde",
+            "description": "Ücretsiz denemeyi bitirin ve ödediğiniz tüm müşteri çalışma alanlarını açın.",
+            "due": "Ücretsiz denemeniz şimdi bitiyor: bugün vergiler dahil {amount} tahsil edilir, ardından her ay."
+        },
         "title": "Müşteri çalışma alanları",
         "description": "Herkes toplamın ulaştığı fiyatı öder.",
         "count": "Ödediğiniz çalışma alanları",
@@ -687,7 +889,17 @@
         "pay": "{amount} öde",
         "confirm": "Onayla"
     },
+    "trialEnd": {
+        "title": "Ücretsiz denemeniz bitsin mi?",
+        "description": "Bu, ücretsiz denemenin kapsadığını aşıyor. Denemeniz şimdi biter ve seçtiğiniz her müşteri çalışma alanı ile bu değişiklik için bugün vergiler dahil {amount} tahsil edilir.",
+        "confirm": "{amount} öde"
+    },
     "billingNotice": {
+        "trialing": {
+            "title": "{date} tarihine kadar ücretsiz deneme",
+            "description": "{max, plural, one {# çalışma alanının} other {# çalışma alanının}} {taken} tanesi kullanıldı. Seçtiğiniz tüm çalışma alanlarını açmak için şimdi ödeyin.",
+            "action": "Şimdi öde"
+        },
         "past_due": {
             "title": "Son ödemeniz başarısız oldu",
             "description": "Müşteri çalışma alanlarınızın çalışmaya devam etmesi için kartınızı güncelleyin ya da faturayı ödeyin.",
@@ -761,6 +973,10 @@
                 "label": "Denetim günlüğü",
                 "description": "Çalışma alanında kim ne yaptı"
             },
+            "chiefOfStaff": {
+                "label": "Chief of Staff",
+                "description": "Ekibi kuran ve yöneten asistan"
+            },
             "createCoworkers": {
                 "label": "Coworker oluşturma",
                 "description": "Coworker ve Boxes ekleme, yükleme ve silme"
@@ -792,6 +1008,10 @@
             "webhooks": {
                 "label": "Webhook'lar",
                 "description": "Olayları başka araçlara gönderme"
+            },
+            "rerunTemplates": {
+                "label": "Rerun şablonları",
+                "description": "Kütüphanedeki ücretsiz Rerun şablonları"
             }
         },
         "lockedByConfig": "Coworker kurulumu gizliyken kapalı",
@@ -825,31 +1045,380 @@
             "label": "Anahtar",
             "replace": "Yeni anahtar",
             "current": "Sonu {hint} ile biten anahtar",
-            "helper": "OpenRouter ile doğrulanır, ardından şifreli saklanır. Müşterilerinize asla ulaşmaz.",
             "save": "Anahtarı kaydet",
             "remove": "Anahtarı kaldır",
-            "removeConfirm": {
-                "title": "OpenRouter anahtarınız kaldırılsın mı?",
-                "description": "Tüm çalışma alanları kredinize geri döner. Kredisi olmayan çalışma alanı durur."
+            "organization": {
+                "helper": "OpenRouter ile doğrulanır, ardından şifreli saklanır. Müşterilerinize asla ulaşmaz.",
+                "refused": "OpenRouter anahtarınızı reddetti: müşterilerinizin coworker'ları durduruldu. Yeni bir anahtar yapıştırın.",
+                "outOfFunds": "OpenRouter anahtarınızın bakiyesi bitti: bakiye ekleyene kadar müşterilerinizin coworker'ları durduruldu.",
+                "removeConfirm": {
+                    "title": "OpenRouter anahtarınız kaldırılsın mı?",
+                    "description": "Kendi anahtarı olmayan her çalışma alanı kredinize geri döner. Kredisi olmayan çalışma alanı durur."
+                }
+            },
+            "workspace": {
+                "helper": "Bu çalışma alanının harcaması sizin anahtarınız yerine bu anahtardan karşılanır. Şifreli saklanır, müşteriye asla gösterilmez.",
+                "refused": "OpenRouter bu çalışma alanının anahtarını reddetti: coworker'ları durduruldu. Yeni bir anahtar yapıştırın.",
+                "outOfFunds": "Bu çalışma alanının anahtarının bakiyesi bitti: bakiye ekleyene kadar coworker'ları durduruldu.",
+                "removeConfirm": {
+                    "title": "Bu çalışma alanının anahtarı kaldırılsın mı?",
+                    "description": "Çalışma alanı anahtarınıza, anahtarınız yoksa kredinize geri döner."
+                }
             }
         },
-        "keyError": {
-            "refused": "OpenRouter anahtarınızı reddetti: müşterilerinizin coworker'ları durduruldu. Yeni bir anahtar yapıştırın.",
-            "outOfFunds": "OpenRouter anahtarınızın bakiyesi bitti: bakiye ekleyene kadar müşterilerinizin coworker'ları durduruldu."
-        },
         "tiers": {
-            "title": "Modeller",
-            "hint": "Müşterilerinizin seçtiği her seviyenin arkasındaki OpenRouter modeli. Boş bırakılırsa varsayılan model kalır.",
             "fast": "Hızlı",
             "balanced": "Dengeli",
-            "smart": "Akıllı"
+            "smart": "Akıllı",
+            "descriptions": {
+                "fast": "Hızlı yanıtlar ve basit görevler",
+                "balanced": "İşin çoğu, makul bir fiyata",
+                "smart": "Uzun ve zor görevler"
+            }
         },
         "cap": {
             "title": "Aylık limit",
-            "label": "Çalışma alanı başına, dolar cinsinden",
-            "helper": "Bir takvim ayında anahtarınızdan bu kadar harcayan çalışma alanı, sonraki aya kadar durur.",
             "none": "Limit yok",
-            "invalid": "0'dan büyük bir tutar girin"
+            "invalid": "0'dan büyük bir tutar girin",
+            "defaultLabel": "Varsayılan olarak çalışma alanı başına, dolar cinsinden",
+            "defaultHelper": "Bir takvim ayında bu kadar harcayan çalışma alanı, sonraki aya kadar durur. Her çalışma alanının kendi limiti olabilir."
+        },
+        "catalog": {
+            "title": "Katalog",
+            "hint": "Müşterilerinizin seçtiği modeller. İlk üçü yerleşik seviyelerdir: takma adlarını korurlar, böylece bunlara ayarlı coworker'lar çalışmaya devam eder.",
+            "lockedHint": "Krediniz kullanılırken müşterileriniz üç yerleşik seviye arasından seçer.",
+            "needsKey": "Kendi kataloğunuz OpenRouter anahtarınızla çalışır",
+            "add": "Model ekle",
+            "search": "{count, number} OpenRouter modelinde ara",
+            "searchEmpty": "Eşleşen OpenRouter modeli yok",
+            "facts": "{context} · giriş {input} · çıkış {output}, 1M token başına",
+            "context": "{context} bağlam",
+            "level": "Yerleşik",
+            "noDescription": "Açıklama yok",
+            "edit": "Düzenle: {name}",
+            "remove": "Kaldır: {name}",
+            "removeShort": "Kaldır",
+            "done": "Bitti",
+            "alias": "Takma ad: {id}",
+            "changeModel": "Modeli değiştir",
+            "useBuiltInModel": "Yerleşik modeli kullan",
+            "name": "Ad",
+            "description": "Kısa açıklama",
+            "descriptionPlaceholder": "En iyi olduğu iş"
+        },
+        "workspace": {
+            "title": "Modeller",
+            "useDefaults": "Varsayılanlarınızı kullanın",
+            "useDefaultsHint": "<link>Modeller</link> sayfasında ayarlanır",
+            "discard": "Vazgeç",
+            "allowedCount": "{count, number} / {total, number} izinli",
+            "allow": "İzin ver: {name}",
+            "default": "Varsayılan",
+            "makeDefault": "Varsayılan yap",
+            "cap": "Aylık limit, dolar cinsinden",
+            "capHelper": "Limite ulaşıldığında coworker'ları sonraki aya kadar durur.",
+            "capFollows": "Varsayılan limitiniz.",
+            "capInvalid": "0'dan büyük bir tutar girin",
+            "noCap": "Limit yok",
+            "spentLabel": "Bu ay",
+            "spentOf": "{spent} / {cap}",
+            "key": {
+                "title": "Kendi OpenRouter anahtarı",
+                "onOwn": "Bu çalışma alanı kendi anahtarıyla çalışır.",
+                "onOrganization": "Anahtarı yoksa sizin anahtarınızla veya kredinizle çalışır."
+            }
+        }
+    },
+    "theme": {
+        "title": "Tema",
+        "back": "Marka",
+        "light": "Açık",
+        "dark": "Koyu",
+        "changed": "Değişti",
+        "reset": "Varsayılana sıfırla",
+        "resetAll": "Tüm temayı sıfırla",
+        "resetAllConfirm": {
+            "title": "Tüm tema sıfırlansın mı?",
+            "description": "Tüm renkler, yazı tipleri ve gelişmiş CSS varsayılanlara döner. Siz kaydedene kadar müşterileriniz için hiçbir şey değişmez.",
+            "confirm": "Sıfırla"
+        },
+        "edit": "Düzenle: {name}",
+        "value": "Değer",
+        "valueHint": "Onaltılık bir renk veya oklch(0.6 0.2 260) gibi herhangi bir CSS rengi.",
+        "valueInvalid": "Bu alanın kabul ettiği bir değer değil",
+        "tabs": {
+            "colors": "Renkler",
+            "fonts": "Yazı tipleri",
+            "shape": "Biçim",
+            "css": "Gelişmiş CSS"
+        },
+        "groups": {
+            "backgrounds": "Arka planlar",
+            "text": "Metin",
+            "borders": "Kenarlıklar",
+            "brand": "Marka",
+            "status": "Durum",
+            "chat": "Sohbet",
+            "sidebar": "Kenar çubuğu",
+            "radius": "Köşeler",
+            "shadows": "Gölgeler"
+        },
+        "variables": {
+            "background": "Sayfa",
+            "card": "Kartlar",
+            "popover": "Menüler",
+            "primary": "Ana düğme",
+            "secondary": "İkincil düğme",
+            "muted": "Sakin yüzeyler",
+            "accent": "Üzerine gelme",
+            "frame": "Pencere çerçevesi",
+            "foreground": "Metin",
+            "card-foreground": "Kartlardaki metin",
+            "popover-foreground": "Menülerdeki metin",
+            "primary-foreground": "Ana düğmedeki metin",
+            "secondary-foreground": "İkincil düğmelerdeki metin",
+            "muted-foreground": "İkincil metin",
+            "accent-foreground": "Üzerine gelince metin",
+            "border": "Kenarlıklar",
+            "input": "Alanlar",
+            "ring": "Odak halkası",
+            "brand": "Marka",
+            "brand-text": "Marka metni",
+            "brand-tint": "Marka açık tonu",
+            "brand-ink": "Markanın üzerindeki metin",
+            "brand-chart": "Grafikler",
+            "success": "Tamamlandı",
+            "warning": "Uyarı",
+            "info": "Bekliyor",
+            "attention": "Bir insan gerekiyor",
+            "destructive": "Hata",
+            "destructive-foreground": "Hatanın üzerindeki metin",
+            "bubble": "Sizin mesajınız",
+            "bubble-ink": "Mesajınızdaki metin",
+            "sidebar": "Kenar çubuğu",
+            "sidebar-foreground": "Kenar çubuğu metni",
+            "sidebar-primary": "Kenar çubuğu seçimi",
+            "sidebar-primary-foreground": "Seçimin üzerindeki metin",
+            "sidebar-accent": "Kenar çubuğunda üzerine gelme",
+            "sidebar-accent-foreground": "Kenar çubuğunda üzerine gelince metin",
+            "sidebar-border": "Kenar çubuğu kenarlığı",
+            "radius": "Köşe yarıçapı",
+            "relief-solid": "Düğme kabartması",
+            "relief-subtle": "Alan kabartması"
+        },
+        "warnings": {
+            "title": "{count, plural, one {# şey kontrol edilmeli} other {# şey kontrol edilmeli}}",
+            "contrast": "{name}, {on} üzerinde zor okunuyor ({ratio}:1, önerilen {least}:1)",
+            "status": "{name}, {status} durum rengine benziyor",
+            "hint": "Kaydetme yine de çalışır: bunlar öneridir."
+        },
+        "fonts": {
+            "text": "Metin",
+            "heading": "Başlıklar",
+            "code": "Kod",
+            "googleHint": "Google yazı tipleri kaydettiğinizde sunucularımıza kopyalanır: müşterilerinizin tarayıcıları Google'a hiç bağlanmaz.",
+            "googlePlaceholder": "Yazı tipi ara",
+            "file": "Yazı tipi yükle",
+            "fileHint": "WOFF2, en fazla 2 MB.",
+            "fallback": "Arapça ve İbranice kendi yazı tiplerini korur.",
+            "noResults": "Eşleşen yazı tipi yok"
+        },
+        "css": {
+            "title": "Gelişmiş CSS",
+            "hint": "Temadan sonra olduğu gibi eklenir. @import ve diğer sitelere bağlantılar kaldırılır. En fazla {max, number} karakter.",
+            "risk": "Buradaki kurallar uygulamayı müşterileriniz için bozabilir. Konsol her zaman okunaklı kalır, böylece geri dönüp düzeltebilirsiniz."
+        },
+        "transfer": {
+            "menu": "İçe veya dışa aktar",
+            "importJson": "JSON tema içe aktar",
+            "pasteShadcn": "shadcn teması yapıştır",
+            "export": "JSON olarak dışa aktar",
+            "pasteTitle": "shadcn teması yapıştır",
+            "pasteDescription": "ui.shadcn.com/themes veya tweakcn içindeki :root ve .dark blokları, olduğu gibi.",
+            "pasteApply": "Uygula",
+            "pasteInvalid": ":root veya .dark bloğu bulunamadı",
+            "importInvalid": "Bu dosya dışa aktarılmış bir tema değil."
+        },
+        "surfaces": {
+            "app": "Uygulama",
+            "auth": "Giriş",
+            "components": "Bileşenler",
+            "dialog": "İletişim kutusu",
+            "phone": "Mobil"
+        },
+        "split": "Bölünmüş",
+        "groupHints": {
+            "backgrounds": "Sayfa, kartlar, menüler ve düğmeler",
+            "text": "Her metin, her arka planda",
+            "borders": "Çizgiler, alanlar ve odak halkası",
+            "brand": "Sizin renginiz: sinyaller, rozetler, bağlantılar",
+            "status": "Tamamlandı, uyarı, bekliyor, hata",
+            "chat": "Müşterilerinizin mesajlarının balonu",
+            "sidebar": "Uygulamanın solundaki sütun",
+            "radius": "Her köşenin ne kadar yuvarlak olduğu",
+            "shadows": "Düğme ve alanların kabartması"
+        },
+        "previewTitle": "Önizleme",
+        "previewMode": "Açık veya koyu"
+    },
+    "templates": {
+        "title": "Şablonlar",
+        "new": "Yeni şablon",
+        "empty": {
+            "title": "Henüz şablon yok",
+            "description": "Bir kez kurduğunuz coworker'ları kaydedin, ardından her müşteri çalışma alanına yükleyin."
+        },
+        "board": "{name}, {count, plural, one {# coworker} other {# coworker}}",
+        "noDescription": "Açıklama yok",
+        "coworkers": "{count, plural, one {# coworker} other {# coworker}}",
+        "installs": "{count, plural, =0 {Hiç yüklenmedi} one {Bir kez yüklendi} other {# kez yüklendi}}",
+        "menu": "İşlemler: {name}",
+        "recapture": "Yeniden kaydet",
+        "saved": "{name} kaydedildi. Konsoldan müşterilerinize sunun.",
+        "recaptureGone": "Geldiği çalışma alanı silindi",
+        "delete": "Sil",
+        "deleteConfirm": {
+            "title": "{name} silinsin mi?",
+            "description": "Müşteriler artık bu şablonu yükleyemez. Önceden yüklenmiş coworker'lar olduğu gibi kalır.",
+            "confirm": "Şablonu sil"
+        },
+        "reach": {
+            "label": "Kimler yükleyebilir",
+            "internal": {
+                "label": "Dahili",
+                "summary": "Yalnızca ekibiniz yükler"
+            },
+            "all": {
+                "label": "Tüm çalışma alanları",
+                "summary": "Her müşteri kütüphanesinde"
+            },
+            "chosen": {
+                "label": "Seçilen çalışma alanları",
+                "summary": "Yalnızca seçtikleriniz"
+            },
+            "chosenCount": "{count, plural, =0 {Çalışma alanı yok} one {# çalışma alanı} other {# çalışma alanı}}",
+            "search": "Çalışma alanı ara",
+            "noMatch": "Eşleşen çalışma alanı yok",
+            "dialogTitle": "Kimler yükleyebilir: {name}",
+            "dialogDescription": "Yükleme bir kopya oluşturur: burada yapılan bir değişiklik, önceden yüklenmiş coworker'ları asla etkilemez."
+        },
+        "create": {
+            "title": "Yeni şablon",
+            "description": "Coworker'larını kopyalayacağı çalışma alanını seçin.",
+            "name": "Ad",
+            "namePlaceholder": "Diş kliniği resepsiyonu",
+            "summary": "Açıklama",
+            "summaryPlaceholder": "Bu coworker'ların bir müşteri için yaptıkları",
+            "source": "Kaynak",
+            "coworkers": "{count, plural, one {# coworker} other {# coworker}}",
+            "continue": "Coworker'ları seç"
+        },
+        "install": {
+            "title": "Yükleme hedefi: {name}",
+            "description": "Her şablon, coworker'larının bir kopyasını ekler.",
+            "submit": "{count, plural, =0 {Yükle} one {# şablon yükle} other {# şablon yükle}}",
+            "started": "Yükleniyor: {name}…",
+            "done": "{count, plural, one {# coworker yüklendi} other {# coworker yüklendi}}: {name}"
+        }
+    },
+    "replays": {
+        "title": "Oturum kayıtları",
+        "label": "Ekranı kaydet"
+    },
+    "proApps": {
+        "title": "Pro uygulamalar",
+        "perMonth": "Ayda {amount}",
+        "save": "Kaydet",
+        "discard": "Vazgeç",
+        "fewer": "{app} için bir hesap az",
+        "more": "{app} için bir hesap fazla",
+        "fewerCoworker": "{app} için bir coworker daha az",
+        "moreCoworker": "{app} için bir coworker daha fazla",
+        "workspace": {
+            "connected": "{slots, plural, one {# hesabın} other {# hesabın}} {accounts} tanesi bağlı",
+            "none": "Henüz bağlı hesap yok",
+            "coworkers": "{slots, plural, one {# coworker'ın} other {# coworker'ın}} {coworkers} tanesi Slack'te",
+            "noCoworker": "Slack'te henüz coworker yok",
+            "price": "Hesap başına ayda {price}",
+            "pricePerCoworker": "Coworker başına ayda {price}",
+            "hint": "Her ay white label faturanıza eklenir. Müşteriniz verdiğiniz sayıya kadar kullanır, markanız altında.",
+            "hintManual": "Her ay sözleşme faturanıza eklenir. Müşteriniz verdiğiniz sayıya kadar kullanır, markanız altında."
+        }
+    },
+    "apps": {
+        "title": "Uygulamalar",
+        "renews": "{date} tarihinde yenilenir",
+        "ends": "{date} tarihinde sona eriyor",
+        "progress": "{done}/{total}",
+        "guide": "Kılavuzu aç",
+        "store": "Mağaza",
+        "download": "İndir",
+        "editBrand": "Marka'da düzenle",
+        "sections": {
+            "setup": "Kurulum",
+            "apps": "Uygulamalarınız",
+            "usage": "Kullanım"
+        },
+        "usage": {
+            "installs": "Kurulumlar",
+            "active": "Etkin, 7 gün",
+            "mobileOnly": "iPhone ve Android"
+        },
+        "platforms": {
+            "ios": "iPhone",
+            "android": "Android",
+            "mac": "Mac",
+            "windows": "Windows",
+            "linux": "Linux"
+        },
+        "status": {
+            "preparing": "Hazırlanıyor",
+            "review": "İncelemede",
+            "live": "Yayında"
+        },
+        "owner": {
+            "you": "Sıra sizde",
+            "us": "Rerun",
+            "done": "Bitti"
+        },
+        "steps": {
+            "duns": "D-U-N-S numarası",
+            "apple": "Apple Developer hesabı",
+            "google": "Google Play hesabı",
+            "azure": "Azure Artifact Signing",
+            "invite": "Davet et: {email}",
+            "holder": "Apple hesap sahibinin adımları",
+            "icon": "Marka'da kare logo, 1024 px",
+            "build": "Uygulamaları derle",
+            "test": "Test sürümü",
+            "submit": "Mağaza incelemesi"
+        },
+        "offer": {
+            "title": "{name}, müşterilerinizin cebinde",
+            "lead": "Uygulamalarınız <appStore>App Store</appStore>, <googlePlay>Google Play</googlePlay>, <mac>Mac</mac> ve <windows>Windows</windows> üzerinde.",
+            "packs": {
+                "mobile": "Mobil",
+                "desktop": "Masaüstü",
+                "pack": "Mobil + Masaüstü"
+            },
+            "perYear": "/ yıl",
+            "save": "{amount} tasarruf edin",
+            "setup": "Kurulum <strike>{amount}</strike> hediye",
+            "buy": "Satın al",
+            "ask": "Bize sorun",
+            "asked": "Talep gönderildi",
+            "store": {
+                "where": "App Store",
+                "get": "Edinin"
+            },
+            "choose": "Uygulamalarınızı seçin",
+            "included": {
+                "ios": "App Store'da iPhone uygulaması",
+                "android": "Google Play'de Android uygulaması",
+                "mac": "Mac uygulaması",
+                "windows": "Windows uygulaması",
+                "linux": "Linux uygulaması"
+            }
         }
     }
 }

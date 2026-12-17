@@ -39,7 +39,9 @@
     "approval": {
         "label": "Aprobare necesară",
         "approved": "Aprobat",
-        "approve": "Aprobați"
+        "approve": "Aprobați",
+        "waitingFor": "Se așteaptă {name}",
+        "onlyApprover": "Doar {name} poate răspunde"
     },
     "decline": {
         "placeholder": "De ce nu? (opțional)",
@@ -47,7 +49,7 @@
     },
     "fallback": {
         "replyBelow": "Răspundeți mai jos sau",
-        "typeOnWeb": "Introduceți-l din Rerun pe web, niciodată în acest chat.",
+        "typeOnWeb": "Introduceți-l din {brand} pe web, niciodată în acest chat.",
         "needsYou": "{name} vă așteaptă"
     },
     "steps": {
@@ -162,7 +164,19 @@
         "interpreterWarning": "A permite mereu {program} înseamnă a permite orice cod rulează acesta",
         "alwaysFailed": "Regula nu a putut fi păstrată pe calculator: permis doar de această dată.",
         "inFolder": "În {folder}",
-        "folderNote": "„Mereu” permite toate fișierele din {folder}"
+        "folderNote": "„Mereu” permite toate fișierele din {folder}",
+        "screen": {
+            "title": "Folosirea {app} pe #{computer}",
+            "titleBy": "{coworker} dorește să folosească {app} pe #{computer}",
+            "note": "Folosește mouse-ul și tastatura dumneavoastră până termină. Mișcați mouse-ul ca să le preluați înapoi.",
+            "routinesOff": "Rutinele tot nu îl vor folosi: acest computer funcționează doar cât timp cineva este într-un chat",
+            "once": "Permiteți o dată",
+            "longer": "Permiteți mai mult timp",
+            "hour": "Timp de o oră",
+            "tonight": "Până diseară",
+            "always": "Mereu",
+            "cancel": "Anulați"
+        }
     },
     "feature": {
         "kinds": {

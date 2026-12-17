@@ -6,243 +6,23 @@ import { vi } from 'vitest'
 process.env.RERUN_DATA_DIR = mkdtempSync(resolve(tmpdir(), 'rerun-compact-'))
 process.env.RERUN_API_KEY = ''
 
-type Row = { id: string; role: string; contentJson: string; createdAt: string }
-
-const { SUMMARY } = vi.hoisted(() => ({ SUMMARY: '## Historical Task Snapshot\nCondensed history.' }))
-
-const state = vi.hoisted(() => ({
-    rows: [] as Row[],
-    checkpoint: null as null | { summaryJson: string; throughCreatedAt: string },
-    afterArgs: [] as Array<string | undefined>,
-    saved: [] as unknown[],
-    summary: `  ${SUMMARY}  ` as string | Error,
-    prompts: [] as Array<Record<string, unknown>>,
-    cliAuth: [] as Array<{ provider: string; beforeSummary: number }>,
-    steps: [] as Array<Record<string, unknown>>,
-    providerMetadata: undefined as Record<string, Record<string, never>> | undefined,
-    reasoningTokens: 0,
-    refusesTemperature: false,
-}))
-
-vi.mock('../../agents/providers.js', async () => {
-    const { MockLanguageModelV3 } = await import('ai/test')
-    return {
-        modelFor: () =>
-            new MockLanguageModelV3({
-                doGenerate: async options => {
-                    state.prompts.push(options as unknown as Record<string, unknown>)
-                    if (state.summary instanceof Error) throw state.summary
-                    if (state.refusesTemperature && options.temperature !== undefined) throw new Error("Unsupported parameter: 'temperature' is not supported with this model.")
-                    // A reasoning model counts its thought in the output: past the ceiling, it never gets to write.
-                    if (state.reasoningTokens && (options.maxOutputTokens ?? Infinity) <= state.reasoningTokens) {
-                        return {
-                            content: [{ type: 'reasoning', text: 'thinking…' }],
-                            finishReason: { unified: 'length', raw: 'length' },
-                            usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: options.maxOutputTokens, text: 0, reasoning: options.maxOutputTokens } },
-                            warnings: [],
-                        }
-                    }
-                    return {
-                        content: [{ type: 'text', text: state.summary }],
-                        finishReason: { unified: 'stop', raw: 'stop' },
-                        usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
-                        warnings: [],
-                        ...(state.providerMetadata ? { providerMetadata: state.providerMetadata } : {}),
-                    }
-                },
-            }),
-    }
-})
-vi.mock('../../connections/cli-auth.js', () => ({
-    ensureCliAuth: async (provider: string) => {
-        state.cliAuth.push({ provider, beforeSummary: state.prompts.length })
-        return () => {}
-    },
-}))
-vi.mock('../../db/repos/messages.js', () => ({
-    listMessagesAfter: async (_agentId: string, _sessionId: string, after?: string) => {
-        state.afterArgs.push(after)
-        return state.rows
-    },
-}))
-vi.mock('../../db/repos/telemetry.js', () => ({
-    insertRunStep: async (_agentId: string, row: Record<string, unknown>) => {
-        state.steps.push(row)
-    },
-}))
-vi.mock('../../db/repos/checkpoints.js', () => ({
-    getLatestCheckpoint: async () => state.checkpoint,
-    saveCheckpoint: async (_agentId: string, _sessionId: string, input: unknown) => {
-        state.saved.push(input)
-        return input
-    },
-}))
+const state = await vi.hoisted(async () => (await import('./__fixtures__/compact-setup.js')).createCompactState())
+vi.mock('./estimate.js', async importOriginal => (await import('./__fixtures__/compact-setup.js')).estimateMock(importOriginal))
+vi.mock('../../agents/providers.js', async () => (await import('./__fixtures__/compact-setup.js')).providersMock(state))
+vi.mock('../../connections/cli-auth.js', async () => (await import('./__fixtures__/compact-setup.js')).cliAuthMock(state))
+vi.mock('../../db/repos/messages.js', async () => (await import('./__fixtures__/compact-setup.js')).messagesMock(state))
+vi.mock('../../db/repos/telemetry.js', async () => (await import('./__fixtures__/compact-setup.js')).telemetryMock(state))
+vi.mock('../../db/repos/runs.js', async () => (await import('./__fixtures__/compact-setup.js')).runsMock(state))
+vi.mock('../../db/repos/checkpoints.js', async () => (await import('./__fixtures__/compact-setup.js')).checkpointsMock(state))
 
 const { afterEach, describe, expect, it } = await import('vitest')
 const { prepareRunHistory } = await import('./compact.js')
+const { CHUNK, context, longHistory, resetCompactState, row } = await import('./__fixtures__/compact-setup.js')
 
-const CHUNK = 40_000
+afterEach(() => resetCompactState(state))
 
-function row(index: number, role: string, content: unknown): Row {
-    return { id: `m${index}`, role, contentJson: JSON.stringify(content), createdAt: `2026-01-01T00:00:${String(index).padStart(2, '0')}.000Z` }
-}
-
-function longHistory(): Row[] {
-    const rows = [
-        row(0, 'user', [
-            { type: 'text', text: 'first question ' + 'x'.repeat(CHUNK) },
-            { type: 'text', text: '<relevant_memories>\n- (fact) RECALLED MEMORY\n</relevant_memories>', providerOptions: { rerun: { context: true } } },
-        ]),
-        row(1, 'assistant', [
-            { type: 'text', text: 'Listing files.' },
-            { type: 'tool-call', toolCallId: 'c1', toolName: 'shell_exec', input: { command: 'ls' } },
-        ]),
-        row(2, 'tool', [{ type: 'tool-result', toolCallId: 'c1', toolName: 'shell_exec', output: { type: 'json', value: 'y'.repeat(CHUNK) } }]),
-        row(3, 'assistant', [
-            { type: 'reasoning', text: 'SECRET THOUGHT' },
-            { type: 'text', text: 'z'.repeat(CHUNK) },
-        ]),
-    ]
-    for (let i = 4; i < 12; i++) rows.push(row(i, i % 2 ? 'assistant' : 'user', `${i}`.padEnd(CHUNK, '.')))
-    return rows
-}
-
-function context(model = 'gpt-4o', extra: Record<string, unknown> = {}) {
-    const writes: Array<{ type: string; id: string; data: Record<string, unknown> }> = []
-    const logger = { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() }
-    const ctx = { agent: { id: 'compact-agent', resolved: { provider: 'openai', model, connection: null } }, sessionId: 'sess', provider: 'openai', model, logger, writer: { write: (chunk: never) => writes.push(chunk) }, ...extra } as never
-    return { ctx, writes, logger }
-}
-
-afterEach(() => {
-    state.rows = []
-    state.checkpoint = null
-    state.afterArgs = []
-    state.saved = []
-    state.summary = `  ${SUMMARY}  `
-    state.prompts = []
-    state.cliAuth = []
-    state.steps = []
-    state.providerMetadata = undefined
-    state.reasoningTokens = 0
-    state.refusesTemperature = false
-})
-
+// The summary itself: what it reads, the checkpoint it saves, its failures and what it costs.
 describe('prepareRunHistory', () => {
-    it('returns the history as stored when the model window is unknown', async () => {
-        state.rows = longHistory()
-        const { ctx, writes } = context('no-such-model')
-
-        const history = await prepareRunHistory(ctx, 'system')
-
-        expect(history).toHaveLength(12)
-        expect(state.afterArgs).toEqual([undefined])
-        expect(state.prompts).toHaveLength(0)
-        expect(writes).toHaveLength(0)
-    })
-
-    // RER-314: an earlier summary has no copy to read again, a cut tool result does.
-    it('keeps the earlier summary whole and cuts the tool results to make room', async () => {
-        const prior = `## Historical Task Snapshot\nPRIOR ${'s'.repeat(100_000)} END OF PRIOR`
-        state.checkpoint = { summaryJson: JSON.stringify({ role: 'user', content: prior }), throughCreatedAt: 't' }
-        state.rows = [
-            row(0, 'user', 'go on'),
-            ...Array.from({ length: 8 }, (_, i) => [
-                row(1 + 2 * i, 'assistant', [{ type: 'tool-call', toolCallId: `c${i}`, toolName: 'shell_exec', input: { command: `step ${i}` } }]),
-                row(2 + 2 * i, 'tool', [{ type: 'tool-result', toolCallId: `c${i}`, toolName: 'shell_exec', output: { type: 'text', value: `${i}`.padEnd(CHUNK, '.') } }]),
-            ]).flat(),
-        ]
-        const { ctx } = context()
-
-        await prepareRunHistory(ctx, 'system')
-
-        expect(state.prompts).toHaveLength(1)
-        const prompt = JSON.stringify(state.prompts[0].prompt)
-        expect(prompt).toContain(JSON.stringify(prior).slice(1, -1))
-        expect(prompt).toContain('characters cut]')
-    })
-
-    it('strips the reasoning of stored turns', async () => {
-        state.rows = [row(0, 'assistant', [{ type: 'reasoning', text: 'hmm' }, { type: 'text', text: 'answer' }])]
-        const { ctx } = context('no-such-model')
-
-        expect(await prepareRunHistory(ctx, 'system')).toEqual([{ role: 'assistant', content: [{ type: 'text', text: 'answer' }] }])
-    })
-
-    // A turn cut off while the model was still thinking: replayed empty, Mistral refuses the whole
-    // request ("Assistant message must have either content or tool_calls").
-    it('drops a stored turn that held nothing but reasoning', async () => {
-        state.rows = [row(0, 'user', [{ type: 'text', text: 'hi' }]), row(1, 'assistant', [{ type: 'reasoning', text: 'The user said hi.' }]), row(2, 'user', [{ type: 'text', text: 'again' }])]
-        const { ctx } = context('no-such-model')
-
-        expect(await prepareRunHistory(ctx, 'system')).toEqual([
-            { role: 'user', content: [{ type: 'text', text: 'hi' }] },
-            { role: 'user', content: [{ type: 'text', text: 'again' }] },
-        ])
-    })
-
-    // The old tool's calls fill stored turns; a model that reads them imitates a call that no
-    // longer exists. A call-first turn held nothing but the call, and goes with it.
-    it('drops the calls of the old quick replies tool, and the turn that only held one', async () => {
-        state.rows = [
-            row(0, 'assistant', [{ type: 'tool-call', toolCallId: 'q1', toolName: 'mcp__rerun__suggest_replies', input: { replies: ['Go on'] } }]),
-            row(1, 'tool', [{ type: 'tool-result', toolCallId: 'q1', toolName: 'mcp__rerun__suggest_replies', output: { type: 'text', value: 'Shown.' } }]),
-            row(2, 'assistant', [{ type: 'text', text: 'answer' }, { type: 'tool-call', toolCallId: 'q2', toolName: 'suggest_replies', input: { replies: ['Go on'] } }, { type: 'tool-call', toolCallId: 'c1', toolName: 'shell_exec', input: {} }]),
-        ]
-        const { ctx } = context('no-such-model')
-
-        expect(await prepareRunHistory(ctx, 'system')).toEqual([
-            { role: 'tool', content: [{ type: 'tool-result', toolCallId: 'q1', toolName: 'mcp__rerun__suggest_replies', output: { type: 'text', value: 'Shown.' } }] },
-            { role: 'assistant', content: [{ type: 'text', text: 'answer' }, { type: 'tool-call', toolCallId: 'c1', toolName: 'shell_exec', input: {} }] },
-        ])
-    })
-
-    it('leaves a history under 75% of the window alone', async () => {
-        state.rows = [row(0, 'user', 'hello'), row(1, 'assistant', 'hi')]
-        const { ctx, writes } = context()
-
-        const history = await prepareRunHistory(ctx, 'system')
-
-        expect(history).toEqual([
-            { role: 'user', content: 'hello' },
-            { role: 'assistant', content: 'hi' },
-        ])
-        expect(state.prompts).toHaveLength(0)
-        expect(writes).toHaveLength(0)
-    })
-
-    it('reads only past the last checkpoint and puts its summary first', async () => {
-        const prior = { role: 'user', content: 'EARLIER SUMMARY' }
-        state.checkpoint = { summaryJson: JSON.stringify(prior), throughCreatedAt: '2025-12-31T00:00:00.000Z' }
-        state.rows = [row(0, 'user', 'next')]
-        const { ctx } = context()
-
-        const history = await prepareRunHistory(ctx, 'system')
-
-        expect(state.afterArgs).toEqual(['2025-12-31T00:00:00.000Z'])
-        expect(history).toEqual([prior, { role: 'user', content: 'next' }])
-    })
-
-    it('does not compact when the recent tail already covers every stored message', async () => {
-        state.rows = [row(0, 'user', 'short'), row(1, 'assistant', 'reply')]
-        const { ctx, writes } = context()
-
-        const history = await prepareRunHistory(ctx, 'x'.repeat(400_000))
-
-        expect(history).toHaveLength(2)
-        expect(state.prompts).toHaveLength(0)
-        expect(writes).toHaveLength(0)
-    })
-
-    it('does not compact a lone prior summary followed by a tail that fits', async () => {
-        state.checkpoint = { summaryJson: JSON.stringify({ role: 'user', content: 'S' }), throughCreatedAt: 't' }
-        state.rows = [row(0, 'user', 'short')]
-        const { ctx } = context()
-
-        expect(await prepareRunHistory(ctx, 'x'.repeat(400_000))).toHaveLength(2)
-        expect(state.saved).toHaveLength(0)
-    })
-
     it('summarises everything before the tail, saves a checkpoint and reports progress', async () => {
         state.rows = longHistory()
         const { ctx, writes, logger } = context()
@@ -251,7 +31,7 @@ describe('prepareRunHistory', () => {
 
         expect(state.prompts).toHaveLength(1)
         const call = state.prompts[0]
-        expect(call.maxOutputTokens).toBe(28_000)
+        expect(call.maxOutputTokens).toBe(26_000)
         expect(call.temperature).toBeUndefined()
         const prompt = JSON.stringify(call.prompt)
         expect(prompt).toContain('dense handoff summary')
@@ -266,7 +46,7 @@ describe('prepareRunHistory', () => {
         expect(prompt).toContain(`first question ${'x'.repeat(20_000)}`)
         expect(prompt).toContain('characters cut]')
         const [system, user] = call.prompt as [{ content: string }, { content: Array<{ text: string }> }]
-        expect(system.content.length + user.content.map(part => part.text).join('').length).toBeLessThanOrEqual((96_000 - 12_000) * 3)
+        expect(system.content.length + user.content.map(part => part.text).join('').length).toBeLessThanOrEqual((96_000 - 10_000) * 3)
         expect(prompt).not.toContain('SECRET THOUGHT')
         expect(prompt).not.toContain('RECALLED MEMORY')
         expect(prompt).not.toContain('10....')
@@ -276,7 +56,8 @@ describe('prepareRunHistory', () => {
         expect(saved.throughMessageId).toBe('m9')
         expect(saved.throughCreatedAt).toBe(state.rows[9].createdAt)
         expect(saved.summaryMessage.role).toBe('user')
-        expect(saved.summaryMessage.content).toMatch(/^The following is a compacted summary[\s\S]*\n\n## Historical Task Snapshot\nCondensed history\.$/)
+        expect(saved.summaryMessage.content).toMatch(/^The following is a compacted summary[\s\S]*\n\n## Historical Task Snapshot\nCondensed history\.\n\n### The user's own words, latest first\n> /)
+        expect(saved.summaryMessage.content).toContain(`> first question ${'x'.repeat(1_985)} …[`)
 
         expect(history).toEqual([saved.summaryMessage, { role: 'user', content: '10'.padEnd(CHUNK, '.') }, { role: 'assistant', content: '11'.padEnd(CHUNK, '.') }])
 
@@ -336,7 +117,7 @@ describe('prepareRunHistory', () => {
         expect(state.saved).toHaveLength(0)
         expect(writes.map(w => w.data.status)).toEqual(['running', 'error'])
         expect(writes[1].id).toBe(writes[0].id)
-        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ agent: 'compact-agent', err: expect.stringContaining('model overloaded') }), 'compaction failed')
+        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ agent: 'compact-agent', err: expect.objectContaining({ message: expect.stringContaining('model overloaded') }) }), 'compaction failed')
     })
 
     // RER-719: MiniMax-M4 thought for 15,000 tokens before writing its summary, and the 12,000 it was
@@ -373,7 +154,7 @@ describe('prepareRunHistory', () => {
         const call = state.prompts[0]
         const [system, user] = call.prompt as [{ content: string }, { content: Array<{ text: string }> }]
         const readTokens = (system.content.length + user.content.map(part => part.text).join('').length) / 3
-        expect(call.maxOutputTokens).toBe(16_000)
+        expect(call.maxOutputTokens).toBe(14_000)
         expect(readTokens + (call.maxOutputTokens as number)).toBeLessThanOrEqual(32_000 - 32_000 / 8)
     })
 
@@ -394,7 +175,7 @@ describe('prepareRunHistory', () => {
         expect(history).toHaveLength(12)
         expect(state.saved).toHaveLength(0)
         expect(writes.map(w => w.data.status)).toEqual(['running', 'error'])
-        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.stringContaining(`not a summary, starting ${JSON.stringify(text.trim().slice(0, 100))}`) }), 'compaction failed')
+        expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ err: expect.objectContaining({ message: expect.stringContaining(`not a summary, starting ${JSON.stringify(text.trim().slice(0, 100))}`) }) }), 'compaction failed')
         expect(state.steps).toEqual([expect.objectContaining({ runId: 'run-1', finishReason: 'compaction' })])
     })
 

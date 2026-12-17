@@ -1,3 +1,4 @@
+import { bestEffort, errorMessage } from '@rerun/contracts'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -7,7 +8,9 @@ import type { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.j
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { McpSdkServerConfigWithInstance } from 'ai-sdk-provider-claude-code'
 import type { LoadedAgent, McpServer } from '../agents/types.js'
-import { acquireMcp, agentMcpSpawn, type PooledMcp } from './mcp-pool.js'
+import { acquireMcp, agentMcpSpawn, mcpBearerFor, type PooledMcp } from './mcp-pool.js'
+import { agentConnectorStates } from './mcp-index.js'
+import type { AgentMcpServer } from '../vault/runtime.js'
 import { mcpToolNameFor, modelReadyMcpTool, type McpCallResult, type McpTool } from './mcp.js'
 import { capToolResult, TOOL_RESULT_CHAR_LIMIT } from './builtin/tool-result-file.js'
 import { logger } from '../lib/logger.js'
@@ -39,7 +42,7 @@ function relayServer(relay: PooledMcp, callOptions: RequestOptions, guard?: Guar
             const shown = guard ? (text: string) => guard(`mcp:${relay.name}`, text) : undefined
             return await capRelayedResult(relay.agentId, mcpToolNameFor('claude', relay.name, request.params.name), result, shown)
         } catch (error) {
-            return { isError: true, content: [{ type: 'text' as const, text: error instanceof Error ? error.message : String(error) }] }
+            return { isError: true, content: [{ type: 'text' as const, text: errorMessage(error) }] }
         }
     })
     return server
@@ -52,7 +55,15 @@ function withoutOutputSchema(tool: McpTool): McpTool {
     return listed
 }
 
-type ContentPart = { type: string; text?: string }
+type ContentPart = { type: string; text?: string; resource?: { text?: unknown } }
+
+// What the model reads of a part: its text, or the text of the resource it embeds. GitHub's server
+// answers a file read with the file as a resource, up to 546,000 characters in production (06/12/2026).
+function readText(part: ContentPart): string | undefined {
+    if (part.type === 'text') return part.text ?? ''
+    if (part.type === 'resource' && typeof part.resource?.text === 'string') return part.resource.text
+    return undefined
+}
 
 // The same limit as every other tool result: the text the model would read is cut and saved whole,
 // an image it sees as an image stays. Once the text goes through `guard`, the structured part, which
@@ -60,12 +71,12 @@ type ContentPart = { type: string; text?: string }
 async function capRelayedResult(agentId: string, toolName: string, result: McpCallResult, guard?: (text: string) => Promise<string>): Promise<McpCallResult> {
     if (!('content' in result) || !Array.isArray(result.content)) return result
     const content = result.content as ContentPart[]
-    const texts = content.filter(part => part.type === 'text').map(part => part.text ?? '')
+    const texts = content.map(readText).filter((text): text is string => text !== undefined)
     const text = texts.length > 0 ? texts.join('\n') : (JSON.stringify(result.structuredContent ?? '') ?? '')
     const carriesText = texts.length > 0 || result.structuredContent !== undefined
     if (text.length <= TOOL_RESULT_CHAR_LIMIT && (!guard || !carriesText)) return result
     const { structuredContent: _structuredContent, ...rest } = result
-    return { ...rest, content: [{ type: 'text', text: await capToolResult(agentId, toolName, text, guard) }, ...content.filter(part => part.type !== 'text')] } as McpCallResult
+    return { ...rest, content: [{ type: 'text', text: await capToolResult(agentId, toolName, text, guard) }, ...content.filter(part => readText(part) === undefined)] } as McpCallResult
 }
 
 export type HttpRelays = { servers: RunMcpServer[]; close: () => Promise<void> }
@@ -83,12 +94,12 @@ export async function serveRelaysOverHttp(servers: RunMcpServer[], callOptions: 
         const { relay } = relayed
         const server = relayServer(relay, callOptions, relayed.guard)
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
-        res.on('close', () => void Promise.all([transport.close(), server.close()]).catch(() => {}))
+        res.on('close', () => bestEffort(Promise.all([transport.close(), server.close()]), 'closing an MCP relay request failed'))
         server
             .connect(transport)
             .then(() => transport.handleRequest(req, res))
             .catch(error => {
-                logger.warn({ err: String(error), server: relay.name }, 'mcp relay: request failed')
+                logger.warn({ err: error, server: relay.name }, 'mcp relay: request failed')
                 if (!res.headersSent) res.writeHead(500).end()
             })
     })
@@ -109,12 +120,15 @@ export async function serveRelaysOverHttp(servers: RunMcpServer[], callOptions: 
 }
 
 // Each server the pool can hold carries its relay; one it cannot reach stays as declared, and the CLI
-// dials it itself as it always did.
-export async function withPooledRelays(agent: Pick<LoadedAgent, 'id' | 'env' | 'config' | 'hubAgentId'>, servers: McpServer[], guard?: GuardText): Promise<RunMcpServer[]> {
+// dials it itself as it always did. `declared` are the servers as the agent declares them, before they
+// were prepared: the relay reads its OAuth bearer from them on every call.
+export async function withPooledRelays(agent: Pick<LoadedAgent, 'id' | 'env' | 'config' | 'hubAgentId'>, servers: McpServer[], guard?: GuardText, declared: AgentMcpServer[] = []): Promise<RunMcpServer[]> {
     const spawn = agentMcpSpawn(agent)
+    const states = await agentConnectorStates(agent)
     return Promise.all(
         servers.map(async server => {
-            const relay = await acquireMcp(agent.id, server, spawn, agent.hubAgentId)
+            const own = declared.find(candidate => candidate.name === server.name)
+            const relay = await acquireMcp(agent.id, server, spawn, agent.hubAgentId, own ? mcpBearerFor(agent, own, states.get(own.name)) : undefined)
             return relay ? { ...server, relay, guard } : server
         })
     )

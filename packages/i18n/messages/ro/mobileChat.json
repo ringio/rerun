@@ -9,13 +9,14 @@
         "discardRecording": "Renunțați la înregistrare",
         "files": "Fișiere",
         "modelLabel": "Model, {model}",
+        "modelUsageLabel": "Model, {model}, {usage}",
+        "windowUsed": "{name}: {percent}% folosit",
         "photos": "Fotografii",
         "recordVoice": "Înregistrați un mesaj vocal",
         "removeAttachment": "Eliminați {name}",
         "retryRecording": "Retrimiteți înregistrarea",
         "send": "Trimiteți",
         "sendRecording": "Trimiteți înregistrarea",
-        "sendTo": "Trimiteți către {name}",
         "skills": "Skill-uri",
         "stop": "Opriți",
         "tooLargeBody": "{files}: maximum {megabytes} MB.",
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "Șterge eroarea",
         "connectChatGpt": "Conectați ChatGPT",
         "connectClaude": "Conectați Claude",
-        "creditsBody": "Ați epuizat creditele Rerun pentru această perioadă. Plătiți deja pentru Claude sau ChatGPT? Rulați coworkerii pe acel abonament, fără cost suplimentar aici.",
-        "creditsTitle": "Credite Rerun",
+        "creditsBody": "Ați epuizat creditele {brand} pentru această perioadă. Plătiți deja pentru Claude sau ChatGPT? Rulați coworkerii pe acel abonament, fără cost suplimentar aici.",
+        "creditsTitle": "Credite {brand}",
         "fallbackTitle": "Ceva nu a funcționat",
         "reconnect": "Reconectați",
         "switchModel": "Schimbați modelul",
@@ -174,31 +176,28 @@
         "archiveConversation": "Arhivați",
         "archiveFailed": "Arhivarea a eșuat",
         "back": "Înapoi",
-        "closeConversation": "Închideți conversația",
-        "conversationCount": "{count, plural, one {# conversație} few {# conversații} other {# de conversații}}",
-        "conversations": "Conversații",
         "coworkerDetails": "Detaliile coworkerului",
         "deleteConversation": "Ștergeți",
         "deleteFailed": "Ștergerea a eșuat",
         "deleteMessage": "Mesajele lui dispar definitiv. Arhivați-l în schimb pentru a le păstra.",
         "deleteTitle": "Ștergeți acest fir?",
-        "earlier": "Mai devreme",
         "general": "General",
+        "generalActions": "Acțiuni pentru General",
         "identityLabel": "{name}, {title}",
-        "newChat": "Chat nou",
-        "newConversation": "Conversație nouă",
         "newThread": "Fir nou",
         "rename": "Redenumiți",
         "renameConversation": "Redenumiți conversația",
         "renameFailed": "Redenumirea a eșuat",
+        "resetConfirm": "Resetați",
+        "resetFailed": "Nu s-a putut reseta",
+        "resetGeneral": "Resetați General",
+        "resetMessage": "Șterge conversația pentru toți.",
+        "resetMessageOwn": "Vă șterge conversația.",
+        "resetTitle": "Resetați General?",
         "save": "Salvați",
-        "sections": {
-            "needs-you": "Vă așteaptă",
-            "new": "Necitite",
-            "running": "În curs"
-        },
-        "threadCount": "{count, plural, one {# fir} few {# fire} other {# de fire}}",
-        "threads": "Fire"
+        "threadActions": "Acțiuni pentru fir",
+        "threads": "Fire",
+        "threadsWaiting": "Fire, {count} vă așteaptă"
     },
     "markdown": {
         "code": "cod",
@@ -208,16 +207,13 @@
         "image": "Imagine"
     },
     "messages": {
-        "askRerun": "{named, select, yes {Întrebați-l pe {name}} other {Întrebați-l pe Chief of Staff}}",
         "badResponse": "Răspuns slab",
         "compacting": "Se compactează",
         "copy": "Copiați",
         "goodResponse": "Răspuns bun",
-        "needsYourAnswer": "Vă așteaptă răspunsul",
         "open": "Deschideți {name}",
         "photo": "Fotografie",
         "regenerate": "Regenerați",
-        "replyBelow": "Răspundeți mai jos.",
         "runningTool": "Rulează {tool}",
         "scrollToLatest": "Derulați la ultimul mesaj",
         "sentBy": "Trimis de {name}",
@@ -247,7 +243,24 @@
         "webhookReceived": "Webhook primit",
         "jobEnded": "Sarcină încheiată pe #{computer}",
         "viewReport": "Vedeți raportul",
-        "reportOf": "Ce a raportat #{computer}"
+        "reportOf": "Ce a raportat #{computer}",
+        "callFailed": "Eșuat",
+        "callAnswered": "A răspuns",
+        "smartRouting": "Rutare inteligentă",
+        "routeOtherwise": "Orice altceva",
+        "routeModelOn": "{model} prin {connection}",
+        "routeWhy": "De ce",
+        "routeWhyTitle": "De ce {route}",
+        "routeBoundary": {
+            "first-message": "Rutarea inteligentă a citit primul mesaj al acestui chat.",
+            "compaction": "Rutarea inteligentă a citit din nou mesajul după ce acest chat a fost rezumat.",
+            "idle": "Rutarea inteligentă a citit din nou mesajul după o pauză mai lungă decât păstrează cache-ul un chat."
+        },
+        "routeMatched": "S-a potrivit cu ruta:",
+        "routeMatchedSure": "S-a potrivit cu ruta, cu o încredere de {percent}%:",
+        "routeUnsure": "Nicio rută nu s-a potrivit clar, așa că acest chat rulează pe {model}, modelul de rezervă.",
+        "routeUnavailable": "Rutarea inteligentă nu a răspuns la timp, așa că acest chat rulează pe {model}, modelul de rezervă.",
+        "routeStays": "Acest chat rămâne pe {model} până la următoarea pauză sau următorul rezumat, astfel încât cache-ul să funcționeze în continuare."
     },
     "paidSources": {
         "count": "{count, plural, one {# sursă} few {# surse} other {# de surse}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "Răspundeți lui {name}",
         "attachFailed": "Fișierele nu au putut fi atașate",
+        "attachConnectionLost": "Conexiunea s-a întrerupt în timpul trimiterii fișierelor. Încercați din nou cu o conexiune mai stabilă.",
         "defaultModel": "Implicit · {model}",
+        "smartRouting": "Rutare inteligentă",
         "loadFailed": "Nu am putut încărca această conversație.",
         "loading": "Se încarcă conversația",
         "openBrowser": "Deschideți browserul",
         "retry": "Reîncercați",
         "stopTaskFailed": "Această sarcină nu a putut fi oprită",
+        "stopRunFailed": "Această rulare nu a putut fi oprită",
         "takeControl": "Preluați controlul"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "Deschideți în browser",
         "copyLink": "Copiați linkul",
         "backToChat": "Înapoi la conversație",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "Răspundeți la acest pasaj…",
@@ -365,10 +381,12 @@
         "showSource": "Mergeți la mesajul citat"
     },
     "messageActions": {
+        "reply": "Răspundeți",
         "edit": "Editați",
         "regenerate": "Regenerați",
         "copy": "Copiați",
         "copyLink": "Copiați linkul",
+        "fork": "Ramifică",
         "delete": "Ștergeți",
         "cancel": "Anulați",
         "editing": "Editarea mesajului",
@@ -381,5 +399,56 @@
         "engineOutdated": "Actualizați mașina acestui spațiu de lucru pentru a edita mesaje.",
         "notReady": "Acest mesaj încă se salvează. Încercați din nou peste câteva momente.",
         "failed": "Mesajul nu a putut fi modificat. Încercați din nou."
+    },
+    "fork": {
+        "forkedNew": "Ramificat într-un fir nou",
+        "open": "Deschideți",
+        "dismiss": "OK",
+        "forkedFrom": "Ramificat din",
+        "failed": "Mesajul nu a putut fi ramificat."
+    },
+    "limitPause": {
+        "resumesAt": "se reia la {time}",
+        "resumesOn": "se reia pe {date}, {time}",
+        "resuming": "se reia acum"
+    },
+    "threadsSheet": {
+        "close": "Închideți",
+        "emptyDescription": "Un fir se deschide când porniți unul sau când o rutină ori alt coworker îi dă de lucru acestui coworker.",
+        "emptyTitle": "Niciun fir deocamdată",
+        "places": {
+            "needsYou": "Vă așteaptă",
+            "chats": "Discuții",
+            "fromCoworkers": "De la coworkeri"
+        },
+        "placesLabel": "Locurile firelor",
+        "emptyNeeds": "Nimic nu vă așteaptă",
+        "emptyPlace": "Niciun fir aici deocamdată",
+        "showOlder": "Afișați firele mai vechi",
+        "title": "Fire"
+    },
+    "call": {
+        "call": "Apel",
+        "noMachine": "Apelurile necesită mașina spațiului de lucru",
+        "calling": "Se apelează…",
+        "listening": "Ascultă",
+        "thinking": "Se gândește…",
+        "speaking": "Vorbește",
+        "muted": "Microfon dezactivat",
+        "mute": "Dezactivați microfonul",
+        "unmute": "Activați microfonul",
+        "end": "Încheiați apelul",
+        "showCaptions": "Afișați subtitrările",
+        "hideCaptions": "Ascundeți subtitrările",
+        "interrupt": "Întrerupeți",
+        "microphoneBlocked": "Permiteți microfonul și recunoașterea vocală în Setări",
+        "recognitionFailed": "Recunoașterea vocală s-a oprit",
+        "stillAnswering": "Încă răspunde. Repetați.",
+        "sendFailed": "Nu s-a putut trimite. Repetați.",
+        "ack1": "Mm-hmm.",
+        "ack2": "Sigur, mă uit.",
+        "ack3": "Hmm, o secundă.",
+        "ack4": "Bine, verific.",
+        "hangingWords": "și, dar, deci, sau, pentru că, că, un, o, de, cu, ăă, mm, adică"
     }
 }

@@ -6,7 +6,7 @@ import { AuthorizationError, UnauthenticatedError } from '@/app/api/_auth/errors
 import { AppError } from '@/lib/i18n/action-error'
 import { apiFailureOf, OrganizationApiFailure } from './errors'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/supabase/session/getServerSession', () => ({ getSessionWorkspace: vi.fn(), getSessionIdentity: vi.fn() }))
 
 afterEach(() => vi.restoreAllMocks())
@@ -25,6 +25,13 @@ describe('apiFailureOf', () => {
         expect(body.error.issues).toEqual(parsed.error!.issues)
     })
 
+    it('tells an agent setting the brand and the domains what to correct', () => {
+        expect(apiFailureOf(new AppError('brandIconNotSquare'), 'x')).toMatchObject({ status: 400, body: { error: { code: 'invalid_request', reason: 'brandIconNotSquare' } } })
+        expect(apiFailureOf(new AppError('domainTaken'), 'x')).toMatchObject({ status: 409, body: { error: { code: 'conflict', reason: 'domainTaken' } } })
+        expect(apiFailureOf(new AppError('domainNotFound'), 'x')).toMatchObject({ status: 404, body: { error: { code: 'not_found' } } })
+        expect(apiFailureOf(new AppError('domainsUnavailable'), 'x')).toMatchObject({ status: 422, body: { error: { code: 'refused', reason: 'domainsUnavailable' } } })
+    })
+
     it('answers a missing identity with a 401, before any other refusal of the hub', () => {
         expect(apiFailureOf(new UnauthenticatedError(), 'x')).toMatchObject({ status: 401, body: { error: { code: 'unauthorized' } } })
     })
@@ -37,6 +44,7 @@ describe('apiFailureOf', () => {
         ['userNotMember', 404, 'not_found'],
         ['invitationNotFound', 404, 'not_found'],
         ['webhookNotFound', 404, 'not_found'],
+        ['regionUnknown', 400, 'invalid_request'],
     ] as const)('names what an integration has to do for %s', (code, status, apiCode) => {
         expect(apiFailureOf(new AppError(code, code === 'organizationWorkspaceLimit' ? { max: 3 } : undefined), 'x')).toMatchObject({ status, body: { error: { code: apiCode, reason: code } } })
     })
@@ -48,6 +56,7 @@ describe('apiFailureOf', () => {
 
     it('answers any other refusal of the hub with a 422 and its code', () => {
         expect(apiFailureOf(new AppError('nameRequired'), 'x')).toMatchObject({ status: 422, body: { error: { code: 'refused', reason: 'nameRequired' } } })
+        expect(apiFailureOf(new AppError('regionUnavailable'), 'x')).toMatchObject({ status: 422, body: { error: { code: 'refused', reason: 'regionUnavailable' } } })
     })
 
     it('keeps what is unexpected in the logs and says nothing of it', () => {

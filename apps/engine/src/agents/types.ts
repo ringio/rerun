@@ -1,17 +1,30 @@
-import type { AgentConfig, ForemanBrief, Provider } from '@rerun/contracts'
+import type { AgentConfig, ForemanBrief, PromptCacheTtl, Provider } from '@rerun/contracts'
 import type { RunModel } from './availability.js'
 
 export { mcpServerSchema, toolsSchema, selfImprovementSchema, agentSetupSchema, agentConfigSchema, verbositySchema, MCP_SERVER_NAME_RE } from '@rerun/contracts'
 export type { McpServer, AgentConfig, AgentSetup, Verbosity } from '@rerun/contracts'
 
-// The in-process MCP server both CLI providers expose Rerun's builtin tools under. A custom server
+// The MCP server the CLI providers expose Rerun's builtin tools under. A custom server
 // registered under the same name would shadow it, so the provider drops it: the agent then shows
 // the server in its config and holds none of its tools.
 export const BRIDGE_SERVER_NAME = 'rerun'
 
 // Providers that delegate the whole agentic loop to a local CLI: they run their own tools, so
 // Rerun's tools reach them bridged as an MCP server rather than through the AI SDK `tools` param.
-export const CLI_PROVIDERS = new Set<Provider>(['claude', 'codex'])
+export const CLI_PROVIDERS = new Set<Provider>(['claude', 'codex', 'antigravity'])
+
+// Antigravity's own `read_file` asks no permission and reads whatever the engine's user can, past the
+// root of the fs tools and the block an outside text is wrapped in. Only a run that already has the
+// shell, and with it the whole machine, keeps it; the others see a picture through vision_analyze.
+export function keepsAgyFileReader(config: Pick<AgentConfig, 'tools' | 'readOnly'>, readOnly: boolean): boolean {
+    return config.tools.shell && !readOnly && !config.readOnly
+}
+
+// Whether a picture a tool returns reaches the run's model: Antigravity sets it aside in a file that
+// only its `read_file` opens.
+export function opensToolImages(provider: Provider, config: Pick<AgentConfig, 'tools' | 'readOnly'>, readOnly: boolean): boolean {
+    return provider !== 'antigravity' || keepsAgyFileReader(config, readOnly)
+}
 
 export type LoadedAgent = {
     id: string
@@ -36,6 +49,11 @@ export type LoadedAgent = {
     // Who started the run this view of the agent serves: a person in the chat (`interactive`) or
     // anything else (`background`). Its processes land in the matching cgroup. Set per run, never on disk.
     runClass?: RunClass
+    // The conversation of that run: a command it leaves running is told about there once a restart stops it.
+    runSessionId?: string
+    // The life of the prompt cache this run writes: five minutes for a run nobody waits on
+    // (`cachesBriefly`), the hour otherwise. Set per run, never on disk.
+    promptCacheTtl?: PromptCacheTtl
 }
 
 export type RunClass = 'interactive' | 'background'

@@ -3,16 +3,20 @@
         "attach": "附加",
         "camera": "相機",
         "coworkers": "同事",
+        "people": "團隊成員",
+        "coworkersAndPeople": "同事與團隊成員",
+        "cantSee": "無法查看 {box}",
         "discardRecording": "捨棄錄音",
         "files": "檔案",
         "modelLabel": "模型，{model}",
+        "modelUsageLabel": "模型，{model}，{usage}",
+        "windowUsed": "{name}：已使用 {percent}%",
         "photos": "照片",
         "recordVoice": "錄製語音訊息",
         "removeAttachment": "移除 {name}",
         "retryRecording": "重新傳送錄音",
         "send": "傳送",
         "sendRecording": "傳送錄音",
-        "sendTo": "傳送給 {name}",
         "skills": "技能",
         "stop": "停止",
         "tooLargeBody": "{files}：最多 {megabytes} MB。",
@@ -46,9 +50,6 @@
                 "description": "快速提問，你的同事會繼續工作"
             }
         },
-        "people": "團隊成員",
-        "coworkersAndPeople": "同事與團隊成員",
-        "cantSee": "無法查看 {box}",
         "defaultFor": "{name} 的預設模型"
     },
     "desktop": {
@@ -122,10 +123,11 @@
         }
     },
     "error": {
+        "clearError": "清除錯誤",
         "connectChatGpt": "連結 ChatGPT",
         "connectClaude": "連結 Claude",
-        "creditsBody": "您本期的 Rerun 點數已用完。已經在付費使用 Claude 或 ChatGPT 嗎？讓同事改用該方案執行，這裡不會另外收費。",
-        "creditsTitle": "Rerun 點數",
+        "creditsBody": "您本期的 {brand} 點數已用完。已經在付費使用 Claude 或 ChatGPT 嗎？讓同事改用該方案執行，這裡不會另外收費。",
+        "creditsTitle": "{brand} 點數",
         "fallbackTitle": "發生錯誤",
         "reconnect": "重新連結",
         "switchModel": "切換模型",
@@ -174,31 +176,28 @@
         "archiveConversation": "封存",
         "archiveFailed": "無法封存",
         "back": "返回",
-        "closeConversation": "關閉對話",
-        "conversationCount": "{count, plural, other {# 個對話}}",
-        "conversations": "對話",
         "coworkerDetails": "同事詳細資料",
         "deleteConversation": "刪除",
         "deleteFailed": "無法刪除",
         "deleteMessage": "其中的訊息將永久刪除。若要保留，請改為封存。",
         "deleteTitle": "要刪除這個討論串嗎？",
-        "earlier": "較早",
         "general": "一般",
+        "generalActions": "一般操作",
         "identityLabel": "{name}，{title}",
-        "newChat": "新聊天",
-        "newConversation": "新對話",
         "newThread": "新討論串",
         "rename": "重新命名",
         "renameConversation": "重新命名對話",
         "renameFailed": "無法重新命名",
+        "resetConfirm": "重設",
+        "resetFailed": "無法重設",
+        "resetGeneral": "重設一般",
+        "resetMessage": "為所有人清空對話。",
+        "resetMessageOwn": "清空你的對話。",
+        "resetTitle": "重設一般？",
         "save": "儲存",
-        "sections": {
-            "needs-you": "需要您處理",
-            "new": "未讀",
-            "running": "執行中"
-        },
-        "threadCount": "{count, plural, other {# 個討論串}}",
-        "threads": "討論串"
+        "threadActions": "討論串動作",
+        "threads": "討論串",
+        "threadsWaiting": "討論串，{count} 個等待您處理"
     },
     "markdown": {
         "code": "程式碼",
@@ -208,16 +207,13 @@
         "image": "圖片"
     },
     "messages": {
-        "askRerun": "{named, select, yes {詢問 {name}} other {詢問您的 Chief of Staff}}",
         "badResponse": "回應不佳",
         "compacting": "壓縮中",
         "copy": "複製",
         "goodResponse": "回應良好",
-        "needsYourAnswer": "需要您回答",
         "open": "開啟 {name}",
         "photo": "照片",
         "regenerate": "重新產生",
-        "replyBelow": "請在下方回覆。",
         "runningTool": "正在執行 {tool}",
         "scrollToLatest": "捲動到最新訊息",
         "sentBy": "由 {name} 傳送",
@@ -247,7 +243,24 @@
         "webhookReceived": "已收到 Webhook",
         "jobEnded": "#{computer} 上的工作已結束",
         "viewReport": "檢視報告",
-        "reportOf": "#{computer} 回報的內容"
+        "reportOf": "#{computer} 回報的內容",
+        "callFailed": "失敗",
+        "callAnswered": "已回覆",
+        "smartRouting": "智慧路由",
+        "routeOtherwise": "其他情況",
+        "routeModelOn": "{connection} 上的 {model}",
+        "routeWhy": "原因",
+        "routeWhyTitle": "為什麼是 {route}",
+        "routeBoundary": {
+            "first-message": "智慧路由讀取了這段對話的第一則訊息。",
+            "compaction": "這段對話摘要後，智慧路由重新讀取了訊息。",
+            "idle": "對話停頓超過快取的保留時間後，智慧路由重新讀取了訊息。"
+        },
+        "routeMatched": "符合的路由：",
+        "routeMatchedSure": "符合的路由（把握 {percent}%）：",
+        "routeUnsure": "沒有明確相符的路由，因此這段對話改用備援模型 {model} 執行。",
+        "routeUnavailable": "智慧路由沒有及時回應，因此這段對話改用備援模型 {model} 執行。",
+        "routeStays": "在下次停頓或摘要之前，這段對話會一直使用 {model}，讓快取持續有效。"
     },
     "paidSources": {
         "count": "{count, plural, other {# 個來源}}",
@@ -257,12 +270,15 @@
     "pane": {
         "answerPlaceholder": "回覆 {name}",
         "attachFailed": "無法附加檔案",
+        "attachConnectionLost": "傳送檔案時連線中斷。請在更穩定的網路下再試一次。",
         "defaultModel": "預設 · {model}",
+        "smartRouting": "智慧路由",
         "loadFailed": "無法載入此對話。",
         "loading": "正在載入對話",
         "openBrowser": "開啟瀏覽器",
         "retry": "重試",
         "stopTaskFailed": "無法停止此任務",
+        "stopRunFailed": "無法停止這次執行",
         "takeControl": "接手控制"
     },
     "queued": {
@@ -356,7 +372,7 @@
         "openInBrowser": "在瀏覽器中開啟",
         "copyLink": "複製連結",
         "backToChat": "返回對話",
-        "brand": "Rerun"
+        "brand": "{brand}"
     },
     "quote": {
         "placeholder": "回覆這段內容…",
@@ -365,10 +381,12 @@
         "showSource": "前往被引用的訊息"
     },
     "messageActions": {
+        "reply": "回覆",
         "edit": "編輯",
         "regenerate": "重新產生",
         "copy": "複製",
         "copyLink": "複製連結",
+        "fork": "分岔",
         "delete": "刪除",
         "cancel": "取消",
         "editing": "正在編輯訊息",
@@ -381,5 +399,56 @@
         "engineOutdated": "請更新這個工作區的機器，才能編輯訊息。",
         "notReady": "這則訊息仍在儲存中，請稍後再試。",
         "failed": "無法修改這則訊息，請再試一次。"
+    },
+    "fork": {
+        "forkedNew": "已分岔到新討論串",
+        "open": "開啟",
+        "dismiss": "好",
+        "forkedFrom": "分岔自",
+        "failed": "無法分岔這則訊息。"
+    },
+    "limitPause": {
+        "resumesAt": "{time} 恢復",
+        "resumesOn": "{date} {time} 恢復",
+        "resuming": "正在恢復"
+    },
+    "threadsSheet": {
+        "close": "關閉",
+        "emptyDescription": "當您發起討論串，或例行任務、其他同事指派工作給這位同事時，就會開啟一個討論串。",
+        "emptyTitle": "還沒有討論串",
+        "places": {
+            "needsYou": "需要您處理",
+            "chats": "聊天",
+            "fromCoworkers": "來自同事"
+        },
+        "placesLabel": "討論串所在位置",
+        "emptyNeeds": "沒有等待您處理的事項",
+        "emptyPlace": "這裡還沒有討論串",
+        "showOlder": "顯示較早的討論串",
+        "title": "討論串"
+    },
+    "call": {
+        "call": "通話",
+        "noMachine": "通話需要工作區的機器",
+        "calling": "撥打中…",
+        "listening": "聆聽中",
+        "thinking": "思考中…",
+        "speaking": "說話中",
+        "muted": "已靜音",
+        "mute": "靜音",
+        "unmute": "取消靜音",
+        "end": "結束通話",
+        "showCaptions": "顯示字幕",
+        "hideCaptions": "隱藏字幕",
+        "interrupt": "打斷",
+        "microphoneBlocked": "請在「設定」中允許使用麥克風和語音辨識",
+        "recognitionFailed": "語音辨識已停止",
+        "stillAnswering": "還在回答，請再說一次。",
+        "sendFailed": "傳送失敗，請再說一次。",
+        "ack1": "嗯嗯。",
+        "ack2": "好的，我看看。",
+        "ack3": "嗯，等我一下。",
+        "ack4": "好，我查一下。",
+        "hangingWords": "和, 但是, 所以, 或者, 因為, 那, 這, 一個, 的, 跟, 呃, 嗯, 就是, 然後"
     }
 }

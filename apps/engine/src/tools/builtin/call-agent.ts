@@ -1,7 +1,8 @@
-import { FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME } from '@rerun/contracts'
+import { errorMessage, FOREMAN_AGENT_ID, FOREMAN_DISPLAY_NAME } from '@rerun/contracts'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { getAgent } from '../../agents/registry.js'
+import { boxHasChiefOfStaff } from '../../brand/brand.js'
 import { createSession } from '../../db/repos/sessions.js'
 import { startHeadlessRun } from '../../runtime/headless-run.js'
 import type { AgentRun } from '../../runtime/loop.js'
@@ -13,8 +14,10 @@ import { beginSubRun, endSubRun, followSubRun, renderSubRunOutcome, snapshotSubR
 type CallProgress = SubRunProgress & { agentName: string; sessionId?: string }
 
 // The Chief of Staff lives outside the agent index but answers a call like any coworker: under its
-// fixed id, as the workspace's assistant, run with what a coworker holds (no account tools).
+// fixed id, as the workspace's assistant, run with what a coworker holds (no account tools). A machine
+// whose organization gave it no Chief of Staff has none to call.
 export function withForeman(index: AgentRow[]): AgentRow[] {
+    if (!boxHasChiefOfStaff()) return index
     return [...index, { id: FOREMAN_AGENT_ID, name: FOREMAN_DISPLAY_NAME, status: 'idle', createdAt: '' }]
 }
 
@@ -25,7 +28,8 @@ export function callTargetsOf(index: AgentRow[], callerId: string, callableAgent
     return index.filter(a => a.id !== callerId && !a.name.endsWith(' delegate') && (!callable || callable.has(a.id)))
 }
 
-export function resolveTargetAgent(ref: string, targets: AgentRow[]): { agent: AgentRow } | { error: string } {
+export function resolveTargetAgent(input: string, targets: AgentRow[]): { agent: AgentRow } | { error: string } {
+    const ref = input.trim().replace(/^@/, '')
     const allowed = targets.map(t => `${t.name} (id: ${t.id})`).join(', ')
     const byId = targets.find(t => t.id === ref)
     if (byId) return { agent: byId }
@@ -44,8 +48,9 @@ export const CALL_CHAIN_MAX_COWORKERS = 5
 // is refused, and so is any call past the length a chain may reach.
 function chainOf(ctx: RunContext, target: AgentRow): { chain: string[]; reply: boolean } | { refusal: string } {
     const calledBy = ctx.calledBy
-    const chain = [...(calledBy?.chain ?? []), ctx.agent.id]
+    const chain = [...(calledBy?.chain ?? ctx.callChain ?? []), ctx.agent.id]
     const reply = calledBy?.id === target.id && !calledBy.reply
+    if (ctx.callEndedFrom === target.id) return { refusal: `Coworker "${target.name}" just failed on what you sent it and cannot be called again from this run. Do that part yourself, hand it to another coworker, or tell the user what blocks it.` }
     if (chain.includes(target.id) && !reply) return { refusal: `Coworker "${target.name}" is already part of this chain of calls and cannot be called again from it. Finish the work with what you have.` }
     if (chain.length >= CALL_CHAIN_MAX_COWORKERS) return { refusal: `Coworker "${target.name}" cannot be called: this chain of calls between coworkers already reached ${CALL_CHAIN_MAX_COWORKERS} coworkers. Finish the work with what you have.` }
     return { chain, reply }
@@ -57,11 +62,11 @@ export function callAgentTools(ctx: RunContext): ToolSet {
     return {
         call_agent: tool({
             description:
-                'Send a one-shot message to another persistent coworker on this engine. Use it whenever your instructions name another coworker to contact (e.g. @someAgent), including from a scheduled task. The called coworker runs in its own fresh session with its own personality, tools and memory. By default the message is dispatched and you move on without waiting; set wait to true when you need the coworker\'s answer to continue. Use delegate_tasks for subtasks of your own work instead.' +
+                'Send a one-shot message to another persistent coworker on this engine. Use it whenever your instructions name another coworker to contact (e.g. @someAgent), including from a scheduled task, rather than doing their part yourself. The called coworker runs in its own fresh session with its own personality, tools and memory. By default the message is dispatched and you move on without waiting; set wait to true when you need the coworker\'s answer to continue. Use delegate_tasks for subtasks of your own work instead.' +
                 (roster ? ` Coworkers you can call: ${roster}.` : ''),
             inputSchema: z.object({
                 agent: z.string().describe('Name or id of the target coworker, as mentioned by the user'),
-                message: z.string().describe('The message to send'),
+                message: z.string().describe('The message to send, in the language of the person you work for, never in the language of your instructions or your notes: the coworker answers in it, and that person reads the exchange'),
                 context: z.string().optional().describe('Optional background the target coworker needs'),
                 wait: z.boolean().default(false).describe('Wait for the answer and return it. Default false: dispatch and move on'),
             }),
@@ -140,7 +145,7 @@ export function callAgentTools(ctx: RunContext): ToolSet {
                 } catch (err) {
                     // A run that never started emits no completion event of its own, so the session
                     // just mirrored on the hub would stay `working` forever.
-                    const reason = err instanceof Error ? err.message : String(err)
+                    const reason = errorMessage(err)
                     endSubRun(progress, reason)
                     emit()
                     await sendNotification({
@@ -156,11 +161,15 @@ export function callAgentTools(ctx: RunContext): ToolSet {
                     return `(error calling ${calledAs}: ${reason})`
                 }
 
+                // What an API client reading this call (get_run includeToolCalls) follows the called run with.
+                // First, so the 2,000 characters that client gets of a long answer still hold it.
+                const calledRun = `Called run: runId ${run.runId}, sessionId ${session.id}, agentId ${callee.id}.\n\n`
+
                 if (!wait) {
                     // The run drains itself, so a dispatched call needs nothing here to keep going.
                     progress.status = 'dispatched'
                     emit()
-                    return `Message dispatched to ${calledAs}. It is handling it in its own session; you will not receive the answer here.`
+                    return `${calledRun}Message dispatched to ${calledAs}. It is handling it in its own session; you will not receive the answer here.`
                 }
 
                 const stopHeartbeat = startHeartbeat(emit)
@@ -168,12 +177,12 @@ export function callAgentTools(ctx: RunContext): ToolSet {
                     const outcome = await followSubRun(run, progress, { onChange: emit, parentSignal: ctx.abortSignal ?? abortSignal })
                     endSubRun(progress, outcome.stopReason)
                     emit()
-                    return outcome.stopReason === undefined ? outcome.text || '(the coworker returned no text)' : `(error calling ${calledAs}: ${renderSubRunOutcome(outcome, progress)})`
+                    return calledRun + (outcome.stopReason === undefined ? outcome.text || '(the coworker returned no text)' : `(error calling ${calledAs}: ${renderSubRunOutcome(outcome, progress)})`)
                 } catch (err) {
-                    const reason = err instanceof Error ? err.message : String(err)
+                    const reason = errorMessage(err)
                     endSubRun(progress, reason)
                     emit()
-                    return `(error calling ${calledAs}: ${reason})`
+                    return `${calledRun}(error calling ${calledAs}: ${reason})`
                 } finally {
                     stopHeartbeat()
                 }

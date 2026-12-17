@@ -9,14 +9,14 @@ import { getVaultItem, patchVaultItem, putVaultToken } from '@/lib/engine/vault-
 import { decodeManagedContext } from '@/lib/managed/oauth'
 import { getManagedProvider } from '@/lib/managed/registry'
 import { serviceManifestSchema } from '@/lib/services/manifest'
-import { createServiceRoleClient } from '@/supabase/serviceRole'
 import { fakeSupabase } from '@/test/supabase-fake'
+import { withServiceRole } from '@/test/service-role'
 import { loadManifest } from './services.service'
 import { assertVaultComposioAccount, beginVaultComposio, beginVaultManaged, connectVaultComposio, connectVaultManaged, discardVaultComposioAccount, vaultSignInContext } from './vault-sign-in.service'
 import { assertCanAdd, recordVaultAdded, vaultContext } from './vault.service'
 import { findWorkspaceEngine } from './workspace-engine.service'
 
-vi.mock('@/supabase/serviceRole', () => ({ createServiceRoleClient: vi.fn() }))
+vi.mock('@/supabase/serviceRole', () => import('@/test/service-role'))
 vi.mock('@/app/api/_auth/access', async importOriginal => ({ ...(await importOriginal<typeof import('@/app/api/_auth/access')>()), requireWorkspaceActor: vi.fn() }))
 vi.mock('./services.service', () => ({ loadManifest: vi.fn() }))
 vi.mock('./vault.service', async importOriginal => ({ ...(await importOriginal<typeof import('./vault.service')>()), vaultContext: vi.fn(), assertCanAdd: vi.fn(), recordVaultAdded: vi.fn() }))
@@ -50,7 +50,7 @@ beforeEach(() => {
     vi.stubEnv('TYPEFORM_ID', 'tf-id')
     vi.stubEnv('TYPEFORM_SECRET', 'tf-secret')
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase(table => (table === 'agents' ? { data: { id: COWORKER } } : undefined)).client)
+    withServiceRole(fakeSupabase(table => (table === 'agents' ? { data: { id: COWORKER } } : undefined)))
     vi.mocked(loadManifest).mockResolvedValue(GMAIL)
     vi.mocked(getVaultItem).mockResolvedValue(gmailItem())
     vi.mocked(getConnectedAccount).mockResolvedValue(account())
@@ -68,15 +68,15 @@ describe('beginVaultComposio', () => {
         const { url, cookie } = await beginVaultComposio(REQ, 7, gmailItem())
 
         expect(url).toBe('https://connect.composio.dev/link/x')
-        expect(initiateConnectedAccount).toHaveBeenCalledWith(OWN_USER, 'ac_gmail', expect.stringContaining('https://app.rerun.build/api/oauth/composio/callback?state='))
+        expect(initiateConnectedAccount).toHaveBeenCalledWith('rerun', OWN_USER, 'ac_gmail', expect.stringContaining('https://app.rerun.build/api/oauth/composio/callback?state='))
         expect(cookie).toMatchObject({ name: expect.stringMatching(/^composio_oauth_/), path: '/api/oauth/composio' })
         expect(decodeComposioContext(cookie.value)).toEqual({ agentId: '', key: 'item-1', toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_new', vault: { itemId: 'item-1', workspaceId: 7 } })
     })
 
     it('never starts for a user of another workspace the box names', async () => {
-        vi.mocked(createServiceRoleClient).mockReturnValue(fakeSupabase().client)
+        withServiceRole(fakeSupabase())
         await beginVaultComposio(REQ, 7, gmailItem({ userId: composioUserId(COWORKER) }))
-        expect(initiateConnectedAccount).toHaveBeenCalledWith(OWN_USER, 'ac_gmail', expect.any(String))
+        expect(initiateConnectedAccount).toHaveBeenCalledWith('rerun', OWN_USER, 'ac_gmail', expect.any(String))
     })
 
     it('refuses an entry whose app has no Composio sign-in, or another toolkit than the one it names', async () => {
@@ -153,7 +153,7 @@ describe('connectVaultComposio', () => {
 
         await connectVaultComposio(CTX, 'item-1', 'ca_new')
 
-        expect(googleAccountEmail).toHaveBeenCalledWith('ca_new')
+        expect(googleAccountEmail).toHaveBeenCalledWith('rerun', 'ca_new')
         expect(patchVaultItem).toHaveBeenCalledWith(CONN, 'item-1', { status: 'active', composio: { toolkit: 'gmail', serverName: 'gmail', connectedAccountId: 'ca_new', accountLabel: 'mgandhi@example.com' }, label: 'mgandhi@example.com' })
     })
 
@@ -197,13 +197,13 @@ describe('connectVaultComposio', () => {
     it('deletes the account it had, once the new one is in', async () => {
         vi.mocked(getVaultItem).mockResolvedValue(gmailItem({ connectedAccountId: 'ca_old' }))
         await connectVaultComposio(CTX, 'item-1', 'ca_new')
-        expect(deleteConnectedAccount).toHaveBeenCalledExactlyOnceWith('ca_old')
+        expect(deleteConnectedAccount).toHaveBeenCalledExactlyOnceWith('rerun', 'ca_old')
         expect(vi.mocked(patchVaultItem).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(deleteConnectedAccount).mock.invocationCallOrder[0])
     })
 
     it('leaves a former account that is not its own, and stays connected when Composio refuses the delete', async () => {
         vi.mocked(getVaultItem).mockResolvedValue(gmailItem({ connectedAccountId: 'ca_old' }))
-        vi.mocked(getConnectedAccount).mockImplementation(async id => account(id === 'ca_old' ? { id, userId: 'local_vault_9_item-1' } : {}))
+        vi.mocked(getConnectedAccount).mockImplementation(async (_project, id) => account(id === 'ca_old' ? { id, userId: 'local_vault_9_item-1' } : {}))
         await connectVaultComposio(CTX, 'item-1', 'ca_new')
         expect(deleteConnectedAccount).not.toHaveBeenCalled()
 
@@ -240,7 +240,7 @@ describe('discardVaultComposioAccount', () => {
         vi.mocked(getVaultItem).mockResolvedValue(gmailItem({ connectedAccountId: 'ca_old' }))
         await discardVaultComposioAccount(ABANDONED)
         expect(findWorkspaceEngine).toHaveBeenCalledWith(7)
-        expect(deleteConnectedAccount).toHaveBeenCalledExactlyOnceWith('ca_new')
+        expect(deleteConnectedAccount).toHaveBeenCalledExactlyOnceWith('rerun', 'ca_new')
         expect(patchVaultItem).not.toHaveBeenCalled()
     })
 

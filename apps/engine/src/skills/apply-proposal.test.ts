@@ -2,6 +2,7 @@ import { mkdtempSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import type { InsertSkillProposal } from '../db/repos/skill-proposals.js'
 import { vi } from 'vitest'
 
 const dataDir = mkdtempSync(resolve(tmpdir(), 'rerun-apply-proposal-'))
@@ -9,7 +10,7 @@ process.env.RERUN_DATA_DIR = dataDir
 process.env.RERUN_HUB_BASE_URL = 'https://hub.example.com'
 process.env.RERUN_API_KEY = 'hub-key'
 
-const draft = { value: { name: 'Publishing', description: 'How posts go out', body: 'Draft, review, publish.\n\nEvery post ends with a CTA.' } as unknown, fail: false, failOnceWith: null as string | null }
+const draft = { value: { name: 'Publishing', description: 'How posts go out', body: 'Draft, review, publish.\n\nEvery post ends with a CTA.' } as unknown, fail: false, failOnceWith: null as string | null, noObject: false, plainText: '', plainPrompt: '' }
 
 vi.mock('../agents/structured.js', () => ({
     generateStructured: async () => {
@@ -19,9 +20,21 @@ vi.mock('../agents/structured.js', () => ({
             throw new Error(message)
         }
         if (draft.fail) throw new Error('model is down')
+        if (draft.noObject) throw new NoObjectGeneratedError({ message: 'No object generated: could not parse the response.', text: draft.plainText, response: undefined as never, usage: undefined as never, finishReason: 'stop' })
         return draft.value
     },
 }))
+
+// A custom endpoint that ignores response_format answers the skill in plain Markdown.
+vi.mock('ai', async importOriginal => ({
+    ...(await importOriginal<typeof import('ai')>()),
+    generateText: async ({ prompt }: { prompt: string }) => {
+        draft.plainPrompt = prompt
+        return { text: `  ${draft.plainText}\n` }
+    },
+}))
+
+const { NoObjectGeneratedError } = await import('ai')
 
 const calls = { writtenBy: [] as any[], cliAuth: [] as { provider: string; connection: string | undefined }[], codexSync: [] as (string | undefined)[] }
 
@@ -78,7 +91,7 @@ async function accepted(input: { mode: 'create' | 'edit'; slug: string | null; t
         summary: 'Always end a post with a CTA',
         instruction: 'Every post ends with a call to action.',
         fingerprint: `fp-${seq}`,
-    })
+    } as InsertSkillProposal)
     await transitionSkillProposal(id, row.id, ['proposed'], 'accepted')
     return (await getSkillProposal(id, row.id))!
 }
@@ -89,6 +102,8 @@ beforeEach(() => {
     calls.codexSync = []
     draft.fail = false
     draft.failOnceWith = null
+    draft.noObject = false
+    draft.plainText = ''
     draft.value = { name: 'Publishing', description: 'How posts go out', body: 'Draft, review, publish.\n\nEvery post ends with a CTA.' }
 })
 
@@ -135,6 +150,50 @@ describe('applySkillProposal', () => {
         expect(after?.error).toBe('model is down')
     })
 
+    it('writes the skill from plain text when the model returns no JSON', async () => {
+        draft.noObject = true
+        draft.plainText = '## Rules\n- Alert only on US EAST incidents.'
+        const row = await accepted({ mode: 'create', slug: null, title: 'Region filtering' })
+
+        await applySkillProposal(agent, row)
+
+        const written = await readFile(resolve(skillDir(id, 'region-filtering'), 'SKILL.md'), 'utf8')
+        expect(written).toContain('name: Region filtering')
+        expect(written).toContain('description: Always end a post with a CTA')
+        expect(written).toContain('Alert only on US EAST incidents.')
+        expect(draft.plainPrompt).toMatch(/Answer with the body only, in Markdown: no name, no description line, no frontmatter, no code fence\.$/)
+        expect((await getSkillProposal(id, row.id))?.status).toBe('applied')
+    })
+
+    it('keeps the name, description and folder of the skill it edits from plain text', async () => {
+        await writeSkillFolder(id, { slug: 'plain-edit', name: 'Plain edit', description: 'Original description', body: 'Original body.', files: [] })
+        const before = readdirSync(skillsDir(id)).length
+        draft.noObject = true
+        draft.plainText = 'Revised body.'
+        const row = await accepted({ mode: 'edit', slug: 'plain-edit', title: 'Something else' })
+
+        await applySkillProposal(agent, row)
+
+        expect(readdirSync(skillsDir(id)).length).toBe(before)
+        const written = await readFile(resolve(skillDir(id, 'plain-edit'), 'SKILL.md'), 'utf8')
+        expect(written).toContain('name: Plain edit')
+        expect(written).toContain('description: Original description')
+        expect(written).toContain('Revised body.')
+        expect(written).not.toContain('Original body.')
+    })
+
+    it('stays failed with the original error when the plain-text answer is empty', async () => {
+        draft.noObject = true
+        draft.plainText = '   '
+        const row = await accepted({ mode: 'create', slug: null, title: 'Empty draft' })
+
+        await applySkillProposal(agent, row)
+
+        const after = await getSkillProposal(id, row.id)
+        expect(after?.status).toBe('failed')
+        expect(after?.error).toBe('No object generated: could not parse the response.')
+    })
+
     it('fails when the target skill was deleted between proposal and click', async () => {
         const row = await accepted({ mode: 'edit', slug: 'gone', title: 'Gone' })
 
@@ -143,6 +202,43 @@ describe('applySkillProposal', () => {
         const after = await getSkillProposal(id, row.id)
         expect(after?.status).toBe('failed')
         expect(after?.error).toContain('no longer exists')
+    })
+})
+
+// engineSlug keeps only a-z and 0-9, so a name written in Chinese gives it nothing to file the skill under.
+describe('a new skill named in a non-Latin script', () => {
+    it('is filed under the slug the coworker proposed and keeps its name', async () => {
+        draft.value = { name: '固定安排不擅自顺延', description: '固定时段不顺延', body: '固定安排不擅自顺延到第二天。' }
+        const row = await accepted({ mode: 'create', slug: 'no-auto-postpone-fixed-slots', title: '固定安排不擅自顺延' })
+
+        await applySkillProposal(agent, row)
+
+        const after = await getSkillProposal(id, row.id)
+        expect({ status: after?.status, error: after?.error, appliedSlug: after?.appliedSlug }).toEqual({ status: 'applied', error: null, appliedSlug: 'no-auto-postpone-fixed-slots' })
+        expect(await readFile(resolve(skillDir(id, 'no-auto-postpone-fixed-slots'), 'SKILL.md'), 'utf8')).toContain('name: 固定安排不擅自顺延')
+    })
+
+    it('gets a folder of its own when the coworker proposed no slug', async () => {
+        draft.value = { name: '早报格式', description: '早报', body: '早报先列天气再列日程。' }
+        const row = await accepted({ mode: 'create', slug: null, title: '早报格式' })
+
+        await applySkillProposal(agent, row)
+
+        const after = await getSkillProposal(id, row.id)
+        expect(after?.status).toBe('applied')
+        expect(after?.appliedSlug).toMatch(/^skill-[a-z0-9]{8}$/)
+    })
+
+    it('never overwrites another skill sitting at the proposed slug', async () => {
+        await writeSkillFolder(id, { slug: 'taken-slug', name: 'Taken', description: 'Another skill', body: 'Keep me.', files: [] })
+        draft.value = { name: '排期不重叠', description: '排期', body: '日程之间不能重叠。' }
+        const row = await accepted({ mode: 'create', slug: 'taken-slug', title: '排期不重叠' })
+
+        await applySkillProposal(agent, row)
+
+        const after = await getSkillProposal(id, row.id)
+        expect(after?.appliedSlug).toMatch(/^skill-[a-z0-9]{8}$/)
+        expect(await readFile(resolve(skillDir(id, 'taken-slug'), 'SKILL.md'), 'utf8')).toContain('Keep me.')
     })
 })
 

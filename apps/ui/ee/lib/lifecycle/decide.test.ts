@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { isTemplateApproved } from '@/lib/whatsapp/templates'
+import type * as Templates from '@/lib/whatsapp/templates'
 import { pickLifecycleEmail, type LifecycleSnapshot } from './decide'
 import type * as Sequences from './sequences'
+
+// No template is approved unless a case says so: what Bird has approved must not move these cases.
+vi.mock('@/lib/whatsapp/templates', async importOriginal => ({ ...(await importOriginal<typeof Templates>()), isTemplateApproved: vi.fn(() => false) }))
 
 // The activation group is paused, not removed: these cases keep pinning how it behaves once it is
 // switched back on.
@@ -29,26 +34,42 @@ function snapshot(overrides: Partial<LifecycleSnapshot> = {}): LifecycleSnapshot
         userId: 'user-1',
         workspaceId: 1,
         isFounder: true,
-        isSandbox: false,
         signedUpAt: ago(30 * HOUR),
+        lastActiveAt: ago(HOUR),
+        trialStartedAt: null,
+        onboardingStep: null,
         onboardingCompletedAt: ago(30 * HOUR),
         trialEndsAt: ahead(5 * DAY),
         subscriptionEntitled: true,
         trialLapsed: false,
         trialPaymentFailed: false,
         subscriptionPaid: false,
+        firstPaidAt: null,
+        planInterval: null,
+        lifetimeSince: null,
+        agencySignal: false,
+        inOrganization: false,
+        cancelRequestedAt: null,
         subscriptionCancelAt: null,
         boxesArchivedAt: null,
+        paymentFailedAt: null,
         pausedArchive: null,
+        pauseStartsAt: null,
+        pauseEndsAt: null,
         renewalReminderAt: null,
         memberCount: 2,
         agentCount: 1,
-        firstSuccessfulRunAt: null,
         successfulRuns: 0,
         idleAgents: [],
-        habitAgents: [],
+        firstAgent: null,
+        activeDays: new Set(),
+        moreTimeClaimedAt: null,
+        cardScreenShownAt: null,
         recommendationCount: 0,
         sent: [],
+        stepsDone: new Set(),
+        whatsappReachable: false,
+        whatsappSent: new Map(),
         wantsProduct: true,
         wantsBilling: true,
         ...overrides,
@@ -85,10 +106,10 @@ describe('pickLifecycleEmail', () => {
     })
 
     it('caps non-urgent emails at one a day', () => {
-        const eligible = snapshot({ onboardingCompletedAt: null, sent: [sent('trial_started', { sentAt: ago(DAY - HOUR) })] })
+        const eligible = snapshot({ onboardingCompletedAt: null, sent: [sent('team_invite', { sentAt: ago(DAY - HOUR) })] })
         expect(pickLifecycleEmail(eligible, NOW)).toBeNull()
 
-        const yesterday = { ...eligible, sent: [sent('trial_started', { sentAt: ago(DAY + HOUR) })] }
+        const yesterday = { ...eligible, sent: [sent('team_invite', { sentAt: ago(DAY + HOUR) })] }
         expect(pickLifecycleEmail(yesterday, NOW)?.sequenceKey).toBe('onboarding_resume')
     })
 
@@ -146,17 +167,17 @@ describe('pickLifecycleEmail', () => {
     })
 
     it('never repeats a workspace-scoped email', () => {
-        const reminded = snapshot({ trialEndsAt: ahead(12 * HOUR), sent: [sent('trial_ending_3d')] })
+        const reminded = snapshot({ trialEndsAt: ahead(12 * HOUR), sent: [sent('trial_ending_3d', { sentAt: ago(HOUR) })] })
         expect(pickLifecycleEmail(reminded, NOW)).toBeNull()
     })
 
+    it('reminds a trial again before the new end it was pushed back to', () => {
+        // Reminded the day before its first end, then given three more days on that last day.
+        const pushedBack = snapshot({ trialEndsAt: ahead(20 * HOUR), sent: [sent('trial_ending_3d', { sentAt: ago(3 * DAY) })] })
+        expect(pickLifecycleEmail(pushedBack, NOW)?.sequenceKey).toBe('trial_ending_3d')
+    })
+
     it('never sends a paused sequence', () => {
-        const soloAfterFirstRun = snapshot({ memberCount: 1, firstSuccessfulRunAt: ago(2 * HOUR), trialEndsAt: null })
-        expect(pickLifecycleEmail(soloAfterFirstRun, NOW)).toBeNull()
-
-        const runByHand = snapshot({ habitAgents: [{ id: 'agent-1', name: 'Atlas', at: ago(3 * DAY) }] })
-        expect(pickLifecycleEmail(runByHand, NOW)).toBeNull()
-
         const trialLongOver = snapshot({ trialEndsAt: ago(4 * DAY), subscriptionEntitled: true })
         expect(pickLifecycleEmail(trialLongOver, NOW)).toBeNull()
     })
@@ -167,11 +188,6 @@ describe('pickLifecycleEmail', () => {
 
         const stale = snapshot({ onboardingCompletedAt: null, signedUpAt: ago(3 * DAY) })
         expect(pickLifecycleEmail(stale, NOW)).toBeNull()
-    })
-
-    it('never emails a sandbox workspace', () => {
-        const sandbox = snapshot({ isSandbox: true, onboardingCompletedAt: null, trialEndsAt: ago(HOUR), subscriptionEntitled: false, trialLapsed: true })
-        expect(pickLifecycleEmail(sandbox, NOW)).toBeNull()
     })
 
     it('picks the same agent on a retry when two were created together', () => {
@@ -259,11 +275,15 @@ describe('the end-of-access rungs', () => {
     it('sends only the two-hour notice in the last two hours', () => {
         const lastHours = snapshot({ trialEndsAt: ahead(HOUR) })
         expect(pickLifecycleEmail(lastHours, NOW)?.sequenceKey).toBe('trial_ending_2h')
-        expect(pickLifecycleEmail({ ...lastHours, sent: [sent('trial_ending_2h')] }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...lastHours, sent: [sent('trial_ending_2h', { sentAt: ago(30 * 60_000) })] }, NOW)).toBeNull()
     })
 
     it('says nothing two hours out to a trial already converted', () => {
         expect(pickLifecycleEmail(snapshot({ trialEndsAt: ahead(HOUR), subscriptionPaid: true }), NOW)).toBeNull()
+    })
+
+    it('says nothing two hours out to a trial with a card', () => {
+        expect(pickLifecycleEmail(snapshot({ trialEndsAt: ahead(HOUR), stepsDone: new Set(['payment_method']) }), NOW)).toBeNull()
     })
 
     // Right after the deadline a card-backed trial reads `active` with nothing paid while Stripe
@@ -352,10 +372,6 @@ describe('the archive expiry notice', () => {
         const muted = paused({ wantsBilling: false, wantsProduct: false, sent: [sent('agent_idle', { sentAt: ago(HOUR) })] })
         expect(pickLifecycleEmail(muted, NOW)?.sequenceKey).toBe('workspace_archive_expiring')
     })
-
-    it('stays silent for a sandbox', () => {
-        expect(pickLifecycleEmail(paused({ isSandbox: true }), NOW)).toBeNull()
-    })
 })
 
 describe('the renewal reminder', () => {
@@ -392,9 +408,387 @@ describe('the renewal reminder', () => {
 })
 
 describe('the paused activation group', () => {
-    it('stays off the ladder the sweeper walks', async () => {
+    it('stays off the ladder the sweeper walks, but for the onboarding reminder the trial calendar brought back', async () => {
         const { ACTIVATION_SEQUENCES, LIFECYCLE_LADDER } = await vi.importActual<typeof Sequences>('./sequences')
 
-        expect(LIFECYCLE_LADDER.filter(key => ACTIVATION_SEQUENCES.has(key))).toEqual([])
+        expect(LIFECYCLE_LADDER.filter(key => ACTIVATION_SEQUENCES.has(key))).toEqual(['onboarding_resume'])
+    })
+})
+
+describe('the marketing rules', () => {
+    // The onboarding reminder is the simplest marketing rung: a founder who signed up and stopped.
+    const stopped = (overrides: Partial<LifecycleSnapshot> = {}) => snapshot({ onboardingCompletedAt: null, agentCount: 0, ...overrides })
+
+    it('writes no marketing to someone inactive for 30 days, but still the billing', () => {
+        expect(pickLifecycleEmail(stopped({ lastActiveAt: ago(31 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(stopped({ lastActiveAt: ago(29 * DAY) }), NOW)?.sequenceKey).toBe('onboarding_resume')
+
+        const endingTomorrow = snapshot({ lastActiveAt: ago(40 * DAY), trialEndsAt: ahead(20 * HOUR) })
+        expect(pickLifecycleEmail(endingTomorrow, NOW)?.sequenceKey).toBe('trial_ending_3d')
+    })
+
+    it('sends three marketing emails at most over seven days outside a trial', () => {
+        const three = ['team_invite', 'automate_agent', 'automate_agent'].map((key, index) => sent(key as never, { sentAt: ago((2 + index) * DAY), agentId: `a${index}` }))
+        expect(pickLifecycleEmail(stopped({ trialEndsAt: null, sent: three }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(stopped({ trialEndsAt: null, sent: three.slice(1) }), NOW)?.sequenceKey).toBe('onboarding_resume')
+        const lastWeek = three.map(send => ({ ...send, sentAt: ago(8 * DAY) }))
+        expect(pickLifecycleEmail(stopped({ trialEndsAt: null, sent: lastWeek }), NOW)?.sequenceKey).toBe('onboarding_resume')
+    })
+
+    it('counts only the billing-free emails, and only those of the trial during it', () => {
+        // Started a little over two days ago: the founder's note of its first day is past its window.
+        const trial = { trialStartedAt: ago(2 * DAY + HOUR), trialEndsAt: ahead(3 * DAY) }
+        const beforeTrial = ['team_invite', 'automate_agent', 'automate_agent'].map((key, index) => sent(key as never, { sentAt: ago(3 * DAY + index * HOUR), agentId: `a${index}` }))
+        expect(pickLifecycleEmail(stopped({ ...trial, sent: beforeTrial }), NOW)?.sequenceKey).toBe('onboarding_resume')
+
+        const inTrial = beforeTrial.map((send, index) => ({ ...send, sentAt: ago(2 * DAY - (index + 1) * HOUR) }))
+        expect(pickLifecycleEmail(stopped({ ...trial, sent: inTrial }), NOW)).toBeNull()
+
+        const billing = [sent('trial_started', { sentAt: ago(2 * DAY - HOUR) }), sent('trial_ending_3d', { sentAt: ago(2 * DAY - 2 * HOUR) }), sent('payment_failed', { sentAt: ago(2 * DAY - 3 * HOUR) })]
+        expect(pickLifecycleEmail(stopped({ ...trial, sent: billing }), NOW)?.sequenceKey).toBe('onboarding_resume')
+    })
+})
+
+describe('workspace_paused', () => {
+    const declinedThenPaused = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: false, trialPaymentFailed: true, trialEndsAt: null, paymentFailedAt: ago(2 * DAY), boxesArchivedAt: ago(HOUR), ...overrides })
+
+    it('tells the founder once, when a declined payment pauses the workspace', () => {
+        expect(pickLifecycleEmail(declinedThenPaused(), NOW)?.sequenceKey).toBe('workspace_paused')
+        expect(pickLifecycleEmail(declinedThenPaused({ isFounder: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(declinedThenPaused({ sent: [sent('workspace_paused', { sentAt: ago(30 * 60_000) })] }), NOW)).toBeNull()
+    })
+
+    it('says nothing of a pause no declined payment caused, or of an old one', () => {
+        expect(pickLifecycleEmail(declinedThenPaused({ paymentFailedAt: null }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(declinedThenPaused({ paymentFailedAt: ago(10 * 60_000) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(declinedThenPaused({ boxesArchivedAt: ago(3 * DAY), paymentFailedAt: ago(4 * DAY) }), NOW)).toBeNull()
+    })
+
+    it('says nothing of a decline paid since: `payment_failed_at` stays, the plan is no longer past due', () => {
+        expect(pickLifecycleEmail(declinedThenPaused({ trialPaymentFailed: false, paymentFailedAt: ago(60 * DAY) }), NOW)?.sequenceKey).not.toBe('workspace_paused')
+    })
+
+    it('tells a workspace paused again, past the notice of its earlier pause', () => {
+        const earlier = sent('workspace_paused', { sentAt: ago(40 * DAY) })
+        expect(pickLifecycleEmail(declinedThenPaused({ sent: [earlier] }), NOW)?.sequenceKey).toBe('workspace_paused')
+    })
+})
+
+describe('the emails of the card screen', () => {
+    const stopped = (overrides: Partial<LifecycleSnapshot> = {}) => snapshot({ onboardingCompletedAt: null, onboardingStep: 'trial', signedUpAt: ago(30 * HOUR), trialEndsAt: null, subscriptionEntitled: false, agentCount: 0, ...overrides })
+
+    it('reminds an hour after the card screen, then offers the trial without a card a day after', () => {
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(30 * 60_000) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(2 * HOUR) }), NOW)?.sequenceKey).toBe('card_abandoned_1h')
+        const reminded = [sent('card_abandoned_1h', { sentAt: ago(24 * HOUR) })]
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(25 * HOUR + 30 * 60_000), sent: reminded }), NOW)?.sequenceKey).toBe('card_abandoned_24h')
+    })
+
+    it('sends only the link once the day of the reminder has passed', () => {
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(26 * HOUR) }), NOW)?.sequenceKey).toBe('card_abandoned_24h')
+    })
+
+    it('says nothing once the trial started, to a teammate, or to someone who never saw the card screen', () => {
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(2 * HOUR), onboardingStep: 'engine', trialStartedAt: ago(HOUR), subscriptionEntitled: true }), NOW)?.sequenceKey).not.toMatch(/^card_abandoned/)
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(2 * HOUR), isFounder: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(stopped(), NOW)).toBeNull()
+    })
+
+    it('says nothing to a trial refused at the card, a card that already had one: it keeps an end and no start', () => {
+        expect(pickLifecycleEmail(stopped({ cardScreenShownAt: ago(2 * HOUR), trialEndsAt: ago(HOUR) }), NOW)?.sequenceKey ?? '').not.toMatch(/^card_abandoned/)
+    })
+})
+
+describe('more_time', () => {
+    const dayOf = (date: Date) => date.toISOString().slice(0, 10)
+    const startedAt = ago(4 * DAY + 18 * HOUR)
+    const backThreeDays = new Set([dayOf(startedAt), dayOf(new Date(startedAt.getTime() + DAY)), dayOf(new Date(startedAt.getTime() + 2 * DAY))])
+    const everythingDone = new Set(['ai_provider', 'work_tool', 'invite', 'payment_method'])
+    const lastDay = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ memberCount: 2, trialStartedAt: startedAt, trialEndsAt: ahead(6 * HOUR), stepsDone: everythingDone, activeDays: backThreeDays, sent: [sent('trial_ending_3d', { sentAt: ago(17 * HOUR) })], ...overrides })
+
+    it('offers more days by email on the last day, right after the day-before reminder', () => {
+        expect(pickLifecycleEmail(lastDay(), NOW)?.sequenceKey).toBe('more_time')
+    })
+
+    it('leaves it to the app for someone who did not come back, has no card, cancelled or took it', () => {
+        expect(pickLifecycleEmail(lastDay({ activeDays: new Set([dayOf(startedAt)]) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(lastDay({ stepsDone: new Set(['ai_provider', 'work_tool', 'invite']) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(lastDay({ subscriptionCancelAt: ahead(6 * HOUR) }), NOW)?.sequenceKey).not.toBe('more_time')
+        expect(pickLifecycleEmail(lastDay({ moreTimeClaimedAt: ago(HOUR) }), NOW)).toBeNull()
+    })
+
+    it('offers them too to someone who launched a coworker but came back only once or twice', () => {
+        const once = new Set([dayOf(startedAt)])
+        expect(pickLifecycleEmail(lastDay({ activeDays: once, stepsDone: new Set([...everythingDone, 'first_agent']) }), NOW)?.sequenceKey).toBe('more_time')
+        expect(pickLifecycleEmail(lastDay({ activeDays: once }), NOW)).toBeNull()
+    })
+
+    it('leaves the offer to WhatsApp once its message went, and takes over when the slot of that message closed without it', () => {
+        expect(pickLifecycleEmail(lastDay({ whatsappSent: new Map([['trial_more_time', ago(HOUR)]]) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(lastDay({ whatsappSent: new Map([['trial_more_time_light', ago(HOUR)]]) }), NOW)).toBeNull()
+
+        vi.mocked(isTemplateApproved).mockReturnValue(true)
+        // The last day opened four hours ago: the message still has two hours to go.
+        const justOpened = lastDay({ trialEndsAt: ahead(20 * HOUR), whatsappReachable: true, sent: [sent('trial_ending_3d', { sentAt: ago(HOUR) })] })
+        expect(pickLifecycleEmail(justOpened, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...justOpened, whatsappReachable: false }, NOW)?.sequenceKey).toBe('more_time')
+        // Eighteen hours in, nothing went on WhatsApp: the email carries it.
+        expect(pickLifecycleEmail(lastDay({ whatsappReachable: true }), NOW)?.sequenceKey).toBe('more_time')
+        vi.mocked(isTemplateApproved).mockReturnValue(false)
+    })
+
+    it('counts among the three marketing emails of the trial', () => {
+        const three = ['connect_ai', 'founder_note', 'connect_tool'].map((key, index) => sent(key as never, { sentAt: ago((4 - index) * DAY) }))
+        expect(pickLifecycleEmail(lastDay({ sent: [...lastDay().sent, ...three] }), NOW)).toBeNull()
+    })
+})
+
+describe('connect_ai', () => {
+    const trial = (overrides: Partial<LifecycleSnapshot> = {}) => snapshot({ trialStartedAt: ago(4 * HOUR), trialEndsAt: ahead(4 * DAY), onboardingCompletedAt: ago(5 * HOUR), ...overrides })
+
+    it('asks a trial with no AI for one, three hours in, once its onboarding is done', () => {
+        expect(pickLifecycleEmail(trial(), NOW)?.sequenceKey).toBe('connect_ai')
+        expect(pickLifecycleEmail(trial({ trialStartedAt: ago(2 * HOUR) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(trial({ onboardingCompletedAt: null, signedUpAt: ago(5 * HOUR) }), NOW)?.sequenceKey).toBe('onboarding_resume')
+        expect(pickLifecycleEmail(trial({ stepsDone: new Set(['ai_provider']) }), NOW)).toBeNull()
+    })
+
+    it('leaves it to the WhatsApp message first, then follows it a day later if the AI is still missing', () => {
+        const sentAt = ago(3 * HOUR)
+        expect(pickLifecycleEmail(trial({ whatsappReachable: true, whatsappSent: new Map([['trial_connect_ai', sentAt]]) }), NOW)).toBeNull()
+        const dayLater = new Date(sentAt.getTime() + 24 * HOUR + 60_000)
+        expect(pickLifecycleEmail(trial({ whatsappReachable: true, whatsappSent: new Map([['trial_connect_ai', sentAt]]) }), dayLater)?.sequenceKey).toBe('connect_ai')
+    })
+})
+
+describe('the email of the fourth day', () => {
+    const atlas = { id: 'agent-1', name: 'Atlas' }
+    const trial = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ memberCount: 1, trialStartedAt: ago(3 * DAY + HOUR), trialEndsAt: ahead(2 * DAY), firstAgent: atlas, stepsDone: new Set(['ai_provider']), sent: [sent('connect_ai', { sentAt: ago(3 * DAY) }), sent('founder_note', { sentAt: ago(2 * DAY) })], ...overrides })
+
+    it('asks for a work tool once the AI is in, three days into the trial', () => {
+        expect(pickLifecycleEmail(trial(), NOW)?.sequenceKey).toBe('connect_tool')
+        expect(pickLifecycleEmail(trial({ trialStartedAt: ago(2 * DAY) }), NOW)).toBeNull()
+    })
+
+    it('asks for the team where a tool is connected, then for a task that runs on its own', () => {
+        expect(pickLifecycleEmail(trial({ stepsDone: new Set(['ai_provider', 'work_tool']) }), NOW)?.sequenceKey).toBe('team_invite')
+        const automate = pickLifecycleEmail(trial({ memberCount: 2, stepsDone: new Set(['ai_provider', 'work_tool']) }), NOW)
+        expect(automate).toMatchObject({ sequenceKey: 'automate_agent', agentId: 'agent-1', agentName: 'Atlas' })
+        expect(pickLifecycleEmail(trial({ memberCount: 2, stepsDone: new Set(['ai_provider', 'work_tool', 'schedule']) }), NOW)).toBeNull()
+    })
+
+    it('sends one of the three per trial, whatever is done after', () => {
+        const toolAsked = trial({ stepsDone: new Set(['ai_provider', 'work_tool']), sent: [sent('connect_tool', { sentAt: ago(HOUR) })] })
+        expect(pickLifecycleEmail(toolAsked, NOW)).toBeNull()
+        const askedLastTrial = trial({ stepsDone: new Set(['ai_provider', 'work_tool']), sent: [sent('connect_tool', { sentAt: ago(40 * DAY) })] })
+        expect(pickLifecycleEmail(askedLastTrial, NOW)?.sequenceKey).toBe('team_invite')
+    })
+
+    it('writes only to the founder, during the trial', () => {
+        expect(pickLifecycleEmail(trial({ isFounder: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(trial({ trialEndsAt: null }), NOW)).toBeNull()
+    })
+})
+
+describe('the founder note and the onboarding reminder of a trial', () => {
+    it('sends the founder note a day into a trial, once', () => {
+        const trial = snapshot({ trialStartedAt: ago(DAY + HOUR), trialEndsAt: ahead(4 * DAY), stepsDone: new Set(['ai_provider']) })
+        expect(pickLifecycleEmail(trial, NOW)?.sequenceKey).toBe('founder_note')
+        expect(pickLifecycleEmail({ ...trial, trialStartedAt: ago(20 * HOUR) }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...trial, sent: [sent('founder_note', { sentAt: ago(HOUR - 1) })] }, NOW)).toBeNull()
+    })
+
+    it('sends the founder note a day in even with no AI yet: the receipt of the trial takes no day, so the AI email went at three hours', () => {
+        // Started 28 hours ago: the AI email went at three hours in, 25 hours ago, and the note is due.
+        const trial = snapshot({ trialStartedAt: ago(DAY + 4 * HOUR), trialEndsAt: ahead(4 * DAY), onboardingCompletedAt: ago(DAY + 5 * HOUR), sent: [sent('trial_started', { sentAt: ago(DAY + 4 * HOUR) }), sent('connect_ai', { sentAt: ago(DAY + HOUR) })] })
+        expect(pickLifecycleEmail(trial, NOW)?.sequenceKey).toBe('founder_note')
+        expect(pickLifecycleEmail(snapshot({ trialStartedAt: ago(4 * HOUR), trialEndsAt: ahead(4 * DAY), onboardingCompletedAt: ago(5 * HOUR), sent: [sent('trial_started', { sentAt: ago(4 * HOUR) })] }), NOW)?.sequenceKey).toBe('connect_ai')
+    })
+
+    it('reminds a trial whose onboarding is unfinished three hours in, in place of connect_ai', () => {
+        const unfinished = snapshot({ trialStartedAt: ago(4 * HOUR), trialEndsAt: ahead(4 * DAY), onboardingCompletedAt: null, onboardingStep: 'engine', signedUpAt: ago(5 * HOUR) })
+        expect(pickLifecycleEmail(unfinished, NOW)?.sequenceKey).toBe('onboarding_resume')
+    })
+
+    it('leaves a signup stopped at the card screen to its own email', () => {
+        const atCard = snapshot({ trialEndsAt: null, onboardingCompletedAt: null, onboardingStep: 'trial', agentCount: 0 })
+        expect(pickLifecycleEmail(atCard, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...atCard, onboardingStep: 'team' }, NOW)?.sequenceKey).toBe('onboarding_resume')
+    })
+})
+
+
+describe('pause_resuming_3d', () => {
+    const paused = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(90 * DAY), pauseStartsAt: ago(28 * DAY), pauseEndsAt: ahead(2 * DAY), ...overrides })
+
+    it('tells the founder three days before the pause ends', () => {
+        expect(pickLifecycleEmail(paused(), NOW)?.sequenceKey).toBe('pause_resuming_3d')
+        expect(pickLifecycleEmail(paused({ pauseEndsAt: ahead(4 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(paused({ isFounder: false }), NOW)).toBeNull()
+    })
+
+    it('says nothing of a pause that ends in a cancellation, or that was lifted', () => {
+        expect(pickLifecycleEmail(paused({ subscriptionCancelAt: ahead(2 * DAY) }), NOW)?.sequenceKey).not.toBe('pause_resuming_3d')
+        expect(pickLifecycleEmail(paused({ pauseStartsAt: null, pauseEndsAt: null }), NOW)).toBeNull()
+    })
+
+    it('goes once per pause, and again for a later one', () => {
+        expect(pickLifecycleEmail(paused({ sent: [sent('pause_resuming_3d', { sentAt: ago(DAY) })] }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(paused({ sent: [sent('pause_resuming_3d', { sentAt: ago(60 * DAY) })] }), NOW)?.sequenceKey).toBe('pause_resuming_3d')
+    })
+})
+
+describe('switch_to_yearly', () => {
+    const lastDays = (count: number) => new Set(Array.from({ length: count }, (_, index) => ago(index * DAY).toISOString().slice(0, 10)))
+    // Asked for a review a year ago: the invitation of the second month would otherwise speak first.
+    const reviewed = sent('trustpilot_invite', { sentAt: ago(400 * DAY) })
+    const monthly = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(90 * DAY), planInterval: 'monthly', firstPaidAt: ago(36 * DAY), activeDays: lastDays(15), ...overrides, sent: [reviewed, ...(overrides.sent ?? [])] })
+
+    it('offers the yearly plan to a monthly subscriber who comes back most days, between day 35 and day 45', () => {
+        expect(pickLifecycleEmail(monthly(), NOW)?.sequenceKey).toBe('switch_to_yearly')
+        expect(pickLifecycleEmail(monthly({ firstPaidAt: ago(34 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ firstPaidAt: ago(46 * DAY) }), NOW)).toBeNull()
+    })
+
+    it('leaves out the occasional user, the yearly and lifetime plans, a plan that ends or pauses, and the members', () => {
+        expect(pickLifecycleEmail(monthly({ activeDays: lastDays(14) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ planInterval: 'yearly' }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ planInterval: 'lifetime' }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ subscriptionCancelAt: ahead(10 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ pauseStartsAt: ahead(5 * DAY), pauseEndsAt: ahead(35 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ isFounder: false }), NOW)).toBeNull()
+    })
+
+    it('goes once per person, whatever a colleague received', () => {
+        expect(pickLifecycleEmail(monthly({ sent: [sent('switch_to_yearly', { sentAt: ago(400 * DAY) })] }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(monthly({ sent: [sent('switch_to_yearly', { sentAt: ago(DAY + HOUR), recipientId: 'user-2' })] }), NOW)?.sequenceKey).toBe('switch_to_yearly')
+    })
+})
+
+describe('referral_invite', () => {
+    const lastDays = (count: number) => new Set(Array.from({ length: count }, (_, index) => ago(index * DAY).toISOString().slice(0, 10)))
+    const subscriber = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(90 * DAY), planInterval: 'yearly', firstPaidAt: ago(22 * DAY), activeDays: lastDays(10), ...overrides })
+
+    it('sends the link three weeks into paying to a subscriber active 10 days of the last 30', () => {
+        expect(pickLifecycleEmail(subscriber(), NOW)?.sequenceKey).toBe('referral_invite')
+        expect(pickLifecycleEmail(subscriber({ planInterval: 'monthly' }), NOW)?.sequenceKey).toBe('referral_invite')
+        expect(pickLifecycleEmail(subscriber({ firstPaidAt: ago(20 * DAY) }), NOW)).toBeNull()
+    })
+
+    it('leaves out the occasional user, a lifetime deal, a plan that ends, and anyone who had it', () => {
+        expect(pickLifecycleEmail(subscriber({ activeDays: lastDays(9) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ planInterval: 'lifetime' }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ subscriptionCancelAt: ahead(10 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ trialPaymentFailed: true }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ boxesArchivedAt: ago(DAY) }), NOW)?.sequenceKey ?? null).not.toBe('referral_invite')
+        expect(pickLifecycleEmail(subscriber({ sent: [sent('referral_invite', { sentAt: ago(300 * DAY) })] }), NOW)).toBeNull()
+    })
+})
+
+describe('usage_review', () => {
+    const subscriber = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(400 * DAY), planInterval: 'monthly', firstPaidAt: new Date('2026-06-02T12:00:00.000Z'), ...overrides })
+
+    it('reviews each quarter of a plan, counted from its first payment', () => {
+        expect(pickLifecycleEmail(subscriber(), NOW)?.sequenceKey).toBe('usage_review_3m')
+        expect(pickLifecycleEmail(subscriber({ firstPaidAt: new Date('2026-03-02T12:00:00.000Z') }), NOW)?.sequenceKey).toBe('usage_review_6m')
+        expect(pickLifecycleEmail(subscriber({ firstPaidAt: new Date('2025-09-01T12:00:00.000Z') }), NOW)?.sequenceKey).toBe('usage_review_12m')
+        expect(pickLifecycleEmail(subscriber({ firstPaidAt: new Date('2026-07-02T12:00:00.000Z') }), NOW)).toBeNull()
+    })
+
+    it('counts a lifetime deal from its redeem, never in its first 60 days', () => {
+        const lifetime = subscriber({ planInterval: 'lifetime', firstPaidAt: null, lifetimeSince: new Date('2026-06-02T12:00:00.000Z') })
+        expect(pickLifecycleEmail(lifetime, NOW)?.sequenceKey).toBe('usage_review_3m')
+        expect(pickLifecycleEmail({ ...lifetime, lifetimeSince: null }, NOW)).toBeNull()
+    })
+
+    it('goes to the founder of a plan that renews, once per quarter', () => {
+        expect(pickLifecycleEmail(subscriber({ isFounder: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ subscriptionCancelAt: ahead(10 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ trialPaymentFailed: true }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ boxesArchivedAt: ago(DAY) }), NOW)?.sequenceKey ?? '').not.toMatch(/^usage_review/)
+        expect(pickLifecycleEmail(subscriber({ sent: [sent('usage_review_3m', { sentAt: ago(2 * DAY), recipientId: 'user-2' })] }), NOW)).toBeNull()
+    })
+})
+
+describe('usage_drop', () => {
+    const daysAgo = (...offsets: number[]) => new Set(offsets.map(offset => ago(offset * DAY).toISOString().slice(0, 10)))
+    const dropped = daysAgo(8, 9, 10, 12, 15, 16, 19, 22, 24)
+    const subscriber = (overrides: Partial<LifecycleSnapshot> = {}) =>
+        snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(400 * DAY), planInterval: 'monthly', firstPaidAt: ago(50 * DAY), activeDays: dropped, ...overrides })
+
+    it('writes to a subscriber of a month or more whose last week fell under half their usual one', () => {
+        expect(pickLifecycleEmail(subscriber(), NOW)?.sequenceKey).toBe('usage_drop')
+        expect(pickLifecycleEmail(subscriber({ activeDays: daysAgo(1, 2, 3, 8, 9, 10, 12, 15, 16, 19, 22, 24) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ firstPaidAt: ago(29 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ planInterval: 'lifetime' }), NOW)).toBeNull()
+    })
+
+    it('waits a month between two, counting only what this person got', () => {
+        expect(pickLifecycleEmail(subscriber({ sent: [sent('usage_drop', { sentAt: ago(29 * DAY) })] }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(subscriber({ sent: [sent('usage_drop', { sentAt: ago(31 * DAY) })] }), NOW)?.sequenceKey).toBe('usage_drop')
+        expect(pickLifecycleEmail(subscriber({ sent: [sent('usage_drop', { sentAt: ago(2 * DAY), recipientId: 'user-2' })] }), NOW)?.sequenceKey).toBe('usage_drop')
+    })
+})
+
+describe('the agency emails', () => {
+    const agency = (overrides: Partial<LifecycleSnapshot> = {}) => snapshot({ agencySignal: true, signedUpAt: ago(7 * DAY + HOUR), trialEndsAt: ago(DAY), ...overrides })
+
+    it('sends the white label a week after signing up, to an account that looks like an agency only', () => {
+        expect(pickLifecycleEmail(agency(), NOW)?.sequenceKey).toBe('agency_white_label')
+        expect(pickLifecycleEmail(agency({ agencySignal: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(agency({ signedUpAt: ago(6 * DAY) }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(agency({ isFounder: false }), NOW)).toBeNull()
+        expect(pickLifecycleEmail(agency({ inOrganization: true }), NOW)).toBeNull()
+    })
+
+    it('writes once three days after the founder asked to cancel', () => {
+        const cancelling = agency({ signedUpAt: ago(40 * DAY), cancelRequestedAt: ago(3 * DAY + HOUR), subscriptionCancelAt: ahead(10 * DAY), subscriptionPaid: true })
+        expect(pickLifecycleEmail(cancelling, NOW)?.sequenceKey).toBe('agency_cancelled')
+        expect(pickLifecycleEmail({ ...cancelling, isFounder: false }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...cancelling, cancelRequestedAt: ago(2 * DAY) }, NOW)).toBeNull()
+    })
+})
+
+describe('trustpilot_invite', () => {
+    const backOn = (count: number) => new Set(Array.from({ length: count }, (_, index) => ago(index * DAY).toISOString().slice(0, 10)))
+    const customer = (overrides: Partial<LifecycleSnapshot> = {}) => snapshot({ subscriptionEntitled: true, subscriptionPaid: true, trialEndsAt: ago(400 * DAY), activeDays: backOn(10), ...overrides })
+
+    it('asks a power user only: back on 8 days of the last 14, no payment declined this week', () => {
+        const due = customer({ planInterval: 'yearly', firstPaidAt: ago(31 * DAY) })
+        expect(pickLifecycleEmail({ ...due, activeDays: backOn(8) }, NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail({ ...due, activeDays: backOn(7) }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...due, paymentFailedAt: ago(3 * DAY) }, NOW)).toBeNull()
+    })
+
+    it('asks a monthly customer three days after the second payment', () => {
+        expect(pickLifecycleEmail(customer({ planInterval: 'monthly', firstPaidAt: new Date('2026-07-30T12:00:00.000Z') }), NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail(customer({ planInterval: 'monthly', firstPaidAt: new Date('2026-08-02T12:00:00.000Z') }), NOW)).toBeNull()
+    })
+
+    it('asks a yearly customer a month in, and a lifetime deal 45 days in', () => {
+        expect(pickLifecycleEmail(customer({ planInterval: 'yearly', firstPaidAt: ago(31 * DAY) }), NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail(customer({ planInterval: 'lifetime', lifetimeSince: ago(46 * DAY) }), NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail(customer({ planInterval: 'lifetime', lifetimeSince: ago(40 * DAY) }), NOW)).toBeNull()
+    })
+
+    it('asks whatever the customer thinks, a plan set to cancel included, but only once the second payment went through', () => {
+        const due = customer({ planInterval: 'monthly', firstPaidAt: new Date('2026-07-30T12:00:00.000Z') })
+        expect(pickLifecycleEmail({ ...due, subscriptionCancelAt: ahead(20 * DAY) }, NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail({ ...due, trialPaymentFailed: true }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...due, paymentFailedAt: ago(90 * DAY) }, NOW)?.sequenceKey).toBe('trustpilot_invite')
+        expect(pickLifecycleEmail({ ...due, subscriptionEntitled: false }, NOW)).toBeNull()
+        expect(pickLifecycleEmail({ ...due, pauseStartsAt: new Date('2026-08-30T12:00:00.000Z'), pauseEndsAt: ahead(30 * DAY) }, NOW)).toBeNull()
+    })
+
+    it('asks once per person, for life', () => {
+        const due = customer({ planInterval: 'yearly', firstPaidAt: ago(31 * DAY), sent: [sent('trustpilot_invite', { sentAt: ago(700 * DAY) })] })
+        expect(pickLifecycleEmail(due, NOW)).toBeNull()
     })
 })

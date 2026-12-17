@@ -7,6 +7,7 @@
     "list": {
         "label": "Coworkers",
         "search": "Rechercher",
+        "templates": "Templates",
         "empty": "Aucun coworker pour l'instant",
         "newBox": "Nouvelle Box",
         "emptyBox": "Aucun coworker",
@@ -15,10 +16,10 @@
     "tile": {
         "more": "Plus pour {name}",
         "newConversation": "Nouvelle conversation",
-        "allConversations": "Toutes les conversations",
         "card": "Fiche du coworker",
         "pin": "Épingler en haut",
-        "unpin": "Désépingler"
+        "unpin": "Désépingler",
+        "clearError": "Effacer l'erreur"
     },
     "chat": {
         "allConversations": "Toutes les conversations",
@@ -34,6 +35,12 @@
         "asleep": "Endormi",
         "asleepAbout": "Endormi · {about}",
         "you": "Vous : {message}"
+    },
+    "state": {
+        "waiting": "À vous",
+        "waitingOn": "À vous · {detail}",
+        "done": "Terminé",
+        "doneWith": "Terminé · {message}"
     },
     "foreman": {
         "name": "{named, select, yes {{name}} other {Chief of Staff}}",
@@ -62,6 +69,12 @@
         "runNow": "Faire un check-in maintenant",
         "started": "Check-in en cours. Il ne vous écrit que s'il a quelque chose à dire.",
         "empty": "Aucun check-in pour l'instant",
+        "clear": "Effacer",
+        "clearTitle": "Effacer les check-ins récents ?",
+        "clearDescription": "Ils quittent cette liste, et les prochains check-ins ne savent plus ce que ceux-ci vous ont déjà dit. Leurs fils dans Général restent.",
+        "nothingToClear": "Rien à effacer",
+        "clearUnsupported": "Mettez à jour la machine pour effacer les check-ins",
+        "cleared": "Check-ins effacés",
         "reasons": {
             "pulse": "Passage quotidien, rien à signaler",
             "promise": "Revenu comme promis, rien de nouveau",
@@ -70,5 +83,30 @@
         "failed": "Check-in non terminé",
         "running": "Check-in en cours",
         "stopped": "Check-in arrêté"
+    },
+    "glance": {
+        "kind": {
+            "question": "Question",
+            "approval": "Validation",
+            "connector": "App à connecter",
+            "headsUp": "Info",
+            "error": "Erreur",
+            "mention": "Mention",
+            "done": "Terminé",
+            "waiting": "Vous attend"
+        },
+        "action": {
+            "approve": "Approuver",
+            "decline": "Refuser",
+            "markRead": "Marquer comme lu"
+        },
+        "openChat": "Ouvrir le chat",
+        "working": "Au travail · {detail}",
+        "last": "Dernier · {detail}",
+        "asleep": "Endormi",
+        "paused": "En pause",
+        "nothing": "Rien ne vous attend",
+        "replyTo": "Répondre à {name}…",
+        "send": "Envoyer"
     }
 }

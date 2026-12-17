@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { errorMessage } from '@rerun/contracts'
 import type { Database } from '@/app/api/database.types'
 import { openSessionFor, type OpenedSession } from '@/lib/auth/open-session'
 import { claimAttempt } from '@/lib/rate-limit/attempts'
@@ -9,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createHash } from 'crypto'
 import { claimSecondStepTry } from './backup-sign-in'
 import { hasTwoStep } from './gate'
-import { relyingParty } from './passkeys'
+import { refusedPasskey, relyingParty } from './passkeys'
 import { elevateSession } from './recovery'
 import { passkeyChallengeSealer } from './seal'
 import { readTwoStep, writeTwoStep } from './store'
@@ -69,7 +70,7 @@ export async function signInWithPasskeyAlone(session: SupabaseClient<Database>, 
     if (!passkey || !record.recovery) return refused
     if (!(await claimSecondStepTry(userId))) return { ok: false, reason: 'too_many' }
     const { data: account } = await createServiceRoleClient().auth.admin.getUserById(userId)
-    if (!account.user || !hasTwoStep(account.user.app_metadata)) return refused
+    if (!account.user || !hasTwoStep(account.user.app_metadata)) return refusedPasskey(userId, 'two-step off')
 
     const signed = { challenge: '' }
     const { rpID, origins } = await relyingParty()
@@ -83,10 +84,14 @@ export async function signInWithPasskeyAlone(session: SupabaseClient<Database>, 
         expectedRPID: rpID,
         requireUserVerification: true,
         credential: { id: passkey.credentialId, publicKey: Buffer.from(passkey.publicKey, 'base64url'), counter: passkey.counter, transports: passkey.transports },
-    }).catch(() => null)
-    if (!verification?.verified || !signed.challenge) return refused
+    }).catch((error: unknown) => {
+        refusedPasskey(userId, errorMessage(error))
+        return null
+    })
+    if (!verification) return refused
+    if (!verification.verified || !signed.challenge) return refusedPasskey(userId, 'not verified')
     const spentOnce = await claimAttempt([`passkey-challenge:${createHash('sha256').update(signed.challenge).digest('base64url')}`], 1, SPENT_WINDOW_SECONDS)
-    if (!spentOnce) return refused
+    if (!spentOnce) return refusedPasskey(userId, 'challenge already spent')
 
     const used = { ...passkey, counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date().toISOString() }
     await writeTwoStep(userId, { ...record, passkeys: record.passkeys!.map(candidate => (candidate.id === passkey.id ? used : candidate)) })

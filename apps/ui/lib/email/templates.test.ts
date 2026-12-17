@@ -114,13 +114,13 @@ describe('email templates in the reader\'s language', () => {
         expect(html).toContain('lang="fr"')
         expect(text).toContain('VOTRE ESSAI EST TERMINÉ')
         expect(text).toContain("L'essai de Acme s'est terminé le 12 mars, et vos coworkers se sont arrêtés.")
-        expect(text).toContain('Démarrer mon abonnement')
+        expect(text).toContain('Activer mon abonnement')
         expect(text).toContain('Se désabonner')
         expect(text).not.toContain('YOUR TRIAL HAS ENDED')
     })
 
     // A key missing from a pack, or a message the ICU parser refuses, would print its key path.
-    it.each(['fr', 'es', 'pt', 'de', 'tr', 'ar', 'zh', 'zh-TW', 'he', 'ko', 'ro', 'uk', 'nl'] as const)('renders every preview in %s with no missing or broken message', async locale => {
+    it.each(['fr', 'es', 'pt', 'de', 'tr', 'ar', 'zh', 'zh-TW', 'he', 'ko', 'ro', 'uk', 'nl', 'vi', 'ja', 'it', 'ru'] as const)('renders every preview in %s with no missing or broken message', async locale => {
         const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
         for (const preview of EMAIL_PREVIEWS) {
             const { html, text } = await renderEmail(React.cloneElement(preview.element as React.ReactElement<{ locale?: string }>, { locale }))
@@ -136,8 +136,8 @@ describe('email templates in the reader\'s language', () => {
 const AGENCY: Brand = { ...RERUN_BRAND, organizationId: 'org', name: 'Nordlys & Co', iconUrl: 'https://cdn.example/nordlys.png', supportEmail: 'help@nordlys.no' }
 const AGENCY_APP = 'https://agents.nordlys.no'
 
-// Rerun's own programs, which no organization ever sends.
-const RERUN_ONLY = /^(creator-invite|creator-pitch|lifetime-code)\//
+// Rerun's own offers, never sent under an organization's brand.
+const RERUN_ONLY = /^(lifetime-code|partner-offer|agency-white-label|trustpilot-invite)\//
 
 type BrandedElement = React.ReactElement<{ brand?: Brand; locale?: string }>
 
